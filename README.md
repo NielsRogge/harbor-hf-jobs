@@ -40,10 +40,10 @@ Locally (Harbor on your machine, sandboxes on HF Jobs):
 HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces scripts/run_ple.sh
 ```
 
-In a CPU Job (needs `GH_TOKEN`, a read-only token for this repo, and a pushed commit):
+In a CPU Job (the committed code is shipped to the job as an archive; no GitHub access needed):
 
 ```bash
-GH_TOKEN=... HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces \
+HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces \
   TASKS=all N_ATTEMPTS=3 MAX_TURNS=150 scripts/launch_job.sh
 ```
 

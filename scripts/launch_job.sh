@@ -1,38 +1,40 @@
 #!/usr/bin/env bash
 # Launch scripts/run_ple.sh inside an HF CPU Job, so nothing depends on a laptop.
-# The job clones this repo at GIT_REF, installs it, and runs Harbor; sandboxes are
-# separate HF Jobs created by the harbor_hf backend.
+# The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
+# (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
-# Usage: GH_TOKEN=<read-only token for this repo> [run_ple.sh env vars] scripts/launch_job.sh
+# Usage: [run_ple.sh env vars] scripts/launch_job.sh
 #   HF_TOKEN       defaults to the locally saved HF token
-#   GIT_REF        commit/branch to run (default: current HEAD, which must be pushed)
+#   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
 #   JOB_TIMEOUT    (default: 8h; one trial can take 6h + grading)
 #   HF_JOBS_NAMESPACE / HF_BILL_TO   namespace for the orchestrator job (default: HF_BILL_TO)
 set -euo pipefail
 
-REPO_SLUG="${REPO_SLUG:-NielsRogge/harbor-hf-jobs}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GIT_REF="${GIT_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD)}"
 NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
-: "${GH_TOKEN:?Set GH_TOKEN to a read-only token for $REPO_SLUG}"
 
-if ! git -C "$REPO_ROOT" branch -r --contains "$GIT_REF" 2>/dev/null | grep -q .; then
-  echo "GIT_REF $GIT_REF is not on any pushed branch; push it first."; exit 1
+if [[ -z "${GIT_REF:-}" ]]; then
+  if [[ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]]; then
+    echo "Uncommitted changes in $REPO_ROOT: commit them (the job runs a commit), or set GIT_REF."
+    exit 1
+  fi
+  GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" | base64 | tr -d '\n')"
 
-ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "REPO_SLUG=$REPO_SLUG")
+ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
-[[ -n "$NAMESPACE" ]] && ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE")
+if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
 
-# Secrets go through a 0600 file so they never appear in the process list.
+# The token goes through a 0600 file so it never appears in the process list.
 secrets_file=$(mktemp)
 trap 'rm -f "$secrets_file"' EXIT
 chmod 600 "$secrets_file"
-printf 'HF_TOKEN=%s\nGH_TOKEN=%s\n' "$HF_TOKEN" "$GH_TOKEN" > "$secrets_file"
+printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
 
 read -r -d '' JOB_SCRIPT <<'EOF' || true
 set -euo pipefail
@@ -41,18 +43,18 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git" /app
-cd /app && git checkout -q "$GIT_REF" && unset GH_TOKEN
-pip install -q uv && uv pip install --system -q /app
+mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
+echo "Running harbor-hf-jobs @ $GIT_REF"
+cd /app && pip install -q uv && uv pip install --system -q /app
 JOBS_DIR=/app/jobs exec bash scripts/run_ple.sh
 EOF
 
 NS_ARGS=()
-[[ -n "$NAMESPACE" ]] && NS_ARGS=(--namespace "$NAMESPACE")
+if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label harbor-orchestrator=ple \
+  --label harbor-orchestrator=ple --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"
