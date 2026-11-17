@@ -1,0 +1,16 @@
+[project]
+name = "harbor-hf-jobs"
+version = "0.1.0"
+description = "Hugging Face Jobs sandbox backend for Harbor, plus PLE runner and trace export"
+requires-python = ">=3.12"
+dependencies = [
+    "harbor==0.20.0",
+    "huggingface_hub==2.4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["harbor_hf"]
