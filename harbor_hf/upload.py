@@ -8,6 +8,7 @@ dataset must already be private, and the upload fails rather than replace any fi
 Layout in the dataset:
     traces/<job>/<trial>.jsonl   Session Trace Simple Format (Hub trace viewer)
     runs/<job>.tar.gz            the full Harbor job dir (results, logs, artifacts)
+    README.md                    added once if missing: viewer config + agent-traces tag
 """
 
 from __future__ import annotations
@@ -48,6 +49,10 @@ def main() -> None:
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(job, arcname=job.name)
         ops.append(CommitOperationAdd(f"runs/{job.name}.tar.gz", str(archive)))
+        if "README.md" not in existing:
+            # Card with the viewer config (traces/**/*.jsonl) and agent-traces tag.
+            card = Path(__file__).with_name("dataset_card.md")
+            ops.append(CommitOperationAdd("README.md", str(card)))
 
         clashes = [op.path_in_repo for op in ops if op.path_in_repo in existing]
         if clashes:
