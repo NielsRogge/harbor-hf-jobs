@@ -100,7 +100,12 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 `ple-zai-org-GLM-5.3-Flash-20261118-213650`: the 12 world tasks x 3, terminus-2, MAX_TURNS=150,
 N_CONCURRENT=12, JOB_TIMEOUT=24h, started 21:36 UTC. Follow `TRIAL`/`ALERT` lines in
 `hf jobs logs 6afe194ae41aae15936cd1e9 --namespace huggingface` and
-`results/ple-zai-org-GLM-5.3-Flash-20261118-213650.json` in the traces dataset. When done:
+`results/ple-zai-org-GLM-5.3-Flash-20261118-213650.json` in the traces dataset. In that run the 2 solar
+tasks fail their healthcheck (HealthcheckError): their worlds use other internal ports
+(OpenProject puma 5007, Wiki.js node 5014/5015, php-fpm 9000; probed). `run_ple.sh` now allows
+5000-5020 + 9000 (confined probe of solar-supplemental-review: identical startup), and a separate
+run for those 2 tasks x 3 was launched: job `6afe2338e41aae15936cdcb9` (~22:20 UTC). Score the
+solar tasks from that run, the other 10 from the main run. When done:
 regrade trials without a reward (`MODE=regrade RUN=...`), then compute the 29-task score.
 All 12 images are in cr.hf.co (`huggingface/ple-world-<task>:e0c21fa`, private). The
 11-stage worlds (probed: footing-settlement-verification) start in ~16 s under confinement
