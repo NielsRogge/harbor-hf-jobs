@@ -127,8 +127,9 @@ build `6afdf04de41aae15936cb96f` failed on the busy `/tmp/termination-log` mount
 from a private `cr.hf.co` image. `Sandbox.create(image="cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa",
 flavor="cpu-upgrade", namespace="huggingface", start_timeout=1800)` → job `6afe0526545f95df1c068e73`
 ended `ERROR`: *"Job image specification error: Back-off pulling image
-"cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa""* within seconds (a pull/auth
-failure, not a timeout). The Jobs API takes no registry credentials (only Inference Endpoints
+"cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa""* within seconds; the same for the backfeed image
+(job `6afe0cb2545f95df1c069474`, start_timeout 1800): *"ErrImagePull: ... failed to resolve image:
+pull access denied, repository does not exist or may require authorization"* (auth, not a timeout). The Jobs API takes no registry credentials (only Inference Endpoints
 have `container_registry_username/password`), and the images can't be public (task data). So:
 the orchestrator gets a short-lived **pull-only token scoped to that one repo** from
 `huggingface.co/api/registry/token` (the HF token never enters the sandbox); the sandbox starts

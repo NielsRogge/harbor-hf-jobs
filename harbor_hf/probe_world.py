@@ -45,6 +45,30 @@ MCP_CHECK = (
 )
 
 
+LISTEN_SCRIPT = r"""import os
+ports = {}
+inode_port = {}
+for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+    for line in open(f).read().splitlines()[1:]:
+        p = line.split()
+        if p[3] == "0A":  # LISTEN
+            port = int(p[1].rsplit(":", 1)[1], 16)
+            inode_port[p[9]] = port
+            ports.setdefault(port, set())
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    try:
+        for fd in os.listdir(f"/proc/{pid}/fd"):
+            t = os.readlink(f"/proc/{pid}/fd/{fd}")
+            if t.startswith("socket:[") and t[8:-1] in inode_port:
+                ports[inode_port[t[8:-1]]].add(open(f"/proc/{pid}/comm").read().strip())
+    except OSError:
+        pass
+print(",".join(str(p) for p in sorted(ports)))
+for p in sorted(ports):
+    print(p, sorted(ports[p]))
+"""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("image")
@@ -105,8 +129,8 @@ def main() -> None:
         print(sh("grep -iE 'error|fail|refused|denied' /tmp/apps_start.log | head -30 | cut -c1-200")[0])
         print(sh("tail -25 /tmp/apps_start.log | cut -c1-200")[0])
         print(sh(MCP_CHECK)[0])
-        print(sh("ss -ltnp 2>/dev/null | awk 'NR>1{print $4, $6}' | sort -u")[0])
-        print(sh("ps -eo user,comm --no-headers | sort | uniq -c | sort -rn | head -30")[0])
+        sbx.files.write("/tmp/.listen.py", LISTEN_SCRIPT)
+        print("LISTEN", sh("python3 /tmp/.listen.py")[0])
     finally:
         sbx.kill()
         print("killed", sbx.id)
