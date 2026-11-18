@@ -71,22 +71,79 @@ _CPU_FLAVORS = [
 ]
 
 _CONFINE_PATH = "/opt/.hf-jobs-noconnect.py"
-# Exec argv with outbound TCP connect denied (Landlock ABI >= 4). Exits 111 if unsupported.
+# Exec argv with outbound TCP connect denied (Landlock ABI >= 4), except to the TCP ports
+# given as `--ports=p1,p2` (Landlock filters by port, not by address). Exits 111 if unsupported.
 _CONFINE_SCRIPT = r"""import ctypes, os, struct, sys
 libc = ctypes.CDLL(None, use_errno=True)
+args = sys.argv[1:]
+ports = []
+if args and args[0].startswith("--ports="):
+    ports = [int(p) for p in args.pop(0).split("=", 1)[1].split(",") if p]
 abi = libc.syscall(444, None, 0, 1)  # landlock_create_ruleset(VERSION)
 if abi < 4:
     sys.stderr.write(f"landlock ABI {abi} < 4\n"); sys.exit(111)
-attr = ctypes.create_string_buffer(struct.pack("QQ", 0, 1 << 1))  # NET_CONNECT_TCP
+CONNECT_TCP = 1 << 1
+attr = ctypes.create_string_buffer(struct.pack("QQ", 0, CONNECT_TCP))
 fd = libc.syscall(444, attr, 16, 0)
-if fd < 0 or libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
+if fd < 0:
+    sys.stderr.write("landlock create failed\n"); sys.exit(111)
+for p in ports:  # landlock_add_rule(fd, LANDLOCK_RULE_NET_PORT, {allowed_access, port})
+    rule = ctypes.create_string_buffer(struct.pack("QQ", CONNECT_TCP, p))
+    if libc.syscall(445, fd, 2, rule, 0) != 0:
+        sys.stderr.write(f"landlock rule for port {p} failed\n"); sys.exit(111)
+if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
     sys.stderr.write("landlock setup failed\n"); sys.exit(111)
 os.close(fd)
-os.execvp(sys.argv[1], sys.argv[1:])
+os.execvp(args[0], args)
 """
 _NET_CHECK = (
     "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
 )
+
+# Allowlist mode: an HTTPS CONNECT proxy on loopback, started outside Landlock, forwards
+# only to the allowed hosts; confined processes may connect only to its port (plus the
+# loopback service ports in HF_JOBS_LOOPBACK_PORTS, e.g. PLE's judge relay on 8765).
+_PROXY_PORT = 18443
+_PROXY_PATH = "/opt/.hf-jobs-proxy.py"
+_PROXY_SCRIPT = r"""import asyncio, sys
+ALLOWED = set(h.lower() for h in sys.argv[2].split(",") if h)
+async def pipe(r, w):
+    try:
+        while data := await r.read(65536):
+            w.write(data); await w.drain()
+    except Exception:
+        pass
+    finally:
+        w.close()
+async def handle(r, w):
+    try:
+        line = (await r.readline()).decode("latin-1").split()
+        while (await r.readline()) not in (b"\r\n", b"\n", b""):
+            pass
+        host, _, port = (line[1] if len(line) > 1 else "").rpartition(":")
+        if len(line) < 2 or line[0] != "CONNECT" or host.lower() not in ALLOWED or port != "443":
+            w.write(b"HTTP/1.1 403 Forbidden\r\n\r\n"); await w.drain(); w.close(); return
+        ur, uw = await asyncio.open_connection(host, 443)
+        w.write(b"HTTP/1.1 200 Connection established\r\n\r\n"); await w.drain()
+        await asyncio.gather(pipe(r, uw), pipe(ur, w))
+    except Exception:
+        w.close()
+async def main():
+    srv = await asyncio.start_server(handle, "127.0.0.1", int(sys.argv[1]))
+    async with srv:
+        await srv.serve_forever()
+asyncio.run(main())
+"""
+
+
+def _proxy_check(host: str, expect_ok: bool) -> str:
+    """Shell command: CONNECT to host:443 through the proxy; exit 0 iff the outcome matches."""
+    return (
+        "python3 -c \"import socket,sys;s=socket.create_connection(('127.0.0.1',"
+        f"{_PROXY_PORT}),timeout=10);s.sendall(b'CONNECT {host}:443 HTTP/1.1\\r\\n\\r\\n');"
+        "ok=b' 200 ' in s.recv(200);"
+        f"sys.exit(0 if ok=={expect_ok} else 1)\""
+    )
 
 
 class DockerfileReplayError(ValueError):
@@ -179,11 +236,23 @@ class HFJobsEnvironment(BaseEnvironment):
         self._sandbox: Sandbox | None = None
         self._state = _BuildState()
         self._confined = False  # Landlock active for every exec from now on
-        self._landlock_ok = False
+        self._allowed_ports: list[int] = []
         policies = [self.network_policy, *self._phase_network_policies]
-        self._needs_confinement = any(
-            p.network_mode == NetworkMode.NO_NETWORK for p in policies
-        )
+        # The strictest policy any phase needs decides the confinement for the whole
+        # environment (Landlock cannot be relaxed or tightened for running processes).
+        if any(p.network_mode == NetworkMode.NO_NETWORK for p in policies):
+            self._net_mode = "no-network"
+            self._allowed_hosts: list[str] = []
+        elif any(p.network_mode == NetworkMode.ALLOWLIST for p in policies):
+            self._net_mode = "allowlist"
+            self._allowed_hosts = sorted({
+                h for p in policies if p.network_mode == NetworkMode.ALLOWLIST
+                for h in p.allowed_hosts
+            })
+        else:
+            self._net_mode = "public"
+            self._allowed_hosts = []
+        self._needs_confinement = self._net_mode != "public"
 
     # ------------------------------------------------------------------ meta
 
@@ -201,7 +270,12 @@ class HFJobsEnvironment(BaseEnvironment):
     @property
     @override
     def capabilities(self) -> EnvironmentCapabilities:
-        return EnvironmentCapabilities(disable_internet=True, dynamic_network_policy=True)
+        return EnvironmentCapabilities(
+            disable_internet=True,
+            network_allowlist=True,
+            network_allowlist_hostnames=True,
+            dynamic_network_policy=True,
+        )
 
     @property
     def _dockerfile(self) -> Path:
@@ -368,24 +442,76 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         sbx = self._require()
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
+        if self._net_mode == "allowlist":
+            await self._start_allowlist_proxy()
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
             self._confined = False
             msg = (
                 "Landlock network confinement is not working in this HF sandbox, so "
-                f"network_mode='no-network' cannot be enforced ({(check.stderr or '')[-300:]})"
+                f"network_mode='{self._net_mode}' cannot be enforced "
+                f"({(check.stderr or '')[-300:]})"
             )
             if os.environ.get("HF_JOBS_ALLOW_UNENFORCED_NETWORK") == "1":
                 self.logger.warning(msg + " (continuing: HF_JOBS_ALLOW_UNENFORCED_NETWORK=1)")
                 return
             raise RuntimeError(msg + ". Set HF_JOBS_ALLOW_UNENFORCED_NETWORK=1 to run anyway.")
-        self.logger.info("Landlock confinement active: outbound TCP denied")
+        if self._net_mode == "allowlist":
+            for host in self._allowed_hosts:
+                res = await self._raw_exec(_proxy_check(host, True), user="root", timeout_sec=60)
+                if res.return_code != 0:
+                    raise RuntimeError(f"Allowed host {host} not reachable through the proxy: "
+                                       f"{(res.stderr or '')[-300:]}")
+            res = await self._raw_exec(_proxy_check("pypi.org", False), user="root", timeout_sec=60)
+            if res.return_code != 0:
+                raise RuntimeError("Allowlist proxy forwarded a host that is not allowed")
+            self.logger.info(
+                f"Landlock confinement active: TCP only to ports {self._allowed_ports}; "
+                f"HTTPS via proxy to {self._allowed_hosts}"
+            )
+        else:
+            self.logger.info("Landlock confinement active: outbound TCP denied")
+
+    async def _start_allowlist_proxy(self) -> None:
+        if not self._allowed_hosts:
+            raise ValueError("network_mode='allowlist' without allowed hosts")
+        bad = [h for h in self._allowed_hosts if "*" in h or h.replace(".", "").isdigit()]
+        if bad:
+            raise ValueError(f"Only exact hostnames are supported in allowlists, not {bad}")
+        sbx = self._require()
+        await asyncio.to_thread(sbx.files.write, _PROXY_PATH, _PROXY_SCRIPT)
+        hosts = ",".join(self._allowed_hosts)
+        # Started before confinement, so the proxy itself can reach the allowed hosts.
+        await asyncio.to_thread(
+            sbx.run, f"exec python3 {_PROXY_PATH} {_PROXY_PORT} {shlex.quote(hosts)}",
+            shell=True, cwd="/", background=True,
+        )
+        wait = await self._raw_exec(
+            "for i in $(seq 1 50); do python3 -c \"import socket;socket.create_connection("
+            f"('127.0.0.1',{_PROXY_PORT}),timeout=1)\" 2>/dev/null && exit 0; sleep 0.2; done; exit 1",
+            cwd="/", user="root", timeout_sec=30,
+        )
+        if wait.return_code != 0:
+            raise RuntimeError("Allowlist proxy did not start")
+        loopback = os.environ.get("HF_JOBS_LOOPBACK_PORTS", "8765")
+        self._allowed_ports = [_PROXY_PORT, *(int(p) for p in loopback.split(",") if p)]
+        proxy = f"http://127.0.0.1:{_PROXY_PORT}"
+        self._state.env.update({
+            "HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,
+            "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
+        })
 
     @override
     async def _apply_network_policy(self, network_policy: NetworkPolicy) -> None:
         if network_policy.network_mode == NetworkMode.ALLOWLIST:
-            raise ValueError("HF Jobs environment does not support network allowlists")
+            extra = set(network_policy.allowed_hosts) - set(self._allowed_hosts)
+            if self._net_mode != "allowlist" or extra:
+                raise ValueError(
+                    f"Allowlist {sorted(network_policy.allowed_hosts)} was not set up at start "
+                    f"(this environment is {self._net_mode}, hosts {self._allowed_hosts})"
+                )
+            return
         if self._confined and network_policy.network_mode == NetworkMode.PUBLIC:
             # Landlock cannot be lifted from running processes; staying stricter
             # than requested is safe for the phases that follow (collection).
@@ -411,7 +537,9 @@ class HFJobsEnvironment(BaseEnvironment):
         if user is not None and str(user) not in ("root", "0"):
             command = f"exec runuser -u {shlex.quote(str(user))} -- sh -c {shlex.quote(command)}"
         if self._confined:
-            command = f"exec python3 {_CONFINE_PATH} sh -c {shlex.quote(command)}"
+            ports = ",".join(str(p) for p in self._allowed_ports)
+            command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
+                       f"sh -c {shlex.quote(command)}")
         res = await asyncio.to_thread(
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,

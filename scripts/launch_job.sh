@@ -5,7 +5,7 @@
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
 # Usage: [run_ple.sh env vars] scripts/launch_job.sh
-#   MODE           run | regrade (regrade needs RUN, see scripts/regrade_job.sh)
+#   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
 #   HF_TOKEN       defaults to the locally saved HF token
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
@@ -31,7 +31,8 @@ MODE="${MODE:-run}"
 case "$MODE" in
   run) ENTRY=scripts/run_ple.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
-  *) echo "MODE must be run or regrade"; exit 1 ;;
+  selftest) ENTRY=scripts/selftest.sh ;;
+  *) echo "MODE must be run, regrade or selftest"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
