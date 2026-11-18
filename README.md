@@ -6,6 +6,47 @@ task sandboxes on [HF Jobs](https://huggingface.co/docs/hub/jobs-overview), mode
 orchestrator itself in a CPU Job. Built for
 [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam) (PLE).
 
+## Workflow
+
+```mermaid
+flowchart TD
+    dev(["💻 Your machine<br/>scripts/launch_job.sh"])
+    dev -- "committed code as tar.gz<br/>+ HF_TOKEN / JUDGE_API_KEY secrets" --> orch
+
+    subgraph hf["☁️ Hugging Face"]
+        subgraph orch["HF CPU Job: orchestrator"]
+            mode{MODE}
+            run["run_ple.sh<br/>preflight: dataset access + router"]
+            harbor["Harbor + terminus-2<br/>N_ATTEMPTS × tasks, N_CONCURRENT in parallel"]
+            live["harbor_hf.live<br/>watches finished trials"]
+            final["final sync + harbor_hf.upload"]
+            regrade["regrade_job.sh<br/>re-run verifier only for failed grading"]
+            mode -- run --> run --> harbor
+            harbor -. trial finished .-> live
+            harbor -- all trials done --> final
+            mode -- regrade --> regrade
+        end
+
+        ple[("PLE dataset<br/>google/physical-engineerings-last-exam")]
+        sandbox["HF Jobs sandboxes<br/>HFJobsEnvironment<br/>Dockerfile replayed, Landlock no-network"]
+        router["Inference Providers<br/>router.huggingface.co"]
+        traces[("Private traces dataset<br/>TRACES_REPO")]
+
+        ple -- tasks --> harbor
+        harbor <-- "agent commands + verifier" --> sandbox
+        harbor <-- "model calls (LiteLLM)" --> router
+        live -- "traces/#lt;job#gt;/#lt;trial#gt;.jsonl<br/>results/#lt;job#gt;.json" --> traces
+        final -- "runs/#lt;job#gt;.tar.gz" --> traces
+        traces -- "runs/#lt;job#gt;.tar.gz" --> regrade
+        regrade <-- verifier --> sandbox
+        regrade -- "updated traces + results<br/>runs/#lt;job#gt;__regraded-#lt;time#gt;.tar.gz" --> traces
+    end
+
+    judge["LLM judge<br/>(JUDGE_BASE_URL, optional)"]
+    sandbox -. "judge-graded tasks:<br/>only the judge host is allowed" .-> judge
+    status(["💻 scripts/status.sh"]) -. polls .-> traces
+```
+
 ## Layout
 
 | Path | What |
