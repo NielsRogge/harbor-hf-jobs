@@ -68,6 +68,74 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
+## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
+
+**Mean over the 29 tasks: 0.273** (17 non-world tasks 0.230, 12 world tasks 0.333; 87 graded
+trials). Per-task mean of 3 attempts; `python -m harbor_hf.score` reproduces it:
+
+```
+python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
+  ple-zai-org-GLM-5.3-Flash-20261117-173547 ple-zai-org-GLM-5.3-Flash-20261118-110611 \
+  ple-zai-org-GLM-5.3-Flash-20261118-131855 ple-zai-org-GLM-5.3-Flash-20261118-213650 \
+  ple-zai-org-GLM-5.3-Flash-20261118-221545 \
+  --extra ple-zai-org-GLM-5.3-Flash-20261118-233456:emergency-spillway-check
+```
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-20261118-213650 |
+| cooling-water-flush-plan | 3 | 0.169, 0.242, 0.231 | 0.214 | …-20261117-173547 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-20261118-131855 |
+| data-hall-device-takeoff | 3 | 0.000, 0.139, 0.000 | 0.046 | …-20261117-173547 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261118-131855 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261118-131855 |
+| division-26-specifications | 3 | 0.178, 0.146, 0.096 | 0.140 | …-20261117-173547 |
+| emergency-spillway-check | 3 | 0.297, 0.270, 0.270 | 0.279 | …-20261118-213650 + 20261118-233456 |
+| engineers-estimate-check | 3 | 0.565, 0.522, 0.522 | 0.536 | …-20261118-213650 |
+| eor-review-corrections | 3 | 0.191, 0.000, 0.144 | 0.112 | …-20261118-110611 |
+| fill-compaction-acceptance | 3 | 0.611, 0.139, 0.139 | 0.296 | …-20261118-213650 |
+| fire-solve-convergence | 3 | 0.233, 0.256, 0.512 | 0.333 | …-20261118-213650 |
+| fire-test-validation-memo | 3 | 0.389, 0.409, 0.260 | 0.353 | …-20261118-131855 |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.468 | 0.349 | …-20261118-213650 |
+| foundation-strategy | 3 | 0.359, 0.353, 0.325 | 0.346 | …-20261118-110611 |
+| frame-extension-method | 3 | 0.291, 0.342, 0.296 | 0.310 | …-20261117-173547 |
+| heat-rejection-life-cycle-cost | 3 | 0.200, 0.250, 0.200 | 0.217 | …-20261117-173547 |
+| landscape-sheet-revision | 3 | 0.390, 0.208, 0.104 | 0.234 | …-20261118-131855 |
+| les-mesh-resolution | 3 | 0.110, 0.220, 0.122 | 0.150 | …-20261118-213650 |
+| lv-cable-sizing | 3 | 0.223, 0.229, 0.286 | 0.246 | …-20261118-110611 |
+| mv-conveyance-study | 3 | 0.185, 0.191, 0.197 | 0.191 | …-20261117-173547 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-20261118-213650 |
+| pre-application-capacity-response | 3 | 0.154, 0.154, 0.205 | 0.171 | …-20261118-213650 |
+| roof-deck-design | 3 | 0.200, 0.221, 0.157 | 0.193 | …-20261117-173547 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.163, 0.224 | 0.129 | …-20261117-173547 |
+| shoring-design-verification | 3 | 0.311, 0.361, 0.270 | 0.314 | …-20261118-213650 |
+| solar-supplemental-review | 3 | 0.857, 0.870, 0.870 | 0.866 | …-20261118-221545 |
+| solar-witness-test-package | 3 | 0.373, 0.522, 0.522 | 0.473 | …-20261118-221545 |
+| wind-diaphragm-shear | 3 | 0.197, 0.163, 0.168 | 0.176 | …-20261117-173547 |
+
+29/29 tasks scored; mean over tasks = 0.2726
+
+Runs (all in `huggingface/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
+`20261117-173547` (9 code-graded tasks; regraded after a WORKDIR bug), `20261118-110611`
+(3 checks-judge), `20261118-131855` (5 task-image-grader), `20261118-213650` (12 world tasks x 3;
+its 6 solar trials failed the healthcheck on a port gap and are replaced by `20261118-221545`;
+1 emergency-spillway-check trial died when its tmux server disappeared mid-agent, an
+infrastructure failure on a cpu-basic sandbox, replaced by the single-attempt `20261118-233456`).
+
+Caveats: not leaderboard-comparable (terminus-2 is not a leaderboard harness; 150-turn cap;
+terminus-2 has no image input, so the 6 data-hall zeros hit the turn cap, and no MCP client, so in
+world tasks it used the apps only via `curl` to the MCP gateway / web apps). World-task network
+isolation is weaker than for the other 17 tasks: Landlock filters ports not addresses, so
+confined processes could reach any internet host on the ~40 allowed loopback service ports
+(5000-5020, 5432, 6379, 8000, 8081-8082, 8100-8112, 9000, 9980; never 80/443); UDP is not blocked
+anywhere. World images are applied as layers on Docker Hub's current `python:3.13-slim-trixie`
+(same base the images were built on today). Two identical-score patterns (backfeed 0.164 x3,
+permission-to-operate 0.068 x3) were checked: deliverables exist, the judge graded them, the model
+fails the same binding criteria each time. Judge: claude-opus-5-5 (official). Dev leaderboard
+(https://ple-bench.com/leaderboard?set=dev) for context: GLM 5.2 at 0.21-0.26.
+
+<details><summary>Earlier 17-task table (before the world tasks)</summary>
+
 ## Results so far (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 17 of 29 tasks scored, 51 trials, all graded; **mean over tasks 0.230**.
@@ -94,23 +162,13 @@ Judge cost is small (~$0.03 per checks-judge grade; rubric grades not recorded, 
 $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has GLM 5.2 at
 0.21–0.26, Gemini 3.8 Flash 0.19–0.30, DeepSeek-V4.1-Flash 0.05–0.22.
 
-## In flight (updated 2026-11-18 ~21:40 UTC, cloud session 2)
 
-**FULL WORLD RUN RUNNING:** orchestrator job `6afe194ae41aae15936cd1e9`, run
-`ple-zai-org-GLM-5.3-Flash-20261118-213650`: the 12 world tasks x 3, terminus-2, MAX_TURNS=150,
-N_CONCURRENT=12, JOB_TIMEOUT=24h, started 21:36 UTC. Follow `TRIAL`/`ALERT` lines in
-`hf jobs logs 6afe194ae41aae15936cd1e9 --namespace huggingface` and
-`results/ple-zai-org-GLM-5.3-Flash-20261118-213650.json` in the traces dataset. In that run the 2 solar
-tasks fail their healthcheck (HealthcheckError): their worlds use other internal ports
-(OpenProject puma 5007, Wiki.js node 5014/5015, php-fpm 9000; probed). `run_ple.sh` now allows
-5000-5020 + 9000 (confined probe of solar-supplemental-review: identical startup), and a separate
-run for those 2 tasks x 3 was launched: job `6afe2338e41aae15936cdcb9` (~22:20 UTC). Score the
-solar tasks from that run, the other 10 from the main run. When done:
-regrade trials without a reward (`MODE=regrade RUN=...`), then compute the 29-task score.
-All 12 images are in cr.hf.co (`huggingface/ple-world-<task>:e0c21fa`, private). The
-11-stage worlds (probed: footing-settlement-verification) start in ~16 s under confinement
-with the ports `hf_jobs` computes; layer apply there took 323 s.
+</details>
 
+## State (updated 2026-11-18 ~23:50 UTC, cloud session 2): all 29 tasks scored, no jobs running
+
+The full world run, the solar rerun and the single emergency-spillway replacement are done (see
+Results). Background on how world tasks run follows.
 
 **World tasks: facts from the task files** (backfeed-energization-reply; all 12 share the shape):
 `[environment] network_mode = "public"` (build), `[agent] network_mode = "no-network"`,
@@ -197,26 +255,13 @@ the apply, with one retry on failure.
   emergency-spillway-check `6afe0518e41aae15936cc4d6`, pre-application-capacity-response
   `6afe051b545f95df1c068e6b`, permission-to-operate-memo `6afe051de41aae15936cc4dc`
 
-## Next steps
+## Next steps (optional)
 
-1. **Images:** when a build ends, check for `error building image` (log lines with "error" in
-   package names are not errors). The kaniko `/tmp/termination-log` cleanup patch is in
-   `scripts/build_world_image.sh`. Once one push works, build the rest:
-   `for t in ...; do scripts/build_world_image.sh $t; done` (each makes a private container
-   repo `huggingface/ple-world-<task>`; approved for world-task images).
-2. **Probe** each distinct image family (one OpenProject world, one small world):
-   `HF_JOBS_NAMESPACE=huggingface python -m harbor_hf.probe_world IMAGE SLUG` (slug = the
-   `start.sh` argument in task.toml's healthcheck). Note pull time, whether startup completes,
-   the listening ports (put the internal ones in `HF_JOBS_SERVICE_PORTS`, then re-probe with
-   `--confine-ports` = full list), that exec sees the image ENV (PATH, PYTHONPATH), and that a
-   `nohup ... &` from one `sandbox.run` survives. It kills the sandbox at the end.
-3. **Smoke test** one world task: `TASKS=<task> N_ATTEMPTS=1 MAX_TURNS=5 JOB_TIMEOUT=3h
-   HF_JOBS_SERVICE_PORTS=... scripts/launch_job.sh`; check healthcheck, agent, collect hook
-   (db_diff.txt under /app/output/.helpers_cache), artifacts in the verifier, judge grade.
-4. **Full run:** the 12 world tasks x 3, `N_CONCURRENT=12 MAX_TURNS=150 JOB_TIMEOUT=24h` (agent
-   timeout is 6 h per trial). Then report the 29-task terminus-2 score (mean over tasks of the
-   per-task mean of 3 attempts) with the caveats above, plus: world tasks with terminus-2 use
-   the apps only through curl (no MCP client); Landlock port filter (not address); UDP open.
+1. A leaderboard-comparable rerun with an MCP-capable agent (`codex`), as the user planned.
+2. Upstream: the prebuilt-image / layer-apply approach may be useful for Harbor's `hf-sandbox`
+   (a separate session owns that contribution; don't duplicate it).
+3. Images and container repos `huggingface/ple-world-<task>` stay private (they contain task
+   data). The old Docker Space `huggingface/ple-world-backfeed-energization-reply` is unused.
 
 When you finish a chunk of work, update this file's "In flight" / "Next steps" sections and
 commit, so the next session (local or cloud) can pick up from here.
