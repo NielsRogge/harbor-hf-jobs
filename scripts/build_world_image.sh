@@ -45,6 +45,12 @@ DF=$(curl -sfL -H "Authorization: Bearer $HF_TOKEN" \
 DF="# harbor-hf-jobs: original PLE Dockerfile ($SHA) without optional secret-mount flags (kaniko)
 ${DF//RUN --mount=type=secret,id=github_token,required=false /RUN }"
 grep -q -- "--mount=type" <<<"$(sed 1d <<<"$DF")" && { echo "Unexpected --mount left in Dockerfile"; exit 1; }
+# Kaniko runs RUN steps in the Job's own filesystem, where HF Jobs mounts
+# /tmp/termination-log; the world install scripts' `rm -rf ... /tmp/* ...` cleanup then fails
+# on that busy mount. After each `COPY tools...`, make those cleanups skip it (the file is
+# not part of the image either way).
+TMP_PATCH='RUN grep -rlE "rm -rf .* /tmp/\*" /app/tools 2>/dev/null | xargs -r sed -i -E "s# /tmp/\*( |$)# \$(find /tmp -mindepth 1 -maxdepth 1 ! -name termination-log)\1#g" || true'
+DF=$(TMP_PATCH="$TMP_PATCH" awk '{print} /^COPY tools/ {print ENVIRON["TMP_PATCH"]}' <<<"$DF")
 DF_B64=$(printf '%s' "$DF" | base64 | tr -d '\n')
 
 secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
