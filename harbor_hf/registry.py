@@ -186,21 +186,26 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
             "/root/.hf-jobs-bin/python3 && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
             shell=True, check=False)
+    pid_path = "/root/.hf-jobs-layers.pid"
     sbx.run(f"HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup /root/.hf-jobs-bin/python3 {SCRIPT_PATH} "
-            f"{PLAN_PATH} > {log_path} 2>&1 &", shell=True, check=False)
+            f"{PLAN_PATH} > {log_path} 2>&1 & echo $! > {pid_path}", shell=True, check=False)
     deadline = time.monotonic() + timeout
     log = ""
     while time.monotonic() < deadline:
         time.sleep(10)
-        r = sbx.run(f"cat {log_path}; pgrep -f {SCRIPT_PATH} >/dev/null 2>&1 || "
-                    f"(ls /proc/[0-9]*/cmdline | xargs grep -l {SCRIPT_PATH} 2>/dev/null | grep -qv self "
-                    f"|| echo __EXITED__)", shell=True, check=False, timeout=60)
+        # Liveness by PID (a pattern match on the command line would match this shell).
+        r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
+                    shell=True, check=False, timeout=60)
         log = r.stdout or ""
         if "ALL LAYERS APPLIED" in log:
-            sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} /root/.hf-jobs-bin", shell=True,
+            sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} {pid_path} /root/.hf-jobs-bin", shell=True,
                     check=False)
             return log.replace("__EXITED__", "").strip()
         if "__EXITED__" in log:
+            # The script may have finished between the cat and the liveness check.
+            log = sbx.run(f"cat {log_path}", shell=True, check=False).stdout or log
+            if "ALL LAYERS APPLIED" in log:
+                continue
             break
     sbx.run(f"rm -f {PLAN_PATH}", shell=True, check=False)
     raise RuntimeError(f"Applying {image_plan['image']} layers failed: {log[-2000:]}")

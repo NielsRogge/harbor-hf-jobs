@@ -453,13 +453,10 @@ class HFJobsEnvironment(BaseEnvironment):
                 )
             self._prebuilt = template.replace("{task}", self._task_name)
             image = self._prebuilt
-            layer_plan = None
             if registry.is_private_hf_image(image):
                 # Jobs can't pull private cr.hf.co images: start from the public base and
                 # apply the build layers inside the sandbox (see harbor_hf/registry.py).
-                base = _final_base_image(instrs)
-                layer_plan = await asyncio.to_thread(registry.plan, image, base)
-                image = base
+                image = _final_base_image(instrs)
         else:
             pre_from_args: dict[str, str] = {}
             for ins in instrs:
@@ -486,10 +483,19 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
-        if self._prebuilt and layer_plan is not None:
-            log = await asyncio.to_thread(
-                registry.materialize, self._sandbox, layer_plan,
-                self.task_env_config.build_timeout_sec)
+        if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
+            # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
+            for attempt in (1, 2):  # a retry gets a fresh token (e.g. after a 401 on a blob)
+                layer_plan = await asyncio.to_thread(registry.plan, self._prebuilt, image)
+                try:
+                    log = await asyncio.to_thread(
+                        registry.materialize, self._sandbox, layer_plan,
+                        self.task_env_config.build_timeout_sec)
+                    break
+                except RuntimeError as e:
+                    if attempt == 2:
+                        raise
+                    self.logger.warning(f"Retrying layer apply with a fresh token: {e}")
             self._state.env.update(layer_plan["env"])
             self._state.workdir = layer_plan["workdir"]
             self._state.user = layer_plan["user"]
@@ -619,6 +625,9 @@ class HFJobsEnvironment(BaseEnvironment):
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
         if service_ports := self._service_ports():
+            # Landlock filters ports, not addresses: never open the web's own ports.
+            if bad := {80, 443} & set(service_ports):
+                raise ValueError(f"Service ports {sorted(bad)} would allow web access to any host")
             self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
             self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
         self._confined = True

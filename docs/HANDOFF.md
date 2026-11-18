@@ -153,7 +153,23 @@ outbound TCP to pypi.org:443 is denied. `run_ple.sh` defaults
 `HF_JOBS_SERVICE_PORTS=5008,5013,5432,6379,8082,9980`. Port 80 stays closed (allowing it would
 allow plain HTTP to any host); the agent uses the apps on 5009/5014/8081 or the MCP gateway.
 
-**Smoke test:** job `6afe1114e41aae15936ccd04` (backfeed, 1 attempt, MAX_TURNS=5, judge on).
+**Smoke test passed:** job `6afe119ae41aae15936ccd54` = run `ple-zai-org-GLM-5.3-Flash-20261118-210006`
+(backfeed, 1 attempt, MAX_TURNS=5): layers applied (1.2 + 7.1 GB, ~4 min), world healthy,
+agent ran confined, collect hook wrote db_diff.txt (0 changes), artifacts reached the separate
+grader (task image + /tests, judge-only allowlist), judge claude-opus-5-5 graded 17 rubric items;
+reward 0.0 (no .docx after 5 turns, as expected); 13 min total. (First attempt
+`6afe1114...` died on a bash quoting bug in the image-template default, fixed.)
+
+**Network caveat for world tasks (report this):** Landlock filters ports, not addresses, so a
+confined process in a world task can reach *any* internet host on the ~23 allowed service ports
+(5008-5014, 5432, 6379, 8000, 8081-8082, 8100-8112, 9980). 80 and 443 are never allowed
+(`start()` refuses them). Isolation is therefore weaker than for the other 17 tasks (no ports,
+or only the judge proxy).
+
+**Review fixes (from the local session):** `registry.materialize` checks liveness by PID (the
+`pgrep -f` check matched its own shell, so a crash waited the full timeout; now a failed apply
+fails in ~11 s); the pull token (600 s lifetime) is fetched after `Sandbox.create`, right before
+the apply, with one retry on failure.
 
 **Image builds (kaniko jobs, `scripts/build_world_image.sh`), all started 2026-11-18:**
 - done: backfeed-energization-reply, engineers-estimate-check, fire-solve-convergence,
