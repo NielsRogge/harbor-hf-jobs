@@ -66,7 +66,8 @@ else
   # Redis 6379, nginx 8082, Collabora 9980), measured with harbor_hf.probe_world. Not 80: a
   # socat hostname forwarder listens there, and allowing 80 would allow HTTP to any host.
   export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5008,5013,5432,6379,8082,9980}"
-  export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-cr.hf.co/${HF_JOBS_NAMESPACE:-huggingface}/ple-world-{task}:${_rev:0:7}}"
+  _tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${_rev:0:7}"
+  export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 fi
 
 BILL_HEADER=()

@@ -451,7 +451,7 @@ class HFJobsEnvironment(BaseEnvironment):
                     "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
                     "to run from a prebuilt image)"
                 )
-            self._prebuilt = template.format(task=self._task_name)
+            self._prebuilt = template.replace("{task}", self._task_name)
             image = self._prebuilt
             layer_plan = None
             if registry.is_private_hf_image(image):
