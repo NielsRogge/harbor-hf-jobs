@@ -1,6 +1,6 @@
 """Prepare a local copy of PLE tasks whose judge-graded verifiers may reach the judge.
 
-PLE's `checks-judge` tasks ship with `network_mode = "no-network"` for the verifier.
+PLE's judge-graded tasks (`checks-judge` and `rubric`) ship with `network_mode = "no-network"` for the verifier.
 As the dataset README describes, they are run from a local copy whose task.toml allows
 the judge's host under both [verifier] and [verifier.environment]. Other tasks are
 copied unchanged.
@@ -47,7 +47,7 @@ def prepare(tasks: list[str], judge_host: str, out: Path, revision: str | None) 
     for t in tasks:
         path = out / "tasks" / t / "task.toml"
         cfg = tomllib.loads(path.read_text())
-        if cfg.get("metadata", {}).get("grading") != "checks-judge":
+        if cfg.get("metadata", {}).get("grading") not in ("checks-judge", "rubric"):
             continue
         new = allow_judge(path.read_text(), judge_host)
         new_cfg = tomllib.loads(new)

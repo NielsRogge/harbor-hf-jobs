@@ -40,6 +40,7 @@ import json
 import os
 import shlex
 import tempfile
+import tomllib
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -277,12 +278,39 @@ class HFJobsEnvironment(BaseEnvironment):
             dynamic_network_policy=True,
         )
 
+    @staticmethod
+    def _task_image_context(environment_dir: Path) -> Path | None:
+        """For a `verifier_image = "task"` grader: the task's environment/ to build from.
+
+        Harbor hands the verifier environment the task's tests/ dir. When that has no
+        Dockerfile and the task declares `verifier_image = "task"`, the grader image is
+        the task's own image plus tests/ at /tests (as the PLE kit builds it:
+        `FROM <task image>` + `COPY . /tests`).
+        """
+        if (environment_dir / "Dockerfile").exists():
+            return None
+        task_dir = environment_dir.parent
+        env_dir = task_dir / "environment"
+        try:
+            meta = tomllib.loads((task_dir / "task.toml").read_text()).get("metadata", {})
+        except (OSError, tomllib.TOMLDecodeError):
+            return None
+        if meta.get("verifier_image") == "task" and (env_dir / "Dockerfile").exists():
+            return env_dir
+        return None
+
+    @property
+    def _build_context(self) -> Path:
+        return self._task_image_context(self.environment_dir) or self.environment_dir
+
     @property
     def _dockerfile(self) -> Path:
-        return self.environment_dir / "Dockerfile"
+        return self._build_context / "Dockerfile"
 
     @override
     def _validate_definition(self):
+        if self._task_image_context(self.environment_dir) is not None:
+            return
         require_agent_environment_definition(
             self.environment_dir, docker_image=self.task_env_config.docker_image
         )
@@ -334,6 +362,10 @@ class HFJobsEnvironment(BaseEnvironment):
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
         await self._replay(instrs[instrs.index(froms[0]) + 1 :])
+        if self._task_image_context(self.environment_dir) is not None:
+            # Grader image = task image + tests/ (COPY . /tests).
+            await self.upload_dir(self.environment_dir, "/tests")
+            self.logger.info("Task-image grader: task image replayed, tests/ copied to /tests")
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
@@ -412,8 +444,8 @@ class HFJobsEnvironment(BaseEnvironment):
         for src in srcs:
             if "://" in src:
                 raise DockerfileReplayError(f"Remote {ins.op} not supported: {src}")
-            local = (self.environment_dir / src).resolve()
-            if not local.is_relative_to(self.environment_dir.resolve()):
+            local = (self._build_context / src).resolve()
+            if not local.is_relative_to(self._build_context.resolve()):
                 raise DockerfileReplayError(f"{ins.op} source outside context: {src}")
             if local.is_dir():
                 target = dest
