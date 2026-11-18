@@ -6,8 +6,8 @@ can't start from a private `cr.hf.co/<ns>/<repo>:<tag>` image. Kaniko builds
 plus a few build layers, so instead:
 
 1. On the orchestrator: get a short-lived *pull-only* registry token for that one repo
-   (never the HF token), the image manifest + config, and the base image's layer digests
-   from Docker Hub (`plan()`).
+   (never the HF token), the image manifest + config; the build layers are the ones the
+   config history attributes to kaniko (`plan()`).
 2. Start the sandbox from the public base image.
 3. In the sandbox, stream each non-base layer into `/` with tar and apply OCI whiteouts
    (`LAYER_SCRIPT`, reads the plan from a file it deletes first).
@@ -88,8 +88,15 @@ def plan(image: str, base_image: str) -> dict:
     base_url = f"https://{host}/v2/{repo}"
     manifest = _platform_manifest(base_url, tag, bearer)
     config = _get(f"{base_url}/blobs/{manifest['config']['digest']}", bearer, accept=None)
-    base_layers = _docker_hub_layers(base_image)
-    layers = [layer for layer in manifest["layers"] if layer["digest"] not in base_layers]
+    # Non-empty history entries map 1:1 to layers; kaniko marks its own (author "kaniko"),
+    # everything before is the base image (no Docker Hub lookup: it rate-limits).
+    hist = [h for h in config.get("history") or [] if not h.get("empty_layer")]
+    if len(hist) == len(manifest["layers"]) and any(h.get("author") == "kaniko" for h in hist):
+        n_base = next(i for i, h in enumerate(hist) if h.get("author") == "kaniko")
+        layers = manifest["layers"][n_base:]
+    else:
+        base_layers = _docker_hub_layers(base_image)
+        layers = [layer for layer in manifest["layers"] if layer["digest"] not in base_layers]
     cfg = config.get("config") or {}
     return {
         "image": image,
@@ -107,13 +114,14 @@ def plan(image: str, base_image: str) -> dict:
 PLAN_PATH = "/root/.hf-jobs-layers.json"
 SCRIPT_PATH = "/root/.hf-jobs-layers.py"
 # Runs as root in the sandbox (python3 is in the base image; curl may not be).
-LAYER_SCRIPT = r'''import json, os, shutil, subprocess, sys, time, urllib.request
+LAYER_SCRIPT = r'''import json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
 plan = json.load(open(sys.argv[1])); os.unlink(sys.argv[1])  # the token never stays on disk
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k):
         return None
 opener = urllib.request.build_opener(NoRedirect)
-SKIP = ("proc/", "sys/", "dev/", "etc/hosts", "etc/hostname", "etc/resolv.conf", "tmp/termination-log")
+SKIP = ("proc", "sys", "dev", "etc/hosts", "etc/hostname", "etc/resolv.conf", "tmp/termination-log",
+        "tmp/.sbx-server", ".hf-sbx-server")
 def stream(digest):
     req = urllib.request.Request(plan["blob_url"] + digest)
     req.add_header("Authorization", "Bearer " + plan["bearer"])
@@ -125,52 +133,74 @@ def stream(digest):
         raise
 t0 = time.time()
 for layer in plan["layers"]:
-    src = stream(layer["digest"])
-    comp = "-z" if "gzip" in layer["media_type"] or layer["media_type"].endswith("tar.gz") else (
-        "--zstd" if "zstd" in layer["media_type"] else "-z")
-    tar = subprocess.Popen(["tar", "-x", comp, "-f", "-", "-C", "/", "--numeric-owner",
-                            "--same-owner", "-p", "--overwrite", "--warning=no-unknown-keyword",
-                            "--anchored", *[f"--exclude={p}{s.rstrip('/')}" for s in SKIP for p in ("", "./")],
-                            "--exclude=*/.wh.*", "--exclude=.wh.*"],
-                           stdin=subprocess.PIPE)
-    # Whiteouts are recorded from the stream listing: run a second pass over the names.
-    names = []
-    lister = subprocess.Popen(["tar", "-t", comp, "-f", "-"], stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, text=True)
-    import threading
-    out = []
-    th = threading.Thread(target=lambda: out.extend(lister.stdout.read().splitlines()))
-    th.start()
-    while chunk := src.read(1 << 20):
-        tar.stdin.write(chunk); lister.stdin.write(chunk)
-    tar.stdin.close(); lister.stdin.close()
-    if tar.wait() != 0:
-        sys.exit(f"tar failed for {layer['digest']}")
-    lister.wait(); th.join()
-    for n in out:
-        n = n.lstrip("./")
-        base = os.path.basename(n)
+    mt = layer["media_type"]
+    comp = "--zstd" if "zstd" in mt else ("-z" if "gzip" in mt or mt.endswith("tar.gz") else "-z")
+    excl = [f"--exclude={p}{s}" for s in SKIP for p in ("", "./", "/")]
+    names_path = f"/root/.hf-jobs-layer-names"
+    with open(names_path, "w") as names:
+        tar = subprocess.Popen([os.environ.get("HF_JOBS_TAR", "tar"), "-x", "-v", comp, "-f", "-", "-C", "/", "--numeric-owner",
+                                "--same-owner", "-p", "--overwrite", "--anchored", *excl],
+                               stdin=subprocess.PIPE, stdout=names)
+        src = stream(layer["digest"])
+        while chunk := src.read(1 << 20):
+            tar.stdin.write(chunk)
+        tar.stdin.close()
+        if tar.wait() != 0:
+            sys.exit(f"tar failed for {layer['digest']}")
+    wh = 0
+    for n in open(names_path).read().splitlines():
+        n = n.strip().lstrip("./")
+        base = os.path.basename(n.rstrip("/"))
         if not base.startswith(".wh."):
             continue
-        d = os.path.join("/", os.path.dirname(n))
-        if base == ".wh..wh..opq":  # opaque dir: contents come only from this layer
-            continue  # already extracted over; lower-layer leftovers are harmless here
+        d = os.path.join("/", os.path.dirname(n.rstrip("/")))
+        os.unlink(os.path.join(d, base)) if os.path.lexists(os.path.join(d, base)) else None
+        if base == ".wh..wh..opq":  # opaque dir: rare in kaniko snapshots; lower leftovers stay
+            continue
         target = os.path.join(d, base[4:])
         if os.path.isdir(target) and not os.path.islink(target):
             shutil.rmtree(target, ignore_errors=True)
         elif os.path.lexists(target):
             os.unlink(target)
-    print(f"layer {layer['digest'][7:19]} {layer['size']/1e6:.0f} MB done at {time.time()-t0:.0f}s", flush=True)
+        wh += 1
+    os.unlink(names_path)
+    print(f"layer {layer['digest'][7:19]} {layer['size']/1e6:.0f} MB ({wh} whiteouts) "
+          f"done at {time.time()-t0:.0f}s", flush=True)
+print("ALL LAYERS APPLIED", flush=True)
 '''
 
 
 def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
-    """Apply the plan's layers inside a running sandbox (as root). Returns the log."""
+    """Apply the plan's layers inside a running sandbox (as root). Returns the log.
+
+    Runs in the background and is polled, so no single sandbox request stays open for
+    the many minutes a multi-GB layer takes.
+    """
+    import time
+
+    log_path = "/root/.hf-jobs-layers.log"
     sbx.files.write(SCRIPT_PATH, LAYER_SCRIPT)
     sbx.files.write(PLAN_PATH, json.dumps(image_plan))
-    r = sbx.run(f"python3 {SCRIPT_PATH} {PLAN_PATH}; rc=$?; rm -f {PLAN_PATH} {SCRIPT_PATH}; exit $rc",
-                shell=True, timeout=timeout, check=False)
-    log = (r.stdout or "") + (r.stderr or "")
-    if r.exit_code != 0:
-        raise RuntimeError(f"Applying {image_plan['image']} layers failed ({r.exit_code}): {log[-2000:]}")
-    return log
+    # Private copies of the interpreter and tar: the layers overwrite the originals, and a
+    # running executable can't be replaced in place ("Text file busy").
+    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
+            "/root/.hf-jobs-bin/python3 && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
+            shell=True, check=False)
+    sbx.run(f"HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup /root/.hf-jobs-bin/python3 {SCRIPT_PATH} "
+            f"{PLAN_PATH} > {log_path} 2>&1 &", shell=True, check=False)
+    deadline = time.monotonic() + timeout
+    log = ""
+    while time.monotonic() < deadline:
+        time.sleep(10)
+        r = sbx.run(f"cat {log_path}; pgrep -f {SCRIPT_PATH} >/dev/null 2>&1 || "
+                    f"(ls /proc/[0-9]*/cmdline | xargs grep -l {SCRIPT_PATH} 2>/dev/null | grep -qv self "
+                    f"|| echo __EXITED__)", shell=True, check=False, timeout=60)
+        log = r.stdout or ""
+        if "ALL LAYERS APPLIED" in log:
+            sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} /root/.hf-jobs-bin", shell=True,
+                    check=False)
+            return log.replace("__EXITED__", "").strip()
+        if "__EXITED__" in log:
+            break
+    sbx.run(f"rm -f {PLAN_PATH}", shell=True, check=False)
+    raise RuntimeError(f"Applying {image_plan['image']} layers failed: {log[-2000:]}")

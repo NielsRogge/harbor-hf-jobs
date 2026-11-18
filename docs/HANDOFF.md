@@ -94,7 +94,7 @@ Judge cost is small (~$0.03 per checks-judge grade; rubric grades not recorded, 
 $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has GLM 5.2 at
 0.21–0.26, Gemini 3.8 Flash 0.19–0.30, DeepSeek-V4.1-Flash 0.05–0.22.
 
-## In flight (updated 2026-11-18 ~19:40 UTC, cloud session 2)
+## In flight (updated 2026-11-18 ~20:40 UTC, cloud session 2)
 
 **World tasks: facts from the task files** (backfeed-energization-reply; all 12 share the shape):
 `[environment] network_mode = "public"` (build), `[agent] network_mode = "no-network"`,
@@ -123,9 +123,35 @@ Dead end, leave it: Docker Space `huggingface/ple-world-backfeed-energization-re
 free `cpu-basic`) OOMs at OpenProject's asset precompile on any Space hardware. The first kaniko
 build `6afdf04de41aae15936cb96f` failed on the busy `/tmp/termination-log` mount (patched).
 
-**Image builds (kaniko jobs, `scripts/build_world_image.sh`):**
-- `6afdf900545f95df1c06859e` backfeed-energization-reply (started 19:14 UTC)
-- `6afdfbede41aae15936cbf39` engineers-estimate-check (started ~19:30; 3 stages, proves the push path)
+**Why image layers are applied by hand (harbor_hf/registry.py):** a sandbox/Job can't start
+from a private `cr.hf.co` image. `Sandbox.create(image="cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa",
+flavor="cpu-upgrade", namespace="huggingface", start_timeout=1800)` → job `6afe0526545f95df1c068e73`
+ended `ERROR`: *"Job image specification error: Back-off pulling image
+"cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa""* within seconds (a pull/auth
+failure, not a timeout). The Jobs API takes no registry credentials (only Inference Endpoints
+have `container_registry_username/password`), and the images can't be public (task data). So:
+the orchestrator gets a short-lived **pull-only token scoped to that one repo** from
+`huggingface.co/api/registry/token` (the HF token never enters the sandbox); the sandbox starts
+from the public base (`python:3.13-slim-trixie`, the final stage's root `FROM`); the build layers
+(those the image config history attributes to `kaniko`) are streamed from cr.hf.co (307 → HF
+CDN, ~140 MB/s) into `/` with private copies of python3/tar (running binaries can't be
+overwritten), whiteouts applied; the image config's Env/WorkingDir/User are used for every exec.
+Measured: engineers-estimate-check, 1.1 GB + 6.2 GB layers applied in **178 s** on cpu-upgrade;
+Python, /app/tools, user gemini all present. Fixed on the way: the Docker Hub lookup for base
+layers got HTTP 429 (replaced by the kaniko history), a text/bytes pipe bug, "Text file busy".
+Caveat: if Docker Hub's `python:3.13-slim-trixie` tag moves, the base under the build layers
+differs slightly from the build's base.
+
+**Image builds (kaniko jobs, `scripts/build_world_image.sh`), all started 2026-11-18:**
+- done: backfeed-energization-reply (`6afdf900545f95df1c06859e`),
+  engineers-estimate-check (`6afdfbede41aae15936cbf39`, pushed `sha256:09e44a76…`)
+- running (started ~20:05 UTC): footing-settlement-verification `6afe0507e41aae15936cc4c4`,
+  solar-supplemental-review `6afe0509545f95df1c068e56`, solar-witness-test-package
+  `6afe050c545f95df1c068e5a`, fire-solve-convergence `6afe050ee41aae15936cc4cb`,
+  les-mesh-resolution `6afe0511545f95df1c068e5f`, fill-compaction-acceptance
+  `6afe0513545f95df1c068e66`, shoring-design-verification `6afe0516e41aae15936cc4d3`,
+  emergency-spillway-check `6afe0518e41aae15936cc4d6`, pre-application-capacity-response
+  `6afe051b545f95df1c068e6b`, permission-to-operate-memo `6afe051de41aae15936cc4dc`
 
 ## Next steps
 
