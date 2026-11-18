@@ -30,7 +30,8 @@ prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
 ``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
 see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
-image plus tests/ at /tests.
+image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
+applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
 
 Service tasks ("worlds"): a task with an [environment.healthcheck] starts services
 inside the sandbox (PLE: MCP gateway on 8000, MCP servers, web apps, databases).
@@ -83,6 +84,8 @@ from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPol
 from harbor.models.trial.paths import TrialPaths
 
 from huggingface_hub import Sandbox
+
+from harbor_hf import registry
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -253,6 +256,18 @@ def _final_stage_chain(instrs: list[_Instr]) -> list[_Instr]:
         base, body = by_name[base.lower()]
         chain.append(body)
     return [i for body in reversed(chain) for i in body]
+
+
+def _final_base_image(instrs: list[_Instr]) -> str:
+    """The external image the final stage is ultimately built FROM."""
+    stages = _stages(instrs)
+    by_name = {name: base for base, name, _ in stages if name}
+    base = stages[-1][0]
+    seen: set[str] = set()
+    while base.lower() in by_name and base.lower() not in seen:
+        seen.add(base.lower())
+        base = by_name[base.lower()]
+    return base
 
 
 def _url_port(url: str | None) -> int | None:
@@ -438,6 +453,13 @@ class HFJobsEnvironment(BaseEnvironment):
                 )
             self._prebuilt = template.format(task=self._task_name)
             image = self._prebuilt
+            layer_plan = None
+            if registry.is_private_hf_image(image):
+                # Jobs can't pull private cr.hf.co images: start from the public base and
+                # apply the build layers inside the sandbox (see harbor_hf/registry.py).
+                base = _final_base_image(instrs)
+                layer_plan = await asyncio.to_thread(registry.plan, image, base)
+                image = base
         else:
             pre_from_args: dict[str, str] = {}
             for ins in instrs:
@@ -464,7 +486,15 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
-        if self._prebuilt:
+        if self._prebuilt and layer_plan is not None:
+            log = await asyncio.to_thread(
+                registry.materialize, self._sandbox, layer_plan,
+                self.task_env_config.build_timeout_sec)
+            self._state.env.update(layer_plan["env"])
+            self._state.workdir = layer_plan["workdir"]
+            self._state.user = layer_plan["user"]
+            self.logger.info(f"Prebuilt image {self._prebuilt} applied on {image}: {log.strip()}")
+        elif self._prebuilt:
             # The image is the built Dockerfile; only exec defaults are not in our hands.
             for ins in _final_stage_chain(instrs):
                 if ins.op == "WORKDIR":

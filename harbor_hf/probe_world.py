@@ -17,6 +17,8 @@ import time
 
 from huggingface_hub import Sandbox
 
+from harbor_hf import registry
+
 
 
 def _hf_jobs_constants() -> tuple[str, str]:
@@ -50,16 +52,32 @@ def main() -> None:
     ap.add_argument("--flavor", default="cpu-upgrade")
     ap.add_argument("--confine-ports", default=None)
     ap.add_argument("--wait", type=int, default=1200)
+    ap.add_argument("--base", default="python:3.13-slim-trixie",
+                    help="public base the private image was built FROM")
     a = ap.parse_args()
     t0 = time.time()
-    sbx = Sandbox.create(image=a.image, flavor=a.flavor,
+    layer_plan = None
+    image = a.image
+    if registry.is_private_hf_image(a.image):
+        layer_plan = registry.plan(a.image, a.base)
+        print("layers to apply:", [(x["digest"][7:19], x["size"] // 10**6) for x in layer_plan["layers"]],
+              "env:", sorted(layer_plan["env"]), "workdir:", layer_plan["workdir"],
+              "user:", layer_plan["user"], flush=True)
+        image = a.base
+    sbx = Sandbox.create(image=image, flavor=a.flavor,
                          namespace=os.environ.get("HF_JOBS_NAMESPACE", "huggingface"),
                          idle_timeout="30m", start_timeout=1800.0,
                          labels={"harbor-probe": "world"})
     print(f"sandbox {sbx.id} ready after {time.time() - t0:.0f}s", flush=True)
     try:
+        env = layer_plan["env"] if layer_plan else None
+        if layer_plan:
+            t1 = time.time()
+            print(registry.materialize(sbx, layer_plan), f"(applied in {time.time() - t1:.0f}s)",
+                  flush=True)
+
         def sh(cmd, timeout=120):
-            r = sbx.run(cmd, shell=True, timeout=timeout, check=False)
+            r = sbx.run(cmd, shell=True, timeout=timeout, check=False, env=env)
             return (r.stdout or "") + (r.stderr or ""), r.exit_code
 
         print(sh("id; echo PATH=$PATH; echo PYTHONPATH=$PYTHONPATH; "
