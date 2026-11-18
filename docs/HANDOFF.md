@@ -94,67 +94,59 @@ Judge cost is small (~$0.03 per checks-judge grade; rubric grades not recorded, 
 $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has GLM 5.2 at
 0.21–0.26, Gemini 3.8 Flash 0.19–0.30, DeepSeek-V4.1-Flash 0.05–0.22.
 
-## In flight: building the first world-task image
+## In flight (updated 2026-11-18 ~19:40 UTC, cloud session 2)
 
-The remaining 12 tasks are **world tasks** (all `rubric`, `verifier_image = "task"`):
-engineers-estimate-check, footing-settlement-verification, solar-supplemental-review,
-solar-witness-test-package, fire-solve-convergence, les-mesh-resolution,
-fill-compaction-acceptance, shoring-design-verification, emergency-spillway-check,
-pre-application-capacity-response, permission-to-operate-memo, backfeed-energization-reply.
-Each has a 14-stage Dockerfile (`COPY --from`, BuildKit secret mounts) with FreeCAD,
-LibreOffice, MySQL, PostgreSQL, Nextcloud, OpenProject, Wiki.js and MCP tool servers, a
-`docker-compose.yml` with one service (`world`), `[[environment.mcp_servers]]`
-(`http://127.0.0.1:8000/mcp/`), a healthcheck that launches `/app/tools/start.sh <slug>`
-(start period 600 s), agent user `gemini`, and a verifier `collect` hook. Up to 12 GB RAM.
+**World tasks: facts from the task files** (backfeed-energization-reply; all 12 share the shape):
+`[environment] network_mode = "public"` (build), `[agent] network_mode = "no-network"`,
+`user = "gemini"`, `[verifier] environment_mode = "separate"`, `no-network` (judge_tasks patches it
+to allow the judge), `verifier_image = "task"`. `artifacts = ["/filesystem", "/app/output",
+"/app/tools/.apps_data", "/logs/agent"]` are copied into the verifier env. The healthcheck
+(`start_period 600 s`, 24 retries x 5 s) runs `nohup /app/tools/start.sh <slug> &` once and waits
+for "Startup complete!" + the MCP gateway on 8000. The collect hook (root, main service) runs
+`/app/tools/snapshot.sh` + `db_diff.py` (needs the DBs). `tools/mcp.json`: MCP servers on
+8100-8112; `tools/webapps.json`: OpenProject 5009, Wiki.js 5014, Nextcloud 8081. terminus-2 gets
+the MCP URL appended to its instruction (no MCP client; it can `curl`). Only 5 tasks
+(backfeed, permission-to-operate-memo, pre-application-capacity-response,
+solar-supplemental-review, solar-witness-test-package) have OpenProject/Nextcloud/Wiki.js; the
+other 7 have 3-11 stage Dockerfiles without them. Agent memory 4-12 GB.
 
-What was tried for images:
-- Docker Space `huggingface/ple-world-backfeed-energization-reply` (private, now on free
-  `cpu-basic`): three builds all **OOMKilled** at OpenProject's `rake assets:precompile`,
-  also with `cpu-upgrade` hardware and with `NODE_OPTIONS=--max-old-space-size=3072` (the
-  builder's memory is fixed). That Space's Dockerfile carries the Node-cap edit; it is a dead
-  end, leave it.
-- **Current route:** kaniko in a `cpu-performance` Job pushing to HF's container registry.
-  Container Images is enabled for `huggingface`; private repo
-  `huggingface/ple-world-backfeed-energization-reply` exists. A first kaniko build
-  (`6afdf04de41aae15936cb96f`) failed after 30 min: `nextcloud_browser/scripts/install.sh`
-  runs `rm -rf ... /tmp/* ...`, and under kaniko RUN steps run in the Job's own filesystem,
-  where `/tmp/termination-log` is a busy mount. `scripts/build_world_image.sh` now inserts a
-  patch after each `COPY tools...` that makes those cleanups skip that file. Build job
-  **`6afdf900545f95df1c06859e`** (started 2026-11-18 ~19:16 UTC, 3 h timeout, launched with
-  the script) builds `cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa`.
-  Check it: `hf jobs inspect 6afdf900545f95df1c06859e --namespace huggingface` and
-  `hf jobs logs ...`. Kaniko builds stages serially (the first stage alone takes ~30 min);
-  watch for OpenProject's "Precompiling assets" → "Assets precompiled", then the snapshot and
-  push. Log lines with "error" in package names are not errors; the real failure line starts
-  with `error building image`. If it fails, read the lines just before that, fix in
-  `scripts/build_world_image.sh`, commit, and rerun the script.
+**Code (committed):** `harbor_hf/hf_jobs.py` runs multi-stage Dockerfiles from
+`HF_JOBS_IMAGE_TEMPLATE` (`run_ple.sh` defaults it to
+`cr.hf.co/<ns>/ple-world-{task}:e0c21fa`); only the final stage's WORKDIR/USER are applied.
+For tasks with a healthcheck, Landlock allows TCP to the "service ports" (EXPOSE, loopback MCP
+URLs, tools/mcp.json, tools/webapps.json, `HF_JOBS_SERVICE_PORTS`), and the healthcheck
+(service startup), agent and collect hook all run under that same confinement (≈ Docker
+`--network none` + loopback). The apps' internal ports (DBs etc.) still have to be found with
+`python -m harbor_hf.probe_world IMAGE SLUG` and put into `HF_JOBS_SERVICE_PORTS`.
+
+Dead end, leave it: Docker Space `huggingface/ple-world-backfeed-energization-reply` (private,
+free `cpu-basic`) OOMs at OpenProject's asset precompile on any Space hardware. The first kaniko
+build `6afdf04de41aae15936cb96f` failed on the busy `/tmp/termination-log` mount (patched).
+
+**Image builds (kaniko jobs, `scripts/build_world_image.sh`):**
+- `6afdf900545f95df1c06859e` backfeed-energization-reply (started 19:14 UTC)
+- `6afdfbede41aae15936cbf39` engineers-estimate-check (started ~19:30; 3 stages, proves the push path)
 
 ## Next steps
 
-1. **Finish the backfeed image** (above). Then verify a sandbox can start from it:
-   `Sandbox.create(image="cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa",
-   flavor="cpu-upgrade", namespace="huggingface")` — check pull time, that
-   `/app/tools/start.sh ee-w014-halbray-backfeed-reply-57e00138` reaches "Startup complete!",
-   and that `http://127.0.0.1:8000/mcp/` answers. Kill the sandbox afterwards.
-2. **Backend support for prebuilt images** in `harbor_hf/hf_jobs.py`: for tasks whose
-   Dockerfile can't be replayed (multi-stage), start from the registry image (e.g. a mapping
-   task → `cr.hf.co/huggingface/ple-world-<task>:<tag>`, or a `[environment].docker_image`
-   override in the local task copy) instead of replaying; the task-image grader then uses the
-   same image + `tests/` at `/tests`.
-3. **World runtime under Landlock**: run the healthcheck/start.sh (service startup) *outside*
-   confinement, before it begins; allow confined processes TCP only to the service ports the
-   agent needs (8000 MCP gateway, ports in `tools/mcp.json`/`webapps.json`). Respect
-   `[agent].user`. Handle the `[verifier].collect` hook (runs in the agent env after the agent).
-4. **Agent**: run the world tasks with `terminus-2` first (the user wants a 29-task terminus-2
-   number). It has no MCP client but can reach the apps' HTTP APIs or the MCP endpoint with
-   `curl`; make sure the task instruction plus open ports let it. `codex` (MCP-capable,
-   on the leaderboard) is the later option for a leaderboard-comparable full rerun.
-5. Smoke-test one world task (`MAX_TURNS=5`), then build images for the other 11 tasks with
-   `scripts/build_world_image.sh <task>` (each creates a private container repo; that is
-   approved for world-task images), then run the 12 tasks × 3 with
-   `TASKS=... N_ATTEMPTS=3 N_CONCURRENT=12 MAX_TURNS=150 JOB_TIMEOUT=12h scripts/launch_job.sh`.
-6. Report the 29-task terminus-2 score (mean over tasks of the per-task mean of 3 attempts),
-   with the caveats above.
+1. **Images:** when a build ends, check for `error building image` (log lines with "error" in
+   package names are not errors). The kaniko `/tmp/termination-log` cleanup patch is in
+   `scripts/build_world_image.sh`. Once one push works, build the rest:
+   `for t in ...; do scripts/build_world_image.sh $t; done` (each makes a private container
+   repo `huggingface/ple-world-<task>`; approved for world-task images).
+2. **Probe** each distinct image family (one OpenProject world, one small world):
+   `HF_JOBS_NAMESPACE=huggingface python -m harbor_hf.probe_world IMAGE SLUG` (slug = the
+   `start.sh` argument in task.toml's healthcheck). Note pull time, whether startup completes,
+   the listening ports (put the internal ones in `HF_JOBS_SERVICE_PORTS`, then re-probe with
+   `--confine-ports` = full list), that exec sees the image ENV (PATH, PYTHONPATH), and that a
+   `nohup ... &` from one `sandbox.run` survives. It kills the sandbox at the end.
+3. **Smoke test** one world task: `TASKS=<task> N_ATTEMPTS=1 MAX_TURNS=5 JOB_TIMEOUT=3h
+   HF_JOBS_SERVICE_PORTS=... scripts/launch_job.sh`; check healthcheck, agent, collect hook
+   (db_diff.txt under /app/output/.helpers_cache), artifacts in the verifier, judge grade.
+4. **Full run:** the 12 world tasks x 3, `N_CONCURRENT=12 MAX_TURNS=150 JOB_TIMEOUT=24h` (agent
+   timeout is 6 h per trial). Then report the 29-task terminus-2 score (mean over tasks of the
+   per-task mean of 3 attempts) with the caveats above, plus: world tasks with terminus-2 use
+   the apps only through curl (no MCP client); Landlock port filter (not address); UDP open.
 
 When you finish a chunk of work, update this file's "In flight" / "Next steps" sections and
 commit, so the next session (local or cloud) can pick up from here.
