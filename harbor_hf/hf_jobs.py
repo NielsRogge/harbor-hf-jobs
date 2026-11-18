@@ -25,12 +25,32 @@ Limits: UDP is not blocked (Landlock has no UDP control), and TCP to localhost
 is blocked too. If Landlock is unavailable, ``start`` fails unless
 ``HF_JOBS_ALLOW_UNENFORCED_NETWORK=1`` is set.
 
+Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
+prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
+``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
+see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
+(the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
+image plus tests/ at /tests.
+
+Service tasks ("worlds"): a task with an [environment.healthcheck] starts services
+inside the sandbox (PLE: MCP gateway on 8000, MCP servers, web apps, databases).
+Docker's ``--network none`` still lets processes reach each other on loopback; with
+Landlock that becomes a TCP port allowlist: the ports from the Dockerfile's EXPOSE,
+the task's loopback MCP server URLs, environment/tools/{mcp,webapps}.json and
+HF_JOBS_SERVICE_PORTS (the apps' internal ports: databases, app servers). Services
+(started by the healthcheck) and the agent run under the same confinement, so the
+agent reaches the services, and nothing reaches other hosts except on those ports.
+
 Environment variables:
     HF_TOKEN                          token with job.write on the namespace
     HF_JOBS_NAMESPACE                 user or org to run and bill Jobs under
     HF_JOBS_FLAVOR                    force a flavor instead of sizing from the task
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
+    HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
+    HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
+                                      1800 for prebuilt images, which can be large)
 """
 
 from __future__ import annotations
@@ -38,6 +58,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shlex
 import tempfile
 import tomllib
@@ -207,6 +228,40 @@ def _substitute(value: str, scope: dict[str, str]) -> str:
     return value
 
 
+def _stages(instrs: list[_Instr]) -> list[tuple[str, str | None, list[_Instr]]]:
+    """Split into stages: (base image or parent stage, stage name, instructions)."""
+    stages: list[tuple[str, str | None, list[_Instr]]] = []
+    for ins in instrs:
+        if ins.op == "FROM":
+            toks = [t for t in ins.args.split() if not t.startswith("--")]
+            name = toks[2].lower() if len(toks) >= 3 and toks[1].upper() == "AS" else None
+            stages.append((toks[0], name, []))
+        elif stages:
+            stages[-1][2].append(ins)
+    return stages
+
+
+def _final_stage_chain(instrs: list[_Instr]) -> list[_Instr]:
+    """Instructions of the final stage and the stages it is built FROM, root first."""
+    stages = _stages(instrs)
+    by_name = {name: (base, body) for base, name, body in stages if name}
+    base, _, body = stages[-1]
+    chain = [body]
+    seen: set[str] = set()
+    while base.lower() in by_name and base.lower() not in seen:
+        seen.add(base.lower())
+        base, body = by_name[base.lower()]
+        chain.append(body)
+    return [i for body in reversed(chain) for i in body]
+
+
+def _url_port(url: str | None) -> int | None:
+    m = re.match(r"^\w+://(127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?", url or "")
+    if not m:
+        return None
+    return int(m.group(2)) if m.group(2) else (443 if url.startswith("https") else 80)
+
+
 class HFJobsEnvironment(BaseEnvironment):
     @classmethod
     @override
@@ -254,6 +309,7 @@ class HFJobsEnvironment(BaseEnvironment):
             self._net_mode = "public"
             self._allowed_hosts = []
         self._needs_confinement = self._net_mode != "public"
+        self._prebuilt: str | None = None
 
     # ------------------------------------------------------------------ meta
 
@@ -315,6 +371,45 @@ class HFJobsEnvironment(BaseEnvironment):
             self.environment_dir, docker_image=self.task_env_config.docker_image
         )
 
+    @property
+    def _task_name(self) -> str:
+        # Both the agent env (environment/) and the verifier env (tests/) sit in the task dir.
+        return self.environment_dir.resolve().parent.name
+
+    def _service_ports(self) -> list[int]:
+        """Loopback ports the task's services use (only for tasks with a healthcheck)."""
+        if self.task_env_config.healthcheck is None:
+            return []
+        ports: set[int] = set()
+        if self._dockerfile.exists():
+            for ins in _parse_dockerfile(self._dockerfile.read_text()):
+                if ins.op == "EXPOSE":
+                    ports |= {int(p.split("/")[0]) for p in ins.args.split()
+                              if p.split("/")[0].isdigit()}
+        for srv in self.task_env_config.mcp_servers:
+            if (p := _url_port(srv.url)) is not None:
+                ports.add(p)
+        tools = self._build_context / "tools"
+        try:
+            for srv in json.loads((tools / "mcp.json").read_text()).get("mcpServers", {}).values():
+                if (p := _url_port(srv.get("url"))) is not None:
+                    ports.add(p)
+        except (OSError, ValueError, AttributeError):
+            pass
+        try:
+            for app in json.loads((tools / "webapps.json").read_text()).get("web_apps", []):
+                ports.add(int(app["port"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        extra = os.environ.get("HF_JOBS_SERVICE_PORTS", "")
+        for part in extra.split(","):
+            if "-" in part:
+                lo, hi = part.split("-")
+                ports |= set(range(int(lo), int(hi) + 1))
+            elif part.strip():
+                ports.add(int(part))
+        return sorted(ports)
+
     def _flavor(self) -> str:
         if forced := os.environ.get("HF_JOBS_FLAVOR"):
             return forced
@@ -335,14 +430,21 @@ class HFJobsEnvironment(BaseEnvironment):
             instrs = _parse_dockerfile(self._dockerfile.read_text())
         froms = [i for i in instrs if i.op == "FROM"]
         if len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
-            raise DockerfileReplayError("Only single-stage Dockerfiles are supported")
-
-        pre_from_args: dict[str, str] = {}
-        for ins in instrs:
-            if ins.op == "FROM":
-                break
-            pre_from_args.update(_parse_kv(ins.args))
-        image = _substitute(froms[0].args.split()[0], pre_from_args)
+            template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
+            if not template or not froms:
+                raise DockerfileReplayError(
+                    "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
+                    "to run from a prebuilt image)"
+                )
+            self._prebuilt = template.format(task=self._task_name)
+            image = self._prebuilt
+        else:
+            pre_from_args: dict[str, str] = {}
+            for ins in instrs:
+                if ins.op == "FROM":
+                    break
+                pre_from_args.update(_parse_kv(ins.args))
+            image = _substitute(froms[0].args.split()[0], pre_from_args)
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
@@ -357,15 +459,25 @@ class HFJobsEnvironment(BaseEnvironment):
                 "harbor-session": self.session_id[:63],
                 "harbor-env": self.environment_name[:63].replace("/", "_"),
             },
-            start_timeout=600.0,
+            start_timeout=float(os.environ.get(
+                "HF_JOBS_START_TIMEOUT", 1800 if self._prebuilt else 600)),
         )
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
-        await self._replay(instrs[instrs.index(froms[0]) + 1 :])
+        if self._prebuilt:
+            # The image is the built Dockerfile; only exec defaults are not in our hands.
+            for ins in _final_stage_chain(instrs):
+                if ins.op == "WORKDIR":
+                    self._state.workdir = str(PurePosixPath(self._state.workdir) / ins.args)
+                elif ins.op == "USER":
+                    self._state.user = ins.args.split(":")[0]
+            self.logger.info(f"Prebuilt image {image}: Dockerfile not replayed")
+        else:
+            await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
-            self.logger.info("Task-image grader: task image replayed, tests/ copied to /tests")
+            self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
@@ -476,6 +588,9 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
+        if service_ports := self._service_ports():
+            self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
+            self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
@@ -503,7 +618,8 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"HTTPS via proxy to {self._allowed_hosts}"
             )
         else:
-            self.logger.info("Landlock confinement active: outbound TCP denied")
+            self.logger.info("Landlock confinement active: outbound TCP denied"
+                             + (f" except to ports {self._allowed_ports}" if self._allowed_ports else ""))
 
     async def _start_allowlist_proxy(self) -> None:
         if not self._allowed_hosts:

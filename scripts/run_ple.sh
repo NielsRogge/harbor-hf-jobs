@@ -19,6 +19,9 @@
 #   HF_BILL_TO     org billed for inference; also the default HF_JOBS_NAMESPACE
 #   TRACES_REPO    private dataset to upload traces + run archive to (new files only)
 #   JOBS_DIR       where Harbor writes results          (default: ./jobs)
+#   HF_JOBS_IMAGE_TEMPLATE  prebuilt image for world tasks (default
+#                  cr.hf.co/<ns>/ple-world-{task}:<dataset rev[:7]>)
+#   HF_JOBS_SERVICE_PORTS   extra loopback ports for world services (see hf_jobs.py)
 #   JUDGE_API_KEY  enables judge-graded tasks; with JUDGE_BASE_URL (default
 #                  https://api.anthropic.com/v1) and JUDGE_MODEL (default claude-opus-5-5)
 set -euo pipefail
@@ -57,6 +60,9 @@ if [[ "$BACKEND" == "modal" ]]; then
 else
   ENV_ARG="harbor_hf.hf_jobs:HFJobsEnvironment"
   export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
+  # World tasks (multi-stage Dockerfiles) run from images built by scripts/build_world_image.sh.
+  _rev="${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+  export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-cr.hf.co/${HF_JOBS_NAMESPACE:-huggingface}/ple-world-{task}:${_rev:0:7}}"
 fi
 
 BILL_HEADER=()

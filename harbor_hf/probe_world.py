@@ -1,0 +1,85 @@
+"""Probe a prebuilt world image in an HF sandbox (no task data leaves the sandbox).
+
+    python -m harbor_hf.probe_world IMAGE SLUG [--confine-ports 8000,...] [--flavor cpu-upgrade]
+
+Reports: pull/start time, the image env as seen by exec, whether `start.sh SLUG` (launched
+in the background, as the task healthcheck does) reaches "Startup complete!", whether the
+MCP gateway on 127.0.0.1:8000 answers, and which TCP ports the services listen on. With
+--confine-ports, start.sh runs under the same Landlock confinement the agent gets (outbound
+TCP only to those ports), to check the services still come up. The sandbox is killed at the end.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import time
+
+from huggingface_hub import Sandbox
+
+from harbor_hf.hf_jobs import _CONFINE_PATH, _CONFINE_SCRIPT
+
+MCP_CHECK = (
+    "python3 -c \"import sys,urllib.request as u,urllib.error as e\n"
+    "r=u.Request('http://127.0.0.1:8000/mcp/',data=b'{}',method='POST',headers={'Content-Type':"
+    "'application/json','Accept':'application/json, text/event-stream'})\n"
+    "try:\n code=u.urlopen(r,timeout=5).status\n"
+    "except e.HTTPError as x:\n code=x.code\n"
+    "except Exception as x:\n code=repr(x)\n"
+    "print('mcp', code)\""
+)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("image")
+    ap.add_argument("slug")
+    ap.add_argument("--flavor", default="cpu-upgrade")
+    ap.add_argument("--confine-ports", default=None)
+    ap.add_argument("--wait", type=int, default=1200)
+    a = ap.parse_args()
+    t0 = time.time()
+    sbx = Sandbox.create(image=a.image, flavor=a.flavor,
+                         namespace=os.environ.get("HF_JOBS_NAMESPACE", "huggingface"),
+                         idle_timeout="30m", start_timeout=1800.0,
+                         labels={"harbor-probe": "world"})
+    print(f"sandbox {sbx.id} ready after {time.time() - t0:.0f}s", flush=True)
+    try:
+        def sh(cmd, timeout=120):
+            r = sbx.run(cmd, shell=True, timeout=timeout, check=False)
+            return (r.stdout or "") + (r.stderr or ""), r.exit_code
+
+        print(sh("id; echo PATH=$PATH; echo PYTHONPATH=$PYTHONPATH; "
+                 "echo CODE_EXEC_RUN_AS_USER=$CODE_EXEC_RUN_AS_USER; pwd; python3 -V; "
+                 "uname -r; nproc; free -g | head -2; df -h / | tail -1")[0])
+        start = f"nohup /app/tools/start.sh {a.slug} >/tmp/apps_start.log 2>&1 </dev/null &"
+        if a.confine_ports is not None:
+            sbx.files.write(_CONFINE_PATH, _CONFINE_SCRIPT)
+            start = (f"exec python3 {_CONFINE_PATH} --ports={a.confine_ports} sh -c "
+                     f"'mkdir -p /tests && chmod 700 /tests; {start}'")
+            print("confined check:", sh(f"python3 {_CONFINE_PATH} --ports={a.confine_ports} "
+                                        "python3 -c \"import socket;socket.create_connection(("
+                                        "'pypi.org',443),timeout=8)\" 2>&1 | tail -1"))
+        t1 = time.time()
+        print("launch:", sh(start))
+        ok = False
+        while time.time() - t1 < a.wait:
+            out, _ = sh("grep -cxF 'Startup complete!' /tmp/apps_start.log; "
+                        "tail -1 /tmp/apps_start.log | cut -c1-160")
+            if out.startswith("1"):
+                ok = True
+                break
+            time.sleep(15)
+        print(f"startup complete={ok} after {time.time() - t1:.0f}s", flush=True)
+        print(sh("grep -iE 'error|fail|refused|denied' /tmp/apps_start.log | head -30 | cut -c1-200")[0])
+        print(sh("tail -25 /tmp/apps_start.log | cut -c1-200")[0])
+        print(sh(MCP_CHECK)[0])
+        print(sh("ss -ltnp 2>/dev/null | awk 'NR>1{print $4, $6}' | sort -u")[0])
+        print(sh("ps -eo user,comm --no-headers | sort | uniq -c | sort -rn | head -30")[0])
+    finally:
+        sbx.kill()
+        print("killed", sbx.id)
+
+
+if __name__ == "__main__":
+    main()
