@@ -7,6 +7,8 @@
 # Usage: [run_ple.sh env vars] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
 #   HF_TOKEN       defaults to the locally saved HF token
+#   JUDGE_API_KEY_FILE  file holding the judge's API key (default
+#                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
 #   JOB_TIMEOUT    (default: 8h; one trial can take 6h + grading)
@@ -36,7 +38,7 @@ case "$MODE" in
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
-         RUN ARCHIVE ERROR_TYPE; do
+         RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -46,6 +48,11 @@ secrets_file=$(mktemp)
 trap 'rm -f "$secrets_file"' EXIT
 chmod 600 "$secrets_file"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
+JUDGE_KEY_FILE="${JUDGE_API_KEY_FILE:-$HOME/.config/harbor-hf-jobs/judge_api_key}"
+if [[ -s "$JUDGE_KEY_FILE" ]]; then
+  printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
+  echo "Judge key: passing $JUDGE_KEY_FILE as a job secret"
+fi
 
 read -r -d '' JOB_SCRIPT <<'EOF' || true
 set -euo pipefail

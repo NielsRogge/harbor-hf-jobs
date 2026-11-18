@@ -19,6 +19,8 @@
 #   HF_BILL_TO     org billed for inference; also the default HF_JOBS_NAMESPACE
 #   TRACES_REPO    private dataset to upload traces + run archive to (new files only)
 #   JOBS_DIR       where Harbor writes results          (default: ./jobs)
+#   JUDGE_API_KEY  enables judge-graded tasks; with JUDGE_BASE_URL (default
+#                  https://api.anthropic.com/v1) and JUDGE_MODEL (default claude-opus-5-5)
 set -euo pipefail
 
 TASKS="${TASKS:-frame-extension-method}"
@@ -83,6 +85,25 @@ echo "$resp" | grep -q '"choices"' || { echo "Router call failed: $resp"; exit 1
 # terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
 export OPENAI_API_KEY="$HF_TOKEN"
 
+# Judge-graded tasks: run from a local copy whose verifiers may reach only the judge's
+# host (PLE README's documented route); the task's [verifier.env] picks up JUDGE_*.
+DATA_ARGS=(--repo "$DATASET_URL")
+if [[ -n "${JUDGE_API_KEY:-}" ]]; then
+  [[ "$TASKS" != "all" ]] || { echo "Judge runs need an explicit TASKS list"; exit 1; }
+  export JUDGE_API_KEY JUDGE_BASE_URL="${JUDGE_BASE_URL:-https://api.anthropic.com/v1}"
+  export JUDGE_MODEL="${JUDGE_MODEL:-claude-opus-5-5}"
+  JUDGE_HOST="$(python3 -c "import sys,urllib.parse;print(urllib.parse.urlparse(sys.argv[1]).hostname)" "$JUDGE_BASE_URL")"
+  jresp=$(curl -s "${JUDGE_BASE_URL%/}/chat/completions" -H "Authorization: Bearer $JUDGE_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d "{\"model\":\"$JUDGE_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with: ok\"}],\"max_tokens\":5}")
+  echo "$jresp" | grep -q '"choices"' || { echo "Judge preflight failed ($JUDGE_MODEL at $JUDGE_HOST): ${jresp:0:300}"; exit 1; }
+  echo "Judge preflight ok: $JUDGE_MODEL at $JUDGE_HOST"
+  LOCAL_DATA="${JOBS_DIR}/ple-data"
+  "${PY[@]}" -m harbor_hf.judge_tasks --tasks "$TASKS" --judge-host "$JUDGE_HOST" \
+    --out "$LOCAL_DATA" --revision "${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+  DATA_ARGS=(-p "$LOCAL_DATA/tasks")
+fi
+
 JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)}"
 mkdir -p "$JOBS_DIR"
 echo "JOB_NAME=$JOB_NAME"
@@ -96,7 +117,7 @@ fi
 
 set +e
 "${HARBOR[@]}" run \
-  --repo "$DATASET_URL" ${TASK_ARGS[@]+"${TASK_ARGS[@]}"} \
+  "${DATA_ARGS[@]}" ${TASK_ARGS[@]+"${TASK_ARGS[@]}"} \
   -e "$ENV_ARG" \
   -a terminus-2 \
   -m "openai/${MODEL}" \
