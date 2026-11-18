@@ -143,9 +143,22 @@ layers got HTTP 429 (replaced by the kaniko history), a text/bytes pipe bug, "Te
 Caveat: if Docker Hub's `python:3.13-slim-trixie` tag moves, the base under the build layers
 differs slightly from the build's base.
 
+**Probes (`python -m harbor_hf.probe_world`), cpu-upgrade:** engineers-estimate-check: layers
+178 s, world startup 16 s (8 MCP servers). backfeed-energization-reply: layers 208-219 s, startup
+185-201 s; listening ports 80 (socat hostname forwarder), 5008 (OpenProject puma), 5009/5014/8081
+(nginx: web apps), 5013 (Wiki.js), 5432 (Postgres), 6379 (Redis), 8000 (gateway), 8082 (nginx),
+8100-8112 (MCP servers), 9980 (Collabora); MySQL uses its socket. Under Landlock with all of
+those except 80, the world starts identically (all populate hooks exit 0, MCP answers) and
+outbound TCP to pypi.org:443 is denied. `run_ple.sh` defaults
+`HF_JOBS_SERVICE_PORTS=5008,5013,5432,6379,8082,9980`. Port 80 stays closed (allowing it would
+allow plain HTTP to any host); the agent uses the apps on 5009/5014/8081 or the MCP gateway.
+
+**Smoke test:** job `6afe1114e41aae15936ccd04` (backfeed, 1 attempt, MAX_TURNS=5, judge on).
+
 **Image builds (kaniko jobs, `scripts/build_world_image.sh`), all started 2026-11-18:**
-- done: backfeed-energization-reply (`6afdf900545f95df1c06859e`),
-  engineers-estimate-check (`6afdfbede41aae15936cbf39`, pushed `sha256:09e44a76…`)
+- done: backfeed-energization-reply, engineers-estimate-check, fire-solve-convergence,
+  les-mesh-resolution, fill-compaction-acceptance, shoring-design-verification,
+  emergency-spillway-check
 - running (started ~20:05 UTC): footing-settlement-verification `6afe0507e41aae15936cc4c4`,
   solar-supplemental-review `6afe0509545f95df1c068e56`, solar-witness-test-package
   `6afe050c545f95df1c068e5a`, fire-solve-convergence `6afe050ee41aae15936cc4cb`,
