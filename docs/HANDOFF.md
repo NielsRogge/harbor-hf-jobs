@@ -136,7 +136,7 @@ fails the same binding criteria each time. Judge: claude-opus-5-5 (official). De
 
 <details><summary>Earlier 17-task table (before the world tasks)</summary>
 
-## Results so far (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
+### Earlier: results so far (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 17 of 29 tasks scored, 51 trials, all graded; **mean over tasks 0.230**.
 
