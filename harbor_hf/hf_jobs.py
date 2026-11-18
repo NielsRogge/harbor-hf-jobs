@@ -296,9 +296,12 @@ class HFJobsEnvironment(BaseEnvironment):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}
                 (st.env if ins.op == "ENV" else st.args).update(kv)
             elif ins.op == "WORKDIR":
-                wd = _substitute(ins.args, scope)
-                st.workdir = str(PurePosixPath(st.workdir) / wd)
-                await self._build_run(f"mkdir -p {shlex.quote(st.workdir)}")
+                wd = str(PurePosixPath(st.workdir) / _substitute(ins.args, scope))
+                # Create it from "/" before switching: the new dir is not a valid cwd yet.
+                res = await self._raw_exec(f"mkdir -p {shlex.quote(wd)}", cwd="/", user="root")
+                if res.return_code != 0:
+                    raise DockerfileReplayError(f"WORKDIR {wd} failed: {res.stderr}")
+                st.workdir = wd
             elif ins.op == "USER":
                 st.user = _substitute(ins.args, scope).split(":")[0]
             elif ins.op == "RUN":

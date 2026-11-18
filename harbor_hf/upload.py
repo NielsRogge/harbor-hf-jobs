@@ -27,6 +27,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--job-dir", type=Path, required=True)
     ap.add_argument("--repo", required=True)
+    ap.add_argument("--archive-suffix", default="",
+                    help="e.g. __regraded: upload the archive as runs/<job><suffix>.tar.gz")
+    ap.add_argument("--replace-traces", action="store_true",
+                    help="allow overwriting this job's traces/<job>/*.jsonl (nothing else)")
     args = ap.parse_args()
     job = args.job_dir.resolve()
     api = HfApi()
@@ -45,23 +49,31 @@ def main() -> None:
         for trial in trials:
             local = write_trial(convert_trial(trial), Path(tmp) / f"{trial.name}.jsonl")
             ops.append(CommitOperationAdd(f"traces/{job.name}/{trial.name}.jsonl", str(local)))
-        archive = Path(tmp) / f"{job.name}.tar.gz"
+        archive = Path(tmp) / f"{job.name}{args.archive_suffix}.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(job, arcname=job.name)
-        ops.append(CommitOperationAdd(f"runs/{job.name}.tar.gz", str(archive)))
+        ops.append(CommitOperationAdd(f"runs/{archive.name}", str(archive)))
         if "README.md" not in existing:
             # Card with the viewer config (traces/**/*.jsonl) and agent-traces tag.
             card = Path(__file__).with_name("dataset_card.md")
             ops.append(CommitOperationAdd("README.md", str(card)))
 
-        clashes = [op.path_in_repo for op in ops if op.path_in_repo in existing]
+        replaceable = f"traces/{job.name}/" if args.replace_traces else None
+        clashes = [
+            op.path_in_repo for op in ops
+            if op.path_in_repo in existing
+            and not (replaceable and op.path_in_repo.startswith(replaceable))
+        ]
         if clashes:
             raise SystemExit(f"Refusing to overwrite existing files in {args.repo}: {clashes}")
+        replaced = [op.path_in_repo for op in ops if op.path_in_repo in existing]
+        verb = "Update" if replaced else "Add"
         info = api.create_commit(
             args.repo, repo_type="dataset", operations=ops,
-            commit_message=f"Add traces and run archive for {job.name}",
+            commit_message=f"{verb} traces and add run archive for {job.name}{args.archive_suffix}",
         )
-    print(f"Uploaded {len(trials)} trace(s) + run archive: {info.commit_url}")
+    print(f"Uploaded {len(trials)} trace(s) ({len(replaced)} replaced) + "
+          f"runs/{job.name}{args.archive_suffix}.tar.gz: {info.commit_url}")
 
 
 if __name__ == "__main__":
