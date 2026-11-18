@@ -94,7 +94,18 @@ Judge cost is small (~$0.03 per checks-judge grade; rubric grades not recorded, 
 $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has GLM 5.2 at
 0.21–0.26, Gemini 3.8 Flash 0.19–0.30, DeepSeek-V4.1-Flash 0.05–0.22.
 
-## In flight (updated 2026-11-18 ~20:40 UTC, cloud session 2)
+## In flight (updated 2026-11-18 ~21:40 UTC, cloud session 2)
+
+**FULL WORLD RUN RUNNING:** orchestrator job `6afe194ae41aae15936cd1e9`, run
+`ple-zai-org-GLM-5.3-Flash-20261118-213650`: the 12 world tasks x 3, terminus-2, MAX_TURNS=150,
+N_CONCURRENT=12, JOB_TIMEOUT=24h, started 21:36 UTC. Follow `TRIAL`/`ALERT` lines in
+`hf jobs logs 6afe194ae41aae15936cd1e9 --namespace huggingface` and
+`results/ple-zai-org-GLM-5.3-Flash-20261118-213650.json` in the traces dataset. When done:
+regrade trials without a reward (`MODE=regrade RUN=...`), then compute the 29-task score.
+All 12 images are in cr.hf.co (`huggingface/ple-world-<task>:e0c21fa`, private). The
+11-stage worlds (probed: footing-settlement-verification) start in ~16 s under confinement
+with the ports `hf_jobs` computes; layer apply there took 323 s.
+
 
 **World tasks: facts from the task files** (backfeed-energization-reply; all 12 share the shape):
 `[environment] network_mode = "public"` (build), `[agent] network_mode = "no-network"`,
@@ -172,10 +183,8 @@ fails in ~11 s); the pull token (600 s lifetime) is fetched after `Sandbox.creat
 the apply, with one retry on failure.
 
 **Image builds (kaniko jobs, `scripts/build_world_image.sh`), all started 2026-11-18:**
-- done: backfeed-energization-reply, engineers-estimate-check, fire-solve-convergence,
-  les-mesh-resolution, fill-compaction-acceptance, shoring-design-verification,
-  emergency-spillway-check
-- running (started ~20:05 UTC): footing-settlement-verification `6afe0507e41aae15936cc4c4`,
+- all 12 done and pushed (2026-11-18 by 21:30 UTC); the job ids below are for reference
+- builds (started ~20:05 UTC): footing-settlement-verification `6afe0507e41aae15936cc4c4`,
   solar-supplemental-review `6afe0509545f95df1c068e56`, solar-witness-test-package
   `6afe050c545f95df1c068e5a`, fire-solve-convergence `6afe050ee41aae15936cc4cb`,
   les-mesh-resolution `6afe0511545f95df1c068e5f`, fill-compaction-acceptance
