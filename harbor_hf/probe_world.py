@@ -17,7 +17,20 @@ import time
 
 from huggingface_hub import Sandbox
 
-from harbor_hf.hf_jobs import _CONFINE_PATH, _CONFINE_SCRIPT
+
+
+def _hf_jobs_constants() -> tuple[str, str]:
+    """The Landlock helper from hf_jobs.py, without importing harbor (not needed here)."""
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse((Path(__file__).parent / "hf_jobs.py").read_text())
+    vals = {t.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+            for t in n.targets if isinstance(t, ast.Name) and t.id in ("_CONFINE_PATH", "_CONFINE_SCRIPT")}
+    return vals["_CONFINE_PATH"], vals["_CONFINE_SCRIPT"]
+
+
+_CONFINE_PATH, _CONFINE_SCRIPT = _hf_jobs_constants()
 
 MCP_CHECK = (
     "python3 -c \"import sys,urllib.request as u,urllib.error as e\n"
