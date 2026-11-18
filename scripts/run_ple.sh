@@ -62,10 +62,11 @@ else
   export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
   # World tasks (multi-stage Dockerfiles) run from images built by scripts/build_world_image.sh.
   _rev="${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
-  # The world apps' internal loopback ports (OpenProject puma 5008, Wiki.js 5013, Postgres 5432,
-  # Redis 6379, nginx 8082, Collabora 9980), measured with harbor_hf.probe_world. Not 80: a
-  # socat hostname forwarder listens there, and allowing 80 would allow HTTP to any host.
-  export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5008,5013,5432,6379,8082,9980}"
+  # The world apps' internal loopback ports, measured with harbor_hf.probe_world: OpenProject
+  # puma and Wiki.js node sit in 5007-5015 depending on the task (backfeed: 5008/5013, solar:
+  # 5007/5014/5015), plus Postgres 5432, Redis 6379, nginx 8082, php-fpm 9000, Collabora 9980.
+  # Not 80: a socat hostname forwarder listens there, and 80 would allow HTTP to any host.
+  export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5000-5020,5432,6379,8082,9000,9980}"
   _tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${_rev:0:7}"
   export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 fi
