@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Launch scripts/run_ple.sh inside an HF CPU Job, so nothing depends on a laptop.
+# Launch a PLE run (MODE=run, default) or a regrade (MODE=regrade RUN=<job>) inside an
+# HF CPU Job, so nothing depends on a laptop.
 # The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
 # Usage: [run_ple.sh env vars] scripts/launch_job.sh
+#   MODE           run | regrade (regrade needs RUN, see scripts/regrade_job.sh)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
@@ -25,7 +27,15 @@ fi
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" | base64 | tr -d '\n')"
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
-for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO; do
+MODE="${MODE:-run}"
+case "$MODE" in
+  run) ENTRY=scripts/run_ple.sh ;;
+  regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
+  *) echo "MODE must be run or regrade"; exit 1 ;;
+esac
+ENV_ARGS+=(-e "ENTRY=$ENTRY")
+for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
+         RUN ARCHIVE ERROR_TYPE; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -46,7 +56,7 @@ chmod 600 ~/.git-credentials
 mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
 cd /app && pip install -q uv && uv pip install --system -q /app
-JOBS_DIR=/app/jobs exec bash scripts/run_ple.sh
+JOBS_DIR=/app/jobs exec bash "$ENTRY"
 EOF
 
 NS_ARGS=()
@@ -54,7 +64,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label harbor-orchestrator=ple --label "git-ref=${GIT_REF:0:12}" \
+  --label harbor-orchestrator=ple --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"

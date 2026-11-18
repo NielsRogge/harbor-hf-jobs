@@ -12,9 +12,13 @@ orchestrator itself in a CPU Job. Built for
 |---|---|
 | `harbor_hf/hf_jobs.py` | Harbor environment backed by `huggingface_hub.Sandbox` (`--env harbor_hf.hf_jobs:HFJobsEnvironment`) |
 | `harbor_hf/traces.py` | Harbor trajectory (ATIF) → Hub [Session Trace format](https://huggingface.co/docs/hub/en/session-traces-format) |
-| `harbor_hf/upload.py` | Upload traces + a run archive to a **private** dataset; never overwrites |
-| `scripts/run_ple.sh` | Runs PLE with Harbor + terminus-2 (locally or in a Job) |
-| `scripts/launch_job.sh` | Starts `run_ple.sh` in an HF CPU Job |
+| `harbor_hf/upload.py` | Upload traces + a run archive to a **private** dataset; never overwrites other files |
+| `harbor_hf/live.py` | During a run: push each finished trial's trace + `results/<job>.json` |
+| `harbor_hf/regrade.py` | Re-run only the verifier for trials whose grading failed, from saved artifacts |
+| `scripts/launch_job.sh` | Starts a run (`MODE=run`) or a regrade (`MODE=regrade`) in an HF CPU Job |
+| `scripts/run_ple.sh` | Runs PLE with Harbor + terminus-2 (what the run job executes) |
+| `scripts/regrade_job.sh` | Regrades a run from its archive in the dataset (what the regrade job executes) |
+| `scripts/status.sh` | Orchestrator jobs, running sandboxes, and a run's live per-task results |
 
 ## How the sandbox backend works
 
@@ -34,22 +38,37 @@ orchestrator itself in a CPU Job. Built for
 Token (`HF_TOKEN`) needs: read access to public gated repos (and PLE access), Inference
 Providers, `job.write` on the Jobs namespace, and repo write there if `TRACES_REPO` is set.
 
-Locally (Harbor on your machine, sandboxes on HF Jobs):
+Everything runs in HF Jobs; the committed code is shipped to the job as an archive (no
+GitHub access needed), so commit before launching.
 
 ```bash
-HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces scripts/run_ple.sh
+export HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces
+
+# A run: the job prints JOB_NAME=..., then TRIAL/PROGRESS/ALERT lines as trials finish
+TASKS=all N_ATTEMPTS=3 MAX_TURNS=150 scripts/launch_job.sh
+
+# Follow it without downloading anything
+scripts/status.sh <JOB_NAME>
+hf jobs logs <job id> --namespace huggingface
+
+# Regrade trials whose grading failed (agents are not re-run)
+MODE=regrade RUN=<JOB_NAME> scripts/launch_job.sh
 ```
 
-In a CPU Job (the committed code is shipped to the job as an archive; no GitHub access needed):
-
-```bash
-HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces \
-  TASKS=all N_ATTEMPTS=3 MAX_TURNS=150 scripts/launch_job.sh
-```
+`scripts/run_ple.sh` also works locally (Harbor on your machine, sandboxes on HF Jobs).
 
 `HF_BILL_TO` bills inference to an org (`X-HF-Bill-To`) and is the default namespace for
 the orchestrator and sandbox Jobs. Of the 29 PLE dev tasks, 12 grade with plain Harbor; the
 other 17 use verifier images that only the PLE kit's `eval/run.py` builds.
+
+## Dataset layout
+
+| Path | Written |
+|---|---|
+| `traces/<job>/<trial>.jsonl` | as each trial finishes (Session Trace format, reward in the header) |
+| `results/<job>.json` | after each finished trial: per-task rewards, means, errors |
+| `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
+| `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
 
 ## Traces
 

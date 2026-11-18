@@ -85,6 +85,15 @@ export OPENAI_API_KEY="$HF_TOKEN"
 
 JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)}"
 mkdir -p "$JOBS_DIR"
+echo "JOB_NAME=$JOB_NAME"
+
+# Push each trial's trace + results/<job>.json as soon as it finishes.
+LIVE_PID=""
+if [[ -n "${TRACES_REPO:-}" ]]; then
+  "${PY[@]}" -m harbor_hf.live --job-dir "$JOBS_DIR/$JOB_NAME" --repo "$TRACES_REPO" --watch &
+  LIVE_PID=$!
+fi
+
 set +e
 "${HARBOR[@]}" run \
   --repo "$DATASET_URL" ${TASK_ARGS[@]+"${TASK_ARGS[@]}"} \
@@ -98,6 +107,11 @@ status=$?
 set -e
 
 if [[ -n "${TRACES_REPO:-}" ]]; then
-  "${PY[@]}" -m harbor_hf.upload --job-dir "$JOBS_DIR/$JOB_NAME" --repo "$TRACES_REPO" || status=1
+  kill "$LIVE_PID" 2>/dev/null || true
+  wait "$LIVE_PID" 2>/dev/null || true
+  # Final sync (remaining trials + summary), then the full run archive.
+  "${PY[@]}" -m harbor_hf.live --job-dir "$JOBS_DIR/$JOB_NAME" --repo "$TRACES_REPO" || status=1
+  "${PY[@]}" -m harbor_hf.upload --job-dir "$JOBS_DIR/$JOB_NAME" --repo "$TRACES_REPO" \
+    --replace-traces || status=1
 fi
 exit $status
