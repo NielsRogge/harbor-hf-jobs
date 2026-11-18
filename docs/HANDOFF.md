@@ -115,16 +115,19 @@ What was tried for images:
   end, leave it.
 - **Current route:** kaniko in a `cpu-performance` Job pushing to HF's container registry.
   Container Images is enabled for `huggingface`; private repo
-  `huggingface/ple-world-backfeed-energization-reply` exists. Build job
-  **`6afdf04de41aae15936cb96f`** (started 2026-11-18 18:37 UTC, 3 h timeout) builds
-  `cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa`. It was launched by
-  hand with the same steps now in `scripts/build_world_image.sh` (context = dataset mounted
-  read-only; only the optional secret-mount flags removed). Check it:
-  `hf jobs inspect 6afdf04de41aae15936cb96f --namespace huggingface` and
-  `hf jobs logs ...`. Kaniko builds stages serially; watch for OpenProject's
-  "Precompiling assets" → "Assets precompiled", then the snapshot and push. If it fails,
-  read the log tail and fix in `scripts/build_world_image.sh` (e.g. disk space, a kaniko
-  incompatibility), then rerun that script.
+  `huggingface/ple-world-backfeed-energization-reply` exists. A first kaniko build
+  (`6afdf04de41aae15936cb96f`) failed after 30 min: `nextcloud_browser/scripts/install.sh`
+  runs `rm -rf ... /tmp/* ...`, and under kaniko RUN steps run in the Job's own filesystem,
+  where `/tmp/termination-log` is a busy mount. `scripts/build_world_image.sh` now inserts a
+  patch after each `COPY tools...` that makes those cleanups skip that file. Build job
+  **`6afdf900545f95df1c06859e`** (started 2026-11-18 ~19:16 UTC, 3 h timeout, launched with
+  the script) builds `cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa`.
+  Check it: `hf jobs inspect 6afdf900545f95df1c06859e --namespace huggingface` and
+  `hf jobs logs ...`. Kaniko builds stages serially (the first stage alone takes ~30 min);
+  watch for OpenProject's "Precompiling assets" → "Assets precompiled", then the snapshot and
+  push. Log lines with "error" in package names are not errors; the real failure line starts
+  with `error building image`. If it fails, read the lines just before that, fix in
+  `scripts/build_world_image.sh`, commit, and rerun the script.
 
 ## Next steps
 
