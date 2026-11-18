@@ -123,7 +123,8 @@ set +e
   -m "openai/${MODEL}" \
   "${AGENT_KWARGS[@]}" \
   -k "$N_ATTEMPTS" -n "$N_CONCURRENT" \
-  -o "$JOBS_DIR" --job-name "$JOB_NAME"
+  -o "$JOBS_DIR" --job-name "$JOB_NAME" \
+  --yes  # non-interactive: confirm tasks reading host env vars (the JUDGE_* settings)
 status=$?
 set -e
 
