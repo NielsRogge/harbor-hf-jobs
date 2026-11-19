@@ -57,15 +57,7 @@ private in the evaluating org.
 
 ## The stack
 
-```
-laptop ── launch_job.sh ──▶ HF CPU Job: Harbor orchestrator
-                               │  tasks  ◀── gated dataset (google/physical-engineerings-last-exam)
-                               │  model  ◀─▶ Inference Providers (router.huggingface.co)
-                               │  trials ◀─▶ HF Jobs sandboxes (one per trial, one per grader)
-                               │  images ◀── private container registry (cr.hf.co)
-                               └─ traces ──▶ private dataset: traces/<run>/<trial>.jsonl,
-                                             results/<run>.json, runs/<run>.tar.gz
-```
+![The stack: a laptop launches a CPU Job running Harbor; it reads tasks from the gated dataset, calls Inference Providers (terminus-2), drives agent and grader sandboxes on HF Jobs, and pushes traces and results to a private dataset. World images come from the container registry; codex reaches the model through a relay inside the agent sandbox; graders reach only the LLM judge.](images/hub-eval-stack.png)
 
 The launcher ships the committed code to the job as an archive. Harbor runs there, creates a
 sandbox per trial through the environment adapter, and a small watcher pushes each finished
@@ -170,7 +162,7 @@ Score: mean over the 29 dev tasks of each task's mean reward over 3 attempts.
 | terminus-2 (150-turn cap) | **0.273** | 0.333 | 0.230 |
 | codex 0.162.1 (reasoning `high`, 6 h limit) | **0.152** | 0.214 | 0.108 |
 
-<!-- TODO: per-task figure (terminus-2 vs codex, 29 tasks) from the private results files -->
+![Per-task reward of GLM-5.3-Flash on the 29 PLE dev tasks with terminus-2 and with codex, mean of 3 attempts, in two panels: 12 world tasks and 17 other tasks. terminus-2 is higher on 24 tasks, codex on 3, and 2 are tied at zero.](images/ple-per-task-by-harness.png)
 
 A few things stand out:
 
@@ -249,7 +241,8 @@ Notes for the authors (remove before publishing):
 - Authors/byline: TODO (harness-hub org members involved).
 - Code link: the code lives in a private repo (NielsRogge/harbor-hf-jobs). Make it public, or
   move it under the org, before linking it; until then the post links Harbor and the Hub docs only.
-- Figures: a per-task bar chart (terminus-2 vs codex) and the stack diagram as images.
+- Figures: docs/blog/images/*.png (2x, light background; SVG sources next to them). Upload them
+  with the article; the paths here are relative.
 - Confidentiality: the post names PLE task ids (public in the dataset README) and describes
   the world stack (listed in the public README/Dockerfile terms); it contains no task text,
   traces, rubric items or grader details. Keep it that way.
