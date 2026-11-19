@@ -32,6 +32,32 @@ EOF
 JOB_DIR="$WORK/$RUN"
 [[ -d "$JOB_DIR" ]] || { echo "$ARCHIVE does not contain $RUN/"; exit 1; }
 
+# Same sandbox settings as run_ple.sh: world tasks' prebuilt images and service ports.
+_rev="${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+_tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${_rev:0:7}"
+export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
+export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5000-5020,5432,6379,8082,9000,9980}"
+
+# Trials of judge runs point at the judge-patched local task copy (<jobs>/ple-data/tasks/<task>):
+# recreate it at that path before regrading.
+if [[ -n "${JUDGE_API_KEY:-}" ]]; then
+  export JUDGE_API_KEY JUDGE_BASE_URL="${JUDGE_BASE_URL:-https://api.anthropic.com/v1}"
+  export JUDGE_MODEL="${JUDGE_MODEL:-claude-opus-5-5}"
+  read -r DATA_DIR TASK_LIST < <(python3 -c '
+import json, sys
+from pathlib import Path
+paths = {json.loads(c.read_text())["task"]["path"] for c in Path(sys.argv[1]).glob("*/config.json")}
+local = sorted(p for p in paths if "/ple-data/tasks/" in p)
+if local:
+    print(local[0].split("/tasks/")[0], ",".join(sorted({p.rsplit("/", 1)[-1] for p in local})))
+' "$JOB_DIR") || true
+  if [[ -n "${DATA_DIR:-}" ]]; then
+    JUDGE_HOST="$(python3 -c "import sys,urllib.parse;print(urllib.parse.urlparse(sys.argv[1]).hostname)" "$JUDGE_BASE_URL")"
+    python3 -m harbor_hf.judge_tasks --tasks "$TASK_LIST" --judge-host "$JUDGE_HOST" \
+      --out "$DATA_DIR" --revision "$_rev"
+  fi
+fi
+
 python3 -m harbor_hf.regrade --job-dir "$JOB_DIR" --error-type "${ERROR_TYPE:-SandboxError}" \
   -n "${N_CONCURRENT:-8}"
 python3 -m harbor_hf.live --job-dir "$JOB_DIR" --repo "$TRACES_REPO"
