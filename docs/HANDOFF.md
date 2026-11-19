@@ -182,15 +182,27 @@ ptrace from confined processes), forwards only `/v1/*`, adds `X-HF-Bill-To` and 
 codex gets a dummy key; its TCP is limited to the relay port (+ world service ports).
 Verified in sandboxes: install 7-8 s, token protected, codex completes a tool-using task.
 
-**Deviations from the leaderboard's codex (report these):** reasoning effort `high` (the HF
+**Deviations from the leaderboard's codex (report these):** the model is served through a
+Responses→Chat translation in the relay (above); reasoning effort `high` (the HF
 router accepts only low/medium/high, so that is the highest available); `web_search` disabled
 (router rejects that tool type; tasks have no internet anyway); `multi_agent` (sub-agents)
 disabled via the wrapper, because the router rejects its `namespace` tool type (flattening it
 makes codex reject the calls); codex first tries a WebSocket transport, gets 404 from the relay
 and falls back to HTTPS (harmless). GLM-5.3-Flash accepts images on this route (view_image works).
 
-**Smoke test:** job `6afec054545f95df1c072301` (frame-extension-method + engineers-estimate-check,
-1 attempt each). Then: all 29 tasks x 3 (`AGENT=codex TASKS=<all 29> N_ATTEMPTS=3`).
+**Smoke test 1** (job `6afec054545f95df1c072301`): both trials died with
+`NonZeroAgentExitCodeError`: the HF router's `/v1/responses` returns **413 Payload Too Large
+above ~100 KB** of request body (Express body-parser default; measured: 90 KB ok, 110 KB 413),
+while `/v1/chat/completions` takes >1 MB. codex resends the whole conversation each turn, and
+codex 0.162.1 refuses `wire_api = "chat"`; provider passthrough of `/responses` is "Not allowed".
+So `harbor_hf/relay.py` now **translates Responses → Chat Completions** (streamed both ways:
+messages, function/custom tool calls + outputs, images, reasoning effort, usage incl. cached
+tokens). Worth reporting the 100 KB limit to the HF router team.
+Also: codex refuses to create its `apply_patch` PATH alias when CODEX_HOME is under /tmp (Harbor's
+choice), so the preinstall links `apply_patch` to codex's native binary.
+
+**Smoke test 2:** job `6afec4f7545f95df1c07283c` (same 2 tasks, 1 attempt each). Then: all 29
+tasks x 3 (`AGENT=codex TASKS=<all 29> N_ATTEMPTS=3 N_CONCURRENT=29 JOB_TIMEOUT=24h`).
 
 ## State (updated 2026-11-18 ~23:50 UTC, cloud session 2): all 29 tasks scored, no jobs running
 
