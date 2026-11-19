@@ -165,6 +165,33 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 
 </details>
 
+## In flight (2026-11-19, cloud session 2): leaderboard-comparable codex run
+
+The user asked for a codex run comparable to the PLE dev leaderboard
+(https://ple-bench.com/leaderboard?set=dev: codex 0.162.1, each model at its highest reasoning
+effort, 6 h per task, no turn cap, 3 runs; GLM 5.2 + codex = 0.260).
+
+**How codex runs here (`AGENT=codex scripts/launch_job.sh`):** codex runs *inside* the task
+sandbox (unlike terminus-2). `HF_JOBS_AGENT_PREINSTALL=codex@0.162.1` installs it during sandbox
+setup while there is still network (private Node 22 in /opt/hf-codex-node; `/usr/local/bin/codex`
+wrapper). `HF_JOBS_MODEL_RELAY` starts a loopback relay on 127.0.0.1:18444 before Landlock: it
+alone reaches `router.huggingface.co`, holds the HF token (read from a file it deletes; the
+process is non-dumpable, so even root gets EACCES on its /proc environ/mem; Landlock also blocks
+ptrace from confined processes), forwards only `/v1/*`, adds `X-HF-Bill-To` and pins the model to
+`zai-org/GLM-5.3-Flash:fireworks-ai` (Harbor passes codex only the part after the last `/`).
+codex gets a dummy key; its TCP is limited to the relay port (+ world service ports).
+Verified in sandboxes: install 7-8 s, token protected, codex completes a tool-using task.
+
+**Deviations from the leaderboard's codex (report these):** reasoning effort `high` (the HF
+router accepts only low/medium/high, so that is the highest available); `web_search` disabled
+(router rejects that tool type; tasks have no internet anyway); `multi_agent` (sub-agents)
+disabled via the wrapper, because the router rejects its `namespace` tool type (flattening it
+makes codex reject the calls); codex first tries a WebSocket transport, gets 404 from the relay
+and falls back to HTTPS (harmless). GLM-5.3-Flash accepts images on this route (view_image works).
+
+**Smoke test:** job `6afec054545f95df1c072301` (frame-extension-method + engineers-estimate-check,
+1 attempt each). Then: all 29 tasks x 3 (`AGENT=codex TASKS=<all 29> N_ATTEMPTS=3`).
+
 ## State (updated 2026-11-18 ~23:50 UTC, cloud session 2): all 29 tasks scored, no jobs running
 
 The full world run, the solar rerun and the single emergency-spillway replacement are done (see
