@@ -171,6 +171,84 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
     )
 
 
+# Model relay for agents that call the model from inside the sandbox (codex): a loopback
+# HTTP server started *before* confinement, so it alone can reach the model host. It holds
+# the token (read from a file it deletes; the process is non-dumpable, and Landlock already
+# forbids confined processes to ptrace it), forwards only /v1/* to the one upstream host,
+# adds auth + X-HF-Bill-To and pins the model id. The agent gets a dummy key.
+_RELAY_PORT = 18444
+_RELAY_PATH = "/opt/.hf-jobs-relay.py"
+_RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
+_RELAY_SCRIPT = r"""import ctypes, http.client, http.server, json, os, ssl, sys
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0
+port, upstream, model, bill, tokfile = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+tok = open(tokfile).read().strip(); os.unlink(tokfile)
+ctx = ssl.create_default_context()
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a):
+        pass
+    def fwd(self):
+        if not self.path.startswith("/v1/"):
+            self.send_error(403); return
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if n else None
+        if body and model:
+            try:
+                d = json.loads(body)
+                if isinstance(d, dict) and "model" in d:
+                    d["model"] = model; body = json.dumps(d).encode()
+            except ValueError:
+                pass
+        h = {"Authorization": "Bearer " + tok, "Accept-Encoding": "identity",
+             "Content-Type": self.headers.get("Content-Type", "application/json"),
+             "Accept": self.headers.get("Accept", "*/*")}
+        if bill:
+            h["X-HF-Bill-To"] = bill
+        try:
+            c = http.client.HTTPSConnection(upstream, 443, context=ctx, timeout=900)
+            c.request(self.command, self.path, body=body, headers=h)
+            r = c.getresponse()
+        except Exception as e:
+            self.send_error(502, str(e)[:200]); return
+        self.send_response(r.status)
+        for k, v in r.getheaders():
+            if k.lower() not in ("transfer-encoding", "connection", "content-length", "content-encoding"):
+                self.send_header(k, v)
+        self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
+        try:
+            while chunk := r.read1(65536):
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk)); self.wfile.flush()
+            self.wfile.write(b"0\r\n\r\n"); self.wfile.flush()
+        finally:
+            c.close()
+    do_POST = do_GET = fwd
+http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+"""
+# Installs an agent CLI while the sandbox still has network (agent setup runs confined).
+# {version} is substituted. Node from nodejs.org (the task images have python3, not node).
+_PREINSTALL = {
+    "codex": r"""set -e
+# Private Node in /opt/hf-codex-node: world images run their own apps on the system Node.
+N=/opt/hf-codex-node
+python3 -c "import urllib.request;urllib.request.urlretrieve('https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.gz','/tmp/node.tgz')"
+mkdir -p $N && tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
+PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @openai/codex@{version} \
+  >/tmp/.codex-install.log 2>&1 || { tail -20 /tmp/.codex-install.log; exit 1; }
+JS=$(readlink -f $N/bin/codex)
+# Wrapper on PATH: `codex exec` without sub-agents. multi_agent adds a "namespace" tool type
+# that OpenAI-compatible routers (HF router) reject; Harbor has no kwarg for --disable.
+cat > /usr/local/bin/codex <<SH
+#!/bin/sh
+if [ "\$1" = exec ]; then shift; exec $N/bin/node $JS exec --disable multi_agent "\$@"; fi
+exec $N/bin/node $JS "\$@"
+SH
+chmod 755 /usr/local/bin/codex; chmod -R a+rX $N
+codex --version
+""",
+}
+
+
 class DockerfileReplayError(ValueError):
     pass
 
@@ -324,6 +402,12 @@ class HFJobsEnvironment(BaseEnvironment):
             self._net_mode = "public"
             self._allowed_hosts = []
         self._needs_confinement = self._net_mode != "public"
+        # Agent env only (the verifier env is built from tests/, not environment/).
+        self._is_agent_env = self.environment_dir.name == "environment"
+        relay = os.environ.get("HF_JOBS_MODEL_RELAY", "") if self._is_agent_env else ""
+        # "host|model|bill_to", e.g. "router.huggingface.co|zai-org/GLM-5.3-Flash:fireworks-ai|huggingface"
+        self._relay = relay.split("|") if relay else None
+        self._preinstall = os.environ.get("HF_JOBS_AGENT_PREINSTALL", "") if self._is_agent_env else ""
         self._prebuilt: str | None = None
 
     # ------------------------------------------------------------------ meta
@@ -514,6 +598,8 @@ class HFJobsEnvironment(BaseEnvironment):
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
             self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
+        await self._preinstall_agent()
+        await self._start_model_relay()
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
@@ -607,6 +693,44 @@ class HFJobsEnvironment(BaseEnvironment):
 
     # ---------------------------------------------------------------- network
 
+    async def _preinstall_agent(self) -> None:
+        """HF_JOBS_AGENT_PREINSTALL=<agent>@<version> (e.g. codex@0.162.1), agent env only."""
+        if not self._preinstall:
+            return
+        agent, _, version = self._preinstall.partition("@")
+        script = _PREINSTALL[agent].replace("{version}", version)
+        res = await self._raw_exec(script, cwd="/", env=self._state.env or None, user="root",
+                                   timeout_sec=1200)
+        if res.return_code != 0:
+            raise RuntimeError(f"Preinstalling {self._preinstall} failed: "
+                               f"{(res.stdout or '')[-1500:]}{(res.stderr or '')[-1500:]}")
+        self.logger.info(f"Preinstalled {self._preinstall}: {(res.stdout or '').strip()[-200:]}")
+
+    async def _start_model_relay(self) -> None:
+        if not self._relay:
+            return
+        host, model, bill = (self._relay + ["", ""])[:3]
+        from huggingface_hub import get_token
+
+        sbx = self._require()
+        await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
+        await asyncio.to_thread(
+            sbx.run,
+            f"chmod 600 {_RELAY_TOKEN_PATH}; exec python3 {_RELAY_PATH} {_RELAY_PORT} "
+            f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH}",
+            shell=True, cwd="/", background=True,
+        )
+        wait = await self._raw_exec(
+            f"for i in $(seq 1 50); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
+            f"socket.create_connection(('127.0.0.1',{_RELAY_PORT}),timeout=1)\" 2>/dev/null && exit 0; "
+            "sleep 0.2; done; exit 1", cwd="/", user="root", timeout_sec=30)
+        if wait.return_code != 0:
+            raise RuntimeError("Model relay did not start")
+        self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
+        self._needs_confinement = True  # the relay is pointless without it
+        self.logger.info(f"Model relay on 127.0.0.1:{_RELAY_PORT} -> {host} (model {model})")
+
     async def _setup_network_control(self) -> None:
         if not self._needs_confinement:
             return
@@ -682,7 +806,8 @@ class HFJobsEnvironment(BaseEnvironment):
         if wait.return_code != 0:
             raise RuntimeError("Allowlist proxy did not start")
         loopback = os.environ.get("HF_JOBS_LOOPBACK_PORTS", "8765")
-        self._allowed_ports = [_PROXY_PORT, *(int(p) for p in loopback.split(",") if p)]
+        self._allowed_ports = sorted(set(self._allowed_ports) | {
+            _PROXY_PORT, *(int(p) for p in loopback.split(",") if p)})
         proxy = f"http://127.0.0.1:{_PROXY_PORT}"
         self._state.env.update({
             "HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,

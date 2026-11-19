@@ -16,6 +16,11 @@
 #   N_ATTEMPTS     runs per task                        (default: 1)
 #   N_CONCURRENT   trials in parallel                   (default: 4)
 #   MAX_TURNS      cap on terminus-2 turns              (default: unset = until timeout)
+#   AGENT          terminus-2 | codex                    (default: terminus-2)
+#                  codex runs inside the sandbox, as on the PLE leaderboard: codex CODEX_VERSION
+#                  (default 0.162.1, the leaderboard's) is preinstalled during sandbox setup, and
+#                  it reaches the model only through a loopback relay that holds the token
+#                  (see harbor_hf/hf_jobs.py). REASONING_EFFORT default: high (the router's max).
 #   HF_BILL_TO     org billed for inference; also the default HF_JOBS_NAMESPACE
 #   TRACES_REPO    private dataset to upload traces + run archive to (new files only)
 #   JOBS_DIR       where Harbor writes results          (default: ./jobs)
@@ -71,13 +76,26 @@ else
   export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 fi
 
+AGENT="${AGENT:-terminus-2}"
 BILL_HEADER=()
-AGENT_KWARGS=(--ak api_base=https://router.huggingface.co/v1)
-if [[ -n "${HF_BILL_TO:-}" ]]; then
-  BILL_HEADER=(-H "X-HF-Bill-To: $HF_BILL_TO")
-  AGENT_KWARGS+=(--ak "llm_kwargs={\"extra_headers\":{\"X-HF-Bill-To\":\"$HF_BILL_TO\"}}")
+if [[ -n "${HF_BILL_TO:-}" ]]; then BILL_HEADER=(-H "X-HF-Bill-To: $HF_BILL_TO"); fi
+if [[ "$AGENT" == "codex" ]]; then
+  [[ "$BACKEND" == "hf-jobs" ]] || { echo "AGENT=codex needs the hf-jobs backend (model relay)"; exit 1; }
+  AGENT_KWARGS=(--ak "version=${CODEX_VERSION:-0.162.1}" --ak "reasoning_effort=${REASONING_EFFORT:-high}"
+                --ak web_search=disabled)
+  export HF_JOBS_AGENT_PREINSTALL="codex@${CODEX_VERSION:-0.162.1}"
+  export HF_JOBS_MODEL_RELAY="router.huggingface.co|${MODEL}|${HF_BILL_TO:-}"
+  RELAY_BASE_URL="http://127.0.0.1:18444/v1"
+  [[ -z "${MAX_TURNS:-}" ]] || echo "MAX_TURNS is ignored for codex (no turn cap; 6 h task limit)"
+elif [[ "$AGENT" == "terminus-2" ]]; then
+  AGENT_KWARGS=(--ak api_base=https://router.huggingface.co/v1)
+  if [[ -n "${HF_BILL_TO:-}" ]]; then
+    AGENT_KWARGS+=(--ak "llm_kwargs={\"extra_headers\":{\"X-HF-Bill-To\":\"$HF_BILL_TO\"}}")
+  fi
+  if [[ -n "${MAX_TURNS:-}" ]]; then AGENT_KWARGS+=(--ak "max_turns=$MAX_TURNS"); fi
+else
+  echo "AGENT must be terminus-2 or codex"; exit 1
 fi
-if [[ -n "${MAX_TURNS:-}" ]]; then AGENT_KWARGS+=(--ak "max_turns=$MAX_TURNS"); fi
 
 TASK_ARGS=()
 if [[ "$TASKS" != "all" ]]; then
@@ -94,8 +112,13 @@ resp=$(curl -s https://router.huggingface.co/v1/chat/completions \
   -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}],\"max_tokens\":5}")
 echo "$resp" | grep -q '"choices"' || { echo "Router call failed: $resp"; exit 1; }
 
-# terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
-export OPENAI_API_KEY="$HF_TOKEN"
+if [[ "$AGENT" == "codex" ]]; then
+  # codex runs in the sandbox and talks to the relay, which adds the real token.
+  export OPENAI_API_KEY=hf-jobs-relay OPENAI_BASE_URL="$RELAY_BASE_URL"
+else
+  # terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
+  export OPENAI_API_KEY="$HF_TOKEN"
+fi
 
 # Judge-graded tasks: run from a local copy whose verifiers may reach only the judge's
 # host (PLE README's documented route); the task's [verifier.env] picks up JUDGE_*.
@@ -116,7 +139,8 @@ if [[ -n "${JUDGE_API_KEY:-}" ]]; then
   DATA_ARGS=(-p "$LOCAL_DATA/tasks")
 fi
 
-JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)}"
+_agent_tag=""; [[ "$AGENT" == "terminus-2" ]] || _agent_tag="-$AGENT"
+JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')${_agent_tag}-$(date -u +%Y%m%d-%H%M%S)}"
 mkdir -p "$JOBS_DIR"
 echo "JOB_NAME=$JOB_NAME"
 
@@ -131,7 +155,7 @@ set +e
 "${HARBOR[@]}" run \
   "${DATA_ARGS[@]}" ${TASK_ARGS[@]+"${TASK_ARGS[@]}"} \
   -e "$ENV_ARG" \
-  -a terminus-2 \
+  -a "$AGENT" \
   -m "openai/${MODEL}" \
   "${AGENT_KWARGS[@]}" \
   -k "$N_ATTEMPTS" -n "$N_CONCURRENT" \
