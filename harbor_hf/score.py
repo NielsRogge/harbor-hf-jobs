@@ -5,7 +5,8 @@
 
 Each task takes its rewards from the *last* listed run that scored it, unless `--prefer`
 pins it to a run. `--extra JOB:task` appends that run's rewards for the task (e.g. a re-run of
-one attempt that failed for infrastructure reasons). Harbor trial names truncate long task
+one attempt that failed for infrastructure reasons); `--drop JOB:task=value` removes one reward
+(an infrastructure-killed trial that was still graded, when its re-run replaces it). Harbor trial names truncate long task
 names, so result keys are matched to dataset task ids by prefix. Score = mean over tasks of
 the per-task mean reward. Prints a markdown table.
 """
@@ -38,6 +39,9 @@ def main() -> None:
     ap.add_argument("jobs", nargs="+")
     ap.add_argument("--prefer", action="append", default=[])
     ap.add_argument("--extra", action="append", default=[])
+    ap.add_argument("--drop", action="append", default=[],
+                    help="JOB:task=reward: drop one reward of that value from that run (e.g. a trial "
+                         "graded after an infrastructure failure killed its agent, re-run elsewhere)")
     a = ap.parse_args()
     ids = task_ids()
 
@@ -48,6 +52,11 @@ def main() -> None:
         return m[0]
 
     runs = {j: {full(t): r for t, r in load(a.repo, j).items()} for j in a.jobs}
+    for spec in a.drop:
+        j, rest = spec.split(":", 1)
+        t, v = rest.split("=", 1)
+        lst = runs[j][full(t)]
+        lst.remove(next(x for x in lst if abs(x - float(v)) < 1e-9))
     for spec in a.prefer + a.extra:
         j = spec.split(":", 1)[0]
         if j not in runs:
@@ -63,8 +72,8 @@ def main() -> None:
             chosen[full(t)] = (j, list(runs[j][full(t)]))
     for spec in a.extra:
         j, t = spec.split(":", 1)
-        src, r = chosen[full(t)]
-        chosen[full(t)] = (f"{src} + {j}", r + runs[j][full(t)])
+        src, r = chosen.get(full(t), (None, []))
+        chosen[full(t)] = (f"{src} + {j}" if src else j, r + runs[j][full(t)])
 
     print("| Task | Attempts | Rewards | Mean | Run |\n|---|---|---|---|---|")
     means = []
