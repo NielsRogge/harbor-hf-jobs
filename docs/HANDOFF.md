@@ -165,6 +165,75 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 
 </details>
 
+## Results: codex (leaderboard harness): mean over 29 tasks **0.152**
+
+GLM-5.3-Flash + codex 0.162.1 (reasoning high), 3 attempts per task, 6 h limit, no turn cap.
+World tasks 0.214, other 17 0.108. Attempt-noise 95% band 0.141-0.164. terminus-2 on the same
+tasks: 0.273 (world 0.333, other 0.230); terminus-2 minus codex, task-resampled 95% CI
++0.063..+0.200; codex beats terminus-2 on 3 of 29 tasks. Leaderboard context (dev):
+GLM 5.2 + codex 0.260 (its best harness; 7-harness range 0.213-0.260); harness effects for
+open models are large there (DeepSeek-V4.1-Flash: codex 0.059 vs opencode 0.221).
+
+```
+R1=ple-zai-org-GLM-5.3-Flash-codex-20261119-104613; A=ple-zai-org-GLM-5.3-Flash-codex-20261119-122242
+python -m harbor_hf.score --repo huggingface/ple-harbor-traces $R1 \
+  --drop $R1:heat-rejection-life-cycle-cost=0.0 \
+  $(for t in backfeed-energization-reply data-hall-mep-routing eor-review-corrections \
+     heat-rejection-life-cycle-cost lv-cable-sizing wind-diaphragm-shear; do echo --extra $A:$t; done) \
+  --extra ple-zai-org-GLM-5.3-Flash-codex-20261119-122129:data-hall-device-takeoff \
+  --extra ple-zai-org-GLM-5.3-Flash-codex-20261119-122144:division-26-specifications
+```
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.131, 0.164, 0.131 | 0.142 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| cooling-water-flush-plan | 3 | 0.103, 0.067, 0.106 | 0.092 | …-codex-20261119-104613 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.122 | 0.041 | …-codex-20261119-122129 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 |
+| division-26-specifications | 3 | 0.095, 0.129, 0.069 | 0.098 | …-codex-20261119-104613 + …-codex-20261119-122144 |
+| emergency-spillway-check | 3 | 0.216, 0.216, 0.243 | 0.225 | …-codex-20261119-104613 |
+| engineers-estimate-check | 3 | 0.109, 0.087, 0.065 | 0.087 | …-codex-20261119-104613 |
+| eor-review-corrections | 3 | 0.124, 0.075, 0.000 | 0.066 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| fill-compaction-acceptance | 3 | 0.269, 0.130, 0.093 | 0.164 | …-codex-20261119-104613 |
+| fire-solve-convergence | 3 | 0.233, 0.132, 0.132 | 0.165 | …-codex-20261119-104613 |
+| fire-test-validation-memo | 3 | 0.168, 0.216, 0.183 | 0.189 | …-codex-20261119-104613 |
+| footing-settlement-verification | 3 | 0.306, 0.468, 0.306 | 0.360 | …-codex-20261119-104613 |
+| foundation-strategy | 3 | 0.181, 0.203, 0.175 | 0.186 | …-codex-20261119-104613 |
+| frame-extension-method | 3 | 0.244, 0.247, 0.253 | 0.248 | …-codex-20261119-104613 |
+| heat-rejection-life-cycle-cost | 3 | 0.200, 0.229, 0.143 | 0.190 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| landscape-sheet-revision | 3 | 0.182, 0.104, 0.104 | 0.130 | …-codex-20261119-104613 |
+| les-mesh-resolution | 3 | 0.024, 0.110, 0.110 | 0.081 | …-codex-20261119-104613 |
+| lv-cable-sizing | 3 | 0.207, 0.097, 0.154 | 0.153 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| mv-conveyance-study | 3 | 0.105, 0.100, 0.058 | 0.088 | …-codex-20261119-104613 |
+| permission-to-operate-memo | 3 | 0.068, 0.000, 0.068 | 0.045 | …-codex-20261119-104613 |
+| pre-application-capacity-response | 3 | 0.154, 0.487, 0.000 | 0.214 | …-codex-20261119-104613 |
+| roof-deck-design | 3 | 0.152, 0.071, 0.119 | 0.114 | …-codex-20261119-104613 |
+| seismic-diaphragm-shear | 3 | 0.170, 0.187, 0.158 | 0.171 | …-codex-20261119-104613 |
+| shoring-design-verification | 3 | 0.156, 0.074, 0.057 | 0.096 | …-codex-20261119-104613 |
+| solar-supplemental-review | 3 | 0.831, 0.584, 0.558 | 0.658 | …-codex-20261119-104613 |
+| solar-witness-test-package | 3 | 0.284, 0.313, 0.388 | 0.328 | …-codex-20261119-104613 |
+| wind-diaphragm-shear | 3 | 0.105, 0.048, 0.070 | 0.074 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+
+29/29 tasks scored; mean over tasks = 0.1519
+
+Run 1 (`…-codex-20261119-104613`, regraded once for the solar grader's DNS failure) + re-runs of
+the 10 trials whose agent died on harness problems (cut sandbox exec streams, OpenAI-only remote
+compaction; both fixed before the re-runs): `…-122242` (6 tasks x1; its heat-rejection grade hit
+a transient VerifierTimeoutError and was regraded), `…-122129` (data-hall-device-takeoff x3),
+`…-122144` (division-26 x2). heat-rejection__SRepzhm (agent killed by the compaction bug, still
+graded 0.0) is dropped in favour of its re-run.
+
+Observations: codex agent time median 4.4 min (p90 16 min; terminus-2 world tasks median 14.5)
+vs ~121 min/task for GLM 5.2 + codex on the leaderboard; 85/87 sessions end with a genuine
+completion summary, so the model declares itself done early rather than being cut off.
+data-center-site-model zeros are genuine (invalid IFC geometry). Caveats (beyond the
+leaderboard deviations listed below): the relay serves Responses over Chat Completions and does
+not feed the model's reasoning back between turns; reasoning effort high, not max; codex has no
+model metadata for GLM-5.3-Flash (fallback context window). Possible follow-up: an A/B on a few
+tasks with reasoning passed back as `reasoning_content`.
+
 ## Codex setup and history (2026-11-19, cloud session 2)
 
 **Codex run 1 finished** (87 trials, 76 graded, mean of graded 0.152). 11 without a reward:
