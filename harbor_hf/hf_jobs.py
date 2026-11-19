@@ -192,11 +192,9 @@ mkdir -p $N && tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/n
 PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @openai/codex@{version} \
   >/tmp/.codex-install.log 2>&1 || { tail -20 /tmp/.codex-install.log; exit 1; }
 JS=$(readlink -f $N/bin/codex)
-# Wrapper on PATH: `codex exec` without sub-agents. multi_agent adds a "namespace" tool type
-# that OpenAI-compatible routers (HF router) reject; Harbor has no kwarg for --disable.
+# Launcher on PATH that uses the private Node (codex itself is unchanged).
 cat > /usr/local/bin/codex <<SH
 #!/bin/sh
-if [ "\$1" = exec ]; then shift; exec $N/bin/node $JS exec --disable multi_agent "\$@"; fi
 exec $N/bin/node $JS "\$@"
 SH
 chmod 755 /usr/local/bin/codex; chmod -R a+rX $N

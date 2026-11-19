@@ -185,9 +185,11 @@ Verified in sandboxes: install 7-8 s, token protected, codex completes a tool-us
 **Deviations from the leaderboard's codex (report these):** the model is served through a
 Responses→Chat translation in the relay (above); reasoning effort `high` (the HF
 router accepts only low/medium/high, so that is the highest available); `web_search` disabled
-(router rejects that tool type; tasks have no internet anyway); `multi_agent` (sub-agents)
-disabled via the wrapper, because the router rejects its `namespace` tool type (flattening it
-makes codex reject the calls); codex first tries a WebSocket transport, gets 404 from the relay
+(router rejects that tool type; tasks have no internet anyway); sub-agents and MCP tools work (codex sends both as `namespace` tools, which the chat API lacks:
+the relay exposes `<namespace>__<tool>` functions and returns calls with `namespace` + `name`;
+verified spawn_agent/wait/close_agent and `apps` MCP calls in a world sandbox); codex has no
+model metadata for GLM-5.3-Flash and uses its fallback context window (smaller than the model's
+1M, so it compacts early, never overflows); codex refuses `rm -f`-style commands by its own policy; codex first tries a WebSocket transport, gets 404 from the relay
 and falls back to HTTPS (harmless). GLM-5.3-Flash accepts images on this route (view_image works).
 
 **Smoke test 1** (job `6afec054545f95df1c072301`): both trials died with
@@ -201,8 +203,10 @@ tokens). Worth reporting the 100 KB limit to the HF router team.
 Also: codex refuses to create its `apply_patch` PATH alias when CODEX_HOME is under /tmp (Harbor's
 choice), so the preinstall links `apply_patch` to codex's native binary.
 
-**Smoke test 2:** job `6afec4f7545f95df1c07283c` (same 2 tasks, 1 attempt each). Then: all 29
-tasks x 3 (`AGENT=codex TASKS=<all 29> N_ATTEMPTS=3 N_CONCURRENT=29 JOB_TIMEOUT=24h`).
+**Smoke test 2** (job `6afec4f7545f95df1c07283c`, run `ple-zai-org-GLM-5.3-Flash-codex-20261119-094611`):
+both graded (frame-extension-method 0.222, engineers-estimate-check 0.087), codex finished both
+normally in 10-16 min. But the world task had no MCP tools: the relay dropped codex's `namespace`
+tools. Fixed (see deviations) and verified in a world sandbox; the multi_agent disable is gone.
 
 ## State (updated 2026-11-18 ~23:50 UTC, cloud session 2): all 29 tasks scored, no jobs running
 

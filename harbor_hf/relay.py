@@ -11,7 +11,9 @@ Started by harbor_hf.hf_jobs before Landlock confinement, so it alone can reach 
   Completions on the upstream: the HF router's /v1/responses rejects bodies over ~100 KB,
   and codex resends the whole conversation every turn. The answer is streamed back as
   Responses SSE events (response.created, output_text deltas, output_item.done for messages,
-  function calls and reasoning, response.completed with usage).
+  function calls and reasoning, response.completed with usage). codex's `namespace` tools (MCP
+  servers as mcp__<server>, sub-agents) become functions named <namespace>__<tool>; calls are
+  returned as function_call items with `namespace` + `name`, as codex expects.
 """
 
 import ctypes
@@ -103,9 +105,12 @@ def to_chat(req):
                 pending = {"role": "assistant", "content": None}
                 msgs.append(pending)
             args = it.get("arguments") if t == "function_call" else json.dumps({"input": it.get("input", "")})
+            name = it.get("name")
+            if it.get("namespace"):
+                name = f"{it['namespace']}__{name}"
             pending.setdefault("tool_calls", []).append({
                 "id": it.get("call_id") or it.get("id"), "type": "function",
-                "function": {"name": it.get("name"), "arguments": args or "{}"}})
+                "function": {"name": name, "arguments": args or "{}"}})
         elif t in ("function_call_output", "custom_tool_call_output"):
             if pending is not None:
                 pending["_closed"] = True
@@ -125,7 +130,19 @@ def to_chat(req):
             m = {"role": "user", "content": f"[tool output]\n{m['content']}"}
         clean.append(m)
     tools = []
+    namespaced = {}  # flat chat name -> (namespace, tool name)
+    flat_tools = []
     for tool in req.get("tools") or []:
+        if tool.get("type") == "namespace":
+            # codex groups MCP servers (mcp__<server>) and sub-agent tools in namespaces; the
+            # chat API has none, so expose "<namespace>__<tool>" and map calls back.
+            for sub in tool.get("tools") or []:
+                flat = f"{tool['name']}__{sub.get('name')}"
+                namespaced[flat] = (tool["name"], sub.get("name"))
+                flat_tools.append(dict(sub, name=flat))
+        else:
+            flat_tools.append(tool)
+    for tool in flat_tools:
         if tool.get("type") == "function":
             tools.append({"type": "function", "function": {
                 "name": tool["name"], "description": tool.get("description", ""),
@@ -150,8 +167,8 @@ def to_chat(req):
     for k in ("temperature", "top_p"):
         if k in req:
             body[k] = req[k]
-    custom = {t["name"] for t in req.get("tools") or [] if t.get("type") == "custom"}
-    return body, custom
+    custom = {t["name"] for t in flat_tools if t.get("type") == "custom"}
+    return body, custom, namespaced
 
 
 # ------------------------------------------------------------------ the relay server
@@ -191,7 +208,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             c.close()
 
     def _responses(self, req):
-        chat, custom = to_chat(req)
+        chat, custom, namespaced = to_chat(req)
         try:
             c, r = _upstream("POST", "/v1/chat/completions", json.dumps(chat).encode(), "text/event-stream")
         except Exception as e:
@@ -279,8 +296,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 out.append({"type": "custom_tool_call", "id": "ctc_" + uuid.uuid4().hex,
                             "call_id": cid, "name": slot["name"], "input": inp, "status": "completed"})
             else:
-                out.append({"type": "function_call", "id": "fc_" + uuid.uuid4().hex, "call_id": cid,
-                            "name": slot["name"], "arguments": args, "status": "completed"})
+                item = {"type": "function_call", "id": "fc_" + uuid.uuid4().hex, "call_id": cid,
+                        "name": slot["name"], "arguments": args, "status": "completed"}
+                if slot["name"] in namespaced:
+                    item["namespace"], item["name"] = namespaced[slot["name"]]
+                out.append(item)
         for i, item in enumerate(out):
             self._event("response.output_item.done", output_index=i, item=item)
         pt = usage.get("prompt_tokens", 0)
