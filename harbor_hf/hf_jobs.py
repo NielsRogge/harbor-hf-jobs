@@ -528,7 +528,10 @@ class HFJobsEnvironment(BaseEnvironment):
 
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
-            for attempt in (1, 2):  # a retry gets a fresh token (e.g. after a 401 on a blob)
+            # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
+            # (dozens of sandboxes pulling multi-GB layers) a CDN stream sometimes breaks off.
+            attempts = 4
+            for attempt in range(1, attempts + 1):
                 layer_plan = await asyncio.to_thread(registry.plan, self._prebuilt, image)
                 try:
                     log = await asyncio.to_thread(
@@ -536,9 +539,10 @@ class HFJobsEnvironment(BaseEnvironment):
                         self.task_env_config.build_timeout_sec)
                     break
                 except RuntimeError as e:
-                    if attempt == 2:
+                    if attempt == attempts:
                         raise
-                    self.logger.warning(f"Retrying layer apply with a fresh token: {e}")
+                    self.logger.warning(f"Layer apply attempt {attempt} failed, retrying: {str(e)[-300:]}")
+                    await asyncio.sleep(15 * attempt)
             self._state.env.update(layer_plan["env"])
             self._state.workdir = layer_plan["workdir"]
             self._state.user = layer_plan["user"]
