@@ -165,7 +165,7 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 
 </details>
 
-## In flight (2026-11-19, cloud session 2): leaderboard-comparable codex run
+## Codex setup and history (2026-11-19, cloud session 2)
 
 **Codex run 1 finished** (87 trials, 76 graded, mean of graded 0.152). 11 without a reward:
 8 died because codex's hours-long foreground `codex exec` was one streaming sandbox exec that
