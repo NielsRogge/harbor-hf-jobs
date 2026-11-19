@@ -167,6 +167,13 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 
 ## In flight (2026-11-19, cloud session 2): leaderboard-comparable codex run
 
+**FULL CODEX RUN RUNNING:** orchestrator job `6afed16ee41aae15936d52ed`, run
+`ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`: all 29 tasks x 3, codex 0.162.1, reasoning
+high, N_CONCURRENT=29, JOB_TIMEOUT=24h, started 10:46 UTC. Follow `TRIAL`/`ALERT` lines in its
+job logs and `results/ple-zai-org-GLM-5.3-Flash-codex-20261119-104613.json`. When done: check
+errored trials (infra vs agent), re-run infra failures, then
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
+
 The user asked for a codex run comparable to the PLE dev leaderboard
 (https://ple-bench.com/leaderboard?set=dev: codex 0.162.1, each model at its highest reasoning
 effort, 6 h per task, no turn cap, 3 runs; GLM 5.2 + codex = 0.260).
