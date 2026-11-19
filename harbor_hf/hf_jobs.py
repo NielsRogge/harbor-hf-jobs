@@ -175,56 +175,12 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
 # HTTP server started *before* confinement, so it alone can reach the model host. It holds
 # the token (read from a file it deletes; the process is non-dumpable, and Landlock already
 # forbids confined processes to ptrace it), forwards only /v1/* to the one upstream host,
-# adds auth + X-HF-Bill-To and pins the model id. The agent gets a dummy key.
+# adds auth + X-HF-Bill-To, pins the model id, and serves the Responses API on top of the
+# router's Chat Completions (harbor_hf/relay.py). The agent gets a dummy key.
 _RELAY_PORT = 18444
 _RELAY_PATH = "/opt/.hf-jobs-relay.py"
 _RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
-_RELAY_SCRIPT = r"""import ctypes, http.client, http.server, json, os, ssl, sys
-ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0
-port, upstream, model, bill, tokfile = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
-tok = open(tokfile).read().strip(); os.unlink(tokfile)
-ctx = ssl.create_default_context()
-class H(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-    def log_message(self, *a):
-        pass
-    def fwd(self):
-        if not self.path.startswith("/v1/"):
-            self.send_error(403); return
-        n = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(n) if n else None
-        if body and model:
-            try:
-                d = json.loads(body)
-                if isinstance(d, dict) and "model" in d:
-                    d["model"] = model; body = json.dumps(d).encode()
-            except ValueError:
-                pass
-        h = {"Authorization": "Bearer " + tok, "Accept-Encoding": "identity",
-             "Content-Type": self.headers.get("Content-Type", "application/json"),
-             "Accept": self.headers.get("Accept", "*/*")}
-        if bill:
-            h["X-HF-Bill-To"] = bill
-        try:
-            c = http.client.HTTPSConnection(upstream, 443, context=ctx, timeout=900)
-            c.request(self.command, self.path, body=body, headers=h)
-            r = c.getresponse()
-        except Exception as e:
-            self.send_error(502, str(e)[:200]); return
-        self.send_response(r.status)
-        for k, v in r.getheaders():
-            if k.lower() not in ("transfer-encoding", "connection", "content-length", "content-encoding"):
-                self.send_header(k, v)
-        self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
-        try:
-            while chunk := r.read1(65536):
-                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk)); self.wfile.flush()
-            self.wfile.write(b"0\r\n\r\n"); self.wfile.flush()
-        finally:
-            c.close()
-    do_POST = do_GET = fwd
-http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
-"""
+_RELAY_SCRIPT = (Path(__file__).parent / "relay.py").read_text()  # stdlib only
 # Installs an agent CLI while the sandbox still has network (agent setup runs confined).
 # {version} is substituted. Node from nodejs.org (the task images have python3, not node).
 _PREINSTALL = {
@@ -244,7 +200,12 @@ if [ "\$1" = exec ]; then shift; exec $N/bin/node $JS exec --disable multi_agent
 exec $N/bin/node $JS "\$@"
 SH
 chmod 755 /usr/local/bin/codex; chmod -R a+rX $N
-codex --version
+# codex provides apply_patch as a PATH alias of its native binary (argv[0] dispatch), but
+# refuses to create aliases when CODEX_HOME is under /tmp (where Harbor puts it).
+BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/null | grep -v '/bin/codex.js' | head -1)
+[ -n "$BIN" ] && ln -sf "$BIN" /usr/local/bin/apply_patch && ln -sf "$BIN" /usr/local/bin/applypatch
+codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
+  && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
 """,
 }
 
