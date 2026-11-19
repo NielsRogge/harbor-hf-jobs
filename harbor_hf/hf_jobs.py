@@ -121,6 +121,9 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
 os.close(fd)
 os.execvp(args[0], args)
 """
+# Commands that may run longer than this are run detached and polled (see _detached_exec).
+_STREAM_EXEC_MAX_SEC = 300
+
 _NET_CHECK = (
     "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
 )
@@ -192,9 +195,17 @@ mkdir -p $N && tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/n
 PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @openai/codex@{version} \
   >/tmp/.codex-install.log 2>&1 || { tail -20 /tmp/.codex-install.log; exit 1; }
 JS=$(readlink -f $N/bin/codex)
-# Launcher on PATH that uses the private Node (codex itself is unchanged).
+# Launcher on PATH that uses the private Node. For `codex exec` with OPENAI_BASE_URL (the
+# relay), register it as a custom provider: as the built-in "openai" provider codex uses
+# OpenAI-only server-side compaction ("remote compaction v2 expected exactly one compaction
+# output item") and WebSockets; a custom Responses provider compacts locally over HTTP.
 cat > /usr/local/bin/codex <<SH
 #!/bin/sh
+if [ "\$1" = exec ] && [ -n "\$OPENAI_BASE_URL" ]; then
+  shift
+  exec $N/bin/node $JS exec -c model_provider=hfrelay \\
+    -c "model_providers.hfrelay={name=\\"hf-relay\\",base_url=\\"\$OPENAI_BASE_URL\\",env_key=\\"OPENAI_API_KEY\\",wire_api=\\"responses\\"}" "\$@"
+fi
 exec $N/bin/node $JS "\$@"
 SH
 chmod 755 /usr/local/bin/codex; chmod -R a+rX $N
@@ -815,11 +826,93 @@ class HFJobsEnvironment(BaseEnvironment):
             ports = ",".join(str(p) for p in self._allowed_ports)
             command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
                        f"sh -c {shlex.quote(command)}")
+        if timeout_sec is None or timeout_sec > _STREAM_EXEC_MAX_SEC:
+            return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec)
         res = await asyncio.to_thread(
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,
         )
         return ExecResult(stdout=res.stdout, stderr=res.stderr, return_code=res.exit_code)
+
+    async def _detached_exec(
+        self, command: str, *, cwd: str | None, env: dict[str, str] | None,
+        timeout_sec: float | None,
+    ) -> ExecResult:
+        """Run a possibly long command detached and poll for its exit code.
+
+        One streaming exec request for an hours-long command (codex runs as a single
+        `codex exec`) gets cut by the transport: RemoteProtocolError / truncated event
+        lines killed 8 of 87 trials of the first codex run. Detached + short polls avoids
+        holding a connection open. stdout/stderr go to files read back at the end.
+        """
+        sbx = self._require()
+        base = f"/tmp/.hf-jobs-exec-{uuid.uuid4().hex}"
+        wrapped = (f"( {command} ) >{base}.out 2>{base}.err </dev/null; "
+                   f"echo $? >{base}.rc.tmp; mv {base}.rc.tmp {base}.rc")
+        proc = await asyncio.to_thread(
+            sbx.run, f"exec setsid sh -c {shlex.quote(wrapped)}", shell=True, cwd=cwd,
+            env=env or None, background=True)
+        loop = asyncio.get_running_loop()
+        deadline = None if timeout_sec is None else loop.time() + timeout_sec
+
+        async def kill_session() -> None:  # setsid: the pid leads the command's session
+            try:
+                await asyncio.to_thread(
+                    sbx.run, f"kill -TERM -- -{proc.pid} 2>/dev/null; sleep 2; "
+                    f"kill -KILL -- -{proc.pid} 2>/dev/null; true", shell=True, check=False,
+                    timeout=60)
+            except Exception:
+                pass
+
+        try:
+            rc = await self._poll_rc(base, deadline, kill_session)
+        except asyncio.CancelledError:  # e.g. Harbor's agent timeout: stop the command too
+            await asyncio.shield(kill_session())
+            raise
+        out, err = await self._read_back(base)
+        await asyncio.to_thread(sbx.run, f"rm -f {base}.out {base}.err {base}.rc", shell=True,
+                                check=False, timeout=60)
+        if rc is None:
+            raise asyncio.TimeoutError(f"Command timed out after {timeout_sec}s")
+        return ExecResult(stdout=out, stderr=err, return_code=rc)
+
+    async def _poll_rc(self, base: str, deadline: float | None, on_timeout) -> int | None:
+        sbx = self._require()
+        loop = asyncio.get_running_loop()
+        delay = 0.2
+        while True:
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 5.0)
+            try:
+                res = await asyncio.to_thread(sbx.run, f"cat {base}.rc 2>/dev/null", shell=True,
+                                              timeout=60, check=False)
+            except Exception as e:  # a failed poll is not a failed command
+                self.logger.debug(f"exec poll failed: {e}")
+                continue
+            if (res.stdout or "").strip():
+                return int(res.stdout.strip())
+            if deadline is not None and loop.time() > deadline:
+                await on_timeout()
+                return None
+
+    async def _read_back(self, base: str) -> tuple[str, str]:
+        sbx = self._require()
+        texts = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for ext in ("out", "err"):
+                local = Path(tmp) / ext
+                try:
+                    # Keep at most the last 32 MB (agents tee their full logs to files anyway).
+                    await asyncio.to_thread(
+                        sbx.run, f"tail -c 33554432 {base}.{ext} > {base}.{ext}.tail 2>/dev/null",
+                        shell=True, check=False, timeout=120)
+                    await asyncio.to_thread(sbx.files.download, f"{base}.{ext}.tail", str(local))
+                    texts.append(local.read_text(errors="replace"))
+                except Exception:
+                    texts.append("")
+        await asyncio.to_thread(sbx.run, f"rm -f {base}.out.tail {base}.err.tail", shell=True,
+                                check=False, timeout=60)
+        return texts[0], texts[1]
 
     @override
     async def exec(
