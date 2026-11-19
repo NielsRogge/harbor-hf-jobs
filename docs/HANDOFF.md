@@ -167,7 +167,24 @@ $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has
 
 ## In flight (2026-11-19, cloud session 2): leaderboard-comparable codex run
 
-**FULL CODEX RUN RUNNING:** orchestrator job `6afed16ee41aae15936d52ed`, run
+**Codex run 1 finished** (87 trials, 76 graded, mean of graded 0.152). 11 without a reward:
+8 died because codex's hours-long foreground `codex exec` was one streaming sandbox exec that
+the transport cut (7 RemoteProtocolError "incomplete chunked read", 1 JSONDecodeError on a
+truncated event line); 2 on codex's OpenAI-only remote compaction ("expected exactly one
+compaction output item"); 1 (solar-supplemental-review grader) on a DNS failure while
+streaming image layers. Fixes (committed): long commands run detached + polled (`_detached_exec`);
+codex registered as a custom Responses provider (local compaction, no WebSockets); 4 layer-apply
+attempts with backoff; regrade_job.sh recreates the judge task copy + world settings.
+Re-runs of the 10 agent failures (same attempt counts): jobs `6afee9b1efaf5e14f4b13f99`
+(run `…-codex-20261119-122242`: backfeed, data-hall-mep-routing, eor-review-corrections,
+heat-rejection-life-cycle-cost, lv-cable-sizing, wind-diaphragm-shear x1),
+`6afee9b1efaf5e14f4b13f9d` (`…-codex-20261119-122129`: data-hall-device-takeoff x3),
+`6afee9b24fdc5ab3c559927b` (`…-codex-20261119-122144`: division-26-specifications x2); regrade of
+the solar trial: job `6afee9b3efaf5e14f4b13fa2`. data-center-site-model codex zeros checked:
+genuine (IFC without body, IFC that broke the evaluator while its canary passed, roads through
+buildings).
+
+Original launch: orchestrator job `6afed16ee41aae15936d52ed`, run
 `ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`: all 29 tasks x 3, codex 0.162.1, reasoning
 high, N_CONCURRENT=29, JOB_TIMEOUT=24h, started 10:46 UTC. Follow `TRIAL`/`ALERT` lines in its
 job logs and `results/ple-zai-org-GLM-5.3-Flash-codex-20261119-104613.json`. When done: check
