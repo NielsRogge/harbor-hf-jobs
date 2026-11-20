@@ -37,6 +37,9 @@ the results. This post explains how, what broke on the way, and what the numbers
 - **All 29 PLE dev tasks, 3 attempts each, with both harnesses**, including the 12 "world"
   tasks that run OpenProject, Nextcloud, Wiki.js, databases and a dozen MCP servers inside the
   sandbox.
+- **About $50–60 per full run.** All 29 tasks × 3 attempts cost about $47–60 per harness,
+  almost all of it inference; sandboxes add about two dollars. Building the 12 world images
+  cost $22 once.
 - **The harness matters as much as anything.** `zai-org/GLM-5.3-Flash` scores **0.273** with
   terminus-2 and **0.152** with codex on the same tasks, same model, same judge.
 
@@ -186,12 +189,73 @@ A few things stand out:
   places, so single-attempt numbers on 29 tasks would be noisy; the 3-attempt mean is stable to
   about ±0.015 for this setup.
 
-**What these numbers are not.** They are not leaderboard submissions: terminus-2 isn't a
-leaderboard harness and had a turn cap; codex ran with reasoning `high` (the maximum the route
-accepts) rather than `max`, with web search off, and through the protocol translation above,
-which doesn't send the model's reasoning back to it between turns. The world tasks' network
-isolation is a port allowlist rather than an empty network. We list every deviation next to
-the run so that others can judge.
+**What these numbers are not:** leaderboard submissions. The full list of caveats is in
+[Limitations](#limitations).
+
+## What it cost
+
+Everything below is billed to one org: Jobs and sandboxes by the minute, the model per token
+through Inference Providers, the judge per token on its own API. The table covers every trial
+that went into the two scores, including the ones that failed and were re-run; it leaves out
+development probes and smoke tests.
+
+| | terminus-2 (29 tasks × 3) | codex (29 tasks × 3) |
+|---|---|---|
+| Model: GLM-5.3-Flash via Inference Providers | $43–52 | $41–43 |
+| Sandboxes: `cpu-basic` / `cpu-upgrade` | $1.93 (76 sandbox-hours) | $0.73 (31 sandbox-hours) |
+| Judge: Claude Opus 5.5 (estimated) | ≈ $6 | ≈ $5 |
+| **Total** | **≈ $51–60** | **≈ $47–49** |
+| Per task (3 attempts) | ≈ $1.80–2.10 | ≈ $1.60–1.70 |
+| Median agent time per attempt | 32 min | 4.6 min |
+
+Shared, one-time: building the 12 world images took 13 kaniko jobs, 11.7 hours on
+`cpu-performance`, **$22.21** (including one failed build). The orchestrator jobs ran on
+`cpu-basic` for 17 hours in total, **$0.17**.
+
+Some notes on the numbers:
+
+- **Inference dominates, and caching makes it cheap.** Agents resend their whole context
+  every turn: terminus-2 read 895M input tokens and codex 1.23B, but 96% and 99% of them were
+  cache hits. The ranges come from the router's own per-token prices, which varied between
+  calls in our measurements ($0.15–0.225 per million uncached input tokens, about $0.03 cached,
+  $0.50–0.75 output).
+- **Sandboxes are almost free.** CPU sandboxes cost $0.01–0.03 an hour; even 29 trials in
+  parallel, each with its own grader sandbox, add up to about two dollars.
+- **The judge is an estimate.** The graders don't record token usage, so we estimated it from
+  the size of what each rubric call reads (Opus 5.5 at $4 / $20 per million tokens).
+- **Wall clock.** 29 tasks × 3 attempts with codex, 29 at a time, took 98 minutes; the
+  12 world tasks × 3 with terminus-2, 12 at a time, took about 2 hours. The 6-hour task limit
+  was never close.
+
+For scale, the PLE leaderboard lists about $14 per task for GLM 5.2 with codex at list prices;
+GLM-5.3-Flash is a smaller, much cheaper model, and with this harness it also stops much
+earlier.
+
+## Limitations
+
+- **Not leaderboard submissions.** terminus-2 isn't one of the leaderboard's harnesses, and it
+  ran with a 150-turn cap. codex ran with reasoning effort `high` (the highest the router
+  accepts) rather than `max`, with web search disabled, and through the relay's
+  Responses-to-Chat translation, which does not send the model's reasoning back to it between
+  turns. codex also has no built-in settings for GLM-5.3-Flash, so it used fallback values,
+  including a context window smaller than the model's, which makes it compact earlier.
+- **Network isolation is weaker for world tasks.** Landlock filters by port, not by address,
+  so a process in a world task could reach any internet host on one of the ~40 allowed app
+  ports (never 80 or 443). UDP isn't blocked in any task.
+- **Images are rebuilt on today's base.** World images are layered onto the current public
+  `python:3.13-slim-trixie`; if that tag moves, the base under the build layers changes.
+- **Re-runs and exclusions.** Trials that failed because of our harness, not the agent, were
+  re-run with the same attempt count: 7 in the terminus-2 runs (6 hit a port gap in two world
+  images, 1 lost its terminal), 10 in the codex run (cut exec streams, remote compaction).
+  Graders alone (agents not repeated) were re-run for the first terminus-2 run, after a
+  working-directory bug in our backend, and for two codex trials (a DNS failure, a timeout).
+  One codex trial that crashed but was still graded 0.0 was excluded in favour of its re-run.
+- **Three attempts per task.** Attempts of the same task vary a lot (0.14 to 0.61 in one
+  case). The 29-task means are stable to about ±0.015 over attempts, but a different set of
+  tasks could move them by ±0.08.
+- **terminus-2 has no image input and no MCP client.** It scored near zero on the three floor-plan
+  tasks, where it reads images pixel by pixel until it runs out of turns, and it used the world apps
+  only through `curl`.
 
 ## What broke, and what we changed
 
@@ -211,6 +275,28 @@ Most of the work was not the happy path. In case you're building something simil
 Each of these turned into a failed trial first. Because every trial's trace and the run
 archive land in the dataset as soon as they exist, a failure is an archive to read rather
 than a log that scrolled away, and a partial failure is a regrade rather than a re-run.
+
+## What would make the adapters unnecessary
+
+Each adapter exists because of one missing feature. In order of impact:
+
+- **Pull private registry images in Jobs.** A Job in the org that owns a private `cr.hf.co`
+  image can't pull it today (`pull access denied`), and Jobs take no registry credentials.
+  Supporting that removes adapter 2's layer streaming, its 3–7 minutes per sandbox, and the
+  stream failures we hit under load.
+- **Larger request bodies on the router's Responses endpoint.** `/v1/responses` rejects bodies
+  over about 100 KB, while `/v1/chat/completions` accepts megabytes. With that limit raised, and
+  codex's `namespace` tools accepted, codex could call the router directly and adapter 3's
+  translation goes away.
+- **Network policies on sandboxes.** A `network="none"` or `allowlist=[...]` option, enforced
+  outside the container, would replace the Landlock wrapper and the CONNECT proxy, and close the
+  port-based and UDP gaps above.
+- **Detached commands that survive disconnects.** Start a process, read its output from an
+  offset, get its exit code later. We built this from files and polling after cut streams
+  killed 8 of 87 codex trials.
+- **Image builds and scoped tokens.** A build job type with BuildKit and enough memory, and
+  short-lived inference tokens limited to one model and one org's billing, so an in-sandbox
+  agent could hold its own key.
 
 ## What's next
 
