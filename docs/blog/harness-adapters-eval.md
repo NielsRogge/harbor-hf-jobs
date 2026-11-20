@@ -236,15 +236,65 @@ Nothing here is specific to PLE:
 
 If you evaluate a model or a harness this way, we'd love to hear what broke for you.
 
-## Acknowledgments
+## Acknowledgments and sources
 
-<!-- TODO -->
+Thanks to the authors of PLE for releasing a benchmark of real engineering work, with a
+public dev set, graders and a documented route for running it with Harbor, and to the Harbor
+maintainers for a task format and runtime that made an HF Jobs backend a matter of one
+environment class. <!-- TODO: thank the people who helped with this work by name -->
+
+**Benchmark**
+
+- R. Han, Y. Zhuang, A. Ray, H. Yu, Z. CuiZhu, G. Lee, Y. Ming, B. Roy, V. Sakalkar,
+  V. Tirumalashetty, B. Gokturk, T. Pfister, C.-Y. Lee. *PLE: Physical-Engineering's Last
+  Exam*, 2026. [arXiv:2610.30537](https://arxiv.org/abs/2610.30537)
+- PLE dev set (29 tasks, gated):
+  [google/physical-engineerings-last-exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam),
+  pinned at commit `e0c21fa`
+- PLE dev leaderboard, used for the harness versions, reasoning settings and reference
+  scores quoted here: [ple-bench.com/leaderboard](https://ple-bench.com/leaderboard?set=dev)
+
+**Harnesses and framework**
+
+- [Harbor](https://github.com/laude-institute/harbor) 0.20.0: task format, orchestrator and
+  the `terminus-2` agent
+- [codex](https://github.com/openai/codex) 0.162.1, the version on the PLE leaderboard
+
+**Models**
+
+- Evaluated: [zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash), served by
+  fireworks-ai through Inference Providers
+- Judge: Claude Opus 5.5 ([Anthropic](https://www.anthropic.com/claude)), the judge PLE's
+  rubric and checks-judge graders are calibrated with
+
+**Hugging Face infrastructure**
+
+- [HF Jobs](https://huggingface.co/docs/hub/jobs-overview) and the `Sandbox` API in
+  [huggingface_hub](https://github.com/huggingface/huggingface_hub) 2.4.0
+- [Inference Providers](https://huggingface.co/docs/inference-providers)
+- [Session Trace format](https://huggingface.co/docs/hub/en/session-traces-format) for the
+  per-trial traces
+- The Hub's container registry (`cr.hf.co`) for the world-task images
+
+**Other tools**
+
+- [kaniko](https://github.com/GoogleContainerTools/kaniko) for building images inside a Job
+- [Landlock](https://docs.kernel.org/userspace-api/landlock.html) for network confinement
+  without extra privileges
+
+**Related**
+
+- [Harness adapters: Safe RL for efficient agentic development](https://huggingface.co/blog/harness-hub/harness-adapters),
+  the companion post on training per-harness adapters
+
+All scores in this post come from our own runs (private traces and run archives in the
+evaluating org) and are reproducible from them with the scoring script in the code release.
 
 ---
 
 <!--
 Notes for the authors (remove before publishing):
-- Authors/byline: TODO (harness-hub org members involved).
+- Authors/byline: TODO (harness-hub org members involved). Acknowledgments: add names (TODO in the section).
 - Code link: the code lives in a private repo (NielsRogge/harbor-hf-jobs). Make it public, or
   move it under the org, before linking it; until then the post links Harbor and the Hub docs only.
 - Figures: embedded inline as light/dark SVGs in <picture> (follows the reader's color scheme).
