@@ -2,6 +2,8 @@
 DRAFT for a harness-hub community article (companion to
 https://huggingface.co/blog/harness-hub/harness-adapters, whose slug is taken).
 Suggested slug: harness-hub/hub-native-agent-evals
+Companion links: https://huggingface.co/blog/agentic-evals is the expected URL of huggingface/blog PR 3622 (not merged yet): check it
+  before publishing.
 Thumbnail (1300x650, 2x PNG): https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/thumbnail.png
   (docs/blog/images/thumbnail.png; set it in the article editor, or as `thumbnail:` front matter
   in the huggingface/blog repo)
@@ -21,6 +23,12 @@ We ran a full agent benchmark, [Physical-Engineering's Last Exam
 unmodified agent harnesses, and every piece ran on the Hugging Face Hub: the tasks, the
 model, the sandboxes, the container images, the judge's network path, the orchestrator and
 the results. This post explains how, what broke on the way, and what the numbers say.
+
+If you're designing an evaluation of your own (choosing the claim, checking the verifier,
+reporting uncertainty, deciding what to open), start with
+[How to build and maintain an agentic evaluation](https://huggingface.co/blog/agentic-evals). This post is the other half: running
+a large, hard and private benchmark at scale on the Hub, with harnesses that weren't built for
+it.
 
 ## In short
 
@@ -48,6 +56,10 @@ the results. This post explains how, what broke on the way, and what the numbers
 
 ## Why run evaluations on the Hub
 
+A note on terms: we follow Harbor and call one attempt of an agent at a task a *trial* (a
+*rollout* in [the evaluation guide](https://huggingface.co/blog/agentic-evals)); its trace is Harbor's ATIF trajectory, and an
+*attempt count* of 3 means three trials per task.
+
 Three things are hard about agent evals, and the Hub already has an answer for each:
 
 | Problem | Usual setup | On the Hub |
@@ -59,7 +71,9 @@ Three things are hard about agent evals, and the Hub already has an answer for e
 The fourth piece is the benchmark itself. PLE is published as Harbor task folders in a gated
 dataset, with an `eval.yaml` that ties it to a leaderboard. Its terms forbid redistributing
 the tasks, so everything that contains task content (traces, run archives, images) stays
-private in the evaluating org.
+private in the evaluating org. That's the protected column of the release-strategy table in
+[the evaluation guide](https://huggingface.co/blog/agentic-evals): with a gated benchmark you can still open the method, the code and
+the scores, but the traces stay with the people who agreed to the terms.
 
 ## The stack
 
@@ -85,8 +99,12 @@ from the dataset and re-runs only the graders of the trials whose grading failed
 ## Adapter 1: Harbor environments on HF Jobs sandboxes
 
 `huggingface_hub` ships a `Sandbox`: a Job running a small exec and file server, created in
-seconds from any public image. The environment adapter implements Harbor's environment
-interface on top of it:
+seconds from any public image. Recent Harbor releases include a built-in environment on top of
+it (`-e hf-sandbox`), which is what [the evaluation guide](https://huggingface.co/blog/agentic-evals) uses, and it is the simplest
+way to run tasks with a prebuilt image and open network. PLE needs two things it doesn't have:
+network policies (agents with no network, graders that may reach only the judge) and images
+that have to be built from multi-stage Dockerfiles. So we wrote our own environment for Harbor
+0.20, which implements Harbor's environment interface on the same `Sandbox`:
 
 - **Sizing.** Each task declares CPUs and memory; the adapter picks the cheapest CPU flavor
   that covers them (most PLE tasks fit `cpu-basic` or `cpu-upgrade`).
@@ -303,9 +321,9 @@ Each adapter exists because of one missing feature. In order of impact:
 
 ## What's next
 
-- **Upstream.** Harbor recently added a built-in HF sandbox environment; the network policies
-  and prebuilt-image support described here are what PLE needs on top of it, and we'd like
-  them to land there.
+- **Upstream.** The network policies and private-image support described here are what PLE
+  needs on top of Harbor's built-in `hf-sandbox` environment, and we'd like them to land there,
+  so that a benchmark like PLE runs with `-e hf-sandbox` too.
 - **More harnesses.** The model relay is harness-agnostic: anything that runs inside the
   sandbox and speaks an OpenAI-style API can use it, so pi, opencode and hermes are next, which
   would also connect this evaluation path to the harness adapters trained in
