@@ -2,6 +2,9 @@
 DRAFT for a harness-hub community article (companion to
 https://huggingface.co/blog/harness-hub/harness-adapters, whose slug is taken).
 Suggested slug: harness-hub/hub-native-agent-evals
+Thumbnail (1300x650, 2x PNG): https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/thumbnail.png
+  (docs/blog/images/thumbnail.png; set it in the article editor, or as `thumbnail:` front matter
+  in the huggingface/blog repo)
 Before publishing (see the notes at the end of this file): authors, links to the code,
 the dashboard/figures, and a final check that nothing here reveals PLE task content.
 -->
