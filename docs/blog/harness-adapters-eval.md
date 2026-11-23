@@ -1,7 +1,8 @@
 <!--
 DRAFT for a harness-hub community article (companion to
 https://huggingface.co/blog/harness-hub/harness-adapters, whose slug is taken).
-Suggested slug: harness-hub/hub-native-agent-evals
+Blog PR: https://github.com/huggingface/blog/pull/3626 (slug agent-evals-on-the-hub; the blog
+  copy there is the one to edit from now on)
 Companion links: https://huggingface.co/blog/agentic-evals is the expected URL of huggingface/blog PR 3622 (not merged yet): check it
   before publishing.
 Thumbnail (1300x650, 2x PNG): https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/thumbnail.png
@@ -327,7 +328,7 @@ Each adapter exists because of one missing feature. In order of impact:
 - **More harnesses.** The model relay is harness-agnostic: anything that runs inside the
   sandbox and speaks an OpenAI-style API can use it, so pi, opencode and hermes are next, which
   would also connect this evaluation path to the harness adapters trained in
-  [the companion post](https://huggingface.co/blog/harness-hub/harness-adapters).
+  [Introducing harness adapters](https://huggingface.co/blog/harness-adapters-at-scale).
 - **Leaderboard-grade codex.** A small A/B with reasoning passed back to the model, to measure
   how much the protocol translation costs.
 
@@ -391,8 +392,8 @@ environment class. <!-- TODO: thank the people who helped with this work by name
 
 **Related**
 
-- [Harness adapters: Safe RL for efficient agentic development](https://huggingface.co/blog/harness-hub/harness-adapters),
-  the companion post on training per-harness adapters
+- [Introducing harness adapters](https://huggingface.co/blog/harness-adapters-at-scale), the companion post on training per-harness
+  adapters
 
 All scores in this post come from our own runs (private traces and run archives in the
 evaluating org) and are reproducible from them with the scoring script in the code release.
