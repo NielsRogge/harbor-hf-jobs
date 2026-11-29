@@ -103,6 +103,14 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## In flight (2026-11-29 20:46 UTC): Inkling-2-Small, terminus-2
+
+User request: same eval for `thinkingmachines/Inkling-2-Small` with terminus-2. Provider
+`primeintellect` (cheapest: $0.15/M input, ~$0.03/M cached, $0.50/M output; tool calls and caching
+checked). Estimate ~$40-50 model cost at Mini-like usage. No separate smoke (identical pipeline to
+the clean Mini terminus-2 run). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
+orchestrator `6b0c8db76c5d61fff18feb12`, run `ple-thinkingmachines-Inkling-2-Small-20261129-204618`.
+
 ## Results: Inkling-2-Mini, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
 **Mean over the 29 tasks: 0.157** (12 world tasks 0.285, 17 other 0.067; 87/87 trials graded,
