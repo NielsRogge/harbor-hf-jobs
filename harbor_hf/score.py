@@ -19,7 +19,7 @@ import json
 from huggingface_hub import HfApi, hf_hub_download
 
 DATASET = "google/physical-engineerings-last-exam"
-REVISION = "e0c21fa558c3127785656398e3b3bd7da5e5a5a6"
+REVISION = "9ca4de831267dd81750f958c6c6c58df6407104b"
 
 
 def task_ids() -> list[str]:

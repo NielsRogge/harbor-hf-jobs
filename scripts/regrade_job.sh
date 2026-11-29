@@ -33,8 +33,8 @@ JOB_DIR="$WORK/$RUN"
 [[ -d "$JOB_DIR" ]] || { echo "$ARCHIVE does not contain $RUN/"; exit 1; }
 
 # Same sandbox settings as run_ple.sh: world tasks' prebuilt images and service ports.
-_rev="${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
-_tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${_rev:0:7}"
+_rev="${DATASET_REVISION:-9ca4de831267dd81750f958c6c6c58df6407104b}"
+_tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${WORLD_IMAGE_TAG:-e0c21fa}"
 export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5000-5020,5432,6379,8082,9000,9980}"
 

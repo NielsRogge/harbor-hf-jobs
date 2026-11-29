@@ -66,13 +66,14 @@ else
   ENV_ARG="harbor_hf.hf_jobs:HFJobsEnvironment"
   export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
   # World tasks (multi-stage Dockerfiles) run from images built by scripts/build_world_image.sh.
-  _rev="${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+  _rev="${DATASET_REVISION:-9ca4de831267dd81750f958c6c6c58df6407104b}"
   # The world apps' internal loopback ports, measured with harbor_hf.probe_world: OpenProject
   # puma and Wiki.js node sit in 5007-5015 depending on the task (backfeed: 5008/5013, solar:
   # 5007/5014/5015), plus Postgres 5432, Redis 6379, nginx 8082, php-fpm 9000, Collabora 9980.
   # Not 80: a socat hostname forwarder listens there, and 80 would allow HTTP to any host.
   export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5000-5020,5432,6379,8082,9000,9980}"
-  _tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${_rev:0:7}"
+  # World images were built from revision e0c21fa; the 12 world tasks are byte-identical in 9ca4de8 (Harbor task digests).
+  _tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${WORLD_IMAGE_TAG:-e0c21fa}"
   export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 fi
 
@@ -135,7 +136,7 @@ if [[ -n "${JUDGE_API_KEY:-}" ]]; then
   echo "Judge preflight ok: $JUDGE_MODEL at $JUDGE_HOST"
   LOCAL_DATA="${JOBS_DIR}/ple-data"
   "${PY[@]}" -m harbor_hf.judge_tasks --tasks "$TASKS" --judge-host "$JUDGE_HOST" \
-    --out "$LOCAL_DATA" --revision "${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+    --out "$LOCAL_DATA" --revision "${DATASET_REVISION:-9ca4de831267dd81750f958c6c6c58df6407104b}"
   DATA_ARGS=(-p "$LOCAL_DATA/tasks")
 fi
 

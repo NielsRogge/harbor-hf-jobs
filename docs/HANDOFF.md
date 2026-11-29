@@ -78,8 +78,16 @@ harness ~$20-50 (terminus-2) and ~$20-200 (codex) + ~$7 sandboxes/judge. Tool ca
 `reasoning_effort` work; image input returned provider 502/503 twice (unconfirmed).
 Launcher fix: `docs/blog` is `export-ignore` (the base64 code archive exceeded ARG_MAX).
 Smoke runs (2 tasks x 1): codex job `6b0c18f654072e8b71704d12`, terminus-2 job
-`6b0c18f76c5d61fff18f3105`. Then 29 x 3 per harness with
-`MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect`.
+`6b0c18f76c5d61fff18f3105` both failed: the dataset was re-published on 2026-11-25 as a single
+commit `9ca4de8` (release 0.4.7, now public, gated=auto), so revision `e0c21fa` no longer exists.
+Harbor task digests (lock.json of the GLM codex run vs. 9ca4de8, judge patch applied) match for
+27/29 tasks, including all 12 world tasks, so the world images (tag `e0c21fa`, now
+`WORLD_IMAGE_TAG`) stay valid. Changed: `data-hall-mep-routing` and `data-hall-mep-routing-offset`
+(instruction text unchanged; old content is gone, so the diff is unknown). GLM scored 0 on both
+with both harnesses because it never replaced the submission stub (150 turns used), so the change
+does not explain those zeros, but the GLM rows for these two tasks are on the earlier version.
+Defaults now pin `DATASET_REVISION=9ca4de8...`; `score.py` lists task ids at 9ca4de8 (same 29).
+Then 29 x 3 per harness with `MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect`.
 
 ## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
