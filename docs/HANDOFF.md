@@ -68,6 +68,19 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
+## In flight (2026-11-29): Inkling-2-Mini, both harnesses
+
+The user asked to run the same evaluation for `thinkingmachines/Inkling-2-Mini` (Kimi-K3.1-Pro
+deferred: estimated $1-4k). Provider pinned to `primeintellect` (deepinfra has no tool calls
+for it on the router; io-net has a 262k context). Router prices (measured via usage.cost):
+$0.06-0.075/M uncached input, $0.012-0.015/M cached, $0.24-0.30/M output; estimate for 29x3 per
+harness ~$20-50 (terminus-2) and ~$20-200 (codex) + ~$7 sandboxes/judge. Tool calls and
+`reasoning_effort` work; image input returned provider 502/503 twice (unconfirmed).
+Launcher fix: `docs/blog` is `export-ignore` (the base64 code archive exceeded ARG_MAX).
+Smoke runs (2 tasks x 1): codex job `6b0c18f654072e8b71704d12`, terminus-2 job
+`6b0c18f76c5d61fff18f3105`. Then 29 x 3 per harness with
+`MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect`.
+
 ## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 **Mean over the 29 tasks: 0.273** (17 non-world tasks 0.230, 12 world tasks 0.333; 87 graded
