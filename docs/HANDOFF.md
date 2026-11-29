@@ -103,6 +103,54 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## Results: Inkling-2-Mini, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.157** (12 world tasks 0.285, 17 other 0.067; 87/87 trials graded,
+0 errored, single run `ple-thinkingmachines-Inkling-2-Mini-20261129-150053`, 4 h 24 min).
+GLM-5.3-Flash with the same harness: 0.273 (world 0.333, other 0.230).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.131, 0.131 | 0.142 | …-20261129-150053 |
+| cooling-water-flush-plan | 3 | 0.000, 0.128, 0.164 | 0.097 | …-20261129-150053 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| division-26-specifications | 3 | 0.000, 0.016, 0.000 | 0.005 | …-20261129-150053 |
+| emergency-spillway-check | 3 | 0.297, 0.270, 0.351 | 0.306 | …-20261129-150053 |
+| engineers-estimate-check | 3 | 0.304, 0.326, 0.326 | 0.319 | …-20261129-150053 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| fill-compaction-acceptance | 3 | 0.556, 0.583, 0.093 | 0.410 | …-20261129-150053 |
+| fire-solve-convergence | 3 | 0.364, 0.225, 0.209 | 0.266 | …-20261129-150053 |
+| fire-test-validation-memo | 3 | 0.351, 0.308, 0.293 | 0.317 | …-20261129-150053 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.274 | 0.296 | …-20261129-150053 |
+| foundation-strategy | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| frame-extension-method | 3 | 0.325, 0.314, 0.270 | 0.303 | …-20261129-150053 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| landscape-sheet-revision | 3 | 0.325, 0.429, 0.519 | 0.424 | …-20261129-150053 |
+| les-mesh-resolution | 3 | 0.098, 0.098, 0.098 | 0.098 | …-20261129-150053 |
+| lv-cable-sizing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| mv-conveyance-study | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| permission-to-operate-memo | 3 | 0.114, 0.068, 0.068 | 0.083 | …-20261129-150053 |
+| pre-application-capacity-response | 3 | 0.256, 0.231, 0.385 | 0.291 | …-20261129-150053 |
+| roof-deck-design | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| shoring-design-verification | 3 | 0.123, 0.295, 0.148 | 0.189 | …-20261129-150053 |
+| solar-supplemental-review | 3 | 0.506, 0.688, 0.779 | 0.658 | …-20261129-150053 |
+| solar-witness-test-package | 3 | 0.388, 0.343, 0.343 | 0.358 | …-20261129-150053 |
+| wind-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+
+29/29 tasks scored; mean over tasks = 0.1573
+
+All 38 zero-reward trials used the full 150-turn cap; 37 ended without a submission
+(`ERR_NO_SUBMISSION` / stub never replaced) and one data-center-site-model trial submitted a model
+the grader could not extract (`EXTRACTION_FAILED`). None were infrastructure or grader failures.
+42 of the 87 trials hit the turn cap. Model cost (Harbor/LiteLLM usage at router prices): $17.87
+(977M prompt tokens of which 940M cached, 18.2M completion). Caveats as for GLM terminus-2 (not
+leaderboard-comparable; no image input; no MCP client), plus: data-hall-mep-routing(-offset)
+changed between e0c21fa (GLM) and 9ca4de8 (Inkling).
+
 ## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 **Mean over the 29 tasks: 0.273** (17 non-world tasks 0.230, 12 world tasks 0.333; 87 graded
