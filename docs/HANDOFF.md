@@ -89,6 +89,20 @@ does not explain those zeros, but the GLM rows for these two tasks are on the ea
 Defaults now pin `DATASET_REVISION=9ca4de8...`; `score.py` lists task ids at 9ca4de8 (same 29).
 Then 29 x 3 per harness with `MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect`.
 
+Smoke re-run on 9ca4de8 passed: terminus-2 job `6b0c20b46c5d61fff18f3ec1` (engineers-estimate-check
+0.522, frame-extension-method 0.293); codex job `6b0c20b354072e8b71705bd8` (engineers-estimate-check
+0.543 graded by the judge; frame-extension still running at launch of the full runs).
+
+**Full runs (started 2026-11-29 15:00 UTC; 29 tasks x 3, N_CONCURRENT=29, JOB_TIMEOUT=24h):**
+- terminus-2 (150-turn cap): orchestrator `6b0c3cf86c5d61fff18f650d`, run
+  `ple-thinkingmachines-Inkling-2-Mini-20261129-150053`
+- codex 0.162.1, reasoning high: orchestrator `6b0c3cf86c5d61fff18f650a`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`
+
+When done: check errored trials (infra vs agent), re-run infra failures, then
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
+usage of the bill-to org.
+
 ## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 **Mean over the 29 tasks: 0.273** (17 non-world tasks 0.230, 12 world tasks 0.333; 87 graded
