@@ -103,6 +103,18 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## In flight (2026-11-30 09:25 UTC): Hy4, Hy4-flash, GLM-5.3 (terminus-2)
+
+User request: evaluate tencent/Hy4, tencent/Hy4-flash, zai-org/GLM-5.3. Provider deepinfra for all
+three (tool calls + prompt caching checked). Cached prices derived from usage.cost: Hy4 ~$0.042/M
+(in $0.834, out $2.50), Hy4-flash ~$0.003/M (in $0.07, out $0.281), GLM-5.3 ~$0.125/M (in $0.5625,
+out $2.50; fireworks-ai cached is ~$0.36/M, cloudflare ~$0.10/M). terminus-2 estimates at
+Inkling-like usage: Hy4 ~$105, Hy4-flash ~$10, GLM-5.3 ~$175. codex would be ~10x (not launched;
+asked the user). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
+- Hy4: orchestrator `6b0d3fc154072e8b717239ec`, run `ple-tencent-Hy4-20261130-092521`
+- Hy4-flash: orchestrator `6b0d3fc76c5d61fff190f6df`, run `ple-tencent-Hy4-flash-20261130-092534`
+- GLM-5.3: orchestrator `6b0d3fcd6c5d61fff190f6e4`, run `ple-zai-org-GLM-5.3-20261130-092458`
+
 ## In flight (2026-11-30 08:54 UTC): Inkling-2-Small, codex
 
 User request. primeintellect, codex 0.162.1, reasoning high, 29 x 3, N_CONCURRENT=29,
