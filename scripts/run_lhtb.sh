@@ -3,12 +3,17 @@
 # with Harbor 0.20.0 + LHTB's continue-until-timeout harness, sandboxed on HF Jobs.
 # Meant to run inside an HF Job: MODE=lhtb scripts/launch_job.sh.
 #
-# Harness = the official LHTB 2.0 setup (configs/examples/full_benchmark_2.0.yaml in
-# https://github.com/zli12321/LHTB): terminus-2 (json parser, temperature 1, summarization
-# at 8000 free tokens, max_tokens 16384), override_timeout_sec 10800 (3 h), timeout_multiplier 1,
-# continue_until_timeout with binary feedback and a verifier checkpoint every 30 min. The latter
-# is LHTB's drop-in for Harbor 0.20.0 (harbor/trial/single_step.py, pinned below), plus:
+# Harness = the LHTB 2.0 protocol (SUBMIT-2.0.md in IntelligenceLab/LHTB-leaderboard;
+# configs/examples/full_benchmark_2.0.yaml in https://github.com/zli12321/LHTB): terminus-2
+# (json parser, temperature 1, summarization at 8000 free tokens), override_timeout_sec 10800
+# (3 h), timeout_multiplier 1, one trial per task, continue_until_timeout with binary feedback
+# and a verifier checkpoint every 30 min. Defaults for reasoning effort (high), max_tokens
+# (32768) and continuation (same-conversation) follow the Hunyuan hy4 2.0 baseline
+# (candidate-77/terminus-2__hunyuan-hy4-3h/metadata.yaml); the public example config uses
+# max_tokens 16384 and provider-default reasoning. The checkpoint loop is LHTB's drop-in for
+# Harbor 0.20.0 (harbor/trial/single_step.py, pinned below), plus:
 #   - harbor_hf.lhtb_agent:LHTBTerminus2: terminus-2 with the resume() the drop-in calls
+#     (LHTB_CONTINUATION = same-conversation | restart-per-phase)
 #   - the drop-in scrubs /logs/verifier only for providers it knows copy logs out (daytona,
 #     e2b); hf-jobs does too (no bind mounts), so it is added to that list.
 #
@@ -24,6 +29,8 @@
 #   TRACES_REPO    private dataset for traces + run archive   (default: huggingface/lhtb-harbor-traces)
 #   JOBS_DIR       Harbor output dir                          (default: ./jobs)
 #   PRICE_IN / PRICE_OUT  $/token for Harbor's cost estimate  (default: Hy4-flash deepinfra)
+#   REASONING_EFFORT (default: high; "default" = not sent)   MAX_TOKENS (default: 32768)
+#   LHTB_CONTINUATION  same-conversation (default) | restart-per-phase
 set -euo pipefail
 
 TASKS="${TASKS:-all}"
@@ -43,6 +50,7 @@ export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:$PYTHONPATH}"
 export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
 export LHTB_CHECKPOINT_INTERVAL_SEC="${LHTB_CHECKPOINT_INTERVAL_SEC:-1800}"
 export HB_VERIFIER_FEEDBACK_MODE=binary
+export LHTB_CONTINUATION="${LHTB_CONTINUATION:-same-conversation}"
 
 # --- LHTB harness drop-in, pinned by commit + checksum ---------------------------------------
 LHTB_COMMIT=679cd5ba069395410416fe569191462ef5125a35
@@ -111,9 +119,12 @@ cfg = {
       "record_terminal_session": True,
       "llm_kwargs": ({"extra_headers": {"X-HF-Bill-To": os.environ["HF_BILL_TO"]}}
                      if os.environ.get("HF_BILL_TO") else {}),
-      "llm_call_kwargs": {"temperature": 1, "max_tokens": 16384, "timeout": 600, "num_retries": 8},
+      "llm_call_kwargs": {"temperature": 1, "max_tokens": int(os.environ.get("MAX_TOKENS", 32768)),
+                          "timeout": 1800, "num_retries": 8,
+                          **({} if os.environ.get("REASONING_EFFORT", "high") == "default"
+                             else {"reasoning_effort": os.environ.get("REASONING_EFFORT", "high")})},
       "model_info": {"max_input_tokens": int(os.environ.get("MAX_INPUT_TOKENS", 1048576)),
-                     "max_output_tokens": 16384,
+                     "max_output_tokens": int(os.environ.get("MAX_TOKENS", 32768)),
                      "input_cost_per_token": float(os.environ.get("PRICE_IN", 7e-08)),
                      "output_cost_per_token": float(os.environ.get("PRICE_OUT", 2.81e-07))},
     },
