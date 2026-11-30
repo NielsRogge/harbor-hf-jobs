@@ -53,3 +53,20 @@ Outputs go to `results/<model>__<provider>__t<temperature>/`:
 - **NLTK data.** The verifiers download NLTK data on first use. Behind a proxy that NLTK
   refuses, fetch `tokenizers/punkt`, `tokenizers/punkt_tab`, `corpora/stopwords` and
   `taggers/averaged_perceptron_tagger_eng` from `nltk_data` yourself and set `NLTK_DATA`.
+
+## Results
+
+`thinkingmachines/Inkling-2-Mini` on Prime Intellect, 2026-11-30, `max_tokens` 32768, default
+reasoning effort, one run of all 300 prompts per setting:
+
+| Temperature | Prompt loose | Prompt strict | Instr. loose | Instr. strict | No answer (hit `max_tokens`) | Cost |
+|---|---|---|---|---|---|---|
+| **1.0** (model default) | **73.3** | 69.3 | 75.6 | 71.2 | 7 | $0.52 |
+| 0 (IFBench paper) | 49.3 | 47.0 | 49.4 | 47.4 | 111 | $1.26 |
+
+- At temperature 0, the 111 unanswered prompts are degenerate repetition loops in the reasoning
+  (e.g. `"kayak" no` repeated until the limit). On the 189 it answered, it scored 78.3% prompt-level
+  loose. The model card lists repetitive reasoning loops as a known limitation.
+- At temperature 1.0, the 7 unanswered prompts are long but not repetitive reasoning. On the 293
+  answered, it scored 75.1%. The headline is a single sampled run, so expect roughly ±2.6 points of
+  sampling noise (one standard error).
