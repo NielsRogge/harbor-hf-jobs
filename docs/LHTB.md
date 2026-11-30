@@ -102,10 +102,19 @@ fp4-quantized, ~59 tok/s.
    sudoku 0.0; 3-4 same-conversation continuations each; `/tests` absent and `/logs/verifier`
    empty at every resume; ~1.3-2.4M prompt tokens per trial (~95% cached), ~$0.03-0.04 each.
 
-## In flight: full run (started 2026-11-30 11:17 UTC)
+## Full run (2026-11-30)
 
-Orchestrator job `6b0d5b3e54072e8b717272fc`, run `lhtb2-tencent-Hy4-flash-20261130-111752`:
-77 tasks x 1 attempt, same-conversation, reasoning high, max_tokens 32768, 3 h per task,
-N_CONCURRENT=29, JOB_TIMEOUT=30h. Live: `results/<run>.json` in `huggingface/lhtb-harbor-traces`,
-`TRACES_REPO=huggingface/lhtb-harbor-traces scripts/status.sh <run>`.
-When done: classify errored / zero trials (infra vs agent), re-run infra failures, score.
+Main run: orchestrator job `6b0d5b3e54072e8b717272fc`, run `lhtb2-tencent-Hy4-flash-20261130-111752`
+(11:17-20:15 UTC): 77 tasks x 1 attempt, same-conversation, reasoning high, max_tokens 32768,
+3 h per task, N_CONCURRENT=29. 64 scored, 13 unscored:
+- 11 infra: the deepinfra route for `tencent/Hy4-flash` returned `BadRequestError: model not supported
+  by provider` from ~19:00 UTC (router showed 99.2% uptime for the day; the route works again
+  since). Every trial still running then died (after 1h40-2h40 of their 3 h). Re-run from scratch
+  in job `6b0dd9c854072e8b71736984` (run `lhtb2-tencent-Hy4-flash-20261130-201740`).
+- 2 agent: the model ended its own interactive shell, so the tmux session (and the trial) died:
+  robotics-slam-benchmark-repair typed `... || exit 1` at the prompt (last checkpoint reward 0.029);
+  poc-exploit-craft had run `set -e` in the shell earlier, so a later failing command exited it
+  (last checkpoint 0.892). Counted as unscored = 0, as the leaderboard does.
+
+Interim (main run only, 11 infra-killed counted 0): solved 15/77 (orig 5/46, new 10/31),
+mean 0.488. Final numbers below once the re-run is in.
