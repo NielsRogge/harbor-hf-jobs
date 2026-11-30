@@ -198,23 +198,68 @@ Zeros are agent failures (submissions the graders could not extract or that fail
 EXTRACTION_FAILED, ERR_CLASH, IFC schema violations, a script crash; 3 trials hit the turn cap).
 Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 11.6M completion).
 
-## In flight (2026-11-30 09:25 UTC): Hy4, Hy4-flash, GLM-5.3 (terminus-2)
+## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
-User request: evaluate tencent/Hy4, tencent/Hy4-flash, zai-org/GLM-5.3. Provider deepinfra for all
-three (tool calls + prompt caching checked). Cached prices derived from usage.cost: Hy4 ~$0.042/M
-(in $0.834, out $2.50), Hy4-flash ~$0.003/M (in $0.07, out $0.281), GLM-5.3 ~$0.125/M (in $0.5625,
-out $2.50; fireworks-ai cached is ~$0.36/M, cloudflare ~$0.10/M). terminus-2 estimates at
-Inkling-like usage: Hy4 ~$105, Hy4-flash ~$10, GLM-5.3 ~$175. codex would be ~10x (not launched;
-asked the user). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
-- Hy4: orchestrator `6b0d3fc154072e8b717239ec`, run `ple-tencent-Hy4-20261130-092521`
-- Hy4-flash: orchestrator `6b0d3fc76c5d61fff190f6df`, run `ple-tencent-Hy4-flash-20261130-092534`
-- GLM-5.3: orchestrator `6b0d3fcd6c5d61fff190f6e4`, run `ple-zai-org-GLM-5.3-20261130-092458`
+| Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
+|---|---|---|---|
+| Hy4 | 0.349 ($85) | - | deepinfra |
+| GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
+| GLM-5.3 | 0.266 ($201) | - | deepinfra |
+| Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
+| Inkling-2-Mini | 0.157 ($18) | 0.212 (~$216) | primeintellect |
+| Hy4-flash | 0.172 ($7) | - | deepinfra |
 
-Hy4-flash main run finished 87 trials: 82 graded, 5 infra errors (4x `Sandbox API error (503)`:
-data-hall-mep-routing__kNz7DTj, engineers-estimate-check__eqt7Q4R, foundation-strategy__JMfytcC,
-wind-diaphragm-shear__G957w6K; 1x provider `BadRequestError` eor-review-corrections__Yz8YpYC).
-Re-run of those 5 tasks x 1: orchestrator `6b0d9d9b54072e8b7172e749`, run
-`ple-tencent-Hy4-flash-20261130-160107`; combine with `--extra <rerun>:<task>` per task.
+GLM-5.3-Flash ran on dataset revision e0c21fa; all others on 9ca4de8 (2 tasks differ, every model
+scores 0 on both).
+
+## Results: GLM-5.3, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.266** (12 world tasks 0.294, 17 other 0.245). Main run
+`ple-zai-org-GLM-5.3-20261130-092458` (orchestrator `6b0d3fcd6c5d61fff190f6e4`; 86 graded, 1 infra error:
+`Sandbox API error (400): Your endpoint is in error`) + re-run `ple-zai-org-GLM-5.3-20261130-173306`
+(foundation-strategy x1). Reproduce: `python -m harbor_hf.score --repo huggingface/ple-harbor-traces
+ple-zai-org-GLM-5.3-20261130-092458 --extra ple-zai-org-GLM-5.3-20261130-173306:foundation-strategy`.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.131 | 0.153 | …-092458 |
+| cooling-water-flush-plan | 3 | 0.219, 0.281, 0.292 | 0.264 | …-092458 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-092458 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| division-26-specifications | 3 | 0.103, 0.142, 0.177 | 0.141 | …-092458 |
+| emergency-spillway-check | 3 | 0.243, 0.243, 0.243 | 0.243 | …-092458 |
+| engineers-estimate-check | 3 | 0.543, 0.348, 0.348 | 0.413 | …-092458 |
+| eor-review-corrections | 3 | 0.000, 0.176, 0.226 | 0.134 | …-092458 |
+| fill-compaction-acceptance | 3 | 0.139, 0.102, 0.185 | 0.142 | …-092458 |
+| fire-solve-convergence | 3 | 0.411, 0.426, 0.248 | 0.362 | …-092458 |
+| fire-test-validation-memo | 3 | 0.365, 0.341, 0.462 | 0.389 | …-092458 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.468 | 0.360 | …-092458 |
+| foundation-strategy | 3 | 0.372, 0.356, 0.334 | 0.354 | …-092458 + …-173306 |
+| frame-extension-method | 3 | 0.325, 0.339, 0.348 | 0.337 | …-092458 |
+| heat-rejection-life-cycle-cost | 3 | 0.336, 0.343, 0.264 | 0.314 | …-092458 |
+| landscape-sheet-revision | 3 | 0.182, 0.104, 0.156 | 0.147 | …-092458 |
+| les-mesh-resolution | 3 | 0.293, 0.305, 0.220 | 0.272 | …-092458 |
+| lv-cable-sizing | 3 | 0.272, 0.303, 0.238 | 0.271 | …-092458 |
+| mv-conveyance-study | 3 | 0.195, 0.258, 0.197 | 0.216 | …-092458 |
+| permission-to-operate-memo | 3 | 0.114, 0.068, 0.068 | 0.083 | …-092458 |
+| pre-application-capacity-response | 3 | 0.154, 0.154, 0.436 | 0.248 | …-092458 |
+| roof-deck-design | 3 | 0.233, 0.221, 0.271 | 0.242 | …-092458 |
+| seismic-diaphragm-shear | 3 | 0.176, 0.165, 0.210 | 0.184 | …-092458 |
+| shoring-design-verification | 3 | 0.254, 0.262, 0.205 | 0.240 | …-092458 |
+| solar-supplemental-review | 3 | 0.532, 0.649, 0.649 | 0.610 | …-092458 |
+| solar-witness-test-package | 3 | 0.373, 0.343, 0.493 | 0.403 | …-092458 |
+| wind-diaphragm-shear | 3 | 0.179, 0.133, 0.229 | 0.180 | …-092458 |
+
+29/29 tasks scored; mean over tasks = 0.2657
+
+
+All 10 zero-reward trials hit the 150-turn cap (6 never replaced the submission stub on the data-hall
+tasks); 20/87 trials hit the cap overall. data-center-site-model 1.000 x3 (same grader as the
+verified Inkling-2-Small and Hy4 perfect scores). Model cost (deepinfra $0.5625/M in, ~$0.125/M cached,
+$2.50/M out): $201 main run (857M prompt tokens of which 817M cached, 30.7M completion) + the small
+re-run. Slightly below GLM-5.3-Flash (0.273, fireworks-ai, dataset e0c21fa).
 
 ## Results: Inkling-2-Small, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
 
