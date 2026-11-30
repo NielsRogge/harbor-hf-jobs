@@ -101,3 +101,11 @@ fp4-quantized, ~59 tok/s.
    checkpoints): acoustic 0.625 (checkpoints 0.17, 0.17, 0.625), genetic-convergence 0.364,
    sudoku 0.0; 3-4 same-conversation continuations each; `/tests` absent and `/logs/verifier`
    empty at every resume; ~1.3-2.4M prompt tokens per trial (~95% cached), ~$0.03-0.04 each.
+
+## In flight: full run (started 2026-11-30 11:17 UTC)
+
+Orchestrator job `6b0d5b3e54072e8b717272fc`, run `lhtb2-tencent-Hy4-flash-20261130-111752`:
+77 tasks x 1 attempt, same-conversation, reasoning high, max_tokens 32768, 3 h per task,
+N_CONCURRENT=29, JOB_TIMEOUT=30h. Live: `results/<run>.json` in `huggingface/lhtb-harbor-traces`,
+`TRACES_REPO=huggingface/lhtb-harbor-traces scripts/status.sh <run>`.
+When done: classify errored / zero trials (infra vs agent), re-run infra failures, score.
