@@ -57,7 +57,10 @@ Outputs go to `results/<model>__<provider>__t<temperature>/`:
 ## Results
 
 `thinkingmachines/Inkling-2-Mini` on Prime Intellect, 2026-11-30, `max_tokens` 32768, default
-reasoning effort, one run of all 300 prompts per setting:
+reasoning effort, one run of all 300 prompts per setting. Answers and per-constraint verdicts are in
+[OpenEvals/inkling-2-mini-ifbench](https://huggingface.co/datasets/OpenEvals/inkling-2-mini-ifbench), and the same
+generations as Session Traces are in
+[OpenEvals/inkling-2-mini-ifbench-traces](https://huggingface.co/datasets/OpenEvals/inkling-2-mini-ifbench-traces).
 
 | Temperature | Prompt loose | Prompt strict | Instr. loose | Instr. strict | No answer (hit `max_tokens`) | Cost |
 |---|---|---|---|---|---|---|

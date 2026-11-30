@@ -84,7 +84,7 @@ Everything runs in HF Jobs; the committed code is shipped to the job as an archi
 GitHub access needed), so commit before launching.
 
 ```bash
-export HF_BILL_TO=huggingface TRACES_REPO=huggingface/ple-harbor-traces
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/ple-harbor-traces
 
 # A run: the job prints JOB_NAME=..., then TRIAL/PROGRESS/ALERT lines as trials finish
 TASKS=all N_ATTEMPTS=3 MAX_TURNS=150 scripts/launch_job.sh

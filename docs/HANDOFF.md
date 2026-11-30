@@ -15,7 +15,7 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   push to it. Commit before launching a job: `scripts/launch_job.sh` ships the committed HEAD
   to the job as an archive and refuses a dirty tree.
 - Env vars: `HF_TOKEN`, `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`,
-  `TRACES_REPO=huggingface/ple-harbor-traces`. The judge key is in
+  `TRACES_REPO=OpenEvals/ple-harbor-traces`. The judge key is in
   `~/.config/harbor-hf-jobs/judge_api_key` (the launcher passes it as a job secret). Never
   print, log, or commit any token or key.
 - The `HF_TOKEN` is the user's fine-grained token `physical-engineerings-last-exam`: gated-repo
@@ -84,7 +84,7 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
 | cooling-water-flush-plan | 0.214 | data-hall-mep-routing | 0.000 |
 | | | data-hall-mep-routing-offset | 0.000 |
 
-Runs (all in `huggingface/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
+Runs (all in `OpenEvals/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
 `ple-zai-org-GLM-5.3-Flash-20261117-173547` (9 code-graded tasks; regraded after a WORKDIR
 bug), `…-20261118-110611` (3 checks-judge tasks), `…-20261118-131855` (5 task-image-grader
 tasks). Caveats: all 6 data-hall zeros hit the 150-turn cap without writing a solution
