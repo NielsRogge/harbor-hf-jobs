@@ -150,6 +150,54 @@ trials hit the turn cap (Inkling-2-Mini: 42). No infrastructure or grader failur
 (trajectory usage at deepinfra $0.834/M in, ~$0.042/M cached, $2.50/M out): $85.4 (870M prompt
 tokens of which 853M cached, 14.5M completion). Same caveats as the other terminus-2 runs.
 
+## Results: Hy4-flash, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.172** (12 world tasks 0.234, 17 other 0.128). Main run
+`ple-tencent-Hy4-flash-20261130-092534` (82 graded, 5 infra errors: 4x Sandbox API 503, 1x provider
+BadRequest) + re-run `ple-tencent-Hy4-flash-20261130-160107` of those 5 tasks x 1. Reproduce:
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-tencent-Hy4-flash-20261130-092534
+--extra ple-tencent-Hy4-flash-20261130-160107:<task>` for data-hall-mep-routing,
+engineers-estimate-check, eor-review-corrections, foundation-strategy, wind-diaphragm-shear.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-092534 |
+| cooling-water-flush-plan | 3 | 0.236, 0.100, 0.119 | 0.152 | …-092534 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| data-hall-device-takeoff | 3 | 0.174, 0.139, 0.122 | 0.145 | …-092534 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 + …-160107 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| division-26-specifications | 3 | 0.134, 0.000, 0.000 | 0.045 | …-092534 |
+| emergency-spillway-check | 3 | 0.243, 0.000, 0.514 | 0.252 | …-092534 |
+| engineers-estimate-check | 3 | 0.326, 0.543, 0.130 | 0.333 | …-092534 + …-160107 |
+| eor-review-corrections | 3 | 0.000, 0.150, 0.000 | 0.050 | …-092534 + …-160107 |
+| fill-compaction-acceptance | 3 | 0.167, 0.074, 0.093 | 0.111 | …-092534 |
+| fire-solve-convergence | 3 | 0.225, 0.248, 0.318 | 0.264 | …-092534 |
+| fire-test-validation-memo | 3 | 0.000, 0.192, 0.255 | 0.149 | …-092534 |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.274 | 0.285 | …-092534 |
+| foundation-strategy | 3 | 0.275, 0.316, 0.169 | 0.253 | …-092534 + …-160107 |
+| frame-extension-method | 3 | 0.341, 0.360, 0.258 | 0.320 | …-092534 |
+| heat-rejection-life-cycle-cost | 3 | 0.307, 0.000, 0.000 | 0.102 | …-092534 |
+| landscape-sheet-revision | 3 | 0.078, 0.312, 0.532 | 0.307 | …-092534 |
+| les-mesh-resolution | 3 | 0.000, 0.110, 0.110 | 0.073 | …-092534 |
+| lv-cable-sizing | 3 | 0.136, 0.117, 0.084 | 0.112 | …-092534 |
+| mv-conveyance-study | 3 | 0.056, 0.147, 0.046 | 0.083 | …-092534 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-092534 |
+| pre-application-capacity-response | 3 | 0.205, 0.205, 0.205 | 0.205 | …-092534 |
+| roof-deck-design | 3 | 0.143, 0.262, 0.086 | 0.163 | …-092534 |
+| seismic-diaphragm-shear | 3 | 0.200, 0.141, 0.161 | 0.168 | …-092534 |
+| shoring-design-verification | 3 | 0.066, 0.066, 0.049 | 0.060 | …-092534 |
+| solar-supplemental-review | 3 | 0.688, 0.753, 0.818 | 0.753 | …-092534 |
+| solar-witness-test-package | 3 | 0.343, 0.388, 0.000 | 0.244 | …-092534 |
+| wind-diaphragm-shear | 3 | 0.141, 0.114, 0.111 | 0.122 | …-092534 + …-160107 |
+
+29/29 tasks scored; mean over tasks = 0.1719
+
+
+Zeros are agent failures (submissions the graders could not extract or that failed validation:
+EXTRACTION_FAILED, ERR_CLASH, IFC schema violations, a script crash; 3 trials hit the turn cap).
+Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 11.6M completion).
+
 ## In flight (2026-11-30 09:25 UTC): Hy4, Hy4-flash, GLM-5.3 (terminus-2)
 
 User request: evaluate tencent/Hy4, tencent/Hy4-flash, zai-org/GLM-5.3. Provider deepinfra for all
@@ -168,12 +216,55 @@ wind-diaphragm-shear__G957w6K; 1x provider `BadRequestError` eor-review-correcti
 Re-run of those 5 tasks x 1: orchestrator `6b0d9d9b54072e8b7172e749`, run
 `ple-tencent-Hy4-flash-20261130-160107`; combine with `--extra <rerun>:<task>` per task.
 
-## In flight (2026-11-30 08:54 UTC): Inkling-2-Small, codex
+## Results: Inkling-2-Small, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
 
-User request. primeintellect, codex 0.162.1, reasoning high, 29 x 3, N_CONCURRENT=29,
-JOB_TIMEOUT=24h: orchestrator `6b0d387254072e8b71722961`, run
-`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`. Cost estimate at Mini-codex token
-usage and Small prices ($0.15/M in, ~$0.03/M cached, $0.50/M out): ~$400-550.
+**Mean over the 29 tasks: 0.278** (12 world tasks 0.291, 17 other 0.269; 87/87 graded; run
+`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`, orchestrator `6b0d387254072e8b71722961`,
+08:54 -> ~17:00 UTC). Inkling-2-Small terminus-2: 0.231; Inkling-2-Mini codex: 0.212.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-codex-20261130-085400 |
+| cooling-water-flush-plan | 3 | 0.200, 0.222, 0.264 | 0.229 | …-codex-20261130-085400 |
+| data-center-site-model | 3 | 1.000, 0.000, 0.000 | 0.333 | …-codex-20261130-085400 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| division-26-specifications | 3 | 0.076, 0.223, 0.296 | 0.198 | …-codex-20261130-085400 |
+| emergency-spillway-check | 3 | 0.568, 0.541, 0.297 | 0.468 | …-codex-20261130-085400 |
+| engineers-estimate-check | 3 | 0.543, 0.000, 0.543 | 0.362 | …-codex-20261130-085400 |
+| eor-review-corrections | 3 | 0.000, 0.264, 0.267 | 0.177 | …-codex-20261130-085400 |
+| fill-compaction-acceptance | 3 | 0.213, 0.231, 0.139 | 0.194 | …-codex-20261130-085400 |
+| fire-solve-convergence | 3 | 0.465, 0.341, 0.426 | 0.411 | …-codex-20261130-085400 |
+| fire-test-validation-memo | 3 | 0.438, 0.442, 0.514 | 0.465 | …-codex-20261130-085400 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-codex-20261130-085400 |
+| foundation-strategy | 3 | 0.000, 0.347, 0.369 | 0.239 | …-codex-20261130-085400 |
+| frame-extension-method | 3 | 0.339, 0.443, 0.365 | 0.382 | …-codex-20261130-085400 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.329, 0.321 | 0.217 | …-codex-20261130-085400 |
+| landscape-sheet-revision | 3 | 0.883, 0.935, 0.896 | 0.905 | …-codex-20261130-085400 |
+| les-mesh-resolution | 3 | 0.122, 0.183, 0.110 | 0.138 | …-codex-20261130-085400 |
+| lv-cable-sizing | 3 | 0.793, 0.795, 0.377 | 0.655 | …-codex-20261130-085400 |
+| mv-conveyance-study | 3 | 0.170, 0.229, 0.130 | 0.176 | …-codex-20261130-085400 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.114 | 0.114 | …-codex-20261130-085400 |
+| pre-application-capacity-response | 3 | 0.256, 0.256, 0.333 | 0.282 | …-codex-20261130-085400 |
+| roof-deck-design | 3 | 0.300, 0.290, 0.271 | 0.287 | …-codex-20261130-085400 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.267, 0.259 | 0.175 | …-codex-20261130-085400 |
+| shoring-design-verification | 3 | 0.262, 0.270, 0.320 | 0.284 | …-codex-20261130-085400 |
+| solar-supplemental-review | 3 | 0.000, 0.312, 0.714 | 0.342 | …-codex-20261130-085400 |
+| solar-witness-test-package | 3 | 0.493, 0.373, 0.403 | 0.423 | …-codex-20261130-085400 |
+| wind-diaphragm-shear | 3 | 0.000, 0.210, 0.184 | 0.131 | …-codex-20261130-085400 |
+
+29/29 tasks scored; mean over tasks = 0.2779
+
+
+5 NonZeroAgentExitCodeError trials, all counted as 0 (no re-run): 4 on data-hall-device-takeoff /
+data-hall-mep-routing-offset hit the router's 413 "Downloaded image content cannot exceed 30MB"
+(codex keeps every viewed drawing in the history; same failure as Mini's data-hall-device-takeoff),
+1 provider 400 "Invalid request". The 30 MB limit is a router/relay limitation that OpenAI's API
+would not hit; fixing it (relay drops or downsamples old images) changes what the model sees.
+Model cost (agent_result usage at $0.15/M in, ~$0.03/M cached, $0.50/M out): ~$220 (6.11B input
+of which 5.98B cached = 97.9%, 42.7M output). Note the much better cache hit rate than Mini's codex
+run (86%).
 
 ## Results: Inkling-2-Mini, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
 
