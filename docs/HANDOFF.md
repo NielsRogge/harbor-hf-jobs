@@ -68,7 +68,21 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
-## In flight (2026-11-29): Inkling-2-Mini, both harnesses
+## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
+
+| Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
+|---|---|---|---|
+| Hy4 | 0.349 ($85) | - | deepinfra |
+| GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
+| GLM-5.3 | 0.266 ($201) | - | deepinfra |
+| Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
+| Inkling-2-Mini | 0.157 ($18) | 0.212 (~$216) | primeintellect |
+| Hy4-flash | 0.172 ($7) | - | deepinfra |
+
+GLM-5.3-Flash ran on dataset revision e0c21fa; all others on 9ca4de8 (2 tasks differ, every model
+scores 0 on both).
+
+## Notes (2026-11-29): Inkling-2-Mini launch and the dataset re-publish (done)
 
 The user asked to run the same evaluation for `thinkingmachines/Inkling-2-Mini` (Kimi-K3.1-Pro
 deferred: estimated $1-4k). Provider pinned to `primeintellect` (deepinfra has no tool calls
@@ -197,20 +211,6 @@ engineers-estimate-check, eor-review-corrections, foundation-strategy, wind-diap
 Zeros are agent failures (submissions the graders could not extract or that failed validation:
 EXTRACTION_FAILED, ERR_CLASH, IFC schema violations, a script crash; 3 trials hit the turn cap).
 Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 11.6M completion).
-
-## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
-
-| Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
-|---|---|---|---|
-| Hy4 | 0.349 ($85) | - | deepinfra |
-| GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
-| GLM-5.3 | 0.266 ($201) | - | deepinfra |
-| Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
-| Inkling-2-Mini | 0.157 ($18) | 0.212 (~$216) | primeintellect |
-| Hy4-flash | 0.172 ($7) | - | deepinfra |
-
-GLM-5.3-Flash ran on dataset revision e0c21fa; all others on 9ca4de8 (2 tasks differ, every model
-scores 0 on both).
 
 ## Results: GLM-5.3, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
