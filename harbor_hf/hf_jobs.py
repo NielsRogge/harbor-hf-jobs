@@ -33,6 +33,17 @@ see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are appli
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
 
+Task images (``[environment] docker_image``): like Harbor's docker environment, the
+sandbox starts from the task's prebuilt image instead of building environment/Dockerfile
+(unless ``force_build``). WORKDIR/USER come from the running image. Docker Hub can
+rate-limit pulls (shared egress IPs), so starts are staggered (HF_JOBS_MAX_PARALLEL_STARTS)
+and a failed start is retried with backoff (HF_JOBS_START_ATTEMPTS, default 4).
+
+``network = false`` (task.toml schema 1.2, LHTB 2.0's reconstruction tasks) is not parsed by
+Harbor 0.20.0, which runs such tasks with network. HF_JOBS_NETWORK_FALSE=no-network (default)
+honours it here (agent env only, and only when no network_mode is set); "public" keeps
+Harbor's behaviour.
+
 Service tasks ("worlds"): a task with an [environment.healthcheck] starts services
 inside the sandbox (PLE: MCP gateway on 8000, MCP servers, web apps, databases).
 Docker's ``--network none`` still lets processes reach each other on loopback; with
@@ -52,6 +63,9 @@ Environment variables:
     HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
+    HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
+    HF_JOBS_NETWORK_FALSE             no-network (default) | public: meaning of `network = false`
 """
 
 from __future__ import annotations
@@ -59,6 +73,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import re
 import shlex
 import tempfile
@@ -318,6 +333,29 @@ def _final_base_image(instrs: list[_Instr]) -> str:
     return base
 
 
+def _raw_network_false(task_toml: Path) -> bool:
+    """True if task.toml sets `[environment] network = false` and no network_mode.
+
+    Schema 1.2's `network` key is not a field of Harbor 0.20.0's EnvironmentConfig, so
+    Harbor silently drops it and the task runs with network.
+    """
+    try:
+        env = tomllib.loads(task_toml.read_text()).get("environment", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return env.get("network") is False and "network_mode" not in env and "allow_internet" not in env
+
+
+_START_SLOTS: asyncio.Semaphore | None = None
+
+
+def _start_slots() -> asyncio.Semaphore:
+    global _START_SLOTS
+    if _START_SLOTS is None:
+        _START_SLOTS = asyncio.Semaphore(int(os.environ.get("HF_JOBS_MAX_PARALLEL_STARTS", "6")))
+    return _START_SLOTS
+
+
 def _url_port(url: str | None) -> int | None:
     m = re.match(r"^\w+://(127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?", url or "")
     if not m:
@@ -371,9 +409,16 @@ class HFJobsEnvironment(BaseEnvironment):
         else:
             self._net_mode = "public"
             self._allowed_hosts = []
-        self._needs_confinement = self._net_mode != "public"
         # Agent env only (the verifier env is built from tests/, not environment/).
         self._is_agent_env = self.environment_dir.name == "environment"
+        if (self._net_mode == "public" and self._is_agent_env
+                and os.environ.get("HF_JOBS_NETWORK_FALSE", "no-network") == "no-network"
+                and _raw_network_false(self.environment_dir.parent / "task.toml")):
+            self._net_mode = "no-network"
+            self._network_false = True
+        else:
+            self._network_false = False
+        self._needs_confinement = self._net_mode != "public"
         relay = os.environ.get("HF_JOBS_MODEL_RELAY", "") if self._is_agent_env else ""
         # "host|model|bill_to", e.g. "router.huggingface.co|zai-org/GLM-5.3-Flash:fireworks-ai|huggingface"
         self._relay = relay.split("|") if relay else None
@@ -493,12 +538,19 @@ class HFJobsEnvironment(BaseEnvironment):
 
     @override
     async def start(self, force_build: bool):
-        if self.task_env_config.docker_image and not self._dockerfile.exists():
-            instrs = [_Instr("FROM", self.task_env_config.docker_image)]
+        task_image = self.task_env_config.docker_image
+        use_task_image = bool(task_image) and (not force_build or not self._dockerfile.exists())
+        if use_task_image:
+            # Like Harbor's docker environment: run the task's prebuilt image, no build.
+            instrs = [_Instr("FROM", task_image)]
+            froms = instrs
+            image = task_image
         else:
             instrs = _parse_dockerfile(self._dockerfile.read_text())
-        froms = [i for i in instrs if i.op == "FROM"]
-        if len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
+            froms = [i for i in instrs if i.op == "FROM"]
+        if use_task_image:
+            pass
+        elif len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
             template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
             if not template or not froms:
                 raise DockerfileReplayError(
@@ -521,21 +573,10 @@ class HFJobsEnvironment(BaseEnvironment):
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
-        self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace}")
-        self._sandbox = await asyncio.to_thread(
-            Sandbox.create,
-            image=image,
-            flavor=flavor,
-            namespace=namespace,
-            idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
-            labels={
-                "harbor-session": self.session_id[:63],
-                "harbor-env": self.environment_name[:63].replace("/", "_"),
-            },
-            start_timeout=float(os.environ.get(
-                "HF_JOBS_START_TIMEOUT", 1800 if self._prebuilt else 600)),
-        )
-        self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
+        self._sandbox = await self._create_sandbox(
+            image, flavor, namespace,
+            float(os.environ.get("HF_JOBS_START_TIMEOUT",
+                                 1800 if (self._prebuilt or use_task_image) else 600)))
 
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
@@ -558,6 +599,14 @@ class HFJobsEnvironment(BaseEnvironment):
             self._state.workdir = layer_plan["workdir"]
             self._state.user = layer_plan["user"]
             self.logger.info(f"Prebuilt image {self._prebuilt} applied on {image}: {log.strip()}")
+        elif use_task_image:
+            # The image's own WORKDIR/USER/ENV: the sandbox server runs with them.
+            res = await self._raw_exec("pwd; id -un", timeout_sec=60)
+            lines = (res.stdout or "").split()
+            if res.return_code == 0 and len(lines) >= 2:
+                self._state.workdir, self._state.user = lines[0], lines[1]
+            self.logger.info(f"Task image {image}: workdir={self._state.workdir} "
+                             f"user={self._state.user} (Dockerfile not replayed)")
         elif self._prebuilt:
             # The image is the built Dockerfile; only exec defaults are not in our hands.
             for ins in _final_stage_chain(instrs):
@@ -577,6 +626,37 @@ class HFJobsEnvironment(BaseEnvironment):
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
+
+    async def _create_sandbox(self, image: str, flavor: str, namespace: str | None,
+                              start_timeout: float) -> Sandbox:
+        """Sandbox.create with staggered starts and retries (Docker Hub pulls can 429)."""
+        attempts = int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
+        labels = {
+            # Without an explicit name the Jobs API derives one from the image, and a
+            # digest-pinned reference exceeds its 100-character limit (HTTP 400).
+            "name": f"harbor-{self._task_name}"[:63],
+            "harbor-session": self.session_id[:63],
+            "harbor-env": self.environment_name[:63].replace("/", "_"),
+        }
+        for attempt in range(1, attempts + 1):
+            self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace} "
+                             f"(attempt {attempt}/{attempts})")
+            try:
+                async with _start_slots():
+                    await asyncio.sleep(random.uniform(0, 3))
+                    sbx = await asyncio.to_thread(
+                        Sandbox.create, image=image, flavor=flavor, namespace=namespace,
+                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
+                        labels=labels, start_timeout=start_timeout)
+                self.logger.info(f"HF sandbox ready: {sbx.id}")
+                return sbx
+            except Exception as e:
+                if attempt == attempts:
+                    raise
+                wait = 60 * attempt + random.uniform(0, 30)
+                self.logger.warning(f"Sandbox start failed ({str(e)[-400:]}); retrying in {wait:.0f}s")
+                await asyncio.sleep(wait)
+        raise AssertionError("unreachable")
 
     @override
     async def stop(self, delete: bool):
@@ -755,7 +835,8 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"HTTPS via proxy to {self._allowed_hosts}"
             )
         else:
-            self.logger.info("Landlock confinement active: outbound TCP denied"
+            self.logger.info(("[network = false -> no-network] " if self._network_false else "")
+                             + "Landlock confinement active: outbound TCP denied"
                              + (f" except to ports {self._allowed_ports}" if self._allowed_ports else ""))
 
     async def _start_allowlist_proxy(self) -> None:
