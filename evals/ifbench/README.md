@@ -34,6 +34,23 @@ Outputs go to `results/<model>__<provider>__t<temperature>/`:
 
 `--score-only` re-scores an existing `responses.jsonl` without calling the model.
 
+## Traces for the Hub viewer
+
+`to_traces.py` turns a results folder into one
+[Session Trace Simple Format](https://huggingface.co/docs/hub/en/session-traces-format) file per
+prompt, which the Hub's [trace viewer](https://huggingface.co/docs/hub/en/agent-traces) renders: the
+prompt, the reasoning as a thinking block, and the answer, with the constraint verdicts, finish
+reason and usage in the session header.
+
+```bash
+python evals/ifbench/to_traces.py results/<model>__<provider>__t1.0 traces/t1
+hf upload <you>/<dataset> traces . --repo-type dataset
+```
+
+Example: [nielsr/inkling-2-mini-ifbench-traces](https://huggingface.co/datasets/nielsr/inkling-2-mini-ifbench-traces).
+Data Studio does not process private datasets of non-PRO accounts, so check the viewer on a public
+dataset or a PRO/Enterprise namespace.
+
 ## Scoring
 
 - **Metric.** The headline number is **prompt-level loose accuracy** (see the dataset's
