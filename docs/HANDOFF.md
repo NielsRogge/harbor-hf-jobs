@@ -103,13 +103,54 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
-## In flight (2026-11-29 20:46 UTC): Inkling-2-Small, terminus-2
+## Results: Inkling-2-Small, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
-User request: same eval for `thinkingmachines/Inkling-2-Small` with terminus-2. Provider
-`primeintellect` (cheapest: $0.15/M input, ~$0.03/M cached, $0.50/M output; tool calls and caching
-checked). Estimate ~$40-50 model cost at Mini-like usage. No separate smoke (identical pipeline to
-the clean Mini terminus-2 run). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
-orchestrator `6b0c8db76c5d61fff18feb12`, run `ple-thinkingmachines-Inkling-2-Small-20261129-204618`.
+**Mean over the 29 tasks: 0.231** (12 world tasks 0.292, 17 other 0.188; 87/87 graded, 0 errored;
+single run `ple-thinkingmachines-Inkling-2-Small-20261129-204618`, orchestrator
+`6b0c8db76c5d61fff18feb12`, started 20:46 UTC, ~4 h). Inkling-2-Mini terminus-2: 0.157; GLM-5.3-Flash
+terminus-2: 0.273.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-20261129-204618 |
+| cooling-water-flush-plan | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| data-center-site-model | 3 | 1.000, 0.000, 0.000 | 0.333 | …-20261129-204618 |
+| data-hall-device-takeoff | 3 | 0.000, 0.070, 0.000 | 0.023 | …-20261129-204618 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| division-26-specifications | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| emergency-spillway-check | 3 | 0.568, 0.270, 0.297 | 0.378 | …-20261129-204618 |
+| engineers-estimate-check | 3 | 0.522, 0.543, 0.522 | 0.529 | …-20261129-204618 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| fill-compaction-acceptance | 3 | 0.176, 0.222, 0.296 | 0.231 | …-20261129-204618 |
+| fire-solve-convergence | 3 | 0.372, 0.364, 0.233 | 0.323 | …-20261129-204618 |
+| fire-test-validation-memo | 3 | 0.308, 0.438, 0.481 | 0.409 | …-20261129-204618 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-20261129-204618 |
+| foundation-strategy | 3 | 0.000, 0.000, 0.338 | 0.113 | …-20261129-204618 |
+| frame-extension-method | 3 | 0.362, 0.367, 0.348 | 0.359 | …-20261129-204618 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| landscape-sheet-revision | 3 | 1.000, 0.922, 0.896 | 0.939 | …-20261129-204618 |
+| les-mesh-resolution | 3 | 0.305, 0.098, 0.110 | 0.171 | …-20261129-204618 |
+| lv-cable-sizing | 3 | 0.841, 0.353, 0.000 | 0.398 | …-20261129-204618 |
+| mv-conveyance-study | 3 | 0.059, 0.060, 0.065 | 0.061 | …-20261129-204618 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.114 | 0.083 | …-20261129-204618 |
+| pre-application-capacity-response | 3 | 0.256, 0.282, 0.282 | 0.274 | …-20261129-204618 |
+| roof-deck-design | 3 | 0.298, 0.281, 0.286 | 0.288 | …-20261129-204618 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.252 | 0.084 | …-20261129-204618 |
+| shoring-design-verification | 3 | 0.311, 0.213, 0.172 | 0.232 | …-20261129-204618 |
+| solar-supplemental-review | 3 | 0.338, 0.519, 0.182 | 0.346 | …-20261129-204618 |
+| solar-witness-test-package | 3 | 0.522, 0.343, 0.522 | 0.463 | …-20261129-204618 |
+| wind-diaphragm-shear | 3 | 0.195, 0.144, 0.221 | 0.187 | …-20261129-204618 |
+
+29/29 tasks scored; mean over tasks = 0.2309
+
+
+Zero rewards (27 trials): 25 used the full 150-turn cap without a submission (`ERR_NO_SUBMISSION`
+/ stub never replaced), 2 data-center-site-model trials submitted invalid geometry
+(`GEOMETRY_INVALID`). No infrastructure or grader failures. 37/87 trials hit the turn cap.
+The data-center-site-model 1.000 was checked: schema + geometry pass, 17/17 constraints.
+Model cost: $41.20 (945M prompt tokens of which 919M cached, 18.3M completion; primeintellect
+$0.15/M in, $0.50/M out). Same caveats as the other terminus-2 runs.
 
 ## Results: Inkling-2-Mini, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
