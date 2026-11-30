@@ -103,6 +103,53 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## Results: Hy4, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.349** (12 world tasks 0.360, 17 other 0.341; 87/87 graded, 0 errored;
+run `ple-tencent-Hy4-20261130-092521`, orchestrator `6b0d3fc154072e8b717239ec`, ~4.5 h). Highest
+terminus-2 score so far (GLM-5.3-Flash 0.273, Inkling-2-Small 0.231, Inkling-2-Mini 0.157).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.393 | 0.240 | …-20261130-092521 |
+| cooling-water-flush-plan | 3 | 0.410, 0.417, 0.339 | 0.389 | …-20261130-092521 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-20261130-092521 |
+| data-hall-device-takeoff | 3 | 0.122, 0.157, 0.157 | 0.145 | …-20261130-092521 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| division-26-specifications | 3 | 0.184, 0.172, 0.157 | 0.171 | …-20261130-092521 |
+| emergency-spillway-check | 3 | 0.541, 0.568, 0.297 | 0.468 | …-20261130-092521 |
+| engineers-estimate-check | 3 | 0.130, 0.109, 0.130 | 0.123 | …-20261130-092521 |
+| eor-review-corrections | 3 | 0.278, 0.300, 0.313 | 0.297 | …-20261130-092521 |
+| fill-compaction-acceptance | 3 | 0.333, 0.222, 0.287 | 0.281 | …-20261130-092521 |
+| fire-solve-convergence | 3 | 0.000, 0.395, 0.256 | 0.217 | …-20261130-092521 |
+| fire-test-validation-memo | 3 | 0.399, 0.548, 0.394 | 0.447 | …-20261130-092521 |
+| footing-settlement-verification | 3 | 0.468, 0.468, 0.306 | 0.414 | …-20261130-092521 |
+| foundation-strategy | 3 | 0.417, 0.405, 0.319 | 0.380 | …-20261130-092521 |
+| frame-extension-method | 3 | 0.348, 0.362, 0.355 | 0.355 | …-20261130-092521 |
+| heat-rejection-life-cycle-cost | 3 | 0.364, 0.229, 0.300 | 0.298 | …-20261130-092521 |
+| landscape-sheet-revision | 3 | 0.935, 0.740, 0.831 | 0.835 | …-20261130-092521 |
+| les-mesh-resolution | 3 | 0.305, 0.317, 0.207 | 0.276 | …-20261130-092521 |
+| lv-cable-sizing | 3 | 0.514, 0.766, 0.284 | 0.521 | …-20261130-092521 |
+| mv-conveyance-study | 3 | 0.259, 0.132, 0.259 | 0.217 | …-20261130-092521 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.568 | 0.265 | …-20261130-092521 |
+| pre-application-capacity-response | 3 | 0.692, 0.231, 0.462 | 0.462 | …-20261130-092521 |
+| roof-deck-design | 3 | 0.267, 0.293, 0.283 | 0.281 | …-20261130-092521 |
+| seismic-diaphragm-shear | 3 | 0.235, 0.247, 0.247 | 0.243 | …-20261130-092521 |
+| shoring-design-verification | 3 | 0.377, 0.303, 0.361 | 0.347 | …-20261130-092521 |
+| solar-supplemental-review | 3 | 0.208, 0.805, 0.247 | 0.420 | …-20261130-092521 |
+| solar-witness-test-package | 3 | 0.955, 0.955, 0.522 | 0.811 | …-20261130-092521 |
+| wind-diaphragm-shear | 3 | 0.195, 0.221, 0.244 | 0.220 | …-20261130-092521 |
+
+29/29 tasks scored; mean over tasks = 0.3491
+
+
+Only 7 zero-reward trials: 5 data-hall-mep-routing(-offset) submissions with clashes (`ERR_CLASH`),
+1 IFC with schema violations, 1 trial that hit the 150-turn cap without a submission. Only 10/87
+trials hit the turn cap (Inkling-2-Mini: 42). No infrastructure or grader failures. Model cost
+(trajectory usage at deepinfra $0.834/M in, ~$0.042/M cached, $2.50/M out): $85.4 (870M prompt
+tokens of which 853M cached, 14.5M completion). Same caveats as the other terminus-2 runs.
+
 ## In flight (2026-11-30 09:25 UTC): Hy4, Hy4-flash, GLM-5.3 (terminus-2)
 
 User request: evaluate tencent/Hy4, tencent/Hy4-flash, zai-org/GLM-5.3. Provider deepinfra for all
