@@ -47,7 +47,7 @@ python evals/ifbench/to_traces.py results/<model>__<provider>__t1.0 traces/t1
 hf upload <you>/<dataset> traces . --repo-type dataset
 ```
 
-Example: [nielsr/inkling-2-mini-ifbench-traces](https://huggingface.co/datasets/nielsr/inkling-2-mini-ifbench-traces).
+Example: [OpenEvals/inkling-2-mini-ifbench-traces](https://huggingface.co/datasets/OpenEvals/inkling-2-mini-ifbench-traces).
 Data Studio does not process private datasets of non-PRO accounts, so check the viewer on a public
 dataset or a PRO/Enterprise namespace.
 
