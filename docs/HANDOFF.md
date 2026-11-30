@@ -162,6 +162,12 @@ asked the user). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
 - Hy4-flash: orchestrator `6b0d3fc76c5d61fff190f6df`, run `ple-tencent-Hy4-flash-20261130-092534`
 - GLM-5.3: orchestrator `6b0d3fcd6c5d61fff190f6e4`, run `ple-zai-org-GLM-5.3-20261130-092458`
 
+Hy4-flash main run finished 87 trials: 82 graded, 5 infra errors (4x `Sandbox API error (503)`:
+data-hall-mep-routing__kNz7DTj, engineers-estimate-check__eqt7Q4R, foundation-strategy__JMfytcC,
+wind-diaphragm-shear__G957w6K; 1x provider `BadRequestError` eor-review-corrections__Yz8YpYC).
+Re-run of those 5 tasks x 1: orchestrator `6b0d9d9b54072e8b7172e749`, run
+`ple-tencent-Hy4-flash-20261130-160107`; combine with `--extra <rerun>:<task>` per task.
+
 ## In flight (2026-11-30 08:54 UTC): Inkling-2-Small, codex
 
 User request. primeintellect, codex 0.162.1, reasoning high, 29 x 3, N_CONCURRENT=29,
