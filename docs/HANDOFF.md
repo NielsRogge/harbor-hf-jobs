@@ -103,6 +103,59 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## Results: Inkling-2-Mini, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.212** (12 world tasks 0.294, 17 other 0.154; 87/87 graded; single run
+`ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`, orchestrator `6b0c3cf86c5d61fff18f650a`,
+15:00 -> ~03:00 UTC). Inkling-2-Mini terminus-2: 0.157 (codex helps Mini; for GLM it was the
+reverse: codex 0.152 vs terminus-2 0.273).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.131, 0.131, 0.164 | 0.142 | …-codex-20261129-150053 |
+| cooling-water-flush-plan | 3 | 0.250, 0.239, 0.217 | 0.235 | …-codex-20261129-150053 |
+| data-center-site-model | 3 | 0.000, 0.000, 1.000 | 0.333 | …-codex-20261129-150053 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| division-26-specifications | 3 | 0.123, 0.131, 0.274 | 0.176 | …-codex-20261129-150053 |
+| emergency-spillway-check | 3 | 0.297, 0.324, 0.378 | 0.333 | …-codex-20261129-150053 |
+| engineers-estimate-check | 3 | 0.522, 0.304, 0.326 | 0.384 | …-codex-20261129-150053 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| fill-compaction-acceptance | 3 | 0.157, 0.167, 0.102 | 0.142 | …-codex-20261129-150053 |
+| fire-solve-convergence | 3 | 0.295, 0.473, 0.271 | 0.346 | …-codex-20261129-150053 |
+| fire-test-validation-memo | 3 | 0.365, 0.284, 0.442 | 0.364 | …-codex-20261129-150053 |
+| footing-settlement-verification | 3 | 0.306, 0.468, 0.306 | 0.360 | …-codex-20261129-150053 |
+| foundation-strategy | 3 | 0.000, 0.319, 0.341 | 0.220 | …-codex-20261129-150053 |
+| frame-extension-method | 3 | 0.265, 0.342, 0.317 | 0.308 | …-codex-20261129-150053 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| landscape-sheet-revision | 3 | 0.571, 0.442, 0.429 | 0.481 | …-codex-20261129-150053 |
+| les-mesh-resolution | 3 | 0.122, 0.110, 0.098 | 0.110 | …-codex-20261129-150053 |
+| lv-cable-sizing | 3 | 0.327, 0.271, 0.269 | 0.289 | …-codex-20261129-150053 |
+| mv-conveyance-study | 3 | 0.062, 0.000, 0.000 | 0.021 | …-codex-20261129-150053 |
+| permission-to-operate-memo | 3 | 0.068, 0.114, 0.386 | 0.189 | …-codex-20261129-150053 |
+| pre-application-capacity-response | 3 | 0.231, 0.410, 0.256 | 0.299 | …-codex-20261129-150053 |
+| roof-deck-design | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| shoring-design-verification | 3 | 0.164, 0.230, 0.262 | 0.219 | …-codex-20261129-150053 |
+| solar-supplemental-review | 3 | 0.883, 0.610, 0.416 | 0.636 | …-codex-20261129-150053 |
+| solar-witness-test-package | 3 | 0.373, 0.373, 0.343 | 0.363 | …-codex-20261129-150053 |
+| wind-diaphragm-shear | 3 | 0.175, 0.197, 0.225 | 0.199 | …-codex-20261129-150053 |
+
+29/29 tasks scored; mean over tasks = 0.2120
+
+
+Agent errors (all graded, none re-run): 24 trials hit the 6 h agent limit (AgentTimeoutError;
+leaderboard rule, partial deliverables graded). 3 NonZeroAgentExitCodeError:
+- data-center-site-model__5Vw4C87, eor-review-corrections__8AJzxDN: the model's turn ended with
+  `finish_reason=length` (runaway output; the provider has no low default cap: a 60k-token reply
+  completes), codex retried 5x and failed the turn. Agent failure.
+- data-hall-device-takeoff__K8ZZGMA: router 413 "Downloaded image content cannot exceed 30MB"
+  (codex keeps every viewed image in the history). Router limit, not reproducible on OpenAI's API;
+  counted as 0 (caveat). Fix option: relay drops/downsamples old images (changes what the model sees).
+Model cost (Harbor agent_result usage at router prices $0.06/M in, $0.012/M cached, $0.24/M out):
+~$216 (10.67B input tokens of which 9.17B cached, 67.6M output) - 12x the terminus-2 run.
+
 ## Results: Inkling-2-Small, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
 **Mean over the 29 tasks: 0.231** (12 world tasks 0.292, 17 other 0.188; 87/87 graded, 0 errored;
