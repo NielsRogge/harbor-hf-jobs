@@ -82,6 +82,13 @@ def convert_trial(trial: Path) -> list[dict]:
     }
     if len(trajs) > 1:
         header["phases"] = len(trajs)
+    try:  # whole-trial totals (continue-until-timeout phases are summed in result.json)
+        agent_result = json.loads((trial / "result.json").read_text()).get("agent_result") or {}
+    except (OSError, json.JSONDecodeError):
+        agent_result = {}
+    if agent_result.get("n_input_tokens") is not None:
+        header["prompt_tokens"] = agent_result["n_input_tokens"]
+        header["completion_tokens"] = agent_result.get("n_output_tokens")
     lines: list[dict] = [header]
 
     def msg(**m) -> None:
