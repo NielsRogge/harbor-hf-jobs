@@ -8,44 +8,10 @@ orchestrator itself in a CPU Job. Built for
 
 ## Workflow
 
-```mermaid
-flowchart TD
-    dev(["💻 Your machine<br/>scripts/launch_job.sh"])
-    dev -- "committed code as tar.gz<br/>+ HF_TOKEN / JUDGE_API_KEY secrets" --> orch
-
-    subgraph hf["☁️ Hugging Face"]
-        subgraph orch["HF CPU Job: orchestrator"]
-            mode{MODE}
-            run["run_ple.sh<br/>preflight: dataset access + router"]
-            harbor["Harbor + terminus-2<br/>N_ATTEMPTS × tasks, N_CONCURRENT in parallel"]
-            live["harbor_hf.live<br/>watches finished trials"]
-            final["final sync + harbor_hf.upload"]
-            regrade["regrade_job.sh<br/>re-run verifier only for failed grading"]
-            mode -- run --> run --> harbor
-            harbor -. trial finished .-> live
-            harbor -- all trials done --> final
-            mode -- regrade --> regrade
-        end
-
-        ple[("PLE dataset<br/>google/physical-engineerings-last-exam")]
-        sandbox["HF Jobs sandboxes<br/>HFJobsEnvironment<br/>Dockerfile replayed, Landlock no-network"]
-        router["Inference Providers<br/>router.huggingface.co"]
-        traces[("Private traces dataset<br/>TRACES_REPO")]
-
-        ple -- tasks --> harbor
-        harbor <-- "agent commands + verifier" --> sandbox
-        harbor <-- "model calls (LiteLLM)" --> router
-        live -- "traces/#lt;job#gt;/#lt;trial#gt;.jsonl<br/>results/#lt;job#gt;.json" --> traces
-        final -- "runs/#lt;job#gt;.tar.gz" --> traces
-        traces -- "runs/#lt;job#gt;.tar.gz" --> regrade
-        regrade <-- verifier --> sandbox
-        regrade -- "updated traces + results<br/>runs/#lt;job#gt;__regraded-#lt;time#gt;.tar.gz" --> traces
-    end
-
-    judge["LLM judge<br/>(JUDGE_BASE_URL, optional)"]
-    sandbox -. "judge-graded tasks:<br/>only the judge host is allowed" .-> judge
-    status(["💻 scripts/status.sh"]) -. polls .-> traces
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/hub-eval-stack-hf-dark.png">
+  <img src="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/hub-eval-stack-hf-light.png" alt="Architecture: a laptop launches a CPU Job running Harbor; it reads tasks from the gated dataset, calls Inference Providers, drives agent and grader sandboxes on HF Jobs, and pushes traces and results to a private dataset. World images come from the container registry; Codex reaches the model through a relay inside the agent sandbox; graders reach only the LLM judge.">
+</picture>
 
 ## Layout
 
