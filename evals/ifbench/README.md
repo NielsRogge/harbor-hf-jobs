@@ -17,12 +17,14 @@ uv run evals/ifbench/ifbench_eval.py                       # all 300 prompts
 uv run evals/ifbench/ifbench_eval.py --push-to-hub <you>/ifbench-results
 ```
 
-Defaults: `thinkingmachines/Inkling-2-Mini` on provider `primeintellect`, temperature 0 (as in the
-IFBench paper), `max_tokens` 32768, the model's default reasoning effort, 16 concurrent requests.
+Defaults: `thinkingmachines/Inkling-2-Mini` on provider `primeintellect`, temperature 1.0 (the
+model's `generation_config.json`), `max_tokens` 32768, the model's default reasoning effort, 16
+concurrent requests. The IFBench paper uses temperature 0, but with greedy decoding Inkling-2-Mini
+falls into reasoning loops (see Results), so match the sampling settings to the model you evaluate.
 Use `--model`, `--provider` (or `auto`) and `--reasoning-effort` to change them. Usage is billed to
 `--bill-to` (defaults to `$HF_BILL_TO`, sent as `X-HF-Bill-To`).
 
-Outputs go to `results/<model>__<provider>/`:
+Outputs go to `results/<model>__<provider>__t<temperature>/`:
 
 | File | What |
 |---|---|

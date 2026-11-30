@@ -195,7 +195,9 @@ def main() -> None:
     p.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
     p.add_argument("--provider", default="primeintellect",
                    help="Pin a provider for reproducibility; 'auto' lets the router choose.")
-    p.add_argument("--temperature", type=float, default=0.0, help="IFBench paper uses 0.")
+    p.add_argument("--temperature", type=float, default=1.0,
+                   help="Inkling-2-Mini's generation_config uses 1.0; greedy (0, as in the IFBench "
+                        "paper) sends it into reasoning loops on ~37%% of prompts.")
     p.add_argument("--max-tokens", type=int, default=32768,
                    help="Generous budget so reasoning doesn't truncate the answer.")
     p.add_argument("--reasoning-effort", default=None,
@@ -213,7 +215,7 @@ def main() -> None:
     args = p.parse_args()
 
     args.model_id = args.model if args.provider == "auto" else f"{args.model}:{args.provider}"
-    tag = f"{args.model.replace('/', '__')}__{args.provider}"
+    tag = f"{args.model.replace('/', '__')}__{args.provider}__t{args.temperature:g}"
     if args.reasoning_effort:
         tag += f"__effort-{args.reasoning_effort}"
     out = Path(args.out or f"results/{tag}")
