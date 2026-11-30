@@ -103,6 +103,13 @@ When done: check errored trials (infra vs agent), re-run infra failures, then
 `python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
+## In flight (2026-11-30 08:54 UTC): Inkling-2-Small, codex
+
+User request. primeintellect, codex 0.162.1, reasoning high, 29 x 3, N_CONCURRENT=29,
+JOB_TIMEOUT=24h: orchestrator `6b0d387254072e8b71722961`, run
+`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`. Cost estimate at Mini-codex token
+usage and Small prices ($0.15/M in, ~$0.03/M cached, $0.50/M out): ~$400-550.
+
 ## Results: Inkling-2-Mini, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
 
 **Mean over the 29 tasks: 0.212** (12 world tasks 0.294, 17 other 0.154; 87/87 graded; single run
