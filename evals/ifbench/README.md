@@ -1,0 +1,53 @@
+# IFBench via Inference Providers
+
+`ifbench_eval.py` evaluates a model served by
+[Inference Providers](https://huggingface.co/docs/inference-providers) on
+[IFBench](https://huggingface.co/datasets/allenai/IFBench_test): 300 single-turn prompts, each with
+one or two output constraints checked by a verification function.
+
+None of the Harbor or sandbox machinery is needed here. The script makes one chat completion per
+prompt through `router.huggingface.co` and scores the answers locally with Ai2's verifiers.
+
+## Run
+
+```bash
+export HF_TOKEN=hf_...
+uv run evals/ifbench/ifbench_eval.py --limit 5            # smoke test
+uv run evals/ifbench/ifbench_eval.py                       # all 300 prompts
+uv run evals/ifbench/ifbench_eval.py --push-to-hub <you>/ifbench-results
+```
+
+Defaults: `thinkingmachines/Inkling-2-Mini` on provider `primeintellect`, temperature 0 (as in the
+IFBench paper), `max_tokens` 32768, the model's default reasoning effort, 16 concurrent requests.
+Use `--model`, `--provider` (or `auto`) and `--reasoning-effort` to change them. Usage is billed to
+`--bill-to` (defaults to `$HF_BILL_TO`, sent as `X-HF-Bill-To`).
+
+Outputs go to `results/<model>__<provider>/`:
+
+| File | What |
+|---|---|
+| `responses.jsonl` | Raw generations: answer, reasoning, `finish_reason`, usage. Doubles as a cache, so a rerun resumes and retries only failed prompts |
+| `scores.jsonl` | Per-prompt, per-constraint strict and loose verdicts |
+| `summary.json` | Prompt- and instruction-level accuracy, strict and loose, plus missing/truncated/empty counts |
+
+`--score-only` re-scores an existing `responses.jsonl` without calling the model.
+
+## Scoring
+
+- **Metric.** The headline number is **prompt-level loose accuracy** (see the dataset's
+  `eval.yaml`): a prompt counts only if all its constraints pass, where "loose" also accepts the
+  answer with `*` removed and/or its first or last line dropped.
+- **Verifiers.** These come from the `ifbench` package, installed from
+  [allenai/IFBench](https://github.com/allenai/IFBench) pinned to commit `4889186`. It isn't on
+  PyPI, despite what that README says. The strict and loose logic copies Ai2's `evaluation_lib.py`.
+  On Ai2's `data/sample_output.jsonl`, this script and Ai2's `run_eval.py` give identical
+  per-constraint verdicts on all 300 prompts.
+- **kwargs.** In the HF copy of the dataset, every `kwargs` dict carries every possible key, with
+  `None` for unused ones. Ai2's checkers reject those, so they are dropped before scoring.
+- **Reasoning.** It's removed before scoring. Providers that return it in a separate field
+  (`reasoning` / `reasoning_content`) need nothing extra, and inline `<think>…</think>` blocks are
+  stripped. An answer cut off by `max_tokens` is scored as is and counted in
+  `truncated_responses`.
+- **NLTK data.** The verifiers download NLTK data on first use. Behind a proxy that NLTK
+  refuses, fetch `tokenizers/punkt`, `tokenizers/punkt_tab`, `corpora/stopwords` and
+  `taggers/averaged_perceptron_tagger_eng` from `nltk_data` yourself and set `NLTK_DATA`.

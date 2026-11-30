@@ -60,6 +60,7 @@ flowchart TD
 | `scripts/run_ple.sh` | Runs PLE with Harbor + terminus-2 (what the run job executes) |
 | `scripts/regrade_job.sh` | Regrades a run from its archive in the dataset (what the regrade job executes) |
 | `scripts/status.sh` | Orchestrator jobs, running sandboxes, and a run's live per-task results |
+| `evals/ifbench/` | Standalone IFBench eval through Inference Providers (no Harbor, no sandboxes); see its README |
 
 ## How the sandbox backend works
 
