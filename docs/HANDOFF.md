@@ -33,6 +33,8 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
    overwrite or change existing ones. Exceptions the user approved: a run's own
    `traces/<job>/` and `results/<job>.json` (the tools rewrite those), and the test Space /
    container repo for `backfeed-energization-reply` described below (your own artifacts).
+   Also approved (2026-12-01): replacing the README of `huggingface/lhtb-harbor-traces` (it had
+   been created with the PLE card) with `harbor_hf/dataset_card_lhtb.md`.
    Check a name is free before creating anything.
 2. **Benchmark data stays private.** PLE's access terms forbid redistribution: traces, run
    archives, Spaces and images containing task files must be private. `harbor_hf/upload.py`
