@@ -39,8 +39,10 @@ Environment variables:
 from __future__ import annotations
 
 import asyncio
+import glob
 import json
 import os
+import re
 import shlex
 import tempfile
 import tomllib
@@ -169,6 +171,9 @@ class _BuildState:
     workdir: str = "/"
     user: str | None = None
     shell: list[str] | None = None  # SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+    # The base image's own environment: only for substituting e.g. $PATH in
+    # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
+    image_env: dict[str, str] = field(default_factory=dict)
 
 
 def _parse_dockerfile(text: str) -> list[_Instr]:
@@ -208,9 +213,17 @@ def _parse_kv(args: str) -> dict[str, str]:
 
 
 def _substitute(value: str, scope: dict[str, str]) -> str:
-    for k, v in scope.items():
-        value = value.replace("${" + k + "}", v).replace("$" + k, v)
-    return value
+    """Docker-style ``$VAR``, ``${VAR}``, ``${VAR:-default}``, ``${VAR:+alt}``; unknown stay."""
+    def sub(m: re.Match) -> str:
+        name = m.group(1) or m.group(4)
+        op, word = m.group(2), m.group(3)
+        val = scope.get(name)
+        if op == ":-":
+            return val if val else _substitute(word, scope)
+        if op == ":+":
+            return _substitute(word, scope) if val else ""
+        return val if val is not None else m.group(0)
+    return re.sub(r"\$\{(\w+)(?:(:[-+])([^}]*))?\}|\$(\w+)", sub, value)
 
 
 class HFJobsEnvironment(BaseEnvironment):
@@ -370,6 +383,7 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
+        await self._load_image_env()
         await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
@@ -403,10 +417,19 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"\n{(res.stderr or '')[-2000:]}"
             )
 
+    async def _load_image_env(self) -> None:
+        res = await self._raw_exec("cat /proc/self/environ | tr '\\000' '\\n'", user="root")
+        if res.return_code != 0:
+            raise DockerfileReplayError(f"Could not read the image environment: {res.stderr}")
+        for line in (res.stdout or "").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and re.fullmatch(r"\w+", k):
+                self._state.image_env[k] = v
+
     async def _replay(self, instrs: list[_Instr]) -> None:
         st = self._state
         for ins in instrs:
-            scope = st.args | st.env
+            scope = st.image_env | st.args | st.env
             if ins.op in ("ENV", "ARG"):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}
                 (st.env if ins.op == "ENV" else st.args).update(kv)
@@ -458,11 +481,21 @@ class HFJobsEnvironment(BaseEnvironment):
                 continue
             else:
                 raise DockerfileReplayError(f"{ins.op} flag not supported: {flag}")
-        *srcs, dest = [_substitute(t, self._state.args | self._state.env) for t in tokens]
+        st = self._state
+        *srcs, dest = [_substitute(t, st.image_env | st.args | st.env) for t in tokens]
         if not PurePosixPath(dest).is_absolute():
             dest = str(PurePosixPath(self._state.workdir) / dest)
-        multi = len(srcs) > 1 or dest.endswith("/")
         context = self._build_context.resolve()
+        if not from_image and any(c in s for s in srcs for c in "*?["):
+            expanded = []
+            for src in srcs:
+                matches = sorted(glob.glob(src, root_dir=context)) if any(c in src for c in "*?[") else [src]
+                if not matches:
+                    raise DockerfileReplayError(f"{ins.op} pattern matched nothing: {src}")
+                expanded += matches
+            srcs = expanded
+            dest = dest if dest.endswith("/") else dest + "/"  # Docker: a pattern copies into dest/
+        multi = len(srcs) > 1 or dest.endswith("/")
         if from_image:
             self.logger.info(f"COPY --from={from_image}: fetching {srcs} from the registry")
             context = await asyncio.to_thread(fetch_image_paths, from_image, srcs)
