@@ -16,6 +16,8 @@
 #   N_ATTEMPTS     runs per task                        (default: 1)
 #   N_CONCURRENT   trials in parallel                   (default: 8)
 #   MAX_TURNS      cap on terminus-2 turns              (default: unset = until timeout)
+#   BUILD_TIMEOUT_MULTIPLIER  environment build/start timeout multiplier (default: 3;
+#                  replaying a Dockerfile in a sandbox is slower than a cached docker build)
 #   HF_BILL_TO     org billed for inference; also the default HF_JOBS_NAMESPACE
 #   TRACES_REPO    private dataset to upload traces + run archive to (new files only)
 #   JOBS_DIR       where Harbor writes results          (default: ./jobs)
@@ -102,6 +104,7 @@ set +e
   -m "openai/${MODEL}" \
   "${AGENT_KWARGS[@]}" \
   -k "$N_ATTEMPTS" -n "$N_CONCURRENT" \
+  --environment-build-timeout-multiplier "${BUILD_TIMEOUT_MULTIPLIER:-3}" \
   -o "$JOBS_DIR" --job-name "$JOB_NAME" \
   --yes
 status=$?
