@@ -68,6 +68,31 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
+## Generic benchmark runner (2026-12-01, branch claude/glm-ple-eval-continue-nryyuc off main)
+
+Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Terminal-Bench, ...).
+- `harbor_hf/benchmark.py` + `harbor_hf/benchmarks/<name>.yaml`: a profile per benchmark (task
+  source + pinned revision, optional prepare hook, `HF_JOBS_*` sandbox defaults, per-harness agent
+  defaults, scoring metric/subsets, traces repo). `ple.yaml` (+ `ple.py`: judge allowlist hook) and
+  `terminal_bench.yaml` (v4.1.0; profile only).
+- `harbor_hf/run.py` replaces the logic of `run_ple.sh`: always fetches the task dirs at the pinned
+  revision into `<jobs>/<benchmark>-data/tasks` and runs `harbor run -c <generated config>` (the old
+  script used `--repo` for non-judge runs); same agent kwargs as before. Refuses tasks the backend
+  can't run (compose, GPU, multi-stage without prebuilt image) unless `SKIP_UNSUPPORTED=1`:
+  Terminal-Bench 4.1.0 has 18/66 such tasks (11 compose, 3 GPU, 4 multi-stage).
+- `harbor_hf/scoring.py`: generic scorer (`mean` or `solved`@threshold, subsets, `--extra/--prefer/--drop`);
+  `harbor_hf/score.py` wraps it for PLE. Checked: identical tables and scores for GLM-5.3 (0.2657)
+  and GLM-5.3-Flash (0.2726) vs. the old scorer, plus the world/other split.
+- `scripts/launch_job.sh`: `BENCHMARK=` (default ple) -> `scripts/run_benchmark.sh`; `run_ple.sh` wraps it.
+- Dropped: `HARBOR_BACKEND=modal` and `WORLD_IMAGE_TAG` (set `HF_JOBS_IMAGE_TEMPLATE` instead).
+- Default traces repo for PLE is now `OpenEvals/ple-harbor-traces` (as in README/score.py on main).
+- Not yet: LHTB as a profile (waits for PR #4: drop-in harness as a prepare hook, `lhtb_agent`
+  via `agents.terminus-2.import_path`, `scoring.metric: solved` with 46/31 subsets); per-profile
+  dataset cards in live.py/upload.py (both touched by #4).
+- Smoke tests (Hy4-flash, deepinfra): terminus-2 frame-extension-method + engineers-estimate-check
+  (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
+  frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |

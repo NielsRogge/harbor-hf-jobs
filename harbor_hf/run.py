@@ -61,6 +61,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
+    ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
+                    help="drop tasks the backend can't run yet (compose, GPU, multi-stage without a "
+                         "prebuilt image) instead of refusing to start")
     a = ap.parse_args(argv)
     if not a.benchmark:
         ap.error("--benchmark (or BENCHMARK) is required")
@@ -120,6 +123,28 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         ids = [t for t in ids if t in set(tasks)]
     print(f"Tasks: {len(ids)} in {root}")
     return root, ids
+
+
+def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
+    """Tasks the HF Jobs backend can't run faithfully yet, with the reason."""
+    import re
+    import tomllib
+
+    out: dict[str, str] = {}
+    have_template = bool(_env("HF_JOBS_IMAGE_TEMPLATE"))
+    for t in ids:
+        env_dir = root / t / "environment"
+        cfg = tomllib.loads((root / t / "task.toml").read_text())
+        envc = cfg.get("environment", {})
+        if any((env_dir / n).exists() for n in ("docker-compose.yaml", "docker-compose.yml", "compose.yaml")):
+            out[t] = "docker-compose environment"
+        elif (envc.get("gpus") or 0) > 0:
+            out[t] = f"needs {envc['gpus']} GPU(s)"
+        elif (env_dir / "Dockerfile").exists() and not envc.get("docker_image") and not have_template:
+            n_from = len(re.findall(r"^\s*FROM\s", (env_dir / "Dockerfile").read_text(), re.M | re.I))
+            if n_from > 1:
+                out[t] = "multi-stage Dockerfile and no prebuilt image (HF_JOBS_IMAGE_TEMPLATE)"
+    return out
 
 
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
@@ -207,6 +232,15 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
+    bad = unsupported(root, ids)
+    if bad:
+        for t, why in bad.items():
+            print(f"UNSUPPORTED {t}: {why}")
+        if not a.skip_unsupported:
+            raise SystemExit(f"{len(bad)} task(s) need what the HF Jobs backend can't do yet; "
+                             "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
+        ids = [t for t in ids if t not in bad]
+        tasks = ids
     hook = profile.prepare_hook()
     if hook:
         root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent})
