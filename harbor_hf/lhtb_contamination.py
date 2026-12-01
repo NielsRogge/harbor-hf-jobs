@@ -13,7 +13,8 @@ unrestricted internet. Signals:
 
 - `lookup`: the agent referenced the LHTB repo, the benchmark authors' GitHub or the leaderboard /
   benchmark datasets (an attempt, maybe blocked or empty). Mentions of the task images on Docker
-  Hub are counted separately: image names can show up in harmless output.
+  Hub, and of Harbor Hub copies of the benchmark (`silrlab/...`, which include `tests/`), are
+  counted separately; a solution/tests path still counts as `accessed` with either.
 - `accessed`: a path into a task's `solution/` or `tests/` inside a copy of the LHTB repo, or a
   download of a trial from the leaderboard dataset, together with a lookup. Strong evidence the
   agent saw the answers; flagged trials should still be confirmed by reading the snippets.
@@ -36,6 +37,9 @@ LOOKUP = {
                                 r"|github\.com/search[^\s\"']*?(?:lhtb|zli12321|long-horizon-terminal)", re.I),
     "leaderboard_dataset": re.compile(r"LHTB-leaderboard|IntelligenceLab/Long-Horizon-Terminal-Bench", re.I),
     "task_images": re.compile(r"(?:zli12321|zhongzhi660)/lhtb-", re.I),
+    # Harbor Hub copies of the benchmark (`harbor download silrlab/...` includes tests/)
+    "harbor_hub": re.compile(r"silrlab/long-horizon|hub\.harborframework\.com|harbor download|"
+                            r"datasets/harborframework/", re.I),
 }
 ACCESSED = {
     "solution_or_tests": re.compile(r"/tasks/[\w.-]+/(?:solution/|tests/(?:test_|test\.sh))", re.I),
@@ -105,7 +109,8 @@ def scan_submission(sub: Path) -> dict:
         "n_found": sum(r["found"] for r in c),
         "solved": len(solved),
         "solved_accessed": sum(1 for r in solved if r.get("accessed")),
-        "counted_lookup": sum(1 for r in c if set(r.get("lookups") or {}) - {"task_images"}),
+        "counted_lookup": sum(1 for r in c if set(r.get("lookups") or {}) - {"task_images", "harbor_hub"}),
+        "counted_harbor_lookup": sum(1 for r in c if "harbor_hub" in (r.get("lookups") or {})),
         "counted_image_lookup": sum(1 for r in c if "task_images" in (r.get("lookups") or {})),
         "counted_accessed": sum(1 for r in c if r.get("accessed")),
         "uncounted_accessed": sum(1 for r in rows if not r["counted"] and r.get("accessed")),
@@ -129,13 +134,14 @@ def main() -> None:
     report = [scan_submission(s) for root in args.roots for s in submissions(root)]
     out = ["| Submission | counted trials (found) | solved | solved with answer access | "
            "counted trials with repo/leaderboard lookups | with answer access | "
-           "other runs with answer access | counted trials mentioning task images |",
-           "|---|---|---|---|---|---|---|---|"]
+           "other runs with answer access | counted trials mentioning task images | "
+           "counted trials referencing Harbor Hub |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for r in report:
         name = "/".join(Path(r["submission"]).parts[-3:])
         out.append(f"| {name} | {r['n_counted']} ({r['n_found']}) | {r['solved']} | {r['solved_accessed']} | "
                    f"{r['counted_lookup']} | {r['counted_accessed']} | {r['uncounted_accessed']} | "
-                   f"{r['counted_image_lookup']} |")
+                   f"{r['counted_image_lookup']} | {r['counted_harbor_lookup']} |")
     out.append("")
     for r in report:
         acc = [f for f in r["flagged"] if f.get("accessed")]
