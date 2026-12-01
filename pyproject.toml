@@ -1,11 +1,12 @@
 [project]
 name = "harbor-hf-jobs"
 version = "0.1.0"
-description = "Hugging Face Jobs sandbox backend for Harbor, plus PLE runner and trace export"
+description = "Hugging Face Jobs sandbox backend for Harbor, plus a profile-driven runner for Harbor benchmarks (PLE, LHTB, Terminal-Bench) and trace export"
 requires-python = ">=3.12"
 dependencies = [
     "harbor==0.20.0",
     "huggingface_hub==2.4.0",
+    "pyyaml>=6",
 ]
 
 [build-system]

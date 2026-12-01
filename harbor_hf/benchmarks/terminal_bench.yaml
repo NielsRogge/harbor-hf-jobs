@@ -1,0 +1,26 @@
+# Terminal-Bench (harborframework/terminal-bench): one Hub repo, one tag per release.
+# Status: profile only, not run yet. The HF Jobs backend does not cover everything 4.1.0 uses:
+# 11/66 tasks use docker-compose, 5 have multi-stage Dockerfiles (need prebuilt images, as PLE's
+# world tasks), 3 request a GPU, and some request up to 16 vCPU / 32 GB.
+name: terminal-bench
+title: Terminal-Bench
+source:
+  type: hf
+  repo: harborframework/terminal-bench
+  repo_type: dataset
+  revision: v4.1.0
+  tasks_dir: tasks
+sandbox: {}
+agents:
+  terminus-2: {}
+  codex: {reasoning_effort: high}
+scoring:
+  # eval.yaml task ids: terminalbench_4_1 / terminalbench_4 / terminalbench_3 (one per tag)
+  metric: mean
+traces:
+  repo: OpenEvals/terminal-bench-harbor-traces
+  job_prefix: tbench
+defaults:
+  tasks: all
+  n_attempts: 1
+  n_concurrent: 16

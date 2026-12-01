@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Launch a PLE run (MODE=run, default) or a regrade (MODE=regrade RUN=<job>) inside an
+# Launch a benchmark run (MODE=run, default; BENCHMARK=ple|lhtb|terminal-bench|<yaml>) or a
+# regrade (MODE=regrade RUN=<job>) inside an
 # HF CPU Job, so nothing depends on a laptop.
 # The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
-# Usage: [run_ple.sh env vars] scripts/launch_job.sh
+# Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
@@ -31,16 +32,18 @@ CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" | base64 | tr
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
 case "$MODE" in
-  run) ENTRY=scripts/run_ple.sh ;;
+  run) ENTRY=scripts/run_benchmark.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
   *) echo "MODE must be run, regrade or selftest"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
+BENCHMARK="${BENCHMARK:-ple}"
+ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR \
-         AGENT CODEX_VERSION REASONING_EFFORT; do
+         AGENT CODEX_VERSION REASONING_EFFORT AGENT_TIMEOUT JOB_NAME; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -74,7 +77,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label harbor-orchestrator=ple --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
+  --label "harbor-orchestrator=$BENCHMARK" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"

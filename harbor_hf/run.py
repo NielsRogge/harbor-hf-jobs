@@ -1,0 +1,253 @@
+"""Run a model on a Harbor benchmark with HF Jobs sandboxes and Inference Providers.
+
+    python -m harbor_hf.run --benchmark ple [--tasks a,b] [--model-id org/name --provider p]
+        [--agent terminus-2|codex] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
+
+Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
+MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT), so
+scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
+(harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
+
+Steps: resolve the profile; set the sandbox backend's HF_JOBS_* defaults; check the inference
+route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub; run the profile's
+prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
+TRACES_REPO while it runs and upload the run archive at the end.
+
+Harnesses:
+  terminus-2  runs in the Harbor process and calls the router through LiteLLM.
+  codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
+              sandbox setup and reaches the model only through a loopback relay that holds the
+              token (harbor_hf/hf_jobs.py, harbor_hf/relay.py).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from harbor_hf import benchmark
+
+ROUTER = "https://router.huggingface.co/v1"
+RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
+
+
+def _env(name: str, default=None):
+    v = os.environ.get(name)
+    return v if v not in (None, "") else default
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--benchmark", default=_env("BENCHMARK"), help=f"one of {benchmark.available()} or a YAML path")
+    ap.add_argument("--tasks", default=_env("TASKS"))
+    ap.add_argument("--model-id", default=_env("MODEL_ID"))
+    ap.add_argument("--provider", default=_env("PROVIDER"))
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex"])
+    ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
+    ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
+    ap.add_argument("--max-turns", type=int, default=_env("MAX_TURNS"))
+    ap.add_argument("--agent-timeout", type=float, default=_env("AGENT_TIMEOUT"),
+                    help="override the tasks' agent timeout (seconds)")
+    ap.add_argument("--job-name", default=_env("JOB_NAME"))
+    ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
+    ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
+    ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
+    ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
+    a = ap.parse_args(argv)
+    if not a.benchmark:
+        ap.error("--benchmark (or BENCHMARK) is required")
+    return a
+
+
+# ---------------------------------------------------------------------------- pieces
+
+def set_sandbox_env(profile: benchmark.Profile) -> None:
+    os.environ.setdefault("HF_JOBS_NAMESPACE", _env("HF_BILL_TO", ""))
+    for k, v in (profile.sandbox or {}).items():
+        if _env(k) is None and v not in (None, ""):
+            os.environ[k] = str(profile.fmt(v))
+
+
+def router_preflight(model: str) -> None:
+    headers = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}", "Content-Type": "application/json"}
+    if _env("HF_BILL_TO"):
+        headers["X-HF-Bill-To"] = os.environ["HF_BILL_TO"]
+    req = urllib.request.Request(
+        f"{ROUTER}/chat/completions", headers=headers,
+        data=json.dumps({"model": model, "max_tokens": 5,
+                         "messages": [{"role": "user", "content": "ok"}]}).encode(),
+    )
+    try:
+        body = json.load(urllib.request.urlopen(req, timeout=120))
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
+    if "choices" not in body:
+        raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
+
+
+def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
+    """Materialise the task dirs locally; returns (task_root, task ids)."""
+    st = profile.source_type
+    if st == "hf":
+        from huggingface_hub import snapshot_download
+
+        tdir = profile.source.get("tasks_dir", "tasks").strip("/")
+        patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        snapshot_download(profile.source["repo"], repo_type=profile.source.get("repo_type", "dataset"),
+                          revision=profile.revision, local_dir=dest, allow_patterns=patterns)
+        root = dest / tdir
+    elif st == "harbor_hub":
+        subprocess.run(["harbor", "download", profile.source["dataset"], "-o", str(dest)], check=True,
+                       stdout=subprocess.DEVNULL)
+        root = next(dest.rglob("task.toml")).parent.parent
+    elif st == "local":
+        root = Path(profile.fmt(profile.source["path"]))
+    else:
+        raise SystemExit(f"Unknown source type {st!r}")
+    ids = sorted(p.parent.name for p in root.glob("*/task.toml"))
+    if tasks:
+        missing = sorted(set(tasks) - set(ids))
+        if missing:
+            raise SystemExit(f"Tasks not found in {profile.name}: {missing}")
+        ids = [t for t in ids if t in set(tasks)]
+    print(f"Tasks: {len(ids)} in {root}")
+    return root, ids
+
+
+def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
+    d = profile.agent_defaults(a.agent)
+    bill = _env("HF_BILL_TO")
+    if a.agent == "codex":
+        version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
+        kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
+        if d.get("web_search"):
+            kwargs["web_search"] = d["web_search"]
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        # codex talks to the relay inside the sandbox, which adds the real token.
+        os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
+        os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
+        if a.max_turns:
+            print("MAX_TURNS is ignored for codex (no turn cap)")
+        cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    else:
+        kwargs = {"api_base": ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
+        if bill:
+            kwargs.setdefault("llm_kwargs", {}).setdefault("extra_headers", {})["X-HF-Bill-To"] = bill
+        max_turns = a.max_turns or d.get("max_turns")
+        if max_turns:
+            kwargs["max_turns"] = int(max_turns)
+        # terminus-2 calls the router from the Harbor process through LiteLLM.
+        os.environ["OPENAI_API_KEY"] = os.environ["HF_TOKEN"]
+        cfg = {"model_name": f"openai/{model}", "kwargs": kwargs}
+        if d.get("import_path"):
+            cfg["import_path"] = d["import_path"]
+        else:
+            cfg["name"] = "terminus-2"
+    timeout = a.agent_timeout or profile.harbor.get("override_timeout_sec")
+    if timeout:
+        cfg["override_timeout_sec"] = float(timeout)
+    return cfg
+
+
+def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -> str:
+    if a.job_name:
+        return a.job_name
+    prefix = profile.traces.get("job_prefix", profile.name)
+    tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
+    return f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"
+
+
+def run_harbor(config_path: Path) -> int:
+    harbor = ["harbor"] if shutil.which("harbor") else [
+        "uvx", "--from", "harbor==0.20.0", "--with", "huggingface_hub==2.4.0", "harbor"]
+    # --yes: non-interactive, confirm tasks reading host env vars (e.g. PLE's JUDGE_*).
+    return subprocess.run([*harbor, "run", "-c", str(config_path), "--yes"]).returncode
+
+
+def py(*args: str) -> list[str]:
+    return [sys.executable, "-m", *args]
+
+
+# ---------------------------------------------------------------------------- main
+
+def main(argv: list[str] | None = None) -> int:
+    a = parse_args(argv)
+    profile = benchmark.load(a.benchmark)
+    if "HF_TOKEN" not in os.environ:
+        raise SystemExit("Set HF_TOKEN")
+    repo_root = Path(__file__).resolve().parent.parent
+    os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(repo_root), os.environ.get("PYTHONPATH")]))
+
+    model_id = a.model_id or profile.default("model_id")
+    provider = a.provider or profile.default("provider")
+    if not model_id or not provider:
+        raise SystemExit("Set MODEL_ID and PROVIDER (no profile default)")
+    model = f"{model_id}:{provider}"
+    tasks_arg = a.tasks or profile.default("tasks", "all")
+    tasks = None if tasks_arg == "all" else [t for t in tasks_arg.split(",") if t]
+    n_attempts = int(a.n_attempts or profile.default("n_attempts", 1))
+    n_concurrent = int(a.n_concurrent or profile.default("n_concurrent", 4))
+    traces_repo = None if a.no_traces else (a.traces_repo or profile.fmt(profile.traces.get("repo")))
+    jobs_dir = Path(a.jobs_dir)
+    jobs_dir.mkdir(parents=True, exist_ok=True)
+
+    set_sandbox_env(profile)
+    print(f"Benchmark: {profile.name} ({profile.title}) source={profile.source.get('repo') or profile.source.get('dataset')}"
+          f"@{profile.revision}")
+    if not a.dry_run:
+        router_preflight(model)
+
+    root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
+    hook = profile.prepare_hook()
+    if hook:
+        root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent})
+
+    name = job_name(profile, a, model_id)
+    config = {
+        "job_name": name, "jobs_dir": str(jobs_dir),
+        "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
+        "timeout_multiplier": float(profile.harbor.get("timeout_multiplier", 1.0)),
+        "environment": {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment",
+                        "force_build": False, "delete": True},
+        "agents": [agent_config(profile, a, model)],
+        "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
+    }
+    cfg_path = jobs_dir / f"{name}.config.json"
+    cfg_path.write_text(json.dumps(config, indent=2))
+    print(f"JOB_NAME={name}")
+    print(json.dumps({k: v for k, v in config.items() if k != "agents"}, indent=1))
+    print("agent:", json.dumps({k: v for k, v in config["agents"][0].items() if k != "kwargs"}),
+          "kwargs:", sorted(config["agents"][0]["kwargs"]))
+    if a.dry_run:
+        return 0
+
+    live = None
+    if traces_repo:
+        live = subprocess.Popen(py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo, "--watch"))
+    status = run_harbor(cfg_path)
+    if traces_repo:
+        live.send_signal(signal.SIGTERM)
+        try:
+            live.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            live.kill()
+        # Final sync (remaining trials + summary), then the full run archive.
+        for cmd in (py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo),
+                    py("harbor_hf.upload", "--job-dir", str(jobs_dir / name), "--repo", traces_repo,
+                       "--replace-traces")):
+            if subprocess.run(cmd).returncode != 0:
+                status = 1
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
