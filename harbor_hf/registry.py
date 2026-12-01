@@ -20,6 +20,7 @@ import shutil
 import tarfile
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
@@ -78,6 +79,22 @@ class _Registry:
         self.token = body.get("token") or body.get("access_token")
 
     def get(self, path: str, accept: str | None = None):
+        """GET with anonymous token auth; transient errors (Docker Hub 400/429/5xx) retried."""
+        for attempt in range(5):
+            try:
+                return self._get(path, accept)
+            except urllib.error.HTTPError as e:
+                body = e.read()[:300].decode(errors="replace")
+                if attempt == 4 or e.code not in (400, 408, 429, 500, 502, 503, 504):
+                    raise RuntimeError(f"GET {self.base}/{path}: HTTP {e.code}: {body}") from e
+                self.token = None  # a stale token can also be the cause
+                time.sleep(min(60, 5 * 2 ** attempt))
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if attempt == 4:
+                    raise
+                time.sleep(min(60, 5 * 2 ** attempt))
+
+    def _get(self, path: str, accept: str | None = None):
         for _ in range(2):
             req = urllib.request.Request(f"{self.base}/{path}")
             if accept:
