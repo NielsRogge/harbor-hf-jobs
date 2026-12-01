@@ -18,7 +18,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-HARNESS = "harbor-terminus-2"
+HARNESS = "harbor"  # + "-<agent name>", e.g. harbor-terminus-2, harbor-codex
 _SECRET = re.compile(r"(hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_\-]{20,}|sk-ant-[A-Za-z0-9_\-]{20,})")
 
 
@@ -49,7 +49,7 @@ def convert_trial(trial: Path) -> list[dict]:
     metrics = traj.get("final_metrics") or {}
     header = {
         "type": "session",
-        "harness": HARNESS,
+        "harness": f"{HARNESS}-{agent.get('name') or 'agent'}",
         "id": traj.get("session_id") or trial.name,
         "name": f"{task} · {agent.get('model_name', '')}",
         "task": task,

@@ -68,7 +68,468 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
-## Results so far (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
+## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
+
+| Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
+|---|---|---|---|
+| Hy4 | 0.349 ($85) | - | deepinfra |
+| GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
+| GLM-5.3 | 0.266 ($201) | - | deepinfra |
+| Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
+| Inkling-2-Mini | 0.157 ($18) | 0.212 (~$216) | primeintellect |
+| Hy4-flash | 0.172 ($7) | - | deepinfra |
+
+GLM-5.3-Flash ran on dataset revision e0c21fa; all others on 9ca4de8 (2 tasks differ, every model
+scores 0 on both).
+
+## Notes (2026-11-29): Inkling-2-Mini launch and the dataset re-publish (done)
+
+The user asked to run the same evaluation for `thinkingmachines/Inkling-2-Mini` (Kimi-K3.1-Pro
+deferred: estimated $1-4k). Provider pinned to `primeintellect` (deepinfra has no tool calls
+for it on the router; io-net has a 262k context). Router prices (measured via usage.cost):
+$0.06-0.075/M uncached input, $0.012-0.015/M cached, $0.24-0.30/M output; estimate for 29x3 per
+harness ~$20-50 (terminus-2) and ~$20-200 (codex) + ~$7 sandboxes/judge. Tool calls and
+`reasoning_effort` work; image input returned provider 502/503 twice (unconfirmed).
+Launcher fix: `docs/blog` is `export-ignore` (the base64 code archive exceeded ARG_MAX).
+Smoke runs (2 tasks x 1): codex job `6b0c18f654072e8b71704d12`, terminus-2 job
+`6b0c18f76c5d61fff18f3105` both failed: the dataset was re-published on 2026-11-25 as a single
+commit `9ca4de8` (release 0.4.7, now public, gated=auto), so revision `e0c21fa` no longer exists.
+Harbor task digests (lock.json of the GLM codex run vs. 9ca4de8, judge patch applied) match for
+27/29 tasks, including all 12 world tasks, so the world images (tag `e0c21fa`, now
+`WORLD_IMAGE_TAG`) stay valid. Changed: `data-hall-mep-routing` and `data-hall-mep-routing-offset`
+(instruction text unchanged; old content is gone, so the diff is unknown). GLM scored 0 on both
+with both harnesses because it never replaced the submission stub (150 turns used), so the change
+does not explain those zeros, but the GLM rows for these two tasks are on the earlier version.
+Defaults now pin `DATASET_REVISION=9ca4de8...`; `score.py` lists task ids at 9ca4de8 (same 29).
+Then 29 x 3 per harness with `MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect`.
+
+Smoke re-run on 9ca4de8 passed: terminus-2 job `6b0c20b46c5d61fff18f3ec1` (engineers-estimate-check
+0.522, frame-extension-method 0.293); codex job `6b0c20b354072e8b71705bd8` (engineers-estimate-check
+0.543 graded by the judge; frame-extension still running at launch of the full runs).
+
+**Full runs (started 2026-11-29 15:00 UTC; 29 tasks x 3, N_CONCURRENT=29, JOB_TIMEOUT=24h):**
+- terminus-2 (150-turn cap): orchestrator `6b0c3cf86c5d61fff18f650d`, run
+  `ple-thinkingmachines-Inkling-2-Mini-20261129-150053`
+- codex 0.162.1, reasoning high: orchestrator `6b0c3cf86c5d61fff18f650a`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`
+
+When done: check errored trials (infra vs agent), re-run infra failures, then
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
+usage of the bill-to org.
+
+## Results: Hy4, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.349** (12 world tasks 0.360, 17 other 0.341; 87/87 graded, 0 errored;
+run `ple-tencent-Hy4-20261130-092521`, orchestrator `6b0d3fc154072e8b717239ec`, ~4.5 h). Highest
+terminus-2 score so far (GLM-5.3-Flash 0.273, Inkling-2-Small 0.231, Inkling-2-Mini 0.157).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.393 | 0.240 | …-20261130-092521 |
+| cooling-water-flush-plan | 3 | 0.410, 0.417, 0.339 | 0.389 | …-20261130-092521 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-20261130-092521 |
+| data-hall-device-takeoff | 3 | 0.122, 0.157, 0.157 | 0.145 | …-20261130-092521 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| division-26-specifications | 3 | 0.184, 0.172, 0.157 | 0.171 | …-20261130-092521 |
+| emergency-spillway-check | 3 | 0.541, 0.568, 0.297 | 0.468 | …-20261130-092521 |
+| engineers-estimate-check | 3 | 0.130, 0.109, 0.130 | 0.123 | …-20261130-092521 |
+| eor-review-corrections | 3 | 0.278, 0.300, 0.313 | 0.297 | …-20261130-092521 |
+| fill-compaction-acceptance | 3 | 0.333, 0.222, 0.287 | 0.281 | …-20261130-092521 |
+| fire-solve-convergence | 3 | 0.000, 0.395, 0.256 | 0.217 | …-20261130-092521 |
+| fire-test-validation-memo | 3 | 0.399, 0.548, 0.394 | 0.447 | …-20261130-092521 |
+| footing-settlement-verification | 3 | 0.468, 0.468, 0.306 | 0.414 | …-20261130-092521 |
+| foundation-strategy | 3 | 0.417, 0.405, 0.319 | 0.380 | …-20261130-092521 |
+| frame-extension-method | 3 | 0.348, 0.362, 0.355 | 0.355 | …-20261130-092521 |
+| heat-rejection-life-cycle-cost | 3 | 0.364, 0.229, 0.300 | 0.298 | …-20261130-092521 |
+| landscape-sheet-revision | 3 | 0.935, 0.740, 0.831 | 0.835 | …-20261130-092521 |
+| les-mesh-resolution | 3 | 0.305, 0.317, 0.207 | 0.276 | …-20261130-092521 |
+| lv-cable-sizing | 3 | 0.514, 0.766, 0.284 | 0.521 | …-20261130-092521 |
+| mv-conveyance-study | 3 | 0.259, 0.132, 0.259 | 0.217 | …-20261130-092521 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.568 | 0.265 | …-20261130-092521 |
+| pre-application-capacity-response | 3 | 0.692, 0.231, 0.462 | 0.462 | …-20261130-092521 |
+| roof-deck-design | 3 | 0.267, 0.293, 0.283 | 0.281 | …-20261130-092521 |
+| seismic-diaphragm-shear | 3 | 0.235, 0.247, 0.247 | 0.243 | …-20261130-092521 |
+| shoring-design-verification | 3 | 0.377, 0.303, 0.361 | 0.347 | …-20261130-092521 |
+| solar-supplemental-review | 3 | 0.208, 0.805, 0.247 | 0.420 | …-20261130-092521 |
+| solar-witness-test-package | 3 | 0.955, 0.955, 0.522 | 0.811 | …-20261130-092521 |
+| wind-diaphragm-shear | 3 | 0.195, 0.221, 0.244 | 0.220 | …-20261130-092521 |
+
+29/29 tasks scored; mean over tasks = 0.3491
+
+
+Only 7 zero-reward trials: 5 data-hall-mep-routing(-offset) submissions with clashes (`ERR_CLASH`),
+1 IFC with schema violations, 1 trial that hit the 150-turn cap without a submission. Only 10/87
+trials hit the turn cap (Inkling-2-Mini: 42). No infrastructure or grader failures. Model cost
+(trajectory usage at deepinfra $0.834/M in, ~$0.042/M cached, $2.50/M out): $85.4 (870M prompt
+tokens of which 853M cached, 14.5M completion). Same caveats as the other terminus-2 runs.
+
+## Results: Hy4-flash, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.172** (12 world tasks 0.234, 17 other 0.128). Main run
+`ple-tencent-Hy4-flash-20261130-092534` (82 graded, 5 infra errors: 4x Sandbox API 503, 1x provider
+BadRequest) + re-run `ple-tencent-Hy4-flash-20261130-160107` of those 5 tasks x 1. Reproduce:
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-tencent-Hy4-flash-20261130-092534
+--extra ple-tencent-Hy4-flash-20261130-160107:<task>` for data-hall-mep-routing,
+engineers-estimate-check, eor-review-corrections, foundation-strategy, wind-diaphragm-shear.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-092534 |
+| cooling-water-flush-plan | 3 | 0.236, 0.100, 0.119 | 0.152 | …-092534 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| data-hall-device-takeoff | 3 | 0.174, 0.139, 0.122 | 0.145 | …-092534 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 + …-160107 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| division-26-specifications | 3 | 0.134, 0.000, 0.000 | 0.045 | …-092534 |
+| emergency-spillway-check | 3 | 0.243, 0.000, 0.514 | 0.252 | …-092534 |
+| engineers-estimate-check | 3 | 0.326, 0.543, 0.130 | 0.333 | …-092534 + …-160107 |
+| eor-review-corrections | 3 | 0.000, 0.150, 0.000 | 0.050 | …-092534 + …-160107 |
+| fill-compaction-acceptance | 3 | 0.167, 0.074, 0.093 | 0.111 | …-092534 |
+| fire-solve-convergence | 3 | 0.225, 0.248, 0.318 | 0.264 | …-092534 |
+| fire-test-validation-memo | 3 | 0.000, 0.192, 0.255 | 0.149 | …-092534 |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.274 | 0.285 | …-092534 |
+| foundation-strategy | 3 | 0.275, 0.316, 0.169 | 0.253 | …-092534 + …-160107 |
+| frame-extension-method | 3 | 0.341, 0.360, 0.258 | 0.320 | …-092534 |
+| heat-rejection-life-cycle-cost | 3 | 0.307, 0.000, 0.000 | 0.102 | …-092534 |
+| landscape-sheet-revision | 3 | 0.078, 0.312, 0.532 | 0.307 | …-092534 |
+| les-mesh-resolution | 3 | 0.000, 0.110, 0.110 | 0.073 | …-092534 |
+| lv-cable-sizing | 3 | 0.136, 0.117, 0.084 | 0.112 | …-092534 |
+| mv-conveyance-study | 3 | 0.056, 0.147, 0.046 | 0.083 | …-092534 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-092534 |
+| pre-application-capacity-response | 3 | 0.205, 0.205, 0.205 | 0.205 | …-092534 |
+| roof-deck-design | 3 | 0.143, 0.262, 0.086 | 0.163 | …-092534 |
+| seismic-diaphragm-shear | 3 | 0.200, 0.141, 0.161 | 0.168 | …-092534 |
+| shoring-design-verification | 3 | 0.066, 0.066, 0.049 | 0.060 | …-092534 |
+| solar-supplemental-review | 3 | 0.688, 0.753, 0.818 | 0.753 | …-092534 |
+| solar-witness-test-package | 3 | 0.343, 0.388, 0.000 | 0.244 | …-092534 |
+| wind-diaphragm-shear | 3 | 0.141, 0.114, 0.111 | 0.122 | …-092534 + …-160107 |
+
+29/29 tasks scored; mean over tasks = 0.1719
+
+
+Zeros are agent failures (submissions the graders could not extract or that failed validation:
+EXTRACTION_FAILED, ERR_CLASH, IFC schema violations, a script crash; 3 trials hit the turn cap).
+Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 11.6M completion).
+
+## Results: GLM-5.3, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.266** (12 world tasks 0.294, 17 other 0.245). Main run
+`ple-zai-org-GLM-5.3-20261130-092458` (orchestrator `6b0d3fcd6c5d61fff190f6e4`; 86 graded, 1 infra error:
+`Sandbox API error (400): Your endpoint is in error`) + re-run `ple-zai-org-GLM-5.3-20261130-173306`
+(foundation-strategy x1). Reproduce: `python -m harbor_hf.score --repo huggingface/ple-harbor-traces
+ple-zai-org-GLM-5.3-20261130-092458 --extra ple-zai-org-GLM-5.3-20261130-173306:foundation-strategy`.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.131 | 0.153 | …-092458 |
+| cooling-water-flush-plan | 3 | 0.219, 0.281, 0.292 | 0.264 | …-092458 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-092458 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| division-26-specifications | 3 | 0.103, 0.142, 0.177 | 0.141 | …-092458 |
+| emergency-spillway-check | 3 | 0.243, 0.243, 0.243 | 0.243 | …-092458 |
+| engineers-estimate-check | 3 | 0.543, 0.348, 0.348 | 0.413 | …-092458 |
+| eor-review-corrections | 3 | 0.000, 0.176, 0.226 | 0.134 | …-092458 |
+| fill-compaction-acceptance | 3 | 0.139, 0.102, 0.185 | 0.142 | …-092458 |
+| fire-solve-convergence | 3 | 0.411, 0.426, 0.248 | 0.362 | …-092458 |
+| fire-test-validation-memo | 3 | 0.365, 0.341, 0.462 | 0.389 | …-092458 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.468 | 0.360 | …-092458 |
+| foundation-strategy | 3 | 0.372, 0.356, 0.334 | 0.354 | …-092458 + …-173306 |
+| frame-extension-method | 3 | 0.325, 0.339, 0.348 | 0.337 | …-092458 |
+| heat-rejection-life-cycle-cost | 3 | 0.336, 0.343, 0.264 | 0.314 | …-092458 |
+| landscape-sheet-revision | 3 | 0.182, 0.104, 0.156 | 0.147 | …-092458 |
+| les-mesh-resolution | 3 | 0.293, 0.305, 0.220 | 0.272 | …-092458 |
+| lv-cable-sizing | 3 | 0.272, 0.303, 0.238 | 0.271 | …-092458 |
+| mv-conveyance-study | 3 | 0.195, 0.258, 0.197 | 0.216 | …-092458 |
+| permission-to-operate-memo | 3 | 0.114, 0.068, 0.068 | 0.083 | …-092458 |
+| pre-application-capacity-response | 3 | 0.154, 0.154, 0.436 | 0.248 | …-092458 |
+| roof-deck-design | 3 | 0.233, 0.221, 0.271 | 0.242 | …-092458 |
+| seismic-diaphragm-shear | 3 | 0.176, 0.165, 0.210 | 0.184 | …-092458 |
+| shoring-design-verification | 3 | 0.254, 0.262, 0.205 | 0.240 | …-092458 |
+| solar-supplemental-review | 3 | 0.532, 0.649, 0.649 | 0.610 | …-092458 |
+| solar-witness-test-package | 3 | 0.373, 0.343, 0.493 | 0.403 | …-092458 |
+| wind-diaphragm-shear | 3 | 0.179, 0.133, 0.229 | 0.180 | …-092458 |
+
+29/29 tasks scored; mean over tasks = 0.2657
+
+
+All 10 zero-reward trials hit the 150-turn cap (6 never replaced the submission stub on the data-hall
+tasks); 20/87 trials hit the cap overall. data-center-site-model 1.000 x3 (same grader as the
+verified Inkling-2-Small and Hy4 perfect scores). Model cost (deepinfra $0.5625/M in, ~$0.125/M cached,
+$2.50/M out): $201 main run (857M prompt tokens of which 817M cached, 30.7M completion) + the small
+re-run. Slightly below GLM-5.3-Flash (0.273, fireworks-ai, dataset e0c21fa).
+
+## Results: Inkling-2-Small, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.278** (12 world tasks 0.291, 17 other 0.269; 87/87 graded; run
+`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`, orchestrator `6b0d387254072e8b71722961`,
+08:54 -> ~17:00 UTC). Inkling-2-Small terminus-2: 0.231; Inkling-2-Mini codex: 0.212.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-codex-20261130-085400 |
+| cooling-water-flush-plan | 3 | 0.200, 0.222, 0.264 | 0.229 | …-codex-20261130-085400 |
+| data-center-site-model | 3 | 1.000, 0.000, 0.000 | 0.333 | …-codex-20261130-085400 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| division-26-specifications | 3 | 0.076, 0.223, 0.296 | 0.198 | …-codex-20261130-085400 |
+| emergency-spillway-check | 3 | 0.568, 0.541, 0.297 | 0.468 | …-codex-20261130-085400 |
+| engineers-estimate-check | 3 | 0.543, 0.000, 0.543 | 0.362 | …-codex-20261130-085400 |
+| eor-review-corrections | 3 | 0.000, 0.264, 0.267 | 0.177 | …-codex-20261130-085400 |
+| fill-compaction-acceptance | 3 | 0.213, 0.231, 0.139 | 0.194 | …-codex-20261130-085400 |
+| fire-solve-convergence | 3 | 0.465, 0.341, 0.426 | 0.411 | …-codex-20261130-085400 |
+| fire-test-validation-memo | 3 | 0.438, 0.442, 0.514 | 0.465 | …-codex-20261130-085400 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-codex-20261130-085400 |
+| foundation-strategy | 3 | 0.000, 0.347, 0.369 | 0.239 | …-codex-20261130-085400 |
+| frame-extension-method | 3 | 0.339, 0.443, 0.365 | 0.382 | …-codex-20261130-085400 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.329, 0.321 | 0.217 | …-codex-20261130-085400 |
+| landscape-sheet-revision | 3 | 0.883, 0.935, 0.896 | 0.905 | …-codex-20261130-085400 |
+| les-mesh-resolution | 3 | 0.122, 0.183, 0.110 | 0.138 | …-codex-20261130-085400 |
+| lv-cable-sizing | 3 | 0.793, 0.795, 0.377 | 0.655 | …-codex-20261130-085400 |
+| mv-conveyance-study | 3 | 0.170, 0.229, 0.130 | 0.176 | …-codex-20261130-085400 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.114 | 0.114 | …-codex-20261130-085400 |
+| pre-application-capacity-response | 3 | 0.256, 0.256, 0.333 | 0.282 | …-codex-20261130-085400 |
+| roof-deck-design | 3 | 0.300, 0.290, 0.271 | 0.287 | …-codex-20261130-085400 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.267, 0.259 | 0.175 | …-codex-20261130-085400 |
+| shoring-design-verification | 3 | 0.262, 0.270, 0.320 | 0.284 | …-codex-20261130-085400 |
+| solar-supplemental-review | 3 | 0.000, 0.312, 0.714 | 0.342 | …-codex-20261130-085400 |
+| solar-witness-test-package | 3 | 0.493, 0.373, 0.403 | 0.423 | …-codex-20261130-085400 |
+| wind-diaphragm-shear | 3 | 0.000, 0.210, 0.184 | 0.131 | …-codex-20261130-085400 |
+
+29/29 tasks scored; mean over tasks = 0.2779
+
+
+5 NonZeroAgentExitCodeError trials, all counted as 0 (no re-run): 4 on data-hall-device-takeoff /
+data-hall-mep-routing-offset hit the router's 413 "Downloaded image content cannot exceed 30MB"
+(codex keeps every viewed drawing in the history; same failure as Mini's data-hall-device-takeoff),
+1 provider 400 "Invalid request". The 30 MB limit is a router/relay limitation that OpenAI's API
+would not hit; fixing it (relay drops or downsamples old images) changes what the model sees.
+Model cost (agent_result usage at $0.15/M in, ~$0.03/M cached, $0.50/M out): ~$220 (6.11B input
+of which 5.98B cached = 97.9%, 42.7M output). Note the much better cache hit rate than Mini's codex
+run (86%).
+
+## Results: Inkling-2-Mini, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.212** (12 world tasks 0.294, 17 other 0.154; 87/87 graded; single run
+`ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`, orchestrator `6b0c3cf86c5d61fff18f650a`,
+15:00 -> ~03:00 UTC). Inkling-2-Mini terminus-2: 0.157 (codex helps Mini; for GLM it was the
+reverse: codex 0.152 vs terminus-2 0.273).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.131, 0.131, 0.164 | 0.142 | …-codex-20261129-150053 |
+| cooling-water-flush-plan | 3 | 0.250, 0.239, 0.217 | 0.235 | …-codex-20261129-150053 |
+| data-center-site-model | 3 | 0.000, 0.000, 1.000 | 0.333 | …-codex-20261129-150053 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| division-26-specifications | 3 | 0.123, 0.131, 0.274 | 0.176 | …-codex-20261129-150053 |
+| emergency-spillway-check | 3 | 0.297, 0.324, 0.378 | 0.333 | …-codex-20261129-150053 |
+| engineers-estimate-check | 3 | 0.522, 0.304, 0.326 | 0.384 | …-codex-20261129-150053 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| fill-compaction-acceptance | 3 | 0.157, 0.167, 0.102 | 0.142 | …-codex-20261129-150053 |
+| fire-solve-convergence | 3 | 0.295, 0.473, 0.271 | 0.346 | …-codex-20261129-150053 |
+| fire-test-validation-memo | 3 | 0.365, 0.284, 0.442 | 0.364 | …-codex-20261129-150053 |
+| footing-settlement-verification | 3 | 0.306, 0.468, 0.306 | 0.360 | …-codex-20261129-150053 |
+| foundation-strategy | 3 | 0.000, 0.319, 0.341 | 0.220 | …-codex-20261129-150053 |
+| frame-extension-method | 3 | 0.265, 0.342, 0.317 | 0.308 | …-codex-20261129-150053 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| landscape-sheet-revision | 3 | 0.571, 0.442, 0.429 | 0.481 | …-codex-20261129-150053 |
+| les-mesh-resolution | 3 | 0.122, 0.110, 0.098 | 0.110 | …-codex-20261129-150053 |
+| lv-cable-sizing | 3 | 0.327, 0.271, 0.269 | 0.289 | …-codex-20261129-150053 |
+| mv-conveyance-study | 3 | 0.062, 0.000, 0.000 | 0.021 | …-codex-20261129-150053 |
+| permission-to-operate-memo | 3 | 0.068, 0.114, 0.386 | 0.189 | …-codex-20261129-150053 |
+| pre-application-capacity-response | 3 | 0.231, 0.410, 0.256 | 0.299 | …-codex-20261129-150053 |
+| roof-deck-design | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261129-150053 |
+| shoring-design-verification | 3 | 0.164, 0.230, 0.262 | 0.219 | …-codex-20261129-150053 |
+| solar-supplemental-review | 3 | 0.883, 0.610, 0.416 | 0.636 | …-codex-20261129-150053 |
+| solar-witness-test-package | 3 | 0.373, 0.373, 0.343 | 0.363 | …-codex-20261129-150053 |
+| wind-diaphragm-shear | 3 | 0.175, 0.197, 0.225 | 0.199 | …-codex-20261129-150053 |
+
+29/29 tasks scored; mean over tasks = 0.2120
+
+
+Agent errors (all graded, none re-run): 24 trials hit the 6 h agent limit (AgentTimeoutError;
+leaderboard rule, partial deliverables graded). 3 NonZeroAgentExitCodeError:
+- data-center-site-model__5Vw4C87, eor-review-corrections__8AJzxDN: the model's turn ended with
+  `finish_reason=length` (runaway output; the provider has no low default cap: a 60k-token reply
+  completes), codex retried 5x and failed the turn. Agent failure.
+- data-hall-device-takeoff__K8ZZGMA: router 413 "Downloaded image content cannot exceed 30MB"
+  (codex keeps every viewed image in the history). Router limit, not reproducible on OpenAI's API;
+  counted as 0 (caveat). Fix option: relay drops/downsamples old images (changes what the model sees).
+Model cost (Harbor agent_result usage at router prices $0.06/M in, $0.012/M cached, $0.24/M out):
+~$216 (10.67B input tokens of which 9.17B cached, 67.6M output) - 12x the terminus-2 run.
+
+## Results: Inkling-2-Small, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.231** (12 world tasks 0.292, 17 other 0.188; 87/87 graded, 0 errored;
+single run `ple-thinkingmachines-Inkling-2-Small-20261129-204618`, orchestrator
+`6b0c8db76c5d61fff18feb12`, started 20:46 UTC, ~4 h). Inkling-2-Mini terminus-2: 0.157; GLM-5.3-Flash
+terminus-2: 0.273.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-20261129-204618 |
+| cooling-water-flush-plan | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| data-center-site-model | 3 | 1.000, 0.000, 0.000 | 0.333 | …-20261129-204618 |
+| data-hall-device-takeoff | 3 | 0.000, 0.070, 0.000 | 0.023 | …-20261129-204618 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| division-26-specifications | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| emergency-spillway-check | 3 | 0.568, 0.270, 0.297 | 0.378 | …-20261129-204618 |
+| engineers-estimate-check | 3 | 0.522, 0.543, 0.522 | 0.529 | …-20261129-204618 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| fill-compaction-acceptance | 3 | 0.176, 0.222, 0.296 | 0.231 | …-20261129-204618 |
+| fire-solve-convergence | 3 | 0.372, 0.364, 0.233 | 0.323 | …-20261129-204618 |
+| fire-test-validation-memo | 3 | 0.308, 0.438, 0.481 | 0.409 | …-20261129-204618 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-20261129-204618 |
+| foundation-strategy | 3 | 0.000, 0.000, 0.338 | 0.113 | …-20261129-204618 |
+| frame-extension-method | 3 | 0.362, 0.367, 0.348 | 0.359 | …-20261129-204618 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-204618 |
+| landscape-sheet-revision | 3 | 1.000, 0.922, 0.896 | 0.939 | …-20261129-204618 |
+| les-mesh-resolution | 3 | 0.305, 0.098, 0.110 | 0.171 | …-20261129-204618 |
+| lv-cable-sizing | 3 | 0.841, 0.353, 0.000 | 0.398 | …-20261129-204618 |
+| mv-conveyance-study | 3 | 0.059, 0.060, 0.065 | 0.061 | …-20261129-204618 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.114 | 0.083 | …-20261129-204618 |
+| pre-application-capacity-response | 3 | 0.256, 0.282, 0.282 | 0.274 | …-20261129-204618 |
+| roof-deck-design | 3 | 0.298, 0.281, 0.286 | 0.288 | …-20261129-204618 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.252 | 0.084 | …-20261129-204618 |
+| shoring-design-verification | 3 | 0.311, 0.213, 0.172 | 0.232 | …-20261129-204618 |
+| solar-supplemental-review | 3 | 0.338, 0.519, 0.182 | 0.346 | …-20261129-204618 |
+| solar-witness-test-package | 3 | 0.522, 0.343, 0.522 | 0.463 | …-20261129-204618 |
+| wind-diaphragm-shear | 3 | 0.195, 0.144, 0.221 | 0.187 | …-20261129-204618 |
+
+29/29 tasks scored; mean over tasks = 0.2309
+
+
+Zero rewards (27 trials): 25 used the full 150-turn cap without a submission (`ERR_NO_SUBMISSION`
+/ stub never replaced), 2 data-center-site-model trials submitted invalid geometry
+(`GEOMETRY_INVALID`). No infrastructure or grader failures. 37/87 trials hit the turn cap.
+The data-center-site-model 1.000 was checked: schema + geometry pass, 17/17 constraints.
+Model cost: $41.20 (945M prompt tokens of which 919M cached, 18.3M completion; primeintellect
+$0.15/M in, $0.50/M out). Same caveats as the other terminus-2 runs.
+
+## Results: Inkling-2-Mini, terminus-2 (primeintellect, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.157** (12 world tasks 0.285, 17 other 0.067; 87/87 trials graded,
+0 errored, single run `ple-thinkingmachines-Inkling-2-Mini-20261129-150053`, 4 h 24 min).
+GLM-5.3-Flash with the same harness: 0.273 (world 0.333, other 0.230).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.131, 0.131 | 0.142 | …-20261129-150053 |
+| cooling-water-flush-plan | 3 | 0.000, 0.128, 0.164 | 0.097 | …-20261129-150053 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| division-26-specifications | 3 | 0.000, 0.016, 0.000 | 0.005 | …-20261129-150053 |
+| emergency-spillway-check | 3 | 0.297, 0.270, 0.351 | 0.306 | …-20261129-150053 |
+| engineers-estimate-check | 3 | 0.304, 0.326, 0.326 | 0.319 | …-20261129-150053 |
+| eor-review-corrections | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| fill-compaction-acceptance | 3 | 0.556, 0.583, 0.093 | 0.410 | …-20261129-150053 |
+| fire-solve-convergence | 3 | 0.364, 0.225, 0.209 | 0.266 | …-20261129-150053 |
+| fire-test-validation-memo | 3 | 0.351, 0.308, 0.293 | 0.317 | …-20261129-150053 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.274 | 0.296 | …-20261129-150053 |
+| foundation-strategy | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| frame-extension-method | 3 | 0.325, 0.314, 0.270 | 0.303 | …-20261129-150053 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| landscape-sheet-revision | 3 | 0.325, 0.429, 0.519 | 0.424 | …-20261129-150053 |
+| les-mesh-resolution | 3 | 0.098, 0.098, 0.098 | 0.098 | …-20261129-150053 |
+| lv-cable-sizing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| mv-conveyance-study | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| permission-to-operate-memo | 3 | 0.114, 0.068, 0.068 | 0.083 | …-20261129-150053 |
+| pre-application-capacity-response | 3 | 0.256, 0.231, 0.385 | 0.291 | …-20261129-150053 |
+| roof-deck-design | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+| shoring-design-verification | 3 | 0.123, 0.295, 0.148 | 0.189 | …-20261129-150053 |
+| solar-supplemental-review | 3 | 0.506, 0.688, 0.779 | 0.658 | …-20261129-150053 |
+| solar-witness-test-package | 3 | 0.388, 0.343, 0.343 | 0.358 | …-20261129-150053 |
+| wind-diaphragm-shear | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261129-150053 |
+
+29/29 tasks scored; mean over tasks = 0.1573
+
+All 38 zero-reward trials used the full 150-turn cap; 37 ended without a submission
+(`ERR_NO_SUBMISSION` / stub never replaced) and one data-center-site-model trial submitted a model
+the grader could not extract (`EXTRACTION_FAILED`). None were infrastructure or grader failures.
+42 of the 87 trials hit the turn cap. Model cost (Harbor/LiteLLM usage at router prices): $17.87
+(977M prompt tokens of which 940M cached, 18.2M completion). Caveats as for GLM terminus-2 (not
+leaderboard-comparable; no image input; no MCP client), plus: data-hall-mep-routing(-offset)
+changed between e0c21fa (GLM) and 9ca4de8 (Inkling).
+
+## Results: 29-task score (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
+
+**Mean over the 29 tasks: 0.273** (17 non-world tasks 0.230, 12 world tasks 0.333; 87 graded
+trials). Per-task mean of 3 attempts; `python -m harbor_hf.score` reproduces it:
+
+```
+python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
+  ple-zai-org-GLM-5.3-Flash-20261117-173547 ple-zai-org-GLM-5.3-Flash-20261118-110611 \
+  ple-zai-org-GLM-5.3-Flash-20261118-131855 ple-zai-org-GLM-5.3-Flash-20261118-213650 \
+  ple-zai-org-GLM-5.3-Flash-20261118-221545 \
+  --extra ple-zai-org-GLM-5.3-Flash-20261118-233456:emergency-spillway-check
+```
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-20261118-213650 |
+| cooling-water-flush-plan | 3 | 0.169, 0.242, 0.231 | 0.214 | …-20261117-173547 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-20261118-131855 |
+| data-hall-device-takeoff | 3 | 0.000, 0.139, 0.000 | 0.046 | …-20261117-173547 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261118-131855 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261118-131855 |
+| division-26-specifications | 3 | 0.178, 0.146, 0.096 | 0.140 | …-20261117-173547 |
+| emergency-spillway-check | 3 | 0.297, 0.270, 0.270 | 0.279 | …-20261118-213650 + 20261118-233456 |
+| engineers-estimate-check | 3 | 0.565, 0.522, 0.522 | 0.536 | …-20261118-213650 |
+| eor-review-corrections | 3 | 0.191, 0.000, 0.144 | 0.112 | …-20261118-110611 |
+| fill-compaction-acceptance | 3 | 0.611, 0.139, 0.139 | 0.296 | …-20261118-213650 |
+| fire-solve-convergence | 3 | 0.233, 0.256, 0.512 | 0.333 | …-20261118-213650 |
+| fire-test-validation-memo | 3 | 0.389, 0.409, 0.260 | 0.353 | …-20261118-131855 |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.468 | 0.349 | …-20261118-213650 |
+| foundation-strategy | 3 | 0.359, 0.353, 0.325 | 0.346 | …-20261118-110611 |
+| frame-extension-method | 3 | 0.291, 0.342, 0.296 | 0.310 | …-20261117-173547 |
+| heat-rejection-life-cycle-cost | 3 | 0.200, 0.250, 0.200 | 0.217 | …-20261117-173547 |
+| landscape-sheet-revision | 3 | 0.390, 0.208, 0.104 | 0.234 | …-20261118-131855 |
+| les-mesh-resolution | 3 | 0.110, 0.220, 0.122 | 0.150 | …-20261118-213650 |
+| lv-cable-sizing | 3 | 0.223, 0.229, 0.286 | 0.246 | …-20261118-110611 |
+| mv-conveyance-study | 3 | 0.185, 0.191, 0.197 | 0.191 | …-20261117-173547 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-20261118-213650 |
+| pre-application-capacity-response | 3 | 0.154, 0.154, 0.205 | 0.171 | …-20261118-213650 |
+| roof-deck-design | 3 | 0.200, 0.221, 0.157 | 0.193 | …-20261117-173547 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.163, 0.224 | 0.129 | …-20261117-173547 |
+| shoring-design-verification | 3 | 0.311, 0.361, 0.270 | 0.314 | …-20261118-213650 |
+| solar-supplemental-review | 3 | 0.857, 0.870, 0.870 | 0.866 | …-20261118-221545 |
+| solar-witness-test-package | 3 | 0.373, 0.522, 0.522 | 0.473 | …-20261118-221545 |
+| wind-diaphragm-shear | 3 | 0.197, 0.163, 0.168 | 0.176 | …-20261117-173547 |
+
+29/29 tasks scored; mean over tasks = 0.2726
+
+Runs (all in `huggingface/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
+`20261117-173547` (9 code-graded tasks; regraded after a WORKDIR bug), `20261118-110611`
+(3 checks-judge), `20261118-131855` (5 task-image-grader), `20261118-213650` (12 world tasks x 3;
+its 6 solar trials failed the healthcheck on a port gap and are replaced by `20261118-221545`;
+1 emergency-spillway-check trial died when its tmux server disappeared mid-agent, an
+infrastructure failure on a cpu-basic sandbox, replaced by the single-attempt `20261118-233456`).
+
+Caveats: not leaderboard-comparable (terminus-2 is not a leaderboard harness; 150-turn cap;
+terminus-2 has no image input, so the 6 data-hall zeros hit the turn cap, and no MCP client, so in
+world tasks it used the apps only via `curl` to the MCP gateway / web apps). World-task network
+isolation is weaker than for the other 17 tasks: Landlock filters ports not addresses, so
+confined processes could reach any internet host on the ~40 allowed loopback service ports
+(5000-5020, 5432, 6379, 8000, 8081-8082, 8100-8112, 9000, 9980; never 80/443); UDP is not blocked
+anywhere. World images are applied as layers on Docker Hub's current `python:3.13-slim-trixie`
+(same base the images were built on today). Two identical-score patterns (backfeed 0.164 x3,
+permission-to-operate 0.068 x3) were checked: deliverables exist, the judge graded them, the model
+fails the same binding criteria each time. Judge: claude-opus-5-5 (official). Dev leaderboard
+(https://ple-bench.com/leaderboard?set=dev) for context: GLM 5.2 at 0.21-0.26.
+
+<details><summary>Earlier 17-task table (before the world tasks)</summary>
+
+### Earlier: results so far (terminus-2, GLM-5.3-Flash via fireworks-ai, 3 attempts, 150-turn cap)
 
 17 of 29 tasks scored, 51 trials, all graded; **mean over tasks 0.230**.
 
@@ -94,67 +555,242 @@ Judge cost is small (~$0.03 per checks-judge grade; rubric grades not recorded, 
 $0.1–0.3). The dev leaderboard (https://ple-bench.com/leaderboard?set=dev) has GLM 5.2 at
 0.21–0.26, Gemini 3.8 Flash 0.19–0.30, DeepSeek-V4.1-Flash 0.05–0.22.
 
-## In flight: building the first world-task image
 
-The remaining 12 tasks are **world tasks** (all `rubric`, `verifier_image = "task"`):
-engineers-estimate-check, footing-settlement-verification, solar-supplemental-review,
-solar-witness-test-package, fire-solve-convergence, les-mesh-resolution,
-fill-compaction-acceptance, shoring-design-verification, emergency-spillway-check,
-pre-application-capacity-response, permission-to-operate-memo, backfeed-energization-reply.
-Each has a 14-stage Dockerfile (`COPY --from`, BuildKit secret mounts) with FreeCAD,
-LibreOffice, MySQL, PostgreSQL, Nextcloud, OpenProject, Wiki.js and MCP tool servers, a
-`docker-compose.yml` with one service (`world`), `[[environment.mcp_servers]]`
-(`http://127.0.0.1:8000/mcp/`), a healthcheck that launches `/app/tools/start.sh <slug>`
-(start period 600 s), agent user `gemini`, and a verifier `collect` hook. Up to 12 GB RAM.
+</details>
 
-What was tried for images:
-- Docker Space `huggingface/ple-world-backfeed-energization-reply` (private, now on free
-  `cpu-basic`): three builds all **OOMKilled** at OpenProject's `rake assets:precompile`,
-  also with `cpu-upgrade` hardware and with `NODE_OPTIONS=--max-old-space-size=3072` (the
-  builder's memory is fixed). That Space's Dockerfile carries the Node-cap edit; it is a dead
-  end, leave it.
-- **Current route:** kaniko in a `cpu-performance` Job pushing to HF's container registry.
-  Container Images is enabled for `huggingface`; private repo
-  `huggingface/ple-world-backfeed-energization-reply` exists. A first kaniko build
-  (`6afdf04de41aae15936cb96f`) failed after 30 min: `nextcloud_browser/scripts/install.sh`
-  runs `rm -rf ... /tmp/* ...`, and under kaniko RUN steps run in the Job's own filesystem,
-  where `/tmp/termination-log` is a busy mount. `scripts/build_world_image.sh` now inserts a
-  patch after each `COPY tools...` that makes those cleanups skip that file. Build job
-  **`6afdf900545f95df1c06859e`** (started 2026-11-18 ~19:16 UTC, 3 h timeout, launched with
-  the script) builds `cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa`.
-  Check it: `hf jobs inspect 6afdf900545f95df1c06859e --namespace huggingface` and
-  `hf jobs logs ...`. Kaniko builds stages serially (the first stage alone takes ~30 min);
-  watch for OpenProject's "Precompiling assets" → "Assets precompiled", then the snapshot and
-  push. Log lines with "error" in package names are not errors; the real failure line starts
-  with `error building image`. If it fails, read the lines just before that, fix in
-  `scripts/build_world_image.sh`, commit, and rerun the script.
+## Results: codex (leaderboard harness): mean over 29 tasks **0.152**
 
-## Next steps
+GLM-5.3-Flash + codex 0.162.1 (reasoning high), 3 attempts per task, 6 h limit, no turn cap.
+World tasks 0.214, other 17 0.108. Attempt-noise 95% band 0.141-0.164. terminus-2 on the same
+tasks: 0.273 (world 0.333, other 0.230); terminus-2 minus codex, task-resampled 95% CI
++0.063..+0.200; codex beats terminus-2 on 3 of 29 tasks. Leaderboard context (dev):
+GLM 5.2 + codex 0.260 (its best harness; 7-harness range 0.213-0.260); harness effects for
+open models are large there (DeepSeek-V4.1-Flash: codex 0.059 vs opencode 0.221).
 
-1. **Finish the backfeed image** (above). Then verify a sandbox can start from it:
-   `Sandbox.create(image="cr.hf.co/huggingface/ple-world-backfeed-energization-reply:e0c21fa",
-   flavor="cpu-upgrade", namespace="huggingface")` — check pull time, that
-   `/app/tools/start.sh ee-w014-halbray-backfeed-reply-57e00138` reaches "Startup complete!",
-   and that `http://127.0.0.1:8000/mcp/` answers. Kill the sandbox afterwards.
-2. **Backend support for prebuilt images** in `harbor_hf/hf_jobs.py`: for tasks whose
-   Dockerfile can't be replayed (multi-stage), start from the registry image (e.g. a mapping
-   task → `cr.hf.co/huggingface/ple-world-<task>:<tag>`, or a `[environment].docker_image`
-   override in the local task copy) instead of replaying; the task-image grader then uses the
-   same image + `tests/` at `/tests`.
-3. **World runtime under Landlock**: run the healthcheck/start.sh (service startup) *outside*
-   confinement, before it begins; allow confined processes TCP only to the service ports the
-   agent needs (8000 MCP gateway, ports in `tools/mcp.json`/`webapps.json`). Respect
-   `[agent].user`. Handle the `[verifier].collect` hook (runs in the agent env after the agent).
-4. **Agent**: run the world tasks with `terminus-2` first (the user wants a 29-task terminus-2
-   number). It has no MCP client but can reach the apps' HTTP APIs or the MCP endpoint with
-   `curl`; make sure the task instruction plus open ports let it. `codex` (MCP-capable,
-   on the leaderboard) is the later option for a leaderboard-comparable full rerun.
-5. Smoke-test one world task (`MAX_TURNS=5`), then build images for the other 11 tasks with
-   `scripts/build_world_image.sh <task>` (each creates a private container repo; that is
-   approved for world-task images), then run the 12 tasks × 3 with
-   `TASKS=... N_ATTEMPTS=3 N_CONCURRENT=12 MAX_TURNS=150 JOB_TIMEOUT=12h scripts/launch_job.sh`.
-6. Report the 29-task terminus-2 score (mean over tasks of the per-task mean of 3 attempts),
-   with the caveats above.
+```
+R1=ple-zai-org-GLM-5.3-Flash-codex-20261119-104613; A=ple-zai-org-GLM-5.3-Flash-codex-20261119-122242
+python -m harbor_hf.score --repo huggingface/ple-harbor-traces $R1 \
+  --drop $R1:heat-rejection-life-cycle-cost=0.0 \
+  $(for t in backfeed-energization-reply data-hall-mep-routing eor-review-corrections \
+     heat-rejection-life-cycle-cost lv-cable-sizing wind-diaphragm-shear; do echo --extra $A:$t; done) \
+  --extra ple-zai-org-GLM-5.3-Flash-codex-20261119-122129:data-hall-device-takeoff \
+  --extra ple-zai-org-GLM-5.3-Flash-codex-20261119-122144:division-26-specifications
+```
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.131, 0.164, 0.131 | 0.142 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| cooling-water-flush-plan | 3 | 0.103, 0.067, 0.106 | 0.092 | …-codex-20261119-104613 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.122 | 0.041 | …-codex-20261119-122129 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261119-104613 |
+| division-26-specifications | 3 | 0.095, 0.129, 0.069 | 0.098 | …-codex-20261119-104613 + …-codex-20261119-122144 |
+| emergency-spillway-check | 3 | 0.216, 0.216, 0.243 | 0.225 | …-codex-20261119-104613 |
+| engineers-estimate-check | 3 | 0.109, 0.087, 0.065 | 0.087 | …-codex-20261119-104613 |
+| eor-review-corrections | 3 | 0.124, 0.075, 0.000 | 0.066 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| fill-compaction-acceptance | 3 | 0.269, 0.130, 0.093 | 0.164 | …-codex-20261119-104613 |
+| fire-solve-convergence | 3 | 0.233, 0.132, 0.132 | 0.165 | …-codex-20261119-104613 |
+| fire-test-validation-memo | 3 | 0.168, 0.216, 0.183 | 0.189 | …-codex-20261119-104613 |
+| footing-settlement-verification | 3 | 0.306, 0.468, 0.306 | 0.360 | …-codex-20261119-104613 |
+| foundation-strategy | 3 | 0.181, 0.203, 0.175 | 0.186 | …-codex-20261119-104613 |
+| frame-extension-method | 3 | 0.244, 0.247, 0.253 | 0.248 | …-codex-20261119-104613 |
+| heat-rejection-life-cycle-cost | 3 | 0.200, 0.229, 0.143 | 0.190 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| landscape-sheet-revision | 3 | 0.182, 0.104, 0.104 | 0.130 | …-codex-20261119-104613 |
+| les-mesh-resolution | 3 | 0.024, 0.110, 0.110 | 0.081 | …-codex-20261119-104613 |
+| lv-cable-sizing | 3 | 0.207, 0.097, 0.154 | 0.153 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+| mv-conveyance-study | 3 | 0.105, 0.100, 0.058 | 0.088 | …-codex-20261119-104613 |
+| permission-to-operate-memo | 3 | 0.068, 0.000, 0.068 | 0.045 | …-codex-20261119-104613 |
+| pre-application-capacity-response | 3 | 0.154, 0.487, 0.000 | 0.214 | …-codex-20261119-104613 |
+| roof-deck-design | 3 | 0.152, 0.071, 0.119 | 0.114 | …-codex-20261119-104613 |
+| seismic-diaphragm-shear | 3 | 0.170, 0.187, 0.158 | 0.171 | …-codex-20261119-104613 |
+| shoring-design-verification | 3 | 0.156, 0.074, 0.057 | 0.096 | …-codex-20261119-104613 |
+| solar-supplemental-review | 3 | 0.831, 0.584, 0.558 | 0.658 | …-codex-20261119-104613 |
+| solar-witness-test-package | 3 | 0.284, 0.313, 0.388 | 0.328 | …-codex-20261119-104613 |
+| wind-diaphragm-shear | 3 | 0.105, 0.048, 0.070 | 0.074 | …-codex-20261119-104613 + …-codex-20261119-122242 |
+
+29/29 tasks scored; mean over tasks = 0.1519
+
+Run 1 (`…-codex-20261119-104613`, regraded once for the solar grader's DNS failure) + re-runs of
+the 10 trials whose agent died on harness problems (cut sandbox exec streams, OpenAI-only remote
+compaction; both fixed before the re-runs): `…-122242` (6 tasks x1; its heat-rejection grade hit
+a transient VerifierTimeoutError and was regraded), `…-122129` (data-hall-device-takeoff x3),
+`…-122144` (division-26 x2). heat-rejection__SRepzhm (agent killed by the compaction bug, still
+graded 0.0) is dropped in favour of its re-run.
+
+Observations: codex agent time median 4.4 min (p90 16 min; terminus-2 world tasks median 14.5)
+vs ~121 min/task for GLM 5.2 + codex on the leaderboard; 85/87 sessions end with a genuine
+completion summary, so the model declares itself done early rather than being cut off.
+data-center-site-model zeros are genuine (invalid IFC geometry). Caveats (beyond the
+leaderboard deviations listed below): the relay serves Responses over Chat Completions and does
+not feed the model's reasoning back between turns; reasoning effort high, not max; codex has no
+model metadata for GLM-5.3-Flash (fallback context window). Possible follow-up: an A/B on a few
+tasks with reasoning passed back as `reasoning_content`.
+
+## Codex setup and history (2026-11-19, cloud session 2)
+
+**Codex run 1 finished** (87 trials, 76 graded, mean of graded 0.152). 11 without a reward:
+8 died because codex's hours-long foreground `codex exec` was one streaming sandbox exec that
+the transport cut (7 RemoteProtocolError "incomplete chunked read", 1 JSONDecodeError on a
+truncated event line); 2 on codex's OpenAI-only remote compaction ("expected exactly one
+compaction output item"); 1 (solar-supplemental-review grader) on a DNS failure while
+streaming image layers. Fixes (committed): long commands run detached + polled (`_detached_exec`);
+codex registered as a custom Responses provider (local compaction, no WebSockets); 4 layer-apply
+attempts with backoff; regrade_job.sh recreates the judge task copy + world settings.
+Re-runs of the 10 agent failures (same attempt counts): jobs `6afee9b1efaf5e14f4b13f99`
+(run `…-codex-20261119-122242`: backfeed, data-hall-mep-routing, eor-review-corrections,
+heat-rejection-life-cycle-cost, lv-cable-sizing, wind-diaphragm-shear x1),
+`6afee9b1efaf5e14f4b13f9d` (`…-codex-20261119-122129`: data-hall-device-takeoff x3),
+`6afee9b24fdc5ab3c559927b` (`…-codex-20261119-122144`: division-26-specifications x2); regrade of
+the solar trial: job `6afee9b3efaf5e14f4b13fa2`. data-center-site-model codex zeros checked:
+genuine (IFC without body, IFC that broke the evaluator while its canary passed, roads through
+buildings).
+
+Original launch: orchestrator job `6afed16ee41aae15936d52ed`, run
+`ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`: all 29 tasks x 3, codex 0.162.1, reasoning
+high, N_CONCURRENT=29, JOB_TIMEOUT=24h, started 10:46 UTC. Follow `TRIAL`/`ALERT` lines in its
+job logs and `results/ple-zai-org-GLM-5.3-Flash-codex-20261119-104613.json`. When done: check
+errored trials (infra vs agent), re-run infra failures, then
+`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
+
+The user asked for a codex run comparable to the PLE dev leaderboard
+(https://ple-bench.com/leaderboard?set=dev: codex 0.162.1, each model at its highest reasoning
+effort, 6 h per task, no turn cap, 3 runs; GLM 5.2 + codex = 0.260).
+
+**How codex runs here (`AGENT=codex scripts/launch_job.sh`):** codex runs *inside* the task
+sandbox (unlike terminus-2). `HF_JOBS_AGENT_PREINSTALL=codex@0.162.1` installs it during sandbox
+setup while there is still network (private Node 22 in /opt/hf-codex-node; `/usr/local/bin/codex`
+wrapper). `HF_JOBS_MODEL_RELAY` starts a loopback relay on 127.0.0.1:18444 before Landlock: it
+alone reaches `router.huggingface.co`, holds the HF token (read from a file it deletes; the
+process is non-dumpable, so even root gets EACCES on its /proc environ/mem; Landlock also blocks
+ptrace from confined processes), forwards only `/v1/*`, adds `X-HF-Bill-To` and pins the model to
+`zai-org/GLM-5.3-Flash:fireworks-ai` (Harbor passes codex only the part after the last `/`).
+codex gets a dummy key; its TCP is limited to the relay port (+ world service ports).
+Verified in sandboxes: install 7-8 s, token protected, codex completes a tool-using task.
+
+**Deviations from the leaderboard's codex (report these):** the model is served through a
+Responses→Chat translation in the relay (above); reasoning effort `high` (the HF
+router accepts only low/medium/high, so that is the highest available); `web_search` disabled
+(router rejects that tool type; tasks have no internet anyway); sub-agents and MCP tools work (codex sends both as `namespace` tools, which the chat API lacks:
+the relay exposes `<namespace>__<tool>` functions and returns calls with `namespace` + `name`;
+verified spawn_agent/wait/close_agent and `apps` MCP calls in a world sandbox); codex has no
+model metadata for GLM-5.3-Flash and uses its fallback context window (smaller than the model's
+1M, so it compacts early, never overflows); codex refuses `rm -f`-style commands by its own policy; codex first tries a WebSocket transport, gets 404 from the relay
+and falls back to HTTPS (harmless). GLM-5.3-Flash accepts images on this route (view_image works).
+
+**Smoke test 1** (job `6afec054545f95df1c072301`): both trials died with
+`NonZeroAgentExitCodeError`: the HF router's `/v1/responses` returns **413 Payload Too Large
+above ~100 KB** of request body (Express body-parser default; measured: 90 KB ok, 110 KB 413),
+while `/v1/chat/completions` takes >1 MB. codex resends the whole conversation each turn, and
+codex 0.162.1 refuses `wire_api = "chat"`; provider passthrough of `/responses` is "Not allowed".
+So `harbor_hf/relay.py` now **translates Responses → Chat Completions** (streamed both ways:
+messages, function/custom tool calls + outputs, images, reasoning effort, usage incl. cached
+tokens). Worth reporting the 100 KB limit to the HF router team.
+Also: codex refuses to create its `apply_patch` PATH alias when CODEX_HOME is under /tmp (Harbor's
+choice), so the preinstall links `apply_patch` to codex's native binary.
+
+**Smoke test 2** (job `6afec4f7545f95df1c07283c`, run `ple-zai-org-GLM-5.3-Flash-codex-20261119-094611`):
+both graded (frame-extension-method 0.222, engineers-estimate-check 0.087), codex finished both
+normally in 10-16 min. But the world task had no MCP tools: the relay dropped codex's `namespace`
+tools. Fixed (see deviations) and verified in a world sandbox; the multi_agent disable is gone.
+
+## State (updated 2026-11-18 ~23:50 UTC, cloud session 2): all 29 tasks scored, no jobs running
+
+The full world run, the solar rerun and the single emergency-spillway replacement are done (see
+Results). Background on how world tasks run follows.
+
+**World tasks: facts from the task files** (backfeed-energization-reply; all 12 share the shape):
+`[environment] network_mode = "public"` (build), `[agent] network_mode = "no-network"`,
+`user = "gemini"`, `[verifier] environment_mode = "separate"`, `no-network` (judge_tasks patches it
+to allow the judge), `verifier_image = "task"`. `artifacts = ["/filesystem", "/app/output",
+"/app/tools/.apps_data", "/logs/agent"]` are copied into the verifier env. The healthcheck
+(`start_period 600 s`, 24 retries x 5 s) runs `nohup /app/tools/start.sh <slug> &` once and waits
+for "Startup complete!" + the MCP gateway on 8000. The collect hook (root, main service) runs
+`/app/tools/snapshot.sh` + `db_diff.py` (needs the DBs). `tools/mcp.json`: MCP servers on
+8100-8112; `tools/webapps.json`: OpenProject 5009, Wiki.js 5014, Nextcloud 8081. terminus-2 gets
+the MCP URL appended to its instruction (no MCP client; it can `curl`). Only 5 tasks
+(backfeed, permission-to-operate-memo, pre-application-capacity-response,
+solar-supplemental-review, solar-witness-test-package) have OpenProject/Nextcloud/Wiki.js; the
+other 7 have 3-11 stage Dockerfiles without them. Agent memory 4-12 GB.
+
+**Code (committed):** `harbor_hf/hf_jobs.py` runs multi-stage Dockerfiles from
+`HF_JOBS_IMAGE_TEMPLATE` (`run_ple.sh` defaults it to
+`cr.hf.co/<ns>/ple-world-{task}:e0c21fa`); only the final stage's WORKDIR/USER are applied.
+For tasks with a healthcheck, Landlock allows TCP to the "service ports" (EXPOSE, loopback MCP
+URLs, tools/mcp.json, tools/webapps.json, `HF_JOBS_SERVICE_PORTS`), and the healthcheck
+(service startup), agent and collect hook all run under that same confinement (≈ Docker
+`--network none` + loopback). The apps' internal ports (DBs etc.) still have to be found with
+`python -m harbor_hf.probe_world IMAGE SLUG` and put into `HF_JOBS_SERVICE_PORTS`.
+
+Dead end, leave it: Docker Space `huggingface/ple-world-backfeed-energization-reply` (private,
+free `cpu-basic`) OOMs at OpenProject's asset precompile on any Space hardware. The first kaniko
+build `6afdf04de41aae15936cb96f` failed on the busy `/tmp/termination-log` mount (patched).
+
+**Why image layers are applied by hand (harbor_hf/registry.py):** a sandbox/Job can't start
+from a private `cr.hf.co` image. `Sandbox.create(image="cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa",
+flavor="cpu-upgrade", namespace="huggingface", start_timeout=1800)` → job `6afe0526545f95df1c068e73`
+ended `ERROR`: *"Job image specification error: Back-off pulling image
+"cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa""* within seconds; the same for the backfeed image
+(job `6afe0cb2545f95df1c069474`, start_timeout 1800): *"ErrImagePull: ... failed to resolve image:
+pull access denied, repository does not exist or may require authorization"* (auth, not a timeout). The Jobs API takes no registry credentials (only Inference Endpoints
+have `container_registry_username/password`), and the images can't be public (task data). So:
+the orchestrator gets a short-lived **pull-only token scoped to that one repo** from
+`huggingface.co/api/registry/token` (the HF token never enters the sandbox); the sandbox starts
+from the public base (`python:3.13-slim-trixie`, the final stage's root `FROM`); the build layers
+(those the image config history attributes to `kaniko`) are streamed from cr.hf.co (307 → HF
+CDN, ~140 MB/s) into `/` with private copies of python3/tar (running binaries can't be
+overwritten), whiteouts applied; the image config's Env/WorkingDir/User are used for every exec.
+Measured: engineers-estimate-check, 1.1 GB + 6.2 GB layers applied in **178 s** on cpu-upgrade;
+Python, /app/tools, user gemini all present. Fixed on the way: the Docker Hub lookup for base
+layers got HTTP 429 (replaced by the kaniko history), a text/bytes pipe bug, "Text file busy".
+Caveat: if Docker Hub's `python:3.13-slim-trixie` tag moves, the base under the build layers
+differs slightly from the build's base.
+
+**Probes (`python -m harbor_hf.probe_world`), cpu-upgrade:** engineers-estimate-check: layers
+178 s, world startup 16 s (8 MCP servers). backfeed-energization-reply: layers 208-219 s, startup
+185-201 s; listening ports 80 (socat hostname forwarder), 5008 (OpenProject puma), 5009/5014/8081
+(nginx: web apps), 5013 (Wiki.js), 5432 (Postgres), 6379 (Redis), 8000 (gateway), 8082 (nginx),
+8100-8112 (MCP servers), 9980 (Collabora); MySQL uses its socket. Under Landlock with all of
+those except 80, the world starts identically (all populate hooks exit 0, MCP answers) and
+outbound TCP to pypi.org:443 is denied. `run_ple.sh` defaults
+`HF_JOBS_SERVICE_PORTS=5008,5013,5432,6379,8082,9980`. Port 80 stays closed (allowing it would
+allow plain HTTP to any host); the agent uses the apps on 5009/5014/8081 or the MCP gateway.
+
+**Smoke test passed:** job `6afe119ae41aae15936ccd54` = run `ple-zai-org-GLM-5.3-Flash-20261118-210006`
+(backfeed, 1 attempt, MAX_TURNS=5): layers applied (1.2 + 7.1 GB, ~4 min), world healthy,
+agent ran confined, collect hook wrote db_diff.txt (0 changes), artifacts reached the separate
+grader (task image + /tests, judge-only allowlist), judge claude-opus-5-5 graded 17 rubric items;
+reward 0.0 (no .docx after 5 turns, as expected); 13 min total. (First attempt
+`6afe1114...` died on a bash quoting bug in the image-template default, fixed.)
+
+**Network caveat for world tasks (report this):** Landlock filters ports, not addresses, so a
+confined process in a world task can reach *any* internet host on the ~23 allowed service ports
+(5008-5014, 5432, 6379, 8000, 8081-8082, 8100-8112, 9980). 80 and 443 are never allowed
+(`start()` refuses them). Isolation is therefore weaker than for the other 17 tasks (no ports,
+or only the judge proxy).
+
+**Review fixes (from the local session):** `registry.materialize` checks liveness by PID (the
+`pgrep -f` check matched its own shell, so a crash waited the full timeout; now a failed apply
+fails in ~11 s); the pull token (600 s lifetime) is fetched after `Sandbox.create`, right before
+the apply, with one retry on failure.
+
+**Image builds (kaniko jobs, `scripts/build_world_image.sh`), all started 2026-11-18:**
+- all 12 done and pushed (2026-11-18 by 21:30 UTC); the job ids below are for reference
+- builds (started ~20:05 UTC): footing-settlement-verification `6afe0507e41aae15936cc4c4`,
+  solar-supplemental-review `6afe0509545f95df1c068e56`, solar-witness-test-package
+  `6afe050c545f95df1c068e5a`, fire-solve-convergence `6afe050ee41aae15936cc4cb`,
+  les-mesh-resolution `6afe0511545f95df1c068e5f`, fill-compaction-acceptance
+  `6afe0513545f95df1c068e66`, shoring-design-verification `6afe0516e41aae15936cc4d3`,
+  emergency-spillway-check `6afe0518e41aae15936cc4d6`, pre-application-capacity-response
+  `6afe051b545f95df1c068e6b`, permission-to-operate-memo `6afe051de41aae15936cc4dc`
+
+## Next steps (optional)
+
+1. A leaderboard-comparable rerun with an MCP-capable agent (`codex`), as the user planned.
+2. Upstream: the prebuilt-image / layer-apply approach may be useful for Harbor's `hf-sandbox`
+   (a separate session owns that contribution; don't duplicate it).
+3. Images and container repos `huggingface/ple-world-<task>` stay private (they contain task
+   data). The old Docker Space `huggingface/ple-world-backfeed-energization-reply` is unused.
 
 When you finish a chunk of work, update this file's "In flight" / "Next steps" sections and
 commit, so the next session (local or cloud) can pick up from here.
