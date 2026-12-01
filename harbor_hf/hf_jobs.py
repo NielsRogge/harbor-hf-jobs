@@ -654,6 +654,9 @@ class HFJobsEnvironment(BaseEnvironment):
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,
         )
+        if res.exit_code is None:  # timed out or killed: no exit status from the sandbox
+            note = f"\n[hf-jobs] command ended without an exit status (timeout={timeout_sec}s)"
+            return ExecResult(stdout=res.stdout, stderr=(res.stderr or "") + note, return_code=124)
         return ExecResult(stdout=res.stdout, stderr=res.stderr, return_code=res.exit_code)
 
     @override
