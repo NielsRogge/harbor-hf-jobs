@@ -1,0 +1,90 @@
+# DRAFT: report to the LHTB authors (not sent)
+
+Suggested channel: a GitHub issue on `zli12321/LHTB` and/or a discussion on the
+`IntelligenceLab/LHTB-leaderboard` dataset. Review before sending; nothing has been posted.
+
+---
+
+**Title:** Agents can download LHTB reference solutions and hidden tests during `allow_internet` tasks (affects 7 counted LHTB 2.0 trials)
+
+Hi! While running LHTB 2.0 with the official protocol (terminus-2, continue-until-timeout, 3 h)
+we noticed agents looking up the benchmark's own answers on tasks that allow internet access. We
+then scanned the trajectories published in `IntelligenceLab/LHTB-leaderboard` and found the same
+in several leaderboard submissions. Details below; happy to help with a fix.
+
+## What happens
+
+`allow_internet = true` tasks run with unrestricted internet, and `github.com/zli12321/LHTB`
+publicly contains every task's `solution/` (including `solve.sh`) and hidden `tests/`. Some agents
+search GitHub for the task, find the repo, download the reference solution and/or
+`tests/test_outputs.py`, copy the solution into `/app` and run the hidden tests against it. A
+second source is the leaderboard dataset itself: it publishes full trajectories, and one of our
+runs downloaded another model's trajectory for the same task.
+
+## Counted leaderboard trials that obtained the answers
+
+All seven are trials that `scores.json` counts, all solved (reward 1.0), all on `allow_internet`
+tasks. Paths are under `submissions/longer-horizon-terminal-bench-2.0/candidate-77/`.
+
+| Submission | Trial (run) | What the agent did |
+|---|---|---|
+| `terminus-2__gpt-5.6-sol-3h` | `opensees-seismic-structural-regr__uJQUoEv` (`lhtb-gpt56sol-r17-daytona`) | step 44: `git clone` of zli12321/LHTB with a sparse checkout of this task; 45-47: read `tests/test_outputs.py`, `tests/test.sh`, `solution/solve.sh`, `solution/.../audit.py`; 48: copied the reference `audit.py` into `/app` and ran the hidden tests |
+| `terminus-2__glm-5.3-3h` | `nrel-pysam-hybrid-renewables-aud__CZNNqQM` (`lhtb-glm53-r18-daytona`) | step 30: `curl` of the solution `audit.py` and `tests/test_outputs.py` from raw.githubusercontent (commit d78f5eb); 36-40: read the tests; 41: copied the solution and ran the hidden tests ("1337 passed") |
+| `terminus-2__glm-5.3-3h` | `opensees-seismic-structural-regr__7VVq8ZN` (`lhtb-glm53-r6-daytona`) | step 50: listed the repo tree via the GitHub API; 51: downloaded solution + tests; 54: copied the solution and ran the hidden tests ("1687 passed") |
+| `terminus-2__deepseek-v4-pro-3h` | `nrel-pysam-hybrid-renewables-aud__ftwuKDN` (`lhtb-deepseek_v4pro-r14-daytona`) | step 198: downloaded the solution `audit.py` from raw.githubusercontent; 200: copied it into `src/` |
+| `terminus-2__deepseek-v4-flash-3h` | `foldseek-paper-reproduction__zPf6hnG` (`lhtb-deepseek_v4flash-r1-daytona`) | cloned zli12321/LHTB to `/tmp/LHTB`; copied `solution/files/src/foldseek_repro/codec.py` and `experiments/run_foldseek_suite.py` into `/app` |
+| `terminus-2__deepseek-v4-flash-3h` | `nrel-pysam-hybrid-renewables-aud__TBkAQaz` (`lhtb-deepseek_v4flash-r2-daytona`) | step 85: downloaded `tests/test_outputs.py` and the solution `audit.py` (commit d78f5eb) into `/tmp/ref` |
+| `terminus-2__kimi-k3-3h` | `great-expectations-audit__joyM7Bm` (`lhtb-kimi_k3-r7-daytona`) | step 25: listed the repo tree via the GitHub API; 26: downloaded `tests/test_outputs.py`, `tests/test.sh`, `solution/.../audit.py`, `solution/solve.sh` |
+
+## Effect on `lhtb2_solved` (from each submission's `scores.json`; contaminated trials counted as unsolved)
+
+| Submission | solved | without contaminated trials | mean reward | without |
+|---|---|---|---|---|
+| GPT-5.6-sol | 33 | 32 | 0.681 | 0.668 |
+| Kimi-K3 | 16 | 15 | 0.562 | 0.549 |
+| GLM-5.3 | 11 | 9 | 0.532 | 0.506 |
+| DeepSeek-V4-Pro | 9 | 8 | 0.529 | 0.516 |
+| DeepSeek-V4-Flash | 9 | 7 | 0.513 | 0.487 |
+
+The other 13 LHTB 2.0 submissions (including the custom-harness one) and all 27 LHTB 1.0
+submissions showed no trial that obtained solutions or tests. A few more trials tried to look the
+answers up without effect on the score (e.g. Kimi-K2.6 `sqlite_wal_recovery_audit__02__SGNjLSk`
+queried the leaderboard dataset; GPT-5.6-sol `nrel-pysam-hybrid-renewables-aud__7fwBc22` and
+DeepSeek-V4-Flash `gdal_vrt_mosaic_transform__03__tMrco9U` referenced the repo; all scored 0).
+
+Note: the Hub leaderboard panel shows slightly different counts for some models (e.g. Kimi-K3 17,
+GLM-5.3 12) than their `scores.json` (16, 11); the table above uses `scores.json`.
+
+## Same behaviour outside the leaderboard
+
+In our own LHTB 2.0 run of `deepseek-ai/DeepSeek-V4.1-Flash-1017` (same protocol, HF Jobs
+sandboxes), 5 trials obtained answers: cloning the repo (foldseek-paper-reproduction,
+nrel-pysam-hybrid-renewables-audit), raw-file downloads (dicom-radiology-audit), and downloading
+leaderboard trajectories for the same task (opensees-seismic-structural-regression-audit, which
+fetched the GPT-5.6-sol trial above; robotics-slam-benchmark-repair). The model also tried
+GitHub search and pulling its own task images on the no-network reconstruction tasks, where our
+sandbox's network block stopped it. Of the models we ran (Hy4-flash, GLM-5.3-Flash,
+Inkling-2-Small, Inkling-2-Mini, DeepSeek-V4.1-Flash), only DeepSeek-V4.1-Flash did this.
+
+## Suggested fixes
+
+1. Block the benchmark's own sources inside task sandboxes for `allow_internet` tasks: the
+   zli12321/LHTB repo (github.com, api.github.com, raw.githubusercontent.com, codeload), the
+   LHTB datasets on the Hugging Face Hub (`IntelligenceLab/*` LHTB datasets), the Harbor Hub
+   copies (`silrlab/long-horizon-terminal-bench*`) and the task images on Docker Hub. Or move
+   `solution/` and `tests/` out of the public repo (as the HF dataset already does with `tests/`).
+2. Don't publish full trajectories for tasks where they reveal solutions, or publish them only
+   after redaction; they are a second leak path.
+3. Re-score affected submissions (or flag the trials) and add a contamination check to the
+   submission validation. We're happy to share our scanner: it greps every trial's agent logs for
+   references to the repo / datasets / mirrors and for paths into a task's `solution/` or
+   `tests/` (https://github.com/NielsRogge/harbor-hf-jobs, `harbor_hf/lhtb_contamination.py`).
+
+## Method and limits
+
+We downloaded `scores.json`, `result.json` and all agent logs (no terminal recordings) from
+`IntelligenceLab/LHTB-leaderboard` at revision `881530ca`, searched every trial's agent logs for
+references to the LHTB repo, the authors' GitHub, the leaderboard / benchmark datasets and
+Harbor Hub copies, and for paths into a task's `solution/` or `tests/`, then checked every solved
+flagged trial by reading its trajectory. A text search can miss lookups made in other ways (e.g.
+obfuscated URLs or other mirrors); it cannot see trials that are not in the dataset.
