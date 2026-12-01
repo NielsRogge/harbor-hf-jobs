@@ -1,0 +1,109 @@
+"""Which tasks of a Harbor dataset the HF Jobs backend can run, and why not the others.
+
+    python -m harbor_hf.compat <tasks dir>            # table of every task
+    python -m harbor_hf.compat <tasks dir> --ids      # comma-separated runnable ids
+
+Static check of each task's agent environment (``environment/``) and, for
+``environment_mode = "separate"``, its verifier environment (``tests/``) against what
+``HFJobsEnvironment`` supports: one sandbox per environment (no docker-compose
+sidecars), CPU flavors only, and a Dockerfile that can be replayed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shlex
+import sys
+import tomllib
+from pathlib import Path
+
+from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile
+from harbor_hf.registry import is_image_ref
+
+_IGNORED = {"LABEL", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK", "STOPSIGNAL", "VOLUME",
+            "MAINTAINER", "ENV", "ARG", "WORKDIR", "USER", "SHELL"}
+
+
+def dockerfile_problems(path: Path) -> list[str]:
+    instrs = _parse_dockerfile(path.read_text())
+    problems = []
+    froms = [i for i in instrs if i.op == "FROM"]
+    if len(froms) != 1:
+        problems.append(f"{len(froms)}-stage build")
+    for ins in instrs:
+        if ins.op in _IGNORED or ins.op == "FROM":
+            continue
+        if ins.op == "RUN":
+            if ins.args.startswith("--"):
+                problems.append(f"RUN {ins.args.split()[0]}")
+            elif re.search(r"<<-?\s*['\"]?[A-Za-z_]", ins.args):
+                problems.append("RUN heredoc")
+                break  # the heredoc body would be misread as instructions
+        elif ins.op in ("COPY", "ADD"):
+            for tok in (json.loads(ins.args) if ins.args.startswith("[") else shlex.split(ins.args)):
+                if tok.startswith("--from="):
+                    if ins.op == "ADD" or not is_image_ref(tok[7:]):
+                        problems.append(f"{ins.op} {tok}")
+                elif tok.startswith("--") and not tok.startswith(("--chown=", "--chmod=", "--link")):
+                    problems.append(f"{ins.op} {tok}")
+                elif "://" in tok:
+                    problems.append(f"remote {ins.op}")
+        else:
+            problems.append(f"instruction {ins.op}")
+    return problems
+
+
+def env_problems(env_dir: Path, cfg: dict, what: str) -> list[str]:
+    problems = []
+    if (env_dir / "docker-compose.yaml").exists() or (env_dir / "docker-compose.yml").exists():
+        problems.append(f"{what}: docker-compose (multi-container)")
+    if cfg.get("gpus"):
+        problems.append(f"{what}: needs {cfg['gpus']} GPU")
+    cpus, mem_gb = cfg.get("cpus", 1), cfg.get("memory_mb", 1024) / 1024
+    if not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
+        problems.append(f"{what}: no flavor with {cpus} vCPU / {mem_gb:.0f} GB")
+    dockerfile = env_dir / "Dockerfile"
+    if dockerfile.exists():
+        problems += [f"{what}: {p}" for p in dockerfile_problems(dockerfile)]
+    elif not cfg.get("docker_image"):
+        problems.append(f"{what}: no Dockerfile or docker_image")
+    return problems
+
+
+def task_problems(task_dir: Path) -> list[str]:
+    cfg = tomllib.loads((task_dir / "task.toml").read_text())
+    env_cfg = cfg.get("environment", {})
+    problems = env_problems(task_dir / "environment", env_cfg, "agent env")
+    ver = cfg.get("verifier", {})
+    mode = ver.get("environment_mode") or ("separate" if ver.get("environment") else "shared")
+    if mode == "separate":
+        ver_cfg = {**env_cfg, **ver.get("environment", {})}
+        tests = task_dir / "tests"
+        if (tests / "Dockerfile").exists():
+            problems += env_problems(tests, ver_cfg, "verifier env")
+    return problems
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("tasks_dir", type=Path)
+    ap.add_argument("--ids", action="store_true", help="print runnable task ids only")
+    args = ap.parse_args()
+    ok, skipped = [], {}
+    for task in sorted(p for p in args.tasks_dir.iterdir() if (p / "task.toml").exists()):
+        problems = task_problems(task)
+        (skipped.__setitem__(task.name, problems) if problems else ok.append(task.name))
+    if args.ids:
+        print(",".join(ok))
+        return
+    for name in ok:
+        print(f"ok    {name}")
+    for name, problems in skipped.items():
+        print(f"skip  {name}: {'; '.join(dict.fromkeys(problems))}")
+    print(f"{len(ok)} runnable, {len(skipped)} skipped", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Show PLE orchestrator jobs and, for a run, its live results from the traces dataset.
+# Show benchmark orchestrator jobs (PLE, Terminal-Bench) and, for a run, its live results from the traces dataset.
 # Reads only from the Hub API; nothing is downloaded except the small summary file.
 #
 # Usage: TRACES_REPO=<org>/<dataset> [HF_JOBS_NAMESPACE=<ns>] scripts/status.sh [JOB_NAME]
@@ -15,10 +15,10 @@ api = HfApi()
 print("Orchestrator jobs:")
 for j in api.list_jobs(namespace=ns):
     labels = getattr(j, "labels", None) or {}
-    if labels.get("harbor-orchestrator") != "ple":
+    if not labels.get("harbor-orchestrator"):
         continue
     stage = getattr(j.status, "stage", j.status)
-    print(f"  {j.id}  {stage:10} mode={labels.get('mode', 'run'):8} "
+    print(f"  {j.id}  {stage:10} {labels['harbor-orchestrator']:14} mode={labels.get('mode', 'run'):8} "
           f"code={labels.get('git-ref', '?')}  created={j.created_at:%Y-%m-%d %H:%M}Z")
 sandboxes = [j for j in api.list_jobs(namespace=ns)
              if (getattr(j, "labels", None) or {}).get("harbor-session")

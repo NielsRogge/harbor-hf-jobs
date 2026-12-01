@@ -10,8 +10,11 @@ Each Harbor environment (agent or separate verifier) becomes one dedicated
 There is no image build: the task's Dockerfile is *replayed* inside the sandbox.
 The sandbox starts from the Dockerfile's ``FROM`` image and ``RUN``/``ENV``/
 ``ARG``/``WORKDIR``/``USER``/``COPY``/``ADD`` (local sources only) are applied in
-order. Anything else (multi-stage builds, ``COPY --from``, remote ``ADD``,
-``SHELL``, ...) raises, so a task is never silently built differently.
+order. ``COPY --from=<image>`` (e.g. the ``uv`` binary from ghcr.io/astral-sh/uv)
+is served by pulling those paths from the registry on the orchestrator
+(``harbor_hf.registry``) and uploading them; ``SHELL`` changes how later ``RUN``s
+are invoked. Anything else (multi-stage builds, ``COPY --from=<stage>``, remote
+``ADD``, ``RUN --mount``, ...) raises, so a task is never silently built differently.
 
 Network: HF sandboxes have no NET_ADMIN and cannot create network namespaces,
 so ``no-network`` is enforced with Landlock (kernel >= 6.7, ABI >= 4): every
@@ -60,6 +63,8 @@ from harbor.environments.tar_transfer import (
 )
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
+
+from harbor_hf.registry import fetch_image_paths, is_image_ref
 
 from huggingface_hub import Sandbox
 
@@ -163,6 +168,7 @@ class _BuildState:
     args: dict[str, str] = field(default_factory=dict)
     workdir: str = "/"
     user: str | None = None
+    shell: list[str] | None = None  # SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 
 def _parse_dockerfile(text: str) -> list[_Instr]:
@@ -383,10 +389,10 @@ class HFJobsEnvironment(BaseEnvironment):
 
     # -------------------------------------------------------- Dockerfile replay
 
-    async def _build_run(self, command: str) -> None:
+    async def _build_run(self, command: str, user: str | None = None) -> None:
         res = await self._raw_exec(
             command, cwd=self._state.workdir, env=self._state.env | self._state.args,
-            user=self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
@@ -416,7 +422,12 @@ class HFJobsEnvironment(BaseEnvironment):
                     body = shlex.join(json.loads(body))
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
-                await self._build_run(_substitute(body, st.args) if st.args else body)
+                body = _substitute(body, st.args) if st.args else body
+                if st.shell:
+                    body = shlex.join([*st.shell, body])
+                await self._build_run(body)
+            elif ins.op == "SHELL":
+                st.shell = json.loads(ins.args)
             elif ins.op in ("COPY", "ADD"):
                 await self._replay_copy(ins)
             elif ins.op in ("LABEL", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK",
@@ -428,12 +439,19 @@ class HFJobsEnvironment(BaseEnvironment):
 
     async def _replay_copy(self, ins: _Instr) -> None:
         tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
-        chown = None
+        chown = chmod = None
+        from_image = None
         while tokens and tokens[0].startswith("--"):
             flag = tokens.pop(0)
             if flag.startswith("--chown="):
                 chown = flag.split("=", 1)[1]
-            elif flag.startswith("--chmod=") or flag == "--link":
+            elif flag.startswith("--from=") and ins.op == "COPY":
+                from_image = _substitute(flag.split("=", 1)[1], self._state.args)
+                if not is_image_ref(from_image):
+                    raise DockerfileReplayError(f"COPY --from a build stage: {from_image}")
+            elif flag.startswith("--chmod="):
+                chmod = flag.split("=", 1)[1]
+            elif flag == "--link":
                 continue
             else:
                 raise DockerfileReplayError(f"{ins.op} flag not supported: {flag}")
@@ -441,19 +459,29 @@ class HFJobsEnvironment(BaseEnvironment):
         if not PurePosixPath(dest).is_absolute():
             dest = str(PurePosixPath(self._state.workdir) / dest)
         multi = len(srcs) > 1 or dest.endswith("/")
+        context = self._build_context.resolve()
+        if from_image:
+            self.logger.info(f"COPY --from={from_image}: fetching {srcs} from the registry")
+            context = await asyncio.to_thread(fetch_image_paths, from_image, srcs)
+            srcs = [s.lstrip("/") for s in srcs]
         for src in srcs:
             if "://" in src:
                 raise DockerfileReplayError(f"Remote {ins.op} not supported: {src}")
-            local = (self._build_context / src).resolve()
-            if not local.is_relative_to(self._build_context.resolve()):
+            local = (context / src).resolve()
+            if not local.is_relative_to(context):
                 raise DockerfileReplayError(f"{ins.op} source outside context: {src}")
             if local.is_dir():
                 target = dest
                 await self.upload_dir(local, target)
             else:
                 target = str(PurePosixPath(dest) / local.name) if multi else dest
-                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}")
+                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}", "root")
                 await self.upload_file(local, target)
+                # The file API doesn't keep permissions; COPY does (e.g. executables).
+                mode = chmod or oct(local.stat().st_mode & 0o7777)[2:]
+                await self._build_run(f"chmod {shlex.quote(mode)} {shlex.quote(target)}", "root")
+            if chmod and local.is_dir():
+                await self._build_run(f"chmod -R {shlex.quote(chmod)} {shlex.quote(target)}", "root")
             if chown:
                 await self._build_run(f"chown -R {shlex.quote(chown)} {shlex.quote(target)}")
 
