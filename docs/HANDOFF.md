@@ -15,7 +15,7 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   push to it. Commit before launching a job: `scripts/launch_job.sh` ships the committed HEAD
   to the job as an archive and refuses a dirty tree.
 - Env vars: `HF_TOKEN`, `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`,
-  `TRACES_REPO=huggingface/ple-harbor-traces`. The judge key is in
+  `TRACES_REPO=OpenEvals/ple-harbor-traces`. The judge key is in
   `~/.config/harbor-hf-jobs/judge_api_key` (the launcher passes it as a job secret). Never
   print, log, or commit any token or key.
 - The `HF_TOKEN` is the user's fine-grained token `physical-engineerings-last-exam`: gated-repo
@@ -114,7 +114,7 @@ Smoke re-run on 9ca4de8 passed: terminus-2 job `6b0c20b46c5d61fff18f3ec1` (engin
   `ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`
 
 When done: check errored trials (infra vs agent), re-run infra failures, then
-`python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
 ## Results: Hy4, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
@@ -169,7 +169,7 @@ tokens of which 853M cached, 14.5M completion). Same caveats as the other termin
 **Mean over the 29 tasks: 0.172** (12 world tasks 0.234, 17 other 0.128). Main run
 `ple-tencent-Hy4-flash-20261130-092534` (82 graded, 5 infra errors: 4x Sandbox API 503, 1x provider
 BadRequest) + re-run `ple-tencent-Hy4-flash-20261130-160107` of those 5 tasks x 1. Reproduce:
-`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-tencent-Hy4-flash-20261130-092534
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces ple-tencent-Hy4-flash-20261130-092534
 --extra ple-tencent-Hy4-flash-20261130-160107:<task>` for data-hall-mep-routing,
 engineers-estimate-check, eor-review-corrections, foundation-strategy, wind-diaphragm-shear.
 
@@ -217,7 +217,7 @@ Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 1
 **Mean over the 29 tasks: 0.266** (12 world tasks 0.294, 17 other 0.245). Main run
 `ple-zai-org-GLM-5.3-20261130-092458` (orchestrator `6b0d3fcd6c5d61fff190f6e4`; 86 graded, 1 infra error:
 `Sandbox API error (400): Your endpoint is in error`) + re-run `ple-zai-org-GLM-5.3-20261130-173306`
-(foundation-strategy x1). Reproduce: `python -m harbor_hf.score --repo huggingface/ple-harbor-traces
+(foundation-strategy x1). Reproduce: `python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces
 ple-zai-org-GLM-5.3-20261130-092458 --extra ple-zai-org-GLM-5.3-20261130-173306:foundation-strategy`.
 
 | Task | Attempts | Rewards | Mean | Run |
@@ -467,7 +467,7 @@ changed between e0c21fa (GLM) and 9ca4de8 (Inkling).
 trials). Per-task mean of 3 attempts; `python -m harbor_hf.score` reproduces it:
 
 ```
-python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
+python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces \
   ple-zai-org-GLM-5.3-Flash-20261117-173547 ple-zai-org-GLM-5.3-Flash-20261118-110611 \
   ple-zai-org-GLM-5.3-Flash-20261118-131855 ple-zai-org-GLM-5.3-Flash-20261118-213650 \
   ple-zai-org-GLM-5.3-Flash-20261118-221545 \
@@ -508,7 +508,7 @@ python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
 
 29/29 tasks scored; mean over tasks = 0.2726
 
-Runs (all in `huggingface/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
+Runs (all in `OpenEvals/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
 `20261117-173547` (9 code-graded tasks; regraded after a WORKDIR bug), `20261118-110611`
 (3 checks-judge), `20261118-131855` (5 task-image-grader), `20261118-213650` (12 world tasks x 3;
 its 6 solar trials failed the healthcheck on a port gap and are replaced by `20261118-221545`;
@@ -545,7 +545,7 @@ fails the same binding criteria each time. Judge: claude-opus-5-5 (official). De
 | cooling-water-flush-plan | 0.214 | data-hall-mep-routing | 0.000 |
 | | | data-hall-mep-routing-offset | 0.000 |
 
-Runs (all in `huggingface/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
+Runs (all in `OpenEvals/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
 `ple-zai-org-GLM-5.3-Flash-20261117-173547` (9 code-graded tasks; regraded after a WORKDIR
 bug), `…-20261118-110611` (3 checks-judge tasks), `…-20261118-131855` (5 task-image-grader
 tasks). Caveats: all 6 data-hall zeros hit the 150-turn cap without writing a solution
@@ -569,7 +569,7 @@ open models are large there (DeepSeek-V4.1-Flash: codex 0.059 vs opencode 0.221)
 
 ```
 R1=ple-zai-org-GLM-5.3-Flash-codex-20261119-104613; A=ple-zai-org-GLM-5.3-Flash-codex-20261119-122242
-python -m harbor_hf.score --repo huggingface/ple-harbor-traces $R1 \
+python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces $R1 \
   --drop $R1:heat-rejection-life-cycle-cost=0.0 \
   $(for t in backfeed-energization-reply data-hall-mep-routing eor-review-corrections \
      heat-rejection-life-cycle-cost lv-cable-sizing wind-diaphragm-shear; do echo --extra $A:$t; done) \
@@ -651,7 +651,7 @@ Original launch: orchestrator job `6afed16ee41aae15936d52ed`, run
 high, N_CONCURRENT=29, JOB_TIMEOUT=24h, started 10:46 UTC. Follow `TRIAL`/`ALERT` lines in its
 job logs and `results/ple-zai-org-GLM-5.3-Flash-codex-20261119-104613.json`. When done: check
 errored trials (infra vs agent), re-run infra failures, then
-`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
 
 The user asked for a codex run comparable to the PLE dev leaderboard
 (https://ple-bench.com/leaderboard?set=dev: codex 0.162.1, each model at its highest reasoning

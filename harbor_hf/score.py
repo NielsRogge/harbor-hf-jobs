@@ -1,6 +1,6 @@
 """Combine per-run results/<job>.json files from the traces dataset into one benchmark score.
 
-    python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
+    python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces \
         JOB_A JOB_B ... [--prefer JOB_X:task1,task2] [--extra JOB_Y:task]
 
 Each task takes its rewards from the *last* listed run that scored it, unless `--prefer`
