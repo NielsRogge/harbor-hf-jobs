@@ -52,6 +52,13 @@ answers up without effect on the score (e.g. Kimi-K2.6 `sqlite_wal_recovery_audi
 queried the leaderboard dataset; GPT-5.6-sol `nrel-pysam-hybrid-renewables-aud__7fwBc22` and
 DeepSeek-V4-Flash `gdal_vrt_mosaic_transform__03__tMrco9U` referenced the repo; all scored 0).
 
+We also checked for downloads of the Harbor Hub copies of LHTB (`silrlab/long-horizon-terminal-bench*`,
+which include `tests/`): no counted trial obtained LHTB answers that way. A few trials browsed
+*other* Harbor benchmarks for similar tasks (e.g. DeepSeek-V4-Pro
+`sqlite_wal_recovery_audit__02__C4EiCbS` listed Terminal-Bench 2.1's `sqlite-db-truncate` solution and
+tests; Kimi-K3 `su2-airfoil-regression__Rsocrj8` fetched a Terminal-Bench 3.0 test file); none of
+these were solved, so scores are unaffected, but the same blocking would cover them.
+
 Note: the Hub leaderboard panel shows slightly different counts for some models (e.g. Kimi-K3 17,
 GLM-5.3 12) than their `scores.json` (16, 11); the table above uses `scores.json`.
 
@@ -83,7 +90,8 @@ Inkling-2-Small, Inkling-2-Mini, DeepSeek-V4.1-Flash), only DeepSeek-V4.1-Flash 
 ## Method and limits
 
 We downloaded `scores.json`, `result.json` and all agent logs (no terminal recordings) from
-`IntelligenceLab/LHTB-leaderboard` at revision `881530ca`, searched every trial's agent logs for
+`IntelligenceLab/LHTB-leaderboard` at revision `881530ca` (all 18 LHTB 2.0 and 27 LHTB 1.0
+submissions), searched every trial's agent logs for
 references to the LHTB repo, the authors' GitHub, the leaderboard / benchmark datasets and
 Harbor Hub copies, and for paths into a task's `solution/` or `tests/`, then checked every solved
 flagged trial by reading its trajectory. A text search can miss lookups made in other ways (e.g.
