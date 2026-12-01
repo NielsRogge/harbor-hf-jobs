@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Inter, Helvetica, Arial, sans-serif">
+<rect width="1200" height="630" fill="#fcfcfb"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8984"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
+<text x="32" y="44" font-size="24" font-weight="600" fill="#0b0b0b">An agent benchmark run, entirely on the Hub</text>
+<text x="32" y="72" font-size="15" fill="#52514e">Blue: the three harness adapters. Everything that contains task data stays private to the evaluating org.</text>
+<rect x="32" y="108" width="196" height="96" rx="10" fill="#ffffff" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="46" y="134" font-size="15" font-weight="600" fill="#0b0b0b">Your laptop</text>
+<text x="46" y="156" font-size="13" fill="#52514e">scripts/launch_job.sh</text>
+<text x="46" y="175" font-size="13" fill="#52514e">then close it</text>
+<rect x="300" y="100" width="420" height="138" rx="10" fill="#f1f0ec" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="314" y="126" font-size="15" font-weight="600" fill="#0b0b0b">HF CPU Job: orchestrator</text>
+<text x="314" y="148" font-size="13" fill="#52514e">Harbor: tasks × attempts, N in parallel</text>
+<text x="314" y="167" font-size="13" fill="#52514e">harness: terminus-2 or codex</text>
+<text x="314" y="186" font-size="13" fill="#52514e">live watcher: pushes each finished trial</text>
+<line x1="230" y1="156" x2="298" y2="156" stroke="#8a8984" stroke-width="2" marker-end="url(#a)"/>
+<text x="264" y="146" font-size="12.5" fill="#52514e" text-anchor="middle">code + secrets</text>
+<rect x="838" y="96" width="330" height="64" rx="10" fill="#f1f0ec" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="852" y="122" font-size="15" font-weight="600" fill="#0b0b0b">Gated dataset: the benchmark</text>
+<text x="852" y="144" font-size="13" fill="#52514e">Harbor task folders + eval.yaml</text>
+<rect x="838" y="176" width="330" height="104" rx="10" fill="#f1f0ec" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="852" y="202" font-size="15" font-weight="600" fill="#0b0b0b">Private dataset: results</text>
+<text x="852" y="224" font-size="13" fill="#52514e">traces/&lt;run&gt;/&lt;trial&gt;.jsonl (live)</text>
+<text x="852" y="243" font-size="13" fill="#52514e">results/&lt;run&gt;.json, runs/&lt;run&gt;.tar.gz</text>
+<text x="852" y="262" font-size="13" fill="#52514e">→ regrade, score, browse</text>
+<line x1="836" y1="128" x2="722" y2="128" stroke="#8a8984" stroke-width="2" marker-end="url(#a)"/>
+<text x="779" y="120" font-size="12.5" fill="#52514e" text-anchor="middle">tasks</text>
+<line x1="722" y1="214" x2="836" y2="214" stroke="#8a8984" stroke-width="2" marker-end="url(#a)"/>
+<text x="779" y="206" font-size="12.5" fill="#52514e" text-anchor="middle">traces</text>
+<line x1="510" y1="240" x2="510" y2="306" stroke="#8a8984" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="518" y="278" font-size="12.5" fill="#52514e" text-anchor="start">exec, files</text>
+<rect x="32" y="308" width="712" height="298" rx="12" fill="none" stroke="#cfcdc6" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="48" y="334" font-size="15" font-weight="600" fill="#0b0b0b">HF Jobs sandboxes: one per trial, plus one per grader</text>
+<rect x="48" y="348" width="680" height="128" rx="10" fill="#eaf2fc" stroke="#2a78d6" stroke-width="2"/>
+<text x="714" y="374" font-size="12.5" font-weight="600" fill="#2a78d6" text-anchor="end">Adapters 1 + 3</text>
+<text x="62" y="374" font-size="15" font-weight="600" fill="#0b0b0b">Agent sandbox</text>
+<text x="62" y="396" font-size="13" fill="#52514e">task image: replayed, or prebuilt layers</text>
+<text x="62" y="415" font-size="13" fill="#52514e">world tasks: apps + MCP servers inside</text>
+<text x="62" y="434" font-size="13" fill="#52514e">Landlock: outbound TCP denied except</text>
+<text x="62" y="453" font-size="13" fill="#52514e">allowed loopback ports</text>
+<text x="402" y="396" font-size="13" fill="#52514e">codex: model relay on 127.0.0.1</text>
+<text x="402" y="415" font-size="13" fill="#52514e">holds the token (agent gets a dummy key)</text>
+<text x="402" y="434" font-size="13" fill="#52514e">serves Responses over Chat Completions</text>
+<text x="402" y="453" font-size="13" fill="#52514e">the only route out of the sandbox</text>
+<rect x="48" y="488" width="680" height="104" rx="10" fill="#eaf2fc" stroke="#2a78d6" stroke-width="2"/>
+<text x="714" y="514" font-size="12.5" font-weight="600" fill="#2a78d6" text-anchor="end">Adapter 1</text>
+<text x="62" y="514" font-size="15" font-weight="600" fill="#0b0b0b">Grader sandbox</text>
+<text x="62" y="536" font-size="13" fill="#52514e">task image + tests/ at /tests</text>
+<text x="62" y="555" font-size="13" fill="#52514e">agent artifacts copied in</text>
+<text x="62" y="574" font-size="13" fill="#52514e">rubric / checks / judge → reward</text>
+<text x="402" y="536" font-size="13" fill="#52514e">Landlock + CONNECT proxy:</text>
+<text x="402" y="555" font-size="13" fill="#52514e">only the judge host is reachable</text>
+<rect x="838" y="330" width="330" height="66" rx="10" fill="#f1f0ec" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="852" y="356" font-size="15" font-weight="600" fill="#0b0b0b">Inference Providers</text>
+<text x="852" y="378" font-size="13" fill="#52514e">router.huggingface.co · X-HF-Bill-To</text>
+<rect x="838" y="414" width="330" height="104" rx="10" fill="#eaf2fc" stroke="#2a78d6" stroke-width="2"/>
+<text x="1154" y="440" font-size="12.5" font-weight="600" fill="#2a78d6" text-anchor="end">Adapter 2</text>
+<text x="852" y="440" font-size="15" font-weight="600" fill="#0b0b0b">Container registry (cr.hf.co)</text>
+<text x="852" y="462" font-size="13" fill="#52514e">private world images, kaniko-built in a Job</text>
+<text x="852" y="481" font-size="13" fill="#52514e">layers streamed into each sandbox</text>
+<text x="852" y="500" font-size="13" fill="#52514e">with a pull-only token</text>
+<rect x="838" y="532" width="330" height="62" rx="10" fill="#ffffff" stroke="#cfcdc6" stroke-width="1.5"/>
+<text x="852" y="558" font-size="15" font-weight="600" fill="#0b0b0b">LLM judge</text>
+<text x="852" y="580" font-size="13" fill="#52514e">the one host graders may reach</text>
+<path d="M722,230 L790,230 L790,350 L836,350" fill="none" stroke="#8a8984" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="782" y="284" font-size="12.5" fill="#52514e" text-anchor="end">terminus-2</text>
+<text x="782" y="300" font-size="12.5" fill="#52514e" text-anchor="end">model calls</text>
+<line x1="730" y1="382" x2="836" y2="382" stroke="#2a78d6" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#b)"/>
+<text x="783" y="400" font-size="12.5" fill="#2a78d6" text-anchor="middle">codex, via relay</text>
+<line x1="836" y1="466" x2="746" y2="466" stroke="#8a8984" stroke-width="2" marker-end="url(#a)"/>
+<text x="791" y="458" font-size="12.5" fill="#52514e" text-anchor="middle">layers</text>
+<line x1="730" y1="563" x2="836" y2="563" stroke="#8a8984" stroke-width="2" marker-end="url(#a)"/>
+<text x="783" y="555" font-size="12.5" fill="#52514e" text-anchor="middle">judge</text>
+</svg>

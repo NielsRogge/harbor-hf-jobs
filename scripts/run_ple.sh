@@ -16,9 +16,17 @@
 #   N_ATTEMPTS     runs per task                        (default: 1)
 #   N_CONCURRENT   trials in parallel                   (default: 4)
 #   MAX_TURNS      cap on terminus-2 turns              (default: unset = until timeout)
+#   AGENT          terminus-2 | codex                    (default: terminus-2)
+#                  codex runs inside the sandbox, as on the PLE leaderboard: codex CODEX_VERSION
+#                  (default 0.162.1, the leaderboard's) is preinstalled during sandbox setup, and
+#                  it reaches the model only through a loopback relay that holds the token
+#                  (see harbor_hf/hf_jobs.py). REASONING_EFFORT default: high (the router's max).
 #   HF_BILL_TO     org billed for inference; also the default HF_JOBS_NAMESPACE
 #   TRACES_REPO    private dataset to upload traces + run archive to (new files only)
 #   JOBS_DIR       where Harbor writes results          (default: ./jobs)
+#   HF_JOBS_IMAGE_TEMPLATE  prebuilt image for world tasks (default
+#                  cr.hf.co/<ns>/ple-world-{task}:<dataset rev[:7]>)
+#   HF_JOBS_SERVICE_PORTS   extra loopback ports for world services (see hf_jobs.py)
 #   JUDGE_API_KEY  enables judge-graded tasks; with JUDGE_BASE_URL (default
 #                  https://api.anthropic.com/v1) and JUDGE_MODEL (default claude-opus-5-5)
 set -euo pipefail
@@ -57,15 +65,38 @@ if [[ "$BACKEND" == "modal" ]]; then
 else
   ENV_ARG="harbor_hf.hf_jobs:HFJobsEnvironment"
   export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
+  # World tasks (multi-stage Dockerfiles) run from images built by scripts/build_world_image.sh.
+  _rev="${DATASET_REVISION:-9ca4de831267dd81750f958c6c6c58df6407104b}"
+  # The world apps' internal loopback ports, measured with harbor_hf.probe_world: OpenProject
+  # puma and Wiki.js node sit in 5007-5015 depending on the task (backfeed: 5008/5013, solar:
+  # 5007/5014/5015), plus Postgres 5432, Redis 6379, nginx 8082, php-fpm 9000, Collabora 9980.
+  # Not 80: a socat hostname forwarder listens there, and 80 would allow HTTP to any host.
+  export HF_JOBS_SERVICE_PORTS="${HF_JOBS_SERVICE_PORTS:-5000-5020,5432,6379,8082,9000,9980}"
+  # World images were built from revision e0c21fa; the 12 world tasks are byte-identical in 9ca4de8 (Harbor task digests).
+  _tmpl='cr.hf.co/'"${HF_JOBS_NAMESPACE:-huggingface}"'/ple-world-{task}:'"${WORLD_IMAGE_TAG:-e0c21fa}"
+  export HF_JOBS_IMAGE_TEMPLATE="${HF_JOBS_IMAGE_TEMPLATE:-$_tmpl}"
 fi
 
+AGENT="${AGENT:-terminus-2}"
 BILL_HEADER=()
-AGENT_KWARGS=(--ak api_base=https://router.huggingface.co/v1)
-if [[ -n "${HF_BILL_TO:-}" ]]; then
-  BILL_HEADER=(-H "X-HF-Bill-To: $HF_BILL_TO")
-  AGENT_KWARGS+=(--ak "llm_kwargs={\"extra_headers\":{\"X-HF-Bill-To\":\"$HF_BILL_TO\"}}")
+if [[ -n "${HF_BILL_TO:-}" ]]; then BILL_HEADER=(-H "X-HF-Bill-To: $HF_BILL_TO"); fi
+if [[ "$AGENT" == "codex" ]]; then
+  [[ "$BACKEND" == "hf-jobs" ]] || { echo "AGENT=codex needs the hf-jobs backend (model relay)"; exit 1; }
+  AGENT_KWARGS=(--ak "version=${CODEX_VERSION:-0.162.1}" --ak "reasoning_effort=${REASONING_EFFORT:-high}"
+                --ak web_search=disabled)
+  export HF_JOBS_AGENT_PREINSTALL="codex@${CODEX_VERSION:-0.162.1}"
+  export HF_JOBS_MODEL_RELAY="router.huggingface.co|${MODEL}|${HF_BILL_TO:-}"
+  RELAY_BASE_URL="http://127.0.0.1:18444/v1"
+  [[ -z "${MAX_TURNS:-}" ]] || echo "MAX_TURNS is ignored for codex (no turn cap; 6 h task limit)"
+elif [[ "$AGENT" == "terminus-2" ]]; then
+  AGENT_KWARGS=(--ak api_base=https://router.huggingface.co/v1)
+  if [[ -n "${HF_BILL_TO:-}" ]]; then
+    AGENT_KWARGS+=(--ak "llm_kwargs={\"extra_headers\":{\"X-HF-Bill-To\":\"$HF_BILL_TO\"}}")
+  fi
+  if [[ -n "${MAX_TURNS:-}" ]]; then AGENT_KWARGS+=(--ak "max_turns=$MAX_TURNS"); fi
+else
+  echo "AGENT must be terminus-2 or codex"; exit 1
 fi
-if [[ -n "${MAX_TURNS:-}" ]]; then AGENT_KWARGS+=(--ak "max_turns=$MAX_TURNS"); fi
 
 TASK_ARGS=()
 if [[ "$TASKS" != "all" ]]; then
@@ -82,8 +113,13 @@ resp=$(curl -s https://router.huggingface.co/v1/chat/completions \
   -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}],\"max_tokens\":5}")
 echo "$resp" | grep -q '"choices"' || { echo "Router call failed: $resp"; exit 1; }
 
-# terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
-export OPENAI_API_KEY="$HF_TOKEN"
+if [[ "$AGENT" == "codex" ]]; then
+  # codex runs in the sandbox and talks to the relay, which adds the real token.
+  export OPENAI_API_KEY=hf-jobs-relay OPENAI_BASE_URL="$RELAY_BASE_URL"
+else
+  # terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
+  export OPENAI_API_KEY="$HF_TOKEN"
+fi
 
 # Judge-graded tasks: run from a local copy whose verifiers may reach only the judge's
 # host (PLE README's documented route); the task's [verifier.env] picks up JUDGE_*.
@@ -100,11 +136,12 @@ if [[ -n "${JUDGE_API_KEY:-}" ]]; then
   echo "Judge preflight ok: $JUDGE_MODEL at $JUDGE_HOST"
   LOCAL_DATA="${JOBS_DIR}/ple-data"
   "${PY[@]}" -m harbor_hf.judge_tasks --tasks "$TASKS" --judge-host "$JUDGE_HOST" \
-    --out "$LOCAL_DATA" --revision "${DATASET_REVISION:-e0c21fa558c3127785656398e3b3bd7da5e5a5a6}"
+    --out "$LOCAL_DATA" --revision "${DATASET_REVISION:-9ca4de831267dd81750f958c6c6c58df6407104b}"
   DATA_ARGS=(-p "$LOCAL_DATA/tasks")
 fi
 
-JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)}"
+_agent_tag=""; [[ "$AGENT" == "terminus-2" ]] || _agent_tag="-$AGENT"
+JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')${_agent_tag}-$(date -u +%Y%m%d-%H%M%S)}"
 mkdir -p "$JOBS_DIR"
 echo "JOB_NAME=$JOB_NAME"
 
@@ -119,7 +156,7 @@ set +e
 "${HARBOR[@]}" run \
   "${DATA_ARGS[@]}" ${TASK_ARGS[@]+"${TASK_ARGS[@]}"} \
   -e "$ENV_ARG" \
-  -a terminus-2 \
+  -a "$AGENT" \
   -m "openai/${MODEL}" \
   "${AGENT_KWARGS[@]}" \
   -k "$N_ATTEMPTS" -n "$N_CONCURRENT" \

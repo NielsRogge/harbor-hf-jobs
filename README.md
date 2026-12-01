@@ -26,6 +26,10 @@ orchestrator itself in a CPU Job. Built for
 | `scripts/run_ple.sh` | Runs PLE with Harbor + terminus-2 (what the run job executes) |
 | `scripts/regrade_job.sh` | Regrades a run from its archive in the dataset (what the regrade job executes) |
 | `scripts/status.sh` | Orchestrator jobs, running sandboxes, and a run's live per-task results |
+| `scripts/build_world_image.sh` | Build a PLE world task's multi-stage image with kaniko in an HF Job → private `cr.hf.co` |
+| `harbor_hf/registry.py` | Run a private `cr.hf.co` image in a sandbox (Jobs can't pull it): build layers applied on the public base |
+| `harbor_hf/probe_world.py` | Start a world image in a sandbox: startup time, listening ports, confined startup check |
+| `harbor_hf/score.py` | Combine `results/<job>.json` files into the per-task table and the mean over tasks |
 | `evals/ifbench/` | Standalone IFBench eval through Inference Providers (no Harbor, no sandboxes); see its README |
 
 ## How the sandbox backend works
@@ -40,6 +44,13 @@ orchestrator itself in a CPU Job. Built for
   terminus-2's tmux shell is started under it, and tmux is pre-installed during the build.
   Limits: UDP is not blocked; TCP to localhost is blocked too.
 - **Files.** Directory transfers are tar archives through the Sandbox file API.
+- **World tasks (prebuilt images).** The 12 PLE world tasks have multi-stage Dockerfiles; they
+  run from images built by `scripts/build_world_image.sh` (`HF_JOBS_IMAGE_TEMPLATE`). HF Jobs
+  can't pull private `cr.hf.co` images, so the sandbox starts from the public base and applies
+  the build layers itself with a short-lived pull-only token (`harbor_hf/registry.py`). The
+  task's healthcheck starts the apps; apps, agent and collect hook share one Landlock
+  confinement that allows TCP only to the apps' loopback ports (`HF_JOBS_SERVICE_PORTS`, never
+  80/443). Landlock filters ports, not addresses, so this isolation is weaker than `no-network`.
 
 ## Run
 

@@ -1,0 +1,346 @@
+"""Loopback model relay for agents running inside an HF sandbox (codex). Stdlib only.
+
+Started by harbor_hf.hf_jobs before Landlock confinement, so it alone can reach the model host:
+
+    python3 relay.py PORT UPSTREAM_HOST MODEL BILL_TO TOKEN_FILE
+
+- Holds the token: read from TOKEN_FILE, which it deletes; the process is non-dumpable, so
+  other processes (even root without CAP_SYS_PTRACE) can't read its environ or memory.
+- Forwards only /v1/* to https://UPSTREAM_HOST, adds the token and X-HF-Bill-To, pins `model`.
+- Translates OpenAI Responses requests (POST /v1/responses, what codex speaks) into Chat
+  Completions on the upstream: the HF router's /v1/responses rejects bodies over ~100 KB,
+  and codex resends the whole conversation every turn. The answer is streamed back as
+  Responses SSE events (response.created, output_text deltas, output_item.done for messages,
+  function calls and reasoning, response.completed with usage). codex's `namespace` tools (MCP
+  servers as mcp__<server>, sub-agents) become functions named <namespace>__<tool>; calls are
+  returned as function_call items with `namespace` + `name`, as codex expects.
+"""
+
+import ctypes
+import http.client
+import http.server
+import json
+import os
+import ssl
+import sys
+import uuid
+
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0
+PORT, UPSTREAM, MODEL, BILL, TOKFILE = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+TOKEN = open(TOKFILE).read().strip()
+os.unlink(TOKFILE)
+CTX = ssl.create_default_context()
+
+
+def _upstream(method, path, body, accept="application/json"):
+    h = {"Authorization": "Bearer " + TOKEN, "Accept-Encoding": "identity",
+         "Content-Type": "application/json", "Accept": accept}
+    if BILL:
+        h["X-HF-Bill-To"] = BILL
+    c = http.client.HTTPSConnection(UPSTREAM, 443, context=CTX, timeout=900)
+    c.request(method, path, body=body, headers=h)
+    return c, c.getresponse()
+
+
+# ----------------------------------------------------------- Responses -> Chat request
+
+def _text(content):
+    """Responses content (str or parts) -> chat content (str, or parts when images)."""
+    if isinstance(content, str):
+        return content
+    parts, has_image = [], False
+    for p in content or []:
+        t = p.get("type")
+        if t in ("input_text", "output_text", "text", "summary_text"):
+            parts.append({"type": "text", "text": p.get("text", "")})
+        elif t == "input_image":
+            url = p.get("image_url") or (p.get("image") or {}).get("url")
+            if url:
+                parts.append({"type": "image_url", "image_url": {"url": url}})
+                has_image = True
+        elif t == "refusal":
+            parts.append({"type": "text", "text": p.get("refusal", "")})
+    if has_image:
+        return parts
+    return "".join(p["text"] for p in parts)
+
+
+def _output_text(out):
+    if isinstance(out, str):
+        return out
+    if isinstance(out, list):
+        return _text(out)
+    if isinstance(out, dict):
+        return out.get("content") if isinstance(out.get("content"), str) else json.dumps(out)
+    return json.dumps(out)
+
+
+def to_chat(req):
+    msgs = []
+    if req.get("instructions"):
+        msgs.append({"role": "system", "content": req["instructions"]})
+    items = req.get("input")
+    if isinstance(items, str):
+        items = [{"type": "message", "role": "user", "content": items}]
+    pending = None  # assistant message collecting text + tool calls
+    for it in items or []:
+        t = it.get("type", "message")
+        if t == "message":
+            role = it.get("role", "user")
+            role = "system" if role == "developer" else role
+            content = _text(it.get("content"))
+            if role == "assistant":
+                if pending is None or pending.get("_closed"):
+                    pending = {"role": "assistant", "content": ""}
+                    msgs.append(pending)
+                pending["content"] = (pending["content"] or "") + (content if isinstance(content, str) else "")
+                continue
+            pending = None
+            if role == "system" and msgs and msgs[-1]["role"] == "system" and isinstance(content, str):
+                msgs[-1]["content"] += "\n\n" + content
+            else:
+                msgs.append({"role": role, "content": content})
+        elif t in ("function_call", "custom_tool_call"):
+            if pending is None or pending.get("_closed"):
+                pending = {"role": "assistant", "content": None}
+                msgs.append(pending)
+            args = it.get("arguments") if t == "function_call" else json.dumps({"input": it.get("input", "")})
+            name = it.get("name")
+            if it.get("namespace"):
+                name = f"{it['namespace']}__{name}"
+            pending.setdefault("tool_calls", []).append({
+                "id": it.get("call_id") or it.get("id"), "type": "function",
+                "function": {"name": name, "arguments": args or "{}"}})
+        elif t in ("function_call_output", "custom_tool_call_output"):
+            if pending is not None:
+                pending["_closed"] = True
+            msgs.append({"role": "tool", "tool_call_id": it.get("call_id"),
+                         "content": _output_text(it.get("output"))})
+        # reasoning, web_search_call, etc.: not replayed to the chat API
+    for m in msgs:
+        m.pop("_closed", None)
+        if m["role"] == "assistant" and m.get("content") == "" and m.get("tool_calls"):
+            m["content"] = None
+    # tool messages must follow an assistant message with that call id; drop orphans
+    known, clean = set(), []
+    for m in msgs:
+        if m["role"] == "assistant":
+            known |= {c["id"] for c in m.get("tool_calls", [])}
+        if m["role"] == "tool" and m["tool_call_id"] not in known:
+            m = {"role": "user", "content": f"[tool output]\n{m['content']}"}
+        clean.append(m)
+    tools = []
+    namespaced = {}  # flat chat name -> (namespace, tool name)
+    flat_tools = []
+    for tool in req.get("tools") or []:
+        if tool.get("type") == "namespace":
+            # codex groups MCP servers (mcp__<server>) and sub-agent tools in namespaces; the
+            # chat API has none, so expose "<namespace>__<tool>" and map calls back.
+            for sub in tool.get("tools") or []:
+                flat = f"{tool['name']}__{sub.get('name')}"
+                namespaced[flat] = (tool["name"], sub.get("name"))
+                flat_tools.append(dict(sub, name=flat))
+        else:
+            flat_tools.append(tool)
+    for tool in flat_tools:
+        if tool.get("type") == "function":
+            tools.append({"type": "function", "function": {
+                "name": tool["name"], "description": tool.get("description", ""),
+                "parameters": tool.get("parameters") or {"type": "object", "properties": {}}}})
+        elif tool.get("type") == "custom":  # freeform tools: one string argument
+            tools.append({"type": "function", "function": {
+                "name": tool["name"], "description": tool.get("description", ""),
+                "parameters": {"type": "object", "properties": {"input": {"type": "string"}},
+                               "required": ["input"]}}})
+    body = {"model": MODEL or req.get("model"), "messages": clean, "stream": True,
+            "stream_options": {"include_usage": True}}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = req.get("tool_choice") if isinstance(req.get("tool_choice"), str) else "auto"
+        if "parallel_tool_calls" in req:
+            body["parallel_tool_calls"] = req["parallel_tool_calls"]
+    effort = (req.get("reasoning") or {}).get("effort")
+    if effort:
+        body["reasoning_effort"] = effort
+    if req.get("max_output_tokens"):
+        body["max_tokens"] = req["max_output_tokens"]
+    for k in ("temperature", "top_p"):
+        if k in req:
+            body[k] = req[k]
+    custom = {t["name"] for t in flat_tools if t.get("type") == "custom"}
+    return body, custom, namespaced
+
+
+# ------------------------------------------------------------------ the relay server
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _send_chunk(self, data: bytes):
+        self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+        self.wfile.flush()
+
+    def _event(self, etype, **payload):
+        payload["type"] = etype
+        self._send_chunk(f"event: {etype}\ndata: {json.dumps(payload)}\n\n".encode())
+
+    def _passthrough(self, body):
+        try:
+            c, r = _upstream(self.command, self.path, body, self.headers.get("Accept", "*/*"))
+        except Exception as e:
+            self.send_error(502, str(e)[:200])
+            return
+        self.send_response(r.status)
+        for k, v in r.getheaders():
+            if k.lower() not in ("transfer-encoding", "connection", "content-length", "content-encoding"):
+                self.send_header(k, v)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            while chunk := r.read1(65536):
+                self._send_chunk(chunk)
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+        finally:
+            c.close()
+
+    def _responses(self, req):
+        chat, custom, namespaced = to_chat(req)
+        try:
+            c, r = _upstream("POST", "/v1/chat/completions", json.dumps(chat).encode(), "text/event-stream")
+        except Exception as e:
+            self.send_error(502, str(e)[:200])
+            return
+        if r.status != 200:
+            err = r.read()
+            c.close()
+            self.send_response(r.status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(err)))
+            self.end_headers()
+            self.wfile.write(err)
+            return
+        rid = "resp_" + uuid.uuid4().hex
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        base = {"id": rid, "object": "response", "model": req.get("model"), "status": "in_progress",
+                "output": []}
+        self._event("response.created", response=base)
+        text, reasoning, calls, usage, finish = [], [], {}, {}, None
+        msg_id = "msg_" + uuid.uuid4().hex
+        msg_started = False
+        buf = b""
+        try:
+            while chunk := r.read1(65536):
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    line = line.strip()
+                    if not line.startswith(b"data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == b"[DONE]":
+                        continue
+                    try:
+                        ev = json.loads(data)
+                    except ValueError:
+                        continue
+                    if ev.get("usage"):
+                        usage = ev["usage"]
+                    for ch in ev.get("choices") or []:
+                        d = ch.get("delta") or {}
+                        finish = ch.get("finish_reason") or finish
+                        rc = d.get("reasoning_content") or d.get("reasoning")
+                        if rc:
+                            reasoning.append(rc)
+                        if d.get("content"):
+                            if not msg_started:
+                                msg_started = True
+                                self._event("response.output_item.added", output_index=0, item={
+                                    "type": "message", "id": msg_id, "role": "assistant",
+                                    "status": "in_progress", "content": []})
+                            text.append(d["content"])
+                            self._event("response.output_text.delta", item_id=msg_id, output_index=0,
+                                        content_index=0, delta=d["content"])
+                        for tc in d.get("tool_calls") or []:
+                            slot = calls.setdefault(tc.get("index", 0), {"id": None, "name": "", "args": []})
+                            if tc.get("id"):
+                                slot["id"] = tc["id"]
+                            fn = tc.get("function") or {}
+                            if fn.get("name"):
+                                slot["name"] += fn["name"]
+                            if fn.get("arguments"):
+                                slot["args"].append(fn["arguments"])
+        finally:
+            c.close()
+        out = []
+        if reasoning:
+            out.append({"type": "reasoning", "id": "rs_" + uuid.uuid4().hex,
+                        "summary": [{"type": "summary_text", "text": "".join(reasoning)}]})
+        if text:
+            out.append({"type": "message", "id": msg_id, "role": "assistant", "status": "completed",
+                        "content": [{"type": "output_text", "text": "".join(text), "annotations": []}]})
+        for _, slot in sorted(calls.items()):
+            args = "".join(slot["args"]) or "{}"
+            cid = slot["id"] or "call_" + uuid.uuid4().hex
+            if slot["name"] in custom:  # freeform tool: unwrap {"input": ...}
+                try:
+                    inp = json.loads(args).get("input", args)
+                except (ValueError, AttributeError):
+                    inp = args
+                out.append({"type": "custom_tool_call", "id": "ctc_" + uuid.uuid4().hex,
+                            "call_id": cid, "name": slot["name"], "input": inp, "status": "completed"})
+            else:
+                item = {"type": "function_call", "id": "fc_" + uuid.uuid4().hex, "call_id": cid,
+                        "name": slot["name"], "arguments": args, "status": "completed"}
+                if slot["name"] in namespaced:
+                    item["namespace"], item["name"] = namespaced[slot["name"]]
+                out.append(item)
+        for i, item in enumerate(out):
+            self._event("response.output_item.done", output_index=i, item=item)
+        pt = usage.get("prompt_tokens", 0)
+        ct = usage.get("completion_tokens", 0)
+        u = {"input_tokens": pt,
+             "input_tokens_details": {"cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0},
+             "output_tokens": ct,
+             "output_tokens_details": {"reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens", 0) or 0},
+             "total_tokens": usage.get("total_tokens", pt + ct)}
+        status = "incomplete" if finish == "length" and not calls else "completed"
+        done = dict(base, status=status, output=out, usage=u)
+        if status == "incomplete":
+            done["incomplete_details"] = {"reason": "max_output_tokens"}
+            self._event("response.incomplete", response=done)
+        else:
+            self._event("response.completed", response=done)
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
+
+    def handle_one(self):
+        if not self.path.startswith("/v1/"):
+            self.send_error(403)
+            return
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if n else None
+        req = None
+        if body:
+            try:
+                req = json.loads(body)
+            except ValueError:
+                req = None
+        if self.command == "POST" and self.path.split("?")[0] == "/v1/responses" and isinstance(req, dict):
+            self._responses(req)
+            return
+        if isinstance(req, dict) and "model" in req and MODEL:
+            req["model"] = MODEL
+            body = json.dumps(req).encode()
+        self._passthrough(body)
+
+    do_POST = do_GET = handle_one
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
