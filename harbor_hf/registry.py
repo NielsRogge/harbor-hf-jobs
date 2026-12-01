@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
 
@@ -65,6 +66,20 @@ def parse_ref(ref: str) -> tuple[str, str, str]:
     return registry, repo, digest or tag
 
 
+class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Blob downloads redirect to pre-signed storage URLs, which reject a second auth
+    mechanism; don't forward the registry token to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+        return new
+
+
+_OPENER = urllib.request.build_opener(_StripAuthOnRedirect)
+
+
 class _Registry:
     def __init__(self, registry: str, repo: str):
         self.base = f"https://{registry}/v2/{repo}"
@@ -102,7 +117,7 @@ class _Registry:
             if self.token:
                 req.add_header("Authorization", f"Bearer {self.token}")
             try:
-                return urllib.request.urlopen(req, timeout=300)
+                return _OPENER.open(req, timeout=300)
             except urllib.error.HTTPError as e:
                 challenge = e.headers.get("WWW-Authenticate", "")
                 if e.code == 401 and challenge.lower().startswith("bearer") and not self.token:
