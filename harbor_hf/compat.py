@@ -29,6 +29,9 @@ KNOWN_INCOMPATIBLE = {
     # Terminal-Bench 4.1: the verifier's app_worker.py chowns to a random uid up to
     # ~1e9 and drops to it; sandboxes can only map a limited uid range.
     "vba-userform-port": "verifier needs arbitrary uids (chown/setpriv to a random uid)",
+    # Its verifier's isolated benchmark worker (rewardkit Worker + seccomp IPC restriction)
+    # fails its setup in a sandbox (exit 70, no reward file).
+    "distributed-dedup": "verifier's isolated benchmark worker can't be set up in a sandbox",
 }
 
 

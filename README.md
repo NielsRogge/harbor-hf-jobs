@@ -133,7 +133,7 @@ BENCHMARK=terminal-bench N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 JOB_TIMEOUT=
 ```
 
 `TASKS=supported` (the default) selects the tasks `python -m harbor_hf.compat <tasks dir>`
-accepts. Of the 66 tasks in v4.1.0, **44** run on this backend; 22 are skipped:
+accepts. Of the 66 tasks in v4.1.0, **43** run on this backend; 23 are skipped:
 
 | Why | Tasks |
 |---|---|
@@ -142,8 +142,9 @@ accepts. Of the 66 tasks in v4.1.0, **44** run on this backend; 22 are skipped:
 | multi-stage build (4) | data-anonymization, mp-checkpoint-consolidation, risk-scorer-replay, vpp-loss-divergence |
 | base image runs as a non-root user but the build needs root (3) | freecad-impeller, freecad-platform-drawing, freecad-spring-clip |
 | verifier chowns to arbitrary uids, which sandboxes can't map (1) | vba-userform-port |
+| verifier's isolated benchmark worker fails its setup in a sandbox (1) | distributed-dedup |
 
-A score over the 44 tasks is therefore **not** comparable to the official 66-task
+A score over the 43 tasks is therefore **not** comparable to the official 66-task
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
 
