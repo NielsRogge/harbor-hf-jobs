@@ -4,7 +4,9 @@
 
 Each task takes the trial from the *last* listed job dir that has one with a reward (re-runs of
 infrastructure failures go last); `--exclude-trial NAME` drops a specific trial (e.g. an
-infra-killed one that was still graded). Task names come from each trial's result.json.
+infra-killed one that was still graded); `--zero-trial NAME` keeps a trial but scores it 0 (e.g. a
+contaminated trial that read the task's reference solution online). Task names come from each
+trial's result.json.
 
 Reports, like the LHTB 2.0 leaderboard: solved = reward >= 0.95 and mean reward (unscored = 0)
 over all 77 tasks, the original 46 and the 31 additions (30 reconstruction tasks `__NN` +
@@ -29,7 +31,7 @@ def is_new(task: str) -> bool:
     return bool(re.search(r"__\d\d$", task)) or task in NEW_NON_RECON
 
 
-def load_trials(job_dirs: list[Path], exclude: set[str]) -> dict[str, dict]:
+def load_trials(job_dirs: list[Path], exclude: set[str], zero: set[str] = frozenset()) -> dict[str, dict]:
     best: dict[str, dict] = {}
     for job in job_dirs:
         for res_path in sorted(job.glob("*/result.json")):
@@ -38,11 +40,15 @@ def load_trials(job_dirs: list[Path], exclude: set[str]) -> dict[str, dict]:
                 continue
             task = (r.get("task_name") or "").split("/")[-1] or res_path.parent.name.split("__")[0]
             reward = ((r.get("verifier_result") or {}).get("rewards") or {}).get("reward")
+            zeroed = r.get("trial_name") in zero
+            if zeroed:
+                reward = 0.0
             a = r.get("agent_result") or {}
             m = a.get("metadata") or {}
             row = {
                 "task": task, "trial": r.get("trial_name"), "job": job.name, "reward": reward,
-                "exception": (r.get("exception_info") or {}).get("exception_type"),
+                "exception": "contaminated (scored 0)" if zeroed
+                else (r.get("exception_info") or {}).get("exception_type"),
                 "phases": m.get("continue_until_timeout_phases"),
                 "checkpoints": [c.get("reward") for c in m.get("continue_until_timeout_checkpoints") or []],
                 "episodes": m.get("n_episodes"),
@@ -60,13 +66,15 @@ def main() -> None:
     ap.add_argument("--baseline", type=Path, help="leaderboard scores.json for comparison")
     ap.add_argument("--baseline-name", default="hy4")
     ap.add_argument("--exclude-trial", action="append", default=[])
+    ap.add_argument("--zero-trial", action="append", default=[],
+                    help="trial name to score 0 (contaminated), repeatable")
     ap.add_argument("--price-in", type=float, default=0.07e-6)
     ap.add_argument("--price-cached", type=float, default=0.003e-6)
     ap.add_argument("--price-out", type=float, default=0.281e-6)
     ap.add_argument("--md", type=Path)
     args = ap.parse_args()
 
-    rows = load_trials(args.jobs, set(args.exclude_trial))
+    rows = load_trials(args.jobs, set(args.exclude_trial), set(args.zero_trial))
     base = {}
     if args.baseline:
         for t in json.loads(args.baseline.read_text())["tasks"]:
