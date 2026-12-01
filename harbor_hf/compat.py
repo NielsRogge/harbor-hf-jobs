@@ -20,7 +20,19 @@ import tomllib
 from pathlib import Path
 
 from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile
-from harbor_hf.registry import is_image_ref
+from harbor_hf.registry import image_user, is_image_ref
+
+_USER_CACHE: dict[str, str | None] = {}
+
+
+def _default_user(ref: str) -> str | None:
+    if ref not in _USER_CACHE:
+        try:
+            _USER_CACHE[ref] = image_user(ref)
+        except Exception as exc:  # e.g. Docker Hub rate limits: don't skip on a guess
+            print(f"warning: could not read the default user of {ref}: {exc}", file=sys.stderr)
+            _USER_CACHE[ref] = None
+    return _USER_CACHE[ref]
 
 _IGNORED = {"LABEL", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK", "STOPSIGNAL", "VOLUME",
             "MAINTAINER", "ENV", "ARG", "WORKDIR", "USER", "SHELL"}
@@ -32,6 +44,14 @@ def dockerfile_problems(path: Path) -> list[str]:
     froms = [i for i in instrs if i.op == "FROM"]
     if len(froms) != 1:
         problems.append(f"{len(froms)}-stage build")
+    users = [i.args.split(":")[0].strip() for i in instrs if i.op == "USER"]
+    if froms and users and users[0] in ("root", "0"):
+        # `USER root` first means the base image runs as someone else; HF sandboxes
+        # run as the image's user and cannot become root.
+        ref = froms[0].args.split()[0]
+        default = _default_user(ref)
+        if default and default.split(":")[0] not in ("root", "0"):
+            problems.append(f"base image runs as non-root user {default!r} (needs root)")
     for ins in instrs:
         if ins.op in _IGNORED or ins.op == "FROM":
             continue

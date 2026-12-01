@@ -165,3 +165,13 @@ def fetch_image_paths(ref: str, paths: list[str], platform=("linux", "amd64")) -
             raise FileNotFoundError(f"{ref}: not in image: {missing}")
         (root / ".complete").touch()
         return root
+
+
+def image_user(ref: str, platform=("linux", "amd64")) -> str:
+    """The image's default ``USER`` ("" means root), from its config blob."""
+    registry, repo, reference = parse_ref(ref)
+    reg = _Registry(registry, repo)
+    manifest = reg.manifest(reference, platform)
+    with reg.get(f"blobs/{manifest['config']['digest']}") as r:
+        config = json.load(r)
+    return (config.get("config") or {}).get("User") or ""

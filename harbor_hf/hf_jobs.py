@@ -254,6 +254,7 @@ class HFJobsEnvironment(BaseEnvironment):
             **kwargs,
         )
         self._sandbox: Sandbox | None = None
+        self._sandbox_is_root = True  # set from `id -u` once the sandbox runs
         self._state = _BuildState()
         self._confined = False  # Landlock active for every exec from now on
         self._allowed_ports: list[int] = []
@@ -384,6 +385,8 @@ class HFJobsEnvironment(BaseEnvironment):
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
         await self._load_image_env()
+        uid = await self._raw_exec("id -u")
+        self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
@@ -442,6 +445,11 @@ class HFJobsEnvironment(BaseEnvironment):
                 st.workdir = wd
             elif ins.op == "USER":
                 st.user = _substitute(ins.args, scope).split(":")[0]
+                if st.user in ("root", "0") and not self._sandbox_is_root:
+                    raise DockerfileReplayError(
+                        "USER root, but the image runs as a non-root user and HF sandboxes "
+                        "cannot switch to root"
+                    )
             elif ins.op == "RUN":
                 body = ins.args
                 if body.startswith("["):
@@ -483,8 +491,11 @@ class HFJobsEnvironment(BaseEnvironment):
                 raise DockerfileReplayError(f"{ins.op} flag not supported: {flag}")
         st = self._state
         *srcs, dest = [_substitute(t, st.image_env | st.args | st.env) for t in tokens]
+        dest_is_dir = dest.endswith("/") or dest in (".", "..") or dest.endswith(("/.", "/.."))
         if not PurePosixPath(dest).is_absolute():
             dest = str(PurePosixPath(self._state.workdir) / dest)
+        if dest_is_dir and not dest.endswith("/"):
+            dest += "/"  # PurePosixPath drops a trailing "." ("COPY build.sbt ." -> /app/)
         context = self._build_context.resolve()
         if not from_image and any(c in s for s in srcs for c in "*?["):
             expanded = []
