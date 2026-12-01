@@ -360,6 +360,9 @@ class HFJobsEnvironment(BaseEnvironment):
             namespace=namespace,
             idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
             labels={
+                # Otherwise derived from the image ref, which with a pinned digest
+                # exceeds the 100-character limit on job names.
+                "name": f"harbor-{self.environment_name}"[:100],
                 "harbor-session": self.session_id[:63],
                 "harbor-env": self.environment_name[:63].replace("/", "_"),
             },
