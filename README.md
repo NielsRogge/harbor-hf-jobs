@@ -71,8 +71,11 @@ flowchart TD
 - **No image builds.** The sandbox starts from the Dockerfile's `FROM` image and the
   Dockerfile is replayed inside it (`RUN`, `ENV`, `ARG`, `WORKDIR`, `USER`, local
   `COPY`/`ADD`, `SHELL`). `COPY --from=<image>` (e.g. `ghcr.io/astral-sh/uv@sha256:… /uv`)
-  pulls those paths from the registry on the orchestrator and uploads them. Anything else
+  pulls those paths from the registry on the orchestrator and uploads them. `$VAR` in
+  `ENV` sees the base image's environment; `COPY` wildcards are expanded. Anything else
   (multi-stage, `COPY --from=<stage>`, remote `ADD`, `RUN --mount`) fails.
+- **Users.** A sandbox runs as the image's default user and can't become root, nor chown to
+  uids outside a limited range (`tar` in builds runs with `--no-same-owner`).
 - **Sizing.** The cheapest CPU flavor covering the task's cpus/memory (`HF_JOBS_FLAVOR` overrides).
 - **Network.** HF sandboxes have no `NET_ADMIN` and can't create network namespaces, so
   `no-network` is enforced with **Landlock** (kernel ≥ 6.7): every command after the build runs
@@ -130,15 +133,17 @@ BENCHMARK=terminal-bench N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 JOB_TIMEOUT=
 ```
 
 `TASKS=supported` (the default) selects the tasks `python -m harbor_hf.compat <tasks dir>`
-accepts. Of the 66 tasks in v4.1.0, **48** run on this backend; 18 are skipped:
+accepts. Of the 66 tasks in v4.1.0, **44** run on this backend; 22 are skipped:
 
 | Why | Tasks |
 |---|---|
 | docker-compose sidecar services (11) | ctr-optimization, cumulative-layout-shift, freight-dispatch-shift, heat-pump-warranty, intrastat-meldung, kv-live-surgery, legacy-utility-triage, live-database-cutover, medical-claims-processing, nextjs-performance, payments-pipeline-fix |
 | GPU (3) | fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader |
 | multi-stage build (4) | data-anonymization, mp-checkpoint-consolidation, risk-scorer-replay, vpp-loss-divergence |
+| base image runs as a non-root user but the build needs root (3) | freecad-impeller, freecad-platform-drawing, freecad-spring-clip |
+| verifier chowns to arbitrary uids, which sandboxes can't map (1) | vba-userform-port |
 
-A score over the 48 tasks is therefore **not** comparable to the official 66-task
+A score over the 44 tasks is therefore **not** comparable to the official 66-task
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
 

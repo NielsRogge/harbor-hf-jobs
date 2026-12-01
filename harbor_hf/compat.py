@@ -24,6 +24,13 @@ from harbor_hf.registry import image_user, is_image_ref
 
 _USER_CACHE: dict[str, str | None] = {}
 
+# Tasks that pass the static checks but fail on HF sandboxes at run time.
+KNOWN_INCOMPATIBLE = {
+    # Terminal-Bench 4.1: the verifier's app_worker.py chowns to a random uid up to
+    # ~1e9 and drops to it; sandboxes can only map a limited uid range.
+    "vba-userform-port": "verifier needs arbitrary uids (chown/setpriv to a random uid)",
+}
+
 
 def _default_user(ref: str) -> str | None:
     if ref not in _USER_CACHE:
@@ -93,6 +100,8 @@ def env_problems(env_dir: Path, cfg: dict, what: str) -> list[str]:
 
 
 def task_problems(task_dir: Path) -> list[str]:
+    if task_dir.name in KNOWN_INCOMPATIBLE:
+        return [KNOWN_INCOMPATIBLE[task_dir.name]]
     cfg = tomllib.loads((task_dir / "task.toml").read_text())
     env_cfg = cfg.get("environment", {})
     problems = env_problems(task_dir / "environment", env_cfg, "agent env")
