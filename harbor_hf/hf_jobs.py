@@ -316,10 +316,11 @@ def status(url):
     try:
         return urllib.request.urlopen(url, timeout=30, context=ctx).status
     except urllib.error.HTTPError as e:
-        return e.code
+        # 403 from the filter itself vs. an upstream 403 (e.g. bot-blocking sites)
+        return "filtered" if b"evaluation sandbox" in e.read(200) else e.code
     except Exception as e:
         if "Tunnel connection failed: 403" in str(e):
-            return 403
+            return "filtered"
         return f"{type(e).__name__}: {e}"[:200]
 r = {u: status(u) for u in sys.argv[1:]}
 print(r)
@@ -1121,11 +1122,11 @@ class HFJobsEnvironment(BaseEnvironment):
             got = ast.literal_eval((res.stdout or "").strip().splitlines()[-1])
         except Exception:
             raise RuntimeError(f"Filter check failed: {(res.stdout or '')[-300:]} {(res.stderr or '')[-300:]}")
-        leaks = [u for u, want in probes.items() if want == "deny" and got.get(u) != 403]
+        leaks = [u for u, want in probes.items() if want == "deny" and got.get(u) != "filtered"]
         if leaks:
             raise RuntimeError(f"URL filter let denied URLs through: { {u: got.get(u) for u in leaks} }")
         broken = {u: got.get(u) for u, want in probes.items()
-                  if want == "allow" and not (isinstance(got.get(u), int) and got[u] < 500 and got[u] != 403)}
+                  if want == "allow" and not (isinstance(got.get(u), int) and got[u] < 500)}
         if broken:
             # The web itself may be flaky; a denied-but-working filter is still safe.
             self.logger.warning(f"URL filter: allowed probes not OK: {broken}")
