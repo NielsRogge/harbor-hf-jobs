@@ -99,17 +99,21 @@ Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-re
 citing https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (repo public,
 PR #7 merged). terminus-2 results carry a protocol note (user's decision).
 
-| PR | Results | Live rank |
+| PR | Results | Live rank (2026-12-02) |
 |---|---|---|
 | https://huggingface.co/tencent/Hy4/discussions/5 | terminus-2 34.9 | 1 |
-| https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 2 |
-| https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 4 |
-| https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | not previewed (edits an existing file) |
-| https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | not previewed (edits an existing file) |
-| https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | Codex 15.2, terminus-2 27.3 | not previewed (edits an existing file) |
+| https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | 2, 6 |
+| https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | terminus-2 27.3, Codex 15.2 | 3, 11 |
+| https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
+| https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
 
-PRs that append to an existing `.eval_results` file preview main's version until merged (skill
-gotcha); never close them in a sweep. Re-check with the skill's `sweep_eval_prs.py` (dry run first).
+The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
+which the board does not preview; at the user's request their PR branches were changed to leave
+that file as on main and put the results in `.eval_results/ple.yaml` (the name GLM-5.2's official
+entry uses), so they show while open. The board lists both harness rows per model.
+
+Re-check with the skill's `sweep_eval_prs.py` (dry run first).
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
