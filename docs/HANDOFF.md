@@ -93,18 +93,23 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
-## Pending: Hub eval-results PRs for PLE (2026-12-02)
+## Hub eval-results PRs for PLE (opened 2026-12-02)
 
-User asked for `.eval_results` PRs on the six model repos via the paperswithcode skill
-`.agents/skills/port-evals-to-hub` (huggingface/paperswithcode). Decisions: include terminus-2
-results with a protocol note (user), cite `docs/ple-results.md` on main of this repo once it is
-public (PR NielsRogge/harbor-hf-jobs#7). Spec: `docs/ple-eval-results-spec.json` (8 results: codex +
-terminus-2 for Inkling-2-Mini/Small and GLM-5.3-Flash, terminus-2 for Hy4, GLM-5.3, Hy4-flash;
-board unit = percent, task_id `overall-score`). Dry run passed all checks (not declared anywhere,
-org repos, visible ranks 1-3); only warning: source page not fetchable yet. Open with, from the
-paperswithcode checkout: `uv run --with huggingface_hub python
-.agents/skills/port-evals-to-hub/scripts/open_eval_prs.py docs/ple-eval-results-spec.json --apply`,
-then confirm with `visible_view` and report PR links + live ranks.
+Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
+citing https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (repo public,
+PR #7 merged). terminus-2 results carry a protocol note (user's decision).
+
+| PR | Results | Live rank |
+|---|---|---|
+| https://huggingface.co/tencent/Hy4/discussions/5 | terminus-2 34.9 | 1 |
+| https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 2 |
+| https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 4 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | not previewed (edits an existing file) |
+| https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | not previewed (edits an existing file) |
+| https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | Codex 15.2, terminus-2 27.3 | not previewed (edits an existing file) |
+
+PRs that append to an existing `.eval_results` file preview main's version until merged (skill
+gotcha); never close them in a sweep. Re-check with the skill's `sweep_eval_prs.py` (dry run first).
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
