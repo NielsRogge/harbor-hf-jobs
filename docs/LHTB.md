@@ -723,3 +723,17 @@ this correctly (verified in traces), it only adds verifier runs and tokens.
 
 </details>
 
+
+## Hub eval-results PRs (2026-12-02)
+
+Opened with the `port-evals-to-hub` skill (huggingface/paperswithcode) for the `lhtb2_solved`
+task of `IntelligenceLab/Long-Horizon-Terminal-Bench`; source: the "Our results" table of
+https://github.com/zli12321/LHTB/issues/38. Notes carry the protocol and our deviations.
+
+| Model | value | PR | live rank |
+|---|---|---|---|
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | 29 (5 contaminated trials counted unsolved; 34 raw) | https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/discussions/89 | 1 |
+| tencent/Hy4-flash | 16 | https://huggingface.co/tencent/Hy4-flash/discussions/11 | 3 |
+| zai-org/GLM-5.3-Flash | 11 | https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/80 | after merge (appends to the existing file) |
+| thinkingmachines/Inkling-2-Small | 10 | https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/17 | after merge (appends) |
+| thinkingmachines/Inkling-2-Mini | 7 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/86 | after merge (appends) |
