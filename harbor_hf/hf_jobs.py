@@ -1127,7 +1127,8 @@ class HFJobsEnvironment(BaseEnvironment):
         for host, subs in sorted(self._deny_rules.items()):
             h = host.lstrip(".")
             probes[f"https://{h}/{subs[0].strip('/')}"] = "deny"
-            probes[f"https://{h}/"] = "allow"
+            if not host.startswith("."):  # a bare parent domain may serve nothing
+                probes[f"https://{h}/"] = "allow"
         for host in sorted(self._deny_hosts):
             probes[f"https://{host.lstrip('.')}/"] = "deny"
         probes["https://pypi.org/simple/pip/"] = "allow"

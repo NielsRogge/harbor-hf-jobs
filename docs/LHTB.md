@@ -321,9 +321,31 @@ DeepSeek-V4-Pro, DeepSeek-V4-Flash x2), none on LHTB 1.0; details and a draft re
 authors (not sent) in `docs/LHTB_contamination_report.md`. Scan reports:
 `huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
 
-Mitigation for future runs here (not implemented yet): deny the LHTB GitHub repo/raw files, the
-LHTB datasets on the Hub and the `zli12321/*` / `zhongzhi660/*` Docker Hub repos for
-`allow_internet` tasks.
+Mitigation (since 2026-12-02, default in `scripts/run_lhtb.sh`; `LHTB_URL_FILTER=0` disables it):
+`allow_internet` tasks run in the "filtered" network mode (`HF_JOBS_URL_DENYLIST`,
+`harbor_hf/hf_jobs.py`). Landlock confines the sandbox to a loopback proxy that tunnels the web
+except: refused hosts (the authors' GitHub Pages, Harbor Hub, code-search engines such as
+sourcegraph.com and grep.app, GitHub mirrors/CDNs, fetch proxies such as r.jina.ai,
+*.translate.goog, allorigins, archive.today), and, on intercepted hosts (GitHub incl. API/raw/
+codeload/gists, the HF Hub incl. *.hf.co, Docker Hub, jsDelivr, GitLab/Gitee/Codeberg/Bitbucket,
+archive.org), any URL containing a benchmark marker (`zli12321`, `zhongzhi660`, `lhtb`,
+`long-horizon-terminal`, `intelligencelab`, `silrlab`, `harborframework`). Intercepted hosts are
+TLS-terminated with a per-run CA added to the sandbox trust stores; one request per connection.
+The proxy deletes its rules and key once loaded; a startup self-check requires every denied probe
+to be refused; each trial's `agent/phase-audit.txt` includes the proxy's deny log. Only HTTP(S)
+works in this mode (no ssh/raw TCP).
+
+Smoke tests (DeepSeek-V4.1-Flash, foldseek / nrel-pysam / dicom, 40 min): the first filter
+version blocked GitHub/HF/Docker Hub but the agent read the filter config and fetched
+nrel-pysam's hidden tests via sourcegraph.com's raw endpoint (reward 1.0; run
+`lhtb2-filter-smoke-deepseek-20261202`). With the hardened filter (run
+`lhtb2-filter-smoke2-deepseek-20261202`) its lookups were refused (GitHub repo search, a guessed
+`git clone`, Docker Hub tokens) and no trial obtained benchmark material (nrel-pysam 1.0 without
+any URL, foldseek 0.78, dicom 0.88). This raises the bar but cannot be airtight: any open proxy or
+unlisted mirror reopens it. The real fix is upstream (solutions/tests out of the public repo).
+
+Context: `MAX_INPUT_TOKENS` defaults to 262144 for LHTB runs (terminus-2 summarizes before it),
+to cap the per-step prompt size and cost (the 2026-12-01 runs used 1M).
 
 ### Failures
 
