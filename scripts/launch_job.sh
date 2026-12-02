@@ -28,7 +28,8 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" | base64 | tr -d '\n')"
+# Code only (docs would push the env var past the 128 KB argument limit).
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
