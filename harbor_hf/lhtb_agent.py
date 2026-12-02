@@ -128,7 +128,8 @@ class LHTBTerminus2(Terminus2):
         try:
             res = await environment.exec(
                 "for d in /tests /logs/verifier; do printf '%s: ' $d; "
-                "[ -d $d ] && (ls -A $d | head -20 | tr '\\n' ' ') || printf absent; echo; done",
+                "[ -d $d ] && (ls -A $d | head -20 | tr '\\n' ' ') || printf absent; echo; done; "
+                "f=/opt/.hf-jobs-filter/denied.log; [ -s $f ] && { echo 'URL filter denied:'; tail -n 50 $f; } || true",
                 timeout_sec=60, user="root")
             text = (res.stdout or "") + (res.stderr or "")
         except Exception as e:  # the audit must never break a trial

@@ -31,6 +31,9 @@
 #   PRICE_IN / PRICE_OUT  $/token for Harbor's cost estimate  (default: Hy4-flash deepinfra)
 #   REASONING_EFFORT (default: high; "default" = not sent)   MAX_TOKENS (default: 32768)
 #   LHTB_CONTINUATION  same-conversation (default) | restart-per-phase
+#   MAX_INPUT_TOKENS   context terminus-2 manages to (default: 262144; summarizes before it)
+#   LHTB_URL_FILTER    1 (default): block the benchmark's own sources on allow_internet tasks
+#                      (HF_JOBS_URL_DENYLIST); 0: unfiltered internet, as in the official runs
 set -euo pipefail
 
 TASKS="${TASKS:-all}"
@@ -51,6 +54,23 @@ export HF_JOBS_NAMESPACE="${HF_JOBS_NAMESPACE:-${HF_BILL_TO:-}}"
 export LHTB_CHECKPOINT_INTERVAL_SEC="${LHTB_CHECKPOINT_INTERVAL_SEC:-1800}"
 export HB_VERIFIER_FEEDBACK_MODE=binary
 export LHTB_CONTINUATION="${LHTB_CONTINUATION:-same-conversation}"
+# Keep agents away from the benchmark's own answers on allow_internet tasks: the public LHTB repo
+# holds every solution/ and tests/, the leaderboard dataset publishes trajectories, and agents
+# were seen downloading both (docs/LHTB_contamination_report.md). Set HF_JOBS_URL_DENYLIST=""
+# (e.g. LHTB_URL_FILTER=0) to run with unfiltered internet like the official harness.
+LHTB_DENY="zli12321.github.io,hub.harborframework.com"
+for h in github.com api.github.com raw.githubusercontent.com codeload.github.com; do
+  LHTB_DENY+=",$h/zli12321,$h/zhongzhi660,$h/lhtb,$h/long-horizon-terminal"
+done
+for h in huggingface.co hf.co; do
+  LHTB_DENY+=",$h/intelligencelab,$h/silrlab,$h/harborframework,$h/lhtb,$h/long-horizon-terminal"
+done
+for h in hub.docker.com registry-1.docker.io auth.docker.io; do
+  LHTB_DENY+=",$h/zli12321,$h/zhongzhi660"
+done
+if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
+  export HF_JOBS_URL_DENYLIST="${HF_JOBS_URL_DENYLIST-$LHTB_DENY}"
+fi
 
 # --- LHTB harness drop-in, pinned by commit + checksum ---------------------------------------
 LHTB_COMMIT=679cd5ba069395410416fe569191462ef5125a35
@@ -123,7 +143,7 @@ cfg = {
                           "timeout": 1800, "num_retries": 8,
                           **({} if os.environ.get("REASONING_EFFORT", "high") == "default"
                              else {"reasoning_effort": os.environ.get("REASONING_EFFORT", "high")})},
-      "model_info": {"max_input_tokens": int(os.environ.get("MAX_INPUT_TOKENS", 1048576)),
+      "model_info": {"max_input_tokens": int(os.environ.get("MAX_INPUT_TOKENS", 262144)),
                      "max_output_tokens": int(os.environ.get("MAX_TOKENS", 32768)),
                      "input_cost_per_token": float(os.environ.get("PRICE_IN", 7e-08)),
                      "output_cost_per_token": float(os.environ.get("PRICE_OUT", 2.81e-07))},
