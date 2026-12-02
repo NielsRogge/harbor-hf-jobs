@@ -266,9 +266,9 @@ don't cache) and precision.
 
 | Model (provider) | solved /77 | orig /46 | new /31 | mean | leaderboard reference | unscored | inference cost |
 |---|---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 (coreweave, fp8), **contaminated trials scored 0** | **29** | 18 | 11 | **0.615** | DeepSeek-V4-Flash 9/77, 0.513 | 2 (agent) | ~$208 |
+| DeepSeek-V4.1-Flash-1017 (coreweave, fp8), **contaminated trials scored 0** | **29** | 18 | 11 | **0.615** | DeepSeek-V4-Flash 9/77, 0.513 (7/77 without its contaminated trials) | 2 (agent) | ~$208 |
 | DeepSeek-V4.1-Flash-1017, raw | 34 | 23 | 11 | 0.680 | | | |
-| GLM-5.3-Flash (together) | 11 | 6 | 5 | 0.508 | GLM-5.3 11/77, 0.532 | 2 (1 agent, 1 infra pending) | ~$637 |
+| GLM-5.3-Flash (together) | 11 | 6 | 5 | 0.518 | GLM-5.3 11/77, 0.532 (9/77 without its contaminated trials) | 1 (agent) | ~$636 |
 | Hy4-flash (deepinfra, fp4; 2026-11-30) | 16 | 5 | 11 | 0.557 | Hy4 15/77, 0.532 | 2 (agent) | ~$11 |
 | Inkling-2-Small (together) | 10 | 5 | 5 | 0.501 | none | 0 | ~$470 |
 | Inkling-2-Mini (deepinfra, fp4) | 7 | 3 | 4 | 0.462 | none | 0 | ~$197 |
@@ -280,7 +280,8 @@ Runs (archives + traces in `huggingface/lhtb-harbor-traces`):
 - Inkling-2-Small: job `6b0e8ce76c5d61fff192f0a2`, run `lhtb2-thinkingmachines-Inkling-2-Small-20261201-090203`.
 - GLM-5.3-Flash: job `6b0e8d6054072e8b717460d4`, run `lhtb2-zai-org-GLM-5.3-Flash-20261201-090401`;
   infra re-run `6b0f159c54072e8b71753c7b` (`...-20261201-184530`: nbody-accel-iterative,
-  proteomics_retention_time_alignment__02, sokoban); sokoban again in `6b0f404b6c5d61fff1941e6a`.
+  proteomics_retention_time_alignment__02, sokoban); sokoban again in `6b0f404b6c5d61fff1941e6a`
+  (`...-20261201-214730`).
 - DeepSeek-V4.1-Flash-1017: job `6b0e8dd854072e8b7174615c`, run
   `lhtb2-deepseek-ai-DeepSeek-V4.1-Flash-1017-20261201-090602`; infra re-run
   `6b0f075054072e8b71751ba9` (`...-20261201-174426`: epa-swmm-stormwater-regression-audit).
@@ -314,8 +315,11 @@ opensees-seismic-structural-regr__uJQUoEv`, reward 1.0) shows GPT-5.6-sol clonin
 sparse checkout of exactly this task (step 44), reading `tests/` and `solution/` (45-47), copying the
 reference `audit.py` into `/app` and running the hidden tests on it (48). Official runs give
 `allow_internet` tasks unrestricted internet while the solutions are public, so any submission can
-be affected. Not yet scanned across all submissions; not yet reported to the LHTB authors (pending
-the user's go-ahead).
+be affected. A scan of every leaderboard submission (`MODE=lhtb-audit`, `harbor_hf/lhtb_contamination.py`)
+found 7 counted LHTB 2.0 trials that obtained answers (GPT-5.6-sol, Kimi-K3, GLM-5.3 x2,
+DeepSeek-V4-Pro, DeepSeek-V4-Flash x2), none on LHTB 1.0; details and a draft report to the LHTB
+authors (not sent) in `docs/LHTB_contamination_report.md`. Scan reports:
+`huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
 
 Mitigation for future runs here (not implemented yet): deny the LHTB GitHub repo/raw files, the
 LHTB datasets on the Hub and the `zli12321/*` / `zhongzhi660/*` Docker Hub repos for
@@ -331,7 +335,7 @@ LHTB datasets on the Hub and the `zli12321/*` / `zhongzhi660/*` Docker Hub repos
 | GLM | satellite-flood-change-detection-audit | agent sent a NUL byte | agent |
 | GLM | nbody-accel-iterative | sandbox died | infra, re-run: 0.984 |
 | GLM | proteomics_retention_time_alignment__02 | `Sandbox API error (503)` | infra, re-run: 0.604 |
-| GLM | sokoban | sandbox died during the final verifier; re-run died again (`endpoint is in error` while resuming) | infra, second re-run pending |
+| GLM | sokoban | sandbox died during the final verifier; first re-run died again (`endpoint is in error` while resuming) | infra, second re-run: 0.781 |
 
 The NUL-byte failures would also crash Harbor's docker environment (Python rejects embedded NUL
 bytes in exec arguments), so they count as agent failures.
@@ -343,7 +347,7 @@ coreweave $0.006/M, together $0.03/M, deepinfra $0.015/M for Inkling-2-Mini, $0.
 
 | Model | prompt tokens (cached) | completion | cost |
 |---|---|---|---|
-| GLM-5.3-Flash | 20.4B (20.3B) | 36M | ~$637 |
+| GLM-5.3-Flash | 20.4B (20.3B) | 36M | ~$636 |
 | Inkling-2-Small | 11.4B (11.1B) | 46M | ~$470 |
 | DeepSeek-V4.1-Flash | 6.4B (6.3B) | 101M | ~$208 |
 | Inkling-2-Mini | 8.3B (7.2B) | 26M | ~$197 |
@@ -514,7 +518,7 @@ this correctly (verified in traces), it only adds verifier runs and tokens.
 | scientific-figure-data-reconstruction | orig | 0.040 |  | 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04 | 100 | 865 | AgentTimeoutError | 0.035 |
 | seismo_cross_correlation_lag__01 | new | 1.000 | yes | 1.00 | 0 | 159 | passed | 1.000 |
 | snake-obstacle-campaign | orig | 1.000 | yes | 1.00 | 0 | 58 | passed | 1.000 |
-| sokoban | orig | - |  | 0.50, 0.59, 0.60, 0.59, 0.59 | 5 | 672 | AgentTimeoutError | 0.594 |
+| sokoban | orig | 0.781 |  | 0.52, 0.59, 0.59, 0.71, 0.72 | 5 | 475 | AgentTimeoutError | 0.594 |
 | spice-ephemeris-regression | orig | 0.758 |  | 0.79, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.73, 0.76, 0.82, 0.82, 0.76, 0.76, 0.76, 0.73, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.79, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76, 0.76 | 56 | 469 | passed | 0.818 |
 | spot-scheduler-traces | orig | 0.976 | yes | 0.00, 0.97, 0.97, 0.98, 0.98, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97 | 18 | 361 | AgentTimeoutError | 0.983 |
 | sqlite_wal_recovery_audit__02 | new | 0.579 |  | 0.54, 0.54, 0.54, 0.54, 0.54, 0.58, 0.58, 0.58, 0.58 | 9 | 739 | AgentTimeoutError | 0.500 |
