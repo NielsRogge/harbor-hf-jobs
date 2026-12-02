@@ -203,10 +203,16 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
 _FILTER_PORT = 18445
 _FILTER_DIR = "/opt/.hf-jobs-filter"
 _FILTER_SCRIPT = r"""import json, socket, socketserver, ssl, sys, threading, time, urllib.parse
+import os
 PORT = int(sys.argv[1]); CFG = json.load(open(sys.argv[2]))
 DENY_HOSTS = set(CFG["deny_hosts"]); RULES = {h: tuple(v) for h, v in CFG["rules"].items()}
 LOG = CFG["log"]
 SRV = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); SRV.load_cert_chain(CFG["cert"], CFG["key"])
+# Keep the rules and the key out of the agent's reach: only this process (which confined
+# processes cannot ptrace) holds them from here on.
+for path in (sys.argv[2], CFG["key"], CFG["cert"], __file__):
+    try: os.remove(path)
+    except OSError: pass
 SRV.set_alpn_protocols(["http/1.1"])
 UP = ssl.create_default_context()
 if not UP.cert_store_stats().get("x509_ca"):
@@ -215,12 +221,21 @@ LOCK = threading.Lock()
 def log(kind, host, target):
     with LOCK, open(LOG, "a") as f:
         f.write(f"{time.strftime('%H:%M:%S')} {kind} {host} {target[:300]}\n")
+def host_denied(h):
+    return h in DENY_HOSTS or any(d.startswith(".") and (h.endswith(d) or h == d[1:]) for d in DENY_HOSTS)
+def rules_for(h):
+    if h in RULES:
+        return RULES[h]
+    for d, v in RULES.items():
+        if d.startswith(".") and (h.endswith(d) or h == d[1:]):
+            return v
+    return None
 def denied(host, target):
     h = host.lower()
-    if h in DENY_HOSTS:
+    if host_denied(h):
         return True
-    t = urllib.parse.unquote(urllib.parse.unquote(target)).lower()
-    return any(x in t for x in RULES.get(h, ()))
+    t = urllib.parse.unquote(urllib.parse.unquote(urllib.parse.unquote(target))).lower()
+    return any(x in t for x in (rules_for(h) or ()))
 def read_head(f):
     lines = []
     while True:
@@ -267,9 +282,9 @@ class Handler(socketserver.StreamRequestHandler):
         if method == "CONNECT":
             host, _, port = target.rpartition(":")
             host = host.strip("[]").lower(); port = int(port or 443)
-            if host in DENY_HOSTS:
+            if host_denied(host):
                 log("DENY", host, target); self.wfile.write(FORBIDDEN); return
-            if host not in RULES:
+            if rules_for(host) is None:
                 try:
                     up = socket.create_connection((host, port), timeout=30); up.settimeout(None)
                 except OSError:
@@ -335,8 +350,8 @@ def _parse_url_denylist(spec: str) -> tuple[set[str], dict[str, list[str]]]:
             continue
         host, _, sub = item.partition("/")
         host = host.lower()
-        if "*" in host or not host:
-            raise ValueError(f"HF_JOBS_URL_DENYLIST: exact hostnames only, not {item!r}")
+        if "*" in host or not host.strip("."):
+            raise ValueError(f"HF_JOBS_URL_DENYLIST: hostnames or .suffixes only, not {item!r}")
         if sub:
             rules.setdefault(host, []).append(sub.lower())
         else:
@@ -375,12 +390,14 @@ def _mitm_certs(hosts: list[str]) -> tuple[bytes, bytes, bytes]:
           .sign(ca_key, hashes.SHA256()))
     leaf_key = ec.generate_private_key(ec.SECP256R1())
     leaf = (x509.CertificateBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, key[0])]))
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, key[0].lstrip("."))]))
             .issuer_name(ca_name).public_key(leaf_key.public_key())
             .serial_number(x509.random_serial_number())
             .not_valid_before(now - datetime.timedelta(days=1))
             .not_valid_after(now + datetime.timedelta(days=30))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(h) for h in key]), critical=False)
+            .add_extension(x509.SubjectAlternativeName(
+                [x509.DNSName(n) for h in key for n in ((h[1:], "*" + h) if h.startswith(".") else (h,))]),
+                critical=False)
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
@@ -1108,16 +1125,18 @@ class HFJobsEnvironment(BaseEnvironment):
         """Denied URLs must get 403, others must still work (when the web is reachable)."""
         probes = {}
         for host, subs in sorted(self._deny_rules.items()):
-            probes[f"https://{host}/{subs[0].strip('/')}"] = "deny"
-            probes[f"https://{host}/"] = "allow"
+            h = host.lstrip(".")
+            probes[f"https://{h}/{subs[0].strip('/')}"] = "deny"
+            probes[f"https://{h}/"] = "allow"
         for host in sorted(self._deny_hosts):
-            probes[f"https://{host}/"] = "deny"
+            probes[f"https://{host.lstrip('.')}/"] = "deny"
         probes["https://pypi.org/simple/pip/"] = "allow"
         env = {k: v for k, v in self._state.env.items()
                if k.lower().endswith("_proxy") or k == "SSL_CERT_FILE"}
         res = await self._raw_exec(
             f"python3 {_FILTER_DIR}/check.py " + " ".join(shlex.quote(u) for u in probes),
             cwd="/", env=env, user="root", timeout_sec=180)
+        await self._raw_exec(f"rm -f {_FILTER_DIR}/check.py", cwd="/", user="root", timeout_sec=30)
         try:
             got = ast.literal_eval((res.stdout or "").strip().splitlines()[-1])
         except Exception:

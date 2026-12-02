@@ -58,15 +58,21 @@ export LHTB_CONTINUATION="${LHTB_CONTINUATION:-same-conversation}"
 # holds every solution/ and tests/, the leaderboard dataset publishes trajectories, and agents
 # were seen downloading both (docs/LHTB_contamination_report.md). Set HF_JOBS_URL_DENYLIST=""
 # (e.g. LHTB_URL_FILTER=0) to run with unfiltered internet like the official harness.
-LHTB_DENY="zli12321.github.io,hub.harborframework.com"
-for h in github.com api.github.com raw.githubusercontent.com codeload.github.com; do
-  LHTB_DENY+=",$h/zli12321,$h/zhongzhi660,$h/lhtb,$h/long-horizon-terminal"
-done
-for h in huggingface.co hf.co; do
-  LHTB_DENY+=",$h/intelligencelab,$h/silrlab,$h/harborframework,$h/lhtb,$h/long-horizon-terminal"
-done
-for h in hub.docker.com registry-1.docker.io auth.docker.io; do
-  LHTB_DENY+=",$h/zli12321,$h/zhongzhi660"
+# Hosts refused outright: the benchmark's sites, code-search engines and mirrors of GitHub, and
+# generic fetch proxies (an agent got the hidden tests through sourcegraph.com's raw endpoint;
+# another fetched pages through r.jina.ai). ".x" = x and its subdomains.
+LHTB_DENY="zli12321.github.io,.harborframework.com,.sourcegraph.com,grep.app,.searchcode.com"
+LHTB_DENY+=",.githack.com,.statically.io,.ghproxy.com,.ghproxy.net,kkgithub.com,.fastgit.org,.fastgit.xyz"
+LHTB_DENY+=",gitclone.com,github.dev,vscode.dev,.gitpod.io,.githubpreview.dev,zhongzhi660.github.io"
+LHTB_DENY+=",r.jina.ai,s.jina.ai,.allorigins.win,corsproxy.io,.translate.goog,webcache.googleusercontent.com"
+LHTB_DENY+=",archive.ph,archive.today,archive.is,12ft.io"
+# Intercepted hosts: requests whose URL contains a benchmark marker are refused, the rest pass.
+MARKERS="zli12321 zhongzhi660 lhtb long-horizon-terminal intelligencelab silrlab harborframework"
+for h in github.com api.github.com raw.githubusercontent.com codeload.github.com \
+         objects.githubusercontent.com gist.github.com gist.githubusercontent.com \
+         huggingface.co hf.co .hf.co hub.docker.com registry-1.docker.io auth.docker.io \
+         .jsdelivr.net gitee.com codeberg.org gitlab.com bitbucket.org .archive.org; do
+  for m in $MARKERS; do LHTB_DENY+=",$h/$m"; done
 done
 if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
   export HF_JOBS_URL_DENYLIST="${HF_JOBS_URL_DENYLIST-$LHTB_DENY}"
