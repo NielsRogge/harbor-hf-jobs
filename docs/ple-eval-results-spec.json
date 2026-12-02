@@ -1,0 +1,104 @@
+[
+ {
+  "repo": "thinkingmachines/Inkling-2-Mini",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (Inkling-2-Mini row, Codex column and terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 21.2,
+    "notes": "Harness: Codex 0.162.1 (reasoning effort high), 6-hour limit per task. Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (primeintellect)."
+   },
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 15.7,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (primeintellect)."
+   }
+  ]
+ },
+ {
+  "repo": "thinkingmachines/Inkling-2-Small",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (Inkling-2-Small row, Codex column and terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 27.8,
+    "notes": "Harness: Codex 0.162.1 (reasoning effort high), 6-hour limit per task. Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (primeintellect)."
+   },
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 23.1,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (primeintellect)."
+   }
+  ]
+ },
+ {
+  "repo": "zai-org/GLM-5.3-Flash",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (GLM-5.3-Flash row, Codex column and terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 15.2,
+    "notes": "Harness: Codex 0.162.1 (reasoning effort high), 6-hour limit per task. Mean of 3 runs on the 29 dev tasks (dataset revision e0c21fa). Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (fireworks-ai)."
+   },
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 27.3,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks (dataset revision e0c21fa). Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (fireworks-ai)."
+   }
+  ]
+ },
+ {
+  "repo": "tencent/Hy4",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (Hy4 row, terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 34.9,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (deepinfra)."
+   }
+  ]
+ },
+ {
+  "repo": "zai-org/GLM-5.3",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (GLM-5.3 row, terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 26.6,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (deepinfra)."
+   }
+  ]
+ },
+ {
+  "repo": "tencent/Hy4-flash",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (Hy4-flash row, terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 17.2,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (deepinfra)."
+   }
+  ]
+ }
+]
