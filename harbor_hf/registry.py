@@ -1,209 +1,211 @@
-"""Fetch files out of a container image without Docker: ``COPY --from=<image> ...``.
+"""Run a private cr.hf.co image in an HF sandbox, which can't pull it.
 
-Terminal-Bench Dockerfiles pull single binaries out of published images, e.g.
-``COPY --from=ghcr.io/astral-sh/uv@sha256:... /uv /uvx /root/.local/bin/``. A sandbox
-has no Docker, so the orchestrator downloads the image's layers from the registry
-(OCI distribution API, anonymous pull), extracts the requested paths into a local cache,
-and the environment uploads them. Pinned digests make the cache safe to share between
-trials; tag references are re-resolved per process.
+HF Jobs pull public images (and Spaces) but take no registry credentials, so a sandbox
+can't start from a private `cr.hf.co/<ns>/<repo>:<tag>` image. Kaniko builds
+(scripts/build_world_image.sh, `--single-snapshot`) are the public base image's layers
+plus a few build layers, so instead:
+
+1. On the orchestrator: get a short-lived *pull-only* registry token for that one repo
+   (never the HF token), the image manifest + config; the build layers are the ones the
+   config history attributes to kaniko (`plan()`).
+2. Start the sandbox from the public base image.
+3. In the sandbox, stream each non-base layer into `/` with tar and apply OCI whiteouts
+   (`LAYER_SCRIPT`, reads the plan from a file it deletes first).
+4. Use the image config's Env / WorkingDir / User for every exec.
+
+No harbor imports: the probe (harbor_hf.probe_world) uses this too.
 """
 
 from __future__ import annotations
 
-import gzip
-import hashlib
-import io
 import json
-import os
-import re
-import shutil
-import tarfile
-import tempfile
-import threading
-import time
-import urllib.error
-import urllib.parse
 import urllib.request
-from pathlib import Path, PurePosixPath
+
+from huggingface_hub import get_token, whoami
 
 _ACCEPT = ", ".join([
     "application/vnd.oci.image.index.v1+json",
-    "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
 ])
-_CACHE = Path(os.environ.get("HF_JOBS_IMAGE_CACHE", Path(tempfile.gettempdir()) / "hf-jobs-image-files"))
-_LOCKS: dict[str, threading.Lock] = {}
-_LOCKS_GUARD = threading.Lock()
 
 
-def is_image_ref(source: str) -> bool:
-    """True if a ``--from=`` value names an image rather than a build stage.
+def _get(url: str, token: str | None = None, accept: str | None = _ACCEPT) -> dict:
+    req = urllib.request.Request(url)
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    if accept:
+        req.add_header("Accept", accept)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
 
-    Stage names can't contain ``/``, ``:`` or ``@``; image references nearly always
-    do (``alpine`` alone is ambiguous, and treated as a stage, as Docker would if a
-    stage of that name existed).
-    """
-    return any(c in source for c in "/:@")
+
+def _platform_manifest(base_url: str, ref: str, token: str | None) -> dict:
+    m = _get(f"{base_url}/manifests/{ref}", token)
+    if "manifests" in m:  # index / manifest list: pick linux/amd64
+        d = next(x["digest"] for x in m["manifests"]
+                 if x.get("platform", {}).get("os") == "linux"
+                 and x.get("platform", {}).get("architecture") == "amd64")
+        m = _get(f"{base_url}/manifests/{d}", token)
+    return m
 
 
-def parse_ref(ref: str) -> tuple[str, str, str]:
-    """``[registry/]repo[:tag][@digest]`` -> (registry host, repository, tag or digest)."""
-    name, _, digest = ref.partition("@")
-    tag = "latest"
-    last = name.rsplit("/", 1)[-1]
-    if ":" in last:
-        name, tag = name.rsplit(":", 1)
-    first = name.split("/", 1)[0]
-    if "/" in name and ("." in first or ":" in first or first == "localhost"):
-        registry, repo = name.split("/", 1)
+def split_image(image: str) -> tuple[str, str, str]:
+    """'cr.hf.co/ns/repo:tag' -> (host, 'ns/repo', 'tag')."""
+    host, _, rest = image.partition("/")
+    repo, _, tag = rest.rpartition(":") if ":" in rest.split("/")[-1] else (rest, "", "latest")
+    return host, repo, tag or "latest"
+
+
+def _docker_hub_layers(image: str) -> set[str]:
+    name, _, tag = image.partition(":")
+    if "/" not in name:
+        name = f"library/{name}"
+    tok = _get(f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{name}:pull",
+               accept=None)["token"]
+    m = _platform_manifest(f"https://registry-1.docker.io/v2/{name}", tag or "latest", tok)
+    return {layer["digest"] for layer in m["layers"]}
+
+
+def is_private_hf_image(image: str) -> bool:
+    return image.startswith("cr.hf.co/")
+
+
+def plan(image: str, base_image: str) -> dict:
+    """Everything the sandbox needs to materialize `image` on top of `base_image`."""
+    host, repo, tag = split_image(image)
+    hf_token = get_token()
+    user = whoami(token=hf_token)["name"]
+    req = urllib.request.Request(
+        f"https://huggingface.co/api/registry/token?service=container_registry"
+        f"&scope=repository:{repo}:pull")
+    import base64
+    req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{hf_token}".encode()).decode())
+    with urllib.request.urlopen(req, timeout=60) as r:
+        tok = json.loads(r.read())
+    bearer = tok.get("token") or tok["access_token"]
+    base_url = f"https://{host}/v2/{repo}"
+    manifest = _platform_manifest(base_url, tag, bearer)
+    config = _get(f"{base_url}/blobs/{manifest['config']['digest']}", bearer, accept=None)
+    # Non-empty history entries map 1:1 to layers; kaniko marks its own (author "kaniko"),
+    # everything before is the base image (no Docker Hub lookup: it rate-limits).
+    hist = [h for h in config.get("history") or [] if not h.get("empty_layer")]
+    if len(hist) == len(manifest["layers"]) and any(h.get("author") == "kaniko" for h in hist):
+        n_base = next(i for i, h in enumerate(hist) if h.get("author") == "kaniko")
+        layers = manifest["layers"][n_base:]
     else:
-        registry, repo = "registry-1.docker.io", name
-        if "/" not in repo:
-            repo = f"library/{repo}"
-    if registry == "docker.io":
-        registry = "registry-1.docker.io"
-    return registry, repo, digest or tag
+        base_layers = _docker_hub_layers(base_image)
+        layers = [layer for layer in manifest["layers"] if layer["digest"] not in base_layers]
+    cfg = config.get("config") or {}
+    return {
+        "image": image,
+        "base_image": base_image,
+        "bearer": bearer,
+        "blob_url": f"{base_url}/blobs/",
+        "layers": [{"digest": layer["digest"], "size": layer["size"],
+                    "media_type": layer.get("mediaType", "")} for layer in layers],
+        "env": dict(e.split("=", 1) for e in cfg.get("Env") or [] if "=" in e),
+        "workdir": cfg.get("WorkingDir") or "/",
+        "user": (cfg.get("User") or "").split(":")[0] or None,
+    }
 
 
-class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
-    """Blob downloads redirect to pre-signed storage URLs, which reject a second auth
-    mechanism; don't forward the registry token to another host."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
-            new.remove_header("Authorization")
-        return new
-
-
-_OPENER = urllib.request.build_opener(_StripAuthOnRedirect)
-
-
-class _Registry:
-    def __init__(self, registry: str, repo: str):
-        self.base = f"https://{registry}/v2/{repo}"
-        self.repo = repo
-        self.token: str | None = None
-
-    def _auth(self, challenge: str) -> None:
-        params = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
-        url = f"{params['realm']}?service={params.get('service', '')}&scope=repository:{self.repo}:pull"
-        with urllib.request.urlopen(url, timeout=60) as r:
-            body = json.load(r)
-        self.token = body.get("token") or body.get("access_token")
-
-    def get(self, path: str, accept: str | None = None):
-        """GET with anonymous token auth; transient errors (Docker Hub 400/429/5xx) retried."""
-        for attempt in range(5):
-            try:
-                return self._get(path, accept)
-            except urllib.error.HTTPError as e:
-                body = e.read()[:300].decode(errors="replace")
-                if attempt == 4 or e.code not in (400, 408, 429, 500, 502, 503, 504):
-                    raise RuntimeError(f"GET {self.base}/{path}: HTTP {e.code}: {body}") from e
-                self.token = None  # a stale token can also be the cause
-                time.sleep(min(60, 5 * 2 ** attempt))
-            except (urllib.error.URLError, TimeoutError, ConnectionError):
-                if attempt == 4:
-                    raise
-                time.sleep(min(60, 5 * 2 ** attempt))
-
-    def _get(self, path: str, accept: str | None = None):
-        for _ in range(2):
-            req = urllib.request.Request(f"{self.base}/{path}")
-            if accept:
-                req.add_header("Accept", accept)
-            if self.token:
-                req.add_header("Authorization", f"Bearer {self.token}")
-            try:
-                return _OPENER.open(req, timeout=300)
-            except urllib.error.HTTPError as e:
-                challenge = e.headers.get("WWW-Authenticate", "")
-                if e.code == 401 and challenge.lower().startswith("bearer") and not self.token:
-                    self._auth(challenge)
-                    continue
-                raise
-        raise RuntimeError(f"Registry auth failed for {self.base}")
-
-    def manifest(self, reference: str, platform: tuple[str, str]) -> dict:
-        with self.get(f"manifests/{reference}", _ACCEPT) as r:
-            m = json.load(r)
-        if "manifests" in m:  # index / manifest list: pick the platform
-            for entry in m["manifests"]:
-                p = entry.get("platform", {})
-                if (p.get("os"), p.get("architecture")) == platform:
-                    return self.manifest(entry["digest"], platform)
-            raise ValueError(f"{self.base}: no {platform[0]}/{platform[1]} image")
-        return m
+PLAN_PATH = "/root/.hf-jobs-layers.json"
+SCRIPT_PATH = "/root/.hf-jobs-layers.py"
+# Runs as root in the sandbox (python3 is in the base image; curl may not be).
+LAYER_SCRIPT = r'''import json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
+plan = json.load(open(sys.argv[1])); os.unlink(sys.argv[1])  # the token never stays on disk
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+opener = urllib.request.build_opener(NoRedirect)
+SKIP = ("proc", "sys", "dev", "etc/hosts", "etc/hostname", "etc/resolv.conf", "tmp/termination-log",
+        "tmp/.sbx-server", ".hf-sbx-server")
+def stream(digest):
+    req = urllib.request.Request(plan["blob_url"] + digest)
+    req.add_header("Authorization", "Bearer " + plan["bearer"])
+    try:
+        return opener.open(req, timeout=120)
+    except urllib.error.HTTPError as e:  # 307 to storage: follow without our token
+        if e.code in (301, 302, 303, 307, 308):
+            return urllib.request.urlopen(e.headers["Location"], timeout=120)
+        raise
+t0 = time.time()
+for layer in plan["layers"]:
+    mt = layer["media_type"]
+    comp = "--zstd" if "zstd" in mt else ("-z" if "gzip" in mt or mt.endswith("tar.gz") else "-z")
+    excl = [f"--exclude={p}{s}" for s in SKIP for p in ("", "./", "/")]
+    names_path = f"/root/.hf-jobs-layer-names"
+    with open(names_path, "w") as names:
+        tar = subprocess.Popen([os.environ.get("HF_JOBS_TAR", "tar"), "-x", "-v", comp, "-f", "-", "-C", "/", "--numeric-owner",
+                                "--same-owner", "-p", "--overwrite", "--anchored", *excl],
+                               stdin=subprocess.PIPE, stdout=names)
+        src = stream(layer["digest"])
+        while chunk := src.read(1 << 20):
+            tar.stdin.write(chunk)
+        tar.stdin.close()
+        if tar.wait() != 0:
+            sys.exit(f"tar failed for {layer['digest']}")
+    wh = 0
+    for n in open(names_path).read().splitlines():
+        n = n.strip().lstrip("./")
+        base = os.path.basename(n.rstrip("/"))
+        if not base.startswith(".wh."):
+            continue
+        d = os.path.join("/", os.path.dirname(n.rstrip("/")))
+        os.unlink(os.path.join(d, base)) if os.path.lexists(os.path.join(d, base)) else None
+        if base == ".wh..wh..opq":  # opaque dir: rare in kaniko snapshots; lower leftovers stay
+            continue
+        target = os.path.join(d, base[4:])
+        if os.path.isdir(target) and not os.path.islink(target):
+            shutil.rmtree(target, ignore_errors=True)
+        elif os.path.lexists(target):
+            os.unlink(target)
+        wh += 1
+    os.unlink(names_path)
+    print(f"layer {layer['digest'][7:19]} {layer['size']/1e6:.0f} MB ({wh} whiteouts) "
+          f"done at {time.time()-t0:.0f}s", flush=True)
+print("ALL LAYERS APPLIED", flush=True)
+'''
 
 
-def _layer_tar(fileobj, media_type: str) -> tarfile.TarFile:
-    if "zstd" in media_type:
-        raise ValueError(f"zstd layers are not supported ({media_type})")
-    data = fileobj.read()
-    if data[:2] == b"\x1f\x8b":
-        data = gzip.decompress(data)
-    return tarfile.open(fileobj=io.BytesIO(data), mode="r:")
+def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
+    """Apply the plan's layers inside a running sandbox (as root). Returns the log.
 
-
-def fetch_image_paths(ref: str, paths: list[str], platform=("linux", "amd64")) -> Path:
-    """Extract ``paths`` from image ``ref`` into a cached rootfs dir and return it.
-
-    The returned dir mirrors the image filesystem for the requested paths only
-    (later layers win; whiteouts are honoured for the requested paths).
+    Runs in the background and is polled, so no single sandbox request stays open for
+    the many minutes a multi-GB layer takes.
     """
-    key = hashlib.sha256(json.dumps([ref, sorted(paths), platform]).encode()).hexdigest()[:24]
-    root = _CACHE / key
-    with _LOCKS_GUARD:
-        lock = _LOCKS.setdefault(key, threading.Lock())
-    with lock:
-        if (root / ".complete").exists():
-            return root
-        shutil.rmtree(root, ignore_errors=True)
-        root.mkdir(parents=True)
-        wanted = [str(PurePosixPath("/") / p).lstrip("/").rstrip("/") for p in paths]
+    import time
 
-        def selected(name: str) -> bool:
-            name = name.lstrip("./").rstrip("/")
-            return any(name == w or name.startswith(w + "/") for w in wanted)
-
-        registry, repo, reference = parse_ref(ref)
-        reg = _Registry(registry, repo)
-        manifest = reg.manifest(reference, platform)
-        for layer in manifest["layers"]:
-            with reg.get(f"blobs/{layer['digest']}") as blob:
-                tf = _layer_tar(blob, layer.get("mediaType", ""))
-            for m in tf.getmembers():
-                name = m.name.lstrip("./")
-                base = PurePosixPath(name).name
-                if base.startswith(".wh."):  # whiteout: drop the earlier file
-                    gone = str(PurePosixPath(name).parent / base[4:])
-                    if selected(gone):
-                        target = root / gone
-                        if target.is_dir() and not target.is_symlink():
-                            shutil.rmtree(target)
-                        elif target.exists() or target.is_symlink():
-                            target.unlink()
-                    continue
-                if not selected(name) or m.isdev():
-                    continue
-                target = root / name
-                if (target.exists() or target.is_symlink()) and not target.is_dir():
-                    target.unlink()
-                tf.extract(m, root, set_attrs=True, filter="tar")
-        missing = [p for p in wanted if not (root / p).exists() and not (root / p).is_symlink()]
-        if missing:
-            raise FileNotFoundError(f"{ref}: not in image: {missing}")
-        (root / ".complete").touch()
-        return root
-
-
-def image_user(ref: str, platform=("linux", "amd64")) -> str:
-    """The image's default ``USER`` ("" means root), from its config blob."""
-    registry, repo, reference = parse_ref(ref)
-    reg = _Registry(registry, repo)
-    manifest = reg.manifest(reference, platform)
-    with reg.get(f"blobs/{manifest['config']['digest']}") as r:
-        config = json.load(r)
-    return (config.get("config") or {}).get("User") or ""
+    log_path = "/root/.hf-jobs-layers.log"
+    sbx.files.write(SCRIPT_PATH, LAYER_SCRIPT)
+    sbx.files.write(PLAN_PATH, json.dumps(image_plan))
+    # Private copies of the interpreter and tar: the layers overwrite the originals, and a
+    # running executable can't be replaced in place ("Text file busy").
+    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
+            "/root/.hf-jobs-bin/python3 && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
+            shell=True, check=False)
+    pid_path = "/root/.hf-jobs-layers.pid"
+    sbx.run(f"HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup /root/.hf-jobs-bin/python3 {SCRIPT_PATH} "
+            f"{PLAN_PATH} > {log_path} 2>&1 & echo $! > {pid_path}", shell=True, check=False)
+    deadline = time.monotonic() + timeout
+    log = ""
+    while time.monotonic() < deadline:
+        time.sleep(10)
+        # Liveness by PID (a pattern match on the command line would match this shell).
+        r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
+                    shell=True, check=False, timeout=60)
+        log = r.stdout or ""
+        if "ALL LAYERS APPLIED" in log:
+            sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} {pid_path} /root/.hf-jobs-bin", shell=True,
+                    check=False)
+            return log.replace("__EXITED__", "").strip()
+        if "__EXITED__" in log:
+            # The script may have finished between the cat and the liveness check.
+            log = sbx.run(f"cat {log_path}", shell=True, check=False).stdout or log
+            if "ALL LAYERS APPLIED" in log:
+                continue
+            break
+    sbx.run(f"rm -f {PLAN_PATH}", shell=True, check=False)
+    raise RuntimeError(f"Applying {image_plan['image']} layers failed: {log[-2000:]}")

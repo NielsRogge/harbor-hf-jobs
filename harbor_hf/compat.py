@@ -20,7 +20,7 @@ import tomllib
 from pathlib import Path
 
 from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile
-from harbor_hf.registry import image_user, is_image_ref
+from harbor_hf.image_files import image_user, is_image_ref
 
 _USER_CACHE: dict[str, str | None] = {}
 

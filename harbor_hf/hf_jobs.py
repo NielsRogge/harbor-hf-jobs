@@ -12,7 +12,7 @@ The sandbox starts from the Dockerfile's ``FROM`` image and ``RUN``/``ENV``/
 ``ARG``/``WORKDIR``/``USER``/``COPY``/``ADD`` (local sources only) are applied in
 order. ``COPY --from=<image>`` (e.g. the ``uv`` binary from ghcr.io/astral-sh/uv)
 is served by pulling those paths from the registry on the orchestrator
-(``harbor_hf.registry``) and uploading them; ``SHELL`` changes how later ``RUN``s
+(``harbor_hf.image_files``) and uploading them; ``SHELL`` changes how later ``RUN``s
 are invoked. Anything else (multi-stage builds, ``COPY --from=<stage>``, remote
 ``ADD``, ``RUN --mount``, ...) raises, so a task is never silently built differently.
 
@@ -28,12 +28,33 @@ Limits: UDP is not blocked (Landlock has no UDP control), and TCP to localhost
 is blocked too. If Landlock is unavailable, ``start`` fails unless
 ``HF_JOBS_ALLOW_UNENFORCED_NETWORK=1`` is set.
 
+Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
+prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
+``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
+see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
+(the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
+image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
+applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
+
+Service tasks ("worlds"): a task with an [environment.healthcheck] starts services
+inside the sandbox (PLE: MCP gateway on 8000, MCP servers, web apps, databases).
+Docker's ``--network none`` still lets processes reach each other on loopback; with
+Landlock that becomes a TCP port allowlist: the ports from the Dockerfile's EXPOSE,
+the task's loopback MCP server URLs, environment/tools/{mcp,webapps}.json and
+HF_JOBS_SERVICE_PORTS (the apps' internal ports: databases, app servers). Services
+(started by the healthcheck) and the agent run under the same confinement, so the
+agent reaches the services, and nothing reaches other hosts except on those ports.
+
 Environment variables:
     HF_TOKEN                          token with job.write on the namespace
     HF_JOBS_NAMESPACE                 user or org to run and bill Jobs under
     HF_JOBS_FLAVOR                    force a flavor instead of sizing from the task
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
+    HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
+    HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
+                                      1800 for prebuilt images, which can be large)
 """
 
 from __future__ import annotations
@@ -66,9 +87,11 @@ from harbor.environments.tar_transfer import (
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
 
-from harbor_hf.registry import fetch_image_paths, is_image_ref
+from harbor_hf.image_files import fetch_image_paths, is_image_ref
 
 from huggingface_hub import Sandbox
+
+from harbor_hf import registry
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -104,6 +127,9 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
 os.close(fd)
 os.execvp(args[0], args)
 """
+# Commands that may run longer than this are run detached and polled (see _detached_exec).
+_STREAM_EXEC_MAX_SEC = 300
+
 _NET_CHECK = (
     "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
 )
@@ -152,6 +178,51 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
         "ok=b' 200 ' in s.recv(200);"
         f"sys.exit(0 if ok=={expect_ok} else 1)\""
     )
+
+
+# Model relay for agents that call the model from inside the sandbox (codex): a loopback
+# HTTP server started *before* confinement, so it alone can reach the model host. It holds
+# the token (read from a file it deletes; the process is non-dumpable, and Landlock already
+# forbids confined processes to ptrace it), forwards only /v1/* to the one upstream host,
+# adds auth + X-HF-Bill-To, pins the model id, and serves the Responses API on top of the
+# router's Chat Completions (harbor_hf/relay.py). The agent gets a dummy key.
+_RELAY_PORT = 18444
+_RELAY_PATH = "/opt/.hf-jobs-relay.py"
+_RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
+_RELAY_SCRIPT = (Path(__file__).parent / "relay.py").read_text()  # stdlib only
+# Installs an agent CLI while the sandbox still has network (agent setup runs confined).
+# {version} is substituted. Node from nodejs.org (the task images have python3, not node).
+_PREINSTALL = {
+    "codex": r"""set -e
+# Private Node in /opt/hf-codex-node: world images run their own apps on the system Node.
+N=/opt/hf-codex-node
+python3 -c "import urllib.request;urllib.request.urlretrieve('https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.gz','/tmp/node.tgz')"
+mkdir -p $N && tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
+PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @openai/codex@{version} \
+  >/tmp/.codex-install.log 2>&1 || { tail -20 /tmp/.codex-install.log; exit 1; }
+JS=$(readlink -f $N/bin/codex)
+# Launcher on PATH that uses the private Node. For `codex exec` with OPENAI_BASE_URL (the
+# relay), register it as a custom provider: as the built-in "openai" provider codex uses
+# OpenAI-only server-side compaction ("remote compaction v2 expected exactly one compaction
+# output item") and WebSockets; a custom Responses provider compacts locally over HTTP.
+cat > /usr/local/bin/codex <<SH
+#!/bin/sh
+if [ "\$1" = exec ] && [ -n "\$OPENAI_BASE_URL" ]; then
+  shift
+  exec $N/bin/node $JS exec -c model_provider=hfrelay \\
+    -c "model_providers.hfrelay={name=\\"hf-relay\\",base_url=\\"\$OPENAI_BASE_URL\\",env_key=\\"OPENAI_API_KEY\\",wire_api=\\"responses\\"}" "\$@"
+fi
+exec $N/bin/node $JS "\$@"
+SH
+chmod 755 /usr/local/bin/codex; chmod -R a+rX $N
+# codex provides apply_patch as a PATH alias of its native binary (argv[0] dispatch), but
+# refuses to create aliases when CODEX_HOME is under /tmp (where Harbor puts it).
+BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/null | grep -v '/bin/codex.js' | head -1)
+[ -n "$BIN" ] && ln -sf "$BIN" /usr/local/bin/apply_patch && ln -sf "$BIN" /usr/local/bin/applypatch
+codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
+  && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
+""",
+}
 
 
 class DockerfileReplayError(ValueError):
@@ -226,6 +297,52 @@ def _substitute(value: str, scope: dict[str, str]) -> str:
     return re.sub(r"\$\{(\w+)(?:(:[-+])([^}]*))?\}|\$(\w+)", sub, value)
 
 
+def _stages(instrs: list[_Instr]) -> list[tuple[str, str | None, list[_Instr]]]:
+    """Split into stages: (base image or parent stage, stage name, instructions)."""
+    stages: list[tuple[str, str | None, list[_Instr]]] = []
+    for ins in instrs:
+        if ins.op == "FROM":
+            toks = [t for t in ins.args.split() if not t.startswith("--")]
+            name = toks[2].lower() if len(toks) >= 3 and toks[1].upper() == "AS" else None
+            stages.append((toks[0], name, []))
+        elif stages:
+            stages[-1][2].append(ins)
+    return stages
+
+
+def _final_stage_chain(instrs: list[_Instr]) -> list[_Instr]:
+    """Instructions of the final stage and the stages it is built FROM, root first."""
+    stages = _stages(instrs)
+    by_name = {name: (base, body) for base, name, body in stages if name}
+    base, _, body = stages[-1]
+    chain = [body]
+    seen: set[str] = set()
+    while base.lower() in by_name and base.lower() not in seen:
+        seen.add(base.lower())
+        base, body = by_name[base.lower()]
+        chain.append(body)
+    return [i for body in reversed(chain) for i in body]
+
+
+def _final_base_image(instrs: list[_Instr]) -> str:
+    """The external image the final stage is ultimately built FROM."""
+    stages = _stages(instrs)
+    by_name = {name: base for base, name, _ in stages if name}
+    base = stages[-1][0]
+    seen: set[str] = set()
+    while base.lower() in by_name and base.lower() not in seen:
+        seen.add(base.lower())
+        base = by_name[base.lower()]
+    return base
+
+
+def _url_port(url: str | None) -> int | None:
+    m = re.match(r"^\w+://(127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?", url or "")
+    if not m:
+        return None
+    return int(m.group(2)) if m.group(2) else (443 if url.startswith("https") else 80)
+
+
 class HFJobsEnvironment(BaseEnvironment):
     @classmethod
     @override
@@ -274,6 +391,13 @@ class HFJobsEnvironment(BaseEnvironment):
             self._net_mode = "public"
             self._allowed_hosts = []
         self._needs_confinement = self._net_mode != "public"
+        # Agent env only (the verifier env is built from tests/, not environment/).
+        self._is_agent_env = self.environment_dir.name == "environment"
+        relay = os.environ.get("HF_JOBS_MODEL_RELAY", "") if self._is_agent_env else ""
+        # "host|model|bill_to", e.g. "router.huggingface.co|zai-org/GLM-5.3-Flash:fireworks-ai|huggingface"
+        self._relay = relay.split("|") if relay else None
+        self._preinstall = os.environ.get("HF_JOBS_AGENT_PREINSTALL", "") if self._is_agent_env else ""
+        self._prebuilt: str | None = None
 
     # ------------------------------------------------------------------ meta
 
@@ -335,6 +459,45 @@ class HFJobsEnvironment(BaseEnvironment):
             self.environment_dir, docker_image=self.task_env_config.docker_image
         )
 
+    @property
+    def _task_name(self) -> str:
+        # Both the agent env (environment/) and the verifier env (tests/) sit in the task dir.
+        return self.environment_dir.resolve().parent.name
+
+    def _service_ports(self) -> list[int]:
+        """Loopback ports the task's services use (only for tasks with a healthcheck)."""
+        if self.task_env_config.healthcheck is None:
+            return []
+        ports: set[int] = set()
+        if self._dockerfile.exists():
+            for ins in _parse_dockerfile(self._dockerfile.read_text()):
+                if ins.op == "EXPOSE":
+                    ports |= {int(p.split("/")[0]) for p in ins.args.split()
+                              if p.split("/")[0].isdigit()}
+        for srv in self.task_env_config.mcp_servers:
+            if (p := _url_port(srv.url)) is not None:
+                ports.add(p)
+        tools = self._build_context / "tools"
+        try:
+            for srv in json.loads((tools / "mcp.json").read_text()).get("mcpServers", {}).values():
+                if (p := _url_port(srv.get("url"))) is not None:
+                    ports.add(p)
+        except (OSError, ValueError, AttributeError):
+            pass
+        try:
+            for app in json.loads((tools / "webapps.json").read_text()).get("web_apps", []):
+                ports.add(int(app["port"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        extra = os.environ.get("HF_JOBS_SERVICE_PORTS", "")
+        for part in extra.split(","):
+            if "-" in part:
+                lo, hi = part.split("-")
+                ports |= set(range(int(lo), int(hi) + 1))
+            elif part.strip():
+                ports.add(int(part))
+        return sorted(ports)
+
     def _flavor(self) -> str:
         if forced := os.environ.get("HF_JOBS_FLAVOR"):
             return forced
@@ -355,14 +518,25 @@ class HFJobsEnvironment(BaseEnvironment):
             instrs = _parse_dockerfile(self._dockerfile.read_text())
         froms = [i for i in instrs if i.op == "FROM"]
         if len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
-            raise DockerfileReplayError("Only single-stage Dockerfiles are supported")
-
-        pre_from_args: dict[str, str] = {}
-        for ins in instrs:
-            if ins.op == "FROM":
-                break
-            pre_from_args.update(_parse_kv(ins.args))
-        image = _substitute(froms[0].args.split()[0], pre_from_args)
+            template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
+            if not template or not froms:
+                raise DockerfileReplayError(
+                    "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
+                    "to run from a prebuilt image)"
+                )
+            self._prebuilt = template.replace("{task}", self._task_name)
+            image = self._prebuilt
+            if registry.is_private_hf_image(image):
+                # Jobs can't pull private cr.hf.co images: start from the public base and
+                # apply the build layers inside the sandbox (see harbor_hf/registry.py).
+                image = _final_base_image(instrs)
+        else:
+            pre_from_args: dict[str, str] = {}
+            for ins in instrs:
+                if ins.op == "FROM":
+                    break
+                pre_from_args.update(_parse_kv(ins.args))
+            image = _substitute(froms[0].args.split()[0], pre_from_args)
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
@@ -380,18 +554,51 @@ class HFJobsEnvironment(BaseEnvironment):
                 "harbor-session": self.session_id[:63],
                 "harbor-env": self.environment_name[:63].replace("/", "_"),
             },
-            start_timeout=600.0,
+            start_timeout=float(os.environ.get(
+                "HF_JOBS_START_TIMEOUT", 1800 if self._prebuilt else 600)),
         )
         self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
 
         await self._load_image_env()
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
-        await self._replay(instrs[instrs.index(froms[0]) + 1 :])
+        if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
+            # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
+            # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
+            # (dozens of sandboxes pulling multi-GB layers) a CDN stream sometimes breaks off.
+            attempts = 4
+            for attempt in range(1, attempts + 1):
+                layer_plan = await asyncio.to_thread(registry.plan, self._prebuilt, image)
+                try:
+                    log = await asyncio.to_thread(
+                        registry.materialize, self._sandbox, layer_plan,
+                        self.task_env_config.build_timeout_sec)
+                    break
+                except RuntimeError as e:
+                    if attempt == attempts:
+                        raise
+                    self.logger.warning(f"Layer apply attempt {attempt} failed, retrying: {str(e)[-300:]}")
+                    await asyncio.sleep(15 * attempt)
+            self._state.env.update(layer_plan["env"])
+            self._state.workdir = layer_plan["workdir"]
+            self._state.user = layer_plan["user"]
+            self.logger.info(f"Prebuilt image {self._prebuilt} applied on {image}: {log.strip()}")
+        elif self._prebuilt:
+            # The image is the built Dockerfile; only exec defaults are not in our hands.
+            for ins in _final_stage_chain(instrs):
+                if ins.op == "WORKDIR":
+                    self._state.workdir = str(PurePosixPath(self._state.workdir) / ins.args)
+                elif ins.op == "USER":
+                    self._state.user = ins.args.split(":")[0]
+            self.logger.info(f"Prebuilt image {image}: Dockerfile not replayed")
+        else:
+            await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
-            self.logger.info("Task-image grader: task image replayed, tests/ copied to /tests")
+            self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
+        await self._preinstall_agent()
+        await self._start_model_relay()
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
@@ -537,6 +744,44 @@ class HFJobsEnvironment(BaseEnvironment):
 
     # ---------------------------------------------------------------- network
 
+    async def _preinstall_agent(self) -> None:
+        """HF_JOBS_AGENT_PREINSTALL=<agent>@<version> (e.g. codex@0.162.1), agent env only."""
+        if not self._preinstall:
+            return
+        agent, _, version = self._preinstall.partition("@")
+        script = _PREINSTALL[agent].replace("{version}", version)
+        res = await self._raw_exec(script, cwd="/", env=self._state.env or None, user="root",
+                                   timeout_sec=1200)
+        if res.return_code != 0:
+            raise RuntimeError(f"Preinstalling {self._preinstall} failed: "
+                               f"{(res.stdout or '')[-1500:]}{(res.stderr or '')[-1500:]}")
+        self.logger.info(f"Preinstalled {self._preinstall}: {(res.stdout or '').strip()[-200:]}")
+
+    async def _start_model_relay(self) -> None:
+        if not self._relay:
+            return
+        host, model, bill = (self._relay + ["", ""])[:3]
+        from huggingface_hub import get_token
+
+        sbx = self._require()
+        await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
+        await asyncio.to_thread(
+            sbx.run,
+            f"chmod 600 {_RELAY_TOKEN_PATH}; exec python3 {_RELAY_PATH} {_RELAY_PORT} "
+            f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH}",
+            shell=True, cwd="/", background=True,
+        )
+        wait = await self._raw_exec(
+            f"for i in $(seq 1 50); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
+            f"socket.create_connection(('127.0.0.1',{_RELAY_PORT}),timeout=1)\" 2>/dev/null && exit 0; "
+            "sleep 0.2; done; exit 1", cwd="/", user="root", timeout_sec=30)
+        if wait.return_code != 0:
+            raise RuntimeError("Model relay did not start")
+        self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
+        self._needs_confinement = True  # the relay is pointless without it
+        self.logger.info(f"Model relay on 127.0.0.1:{_RELAY_PORT} -> {host} (model {model})")
+
     async def _setup_network_control(self) -> None:
         if not self._needs_confinement:
             return
@@ -554,6 +799,12 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
+        if service_ports := self._service_ports():
+            # Landlock filters ports, not addresses: never open the web's own ports.
+            if bad := {80, 443} & set(service_ports):
+                raise ValueError(f"Service ports {sorted(bad)} would allow web access to any host")
+            self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
+            self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
@@ -581,7 +832,8 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"HTTPS via proxy to {self._allowed_hosts}"
             )
         else:
-            self.logger.info("Landlock confinement active: outbound TCP denied")
+            self.logger.info("Landlock confinement active: outbound TCP denied"
+                             + (f" except to ports {self._allowed_ports}" if self._allowed_ports else ""))
 
     async def _start_allowlist_proxy(self) -> None:
         if not self._allowed_hosts:
@@ -605,7 +857,8 @@ class HFJobsEnvironment(BaseEnvironment):
         if wait.return_code != 0:
             raise RuntimeError("Allowlist proxy did not start")
         loopback = os.environ.get("HF_JOBS_LOOPBACK_PORTS", "8765")
-        self._allowed_ports = [_PROXY_PORT, *(int(p) for p in loopback.split(",") if p)]
+        self._allowed_ports = sorted(set(self._allowed_ports) | {
+            _PROXY_PORT, *(int(p) for p in loopback.split(",") if p)})
         proxy = f"http://127.0.0.1:{_PROXY_PORT}"
         self._state.env.update({
             "HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,
@@ -650,6 +903,8 @@ class HFJobsEnvironment(BaseEnvironment):
             ports = ",".join(str(p) for p in self._allowed_ports)
             command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
                        f"sh -c {shlex.quote(command)}")
+        if timeout_sec is None or timeout_sec > _STREAM_EXEC_MAX_SEC:
+            return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec)
         res = await asyncio.to_thread(
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,
@@ -658,6 +913,86 @@ class HFJobsEnvironment(BaseEnvironment):
             note = f"\n[hf-jobs] command ended without an exit status (timeout={timeout_sec}s)"
             return ExecResult(stdout=res.stdout, stderr=(res.stderr or "") + note, return_code=124)
         return ExecResult(stdout=res.stdout, stderr=res.stderr, return_code=res.exit_code)
+
+    async def _detached_exec(
+        self, command: str, *, cwd: str | None, env: dict[str, str] | None,
+        timeout_sec: float | None,
+    ) -> ExecResult:
+        """Run a possibly long command detached and poll for its exit code.
+
+        One streaming exec request for an hours-long command (codex runs as a single
+        `codex exec`) gets cut by the transport: RemoteProtocolError / truncated event
+        lines killed 8 of 87 trials of the first codex run. Detached + short polls avoids
+        holding a connection open. stdout/stderr go to files read back at the end.
+        """
+        sbx = self._require()
+        base = f"/tmp/.hf-jobs-exec-{uuid.uuid4().hex}"
+        wrapped = (f"( {command} ) >{base}.out 2>{base}.err </dev/null; "
+                   f"echo $? >{base}.rc.tmp; mv {base}.rc.tmp {base}.rc")
+        proc = await asyncio.to_thread(
+            sbx.run, f"exec setsid sh -c {shlex.quote(wrapped)}", shell=True, cwd=cwd,
+            env=env or None, background=True)
+        loop = asyncio.get_running_loop()
+        deadline = None if timeout_sec is None else loop.time() + timeout_sec
+
+        async def kill_session() -> None:  # setsid: the pid leads the command's session
+            try:
+                await asyncio.to_thread(
+                    sbx.run, f"kill -TERM -- -{proc.pid} 2>/dev/null; sleep 2; "
+                    f"kill -KILL -- -{proc.pid} 2>/dev/null; true", shell=True, check=False,
+                    timeout=60)
+            except Exception:
+                pass
+
+        try:
+            rc = await self._poll_rc(base, deadline, kill_session)
+        except asyncio.CancelledError:  # e.g. Harbor's agent timeout: stop the command too
+            await asyncio.shield(kill_session())
+            raise
+        out, err = await self._read_back(base)
+        await asyncio.to_thread(sbx.run, f"rm -f {base}.out {base}.err {base}.rc", shell=True,
+                                check=False, timeout=60)
+        if rc is None:
+            raise asyncio.TimeoutError(f"Command timed out after {timeout_sec}s")
+        return ExecResult(stdout=out, stderr=err, return_code=rc)
+
+    async def _poll_rc(self, base: str, deadline: float | None, on_timeout) -> int | None:
+        sbx = self._require()
+        loop = asyncio.get_running_loop()
+        delay = 0.2
+        while True:
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 5.0)
+            try:
+                res = await asyncio.to_thread(sbx.run, f"cat {base}.rc 2>/dev/null", shell=True,
+                                              timeout=60, check=False)
+            except Exception as e:  # a failed poll is not a failed command
+                self.logger.debug(f"exec poll failed: {e}")
+                continue
+            if (res.stdout or "").strip():
+                return int(res.stdout.strip())
+            if deadline is not None and loop.time() > deadline:
+                await on_timeout()
+                return None
+
+    async def _read_back(self, base: str) -> tuple[str, str]:
+        sbx = self._require()
+        texts = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for ext in ("out", "err"):
+                local = Path(tmp) / ext
+                try:
+                    # Keep at most the last 32 MB (agents tee their full logs to files anyway).
+                    await asyncio.to_thread(
+                        sbx.run, f"tail -c 33554432 {base}.{ext} > {base}.{ext}.tail 2>/dev/null",
+                        shell=True, check=False, timeout=120)
+                    await asyncio.to_thread(sbx.files.download, f"{base}.{ext}.tail", str(local))
+                    texts.append(local.read_text(errors="replace"))
+                except Exception:
+                    texts.append("")
+        await asyncio.to_thread(sbx.run, f"rm -f {base}.out.tail {base}.err.tail", shell=True,
+                                check=False, timeout=60)
+        return texts[0], texts[1]
 
     @override
     async def exec(

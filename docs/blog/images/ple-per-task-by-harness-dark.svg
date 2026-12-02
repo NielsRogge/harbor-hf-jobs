@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1034" viewBox="0 0 1200 1034" font-family="Inter, Helvetica, Arial, sans-serif">
+<rect width="1200" height="1034" fill="#1a1a19"/>
+<text x="32" y="44" font-size="24" font-weight="600" fill="#f0efec">GLM-5.3-Flash on PLE: per-task reward by harness</text>
+<text x="32" y="72" font-size="15" fill="#c3c2b7">Mean of 3 attempts per task · same model, tasks and judge · mean over 29 tasks: terminus-2 0.273, codex 0.152</text>
+<circle cx="39" cy="98" r="7" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="54" y="103" font-size="14" fill="#f0efec">terminus-2 (150-turn cap)</text>
+<circle cx="289" cy="98" r="7" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<text x="304" y="103" font-size="14" fill="#f0efec">codex 0.162.1</text>
+<text x="32" y="150" font-size="15" font-weight="600" fill="#f0efec">World tasks (12): apps + MCP servers in the sandbox</text>
+<text x="1140" y="150" font-size="13" fill="#c3c2b7" text-anchor="end">mean: terminus-2 0.333 · codex 0.214</text>
+<line x1="330.0" y1="164" x2="330.0" y2="476" stroke="#33332f" stroke-width="1"/>
+<line x1="532.5" y1="164" x2="532.5" y2="476" stroke="#33332f" stroke-width="1"/>
+<line x1="735.0" y1="164" x2="735.0" y2="476" stroke="#33332f" stroke-width="1"/>
+<line x1="937.5" y1="164" x2="937.5" y2="476" stroke="#33332f" stroke-width="1"/>
+<line x1="1140.0" y1="164" x2="1140.0" y2="476" stroke="#33332f" stroke-width="1"/>
+<text x="316" y="181.5" font-size="13" fill="#c3c2b7" text-anchor="end">solar-supplemental-review</text>
+<line x1="862.7" y1="177.0" x2="1031.2" y2="177.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="862.7" cy="177.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="1031.2" cy="177.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="207.5" font-size="13" fill="#c3c2b7" text-anchor="end">engineers-estimate-check</text>
+<line x1="400.5" y1="203.0" x2="764.4" y2="203.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="400.5" cy="203.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="764.4" cy="203.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="233.5" font-size="13" fill="#c3c2b7" text-anchor="end">solar-witness-test-package</text>
+<line x1="596.0" y1="229.0" x2="712.6" y2="229.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="596.0" cy="229.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="712.6" cy="229.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="259.5" font-size="13" fill="#c3c2b7" text-anchor="end">footing-settlement-verification</text>
+<line x1="613.0" y1="255.0" x2="621.6" y2="255.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="613.0" cy="250.5" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="621.6" cy="259.5" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="285.5" font-size="13" fill="#c3c2b7" text-anchor="end">fire-solve-convergence</text>
+<line x1="464.2" y1="281.0" x2="600.3" y2="281.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="464.2" cy="281.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="600.3" cy="281.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="311.5" font-size="13" fill="#c3c2b7" text-anchor="end">shoring-design-verification</text>
+<line x1="407.5" y1="307.0" x2="584.3" y2="307.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="407.5" cy="307.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="584.3" cy="307.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="337.5" font-size="13" fill="#c3c2b7" text-anchor="end">fill-compaction-acceptance</text>
+<line x1="462.8" y1="333.0" x2="570.0" y2="333.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="462.8" cy="333.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="570.0" cy="333.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="363.5" font-size="13" fill="#c3c2b7" text-anchor="end">emergency-spillway-check</text>
+<line x1="512.2" y1="359.0" x2="556.0" y2="359.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="512.2" cy="359.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="556.0" cy="359.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="389.5" font-size="13" fill="#c3c2b7" text-anchor="end">pre-application-capacity-response</text>
+<line x1="468.5" y1="385.0" x2="503.1" y2="385.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="468.5" cy="385.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="503.1" cy="385.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="415.5" font-size="13" fill="#c3c2b7" text-anchor="end">backfeed-energization-reply</text>
+<line x1="445.0" y1="411.0" x2="462.8" y2="411.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="445.0" cy="411.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="462.8" cy="411.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="441.5" font-size="13" fill="#c3c2b7" text-anchor="end">les-mesh-resolution</text>
+<line x1="395.9" y1="437.0" x2="452.0" y2="437.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="395.9" cy="437.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="452.0" cy="437.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="467.5" font-size="13" fill="#c3c2b7" text-anchor="end">permission-to-operate-memo</text>
+<line x1="366.7" y1="463.0" x2="385.1" y2="463.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="366.7" cy="463.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="385.1" cy="463.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="32" y="508" font-size="15" font-weight="600" fill="#f0efec">Other tasks (17)</text>
+<text x="1140" y="508" font-size="13" fill="#c3c2b7" text-anchor="end">mean: terminus-2 0.230 · codex 0.108</text>
+<line x1="330.0" y1="522" x2="330.0" y2="964" stroke="#33332f" stroke-width="1"/>
+<line x1="532.5" y1="522" x2="532.5" y2="964" stroke="#33332f" stroke-width="1"/>
+<line x1="735.0" y1="522" x2="735.0" y2="964" stroke="#33332f" stroke-width="1"/>
+<line x1="937.5" y1="522" x2="937.5" y2="964" stroke="#33332f" stroke-width="1"/>
+<line x1="1140.0" y1="522" x2="1140.0" y2="964" stroke="#33332f" stroke-width="1"/>
+<text x="316" y="539.5" font-size="13" fill="#c3c2b7" text-anchor="end">data-center-site-model</text>
+<line x1="330.0" y1="535.0" x2="1140.0" y2="535.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="330.0" cy="535.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="1140.0" cy="535.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="565.5" font-size="13" fill="#c3c2b7" text-anchor="end">fire-test-validation-memo</text>
+<line x1="483.1" y1="561.0" x2="615.7" y2="561.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="483.1" cy="561.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="615.7" cy="561.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="591.5" font-size="13" fill="#c3c2b7" text-anchor="end">foundation-strategy</text>
+<line x1="480.9" y1="587.0" x2="610.0" y2="587.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="480.9" cy="587.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="610.0" cy="587.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="617.5" font-size="13" fill="#c3c2b7" text-anchor="end">frame-extension-method</text>
+<line x1="530.9" y1="613.0" x2="580.8" y2="613.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="530.9" cy="613.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="580.8" cy="613.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="643.5" font-size="13" fill="#c3c2b7" text-anchor="end">lv-cable-sizing</text>
+<line x1="453.7" y1="639.0" x2="529.3" y2="639.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="453.7" cy="639.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="529.3" cy="639.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="669.5" font-size="13" fill="#c3c2b7" text-anchor="end">landscape-sheet-revision</text>
+<line x1="435.3" y1="665.0" x2="519.5" y2="665.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="435.3" cy="665.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="519.5" cy="665.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="695.5" font-size="13" fill="#c3c2b7" text-anchor="end">heat-rejection-life-cycle-cost</text>
+<line x1="484.4" y1="691.0" x2="505.5" y2="691.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="484.4" cy="691.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="505.5" cy="691.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="721.5" font-size="13" fill="#c3c2b7" text-anchor="end">cooling-water-flush-plan</text>
+<line x1="404.5" y1="717.0" x2="503.3" y2="717.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="404.5" cy="717.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="503.3" cy="717.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="747.5" font-size="13" fill="#c3c2b7" text-anchor="end">roof-deck-design</text>
+<line x1="422.3" y1="743.0" x2="486.1" y2="743.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="422.3" cy="743.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="486.1" cy="743.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="773.5" font-size="13" fill="#c3c2b7" text-anchor="end">mv-conveyance-study</text>
+<line x1="401.0" y1="769.0" x2="484.7" y2="769.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="401.0" cy="769.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="484.7" cy="769.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="799.5" font-size="13" fill="#c3c2b7" text-anchor="end">wind-diaphragm-shear</text>
+<line x1="390.2" y1="795.0" x2="472.6" y2="795.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="390.2" cy="795.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="472.6" cy="795.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="825.5" font-size="13" fill="#c3c2b7" text-anchor="end">division-26-specifications</text>
+<line x1="409.1" y1="821.0" x2="443.4" y2="821.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="409.1" cy="821.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="443.4" cy="821.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="851.5" font-size="13" fill="#c3c2b7" text-anchor="end">seismic-diaphragm-shear</text>
+<line x1="434.5" y1="847.0" x2="469.0" y2="847.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="434.5" cy="847.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="469.0" cy="847.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="877.5" font-size="13" fill="#c3c2b7" text-anchor="end">eor-review-corrections</text>
+<line x1="383.7" y1="873.0" x2="420.4" y2="873.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="383.7" cy="873.0" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="420.4" cy="873.0" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="903.5" font-size="13" fill="#c3c2b7" text-anchor="end">data-hall-device-takeoff</text>
+<line x1="362.9" y1="899.0" x2="367.5" y2="899.0" stroke="#5c5b55" stroke-width="2"/>
+<circle cx="362.9" cy="903.5" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="367.5" cy="894.5" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="929.5" font-size="13" fill="#c3c2b7" text-anchor="end">data-hall-mep-routing</text>
+<circle cx="330.0" cy="929.5" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="330.0" cy="920.5" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="316" y="955.5" font-size="13" fill="#c3c2b7" text-anchor="end">data-hall-mep-routing-offset</text>
+<circle cx="330.0" cy="955.5" r="6.5" fill="#d95926" stroke="#1a1a19" stroke-width="2"/>
+<circle cx="330.0" cy="946.5" r="6.5" fill="#3987e5" stroke="#1a1a19" stroke-width="2"/>
+<text x="330.0" y="982" font-size="13" fill="#9a9990" text-anchor="middle">0</text>
+<text x="532.5" y="982" font-size="13" fill="#9a9990" text-anchor="middle">0.25</text>
+<text x="735.0" y="982" font-size="13" fill="#9a9990" text-anchor="middle">0.5</text>
+<text x="937.5" y="982" font-size="13" fill="#9a9990" text-anchor="middle">0.75</text>
+<text x="1140.0" y="982" font-size="13" fill="#9a9990" text-anchor="middle">1</text>
+<text x="735.0" y="1006" font-size="13" fill="#c3c2b7" text-anchor="middle">reward (0–1), per-task mean of 3 attempts</text>
+</svg>
