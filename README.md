@@ -5,9 +5,9 @@ task sandboxes on [HF Jobs](https://huggingface.co/docs/hub/jobs-overview), mode
 [Inference Providers](https://huggingface.co/docs/inference-providers), and the Harbor
 orchestrator itself in a CPU Job. Each benchmark is a small profile
 (`harbor_hf/benchmarks/<name>.yaml`) run by one runner: [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam)
-(`ple`). [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench) (see
-[Terminal-Bench](#terminal-bench)) and Long-Horizon Terminal-Bench (`MODE=lhtb`, see
-`docs/LHTB.md`) still have their own scripts and are being moved to profiles.
+(`ple`), [Long-Horizon Terminal-Bench 2.0](https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench)
+(`lhtb`, see `docs/LHTB.md`) and [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench)
+(`terminal-bench`, see [Terminal-Bench](#terminal-bench)).
 
 ## Workflow
 
@@ -26,14 +26,13 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/live.py` | During a run: push each finished trial's trace + `results/<job>.json` |
 | `harbor_hf/regrade.py` | Re-run only the verifier for trials whose grading failed, from saved artifacts |
 | `harbor_hf/benchmark.py` | Benchmark profiles: task source + pinned revision, prepare hook, sandbox defaults, agent defaults, scoring, traces repo |
-| `harbor_hf/benchmarks/` | The profiles (`ple.yaml`, `terminal_bench.yaml`) and their prepare hooks (`ple.py`: judge allowlist) |
+| `harbor_hf/benchmarks/` | The profiles (`ple.yaml`, `lhtb.yaml`, `terminal_bench.yaml`) and their prepare hooks (`ple.py`: judge allowlist; `lhtb.py`: LHTB's continue-until-timeout harness and URL filter) |
 | `harbor_hf/run.py` | Runs any profile: fetch tasks, prepare, write the Harbor job config, run, stream traces |
 | `harbor_hf/scoring.py` | Score runs from `results/<job>.json`: mean over tasks or solved@threshold, with subsets and re-run merging |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
-| `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `scripts/run_ple.sh` = `BENCHMARK=ple` |
+| `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `run_ple.sh`, `run_lhtb.sh` and `run_terminal_bench.sh` set `BENCHMARK` and call it |
 | `harbor_hf/image_files.py` | Pulls files out of public registry images for `COPY --from=<image>` (no Docker) |
 | `harbor_hf/compat.py` | Lists which tasks of a dataset the backend can run, and why not the others |
-| `scripts/run_terminal_bench.sh` | Runs Terminal-Bench with Harbor + terminus-2 (`BENCHMARK=terminal-bench`) |
 | `scripts/regrade_job.sh` | Regrades a run from its archive in the dataset (what the regrade job executes) |
 | `scripts/status.sh` | Orchestrator jobs, running sandboxes, and a run's live per-task results |
 | `scripts/build_world_image.sh` | Build a PLE world task's multi-stage image with kaniko in an HF Job → private `cr.hf.co` |

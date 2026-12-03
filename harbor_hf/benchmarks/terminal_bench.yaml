@@ -1,28 +1,32 @@
 # Terminal-Bench (harborframework/terminal-bench): one Hub repo, one tag per release.
-# Status: profile only, not run yet; BENCHMARK=terminal-bench in scripts/launch_job.sh still uses
-# scripts/run_terminal_bench.sh (PR #5), whose backend additions (COPY --from=<image>, SHELL, ...)
-# this profile will reuse. The HF Jobs backend does not cover everything 4.1.0 uses:
-# 11/66 tasks use docker-compose, 5 have multi-stage Dockerfiles (need prebuilt images, as PLE's
-# world tasks), 3 request a GPU, and some request up to 16 vCPU / 32 GB.
+# Only tasks the HF Jobs backend can run are selected (harbor_hf.compat): for v4.1.0, 43 of 66.
+# The rest need docker-compose sidecars (11), multi-stage builds (4), GPUs (3), root on a
+# non-root base image (3), or run-time features sandboxes lack (2).
 name: terminal-bench
 title: Terminal-Bench
 source:
   type: hf
   repo: harborframework/terminal-bench
   repo_type: dataset
-  revision: v4.1.0
+  revision: "${TB_REVISION:-v4.1.0}"   # DATASET_REVISION also overrides
   tasks_dir: tasks
-sandbox: {}
 agents:
   terminus-2: {}
   codex: {reasoning_effort: high}
+harbor:
+  # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`.
+  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"
 scoring:
   # eval.yaml task ids: terminalbench_4_1 / terminalbench_4 / terminalbench_3 (one per tag)
   metric: mean
 traces:
-  repo: OpenEvals/terminal-bench-harbor-traces
-  job_prefix: tbench
+  repo: huggingface/terminal-bench-harbor-traces
+  job_prefix: "tb-{revision}"
+  card: harbor_hf/dataset_card_terminal_bench.md
 defaults:
   tasks: all
+  skip_unsupported: true
+  model_id: thinkingmachines/Inkling-2-Mini
+  provider: deepinfra
   n_attempts: 1
-  n_concurrent: 16
+  n_concurrent: 8

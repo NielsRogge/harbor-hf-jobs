@@ -6,10 +6,10 @@
 #
 # Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
-#                  | lhtb (Long-Horizon Terminal-Bench 2.0, scripts/run_lhtb.sh)
 #                  | lhtb-audit (scan the LHTB leaderboard for answer lookups, scripts/lhtb_audit.sh)
-#   BENCHMARK      ple (default) or another profile in harbor_hf/benchmarks/ (scripts/run_benchmark.sh)
-#                  | terminal-bench (scripts/run_terminal_bench.sh, its own runner for now)
+#                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
+#   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
+#                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -35,20 +35,15 @@ CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf 
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
+# Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
-case "$BENCHMARK" in
-  # Terminal-Bench keeps its own runner until it moves to harbor_hf/benchmarks/.
-  terminal-bench) RUN_ENTRY=scripts/run_terminal_bench.sh ;;
-  # Every other benchmark is a profile run by harbor_hf.run.
-  *) RUN_ENTRY=scripts/run_benchmark.sh ;;
-esac
+if [[ "$MODE" == lhtb ]]; then MODE=run; BENCHMARK=lhtb; fi  # old spelling of BENCHMARK=lhtb
 case "$MODE" in
-  run) ENTRY=$RUN_ENTRY ;;
+  run) ENTRY=scripts/run_benchmark.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
-  lhtb) ENTRY=scripts/run_lhtb.sh ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
-  *) echo "MODE must be run, regrade, selftest, lhtb or lhtb-audit"; exit 1 ;;
+  *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
@@ -92,7 +87,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label "harbor-orchestrator=$([[ $MODE == lhtb* ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
+  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"

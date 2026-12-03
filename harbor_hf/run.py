@@ -72,11 +72,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 # ---------------------------------------------------------------------------- pieces
 
-def set_sandbox_env(profile: benchmark.Profile) -> None:
+def set_profile_env(profile: benchmark.Profile) -> None:
+    """The profile's `sandbox` (HF_JOBS_*) and `env` defaults; variables already set win."""
     os.environ.setdefault("HF_JOBS_NAMESPACE", _env("HF_BILL_TO", ""))
-    for k, v in (profile.sandbox or {}).items():
+    for k, v in {**(profile.sandbox or {}), **(profile.env or {})}.items():
+        v = profile.fmt(v)
         if _env(k) is None and v not in (None, ""):
-            os.environ[k] = str(profile.fmt(v))
+            os.environ[k] = str(v)
 
 
 def router_preflight(model: str) -> None:
@@ -104,12 +106,12 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
 
         tdir = profile.source.get("tasks_dir", "tasks").strip("/")
         patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
-        snapshot_download(profile.source["repo"], repo_type=profile.source.get("repo_type", "dataset"),
+        snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
     elif st == "harbor_hub":
-        subprocess.run(["harbor", "download", profile.source["dataset"], "-o", str(dest)], check=True,
-                       stdout=subprocess.DEVNULL)
+        subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
+                       check=True, stdout=subprocess.DEVNULL)
         root = next(dest.rglob("task.toml")).parent.parent
     elif st == "local":
         root = Path(profile.fmt(profile.source["path"]))
@@ -166,8 +168,15 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     return out
 
 
+def _drop_unset(d):
+    """Agent kwargs whose value expanded to "" or "default" are not sent (provider default)."""
+    if isinstance(d, dict):
+        return {k: _drop_unset(v) for k, v in d.items() if v not in ("", "default", None)}
+    return d
+
+
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
-    d = profile.agent_defaults(a.agent)
+    d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = _env("HF_BILL_TO")
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
@@ -196,7 +205,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             cfg["import_path"] = d["import_path"]
         else:
             cfg["name"] = "terminus-2"
-    timeout = a.agent_timeout or profile.harbor.get("override_timeout_sec")
+    timeout = a.agent_timeout or profile.fmt(profile.harbor.get("override_timeout_sec"))
     if timeout:
         cfg["override_timeout_sec"] = float(timeout)
     return cfg
@@ -205,7 +214,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
 def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -> str:
     if a.job_name:
         return a.job_name
-    prefix = profile.traces.get("job_prefix", profile.name)
+    prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
@@ -240,6 +249,9 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("Set MODEL_ID and PROVIDER (no profile default)")
     model = f"{model_id}:{provider}"
     tasks_arg = a.tasks or profile.default("tasks", "all")
+    skip_unsupported = a.skip_unsupported or bool(profile.default("skip_unsupported", False))
+    if tasks_arg == "supported":  # scripts/run_terminal_bench.sh's TASKS=supported
+        tasks_arg, skip_unsupported = "all", True
     tasks = None if tasks_arg == "all" else [t for t in tasks_arg.split(",") if t]
     n_attempts = int(a.n_attempts or profile.default("n_attempts", 1))
     n_concurrent = int(a.n_concurrent or profile.default("n_concurrent", 4))
@@ -247,8 +259,13 @@ def main(argv: list[str] | None = None) -> int:
     jobs_dir = Path(a.jobs_dir)
     jobs_dir.mkdir(parents=True, exist_ok=True)
 
-    set_sandbox_env(profile)
-    print(f"Benchmark: {profile.name} ({profile.title}) source={profile.source.get('repo') or profile.source.get('dataset')}"
+    set_profile_env(profile)
+    card = profile.traces.get("card")
+    if card:
+        os.environ.setdefault("HF_TRACES_CARD", str((repo_root / card).resolve()))
+    if traces_repo and profile.traces.get("repo") and traces_repo != profile.fmt(profile.traces["repo"]):
+        print(f"Note: traces go to {traces_repo}, not the profile's {profile.fmt(profile.traces['repo'])}")
+    print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset'))}"
           f"@{profile.revision}")
     if not a.dry_run:
         router_preflight(model)
@@ -258,20 +275,22 @@ def main(argv: list[str] | None = None) -> int:
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")
-        if not a.skip_unsupported:
+        if not skip_unsupported:
             raise SystemExit(f"{len(bad)} task(s) need what the HF Jobs backend can't do yet; "
                              "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
         ids = [t for t in ids if t not in bad]
         tasks = ids
     hook = profile.prepare_hook()
     if hook:
-        root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent})
+        root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent,
+                                "dry_run": a.dry_run})
 
     name = job_name(profile, a, model_id)
+    job_level = {k: v for k, v in profile.fmt(profile.harbor or {}).items() if k != "override_timeout_sec"}
     config = {
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
-        "timeout_multiplier": float(profile.harbor.get("timeout_multiplier", 1.0)),
+        "timeout_multiplier": 1.0, **job_level,
         "environment": {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment",
                         "force_build": False, "delete": True},
         "agents": [agent_config(profile, a, model)],

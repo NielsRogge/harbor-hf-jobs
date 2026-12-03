@@ -95,7 +95,7 @@ MODE=lhtb TRACES_REPO=huggingface/lhtb-harbor-traces TASKS=all N_ATTEMPTS=1 N_CO
 ```
 
 Set `TRACES_REPO` explicitly: the session default points at the PLE dataset.
-`scripts/run_lhtb.sh` (inside the job) downloads the 77 tasks from Harbor Hub
+`scripts/run_lhtb.sh` (inside the job; the `lhtb` profile run by `harbor_hf.run`) downloads the 77 tasks from Harbor Hub
 (`harbor download silrlab/long-horizon-terminal-bench-2.0`; the HF dataset withholds tests/),
 installs LHTB's harness drop-in and runs Harbor with a generated job config.
 `scripts/status.sh <job name>` shows progress (orchestrator label `harbor-orchestrator=lhtb`).
@@ -402,7 +402,7 @@ DeepSeek-V4-Pro, DeepSeek-V4-Flash x2), none on LHTB 1.0; details and a draft re
 authors (not sent) in `docs/LHTB_contamination_report.md`. Scan reports:
 `huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
 
-Mitigation (since 2026-12-02, default in `scripts/run_lhtb.sh`; `LHTB_URL_FILTER=0` disables it):
+Mitigation (since 2026-12-02, default in the `lhtb` profile's prepare hook, `harbor_hf/benchmarks/lhtb.py`; `LHTB_URL_FILTER=0` disables it):
 `allow_internet` tasks run in the "filtered" network mode (`HF_JOBS_URL_DENYLIST`,
 `harbor_hf/hf_jobs.py`). Landlock confines the sandbox to a loopback proxy that tunnels the web
 except: refused hosts (the authors' GitHub Pages, Harbor Hub, code-search engines such as
