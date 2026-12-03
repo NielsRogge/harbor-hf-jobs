@@ -141,6 +141,7 @@ os.execvp(args[0], args)
 """
 # Commands that may run longer than this are run detached and polled (see _detached_exec).
 _STREAM_EXEC_MAX_SEC = 300
+_POLL_FAIL_MAX_SEC = 600  # give up on a sandbox that stays unreachable this long
 
 _NET_CHECK = (
     "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
@@ -1277,14 +1278,23 @@ class HFJobsEnvironment(BaseEnvironment):
         sbx = self._require()
         loop = asyncio.get_running_loop()
         delay = 0.2
+        failing_since: float | None = None
         while True:
             await asyncio.sleep(delay)
             delay = min(delay * 2, 5.0)
             try:
                 res = await asyncio.to_thread(sbx.run, f"cat {base}.rc 2>/dev/null", shell=True,
                                               timeout=60, check=False)
-            except Exception as e:  # a failed poll is not a failed command
+                failing_since = None
+            except Exception as e:  # a failed poll is not a failed command...
                 self.logger.debug(f"exec poll failed: {e}")
+                now = loop.time()
+                failing_since = failing_since or now
+                # ...but a sandbox that stays unreachable is dead (one ERRORed mid-trial and the
+                # old loop polled it for 6 h, hanging the whole job). Give up after 10 min or at
+                # the deadline, whichever comes first.
+                if now - failing_since > _POLL_FAIL_MAX_SEC or (deadline is not None and now > deadline):
+                    raise RuntimeError(f"HF sandbox unreachable while polling a command: {e}") from e
                 continue
             if (res.stdout or "").strip():
                 return int(res.stdout.strip())
