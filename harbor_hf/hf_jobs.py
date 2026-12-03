@@ -10,8 +10,11 @@ Each Harbor environment (agent or separate verifier) becomes one dedicated
 There is no image build: the task's Dockerfile is *replayed* inside the sandbox.
 The sandbox starts from the Dockerfile's ``FROM`` image and ``RUN``/``ENV``/
 ``ARG``/``WORKDIR``/``USER``/``COPY``/``ADD`` (local sources only) are applied in
-order. Anything else (multi-stage builds, ``COPY --from``, remote ``ADD``,
-``SHELL``, ...) raises, so a task is never silently built differently.
+order. ``COPY --from=<image>`` (e.g. the ``uv`` binary from ghcr.io/astral-sh/uv)
+is served by pulling those paths from the registry on the orchestrator
+(``harbor_hf.image_files``) and uploading them; ``SHELL`` changes how later ``RUN``s
+are invoked. Anything else (multi-stage builds, ``COPY --from=<stage>``, remote
+``ADD``, ``RUN --mount``, ...) raises, so a task is never silently built differently.
 
 Network: HF sandboxes have no NET_ADMIN and cannot create network namespaces,
 so ``no-network`` is enforced with Landlock (kernel >= 6.7, ABI >= 4): every
@@ -33,6 +36,17 @@ see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are appli
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
 
+Task images (``[environment] docker_image``): like Harbor's docker environment, the
+sandbox starts from the task's prebuilt image instead of building environment/Dockerfile
+(unless ``force_build``). WORKDIR/USER come from the running image. Docker Hub can
+rate-limit pulls (shared egress IPs), so starts are staggered (HF_JOBS_MAX_PARALLEL_STARTS)
+and a failed start is retried with backoff (HF_JOBS_START_ATTEMPTS, default 4).
+
+``network = false`` (task.toml schema 1.2, LHTB 2.0's reconstruction tasks) is not parsed by
+Harbor 0.20.0, which runs such tasks with network. HF_JOBS_NETWORK_FALSE=no-network (default)
+honours it here (agent env only, and only when no network_mode is set); "public" keeps
+Harbor's behaviour.
+
 Service tasks ("worlds"): a task with an [environment.healthcheck] starts services
 inside the sandbox (PLE: MCP gateway on 8000, MCP servers, web apps, databases).
 Docker's ``--network none`` still lets processes reach each other on loopback; with
@@ -52,13 +66,21 @@ Environment variables:
     HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
+    HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
+    HF_JOBS_NETWORK_FALSE             no-network (default) | public: meaning of `network = false`
+    HF_JOBS_URL_DENYLIST              comma list of "host" / "host/substring": public agent envs
+                                      get a filtering proxy that refuses these URLs (see _FILTER_SCRIPT)
 """
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import glob
 import json
 import os
+import random
 import re
 import shlex
 import tempfile
@@ -82,6 +104,8 @@ from harbor.environments.tar_transfer import (
 )
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
+
+from harbor_hf.image_files import fetch_image_paths, is_image_ref
 
 from huggingface_hub import Sandbox
 
@@ -123,6 +147,7 @@ os.execvp(args[0], args)
 """
 # Commands that may run longer than this are run detached and polled (see _detached_exec).
 _STREAM_EXEC_MAX_SEC = 300
+_POLL_FAIL_MAX_SEC = 600  # give up on a sandbox that stays unreachable this long
 
 _NET_CHECK = (
     "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
@@ -172,6 +197,280 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
         "ok=b' 200 ' in s.recv(200);"
         f"sys.exit(0 if ok=={expect_ok} else 1)\""
     )
+
+
+# Filtered mode (public tasks with HF_JOBS_URL_DENYLIST): like allowlist mode, confined
+# processes may only reach a loopback proxy, but this one forwards everything except denied
+# URLs. Entries are "host" (refuse the host) or "host/substring" (refuse requests whose
+# URL-decoded, lower-cased path+query contains the substring). Hosts with substring rules are
+# intercepted: the proxy terminates TLS with a leaf certificate from a per-run CA installed in
+# the sandbox's trust stores, checks every request (one request per connection: it forces
+# `Connection: close`), and re-encrypts upstream. Everything else is a plain CONNECT tunnel.
+# Non-HTTP protocols (ssh, raw TCP) are not available in this mode.
+_FILTER_PORT = 18445
+_FILTER_DIR = "/opt/.hf-jobs-filter"
+_FILTER_SCRIPT = r"""import ipaddress, json, socket, socketserver, ssl, sys, threading, time, urllib.parse
+import os
+PORT = int(sys.argv[1]); CFG = json.load(open(sys.argv[2]))
+DENY_HOSTS = set(CFG["deny_hosts"]); RULES = {h: tuple(v) for h, v in CFG["rules"].items()}
+GLOBAL = RULES.pop("*", ())  # "*/x": substring rules applied on every intercepted host
+LOG = CFG["log"]
+SRV = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); SRV.load_cert_chain(CFG["cert"], CFG["key"])
+# Keep the rules and the key out of the agent's reach: only this process (which confined
+# processes cannot ptrace) holds them from here on.
+for path in (sys.argv[2], CFG["key"], CFG["cert"], __file__):
+    try: os.remove(path)
+    except OSError: pass
+SRV.set_alpn_protocols(["http/1.1"])
+UP = ssl.create_default_context()
+if not UP.cert_store_stats().get("x509_ca"):
+    UP.check_hostname = False; UP.verify_mode = ssl.CERT_NONE
+LOCK = threading.Lock()
+def log(kind, host, target):
+    with LOCK, open(LOG, "a") as f:
+        f.write(f"{time.strftime('%H:%M:%S')} {kind} {host} {target[:300]}\n")
+def norm(h):  # "Example.COM." and "example.com" are the same host
+    return (h or "").strip().strip("[]").lower().rstrip(".")
+def is_ip(h):
+    try: ipaddress.ip_address(h); return True
+    except ValueError: return False
+def host_denied(h):
+    h = norm(h)
+    return h in DENY_HOSTS or any(d.startswith(".") and (h.endswith(d) or h == d[1:]) for d in DENY_HOSTS)
+def rules_for(h):
+    h = norm(h)
+    if h in RULES:
+        return RULES[h] + GLOBAL
+    for d, v in RULES.items():
+        if d.startswith(".") and (h.endswith(d) or h == d[1:]):
+            return v + GLOBAL
+    return None
+def denied(host, target):
+    h = norm(host)
+    if host_denied(h):
+        return True
+    t = urllib.parse.unquote(urllib.parse.unquote(urllib.parse.unquote(target))).lower()
+    return any(x in t for x in (rules_for(h) or ()))
+def peek_hello(sock):
+    # (is_tls, sni) from the client's first bytes, left unread in the socket. Tunnels are
+    # judged by the name the client really talks to: CONNECT to a bare IP or to an unlisted
+    # alias with the SNI of a listed host was a way around the CONNECT-host check.
+    sock.settimeout(15)
+    try:
+        data = b""
+        for _ in range(200):
+            data = sock.recv(16389, socket.MSG_PEEK)
+            if not data:
+                return False, None
+            if data[0] != 0x16:
+                return False, None
+            if len(data) >= 5 and len(data) >= 5 + int.from_bytes(data[3:5], "big"):
+                break
+            time.sleep(0.05)
+    except OSError:
+        return False, None
+    finally:
+        sock.settimeout(None)
+    try:
+        i = 5 + 4 + 2 + 32
+        i += 1 + data[i]
+        i += 2 + int.from_bytes(data[i:i + 2], "big")
+        i += 1 + data[i]
+        end = i + 2 + int.from_bytes(data[i:i + 2], "big"); i += 2
+        while i + 4 <= end:
+            typ = int.from_bytes(data[i:i + 2], "big"); ln = int.from_bytes(data[i + 2:i + 4], "big")
+            if typ == 0:
+                j = i + 4 + 2
+                if data[j] == 0:
+                    n = int.from_bytes(data[j + 1:j + 3], "big")
+                    return True, data[j + 3:j + 3 + n].decode("ascii", "replace")  # SNI is ASCII (A-labels)
+            i += 4 + ln
+    except Exception:
+        pass
+    return True, None
+def read_head(f):
+    lines = []
+    while True:
+        line = f.readline(65537)
+        if not line:
+            return None
+        lines.append(line)
+        if line in (b"\r\n", b"\n"):
+            return lines
+def close_head(lines, path=None):
+    first = lines[0]
+    if path is not None:
+        m, _, v = first.decode("latin-1").split(" ", 2)
+        first = f"{m} {path} {v}".encode("latin-1")
+    keep = [l for l in lines[1:-1] if l.split(b":", 1)[0].strip().lower()
+            not in (b"connection", b"proxy-connection", b"keep-alive")]
+    return first + b"".join(keep) + b"Connection: close\r\n\r\n"
+FORBIDDEN = (b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n"
+             b"Content-Length: 47\r\n\r\nBlocked by the evaluation sandbox (benchmark)\n")
+def pump(src_read, dst):
+    try:
+        while True:
+            data = src_read(65536)
+            if not data:
+                break
+            dst.sendall(data)
+    except Exception:
+        pass
+    finally:
+        try: dst.shutdown(socket.SHUT_WR)
+        except Exception: pass
+def splice(client_read, client_sock, up):
+    t = threading.Thread(target=pump, args=(client_read, up), daemon=True); t.start()
+    pump(up.recv, client_sock); t.join(timeout=60)
+class Handler(socketserver.StreamRequestHandler):
+    rbufsize = 0  # unbuffered: the client's TLS hello must stay in the socket for peek_hello
+    def handle(self):
+        head = read_head(self.rfile)
+        if not head:
+            return
+        try:
+            method, target, _ = head[0].decode("latin-1").split(" ", 2)
+        except ValueError:
+            return
+        if method == "CONNECT":
+            host, _, port = target.rpartition(":")
+            host = norm(host); port = int(port or 443)
+            if host_denied(host):
+                log("DENY", host, target); self.wfile.write(FORBIDDEN); return
+            self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n"); self.wfile.flush()
+            tls, sni = peek_hello(self.connection)
+            name = norm(sni) if sni else host
+            if host_denied(name) or (is_ip(host) and not sni) or (not tls and rules_for(host) is not None):
+                log("DENY", name, f"tunnel {target} tls={tls} sni={sni}"); return
+            if rules_for(name) is None and rules_for(host) is None:
+                try:
+                    up = socket.create_connection((host, port), timeout=30); up.settimeout(None)
+                except OSError:
+                    return
+                splice(self.connection.recv, self.connection, up); return
+            host = name if rules_for(name) is not None else host
+            try:
+                c = SRV.wrap_socket(self.connection, server_side=True)
+            except Exception:
+                return
+            f = c.makefile("rb")
+            inner = read_head(f)
+            if not inner:
+                return
+            path = inner[0].decode("latin-1").split(" ")[1] if len(inner[0].split()) > 1 else "/"
+            hh = [l.split(b":", 1)[1].decode("latin-1").strip() for l in inner[1:]
+                  if l.split(b":", 1)[0].strip().lower() == b"host"]
+            hh = norm(hh[0].rsplit(":", 1)[0] if hh and not hh[0].endswith("]") else (hh[0] if hh else host))
+            if denied(host, path) or (hh != host and (host_denied(hh) or denied(hh, path))):
+                log("DENY", host, path); c.sendall(FORBIDDEN); c.close(); return
+            try:
+                up = UP.wrap_socket(socket.create_connection((host, port), timeout=30), server_hostname=host)
+                up.settimeout(None)
+            except Exception:
+                c.sendall(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n"); c.close(); return
+            up.sendall(close_head(inner))
+            splice(f.read1, c, up); return
+        # plain HTTP through the proxy: METHOD http://host[:port]/path
+        u = urllib.parse.urlsplit(target)
+        host = norm(u.hostname); path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+        if u.scheme != "http" or not host or denied(host, path):
+            log("DENY", host, target); self.wfile.write(FORBIDDEN); return
+        try:
+            up = socket.create_connection((host, u.port or 80), timeout=30); up.settimeout(None)
+        except OSError:
+            self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n"); return
+        up.sendall(close_head(head, path))
+        splice(self.connection.recv, self.connection, up)
+class Server(socketserver.ThreadingTCPServer):
+    daemon_threads = True; allow_reuse_address = True
+Server(("127.0.0.1", PORT), Handler).serve_forever()
+"""
+_FILTER_CHECK = r"""import os, ssl, sys, urllib.error, urllib.request
+ctx = ssl.create_default_context(cafile=os.environ["SSL_CERT_FILE"])
+def status(url):
+    try:
+        return urllib.request.urlopen(url, timeout=30, context=ctx).status
+    except urllib.error.HTTPError as e:
+        # 403 from the filter itself vs. an upstream 403 (e.g. bot-blocking sites)
+        return "filtered" if b"evaluation sandbox" in e.read(200) else e.code
+    except Exception as e:
+        if "Tunnel connection failed: 403" in str(e):
+            return "filtered"
+        return f"{type(e).__name__}: {e}"[:200]
+r = {u: status(u) for u in sys.argv[1:]}
+print(r)
+"""
+
+
+def _parse_url_denylist(spec: str) -> tuple[set[str], dict[str, list[str]]]:
+    hosts: set[str] = set()
+    rules: dict[str, list[str]] = {}
+    for item in (x.strip() for x in spec.split(",")):
+        if not item:
+            continue
+        host, _, sub = item.partition("/")
+        host = host.lower()
+        if host == "*" and sub:  # applies on every intercepted host
+            rules.setdefault("*", []).append(sub.lower())
+            continue
+        if "*" in host or not host.strip("."):
+            raise ValueError(f"HF_JOBS_URL_DENYLIST: hostnames or .suffixes only, not {item!r}")
+        if sub:
+            rules.setdefault(host, []).append(sub.lower())
+        else:
+            hosts.add(host)
+    return hosts, rules
+
+
+_MITM_CACHE: dict[tuple[str, ...], tuple[bytes, bytes, bytes]] = {}
+
+
+def _mitm_certs(hosts: list[str]) -> tuple[bytes, bytes, bytes]:
+    """(CA cert, leaf cert, leaf key) PEMs for the intercepted hosts; one CA per process."""
+    key = tuple(sorted(hosts))
+    if key in _MITM_CACHE:
+        return _MITM_CACHE[key]
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ca_key = ec.generate_private_key(ec.SECP256R1())
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "harbor-hf-jobs evaluation filter CA")])
+    ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name)
+          .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
+          .not_valid_before(now - datetime.timedelta(days=1))
+          .not_valid_after(now + datetime.timedelta(days=30))
+          .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+          .add_extension(x509.KeyUsage(digital_signature=True, key_cert_sign=True, crl_sign=True,
+                                       content_commitment=False, key_encipherment=False,
+                                       data_encipherment=False, key_agreement=False,
+                                       encipher_only=False, decipher_only=False), critical=True)
+          .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
+          .sign(ca_key, hashes.SHA256()))
+    leaf_key = ec.generate_private_key(ec.SECP256R1())
+    leaf = (x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, key[0].lstrip("."))]))
+            .issuer_name(ca_name).public_key(leaf_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=30))
+            .add_extension(x509.SubjectAlternativeName(
+                [x509.DNSName(n) for h in key for n in ((h[1:], "*" + h) if h.startswith(".") else (h,))]),
+                critical=False)
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
+                           critical=False)
+            .sign(ca_key, hashes.SHA256()))
+    pem = serialization.Encoding.PEM
+    out = (ca.public_bytes(pem), leaf.public_bytes(pem),
+           leaf_key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    _MITM_CACHE[key] = out
+    return out
 
 
 # Model relay for agents that call the model from inside the sandbox (codex): a loopback
@@ -235,6 +534,10 @@ class _BuildState:
     args: dict[str, str] = field(default_factory=dict)
     workdir: str = "/"
     user: str | None = None
+    shell: list[str] | None = None  # SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+    # The base image's own environment: only for substituting e.g. $PATH in
+    # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
+    image_env: dict[str, str] = field(default_factory=dict)
 
 
 def _parse_dockerfile(text: str) -> list[_Instr]:
@@ -274,9 +577,17 @@ def _parse_kv(args: str) -> dict[str, str]:
 
 
 def _substitute(value: str, scope: dict[str, str]) -> str:
-    for k, v in scope.items():
-        value = value.replace("${" + k + "}", v).replace("$" + k, v)
-    return value
+    """Docker-style ``$VAR``, ``${VAR}``, ``${VAR:-default}``, ``${VAR:+alt}``; unknown stay."""
+    def sub(m: re.Match) -> str:
+        name = m.group(1) or m.group(4)
+        op, word = m.group(2), m.group(3)
+        val = scope.get(name)
+        if op == ":-":
+            return val if val else _substitute(word, scope)
+        if op == ":+":
+            return _substitute(word, scope) if val else ""
+        return val if val is not None else m.group(0)
+    return re.sub(r"\$\{(\w+)(?:(:[-+])([^}]*))?\}|\$(\w+)", sub, value)
 
 
 def _stages(instrs: list[_Instr]) -> list[tuple[str, str | None, list[_Instr]]]:
@@ -318,6 +629,29 @@ def _final_base_image(instrs: list[_Instr]) -> str:
     return base
 
 
+def _raw_network_false(task_toml: Path) -> bool:
+    """True if task.toml sets `[environment] network = false` and no network_mode.
+
+    Schema 1.2's `network` key is not a field of Harbor 0.20.0's EnvironmentConfig, so
+    Harbor silently drops it and the task runs with network.
+    """
+    try:
+        env = tomllib.loads(task_toml.read_text()).get("environment", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return env.get("network") is False and "network_mode" not in env and "allow_internet" not in env
+
+
+_START_SLOTS: asyncio.Semaphore | None = None
+
+
+def _start_slots() -> asyncio.Semaphore:
+    global _START_SLOTS
+    if _START_SLOTS is None:
+        _START_SLOTS = asyncio.Semaphore(int(os.environ.get("HF_JOBS_MAX_PARALLEL_STARTS", "6")))
+    return _START_SLOTS
+
+
 def _url_port(url: str | None) -> int | None:
     m = re.match(r"^\w+://(127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?", url or "")
     if not m:
@@ -353,6 +687,7 @@ class HFJobsEnvironment(BaseEnvironment):
             **kwargs,
         )
         self._sandbox: Sandbox | None = None
+        self._sandbox_is_root = True  # set from `id -u` once the sandbox runs
         self._state = _BuildState()
         self._confined = False  # Landlock active for every exec from now on
         self._allowed_ports: list[int] = []
@@ -371,9 +706,22 @@ class HFJobsEnvironment(BaseEnvironment):
         else:
             self._net_mode = "public"
             self._allowed_hosts = []
-        self._needs_confinement = self._net_mode != "public"
         # Agent env only (the verifier env is built from tests/, not environment/).
         self._is_agent_env = self.environment_dir.name == "environment"
+        if (self._net_mode == "public" and self._is_agent_env
+                and os.environ.get("HF_JOBS_NETWORK_FALSE", "no-network") == "no-network"
+                and _raw_network_false(self.environment_dir.parent / "task.toml")):
+            self._net_mode = "no-network"
+            self._network_false = True
+        else:
+            self._network_false = False
+        # URL denylist for public agent envs (e.g. LHTB: keep agents away from the benchmark's
+        # own solutions and published trajectories); see _FILTER_SCRIPT.
+        deny = os.environ.get("HF_JOBS_URL_DENYLIST", "") if self._is_agent_env else ""
+        self._deny_hosts, self._deny_rules = _parse_url_denylist(deny)
+        if self._net_mode == "public" and (self._deny_hosts or self._deny_rules):
+            self._net_mode = "filtered"
+        self._needs_confinement = self._net_mode != "public"
         relay = os.environ.get("HF_JOBS_MODEL_RELAY", "") if self._is_agent_env else ""
         # "host|model|bill_to", e.g. "router.huggingface.co|zai-org/GLM-5.3-Flash:fireworks-ai|huggingface"
         self._relay = relay.split("|") if relay else None
@@ -493,12 +841,19 @@ class HFJobsEnvironment(BaseEnvironment):
 
     @override
     async def start(self, force_build: bool):
-        if self.task_env_config.docker_image and not self._dockerfile.exists():
-            instrs = [_Instr("FROM", self.task_env_config.docker_image)]
+        task_image = self.task_env_config.docker_image
+        use_task_image = bool(task_image) and (not force_build or not self._dockerfile.exists())
+        if use_task_image:
+            # Like Harbor's docker environment: run the task's prebuilt image, no build.
+            instrs = [_Instr("FROM", task_image)]
+            froms = instrs
+            image = task_image
         else:
             instrs = _parse_dockerfile(self._dockerfile.read_text())
-        froms = [i for i in instrs if i.op == "FROM"]
-        if len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
+            froms = [i for i in instrs if i.op == "FROM"]
+        if use_task_image:
+            pass
+        elif len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
             template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
             if not template or not froms:
                 raise DockerfileReplayError(
@@ -521,22 +876,14 @@ class HFJobsEnvironment(BaseEnvironment):
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
-        self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace}")
-        self._sandbox = await asyncio.to_thread(
-            Sandbox.create,
-            image=image,
-            flavor=flavor,
-            namespace=namespace,
-            idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
-            labels={
-                "harbor-session": self.session_id[:63],
-                "harbor-env": self.environment_name[:63].replace("/", "_"),
-            },
-            start_timeout=float(os.environ.get(
-                "HF_JOBS_START_TIMEOUT", 1800 if self._prebuilt else 600)),
-        )
-        self.logger.info(f"HF sandbox ready: {self._sandbox.id}")
+        self._sandbox = await self._create_sandbox(
+            image, flavor, namespace,
+            float(os.environ.get("HF_JOBS_START_TIMEOUT",
+                                 1800 if (self._prebuilt or use_task_image) else 600)))
 
+        await self._load_image_env()
+        uid = await self._raw_exec("id -u")
+        self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
             # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
@@ -558,6 +905,14 @@ class HFJobsEnvironment(BaseEnvironment):
             self._state.workdir = layer_plan["workdir"]
             self._state.user = layer_plan["user"]
             self.logger.info(f"Prebuilt image {self._prebuilt} applied on {image}: {log.strip()}")
+        elif use_task_image:
+            # The image's own WORKDIR/USER/ENV: the sandbox server runs with them.
+            res = await self._raw_exec("pwd; id -un", timeout_sec=60)
+            lines = (res.stdout or "").split()
+            if res.return_code == 0 and len(lines) >= 2:
+                self._state.workdir, self._state.user = lines[0], lines[1]
+            self.logger.info(f"Task image {image}: workdir={self._state.workdir} "
+                             f"user={self._state.user} (Dockerfile not replayed)")
         elif self._prebuilt:
             # The image is the built Dockerfile; only exec defaults are not in our hands.
             for ins in _final_stage_chain(instrs):
@@ -578,6 +933,37 @@ class HFJobsEnvironment(BaseEnvironment):
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
 
+    async def _create_sandbox(self, image: str, flavor: str, namespace: str | None,
+                              start_timeout: float) -> Sandbox:
+        """Sandbox.create with staggered starts and retries (Docker Hub pulls can 429)."""
+        attempts = int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
+        labels = {
+            # Without an explicit name the Jobs API derives one from the image, and a
+            # digest-pinned reference exceeds its 100-character limit (HTTP 400).
+            "name": f"harbor-{self._task_name}"[:63],
+            "harbor-session": self.session_id[:63],
+            "harbor-env": self.environment_name[:63].replace("/", "_"),
+        }
+        for attempt in range(1, attempts + 1):
+            self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace} "
+                             f"(attempt {attempt}/{attempts})")
+            try:
+                async with _start_slots():
+                    await asyncio.sleep(random.uniform(0, 3))
+                    sbx = await asyncio.to_thread(
+                        Sandbox.create, image=image, flavor=flavor, namespace=namespace,
+                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
+                        labels=labels, start_timeout=start_timeout)
+                self.logger.info(f"HF sandbox ready: {sbx.id}")
+                return sbx
+            except Exception as e:
+                if attempt == attempts:
+                    raise
+                wait = 60 * attempt + random.uniform(0, 30)
+                self.logger.warning(f"Sandbox start failed ({str(e)[-400:]}); retrying in {wait:.0f}s")
+                await asyncio.sleep(wait)
+        raise AssertionError("unreachable")
+
     @override
     async def stop(self, delete: bool):
         if self._sandbox is None:
@@ -591,10 +977,13 @@ class HFJobsEnvironment(BaseEnvironment):
 
     # -------------------------------------------------------- Dockerfile replay
 
-    async def _build_run(self, command: str) -> None:
+    async def _build_run(self, command: str, user: str | None = None) -> None:
+        # Sandboxes can't chown to arbitrary uids (Docker builds can), so `tar -x` as
+        # root fails on archives with foreign owners; extract as the current user.
+        build_env = {"TAR_OPTIONS": "--no-same-owner"} | self._state.env | self._state.args
         res = await self._raw_exec(
-            command, cwd=self._state.workdir, env=self._state.env | self._state.args,
-            user=self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            command, cwd=self._state.workdir, env=build_env,
+            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
@@ -602,10 +991,19 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"\n{(res.stderr or '')[-2000:]}"
             )
 
+    async def _load_image_env(self) -> None:
+        res = await self._raw_exec("cat /proc/self/environ | tr '\\000' '\\n'", user="root")
+        if res.return_code != 0:
+            raise DockerfileReplayError(f"Could not read the image environment: {res.stderr}")
+        for line in (res.stdout or "").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and re.fullmatch(r"\w+", k):
+                self._state.image_env[k] = v
+
     async def _replay(self, instrs: list[_Instr]) -> None:
         st = self._state
         for ins in instrs:
-            scope = st.args | st.env
+            scope = st.image_env | st.args | st.env
             if ins.op in ("ENV", "ARG"):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}
                 (st.env if ins.op == "ENV" else st.args).update(kv)
@@ -618,13 +1016,23 @@ class HFJobsEnvironment(BaseEnvironment):
                 st.workdir = wd
             elif ins.op == "USER":
                 st.user = _substitute(ins.args, scope).split(":")[0]
+                if st.user in ("root", "0") and not self._sandbox_is_root:
+                    raise DockerfileReplayError(
+                        "USER root, but the image runs as a non-root user and HF sandboxes "
+                        "cannot switch to root"
+                    )
             elif ins.op == "RUN":
                 body = ins.args
                 if body.startswith("["):
                     body = shlex.join(json.loads(body))
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
-                await self._build_run(_substitute(body, st.args) if st.args else body)
+                body = _substitute(body, st.args) if st.args else body
+                if st.shell:
+                    body = shlex.join([*st.shell, body])
+                await self._build_run(body)
+            elif ins.op == "SHELL":
+                st.shell = json.loads(ins.args)
             elif ins.op in ("COPY", "ADD"):
                 await self._replay_copy(ins)
             elif ins.op in ("LABEL", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK",
@@ -636,32 +1044,62 @@ class HFJobsEnvironment(BaseEnvironment):
 
     async def _replay_copy(self, ins: _Instr) -> None:
         tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
-        chown = None
+        chown = chmod = None
+        from_image = None
         while tokens and tokens[0].startswith("--"):
             flag = tokens.pop(0)
             if flag.startswith("--chown="):
                 chown = flag.split("=", 1)[1]
-            elif flag.startswith("--chmod=") or flag == "--link":
+            elif flag.startswith("--from=") and ins.op == "COPY":
+                from_image = _substitute(flag.split("=", 1)[1], self._state.args)
+                if not is_image_ref(from_image):
+                    raise DockerfileReplayError(f"COPY --from a build stage: {from_image}")
+            elif flag.startswith("--chmod="):
+                chmod = flag.split("=", 1)[1]
+            elif flag == "--link":
                 continue
             else:
                 raise DockerfileReplayError(f"{ins.op} flag not supported: {flag}")
-        *srcs, dest = [_substitute(t, self._state.args | self._state.env) for t in tokens]
+        st = self._state
+        *srcs, dest = [_substitute(t, st.image_env | st.args | st.env) for t in tokens]
+        dest_is_dir = dest.endswith("/") or dest in (".", "..") or dest.endswith(("/.", "/.."))
         if not PurePosixPath(dest).is_absolute():
             dest = str(PurePosixPath(self._state.workdir) / dest)
+        if dest_is_dir and not dest.endswith("/"):
+            dest += "/"  # PurePosixPath drops a trailing "." ("COPY build.sbt ." -> /app/)
+        context = self._build_context.resolve()
+        if not from_image and any(c in s for s in srcs for c in "*?["):
+            expanded = []
+            for src in srcs:
+                matches = sorted(glob.glob(src, root_dir=context)) if any(c in src for c in "*?[") else [src]
+                if not matches:
+                    raise DockerfileReplayError(f"{ins.op} pattern matched nothing: {src}")
+                expanded += matches
+            srcs = expanded
+            dest = dest if dest.endswith("/") else dest + "/"  # Docker: a pattern copies into dest/
         multi = len(srcs) > 1 or dest.endswith("/")
+        if from_image:
+            self.logger.info(f"COPY --from={from_image}: fetching {srcs} from the registry")
+            context = await asyncio.to_thread(fetch_image_paths, from_image, srcs)
+            srcs = [s.lstrip("/") for s in srcs]
         for src in srcs:
             if "://" in src:
                 raise DockerfileReplayError(f"Remote {ins.op} not supported: {src}")
-            local = (self._build_context / src).resolve()
-            if not local.is_relative_to(self._build_context.resolve()):
+            local = (context / src).resolve()
+            if not local.is_relative_to(context):
                 raise DockerfileReplayError(f"{ins.op} source outside context: {src}")
             if local.is_dir():
                 target = dest
                 await self.upload_dir(local, target)
             else:
                 target = str(PurePosixPath(dest) / local.name) if multi else dest
-                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}")
+                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}", "root")
                 await self.upload_file(local, target)
+                # The file API doesn't keep permissions; COPY does (e.g. executables).
+                mode = chmod or oct(local.stat().st_mode & 0o7777)[2:]
+                await self._build_run(f"chmod {shlex.quote(mode)} {shlex.quote(target)}", "root")
+            if chmod and local.is_dir():
+                await self._build_run(f"chmod -R {shlex.quote(chmod)} {shlex.quote(target)}", "root")
             if chown:
                 await self._build_run(f"chown -R {shlex.quote(chown)} {shlex.quote(target)}")
 
@@ -722,6 +1160,8 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
+        if self._net_mode == "filtered":
+            await self._start_filter_proxy()
         if service_ports := self._service_ports():
             # Landlock filters ports, not addresses: never open the web's own ports.
             if bad := {80, 443} & set(service_ports):
@@ -754,9 +1194,105 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"Landlock confinement active: TCP only to ports {self._allowed_ports}; "
                 f"HTTPS via proxy to {self._allowed_hosts}"
             )
+        elif self._net_mode == "filtered":
+            await self._check_filter()
         else:
-            self.logger.info("Landlock confinement active: outbound TCP denied"
+            self.logger.info(("[network = false -> no-network] " if self._network_false else "")
+                             + "Landlock confinement active: outbound TCP denied"
                              + (f" except to ports {self._allowed_ports}" if self._allowed_ports else ""))
+
+    async def _start_filter_proxy(self) -> None:
+        sbx = self._require()
+        mitm = sorted(h for h in self._deny_rules if h != "*")
+        ca, leaf, key = await asyncio.to_thread(_mitm_certs, mitm or ["filter.invalid"])
+        cfg = {"deny_hosts": sorted(self._deny_hosts), "rules": self._deny_rules,
+               "cert": f"{_FILTER_DIR}/leaf.pem", "key": f"{_FILTER_DIR}/leaf.key",
+               "log": f"{_FILTER_DIR}/denied.log"}
+        await self._raw_exec(f"mkdir -p {_FILTER_DIR} && touch {_FILTER_DIR}/denied.log",
+                             cwd="/", user="root")
+        for name, data in [("proxy.py", _FILTER_SCRIPT.encode()), ("check.py", _FILTER_CHECK.encode()),
+                           ("config.json", json.dumps(cfg).encode()), ("ca.pem", ca),
+                           ("leaf.pem", leaf), ("leaf.key", key)]:
+            await asyncio.to_thread(sbx.files.write, f"{_FILTER_DIR}/{name}", data)
+        # Trust the CA everywhere clients look: the system store (+ update-ca-certificates),
+        # a combined bundle for SSL_CERT_FILE & co, and every bundled certifi cacert.pem.
+        bundle = f"{_FILTER_DIR}/bundle.pem"
+        res = await self._raw_exec(
+            f"set -e; d={_FILTER_DIR}; sys=''; for f in /etc/ssl/certs/ca-certificates.crt "
+            "/etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do [ -s $f ] && { sys=$f; break; }; done; "
+            f"{{ [ -n \"$sys\" ] && cat $sys; cat $d/ca.pem; }} > {bundle}; "
+            "if [ -d /usr/local/share/ca-certificates ] && command -v update-ca-certificates >/dev/null; then "
+            "cp $d/ca.pem /usr/local/share/ca-certificates/hf-jobs-filter.crt && update-ca-certificates >/dev/null 2>&1 || true; "
+            "elif [ -n \"$sys\" ]; then cat $d/ca.pem >> $sys; fi; "
+            "for f in $(find / -xdev -name cacert.pem -path '*certifi*' 2>/dev/null); do cat $d/ca.pem >> $f; done; "
+            "echo bundle-ok",
+            cwd="/", user="root", timeout_sec=300)
+        if "bundle-ok" not in (res.stdout or ""):
+            raise RuntimeError(f"Filter CA install failed: {(res.stderr or '')[-300:]}")
+        # Started before confinement, so the proxy itself can reach the web.
+        await asyncio.to_thread(
+            sbx.run, f"exec python3 {_FILTER_DIR}/proxy.py {_FILTER_PORT} {_FILTER_DIR}/config.json",
+            shell=True, cwd="/", background=True,
+        )
+        wait = await self._raw_exec(
+            "for i in $(seq 1 50); do python3 -c \"import socket;socket.create_connection("
+            f"('127.0.0.1',{_FILTER_PORT}),timeout=1)\" 2>/dev/null && exit 0; sleep 0.2; done; exit 1",
+            cwd="/", user="root", timeout_sec=30,
+        )
+        if wait.return_code != 0:
+            raise RuntimeError("Filter proxy did not start")
+        loopback = os.environ.get("HF_JOBS_LOOPBACK_PORTS", "8765")
+        self._allowed_ports = sorted(set(self._allowed_ports) | {
+            _FILTER_PORT, *(int(p) for p in loopback.split(",") if p)})
+        proxy = f"http://127.0.0.1:{_FILTER_PORT}"
+        self._state.env.update({
+            "HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,
+            "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
+            "SSL_CERT_FILE": bundle, "REQUESTS_CA_BUNDLE": bundle, "CURL_CA_BUNDLE": bundle,
+            "GIT_SSL_CAINFO": bundle, "PIP_CERT": bundle, "NODE_EXTRA_CA_CERTS": f"{_FILTER_DIR}/ca.pem",
+        })
+
+    async def _check_filter(self) -> None:
+        """Denied URLs must get 403, others must still work (when the web is reachable)."""
+        probes = {}
+        glob = self._deny_rules.get("*", [])
+        for host, subs in sorted(self._deny_rules.items()):
+            if host == "*":
+                continue
+            h = host.lstrip(".")
+            probes[f"https://{h}/{subs[0].strip('/')}"] = "deny"
+            if glob and not host.startswith("."):
+                probes[f"https://{h}/x/{glob[-1].strip('/')}"] = "deny"
+            if not host.startswith("."):  # a bare parent domain may serve nothing
+                probes[f"https://{h}/"] = "allow"
+        for host in sorted(self._deny_hosts):
+            probes[f"https://{host.lstrip('.')}/"] = "deny"
+        probes["https://pypi.org/simple/pip/"] = "allow"
+        env = {k: v for k, v in self._state.env.items()
+               if k.lower().endswith("_proxy") or k == "SSL_CERT_FILE"}
+        res = await self._raw_exec(
+            f"python3 {_FILTER_DIR}/check.py " + " ".join(shlex.quote(u) for u in probes),
+            cwd="/", env=env, user="root", timeout_sec=180)
+        # Drop the check.py script and the probes' log lines: the log is readable from the agent's
+        # shell, and the probes spelled out the whole deny list (an agent used it as a map).
+        await self._raw_exec(f"rm -f {_FILTER_DIR}/check.py; : > {_FILTER_DIR}/denied.log",
+                             cwd="/", user="root", timeout_sec=30)
+        try:
+            got = ast.literal_eval((res.stdout or "").strip().splitlines()[-1])
+        except Exception:
+            raise RuntimeError(f"Filter check failed: {(res.stdout or '')[-300:]} {(res.stderr or '')[-300:]}")
+        leaks = [u for u, want in probes.items() if want == "deny" and got.get(u) != "filtered"]
+        if leaks:
+            raise RuntimeError(f"URL filter let denied URLs through: { {u: got.get(u) for u in leaks} }")
+        broken = {u: got.get(u) for u, want in probes.items()
+                  if want == "allow" and not (isinstance(got.get(u), int) and got[u] < 500)}
+        if broken:
+            # The web itself may be flaky; a denied-but-working filter is still safe.
+            self.logger.warning(f"URL filter: allowed probes not OK: {broken}")
+        self.logger.info(
+            f"Landlock confinement active: TCP only to ports {self._allowed_ports}; web via URL filter "
+            f"(denied hosts {sorted(self._deny_hosts)}, rules for {sorted(self._deny_rules)}); probes {got}"
+        )
 
     async def _start_allowlist_proxy(self) -> None:
         if not self._allowed_hosts:
@@ -832,6 +1368,9 @@ class HFJobsEnvironment(BaseEnvironment):
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,
         )
+        if res.exit_code is None:  # timed out or killed: no exit status from the sandbox
+            note = f"\n[hf-jobs] command ended without an exit status (timeout={timeout_sec}s)"
+            return ExecResult(stdout=res.stdout, stderr=(res.stderr or "") + note, return_code=124)
         return ExecResult(stdout=res.stdout, stderr=res.stderr, return_code=res.exit_code)
 
     async def _detached_exec(
@@ -880,14 +1419,23 @@ class HFJobsEnvironment(BaseEnvironment):
         sbx = self._require()
         loop = asyncio.get_running_loop()
         delay = 0.2
+        failing_since: float | None = None
         while True:
             await asyncio.sleep(delay)
             delay = min(delay * 2, 5.0)
             try:
                 res = await asyncio.to_thread(sbx.run, f"cat {base}.rc 2>/dev/null", shell=True,
                                               timeout=60, check=False)
-            except Exception as e:  # a failed poll is not a failed command
+                failing_since = None
+            except Exception as e:  # a failed poll is not a failed command...
                 self.logger.debug(f"exec poll failed: {e}")
+                now = loop.time()
+                failing_since = failing_since or now
+                # ...but a sandbox that stays unreachable is dead (one ERRORed mid-trial and the
+                # old loop polled it for 6 h, hanging the whole job). Give up after 10 min or at
+                # the deadline, whichever comes first.
+                if now - failing_since > _POLL_FAIL_MAX_SEC or (deadline is not None and now > deadline):
+                    raise RuntimeError(f"HF sandbox unreachable while polling a command: {e}") from e
                 continue
             if (res.stdout or "").strip():
                 return int(res.stdout.strip())

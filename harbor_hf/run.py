@@ -188,7 +188,10 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
         return a.job_name
     prefix = profile.traces.get("job_prefix", profile.name)
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
-    return f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"
+    # The random suffix keeps two runs launched in the same second from sharing a name
+    # (and colliding on runs/<job>.tar.gz in the traces repo).
+    return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
+            f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
 
 
 def run_harbor(config_path: Path) -> int:

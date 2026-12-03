@@ -25,7 +25,10 @@ from huggingface_hub import CommitOperationAdd, HfApi
 
 from harbor_hf.traces import convert_trial, write_trial
 
-CARD = Path(__file__).with_name("dataset_card.md")
+def card_for(repo: str) -> Path:
+    """Dataset card added to a new traces repo: LHTB repos get the LHTB card, others the PLE one."""
+    name = "dataset_card_lhtb.md" if "lhtb" in repo.lower() else "dataset_card.md"
+    return Path(__file__).with_name(name)
 
 
 def _trial_result(trial: Path) -> dict | None:
@@ -53,8 +56,12 @@ def summarize(job: Path) -> dict:
         if reward is not None:
             tasks[task]["rewards"].append(reward)
         else:
-            exc = (res.get("exception_info") or {}).get("exception_type") or "no reward"
-            tasks[task]["errors"].append({"trial": trial.name, "error": exc})
+            info = res.get("exception_info") or {}
+            tasks[task]["errors"].append({
+                "trial": trial.name,
+                "error": info.get("exception_type") or "no reward",
+                "message": (info.get("exception_message") or "")[-1500:],
+            })
     for t in tasks.values():
         t["mean"] = round(statistics.mean(t["rewards"]), 4) if t["rewards"] else None
     rewards = [r for t in tasks.values() for r in t["rewards"]]
@@ -89,13 +96,16 @@ def sync(api: HfApi, repo: str, job: Path, done: set[str]) -> set[str]:
         summary_path.write_text(json.dumps(summary, indent=2))
         ops.append(CommitOperationAdd(f"results/{job.name}.json", str(summary_path)))
         if "README.md" not in existing:
-            ops.append(CommitOperationAdd("README.md", str(CARD)))
+            ops.append(CommitOperationAdd("README.md", str(card_for(repo))))
         api.create_commit(repo, repo_type="dataset", operations=ops,
                           commit_message=f"{job.name}: {summary['n_finished']} trial(s) finished")
     for name in new:
         res = _trial_result(finished[name])
-        exc = (res.get("exception_info") or {}).get("exception_type")
-        print(f"TRIAL {name} reward={_reward(res)} error={exc}", flush=True)
+        info = res.get("exception_info") or {}
+        exc = info.get("exception_type")
+        msg = " ".join((info.get("exception_message") or "").split())[:300]
+        print(f"TRIAL {name} reward={_reward(res)} error={exc}" + (f" msg={msg}" if msg else ""),
+              flush=True)
     s = summary
     print(f"PROGRESS finished={s['n_finished']} scored={s['n_scored']} errored={s['n_errored']} "
           f"mean={s['mean_reward']}", flush=True)

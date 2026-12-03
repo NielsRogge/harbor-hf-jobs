@@ -1,5 +1,7 @@
 # Terminal-Bench (harborframework/terminal-bench): one Hub repo, one tag per release.
-# Status: profile only, not run yet. The HF Jobs backend does not cover everything 4.1.0 uses:
+# Status: profile only, not run yet; BENCHMARK=terminal-bench in scripts/launch_job.sh still uses
+# scripts/run_terminal_bench.sh (PR #5), whose backend additions (COPY --from=<image>, SHELL, ...)
+# this profile will reuse. The HF Jobs backend does not cover everything 4.1.0 uses:
 # 11/66 tasks use docker-compose, 5 have multi-stage Dockerfiles (need prebuilt images, as PLE's
 # world tasks), 3 request a GPU, and some request up to 16 vCPU / 32 GB.
 name: terminal-bench

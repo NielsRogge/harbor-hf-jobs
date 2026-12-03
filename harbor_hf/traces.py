@@ -41,8 +41,28 @@ def _reward(trial: Path) -> float | None:
     return rewards.get("reward")
 
 
+def _phase_trajectories(agent_dir: Path) -> list[dict]:
+    """Earlier continue-until-timeout phases (phase-<n>.trajectory.json, see
+    harbor_hf/lhtb_agent.py) in order, then the final trajectory.json."""
+    def phase(p: Path) -> int:
+        try:
+            return int(p.name.split(".", 1)[0].split("-", 1)[1])
+        except (IndexError, ValueError):
+            return 0
+    earlier = sorted(agent_dir.glob("phase-*.trajectory.json"), key=phase)
+    return [json.loads(p.read_text()) for p in [*earlier, agent_dir / "trajectory.json"]]
+
+
 def convert_trial(trial: Path) -> list[dict]:
-    traj = json.loads((trial / "agent" / "trajectory.json").read_text())
+    trajs = _phase_trajectories(trial / "agent")
+    traj = trajs[-1]
+    if len(trajs) > 1:
+        traj = dict(traj, steps=[s for t in trajs for s in t.get("steps", [])])
+        sums = {}
+        for key in ("total_prompt_tokens", "total_completion_tokens"):
+            vals = [(t.get("final_metrics") or {}).get(key) for t in trajs]
+            sums[key] = sum(v for v in vals if v) or None
+        traj["final_metrics"] = sums
     cfg = json.loads((trial / "config.json").read_text()) if (trial / "config.json").exists() else {}
     task = (cfg.get("task") or {}).get("path", "").rsplit("/", 1)[-1] or trial.name.split("__")[0]
     agent = traj.get("agent") or {}
@@ -60,6 +80,15 @@ def convert_trial(trial: Path) -> list[dict]:
         "completion_tokens": metrics.get("total_completion_tokens"),
         "trajectory_schema": traj.get("schema_version"),
     }
+    if len(trajs) > 1:
+        header["phases"] = len(trajs)
+    try:  # whole-trial totals (continue-until-timeout phases are summed in result.json)
+        agent_result = json.loads((trial / "result.json").read_text()).get("agent_result") or {}
+    except (OSError, json.JSONDecodeError):
+        agent_result = {}
+    if agent_result.get("n_input_tokens") is not None:
+        header["prompt_tokens"] = agent_result["n_input_tokens"]
+        header["completion_tokens"] = agent_result.get("n_output_tokens")
     lines: list[dict] = [header]
 
     def msg(**m) -> None:

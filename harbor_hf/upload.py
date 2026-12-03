@@ -55,8 +55,8 @@ def main() -> None:
         ops.append(CommitOperationAdd(f"runs/{archive.name}", str(archive)))
         if "README.md" not in existing:
             # Card with the viewer config (traces/**/*.jsonl) and agent-traces tag.
-            card = Path(__file__).with_name("dataset_card.md")
-            ops.append(CommitOperationAdd("README.md", str(card)))
+            from harbor_hf.live import card_for
+            ops.append(CommitOperationAdd("README.md", str(card_for(args.repo))))
 
         replaceable = f"traces/{job.name}/" if args.replace_traces else None
         clashes = [

@@ -4,9 +4,10 @@ Run [Harbor](https://github.com/laude-institute/harbor) benchmarks entirely on H
 task sandboxes on [HF Jobs](https://huggingface.co/docs/hub/jobs-overview), models through
 [Inference Providers](https://huggingface.co/docs/inference-providers), and the Harbor
 orchestrator itself in a CPU Job. Each benchmark is a small profile
-(`harbor_hf/benchmarks/<name>.yaml`): [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam)
-(`ple`) and [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench)
-(`terminal-bench`, profile only so far); Long-Horizon Terminal-Bench is in review (PR #4).
+(`harbor_hf/benchmarks/<name>.yaml`) run by one runner: [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam)
+(`ple`). [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench) (see
+[Terminal-Bench](#terminal-bench)) and Long-Horizon Terminal-Bench (`MODE=lhtb`, see
+`docs/LHTB.md`) still have their own scripts and are being moved to profiles.
 
 ## Workflow
 
@@ -30,6 +31,9 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/scoring.py` | Score runs from `results/<job>.json`: mean over tasks or solved@threshold, with subsets and re-run merging |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
 | `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `scripts/run_ple.sh` = `BENCHMARK=ple` |
+| `harbor_hf/image_files.py` | Pulls files out of public registry images for `COPY --from=<image>` (no Docker) |
+| `harbor_hf/compat.py` | Lists which tasks of a dataset the backend can run, and why not the others |
+| `scripts/run_terminal_bench.sh` | Runs Terminal-Bench with Harbor + terminus-2 (`BENCHMARK=terminal-bench`) |
 | `scripts/regrade_job.sh` | Regrades a run from its archive in the dataset (what the regrade job executes) |
 | `scripts/status.sh` | Orchestrator jobs, running sandboxes, and a run's live per-task results |
 | `scripts/build_world_image.sh` | Build a PLE world task's multi-stage image with kaniko in an HF Job → private `cr.hf.co` |
@@ -42,7 +46,12 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 
 - **No image builds.** The sandbox starts from the Dockerfile's `FROM` image and the
   Dockerfile is replayed inside it (`RUN`, `ENV`, `ARG`, `WORKDIR`, `USER`, local
-  `COPY`/`ADD`). Anything else (multi-stage, `COPY --from`, remote `ADD`, `SHELL`) fails.
+  `COPY`/`ADD`, `SHELL`). `COPY --from=<image>` (e.g. `ghcr.io/astral-sh/uv@sha256:… /uv`)
+  pulls those paths from the registry on the orchestrator and uploads them. `$VAR` in
+  `ENV` sees the base image's environment; `COPY` wildcards are expanded. Anything else
+  (multi-stage, `COPY --from=<stage>`, remote `ADD`, `RUN --mount`) fails.
+- **Users.** A sandbox runs as the image's default user and can't become root, nor chown to
+  uids outside a limited range (`tar` in builds runs with `--no-same-owner`).
 - **Sizing.** The cheapest CPU flavor covering the task's cpus/memory (`HF_JOBS_FLAVOR` overrides).
 - **Network.** HF sandboxes have no `NET_ADMIN` and can't create network namespaces, so
   `no-network` is enforced with **Landlock** (kernel ≥ 6.7): every command after the build runs
@@ -110,6 +119,42 @@ yet (docker-compose, GPUs, multi-stage Dockerfiles without a prebuilt image) and
 `HF_BILL_TO` bills inference to an org (`X-HF-Bill-To`) and is the default namespace for
 the orchestrator and sandbox Jobs. Of the 29 PLE dev tasks, 12 grade with plain Harbor; the
 other 17 use verifier images that only the PLE kit's `eval/run.py` builds.
+
+## Terminal-Bench
+
+`scripts/run_terminal_bench.sh` runs the Hub mirror
+[`harborframework/terminal-bench`](https://huggingface.co/datasets/harborframework/terminal-bench)
+pinned to a release tag (`TB_REVISION`, default `v4.1.0`), with terminus-2 and a model
+through Inference Providers (default
+[`thinkingmachines/Inkling-2-Mini`](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+on `deepinfra`; `primeintellect` also serves it).
+
+```bash
+export HF_BILL_TO=huggingface TRACES_REPO=huggingface/terminal-bench-harbor-traces
+
+# Smoke test: one task, a few turns
+BENCHMARK=terminal-bench TASKS=fin-saccr-rwa MAX_TURNS=5 scripts/launch_job.sh
+
+# Full run of every task the backend supports, 3 attempts each
+BENCHMARK=terminal-bench N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 JOB_TIMEOUT=24h \
+  scripts/launch_job.sh
+```
+
+`TASKS=supported` (the default) selects the tasks `python -m harbor_hf.compat <tasks dir>`
+accepts. Of the 66 tasks in v4.1.0, **43** run on this backend; 23 are skipped:
+
+| Why | Tasks |
+|---|---|
+| docker-compose sidecar services (11) | ctr-optimization, cumulative-layout-shift, freight-dispatch-shift, heat-pump-warranty, intrastat-meldung, kv-live-surgery, legacy-utility-triage, live-database-cutover, medical-claims-processing, nextjs-performance, payments-pipeline-fix |
+| GPU (3) | fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader |
+| multi-stage build (4) | data-anonymization, mp-checkpoint-consolidation, risk-scorer-replay, vpp-loss-divergence |
+| base image runs as a non-root user but the build needs root (3) | freecad-impeller, freecad-platform-drawing, freecad-spring-clip |
+| verifier chowns to arbitrary uids, which sandboxes can't map (1) | vba-userform-port |
+| verifier's isolated benchmark worker fails its setup in a sandbox (1) | distributed-dedup |
+
+A score over the 43 tasks is therefore **not** comparable to the official 66-task
+leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
+but carries a "never in training corpora" canary; traces still go to a private dataset.
 
 ## Dataset layout
 
