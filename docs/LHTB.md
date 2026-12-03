@@ -807,6 +807,11 @@ this correctly (verified in traces), it only adds verifier runs and tokens.
 
 ## Hub eval-results PRs (2026-12-02)
 
+**2026-12-03:** corrected values committed to the open PRs after the grader-access review:
+DeepSeek-V4.1-Flash-1017 discussions/89 29 -> 16 (mean 44.6), tencent/Hy4-flash discussions/11
+16 -> 13 (51.8), zai-org/GLM-5.3-Flash discussions/80 11 -> 9 (49.2). Inkling-2-Small (10) and
+Inkling-2-Mini (7) are unchanged. Ranks quoted below predate the correction.
+
 Opened with the `port-evals-to-hub` skill (huggingface/paperswithcode) for the `lhtb2_solved`
 task of `IntelligenceLab/Long-Horizon-Terminal-Bench`; source: the "Our results" table of
 https://github.com/zli12321/LHTB/issues/38. Notes carry the protocol and our deviations. Each result is in
