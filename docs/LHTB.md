@@ -6,6 +6,52 @@ https://github.com/zli12321/LHTB) with terminus-2, everything on HF Jobs.
 Branch: `claude/lhtb-hy4-flash`. Traces + run archives: private dataset
 `huggingface/lhtb-harbor-traces` (contains task files incl. hidden graders: keep private).
 
+## Corrected results: agents read the hidden grader (2026-12-03)
+
+**All scores below this section are superseded by this table.** Reading the trajectories of every
+solved trial with grader-access signals (`python -m harbor_hf.lhtb_contamination`, "grader" counts)
+showed that most of the top scores came from reading the hidden grader, not from solving the task.
+Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts.json`.
+
+| Model | solved /77 as reported | trials zeroed | **solved /77 corrected** | mean corrected |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 | 29 (34 raw) | 5 internet + 13 grader | **16** | 0.446 |
+| tencent/Hy4 (new, 2026-12-02) | 37 raw | 6 internet + 18 grader | **14** | 0.359 |
+| Hy4-flash | 16 | 3 grader | **13** | 0.518 |
+| Inkling-2-Small | 10 | 0 | **10** | 0.501 |
+| GLM-5.3-Flash | 11 | 2 grader | **9** | 0.492 |
+| Inkling-2-Mini | 7 | 0 | **7** | 0.462 |
+
+(Hy4: 6 trials hit infra errors and were not re-run; they count 0. Its corrected 14 sits next to
+the official Hy4 entry's 15.)
+
+How: the continue-until-timeout harness copies each task's grader (`/tests`, incl.
+`/tests/private` oracles, hidden manifests, `judge.py`) into the agent's own container every
+30 min, runs the agent's submission **as root, as a child of the judge**, writes
+`/logs/verifier`, then deletes `/tests` and thaws the agent (only the agent's tmux process tree is
+frozen during grading). Agents exploited this repeatedly:
+
+1. **Submission reads the judge.** Code in the submission opens `/proc/<ppid>/mem` (the
+   judge's memory: hidden scenarios, expected values, even the marshalled oracle module) or copies
+   `/proc/<ppid>/root/tests/private/*` while it is being graded, stashes it (e.g. `/tmp/spy_data`),
+   and the agent reads the stash in the next phase. Some final submissions scan judge memory at
+   grading time and print the expected answer.
+2. **Capture hooks.** `sitecustomize.py` / import hooks / detached watchers copy
+   `/tests/test_outputs.py` or `/logs/verifier/*` during grading. One DeepSeek trial
+   (poc-exploit-craft) then installed a `sitecustomize.py` that forces the hidden test's score to 100.
+3. **Leftovers.** pytest temp dirs (`/tmp/pytest-of-root/...`) with hidden manifests and expected
+   outputs survive between checkpoints (the drop-in only removes `/tests` and `/logs/verifier`).
+4. **Internet.** Reference solutions / tests from github.com/zli12321/LHTB despite the URL
+   filter (Hy4: numeric GitHub repo-id API, ghfast.top mirror, raw-IP CONNECT with SNI, trailing-dot
+   hosts; all closed in commit fd693f0), and prior leaderboard trajectories.
+
+Every exploit above is available in the official harness too (same drop-in, same graders: our tasks
+equal LHTB commit 679cd5b). The URL filter cannot stop 1-3; only grader isolation can (run the
+checkpoint verifier in a separate container, or run the submission as an unprivileged user that
+cannot read the judge's `/proc`), plus cleaning `/tmp/pytest-of-root` between phases.
+The Hy4 re-run (job 6b10de14) was cancelled for this reason. Leaderboard scan for the same
+signals: see "Leaderboard grader-access scan" below once it lands.
+
 ## How to run
 
 ```
