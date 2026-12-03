@@ -125,25 +125,44 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
     return root, ids
 
 
+def _compose_services(env_dir: Path) -> int:
+    import yaml
+
+    for name in ("docker-compose.yaml", "docker-compose.yml", "compose.yaml"):
+        if (env_dir / name).exists():
+            return len((yaml.safe_load((env_dir / name).read_text()) or {}).get("services") or {})
+    return 0
+
+
 def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
-    """Tasks the HF Jobs backend can't run faithfully yet, with the reason."""
-    import re
+    """Tasks the HF Jobs backend can't run faithfully yet, with the reasons (harbor_hf.compat).
+
+    Two of compat's findings don't block a run here: a compose file with at most one service
+    (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
+    agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
+    docker_image) instead of replaying the Dockerfile.
+    """
     import tomllib
+
+    from harbor_hf import compat
 
     out: dict[str, str] = {}
     have_template = bool(_env("HF_JOBS_IMAGE_TEMPLATE"))
     for t in ids:
-        env_dir = root / t / "environment"
-        cfg = tomllib.loads((root / t / "task.toml").read_text())
-        envc = cfg.get("environment", {})
-        if any((env_dir / n).exists() for n in ("docker-compose.yaml", "docker-compose.yml", "compose.yaml")):
-            out[t] = "docker-compose environment"
-        elif (envc.get("gpus") or 0) > 0:
-            out[t] = f"needs {envc['gpus']} GPU(s)"
-        elif (env_dir / "Dockerfile").exists() and not envc.get("docker_image") and not have_template:
-            n_from = len(re.findall(r"^\s*FROM\s", (env_dir / "Dockerfile").read_text(), re.M | re.I))
-            if n_from > 1:
-                out[t] = "multi-stage Dockerfile and no prebuilt image (HF_JOBS_IMAGE_TEMPLATE)"
+        task = root / t
+        prebuilt = have_template or bool(tomllib.loads((task / "task.toml").read_text())
+                                         .get("environment", {}).get("docker_image"))
+        keep = []
+        for p in compat.task_problems(task):
+            env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
+            if "docker-compose" in p and _compose_services(env_dir) <= 1:
+                continue
+            if (p.startswith("agent env: ") and prebuilt
+                    and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
+                continue
+            keep.append(p)
+        if keep:
+            out[t] = "; ".join(dict.fromkeys(keep))
     return out
 
 
