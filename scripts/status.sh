@@ -15,7 +15,7 @@ api = HfApi()
 print("Orchestrator jobs:")
 for j in api.list_jobs(namespace=ns):
     labels = getattr(j, "labels", None) or {}
-    if labels.get("harbor-orchestrator") != "ple":
+    if labels.get("harbor-orchestrator") not in ("ple", "lhtb"):
         continue
     stage = getattr(j.status, "stage", j.status)
     print(f"  {j.id}  {stage:10} mode={labels.get('mode', 'run'):8} "
