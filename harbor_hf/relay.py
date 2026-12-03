@@ -219,6 +219,20 @@ STATS = {"requests": 0, "assistant_messages": 0, "assistant_with_reasoning": 0,
          "reasoning_chars_sent": 0, "reasoning_chars_received": 0}
 
 
+def _dump_error(body, status, err):
+    """Keep the first few rejected upstream requests next to the stats (task data: private logs)."""
+    STATS["upstream_errors"] = STATS.get("upstream_errors", 0) + 1
+    n = STATS["upstream_errors"]
+    if n > 3:
+        return
+    try:
+        with open(os.path.join(os.path.dirname(STATS_PATH), f"relay-error-{n}.json"), "w") as f:
+            json.dump({"status": status, "response": err.decode("utf-8", "replace")[:4000],
+                       "request": body}, f)
+    except OSError:
+        pass
+
+
 def _record(body, received_chars):
     """Per-run counters (collected with the agent logs): is reasoning being passed back?"""
     asst = [m for m in body["messages"] if m["role"] == "assistant"]
@@ -278,6 +292,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if r.status != 200:
             err = r.read()
             c.close()
+            _dump_error(chat, r.status, err)
             self.send_response(r.status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(err)))
