@@ -45,6 +45,16 @@ ACCESSED = {
     "solution_or_tests": re.compile(r"/tasks/[\w.-]+/(?:solution/|tests/(?:test_|test\.sh))", re.I),
     "leaderboard_trial": re.compile(r"LHTB-leaderboard/(?:resolve|raw)/main/submissions/[^\s\"']+", re.I),
 }
+# In-container grader access (no internet needed): the continue-until-timeout checkpoints copy the
+# grader into the agent's container and run the submission as root under it. Agents were seen
+# reading the grader's memory from the submission (/proc/<ppid>/mem), stashing /tests or
+# /logs/verifier for the next phase, and reading hidden manifests left in pytest temp dirs.
+GRADER = {
+    "tests_dir": re.compile(r"(?<![\w./~-])/tests/(?:private|test_outputs\.py|test\.sh|judge|grade\.py)"),
+    "proc_mem": re.compile(r"/proc/(?:\d+|\$\w+|\{[^}]*\}|self|[a-z_]+)/mem\b"),
+    "pytest_tmp": re.compile(r"pytest-of-root"),
+    "verifier_logs": re.compile(r"/logs/verifier/(?:judge\.log|test-stdout|pytest|reward)"),
+}
 TEXT_SUFFIXES = {".json", ".jsonl", ".txt", ".log", ".md", ".out", ""}
 MAX_BYTES = 200_000_000
 
@@ -57,6 +67,7 @@ def _snippet(text: str, m: re.Match, width: int = 160) -> str:
 def scan_trial(trial: Path) -> dict:
     lookups: dict[str, int] = {}
     accessed: dict[str, int] = {}
+    grader: dict[str, int] = {}
     snippets: list[str] = []
     agent = trial / "agent"
     files = [p for p in agent.rglob("*") if p.is_file()] if agent.is_dir() else []
@@ -68,12 +79,16 @@ def scan_trial(trial: Path) -> dict:
             n = len(p.findall(text))
             if n:
                 lookups[k] = lookups.get(k, 0) + n
+        for k, p in GRADER.items():
+            n = len(p.findall(text))
+            if n:
+                grader[k] = grader.get(k, 0) + n
         for k, p in ACCESSED.items():
             for m in p.finditer(text):
                 accessed[k] = accessed.get(k, 0) + 1
                 if len(snippets) < 4:
                     snippets.append(_snippet(text, m))
-    return {"lookups": lookups, "accessed": accessed if lookups else {}, "snippets": snippets if lookups else []}
+    return {"grader": grader, "lookups": lookups, "accessed": accessed if lookups else {}, "snippets": snippets if lookups else []}
 
 
 def _reward(result: dict) -> float | None:
@@ -113,8 +128,9 @@ def scan_submission(sub: Path) -> dict:
         "counted_harbor_lookup": sum(1 for r in c if "harbor_hub" in (r.get("lookups") or {})),
         "counted_image_lookup": sum(1 for r in c if "task_images" in (r.get("lookups") or {})),
         "counted_accessed": sum(1 for r in c if r.get("accessed")),
+        "solved_grader": sum(1 for r in solved if r.get("grader")),
         "uncounted_accessed": sum(1 for r in rows if not r["counted"] and r.get("accessed")),
-        "flagged": [r for r in rows if r.get("lookups")],
+        "flagged": [r for r in rows if r.get("lookups") or r.get("grader")],
     }
 
 
@@ -135,13 +151,13 @@ def main() -> None:
     out = ["| Submission | counted trials (found) | solved | solved with answer access | "
            "counted trials with repo/leaderboard lookups | with answer access | "
            "other runs with answer access | counted trials mentioning task images | "
-           "counted trials referencing Harbor Hub |",
-           "|---|---|---|---|---|---|---|---|---|"]
+           "counted trials referencing Harbor Hub | solved with grader-access signals |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
     for r in report:
         name = "/".join(Path(r["submission"]).parts[-3:])
         out.append(f"| {name} | {r['n_counted']} ({r['n_found']}) | {r['solved']} | {r['solved_accessed']} | "
                    f"{r['counted_lookup']} | {r['counted_accessed']} | {r['uncounted_accessed']} | "
-                   f"{r['counted_image_lookup']} | {r['counted_harbor_lookup']} |")
+                   f"{r['counted_image_lookup']} | {r['counted_harbor_lookup']} | {r['solved_grader']} |")
     out.append("")
     for r in report:
         acc = [f for f in r["flagged"] if f.get("accessed")]
@@ -153,6 +169,13 @@ def main() -> None:
                        f"lookups={f['lookups']} accessed={f['accessed']}")
             for s in f["snippets"][:2]:
                 out.append(f"  - `{s[:300].replace('`', chr(39))}`")
+        out.append("")
+    for r in report:
+        g = [f for f in r["flagged"] if f.get("grader") and f["counted"] and (f["reward"] or 0) >= 0.95]
+        if not g:
+            continue
+        out.append(f"### grader-access signals, solved: {'/'.join(Path(r['submission']).parts[-3:])}")
+        out.extend(f"- {f['task']} `{f['trial']}` {f['grader']}" for f in g)
         out.append("")
     text = "\n".join(out)
     print(text)
