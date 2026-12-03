@@ -155,6 +155,23 @@ Full reruns, 29 x 3, codex 0.162.1, reasoning high, dataset 9ca4de8, OpenEvals/p
   relay), so the GLM comparison isolates the relay change: orchestrator `6b11845ceac0109646ac3664`,
   run `ple-zai-org-GLM-5.3-Flash-codex-20261203-150634-a376f1`
 
+Results so far (2026-12-03 20:10 UTC; score = mean over 29 tasks of 3 attempts):
+
+| Model (provider) | Codex, reasoning passed back | Codex, no reasoning | Model cost (with) |
+|---|---|---|---|
+| Inkling-2-Small (primeintellect) | 0.335 (world 0.328, other 0.340) | 0.278 (old run) | ~$104 |
+| GLM-5.3-Flash (together) | 0.216 (0.241 / 0.199) | 0.153 control (0.198 / 0.122); old fireworks 0.152 | ~$40 (control ~$346) |
+| Inkling-2-Mini (primeintellect) | running; ~31 early codex exits to diagnose | 0.212 (old run) | |
+
+Codex exits in the finished runs: GLM-5.3-Flash on together: data-hall-device-takeoff (3 with, 3+2
+data-hall-mep-routing-offset in the control) hit together's limit of 64 images per request
+(provider limit, both arms); Inkling-2-Small: 1 data-hall-device-takeoff hit the router's 30 MB
+image limit, 1 data-center-site-model "idle timeout waiting for SSE" (infra; re-run
+`6b11cca09a452457e18623cb`, run ple-thinkingmachines-Inkling-2-Small-codex-20261203-201031-8b3123,
+combine with --drop <run>:data-center-site-model=0.0 --extra <rerun>:data-center-site-model).
+Token use (Harbor agent_result): Small 2.66B in (2.55B cached), 22.4M out; GLM with 1.15B in (1.13B
+cached), 5.9M out; GLM control 11.05B in (10.98B cached), 12.2M out.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
