@@ -130,6 +130,28 @@ entry uses), so they show while open. The board lists both harness rows per mode
 
 Re-check with the skill's `sweep_eval_prs.py` (dry run first).
 
+## In flight (2026-12-03): Codex reruns with reasoning passed back
+
+The relay used to drop the reasoning items codex sends back (and returned reasoning only as a
+summary), so in the three Codex runs above the model never saw its earlier reasoning. Fixed in
+`harbor_hf/relay.py` (commit 14fe9cc): reasoning returns to codex as a reasoning item with the
+full text (content + opaque encrypted_content, which codex resends verbatim) and is attached to
+the next assistant message as `reasoning_content` + `reasoning`. Probed: fireworks-ai, together,
+deepinfra, baseten, nebius, primeintellect all feed these fields to the model (prompt grows by
+the reasoning; Inkling/Hy4-flash recall a code hidden in it). Per-trial counters in
+`agent/relay-stats.json`. Smoke (Inkling-2-Mini, run
+ple-thinkingmachines-Inkling-2-Mini-codex-20261203-135956-fe4023): engineers-estimate-check 0.283
+(56/186 assistant turns carried reasoning, 157k of 159k chars returned), frame-extension-method
+0.306 (58/66 turns).
+
+Full reruns, 29 x 3, codex 0.162.1, reasoning high, dataset 9ca4de8, OpenEvals/ple-harbor-traces:
+- Inkling-2-Mini (primeintellect): orchestrator `6b1180059a452457e185b391`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-144816-a47cdc`
+- Inkling-2-Small (primeintellect): orchestrator `6b11800b9a452457e185b39e`, run
+  `ple-thinkingmachines-Inkling-2-Small-codex-20261203-144815-df0a08`
+- GLM-5.3-Flash (together; fireworks-ai no longer serves it, so the provider differs from the old
+  run): orchestrator `6b1182a7eac0109646ac30f3`, run `ple-zai-org-GLM-5.3-Flash-codex-20261203-145944-2af89a`
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
