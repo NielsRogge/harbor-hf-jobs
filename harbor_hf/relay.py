@@ -31,6 +31,7 @@ import json
 import os
 import ssl
 import sys
+import time
 import uuid
 
 ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0
@@ -212,6 +213,7 @@ def to_chat(req):
 
 # ------------------------------------------------------------------ the relay server
 
+HEARTBEAT_SEC = float(os.environ.get("HF_RELAY_HEARTBEAT_SEC", "5"))
 STATS_PATH = os.environ.get("HF_RELAY_STATS", "/logs/agent/relay-stats.json")
 STATS = {"requests": 0, "assistant_messages": 0, "assistant_with_reasoning": 0,
          "reasoning_chars_sent": 0, "reasoning_chars_received": 0}
@@ -291,6 +293,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "output": []}
         self._event("response.created", response=base)
         text, reasoning, calls, usage, finish = [], [], {}, {}, None
+        last_event = [time.monotonic()]
         msg_id = "msg_" + uuid.uuid4().hex
         msg_started = False
         buf = b""
@@ -317,6 +320,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         rc = d.get("reasoning_content") or d.get("reasoning")
                         if rc:
                             reasoning.append(rc)
+                            # Reasoning isn't streamed to codex as text, so keep its stream alive:
+                            # codex drops a stream after stream_idle_timeout_ms without an event.
+                            now = time.monotonic()
+                            if now - last_event[0] >= HEARTBEAT_SEC:
+                                last_event[0] = now
+                                self._event("response.in_progress", response=base)
                         if d.get("content"):
                             if not msg_started:
                                 msg_started = True
