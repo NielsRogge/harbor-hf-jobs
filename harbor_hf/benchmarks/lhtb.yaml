@@ -1,0 +1,63 @@
+# Long-Horizon Terminal-Bench 2.0 (IntelligenceLab/Long-Horizon-Terminal-Bench), 77 tasks, with
+# Harbor 0.20.0 + LHTB's continue-until-timeout harness (docs/LHTB.md).
+#
+# Protocol (SUBMIT-2.0.md in IntelligenceLab/LHTB-leaderboard; configs/examples/
+# full_benchmark_2.0.yaml in github.com/zli12321/LHTB): terminus-2 (json parser, temperature 1,
+# summarization at 8000 free tokens), 3-hour agent budget, timeout_multiplier 1, one trial per
+# task, continue_until_timeout with binary feedback and a verifier checkpoint every 30 min.
+# Reasoning effort (high), max_tokens (32768) and same-conversation continuation follow the
+# Hunyuan hy4 2.0 baseline. The prepare hook (lhtb.py) installs LHTB's drop-in for Harbor
+# 0.20.0 and, on allow_internet tasks, blocks the benchmark's own sources (LHTB_URL_FILTER).
+name: lhtb
+title: Long-Horizon Terminal-Bench 2.0
+source:
+  type: harbor_hub   # the HF dataset withholds tests/ and solution/
+  dataset: "${LHTB_DATASET:-silrlab/long-horizon-terminal-bench-2.0}"
+prepare: harbor_hf.benchmarks.lhtb:prepare
+env:
+  LHTB_CHECKPOINT_INTERVAL_SEC: 1800
+  HB_VERIFIER_FEEDBACK_MODE: binary
+  LHTB_CONTINUATION: same-conversation   # or restart-per-phase
+agents:
+  terminus-2:
+    import_path: harbor_hf.lhtb_agent:LHTBTerminus2   # terminus-2 + the resume() the drop-in calls
+    parser_name: json
+    temperature: 1
+    enable_summarize: true
+    proactive_summarization_threshold: 8000
+    record_terminal_session: true
+    llm_call_kwargs:
+      temperature: 1
+      max_tokens: "${MAX_TOKENS:-32768}"
+      timeout: 1800
+      num_retries: 8
+      reasoning_effort: "${REASONING_EFFORT:-high}"   # "default": not sent
+    model_info:
+      max_input_tokens: "${MAX_INPUT_TOKENS:-262144}"   # summarizes before this
+      max_output_tokens: "${MAX_TOKENS:-32768}"
+      input_cost_per_token: "${PRICE_IN:-7e-08}"        # for Harbor's cost estimate
+      output_cost_per_token: "${PRICE_OUT:-2.81e-07}"
+harbor:
+  override_timeout_sec: 10800   # AGENT_TIMEOUT overrides
+  timeout_multiplier: 1.0
+  quiet: true
+scoring:
+  metric: solved
+  threshold: 0.95
+  # chess-mate needs its referee/opponent sidecar (docker-compose), which the HF Jobs backend
+  # can't start; it is skipped and scores are reported over the other 76 tasks.
+  exclude: [chess-mate]
+  subsets:
+    # the 31 tasks added in 2.0: 30 reconstruction tasks (`__NN`) + genetic-convergence-testing
+    new in 2.0: "__\\d\\d$|^genetic-convergence-testing$"
+traces:
+  repo: huggingface/lhtb-harbor-traces
+  job_prefix: lhtb2
+  card: harbor_hf/dataset_card_lhtb.md
+defaults:
+  tasks: all
+  model_id: tencent/Hy4-flash
+  provider: deepinfra
+  n_attempts: 1
+  n_concurrent: 4
+  skip_unsupported: true   # i.e. chess-mate (see scoring.exclude)

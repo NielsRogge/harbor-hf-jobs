@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Launch a benchmark run (MODE=run, default) or a regrade (MODE=regrade RUN=<job>) inside
-# an HF CPU Job, so nothing depends on a laptop.
+# Launch a benchmark run (MODE=run, default; BENCHMARK=<profile name or YAML path>) or a
+# regrade (MODE=regrade RUN=<job>) inside an HF CPU Job, so nothing depends on a laptop.
 # The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
-# Usage: [run_ple.sh env vars] scripts/launch_job.sh
+# Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
-#                  | lhtb (Long-Horizon Terminal-Bench 2.0, scripts/run_lhtb.sh)
 #                  | lhtb-audit (scan the LHTB leaderboard for answer lookups, scripts/lhtb_audit.sh)
-#   BENCHMARK      ple (default, scripts/run_ple.sh) | terminal-bench (scripts/run_terminal_bench.sh)
+#                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
+#   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
+#                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -34,28 +35,25 @@ CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf 
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
+# Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
-case "$BENCHMARK" in
-  ple) RUN_ENTRY=scripts/run_ple.sh ;;
-  terminal-bench) RUN_ENTRY=scripts/run_terminal_bench.sh ;;
-  *) echo "BENCHMARK must be ple or terminal-bench"; exit 1 ;;
-esac
+if [[ "$MODE" == lhtb ]]; then MODE=run; BENCHMARK=lhtb; fi  # old spelling of BENCHMARK=lhtb
 case "$MODE" in
-  run) ENTRY=$RUN_ENTRY ;;
+  run) ENTRY=scripts/run_benchmark.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
-  lhtb) ENTRY=scripts/run_lhtb.sh ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
-  *) echo "MODE must be run, regrade, selftest, lhtb or lhtb-audit"; exit 1 ;;
+  *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
+ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR \
          AGENT CODEX_VERSION REASONING_EFFORT TB_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
-         MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER; do
+         MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -89,7 +87,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label "harbor-orchestrator=$([[ $MODE == lhtb* ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
+  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"

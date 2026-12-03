@@ -9,8 +9,8 @@ contaminated trial that read the task's reference solution online). Task names c
 trial's result.json.
 
 Reports, like the LHTB 2.0 leaderboard: solved = reward >= 0.95 and mean reward (unscored = 0)
-over all 77 tasks, the original 46 and the 31 additions (30 reconstruction tasks `__NN` +
-genetic-convergence-testing); strict passes (reward = 1.0); model tokens/cost; and an optional
+over 76 tasks (chess-mate excluded, see EXCLUDED; all 77 with --include-excluded), the original
+45 and the 31 additions (30 reconstruction tasks `__NN` + genetic-convergence-testing); strict passes (reward = 1.0); model tokens/cost; and an optional
 per-task comparison with a leaderboard submission's scores.json (e.g. the Hunyuan hy4 run in
 IntelligenceLab/LHTB-leaderboard).
 """
@@ -24,6 +24,10 @@ from pathlib import Path
 
 NEW_NON_RECON = {"genetic-convergence-testing"}
 # Harbor Hub task dir name -> LHTB GitHub/leaderboard name (same task.toml name).
+# Tasks the HF Jobs backend can't run faithfully, left out of every count: chess-mate needs its
+# referee/opponent sidecar (docker-compose), which the backend doesn't start (--include-excluded
+# restores them, e.g. for runs made before they were skipped).
+EXCLUDED = {"chess-mate"}
 ALIASES = {"rush-hour-campaign": "rush_hour_campaign", "snake-obstacle-campaign": "snake_maze_campaign"}
 
 
@@ -72,9 +76,13 @@ def main() -> None:
     ap.add_argument("--price-cached", type=float, default=0.003e-6)
     ap.add_argument("--price-out", type=float, default=0.281e-6)
     ap.add_argument("--md", type=Path)
+    ap.add_argument("--include-excluded", action="store_true",
+                    help=f"also count {sorted(EXCLUDED)} (77 tasks instead of 76)")
     args = ap.parse_args()
 
     rows = load_trials(args.jobs, set(args.exclude_trial), set(args.zero_trial))
+    excluded = set() if args.include_excluded else EXCLUDED
+    rows = {t: r for t, r in rows.items() if t not in excluded}
     base = {}
     if args.baseline:
         for t in json.loads(args.baseline.read_text())["tasks"]:
@@ -114,9 +122,10 @@ def main() -> None:
     tasks = sorted(rows)
     orig = [t for t in tasks if not is_new(t)]
     new = [t for t in tasks if is_new(t)]
-    p(summary("All 77", tasks, 77))
+    n_orig = 46 - len(excluded)  # the excluded tasks are all original 1.0 tasks
+    p(summary(f"All {n_orig + 31}", tasks, n_orig + 31))
     p("")
-    p(summary("Original 46", orig, 46))
+    p(summary(f"Original {n_orig}", orig, n_orig))
     p("")
     p(summary("New 31", new, 31))
     tin = sum(r["in"] for r in rows.values())

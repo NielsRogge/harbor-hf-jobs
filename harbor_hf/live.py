@@ -17,6 +17,7 @@ import argparse
 import json
 import statistics
 import tempfile
+import os
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -26,7 +27,10 @@ from huggingface_hub import CommitOperationAdd, HfApi
 from harbor_hf.traces import convert_trial, write_trial
 
 def card_for(repo: str) -> Path:
-    """Dataset card added to a new traces repo: LHTB repos get the LHTB card, others the PLE one."""
+    """Dataset card added to a new traces repo: the benchmark profile's card (HF_TRACES_CARD, set
+    by harbor_hf.run); otherwise LHTB repos get the LHTB card, others the PLE one."""
+    if os.environ.get("HF_TRACES_CARD"):
+        return Path(os.environ["HF_TRACES_CARD"])
     name = "dataset_card_lhtb.md" if "lhtb" in repo.lower() else "dataset_card.md"
     return Path(__file__).with_name(name)
 

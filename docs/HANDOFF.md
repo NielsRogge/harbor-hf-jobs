@@ -70,6 +70,66 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
+## Generic benchmark runner (2026-12-01, branch claude/glm-ple-eval-continue-nryyuc off main)
+
+Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Terminal-Bench, ...).
+- `harbor_hf/benchmark.py` + `harbor_hf/benchmarks/<name>.yaml`: a profile per benchmark (task
+  source + pinned revision, optional prepare hook, `HF_JOBS_*` sandbox defaults, per-harness agent
+  defaults, scoring metric/subsets, traces repo). `ple.yaml` (+ `ple.py`: judge allowlist hook) and
+  `terminal_bench.yaml` (v4.1.0; profile only).
+- `harbor_hf/run.py` replaces the logic of `run_ple.sh`: always fetches the task dirs at the pinned
+  revision into `<jobs>/<benchmark>-data/tasks` and runs `harbor run -c <generated config>` (the old
+  script used `--repo` for non-judge runs); same agent kwargs as before. Refuses tasks the backend
+  can't run (compose, GPU, multi-stage without prebuilt image) unless `SKIP_UNSUPPORTED=1`:
+  Terminal-Bench 4.1.0 has 18/66 such tasks (11 compose, 3 GPU, 4 multi-stage).
+- `harbor_hf/scoring.py`: generic scorer (`mean` or `solved`@threshold, subsets, `--extra/--prefer/--drop`);
+  `harbor_hf/score.py` wraps it for PLE. Checked: identical tables and scores for GLM-5.3 (0.2657)
+  and GLM-5.3-Flash (0.2726) vs. the old scorer, plus the world/other split.
+- `scripts/launch_job.sh`: `BENCHMARK=` (default ple) -> `scripts/run_benchmark.sh`; `run_ple.sh` wraps it.
+- Dropped: `HARBOR_BACKEND=modal` and `WORLD_IMAGE_TAG` (set `HF_JOBS_IMAGE_TEMPLATE` instead).
+- Default traces repo for PLE is now `OpenEvals/ple-harbor-traces` (as in README/score.py on main).
+- Not yet: LHTB as a profile (waits for PR #4: drop-in harness as a prepare hook, `lhtb_agent`
+  via `agents.terminus-2.import_path`, `scoring.metric: solved` with 46/31 subsets); per-profile
+  dataset cards in live.py/upload.py (both touched by #4).
+- 2026-12-03: #4 (LHTB) and #5 (Terminal-Bench) merged into main; main merged into this branch.
+  LHTB and Terminal-Bench are now profiles (`lhtb.yaml` + `lhtb.py` hook: drop-in harness and URL
+  filter; `terminal_bench.yaml`); `run_lhtb.sh` / `run_terminal_bench.sh` are BENCHMARK wrappers.
+  Support check = `harbor_hf.compat` minus single-service compose files and Dockerfile limits for
+  prebuilt images: PLE 29/29, LHTB 76/77 (chess-mate needs its referee sidecar: in every LHTB run
+  so far it ran without it and with internet, scoring 0 vs 0.14-0.17 on the leaderboard;
+  user decision 2026-12-03: skip it and report LHTB over 76 tasks, see docs/LHTB.md), Terminal-Bench 4.1.0 43/66. Smoke tests through the runner after the merge:
+  PLE (Hy4-flash) engineers-estimate-check 0.565, frame-extension-method 0.336 (run
+  ple-tencent-Hy4-flash-20261203-110649-df8ac8, OpenEvals/ple-harbor-traces); LHTB (Hy4-flash,
+  900 s budget, 300 s checkpoints) 2048 0.545 (2 phases, checkpoints 0.27/0.36),
+  langchain-version-migration 0.0 (run lhtb2-tencent-Hy4-flash-20261203-121318-926464);
+  Terminal-Bench (Inkling-2-Mini, 10-turn cap) fin-saccr-rwa 0, layout-config-recreation 0,
+  graders ran (run tb-v4.1.0-thinkingmachines-Inkling-2-Mini-20261203-120205-43c0dc).
+- Smoke tests (Hy4-flash, deepinfra): terminus-2 frame-extension-method + engineers-estimate-check
+  (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
+  frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
+
+## Hub eval-results PRs for PLE (opened 2026-12-02)
+
+Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
+citing https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (repo public,
+PR #7 merged). terminus-2 results carry a protocol note (user's decision).
+
+| PR | Results | Live rank (2026-12-02) |
+|---|---|---|
+| https://huggingface.co/tencent/Hy4/discussions/5 | terminus-2 34.9 | 1 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | 2, 6 |
+| https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | terminus-2 27.3, Codex 15.2 | 3, 11 |
+| https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
+| https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
+
+The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
+which the board does not preview; at the user's request their PR branches were changed to leave
+that file as on main and put the results in `.eval_results/ple.yaml` (the name GLM-5.2's official
+entry uses), so they show while open. The board lists both harness rows per model.
+
+Re-check with the skill's `sweep_eval_prs.py` (dry run first).
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
