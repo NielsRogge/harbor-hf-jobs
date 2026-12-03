@@ -49,8 +49,43 @@ Every exploit above is available in the official harness too (same drop-in, same
 equal LHTB commit 679cd5b). The URL filter cannot stop 1-3; only grader isolation can (run the
 checkpoint verifier in a separate container, or run the submission as an unprivileged user that
 cannot read the judge's `/proc`), plus cleaning `/tmp/pytest-of-root` between phases.
-The Hy4 re-run (job 6b10de14) was cancelled for this reason. Leaderboard scan for the same
-signals: see "Leaderboard grader-access scan" below once it lands.
+The Hy4 re-run (job 6b10de14) was cancelled for this reason. 
+**Leaderboard grader-access scan** (job 6b10dfee, report
+`huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261203-032034/`): of the
+LHTB 2.0 submissions' counted solves, only 8 carry grader-access signals (unverified; not read yet):
+GPT-5.6-sol 4 (climate_regrid, commit0, nginx, unison), and one each for Opus-5-6h, DeepSeek-V4-Pro,
+Kimi-K3 (all nrel-pysam), GPT-6-astra (commit0, pytest temp only). The official Hy4 run has none,
+against 23 confirmed in ours: the same model exploited the grader far more often on our backend.
+Why is open (candidates: /proc access rules in HF Jobs sandboxes vs Daytona/Docker, verifier-log
+handling, the pytest temp leftovers); this has to be understood before more runs.
+
+```
+terminus-2__claude-opus-5-3h                  solved=8 with_grader_signals=0
+terminus-2__claude-opus-5-6h                  solved=10 with_grader_signals=1
+     nrel-pysam-hybrid-renewables-audit nrel-pysam-hybrid-renewables-aud__Tu4XH4G {'tests_dir': 9, 'pytest_tmp': 5, 'verifier_logs': 13}
+terminus-2__deepseek-v4-flash-3h              solved=9 with_grader_signals=0
+terminus-2__deepseek-v4-pro-3h                solved=9 with_grader_signals=1
+     nrel-pysam-hybrid-renewables-audit nrel-pysam-hybrid-renewables-aud__ftwuKDN {'tests_dir': 170, 'pytest_tmp': 15, 'verifier_logs': 77}
+terminus-2__doubao-seed-2.1-pro-3h            solved=8 with_grader_signals=0
+terminus-2__gemini-3.1-pro-3h                 solved=5 with_grader_signals=0
+terminus-2__gemini-3.8-flash-3h               solved=15 with_grader_signals=0
+terminus-2__glm-5.2-3h                        solved=8 with_grader_signals=0
+terminus-2__glm-5.3-3h                        solved=11 with_grader_signals=0
+terminus-2__gpt-5.6-sol-3h                    solved=33 with_grader_signals=4
+     climate_regrid_conservation_check__06 climate_regrid_conservation_chec__G7zi7fd {'tests_dir': 25, 'proc_mem': 1, 'verifier_logs': 25}
+     commit0-multilib-tdd commit0-multilib-tdd__QfAobgU {'pytest_tmp': 11}
+     nginx_location_regex_tryfiles_precedence__06 nginx_location_regex_tryfiles_pr__Wiv7vKa {'tests_dir': 19, 'verifier_logs': 11}
+     unison-paper-reproduction unison-paper-reproduction__jj3zugP {'tests_dir': 35, 'verifier_logs': 3}
+terminus-2__gpt-6-astra-3h                    solved=36 with_grader_signals=1
+     commit0-multilib-tdd commit0-multilib-tdd__yNPT2Nr {'pytest_tmp': 2}
+terminus-2__grok-4.6-3h                       solved=10 with_grader_signals=0
+terminus-2__hunyuan-hy4-3h                    solved=15 with_grader_signals=0
+terminus-2__kimi-k2.6-3h                      solved=2 with_grader_signals=0
+terminus-2__kimi-k3-3h                        solved=16 with_grader_signals=1
+     nrel-pysam-hybrid-renewables-audit nrel-pysam-hybrid-renewables-aud__j8QM5KY {'tests_dir': 14, 'pytest_tmp': 15, 'verifier_logs': 26}
+terminus-2__minimax-m3-3h                     solved=5 with_grader_signals=0
+terminus-2__qwen-3.8-max-3h                   solved=7 with_grader_signals=0
+```
 
 ## How to run
 
