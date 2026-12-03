@@ -172,6 +172,22 @@ combine with --drop <run>:data-center-site-model=0.0 --extra <rerun>:data-center
 Token use (Harbor agent_result): Small 2.66B in (2.55B cached), 22.4M out; GLM with 1.15B in (1.13B
 cached), 5.9M out; GLM control 11.05B in (10.98B cached), 12.2M out.
 
+Inkling-2-Mini on primeintellect (run ...-20261203-144816-a47cdc): unusable. ~25 trials got a bare
+400 "Invalid request": primeintellect's Inkling-2-Mini endpoint now rejects requests whose tool
+definitions exceed ~300 KB (first 274 of the 368 MCP tools of permission-to-operate-memo pass,
+275 fail; the last 275 pass; plain prompts of 320k tokens pass). It accepted them on 2026-11-29;
+Inkling-2-Small on primeintellect and Inkling-2-Mini on deepinfra/io-net accept them now.
+Diagnosed with relay-error-N.json (relay dumps the first rejected requests; commit e92da22).
+Second relay bug found: no SSE events during long reasoning -> codex "idle timeout waiting for
+SSE"; fixed with a response.in_progress heartbeat (commit 2c1dccc).
+User decision: rerun Inkling-2-Mini on deepinfra, both arms, 29 x 3:
+- with reasoning (code e92da22): orchestrator `6b11edb19a452457e1864091`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223543-b06e3a`
+- without reasoning (old relay a484dbc): orchestrator `6b11edb79a452457e1864096`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223552-8ee538`
+Inkling-2-Small data-center-site-model re-run with the heartbeat fix: orchestrator
+`6b11e28b9a452457e186355c` (run ple-thinkingmachines-Inkling-2-Small-codex-20261203-214407-023771).
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
