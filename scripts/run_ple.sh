@@ -141,7 +141,9 @@ if [[ -n "${JUDGE_API_KEY:-}" ]]; then
 fi
 
 _agent_tag=""; [[ "$AGENT" == "terminus-2" ]] || _agent_tag="-$AGENT"
-JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')${_agent_tag}-$(date -u +%Y%m%d-%H%M%S)}"
+# The random suffix keeps two runs launched in the same second from sharing a name
+# (and colliding on runs/<job>.tar.gz in the traces repo).
+JOB_NAME="${JOB_NAME:-ple-$(echo "$MODEL_ID" | tr '/:' '--')${_agent_tag}-$(date -u +%Y%m%d-%H%M%S)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')}"
 mkdir -p "$JOBS_DIR"
 echo "JOB_NAME=$JOB_NAME"
 
