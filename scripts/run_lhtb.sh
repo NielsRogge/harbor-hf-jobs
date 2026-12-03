@@ -66,6 +66,10 @@ LHTB_DENY+=",.githack.com,.statically.io,.ghproxy.com,.ghproxy.net,kkgithub.com,
 LHTB_DENY+=",gitclone.com,github.dev,vscode.dev,.gitpod.io,.githubpreview.dev,zhongzhi660.github.io"
 LHTB_DENY+=",r.jina.ai,s.jina.ai,.allorigins.win,corsproxy.io,.translate.goog,webcache.googleusercontent.com"
 LHTB_DENY+=",archive.ph,archive.today,archive.is,12ft.io"
+# GitHub proxies/mirrors seen in Hy4 trajectories (ghfast.top served the hidden tests) and kin
+LHTB_DENY+=",ghfast.top,.gh-proxy.com,.ghproxy.cn,.ghproxy.click,.ghps.cc,.gitmirror.com,.kgithub.com"
+LHTB_DENY+=",.ghgo.xyz,.ghp.ci,.moeyy.xyz,.ddlc.top,.llkk.cc,.99988866.xyz,.mirror.ghproxy.com,.fgit.cf"
+LHTB_DENY+=",.gitclone.com,.hub.fastgit.xyz,.github.do,.bgithub.xyz,.ghproxy.homeboyc.cn,.gh.con.sh"
 # Intercepted hosts: requests whose URL contains a benchmark marker are refused, the rest pass.
 MARKERS="zli12321 zhongzhi660 lhtb long-horizon-terminal intelligencelab silrlab harborframework"
 for h in github.com api.github.com raw.githubusercontent.com codeload.github.com \
@@ -74,6 +78,10 @@ for h in github.com api.github.com raw.githubusercontent.com codeload.github.com
          .jsdelivr.net gitee.com codeberg.org gitlab.com bitbucket.org .archive.org; do
   for m in $MARKERS; do LHTB_DENY+=",$h/$m"; done
 done
+# On every intercepted host: LHTB's numeric GitHub repo and owner ids (Hy4 fetched the hidden tests
+# via api.github.com/repositories/<id>/git/blobs/..., whose URLs name neither) and GraphQL (the
+# query is in the body). Task names are added below once the tasks are downloaded.
+LHTB_DENY+=",*/1292864285,*/60415163,api.github.com/graphql"
 if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
   export HF_JOBS_URL_DENYLIST="${HF_JOBS_URL_DENYLIST-$LHTB_DENY}"
 fi
@@ -113,6 +121,12 @@ DATA_DIR="$JOBS_DIR/lhtb-data"
 harbor download "$LHTB_DATASET" -o "$DATA_DIR" >/dev/null
 TASK_ROOT=$(dirname "$(find "$DATA_DIR" -name task.toml | head -1)" | xargs dirname)
 echo "Tasks: $(ls "$TASK_ROOT" | wc -l) in $TASK_ROOT"
+# Paths of a copy of the benchmark (forks, mirrors, trajectories) contain the task names.
+if [[ "${LHTB_URL_FILTER:-1}" == "1" && "${HF_JOBS_URL_DENYLIST:-}" == "$LHTB_DENY" ]]; then
+  # (only distinctive ones: "2048" or "sokoban" would match ordinary URLs)
+  for t in $(ls "$TASK_ROOT"); do (( ${#t} >= 12 )) && HF_JOBS_URL_DENYLIST+=",*/$t"; done
+  export HF_JOBS_URL_DENYLIST
+fi
 
 # --- preflight: the inference route ----------------------------------------------------------
 resp=$(curl -s https://router.huggingface.co/v1/chat/completions \

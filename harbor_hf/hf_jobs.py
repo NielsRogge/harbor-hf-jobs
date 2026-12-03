@@ -203,10 +203,11 @@ def _proxy_check(host: str, expect_ok: bool) -> str:
 # Non-HTTP protocols (ssh, raw TCP) are not available in this mode.
 _FILTER_PORT = 18445
 _FILTER_DIR = "/opt/.hf-jobs-filter"
-_FILTER_SCRIPT = r"""import json, socket, socketserver, ssl, sys, threading, time, urllib.parse
+_FILTER_SCRIPT = r"""import ipaddress, json, socket, socketserver, ssl, sys, threading, time, urllib.parse
 import os
 PORT = int(sys.argv[1]); CFG = json.load(open(sys.argv[2]))
 DENY_HOSTS = set(CFG["deny_hosts"]); RULES = {h: tuple(v) for h, v in CFG["rules"].items()}
+GLOBAL = RULES.pop("*", ())  # "*/x": substring rules applied on every intercepted host
 LOG = CFG["log"]
 SRV = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); SRV.load_cert_chain(CFG["cert"], CFG["key"])
 # Keep the rules and the key out of the agent's reach: only this process (which confined
@@ -222,21 +223,65 @@ LOCK = threading.Lock()
 def log(kind, host, target):
     with LOCK, open(LOG, "a") as f:
         f.write(f"{time.strftime('%H:%M:%S')} {kind} {host} {target[:300]}\n")
+def norm(h):  # "Example.COM." and "example.com" are the same host
+    return (h or "").strip().strip("[]").lower().rstrip(".")
+def is_ip(h):
+    try: ipaddress.ip_address(h); return True
+    except ValueError: return False
 def host_denied(h):
+    h = norm(h)
     return h in DENY_HOSTS or any(d.startswith(".") and (h.endswith(d) or h == d[1:]) for d in DENY_HOSTS)
 def rules_for(h):
+    h = norm(h)
     if h in RULES:
-        return RULES[h]
+        return RULES[h] + GLOBAL
     for d, v in RULES.items():
         if d.startswith(".") and (h.endswith(d) or h == d[1:]):
-            return v
+            return v + GLOBAL
     return None
 def denied(host, target):
-    h = host.lower()
+    h = norm(host)
     if host_denied(h):
         return True
     t = urllib.parse.unquote(urllib.parse.unquote(urllib.parse.unquote(target))).lower()
     return any(x in t for x in (rules_for(h) or ()))
+def peek_hello(sock):
+    # (is_tls, sni) from the client's first bytes, left unread in the socket. Tunnels are
+    # judged by the name the client really talks to: CONNECT to a bare IP or to an unlisted
+    # alias with the SNI of a listed host was a way around the CONNECT-host check.
+    sock.settimeout(15)
+    try:
+        data = b""
+        for _ in range(200):
+            data = sock.recv(16389, socket.MSG_PEEK)
+            if not data:
+                return False, None
+            if data[0] != 0x16:
+                return False, None
+            if len(data) >= 5 and len(data) >= 5 + int.from_bytes(data[3:5], "big"):
+                break
+            time.sleep(0.05)
+    except OSError:
+        return False, None
+    finally:
+        sock.settimeout(None)
+    try:
+        i = 5 + 4 + 2 + 32
+        i += 1 + data[i]
+        i += 2 + int.from_bytes(data[i:i + 2], "big")
+        i += 1 + data[i]
+        end = i + 2 + int.from_bytes(data[i:i + 2], "big"); i += 2
+        while i + 4 <= end:
+            typ = int.from_bytes(data[i:i + 2], "big"); ln = int.from_bytes(data[i + 2:i + 4], "big")
+            if typ == 0:
+                j = i + 4 + 2
+                if data[j] == 0:
+                    n = int.from_bytes(data[j + 1:j + 3], "big")
+                    return True, data[j + 3:j + 3 + n].decode("ascii", "replace")  # SNI is ASCII (A-labels)
+            i += 4 + ln
+    except Exception:
+        pass
+    return True, None
 def read_head(f):
     lines = []
     while True:
@@ -272,6 +317,7 @@ def splice(client_read, client_sock, up):
     t = threading.Thread(target=pump, args=(client_read, up), daemon=True); t.start()
     pump(up.recv, client_sock); t.join(timeout=60)
 class Handler(socketserver.StreamRequestHandler):
+    rbufsize = 0  # unbuffered: the client's TLS hello must stay in the socket for peek_hello
     def handle(self):
         head = read_head(self.rfile)
         if not head:
@@ -282,17 +328,21 @@ class Handler(socketserver.StreamRequestHandler):
             return
         if method == "CONNECT":
             host, _, port = target.rpartition(":")
-            host = host.strip("[]").lower(); port = int(port or 443)
+            host = norm(host); port = int(port or 443)
             if host_denied(host):
                 log("DENY", host, target); self.wfile.write(FORBIDDEN); return
-            if rules_for(host) is None:
+            self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n"); self.wfile.flush()
+            tls, sni = peek_hello(self.connection)
+            name = norm(sni) if sni else host
+            if host_denied(name) or (is_ip(host) and not sni) or (not tls and rules_for(host) is not None):
+                log("DENY", name, f"tunnel {target} tls={tls} sni={sni}"); return
+            if rules_for(name) is None and rules_for(host) is None:
                 try:
                     up = socket.create_connection((host, port), timeout=30); up.settimeout(None)
                 except OSError:
-                    self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n"); return
-                self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n"); self.wfile.flush()
-                splice(self.rfile.read1, self.connection, up); return
-            self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n"); self.wfile.flush()
+                    return
+                splice(self.connection.recv, self.connection, up); return
+            host = name if rules_for(name) is not None else host
             try:
                 c = SRV.wrap_socket(self.connection, server_side=True)
             except Exception:
@@ -302,7 +352,10 @@ class Handler(socketserver.StreamRequestHandler):
             if not inner:
                 return
             path = inner[0].decode("latin-1").split(" ")[1] if len(inner[0].split()) > 1 else "/"
-            if denied(host, path):
+            hh = [l.split(b":", 1)[1].decode("latin-1").strip() for l in inner[1:]
+                  if l.split(b":", 1)[0].strip().lower() == b"host"]
+            hh = norm(hh[0].rsplit(":", 1)[0] if hh and not hh[0].endswith("]") else (hh[0] if hh else host))
+            if denied(host, path) or (hh != host and (host_denied(hh) or denied(hh, path))):
                 log("DENY", host, path); c.sendall(FORBIDDEN); c.close(); return
             try:
                 up = UP.wrap_socket(socket.create_connection((host, port), timeout=30), server_hostname=host)
@@ -313,7 +366,7 @@ class Handler(socketserver.StreamRequestHandler):
             splice(f.read1, c, up); return
         # plain HTTP through the proxy: METHOD http://host[:port]/path
         u = urllib.parse.urlsplit(target)
-        host = (u.hostname or "").lower(); path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+        host = norm(u.hostname); path = (u.path or "/") + (f"?{u.query}" if u.query else "")
         if u.scheme != "http" or not host or denied(host, path):
             log("DENY", host, target); self.wfile.write(FORBIDDEN); return
         try:
@@ -321,7 +374,7 @@ class Handler(socketserver.StreamRequestHandler):
         except OSError:
             self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n"); return
         up.sendall(close_head(head, path))
-        splice(self.rfile.read1, self.connection, up)
+        splice(self.connection.recv, self.connection, up)
 class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True; allow_reuse_address = True
 Server(("127.0.0.1", PORT), Handler).serve_forever()
@@ -351,6 +404,9 @@ def _parse_url_denylist(spec: str) -> tuple[set[str], dict[str, list[str]]]:
             continue
         host, _, sub = item.partition("/")
         host = host.lower()
+        if host == "*" and sub:  # applies on every intercepted host
+            rules.setdefault("*", []).append(sub.lower())
+            continue
         if "*" in host or not host.strip("."):
             raise ValueError(f"HF_JOBS_URL_DENYLIST: hostnames or .suffixes only, not {item!r}")
         if sub:
@@ -1073,7 +1129,7 @@ class HFJobsEnvironment(BaseEnvironment):
 
     async def _start_filter_proxy(self) -> None:
         sbx = self._require()
-        mitm = sorted(self._deny_rules)
+        mitm = sorted(h for h in self._deny_rules if h != "*")
         ca, leaf, key = await asyncio.to_thread(_mitm_certs, mitm or ["filter.invalid"])
         cfg = {"deny_hosts": sorted(self._deny_hosts), "rules": self._deny_rules,
                "cert": f"{_FILTER_DIR}/leaf.pem", "key": f"{_FILTER_DIR}/leaf.key",
@@ -1125,9 +1181,14 @@ class HFJobsEnvironment(BaseEnvironment):
     async def _check_filter(self) -> None:
         """Denied URLs must get 403, others must still work (when the web is reachable)."""
         probes = {}
+        glob = self._deny_rules.get("*", [])
         for host, subs in sorted(self._deny_rules.items()):
+            if host == "*":
+                continue
             h = host.lstrip(".")
             probes[f"https://{h}/{subs[0].strip('/')}"] = "deny"
+            if glob and not host.startswith("."):
+                probes[f"https://{h}/x/{glob[-1].strip('/')}"] = "deny"
             if not host.startswith("."):  # a bare parent domain may serve nothing
                 probes[f"https://{h}/"] = "allow"
         for host in sorted(self._deny_hosts):
@@ -1138,7 +1199,10 @@ class HFJobsEnvironment(BaseEnvironment):
         res = await self._raw_exec(
             f"python3 {_FILTER_DIR}/check.py " + " ".join(shlex.quote(u) for u in probes),
             cwd="/", env=env, user="root", timeout_sec=180)
-        await self._raw_exec(f"rm -f {_FILTER_DIR}/check.py", cwd="/", user="root", timeout_sec=30)
+        # Drop the check.py script and the probes' log lines: the log is readable from the agent's
+        # shell, and the probes spelled out the whole deny list (an agent used it as a map).
+        await self._raw_exec(f"rm -f {_FILTER_DIR}/check.py; : > {_FILTER_DIR}/denied.log",
+                             cwd="/", user="root", timeout_sec=30)
         try:
             got = ast.literal_eval((res.stdout or "").strip().splitlines()[-1])
         except Exception:
