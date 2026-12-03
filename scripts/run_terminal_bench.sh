@@ -86,7 +86,9 @@ echo "$resp" | grep -q '"choices"' || { echo "Router call failed: $resp"; exit 1
 # terminus-2 calls the model from the Harbor process through LiteLLM's OpenAI client.
 export OPENAI_API_KEY="$HF_TOKEN"
 
-JOB_NAME="${JOB_NAME:-tb-${TB_REVISION}-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)}"
+# The random suffix keeps two runs launched in the same second from sharing a name
+# (and colliding on runs/<job>.tar.gz in the traces repo).
+JOB_NAME="${JOB_NAME:-tb-${TB_REVISION}-$(echo "$MODEL_ID" | tr '/:' '--')-$(date -u +%Y%m%d-%H%M%S)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')}"
 mkdir -p "$JOBS_DIR"
 echo "JOB_NAME=$JOB_NAME"
 
