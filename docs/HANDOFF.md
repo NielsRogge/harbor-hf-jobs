@@ -187,6 +187,8 @@ User decision: rerun Inkling-2-Mini on deepinfra, both arms, 29 x 3:
   `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223552-8ee538`
 Inkling-2-Small data-center-site-model re-run with the heartbeat fix: orchestrator
 `6b11e28b9a452457e186355c` (run ple-thinkingmachines-Inkling-2-Small-codex-20261203-214407-023771).
+Done: the trial completed without error (no idle timeout) and scored 0.0, so Inkling-2-Small codex
+with reasoning is final at 0.335 (world 0.328, other 0.340), 29/29 tasks, vs 0.278 without.
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
