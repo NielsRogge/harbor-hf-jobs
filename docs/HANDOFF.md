@@ -91,6 +91,19 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
 - Not yet: LHTB as a profile (waits for PR #4: drop-in harness as a prepare hook, `lhtb_agent`
   via `agents.terminus-2.import_path`, `scoring.metric: solved` with 46/31 subsets); per-profile
   dataset cards in live.py/upload.py (both touched by #4).
+- 2026-12-03: #4 (LHTB) and #5 (Terminal-Bench) merged into main; main merged into this branch.
+  LHTB and Terminal-Bench are now profiles (`lhtb.yaml` + `lhtb.py` hook: drop-in harness and URL
+  filter; `terminal_bench.yaml`); `run_lhtb.sh` / `run_terminal_bench.sh` are BENCHMARK wrappers.
+  Support check = `harbor_hf.compat` minus single-service compose files and Dockerfile limits for
+  prebuilt images: PLE 29/29, LHTB 76/77 (chess-mate needs its referee sidecar: in every LHTB run
+  so far it ran without it and with internet, scoring 0 vs 0.14-0.17 on the leaderboard;
+  decision pending), Terminal-Bench 4.1.0 43/66. Smoke tests through the runner after the merge:
+  PLE (Hy4-flash) engineers-estimate-check 0.565, frame-extension-method 0.336 (run
+  ple-tencent-Hy4-flash-20261203-110649-df8ac8, OpenEvals/ple-harbor-traces); LHTB (Hy4-flash,
+  900 s budget, 300 s checkpoints) 2048 0.545 (2 phases, checkpoints 0.27/0.36),
+  langchain-version-migration 0.0 (run lhtb2-tencent-Hy4-flash-20261203-121318-926464);
+  Terminal-Bench (Inkling-2-Mini, 10-turn cap) fin-saccr-rwa 0, layout-config-recreation 0,
+  graders ran (run tb-v4.1.0-thinkingmachines-Inkling-2-Mini-20261203-120205-43c0dc).
 - Smoke tests (Hy4-flash, deepinfra): terminus-2 frame-extension-method + engineers-estimate-check
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
