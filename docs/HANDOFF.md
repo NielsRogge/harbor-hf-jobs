@@ -151,6 +151,9 @@ Full reruns, 29 x 3, codex 0.162.1, reasoning high, dataset 9ca4de8, OpenEvals/p
   `ple-thinkingmachines-Inkling-2-Small-codex-20261203-144815-df0a08`
 - GLM-5.3-Flash (together; fireworks-ai no longer serves it, so the provider differs from the old
   run): orchestrator `6b1182a7eac0109646ac30f3`, run `ple-zai-org-GLM-5.3-Flash-codex-20261203-145944-2af89a`
+- Control, GLM-5.3-Flash on together WITHOUT reasoning passed back (code at main a484dbc, the old
+  relay), so the GLM comparison isolates the relay change: orchestrator `6b11845ceac0109646ac3664`,
+  run `ple-zai-org-GLM-5.3-Flash-codex-20261203-150634-a376f1`
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
