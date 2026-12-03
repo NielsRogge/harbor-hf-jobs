@@ -97,7 +97,7 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   Support check = `harbor_hf.compat` minus single-service compose files and Dockerfile limits for
   prebuilt images: PLE 29/29, LHTB 76/77 (chess-mate needs its referee sidecar: in every LHTB run
   so far it ran without it and with internet, scoring 0 vs 0.14-0.17 on the leaderboard;
-  decision pending), Terminal-Bench 4.1.0 43/66. Smoke tests through the runner after the merge:
+  user decision 2026-12-03: skip it and report LHTB over 76 tasks, see docs/LHTB.md), Terminal-Bench 4.1.0 43/66. Smoke tests through the runner after the merge:
   PLE (Hy4-flash) engineers-estimate-check 0.565, frame-extension-method 0.336 (run
   ple-tencent-Hy4-flash-20261203-110649-df8ac8, OpenEvals/ple-harbor-traces); LHTB (Hy4-flash,
   900 s budget, 300 s checkpoints) 2048 0.545 (2 phases, checkpoints 0.27/0.36),

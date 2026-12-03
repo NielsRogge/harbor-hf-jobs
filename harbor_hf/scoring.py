@@ -14,7 +14,8 @@ The metric comes from the profile's `scoring` section:
           missing, not zero, and are reported
   solved  number of tasks whose (mean) reward is >= threshold, plus the mean reward with
           unscored tasks counted as 0 (LHTB-style)
-Subsets (profile `scoring.subsets`: name -> task list or regex) are reported separately.
+Subsets (profile `scoring.subsets`: name -> task list or regex) are reported separately; tasks in
+`scoring.exclude` (ones the backend can't run faithfully) are left out of every count.
 Prints a markdown table.
 """
 
@@ -122,7 +123,12 @@ def main(argv: list[str] | None = None) -> None:
     profile = benchmark.load(a.benchmark)
     repo = a.repo or profile.fmt(profile.traces.get("repo"))
     ids = profile.task_ids()
-    print(report(profile, ids, combine(repo, a.jobs, ids, a.prefer, a.extra, a.drop)))
+    excluded = set(profile.scoring.get("exclude") or [])
+    chosen = {t: v for t, v in combine(repo, a.jobs, ids, a.prefer, a.extra, a.drop).items()
+              if t not in excluded}
+    if excluded:
+        print(f"Excluded: {', '.join(sorted(excluded))}")
+    print(report(profile, [t for t in ids if t not in excluded], chosen))
 
 
 if __name__ == "__main__":

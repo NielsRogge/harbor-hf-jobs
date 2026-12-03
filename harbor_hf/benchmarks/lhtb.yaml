@@ -44,6 +44,9 @@ harbor:
 scoring:
   metric: solved
   threshold: 0.95
+  # chess-mate needs its referee/opponent sidecar (docker-compose), which the HF Jobs backend
+  # can't start; it is skipped and scores are reported over the other 76 tasks.
+  exclude: [chess-mate]
   subsets:
     # the 31 tasks added in 2.0: 30 reconstruction tasks (`__NN`) + genetic-convergence-testing
     new in 2.0: "__\\d\\d$|^genetic-convergence-testing$"
@@ -57,3 +60,4 @@ defaults:
   provider: deepinfra
   n_attempts: 1
   n_concurrent: 4
+  skip_unsupported: true   # i.e. chess-mate (see scoring.exclude)

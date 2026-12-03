@@ -6,6 +6,30 @@ https://github.com/zli12321/LHTB) with terminus-2, everything on HF Jobs.
 Branch: `claude/lhtb-hy4-flash`. Traces + run archives: private dataset
 `huggingface/lhtb-harbor-traces` (contains task files incl. hidden graders: keep private).
 
+## Reported over 76 tasks: chess-mate excluded (2026-12-03)
+
+From now on LHTB scores are reported over **76 tasks** (45 original + 31 new): `chess-mate` is
+skipped. Its environment is two containers (docker-compose): the agent and an isolated
+referee/opponent (Stockfish) on an internal network without internet. The HF Jobs backend starts
+only the agent's container, so in every run below the agent had no opponent to play and had
+internet access the task meant to deny; it scored 0 for every model (leaderboard runs: 0.14-0.17).
+The `lhtb` profile now skips it (`harbor_hf/benchmarks/lhtb.yaml`: `skip_unsupported`,
+`scoring.exclude`), and `python -m harbor_hf.lhtb_score` leaves it out (`--include-excluded` for the
+77-task view). Solved counts don't change (no model solved it); mean rewards rise by the factor
+77/76. The corrected results below, over 76 tasks:
+
+| Model | solved /77 (corrected) | mean /77 | solved /76 | mean /76 |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 | 16/77 | 0.446 | **16/76** | **0.452** |
+| tencent/Hy4 (new, 2026-12-02) | 14/77 | 0.359 | **14/76** | **0.364** |
+| Hy4-flash | 13/77 | 0.518 | **13/76** | **0.525** |
+| Inkling-2-Small | 10/77 | 0.501 | **10/76** | **0.508** |
+| GLM-5.3-Flash | 9/77 | 0.492 | **9/76** | **0.498** |
+| Inkling-2-Mini | 7/77 | 0.462 | **7/76** | **0.468** |
+
+Leaderboard comparisons stay count-based (`lhtb2_solved` counts tasks out of 77); the leaderboard
+references used here don't solve chess-mate either (0.14-0.17), so the counts compare directly.
+
 ## Corrected results: agents read the hidden grader (2026-12-03)
 
 **All scores below this section are superseded by this table.** Reading the trajectories of every
