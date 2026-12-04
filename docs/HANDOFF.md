@@ -155,6 +155,7 @@ Smoke tests (1 attempt, akashml):
   terminus-2 smoke run: ple-Qwen-Qwen4-35B-A3B-20261204-163309-5dca72.
 
 Full codex run (29 x 3, N_CONCURRENT=15, akashml, code 3149639): orchestrator `6b12f75f5f905d9800565545`.
+  Run: ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871
 (Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
 A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
