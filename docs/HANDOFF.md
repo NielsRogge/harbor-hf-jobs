@@ -204,6 +204,14 @@ Re-runs of the 429 + idle-timeout trials (code e92da22, deepinfra):
 - N=3 seismic-diaphragm-shear: `6b125d939a452457e186db5d`, run ...-20261204-062855-2937ce
 Combine: --drop <run b06e3a>:<task>=<reward> for each replaced trial, --extra <rerun>:<task>.
 
+Inkling-2-Mini deepinfra control (old relay a484dbc, run ...-223552-8ee538) finished 2026-12-04 ~07:30:
+raw mean 0.152, but 53/87 trials failed: 21 codex "idle timeout waiting for SSE" (+2 network errors),
+the relay bug fixed by the heartbeat in 2c1dccc, so the old relay is not a like-for-like control;
+13 x 429; 9 x 404 data-hall (provider); 10 x 6 h agent timeouts. Not used for the comparison.
+New control: commit 1b69b3d adds HF_RELAY_REASONING_PASSBACK=0 (relay drops the reasoning codex sends
+back, keeps every other fix). Full control rerun 29 x 3, N_CONCURRENT=15, deepinfra:
+orchestrator `6b127468eac0109646ada86b` (code 1b69b3d, HF_RELAY_REASONING_PASSBACK=0).
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
