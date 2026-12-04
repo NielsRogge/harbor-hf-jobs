@@ -221,6 +221,14 @@ emergency-spillway-check and seismic-diaphragm-shear hit deepinfra 429 -> re-run
 Tokens (5 trials): 26.5M in, 25.8M cached, 0.28M out = ~$2.4 at deepinfra Hy4 $0.834/M in,
 $0.042/M cached, $2.501/M out -> full 29 x 3 roughly $60-90.
 
+Inkling-2-Mini deepinfra WITH reasoning: final 0.2355 (world 0.296, other 0.193), 29/29 tasks.
+13 infra trials (11 x 429 non-data-hall, 2 idle timeouts) replaced by re-runs bbeb2c/1bdb5f/2937ce
+(args in scratchpad mini_reason_score_args.txt); 404 data-hall, max_output_tokens and 6 h timeouts kept as 0.
+Tokens (main + re-runs): 4.00B in, 3.13B cached, 33.3M out = ~$122 at deepinfra $0.075/$0.015/$0.30 per M.
+Hy4 codex smoke: third try (6b12da3b5f905d980055f606, N_CONCURRENT=1) still 429 on both re-run tasks;
+seismic-diaphragm-shear scored 0.247 before the 429, emergency-spillway-check 0. Hy4 capacity is tight on
+both providers (together: "tencent/hy4 is temporarily rate-limited upstream").
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
