@@ -161,6 +161,19 @@ running at launch of the full run.
 Full terminus-2 run (29 x 3, MAX_TURNS=150, N_CONCURRENT=15, akashml, code 1cfa2b6, TASKS=all):
 orchestrator `6b12fb20dccc34da944e70c2`.
   Run: ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1
+
+Codex main run finished 2026-12-04 ~22:20 UTC: 87 trials, raw mean 0.2366, 20 infra failures:
+19 x 429 from akashml ("temporarily rate-limited upstream", provider_error_code queue_timeout; relay
+dumps relay-error-N.json) + 1 SandboxError 503 (cooling-water-flush-plan__YVF3ofu). No max_output_tokens,
+no 6 h timeouts. Several 429 trials were graded on partial work (solar-supplemental-review 0.922,
+solar-witness 0.537, foundation-strategy 0.369, cooling-water 0.311, lv-cable 0.308, data-hall-device
+0.261, pre-application 0.231, solar-supplemental 0.286); policy: replaced by re-runs all the same.
+Tokens (agent_result): 1070.9M in (743.2M cached = 69%), 15.0M out -> $27.30 at akashml prices.
+Re-runs (code 3149639, akashml):
+- N=2 cooling-water-flush-plan, data-hall-mep-routing, lv-cable-sizing, solar-supplemental-review:
+  orchestrator `6b133d37dccc34da944f8b70`
+- N=1 the other 12 tasks: orchestrator `6b133d385f905d980057725e`
+Combine: --drop <main>:<task>=<reward> for each of the 20, --extra <rerun>:<task>.
 (Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
 A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
