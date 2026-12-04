@@ -149,6 +149,14 @@ Model is image-text-to-text (view_image works for codex).
 Smoke tests (1 attempt, akashml):
 - terminus-2 frame-extension-method + engineers-estimate-check: orchestrator `6b12eb1d5f905d98005626f6`
 - codex engineers-estimate-check + data-hall-device-takeoff: orchestrator `6b12eb1edccc34da944e3615`
+  (run ple-Qwen-Qwen4-35B-A3B-codex-20261204-163350-e259e7): engineers-estimate-check 0.130,
+  data-hall-device-takeoff 0.122 (no provider image limit hit); relay-stats: every assistant turn
+  carried reasoning back (72/72 and 18/18; 245k / 117k chars).
+  terminus-2 smoke run: ple-Qwen-Qwen4-35B-A3B-20261204-163309-5dca72.
+
+Full codex run (29 x 3, N_CONCURRENT=15, akashml, code 3149639): orchestrator `6b12f75f5f905d9800565545`.
+(Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
+A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
 ## In flight (2026-12-03): Codex reruns with reasoning passed back
 
