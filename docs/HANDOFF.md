@@ -212,6 +212,11 @@ New control: commit 1b69b3d adds HF_RELAY_REASONING_PASSBACK=0 (relay drops the 
 back, keeps every other fix). Full control rerun 29 x 3, N_CONCURRENT=15, deepinfra:
 orchestrator `6b127468eac0109646ada86b` (code 1b69b3d, HF_RELAY_REASONING_PASSBACK=0).
 
+Hy4 codex smoke test (user request, 2026-12-04): 5 tasks x 1 attempt, deepinfra, code 22e3b59 (reasoning
+passed back), tasks emergency-spillway-check, engineers-estimate-check (world), frame-extension-method,
+seismic-diaphragm-shear, fire-test-validation-memo; Hy4 terminus-2 means on these: 0.468, 0.123, 0.355,
+0.243, 0.447 (avg 0.327). Orchestrator `6b12b4a95f905d9800556aff`, run ple-tencent-Hy4-codex-20261204-124234-a47f32.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
