@@ -89,6 +89,9 @@ def _output_text(out):
 
 
 ENC_PREFIX = "hfrelay-v1:"
+# HF_RELAY_REASONING_PASSBACK=0 drops the reasoning codex sends back (an A/B control that keeps
+# every other relay fix, e.g. the SSE heartbeat); the default passes it back.
+PASSBACK = os.environ.get("HF_RELAY_REASONING_PASSBACK", "1") != "0"
 
 
 def _reasoning_text(item):
@@ -116,7 +119,7 @@ def to_chat(req):
         msg = {"role": "assistant", "content": content}
         if reasoning:
             text = "\n\n".join(r for r in reasoning if r)
-            if text:
+            if text and PASSBACK:
                 msg["reasoning_content"] = msg["reasoning"] = text
             reasoning.clear()
         msgs.append(msg)
