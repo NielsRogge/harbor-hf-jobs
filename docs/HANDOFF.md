@@ -229,6 +229,12 @@ Hy4 codex smoke: third try (6b12da3b5f905d980055f606, N_CONCURRENT=1) still 429 
 seismic-diaphragm-shear scored 0.247 before the 429, emergency-spillway-check 0. Hy4 capacity is tight on
 both providers (together: "tencent/hy4 is temporarily rate-limited upstream").
 
+Published 2026-12-04 (user OK): Codex-with-reasoning scores (Small 33.5, GLM-5.3-Flash 21.6, Mini 23.6) in
+docs/ple-results.md (this branch, lands on main with PR #8), Hub PRs Inkling-2-Small #18, Inkling-2-Mini #87,
+GLM-5.3-Flash #81 (commits to refs/pr/N), and blog PR huggingface/blog#3647 (figures *-v2-hf-* in the
+OpenEvals/hub-agent-evals-blog-figures bucket). Qwen4-35B-A3B PLE runs delegated to session
+session_011AHARRdZeM8z1NBTF3tMY2.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
