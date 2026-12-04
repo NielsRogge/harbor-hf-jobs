@@ -130,6 +130,26 @@ entry uses), so they show while open. The board lists both harness rows per mode
 
 Re-check with the skill's `sweep_eval_prs.py` (dry run first).
 
+## Qwen4-35B-A3B (2026-12-04, branch claude/qwen4-ple-eval off claude/glm-ple-eval-continue-nryyuc)
+
+Task: 29 x 3 on dataset 9ca4de8 with terminus-2 (150-turn cap) and codex 0.162.1 (reasoning high,
+relay with reasoning passed back), OpenEvals/ple-harbor-traces, HF_BILL_TO=huggingface.
+
+Provider choice (router /v1/models, 2026-12-04): akashml, morph, primeintellect all $0.06/M in,
+$0.003/M cached, $0.36/M out; venice $0.04/$0.30 but no cache price (input-dominated agent runs
+cost ~10x more) and **max 10 images per request** (unusable for data-hall). Probes (scratchpad
+probe.py/probe2.py): 368 synthetic tool definitions (537 KB) pass on akashml, morph,
+primeintellect, venice; 100 images (5 MB) and 40 images (21 MB body) pass on akashml and
+primeintellect; prompt caching works on all three (akashml occasionally misses); passed-back
+`reasoning_content` reaches the prompt (+33 tokens on a 33-token reasoning) on all three, though
+the model then claims it has no earlier reasoning. Chosen: **akashml** (100% uptime, 262k max
+completion; primeintellect 93% uptime, 65k max completion; morph returned an upstream 429 once).
+Model is image-text-to-text (view_image works for codex).
+
+Smoke tests (1 attempt, akashml):
+- terminus-2 frame-extension-method + engineers-estimate-check: orchestrator `6b12eb1d5f905d98005626f6`
+- codex engineers-estimate-check + data-hall-device-takeoff: orchestrator `6b12eb1edccc34da944e3615`
+
 ## In flight (2026-12-03): Codex reruns with reasoning passed back
 
 The relay used to drop the reasoning items codex sends back (and returned reasoning only as a
