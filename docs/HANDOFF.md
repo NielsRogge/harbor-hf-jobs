@@ -190,6 +190,20 @@ Inkling-2-Small data-center-site-model re-run with the heartbeat fix: orchestrat
 Done: the trial completed without error (no idle timeout) and scored 0.0, so Inkling-2-Small codex
 with reasoning is final at 0.335 (world 0.328, other 0.340), 29/29 tasks, vs 0.278 without.
 
+Inkling-2-Mini deepinfra with reasoning finished 2026-12-04 ~06:00 (raw mean 0.210, failed trials = 0).
+30 failed trials: 14 x 429 (both arms share deepinfra's rate limit), 6 x 404 "No allowed providers are
+available ... provider.only permits only deepinfra" (all on data-hall-* tasks: the router does not route
+those image-heavy requests to deepinfra, a provider limitation like together's 64-image limit -> kept as 0;
+the 3 data-hall 429 trials are kept as 0 too, not re-run), 4 runaway outputs (max_output_tokens; kept),
+2 codex idle timeouts (pre-application-capacity-response; re-run), 4 AgentTimeoutError at 6 h (kept).
+Re-runs of the 429 + idle-timeout trials (code e92da22, deepinfra):
+- N=1 cooling-water-flush-plan, landscape-sheet-revision, permission-to-operate-memo,
+  shoring-design-verification: `6b125d8beac0109646ad6a65`, run ...-Inkling-2-Mini-codex-20261204-062934-bbeb2c
+- N=2 foundation-strategy, heat-rejection-life-cycle-cost, pre-application-capacity-response:
+  `6b125d8feac0109646ad6a6c`, run ...-20261204-062919-1bdb5f
+- N=3 seismic-diaphragm-shear: `6b125d939a452457e186db5d`, run ...-20261204-062855-2937ce
+Combine: --drop <run b06e3a>:<task>=<reward> for each replaced trial, --extra <rerun>:<task>.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
