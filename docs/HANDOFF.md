@@ -216,6 +216,10 @@ Hy4 codex smoke test (user request, 2026-12-04): 5 tasks x 1 attempt, deepinfra,
 passed back), tasks emergency-spillway-check, engineers-estimate-check (world), frame-extension-method,
 seismic-diaphragm-shear, fire-test-validation-memo; Hy4 terminus-2 means on these: 0.468, 0.123, 0.355,
 0.243, 0.447 (avg 0.327). Orchestrator `6b12b4a95f905d9800556aff`, run ple-tencent-Hy4-codex-20261204-124234-a47f32.
+Result: engineers-estimate-check 0.565, fire-test-validation-memo 0.442, frame-extension-method 0.332;
+emergency-spillway-check and seismic-diaphragm-shear hit deepinfra 429 -> re-run `6b12c7fc5f905d980055af19`.
+Tokens (5 trials): 26.5M in, 25.8M cached, 0.28M out = ~$2.4 at deepinfra Hy4 $0.834/M in,
+$0.042/M cached, $2.501/M out -> full 29 x 3 roughly $60-90.
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
