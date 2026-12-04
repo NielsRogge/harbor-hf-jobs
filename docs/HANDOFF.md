@@ -130,6 +130,111 @@ entry uses), so they show while open. The board lists both harness rows per mode
 
 Re-check with the skill's `sweep_eval_prs.py` (dry run first).
 
+## In flight (2026-12-03): Codex reruns with reasoning passed back
+
+The relay used to drop the reasoning items codex sends back (and returned reasoning only as a
+summary), so in the three Codex runs above the model never saw its earlier reasoning. Fixed in
+`harbor_hf/relay.py` (commit 14fe9cc): reasoning returns to codex as a reasoning item with the
+full text (content + opaque encrypted_content, which codex resends verbatim) and is attached to
+the next assistant message as `reasoning_content` + `reasoning`. Probed: fireworks-ai, together,
+deepinfra, baseten, nebius, primeintellect all feed these fields to the model (prompt grows by
+the reasoning; Inkling/Hy4-flash recall a code hidden in it). Per-trial counters in
+`agent/relay-stats.json`. Smoke (Inkling-2-Mini, run
+ple-thinkingmachines-Inkling-2-Mini-codex-20261203-135956-fe4023): engineers-estimate-check 0.283
+(56/186 assistant turns carried reasoning, 157k of 159k chars returned), frame-extension-method
+0.306 (58/66 turns).
+
+Full reruns, 29 x 3, codex 0.162.1, reasoning high, dataset 9ca4de8, OpenEvals/ple-harbor-traces:
+- Inkling-2-Mini (primeintellect): orchestrator `6b1180059a452457e185b391`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-144816-a47cdc`
+- Inkling-2-Small (primeintellect): orchestrator `6b11800b9a452457e185b39e`, run
+  `ple-thinkingmachines-Inkling-2-Small-codex-20261203-144815-df0a08`
+- GLM-5.3-Flash (together; fireworks-ai no longer serves it, so the provider differs from the old
+  run): orchestrator `6b1182a7eac0109646ac30f3`, run `ple-zai-org-GLM-5.3-Flash-codex-20261203-145944-2af89a`
+- Control, GLM-5.3-Flash on together WITHOUT reasoning passed back (code at main a484dbc, the old
+  relay), so the GLM comparison isolates the relay change: orchestrator `6b11845ceac0109646ac3664`,
+  run `ple-zai-org-GLM-5.3-Flash-codex-20261203-150634-a376f1`
+
+Results so far (2026-12-03 20:10 UTC; score = mean over 29 tasks of 3 attempts):
+
+| Model (provider) | Codex, reasoning passed back | Codex, no reasoning | Model cost (with) |
+|---|---|---|---|
+| Inkling-2-Small (primeintellect) | 0.335 (world 0.328, other 0.340) | 0.278 (old run) | ~$104 |
+| GLM-5.3-Flash (together) | 0.216 (0.241 / 0.199) | 0.153 control (0.198 / 0.122); old fireworks 0.152 | ~$40 (control ~$346) |
+| Inkling-2-Mini (primeintellect) | running; ~31 early codex exits to diagnose | 0.212 (old run) | |
+
+Codex exits in the finished runs: GLM-5.3-Flash on together: data-hall-device-takeoff (3 with, 3+2
+data-hall-mep-routing-offset in the control) hit together's limit of 64 images per request
+(provider limit, both arms); Inkling-2-Small: 1 data-hall-device-takeoff hit the router's 30 MB
+image limit, 1 data-center-site-model "idle timeout waiting for SSE" (infra; re-run
+`6b11cca09a452457e18623cb`, run ple-thinkingmachines-Inkling-2-Small-codex-20261203-201031-8b3123,
+combine with --drop <run>:data-center-site-model=0.0 --extra <rerun>:data-center-site-model).
+Token use (Harbor agent_result): Small 2.66B in (2.55B cached), 22.4M out; GLM with 1.15B in (1.13B
+cached), 5.9M out; GLM control 11.05B in (10.98B cached), 12.2M out.
+
+Inkling-2-Mini on primeintellect (run ...-20261203-144816-a47cdc): unusable. ~25 trials got a bare
+400 "Invalid request": primeintellect's Inkling-2-Mini endpoint now rejects requests whose tool
+definitions exceed ~300 KB (first 274 of the 368 MCP tools of permission-to-operate-memo pass,
+275 fail; the last 275 pass; plain prompts of 320k tokens pass). It accepted them on 2026-11-29;
+Inkling-2-Small on primeintellect and Inkling-2-Mini on deepinfra/io-net accept them now.
+Diagnosed with relay-error-N.json (relay dumps the first rejected requests; commit e92da22).
+Second relay bug found: no SSE events during long reasoning -> codex "idle timeout waiting for
+SSE"; fixed with a response.in_progress heartbeat (commit 2c1dccc).
+User decision: rerun Inkling-2-Mini on deepinfra, both arms, 29 x 3:
+- with reasoning (code e92da22): orchestrator `6b11edb19a452457e1864091`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223543-b06e3a`
+- without reasoning (old relay a484dbc): orchestrator `6b11edb79a452457e1864096`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223552-8ee538`
+Inkling-2-Small data-center-site-model re-run with the heartbeat fix: orchestrator
+`6b11e28b9a452457e186355c` (run ple-thinkingmachines-Inkling-2-Small-codex-20261203-214407-023771).
+Done: the trial completed without error (no idle timeout) and scored 0.0, so Inkling-2-Small codex
+with reasoning is final at 0.335 (world 0.328, other 0.340), 29/29 tasks, vs 0.278 without.
+
+Inkling-2-Mini deepinfra with reasoning finished 2026-12-04 ~06:00 (raw mean 0.210, failed trials = 0).
+30 failed trials: 14 x 429 (both arms share deepinfra's rate limit), 6 x 404 "No allowed providers are
+available ... provider.only permits only deepinfra" (all on data-hall-* tasks: the router does not route
+those image-heavy requests to deepinfra, a provider limitation like together's 64-image limit -> kept as 0;
+the 3 data-hall 429 trials are kept as 0 too, not re-run), 4 runaway outputs (max_output_tokens; kept),
+2 codex idle timeouts (pre-application-capacity-response; re-run), 4 AgentTimeoutError at 6 h (kept).
+Re-runs of the 429 + idle-timeout trials (code e92da22, deepinfra):
+- N=1 cooling-water-flush-plan, landscape-sheet-revision, permission-to-operate-memo,
+  shoring-design-verification: `6b125d8beac0109646ad6a65`, run ...-Inkling-2-Mini-codex-20261204-062934-bbeb2c
+- N=2 foundation-strategy, heat-rejection-life-cycle-cost, pre-application-capacity-response:
+  `6b125d8feac0109646ad6a6c`, run ...-20261204-062919-1bdb5f
+- N=3 seismic-diaphragm-shear: `6b125d939a452457e186db5d`, run ...-20261204-062855-2937ce
+Combine: --drop <run b06e3a>:<task>=<reward> for each replaced trial, --extra <rerun>:<task>.
+
+Inkling-2-Mini deepinfra control (old relay a484dbc, run ...-223552-8ee538) finished 2026-12-04 ~07:30:
+raw mean 0.152, but 53/87 trials failed: 21 codex "idle timeout waiting for SSE" (+2 network errors),
+the relay bug fixed by the heartbeat in 2c1dccc, so the old relay is not a like-for-like control;
+13 x 429; 9 x 404 data-hall (provider); 10 x 6 h agent timeouts. Not used for the comparison.
+New control: commit 1b69b3d adds HF_RELAY_REASONING_PASSBACK=0 (relay drops the reasoning codex sends
+back, keeps every other fix). Full control rerun 29 x 3, N_CONCURRENT=15, deepinfra:
+orchestrator `6b127468eac0109646ada86b` (code 1b69b3d, HF_RELAY_REASONING_PASSBACK=0).
+
+Hy4 codex smoke test (user request, 2026-12-04): 5 tasks x 1 attempt, deepinfra, code 22e3b59 (reasoning
+passed back), tasks emergency-spillway-check, engineers-estimate-check (world), frame-extension-method,
+seismic-diaphragm-shear, fire-test-validation-memo; Hy4 terminus-2 means on these: 0.468, 0.123, 0.355,
+0.243, 0.447 (avg 0.327). Orchestrator `6b12b4a95f905d9800556aff`, run ple-tencent-Hy4-codex-20261204-124234-a47f32.
+Result: engineers-estimate-check 0.565, fire-test-validation-memo 0.442, frame-extension-method 0.332;
+emergency-spillway-check and seismic-diaphragm-shear hit deepinfra 429 -> re-run `6b12c7fc5f905d980055af19`.
+Tokens (5 trials): 26.5M in, 25.8M cached, 0.28M out = ~$2.4 at deepinfra Hy4 $0.834/M in,
+$0.042/M cached, $2.501/M out -> full 29 x 3 roughly $60-90.
+
+Inkling-2-Mini deepinfra WITH reasoning: final 0.2355 (world 0.296, other 0.193), 29/29 tasks.
+13 infra trials (11 x 429 non-data-hall, 2 idle timeouts) replaced by re-runs bbeb2c/1bdb5f/2937ce
+(args in scratchpad mini_reason_score_args.txt); 404 data-hall, max_output_tokens and 6 h timeouts kept as 0.
+Tokens (main + re-runs): 4.00B in, 3.13B cached, 33.3M out = ~$122 at deepinfra $0.075/$0.015/$0.30 per M.
+Hy4 codex smoke: third try (6b12da3b5f905d980055f606, N_CONCURRENT=1) still 429 on both re-run tasks;
+seismic-diaphragm-shear scored 0.247 before the 429, emergency-spillway-check 0. Hy4 capacity is tight on
+both providers (together: "tencent/hy4 is temporarily rate-limited upstream").
+
+Published 2026-12-04 (user OK): Codex-with-reasoning scores (Small 33.5, GLM-5.3-Flash 21.6, Mini 23.6) in
+docs/ple-results.md (this branch, lands on main with PR #8), Hub PRs Inkling-2-Small #18, Inkling-2-Mini #87,
+GLM-5.3-Flash #81 (commits to refs/pr/N), and blog PR huggingface/blog#3647 (figures *-v2-hf-* in the
+OpenEvals/hub-agent-evals-blog-figures bucket). Qwen4-35B-A3B PLE runs delegated to session
+session_011AHARRdZeM8z1NBTF3tMY2.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |

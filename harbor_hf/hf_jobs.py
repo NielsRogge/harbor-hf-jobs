@@ -1125,11 +1125,13 @@ class HFJobsEnvironment(BaseEnvironment):
         from huggingface_hub import get_token
 
         sbx = self._require()
+        passback = ("HF_RELAY_REASONING_PASSBACK=0 "
+                    if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         await asyncio.to_thread(
             sbx.run,
-            f"chmod 600 {_RELAY_TOKEN_PATH}; exec python3 {_RELAY_PATH} {_RELAY_PORT} "
+            f"chmod 600 {_RELAY_TOKEN_PATH}; {passback}exec python3 {_RELAY_PATH} {_RELAY_PORT} "
             f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH}",
             shell=True, cwd="/", background=True,
         )

@@ -14,8 +14,16 @@ Started by harbor_hf.hf_jobs before Landlock confinement, so it alone can reach 
   function calls and reasoning, response.completed with usage). codex's `namespace` tools (MCP
   servers as mcp__<server>, sub-agents) become functions named <namespace>__<tool>; calls are
   returned as function_call items with `namespace` + `name`, as codex expects.
+- Keeps the model's reasoning across turns, as the Responses API does for reasoning models: the
+  reasoning streamed back (`reasoning_content` / `reasoning` deltas) is returned to codex as a
+  reasoning item carrying the full text (`content` and `encrypted_content`, which codex stores and
+  sends back verbatim, plus a `summary`), and every reasoning item codex sends back is attached to
+  the following assistant message as `reasoning_content` and `reasoning`, the fields the
+  providers' chat templates read. Whether earlier turns' reasoning reaches the model is then up to
+  the model's own chat template, as with its native API.
 """
 
+import base64
 import ctypes
 import http.client
 import http.server
@@ -23,6 +31,7 @@ import json
 import os
 import ssl
 import sys
+import time
 import uuid
 
 ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0
@@ -37,7 +46,11 @@ def _upstream(method, path, body, accept="application/json"):
          "Content-Type": "application/json", "Accept": accept}
     if BILL:
         h["X-HF-Bill-To"] = BILL
-    c = http.client.HTTPSConnection(UPSTREAM, 443, context=CTX, timeout=900)
+    if UPSTREAM.startswith("http://"):  # local tests only
+        host, _, port = UPSTREAM[7:].partition(":")
+        c = http.client.HTTPConnection(host, int(port or 80), timeout=900)
+    else:
+        c = http.client.HTTPSConnection(UPSTREAM, 443, context=CTX, timeout=900)
     c.request(method, path, body=body, headers=h)
     return c, c.getresponse()
 
@@ -75,6 +88,23 @@ def _output_text(out):
     return json.dumps(out)
 
 
+ENC_PREFIX = "hfrelay-v1:"
+# HF_RELAY_REASONING_PASSBACK=0 drops the reasoning codex sends back (an A/B control that keeps
+# every other relay fix, e.g. the SSE heartbeat); the default passes it back.
+PASSBACK = os.environ.get("HF_RELAY_REASONING_PASSBACK", "1") != "0"
+
+
+def _reasoning_text(item):
+    """The full reasoning text of a Responses reasoning item (ours, or one with readable content)."""
+    enc = item.get("encrypted_content") or ""
+    if enc.startswith(ENC_PREFIX):
+        return base64.b64decode(enc[len(ENC_PREFIX):]).decode("utf-8", "replace")
+    parts = [p.get("text", "") for p in item.get("content") or [] if isinstance(p, dict)]
+    if not any(parts):
+        parts = [p.get("text", "") for p in item.get("summary") or [] if isinstance(p, dict)]
+    return "".join(parts)
+
+
 def to_chat(req):
     msgs = []
     if req.get("instructions"):
@@ -83,16 +113,30 @@ def to_chat(req):
     if isinstance(items, str):
         items = [{"type": "message", "role": "user", "content": items}]
     pending = None  # assistant message collecting text + tool calls
+    reasoning = []  # reasoning items waiting for the assistant message they precede
+
+    def new_assistant(content):
+        msg = {"role": "assistant", "content": content}
+        if reasoning:
+            text = "\n\n".join(r for r in reasoning if r)
+            if text and PASSBACK:
+                msg["reasoning_content"] = msg["reasoning"] = text
+            reasoning.clear()
+        msgs.append(msg)
+        return msg
+
     for it in items or []:
         t = it.get("type", "message")
+        if t == "reasoning":
+            reasoning.append(_reasoning_text(it))
+            continue
         if t == "message":
             role = it.get("role", "user")
             role = "system" if role == "developer" else role
             content = _text(it.get("content"))
             if role == "assistant":
-                if pending is None or pending.get("_closed"):
-                    pending = {"role": "assistant", "content": ""}
-                    msgs.append(pending)
+                if pending is None or pending.get("_closed") or reasoning:
+                    pending = new_assistant("")
                 pending["content"] = (pending["content"] or "") + (content if isinstance(content, str) else "")
                 continue
             pending = None
@@ -101,9 +145,8 @@ def to_chat(req):
             else:
                 msgs.append({"role": role, "content": content})
         elif t in ("function_call", "custom_tool_call"):
-            if pending is None or pending.get("_closed"):
-                pending = {"role": "assistant", "content": None}
-                msgs.append(pending)
+            if pending is None or pending.get("_closed") or reasoning:
+                pending = new_assistant(None)
             args = it.get("arguments") if t == "function_call" else json.dumps({"input": it.get("input", "")})
             name = it.get("name")
             if it.get("namespace"):
@@ -116,7 +159,7 @@ def to_chat(req):
                 pending["_closed"] = True
             msgs.append({"role": "tool", "tool_call_id": it.get("call_id"),
                          "content": _output_text(it.get("output"))})
-        # reasoning, web_search_call, etc.: not replayed to the chat API
+        # web_search_call etc.: not replayed to the chat API
     for m in msgs:
         m.pop("_closed", None)
         if m["role"] == "assistant" and m.get("content") == "" and m.get("tool_calls"):
@@ -173,6 +216,41 @@ def to_chat(req):
 
 # ------------------------------------------------------------------ the relay server
 
+HEARTBEAT_SEC = float(os.environ.get("HF_RELAY_HEARTBEAT_SEC", "5"))
+STATS_PATH = os.environ.get("HF_RELAY_STATS", "/logs/agent/relay-stats.json")
+STATS = {"requests": 0, "assistant_messages": 0, "assistant_with_reasoning": 0,
+         "reasoning_chars_sent": 0, "reasoning_chars_received": 0}
+
+
+def _dump_error(body, status, err):
+    """Keep the first few rejected upstream requests next to the stats (task data: private logs)."""
+    STATS["upstream_errors"] = STATS.get("upstream_errors", 0) + 1
+    n = STATS["upstream_errors"]
+    if n > 3:
+        return
+    try:
+        with open(os.path.join(os.path.dirname(STATS_PATH), f"relay-error-{n}.json"), "w") as f:
+            json.dump({"status": status, "response": err.decode("utf-8", "replace")[:4000],
+                       "request": body}, f)
+    except OSError:
+        pass
+
+
+def _record(body, received_chars):
+    """Per-run counters (collected with the agent logs): is reasoning being passed back?"""
+    asst = [m for m in body["messages"] if m["role"] == "assistant"]
+    STATS["requests"] += 1
+    STATS["assistant_messages"] = len(asst)
+    STATS["assistant_with_reasoning"] = sum(1 for m in asst if m.get("reasoning_content"))
+    STATS["reasoning_chars_sent"] = sum(len(m.get("reasoning_content") or "") for m in asst)
+    STATS["reasoning_chars_received"] += received_chars
+    try:
+        with open(STATS_PATH + ".tmp", "w") as f:
+            json.dump(STATS, f)
+        os.replace(STATS_PATH + ".tmp", STATS_PATH)
+    except OSError:
+        pass
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -217,6 +295,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if r.status != 200:
             err = r.read()
             c.close()
+            _dump_error(chat, r.status, err)
             self.send_response(r.status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(err)))
@@ -232,6 +311,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "output": []}
         self._event("response.created", response=base)
         text, reasoning, calls, usage, finish = [], [], {}, {}, None
+        last_event = [time.monotonic()]
         msg_id = "msg_" + uuid.uuid4().hex
         msg_started = False
         buf = b""
@@ -258,6 +338,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         rc = d.get("reasoning_content") or d.get("reasoning")
                         if rc:
                             reasoning.append(rc)
+                            # Reasoning isn't streamed to codex as text, so keep its stream alive:
+                            # codex drops a stream after stream_idle_timeout_ms without an event.
+                            now = time.monotonic()
+                            if now - last_event[0] >= HEARTBEAT_SEC:
+                                last_event[0] = now
+                                self._event("response.in_progress", response=base)
                         if d.get("content"):
                             if not msg_started:
                                 msg_started = True
@@ -278,10 +364,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                 slot["args"].append(fn["arguments"])
         finally:
             c.close()
+        _record(chat, sum(len(r) for r in reasoning))
         out = []
         if reasoning:
+            full = "".join(reasoning)
             out.append({"type": "reasoning", "id": "rs_" + uuid.uuid4().hex,
-                        "summary": [{"type": "summary_text", "text": "".join(reasoning)}]})
+                        "summary": [{"type": "summary_text", "text": full}],
+                        "content": [{"type": "reasoning_text", "text": full}],
+                        "encrypted_content": ENC_PREFIX + base64.b64encode(full.encode()).decode()})
         if text:
             out.append({"type": "message", "id": msg_id, "role": "assistant", "status": "completed",
                         "content": [{"type": "output_text", "text": "".join(text), "annotations": []}]})
