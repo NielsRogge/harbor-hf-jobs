@@ -160,6 +160,7 @@ terminus-2 smoke: engineers-estimate-check 0.130 (graded, world task); frame-ext
 running at launch of the full run.
 Full terminus-2 run (29 x 3, MAX_TURNS=150, N_CONCURRENT=15, akashml, code 1cfa2b6, TASKS=all):
 orchestrator `6b12fb20dccc34da944e70c2`.
+  Run: ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1
 (Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
 A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
