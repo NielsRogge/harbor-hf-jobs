@@ -236,8 +236,8 @@ OpenEvals/hub-agent-evals-blog-figures bucket). Qwen4-35B-A3B PLE runs delegated
 session_011AHARRdZeM8z1NBTF3tMY2.
 
 Inkling-2-Mini deepinfra WITHOUT reasoning (control, code 1b69b3d, HF_RELAY_REASONING_PASSBACK=0, run
-...-20261204-081337-7cd9ef) finished 2026-12-05 ~02:00: 0.212 (world 0.321, other 0.134), provisional until
-the lv-cable-sizing sandbox-error re-run `6b13758e5f905d9800585c0a` lands (combine with --drop ...:lv-cable-sizing
+...-20261204-081337-7cd9ef) finished 2026-12-05 ~02:00: final 0.2122 (world 0.321, other 0.135) after
+the lv-cable-sizing sandbox-error re-run `6b13758e5f905d9800585c0a` (run ...-20261205-022340-771813, reward 0.353; no --drop
 is not needed: the errored trial has no reward; use --extra <rerun>:lv-cable-sizing). Failures kept as graded:
 21 x 6 h agent timeouts (vs 4 with reasoning), 10 x 404 provider refusals (9 data-hall + 1 eor-review-corrections),
 1 max_output_tokens. Tokens 8.54B in, 8.01B cached, 61.9M out = ~$178 (vs ~$122 with reasoning).
