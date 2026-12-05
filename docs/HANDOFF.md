@@ -969,3 +969,7 @@ the apply, with one retry on failure.
 
 When you finish a chunk of work, update this file's "In flight" / "Next steps" sections and
 commit, so the next session (local or cloud) can pick up from here.
+
+- 2026-12-05: Inkling-2-Mini control without reasoning (0.212, deepinfra; runs 7cd9ef + 771813) published to
+  OpenEvals/ple-harbor-results (commit ffa327c) and added to blog PR huggingface/blog#3647 (commit 366d52f).
+  Stray blog branch `nielsr/agent-evals-on-the-hub` still exists: deleting it was blocked in-session; the user deletes it.
