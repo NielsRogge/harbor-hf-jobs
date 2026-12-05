@@ -180,6 +180,9 @@ ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b; 6 of the 20 hit akashml 429
 pre-application__D23N9FM 0.205, shoring__kNEXu7Q, solar-witness__PyJFMvS 0.313), even at concurrency
 4-6 (terminus-2 shares akashml at 15). Tokens 275.2M in (193.3M cached), 4.15M out = $6.98.
 Re-run 2 of those 6 (N=1, N_CONCURRENT=2, code 3149639): orchestrator `6b1367d7dccc34da94504a8a`.
+  (run ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2): pre-application 0.205, shoring 0.320,
+  solar-witness 0.552 clean; cooling-water-flush-plan__tsrm2Pd and data-hall-device-takeoff__qCeYbbo 429 again.
+Re-run 3 of those 2 (after terminus-2 finished): orchestrator `6b13a08e5f905d980058f32c`.
 
 ### Results: Qwen4-35B-A3B, terminus-2 (akashml, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
