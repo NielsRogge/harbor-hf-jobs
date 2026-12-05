@@ -191,7 +191,7 @@ Re-run 3 run name: ple-Qwen-Qwen4-35B-A3B-codex-20261205-052705-02fde6 (data-hal
 Hub eval-results PR (user request, 2026-12-05): added `.eval_results/ple.yaml` (Codex 24.8, terminus-2
 27.7) to the user's existing PR https://huggingface.co/Qwen/Qwen4-35B-A3B/discussions/47 (commit 23ce688)
 and appended a PLE paragraph to its description. Source: docs/ple-results.md pinned at commit 778436d
-(branch claude/qwen4-ple-eval; main's ple-results.md does not have the Qwen4 row yet).
+(then main via harbor-hf-jobs PR #9, merged 2026-12-05 as 7afd55c; Hub PR source link switched to blob/main in commit 236a411).
 
 ### Results: Qwen4-35B-A3B, codex (akashml, codex 0.162.1, reasoning high + passed back, 3 attempts, dataset 9ca4de8)
 
