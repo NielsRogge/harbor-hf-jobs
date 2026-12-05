@@ -174,6 +174,12 @@ Re-runs (code 3149639, akashml):
   orchestrator `6b133d37dccc34da944f8b70`
 - N=1 the other 12 tasks: orchestrator `6b133d385f905d980057725e`
 Combine: --drop <main>:<task>=<reward> for each of the 20, --extra <rerun>:<task>.
+Re-run 1 results: N=2 job = run ple-Qwen-Qwen4-35B-A3B-codex-20261204-222341-36a43b, N=1 job = run
+ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b; 6 of the 20 hit akashml 429 again
+(cooling-water-flush-plan__E6kFrGu, data-hall-device-takeoff__7X7RCW2, heat-rejection__2NKGG5L,
+pre-application__D23N9FM 0.205, shoring__kNEXu7Q, solar-witness__PyJFMvS 0.313), even at concurrency
+4-6 (terminus-2 shares akashml at 15). Tokens 275.2M in (193.3M cached), 4.15M out = $6.98.
+Re-run 2 of those 6 (N=1, N_CONCURRENT=2, code 3149639): orchestrator `6b1367d7dccc34da94504a8a`.
 (Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
 A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
