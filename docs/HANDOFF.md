@@ -180,6 +180,52 @@ ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b; 6 of the 20 hit akashml 429
 pre-application__D23N9FM 0.205, shoring__kNEXu7Q, solar-witness__PyJFMvS 0.313), even at concurrency
 4-6 (terminus-2 shares akashml at 15). Tokens 275.2M in (193.3M cached), 4.15M out = $6.98.
 Re-run 2 of those 6 (N=1, N_CONCURRENT=2, code 3149639): orchestrator `6b1367d7dccc34da94504a8a`.
+
+### Results: Qwen4-35B-A3B, terminus-2 (akashml, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.277** (12 world tasks 0.419, 17 other 0.177; 87/87 graded; single run
+`ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1`, orchestrator `6b12fb20dccc34da944e70c2`,
+2026-12-04 17:46 -> 2026-12-05 ~04:50 UTC). No infra failures, no 429s (LiteLLM retries).
+2 errored trials, both data-center-site-model AgentTimeoutError at 6 h (kept as 0): the model
+spent 46k-128k completion tokens per step (10-40 min each), reaching only 46 / 91 turns.
+25/87 trials hit the 150-turn cap. Model cost (agent_result at akashml $0.06 in / $0.003 cached /
+$0.36 out): $35.85 (856.7M prompt tokens, 468.9M cached = 55%, 31.0M completion).
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| cooling-water-flush-plan | 3 | 0.278, 0.194, 0.269 | 0.247 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| data-hall-device-takeoff | 3 | 0.000, 0.157, 0.052 | 0.070 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| division-26-specifications | 3 | 0.150, 0.121, 0.142 | 0.138 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| emergency-spillway-check | 3 | 0.595, 0.568, 0.649 | 0.604 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| engineers-estimate-check | 3 | 0.109, 0.130, 0.130 | 0.123 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| eor-review-corrections | 3 | 0.000, 0.217, 0.000 | 0.072 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| fill-compaction-acceptance | 3 | 0.556, 0.546, 0.565 | 0.556 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| fire-solve-convergence | 3 | 0.310, 0.264, 0.457 | 0.344 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| fire-test-validation-memo | 3 | 0.433, 0.462, 0.000 | 0.298 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.613 | 0.409 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| foundation-strategy | 3 | 0.353, 0.303, 0.334 | 0.330 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| frame-extension-method | 3 | 0.356, 0.365, 0.326 | 0.349 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.221, 0.000 | 0.074 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| landscape-sheet-revision | 3 | 0.000, 0.766, 0.870 | 0.545 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| les-mesh-resolution | 3 | 0.122, 0.707, 0.537 | 0.455 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| lv-cable-sizing | 3 | 0.289, 0.325, 0.000 | 0.205 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| mv-conveyance-study | 3 | 0.134, 0.151, 0.022 | 0.102 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| pre-application-capacity-response | 3 | 0.282, 0.231, 0.436 | 0.316 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| roof-deck-design | 3 | 0.260, 0.086, 0.212 | 0.186 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| seismic-diaphragm-shear | 3 | 0.198, 0.176, 0.188 | 0.188 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| shoring-design-verification | 3 | 0.410, 0.344, 0.434 | 0.396 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| solar-supplemental-review | 3 | 0.935, 0.416, 0.805 | 0.719 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| solar-witness-test-package | 3 | 0.836, 0.970, 0.821 | 0.876 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+| wind-diaphragm-shear | 3 | 0.125, 0.248, 0.238 | 0.204 | ple-Qwen-Qwen4-35B-A3B-20261204-174647-8c38e1 |
+
+all: 29/29 tasks scored; mean over tasks = 0.2771
+world: 12/12 tasks scored; mean over tasks = 0.4191
+not world: 17/17 tasks scored; mean over tasks = 0.1769
 (Note: launch with TASKS=all; without it the profile default runs only frame-extension-method.
 A first launch without it, `6b12f755dccc34da944e6520`, was cancelled within a minute.)
 
