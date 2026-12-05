@@ -184,6 +184,66 @@ Re-run 2 of those 6 (N=1, N_CONCURRENT=2, code 3149639): orchestrator `6b1367d7d
   solar-witness 0.552 clean; cooling-water-flush-plan__tsrm2Pd and data-hall-device-takeoff__qCeYbbo 429 again.
 Re-run 3 of those 2 (after terminus-2 finished): orchestrator `6b13a08e5f905d980058f32c`.
 
+Re-run 4 (cooling-water-flush-plan, after a sandbox "endpoint is in error" in re-run 3):
+orchestrator `6b13a6f05f905d9800590638`, run ple-Qwen-Qwen4-35B-A3B-codex-20261205-055418-9ca8fd (0.303).
+Re-run 3 run name: ple-Qwen-Qwen4-35B-A3B-codex-20261205-052705-02fde6 (data-hall-device-takeoff 0.243).
+
+### Results: Qwen4-35B-A3B, codex (akashml, codex 0.162.1, reasoning high + passed back, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.248** (12 world tasks 0.302, 17 other 0.210; 87 graded trials after
+replacing 27 infra-failed trials). Reproduce (scoring.py from f7bdc7a, which lets --drop name re-runs):
+`python -m harbor_hf.scoring --benchmark ple --repo OpenEvals/ple-harbor-traces $(cat docs/qwen4-codex-score-args.txt)`
+(main run + 27 --drop of graded 429 trials, 19 in the main run, 6 in re-run 1, 2 in re-run 2; the
+2 sandbox-error trials had no reward; --extra for every re-run trial).
+Infra failures re-run (policy): 27 x akashml 429 "temporarily rate-limited upstream" (queue_timeout),
+2 sandbox errors. akashml's 429s did not depend on request size (95 KB - 8 MB) or trial progress, and
+persisted at concurrency 2-6 while terminus-2 ran; they stopped once terminus-2 finished. Several 429
+trials had been graded on partial work and were replaced all the same (main run: solar-supplemental
+0.922, solar-witness 0.537, foundation 0.369, cooling-water 0.311, lv-cable 0.308, data-hall-device
+0.261, pre-application 0.231, solar-supplemental 0.286; raw main-run mean with them: 0.237).
+Kept as 0 / graded (model/agent): heat-rejection-life-cycle-cost__oLXVjjd 6 h AgentTimeoutError
+(graded 0.286; no relay errors, 1127 requests). No max_output_tokens failures, no provider-capability
+failures on data-hall tasks (akashml accepts the image-heavy requests).
+Reasoning passback: every assistant turn carried reasoning in the smoke trials (relay-stats).
+Model cost (agent_result tokens at akashml $0.06 in / $0.003 cached / $0.36 out): $38.21 =
+main $27.30 + re-runs $10.91; 1562.0M input (1107.9M cached = 71%), 21.2M output.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.131, 0.164 | 0.153 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| cooling-water-flush-plan | 3 | 0.283, 0.000, 0.303 | 0.195 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222341-36a43b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 + ple-Qwen-Qwen4-35B-A3B-codex-20261205-052705-02fde6 + ple-Qwen-Qwen4-35B-A3B-codex-20261205-055418-9ca8fd |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| data-hall-device-takeoff | 3 | 0.000, 0.122, 0.243 | 0.122 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 + ple-Qwen-Qwen4-35B-A3B-codex-20261205-052705-02fde6 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222341-36a43b |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| division-26-specifications | 3 | 0.232, 0.168, 0.206 | 0.202 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| emergency-spillway-check | 3 | 0.297, 0.568, 0.297 | 0.387 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| engineers-estimate-check | 3 | 0.130, 0.109, 0.000 | 0.080 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| eor-review-corrections | 3 | 0.000, 0.212, 0.256 | 0.156 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| fill-compaction-acceptance | 3 | 0.222, 0.130, 0.333 | 0.228 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| fire-solve-convergence | 3 | 0.496, 0.395, 0.357 | 0.416 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| fire-test-validation-memo | 3 | 0.534, 0.625, 0.615 | 0.591 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| footing-settlement-verification | 3 | 0.548, 0.468, 0.306 | 0.441 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| foundation-strategy | 3 | 0.366, 0.563, 0.000 | 0.309 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| frame-extension-method | 3 | 0.364, 0.367, 0.359 | 0.363 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.000, 0.286 | 0.095 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 |
+| landscape-sheet-revision | 3 | 0.532, 0.727, 0.390 | 0.550 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| les-mesh-resolution | 3 | 0.220, 0.220, 0.220 | 0.220 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| lv-cable-sizing | 3 | 0.353, 0.374, 0.000 | 0.242 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222341-36a43b |
+| mv-conveyance-study | 3 | 0.079, 0.344, 0.000 | 0.141 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| permission-to-operate-memo | 3 | 0.068, 0.114, 0.068 | 0.083 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| pre-application-capacity-response | 3 | 0.256, 0.231, 0.205 | 0.231 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 |
+| roof-deck-design | 3 | 0.279, 0.000, 0.321 | 0.200 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 |
+| seismic-diaphragm-shear | 3 | 0.224, 0.000, 0.234 | 0.152 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+| shoring-design-verification | 3 | 0.295, 0.000, 0.320 | 0.205 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 |
+| solar-supplemental-review | 3 | 0.727, 0.805, 0.286 | 0.606 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222341-36a43b |
+| solar-witness-test-package | 3 | 0.791, 0.388, 0.552 | 0.577 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b + ple-Qwen-Qwen4-35B-A3B-codex-20261205-012640-5cc3f2 |
+| wind-diaphragm-shear | 3 | 0.178, 0.273, 0.279 | 0.243 | ple-Qwen-Qwen4-35B-A3B-codex-20261204-172954-935871 + ple-Qwen-Qwen4-35B-A3B-codex-20261204-222529-a9222b |
+
+all: 29/29 tasks scored; mean over tasks = 0.2479
+world: 12/12 tasks scored; mean over tasks = 0.3023
+not world: 17/17 tasks scored; mean over tasks = 0.2096
+
 ### Results: Qwen4-35B-A3B, terminus-2 (akashml, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
 **Mean over the 29 tasks: 0.277** (12 world tasks 0.419, 17 other 0.177; 87/87 graded; single run
@@ -336,6 +396,7 @@ both providers (together: "tencent/hy4 is temporarily rate-limited upstream").
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
 |---|---|---|---|
 | Hy4 | 0.349 ($85) | - | deepinfra |
+| Qwen4-35B-A3B | 0.277 ($36) | 0.248 ($38; reasoning passed back) | akashml |
 | GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
 | GLM-5.3 | 0.266 ($201) | - | deepinfra |
 | Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
