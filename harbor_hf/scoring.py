@@ -47,15 +47,16 @@ def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra
         return m[0]
 
     runs = {j: {full(t): r for t, r in load(repo, j).items()} for j in jobs}
+    # Runs named only in --drop/--extra (e.g. a re-run whose own trials hit infra errors again).
+    for spec in drop + prefer + extra:
+        j = spec.split(":", 1)[0]
+        if j not in runs:
+            runs[j] = {full(t): r for t, r in load(repo, j).items()}
     for spec in drop:
         j, rest = spec.split(":", 1)
         t, v = rest.split("=", 1)
         lst = runs[j][full(t)]
         lst.remove(next(x for x in lst if abs(x - float(v)) < 1e-9))
-    for spec in prefer + extra:
-        j = spec.split(":", 1)[0]
-        if j not in runs:
-            runs[j] = {full(t): r for t, r in load(repo, j).items()}
     chosen: dict[str, tuple[str, list[float]]] = {}
     for j in jobs:
         for t, r in runs[j].items():
