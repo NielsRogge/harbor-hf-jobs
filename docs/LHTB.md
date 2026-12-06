@@ -26,7 +26,8 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 (Qwen4-35B-A3B: akashml, fp8, URL filter on, 256k cap; run `lhtb2-Qwen-Qwen4-35B-A3B-20261205-094334`,
 ~$61 at router prices (2970M prompt tokens, 77% cached). duckdb-optimizer-closure and sokoban failed on
 infrastructure three times (sandbox endpoint errors; one re-run lost akashml, which left the router mid-run;
-the next went to primeintellect) and count 0 unless the last re-run, job 6b14db30, scores them.
+the next went to primeintellect) The last re-run (job 6b14db30, primeintellect) scored sokoban 0.0; duckdb-optimizer-closure failed a fourth
+time and counts 0. Score unchanged.
 matpower-opf-regression read hidden manifests from leftover grader pytest dirs and captured the verifier's tests.)
 (Hy4: the 7 unscored tasks were re-run on 12-05/06 (jobs 6b1481b4, 6b14b720; together, same settings);
 geology_multiwell was solved by capturing the grader's oracle and is zeroed. All 77 scored. The
