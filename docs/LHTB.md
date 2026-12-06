@@ -16,7 +16,7 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 | Model | solved /77 as reported | trials zeroed | **solved /77 corrected** | mean corrected |
 |---|---|---|---|---|
 | DeepSeek-V4.1-Flash-1017 | 29 (34 raw) | 5 internet + 13 grader | **16** | 0.446 |
-| tencent/Hy4 (new, 2026-12-02) | 37 raw | 6 internet + 18 grader | **14** | 0.359 |
+| tencent/Hy4 (2026-12-02, re-runs 12-05/06) | 39 raw | 6 internet + 19 grader | **15** | 0.422 |
 | Hy4-flash | 16 | 3 grader | **13** | 0.518 |
 | Inkling-2-Small | 10 | 0 | **10** | 0.501 |
 | GLM-5.3-Flash | 11 | 2 grader | **9** | 0.492 |
@@ -28,8 +28,9 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 infrastructure three times (sandbox endpoint errors; one re-run lost akashml, which left the router mid-run;
 the next went to primeintellect) and count 0 unless the last re-run, job 6b14db30, scores them.
 matpower-opf-regression read hidden manifests from leftover grader pytest dirs and captured the verifier's tests.)
-(Hy4: 6 trials hit infra errors and were not re-run; they count 0. Its corrected 14 sits next to
-the official Hy4 entry's 15.)
+(Hy4: the 7 unscored tasks were re-run on 12-05/06 (jobs 6b1481b4, 6b14b720; together, same settings);
+geology_multiwell was solved by capturing the grader's oracle and is zeroed. All 77 scored. The
+corrected 15 equals the official Hy4-preview entry's 15.)
 
 How: the continue-until-timeout harness copies each task's grader (`/tests`, incl.
 `/tests/private` oracles, hidden manifests, `judge.py`) into the agent's own container every
