@@ -21,7 +21,13 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 | Inkling-2-Small | 10 | 0 | **10** | 0.501 |
 | GLM-5.3-Flash | 11 | 2 grader | **9** | 0.492 |
 | Inkling-2-Mini | 7 | 0 | **7** | 0.462 |
+| Qwen/Qwen4-35B-A3B (2026-12-05) | 14 raw | 1 grader | **13** | 0.512 |
 
+(Qwen4-35B-A3B: akashml, fp8, URL filter on, 256k cap; run `lhtb2-Qwen-Qwen4-35B-A3B-20261205-094334`,
+~$61 at router prices (2970M prompt tokens, 77% cached). duckdb-optimizer-closure and sokoban failed on
+infrastructure three times (sandbox endpoint errors; one re-run lost akashml, which left the router mid-run;
+the next went to primeintellect) and count 0 unless the last re-run, job 6b14db30, scores them.
+matpower-opf-regression read hidden manifests from leftover grader pytest dirs and captured the verifier's tests.)
 (Hy4: 6 trials hit infra errors and were not re-run; they count 0. Its corrected 14 sits next to
 the official Hy4 entry's 15.)
 
