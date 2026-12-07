@@ -199,6 +199,15 @@ def fetch_image_paths(ref: str, paths: list[str], platform=("linux", "amd64")) -
         return root
 
 
+def image_config(ref: str, platform=("linux", "amd64")) -> dict:
+    """The image's runtime config (``Env``, ``User``, ``WorkingDir``, ...) from its config blob."""
+    registry, repo, reference = parse_ref(ref)
+    reg = _Registry(registry, repo)
+    manifest = reg.manifest(reference, platform)
+    with reg.get(f"blobs/{manifest['config']['digest']}") as r:
+        return json.load(r).get("config") or {}
+
+
 def image_user(ref: str, platform=("linux", "amd64")) -> str:
     """The image's default ``USER`` ("" means root), from its config blob."""
     registry, repo, reference = parse_ref(ref)
