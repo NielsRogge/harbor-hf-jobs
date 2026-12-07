@@ -1,5 +1,8 @@
 """Small adjustments to Harbor's own sandbox backends (SANDBOX=modal | e2b | daytona in harbor_hf.run).
 
+ModalEnvironment: decodes command output with replacement characters instead of failing the
+trial on invalid UTF-8.
+
 E2B drops the image's ENV: RUN steps of a template build always see the default PATH, and
 commands in a running sandbox get neither the image's PATH nor its other ENV variables. 33 of 66
 Terminal-Bench tasks set PATH, a virtualenv or similar there, so the agent and the grader would
@@ -193,3 +196,28 @@ def inline_copy_from_tasks(root: Path, ids: list[str]) -> None:
                 copies += inline_copy_from(df)
                 paths += _export_path(df)
     print(f"E2B: inlined {copies} COPY --from=<image> instruction(s); exported PATH in {paths} RUN step(s)")
+
+
+# ---------------------------------------------------------------- Modal
+
+from harbor.environments.modal import ExecResult, ModalEnvironment as _ModalEnvironment, _cached_env_secret  # noqa: E402
+
+
+class ModalEnvironment(_ModalEnvironment):
+    """Harbor's Modal backend reads command output as strict UTF-8, so one invalid byte in a
+    command's output (e.g. a compose task's logs) kills the trial with UnicodeDecodeError.
+    Read bytes and decode with replacement characters instead."""
+
+    async def _sdk_exec(self, command, cwd=None, env=None, timeout_sec=None, shell="bash", login=False):
+        env = self._merge_env(env)
+        if not self._sandbox:
+            raise RuntimeError("Sandbox not found. Please start the environment first.")
+        process = await self._sandbox.exec.aio(
+            shell, "-lc" if login else "-c", command, workdir=cwd,
+            secrets=[_cached_env_secret(env)] if env else [], timeout=timeout_sec, text=False,
+        )
+        stdout = await process.stdout.read.aio()
+        stderr = await process.stderr.read.aio()
+        return_code = await process.wait.aio()
+        return ExecResult(stdout=stdout.decode("utf-8", "replace"),
+                          stderr=stderr.decode("utf-8", "replace"), return_code=return_code)
