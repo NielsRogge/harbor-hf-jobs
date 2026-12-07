@@ -34,6 +34,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -97,10 +98,17 @@ def router_preflight(model: str) -> None:
         data=json.dumps({"model": model, "max_tokens": 5,
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
-    try:
-        body = json.load(urllib.request.urlopen(req, timeout=120))
-    except Exception as e:  # noqa: BLE001
-        raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
+    for attempt in range(6):  # transient 429/5xx from the provider: back off and retry
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=120))
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == 5:
+                raise SystemExit(f"Router call failed for {model}: HTTP {e.code}: {str(e)[:300]}")
+            print(f"Router preflight: HTTP {e.code}, retrying in {30 * (attempt + 1)} s")
+            time.sleep(30 * (attempt + 1))
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
     if "choices" not in body:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
