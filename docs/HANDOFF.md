@@ -303,7 +303,7 @@ Relaunched 19:04 UTC after the user upgraded OpenEvals to Team (code 456e94d):
 - terminus-2 (deepinfra, 29 x 3, 150 turns): orchestrator `6b170300d4e4160c761bbee1`, run `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee`
 - codex pilot (together, 29 x 1): orchestrator `6b170301ee3e16bc21b04f2c`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb`
 
-**Codex pilot result (29 x 1, finished ~21:00 UTC):** raw mean 0.374 over 29 tasks, 1 error:
+**Codex pilot result (29 x 1, finished ~21:00 UTC):** raw mean 0.356 over 29 tasks (1 attempt each), 1 error:
 pre-application-capacity-response (0.179 graded on a partial deliverable) ended with codex
 "idle timeout waiting for SSE" after 5 reconnects (the last successful request was at 165k context;
 the relay's heartbeat only covers streamed reasoning, so a provider that sends nothing for codex's
