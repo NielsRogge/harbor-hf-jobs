@@ -119,7 +119,12 @@ in `ple.yaml` applies their layers on the base (a task without an image falls ba
 rate-limits Jobs egress); a sandbox starts from it in ~5 s. Baseline before (Qwen4 run 8c38e1):
 non-world environment setup median 61 s, p90 89 s. Smoke tests: job 6b1671135f905d9800642ace
 (Docker Hub digests, GIT_REF f652733) and 6b1674a9dccc34da945cc238 (mirror, GIT_REF 224d65e),
-4 tasks each; timing comparison pending.
+4 tasks each, GLM-5.3-Flash / terminus-2. Run 2 (8121a7, mirror): all 4 graded; environment setup
+for the single-stage tasks 25-26 s (baseline 57-77 s for lv-cable-sizing and cooling-water-flush-plan,
+28-35 s for data-hall-mep-routing); verifiers with a tests/Dockerfile 29-36 s (baseline 56-87 s); the
+world task engineers-estimate-check 164 s setup (baseline 184-279 s; it was already prebuilt). The
+remaining ~25 s is sandbox creation plus streaming the layers. Run 1 applied all 4 images; its
+orchestrator hit JOB_TIMEOUT while data-hall-mep-routing's agent was still working (no archive).
 
 **Move to the OpenEvals org (user request, 2026-12-07).** All eval artifacts go to `OpenEvals`;
 Jobs still run and bill under `huggingface` (OpenEvals is a free org: 100 GB private storage,
