@@ -847,3 +847,30 @@ its own `.eval_results/lhtb2_solved.yaml` (as the other LHTB entries), so it sho
   Inference Endpoints (`container_registry_username/password`). Neither `run_job` nor `Sandbox.create` has
   them, and `forward_hf_token` only sets the token inside the container.
 - `hf containers` (from the docs) isn't in the `hf` CLI 2.5.0/2.6.0. skopeo in a job works instead.
+
+### Public container repo + parallel startup benchmark (2026-12-07)
+
+All 77 LHTB task images are copied to the public `cr.hf.co/huggingface/lhtb-task-images-public:<task name, lowercased>`.
+The copy ran in an HF Job with `skopeo copy` from Docker Hub (job 6b16720a): 76 images in 10 min. The
+77th (`robotics-slam-benchmark-repair`) hit `toomanyrequests: rate limited by the Hugging Face Hub` and
+went through on retry. All 77 tasks use prebuilt agent images. Only genetic-convergence-testing,
+langchain-version-migration and nbody-accel-iterative also build a separate `python:3.x-slim` verifier
+sandbox at every checkpoint, from `tests/Dockerfile`; those aren't in the container repo.
+
+`scripts/sandbox_start_bench.py`: N sandboxes created at the same instant (no cap), cpu-basic, time from
+`Sandbox.create` until ready. Same tasks for both registries. Rounds were alternated, and the cr.hf.co
+images had never been pulled on HF Jobs before round hf1.
+
+| Round | Registry | N | failed | median | p90 | max |
+|---|---|---|---|---|---|---|
+| hf1 | cr.hf.co (cold) | 40 | 0 | 8.1 s | 11.6 s | 34.5 s |
+| dh1 | Docker Hub | 40 | 0 | 15.8 s | 19.6 s | 37.8 s |
+| hf2 | cr.hf.co | 40 | 0 | 7.9 s | 11.4 s | 29.3 s |
+| dh2 | Docker Hub | 40 | 0 | 14.4 s | 18.2 s | 36.9 s |
+| hf77 | cr.hf.co | 77 | 0 | 7.9 s | 10.8 s | 25.7 s |
+| dh77 | Docker Hub | 77 | 0 | 15.6 s | 18.7 s | 27.6 s |
+
+The median and p90 drop by about half, cold or warm, at 40 and 77 concurrent starts. The slowest start
+(26-38 s) is about the same for both, so it's scheduling, not the pull. No Docker Hub 429s showed up in
+these bursts. We hit those before in full runs, where sandboxes are re-created and the separate verifier
+sandboxes add many more pulls over hours.
