@@ -303,6 +303,19 @@ Relaunched 19:04 UTC after the user upgraded OpenEvals to Team (code 456e94d):
 - terminus-2 (deepinfra, 29 x 3, 150 turns): orchestrator `6b170300d4e4160c761bbee1`, run `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee`
 - codex pilot (together, 29 x 1): orchestrator `6b170301ee3e16bc21b04f2c`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb`
 
+**Codex pilot result (29 x 1, finished ~21:00 UTC):** raw mean 0.374 over 29 tasks, 1 error:
+pre-application-capacity-response (0.179 graded on a partial deliverable) ended with codex
+"idle timeout waiting for SSE" after 5 reconnects (the last successful request was at 165k context;
+the relay's heartbeat only covers streamed reasoning, so a provider that sends nothing for codex's
+idle window still trips it). Treated as infra like earlier runs: re-run x1.
+Tokens (Harbor agent_result): 180.0M input, 173.5M cached (96.4%), 1.71M output = **$64.9** at
+together $2/$0.20/$10 -> full 3 attempts ~$195, far below the ~$1.5k stop threshold, so the
+remaining 2 attempts were launched (scored as pilot + 2-attempt run, like the --extra re-runs).
+Pilot timings (s, median / p90 / max): environment setup 62 / 267 / 326, agent 976 / 2336 / 3284,
+verifier 47 / 277 / 337.
+- codex attempts 2-3 (together, 29 x 2, N_CONCURRENT=58): orchestrator `6b171241d4e4160c761c16a0`
+- codex re-run pre-application-capacity-response x1: orchestrator `6b171242d4e4160c761c16a5`
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
