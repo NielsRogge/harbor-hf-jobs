@@ -209,6 +209,9 @@ def environment_config(sandbox: str) -> dict:
     missing = [v for v in PROVIDER_CREDENTIALS[sandbox] if not _env(v)]
     if missing:
         raise SystemExit(f"SANDBOX={sandbox} needs {', '.join(missing)}")
+    if sandbox == "modal":
+        # New workspaces default to builder 2023.12, which modal>=1.7 refuses (ConflictError).
+        os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
     return {"type": sandbox, "force_build": False, "delete": True}
 
 
