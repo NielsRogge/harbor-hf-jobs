@@ -130,13 +130,13 @@ orchestrator hit JOB_TIMEOUT while data-hall-mep-routing's agent was still worki
 Jobs still run and bill under `huggingface` (OpenEvals is a free org: 100 GB private storage,
 traces use ~20 GB). Done: private `OpenEvals/lhtb-harbor-traces` (copy of deaa30b, 649 files) and
 `OpenEvals/terminal-bench-harbor-traces` (copy of c9b43fc, 256 files), file lists verified;
-configs and docs point there. Pending: container publishing is not enabled for OpenEvals
-(`Container publishing is not enabled for "OpenEvals"` on repo create), so the 41 private images
-(29 `ple-{task,verifier}-*:9ca4de8`, 12 `ple-world-*:e0c21fa`) and the public
-`harbor-base-python` are still only under `huggingface`. Once enabled: create the repos
-(private, base mirror public), run `scripts/copy_images.sh huggingface OpenEvals <repo:tag>...`,
-then repoint `ple.yaml` / `hf_jobs.py` / `probe_network.py` to `cr.hf.co/OpenEvals/...` and run a
-smoke test. The originals under `huggingface` stay (additive-only); the user may delete them.
+configs and docs point there. Images (done 2026-12-07 after the user enabled container repos and
+upgraded OpenEvals to Team; the free plan's 100 GB filled up: world images are up to 7.4 GB each):
+all 45 copied with `scripts/copy_images.sh` (crane, digests verified): 29 private
+`ple-{task,verifier}-*:9ca4de8`, 12 private `ple-world-*:e0c21fa`, and the public
+`harbor-base-python` (4 tags). Registry references must be lowercase: `cr.hf.co/openevals/...`
+(the Hub repo is `OpenEvals/...`). `ple.yaml`, `hf_jobs.py` and `probe_network.py` point there.
+The originals under `huggingface` stay (additive-only); the user may delete them.
 If anything wrote to the old `huggingface/*-harbor-traces` after the copy, re-sync it.
 
 ## Hub eval-results PRs for PLE (opened 2026-12-02)

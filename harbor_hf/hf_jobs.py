@@ -30,7 +30,7 @@ is blocked too. If Landlock is unavailable, ``start`` fails unless
 
 Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
 prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
-``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
+``cr.hf.co/openevals/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
 see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
@@ -38,7 +38,7 @@ applied as layers on the public base image inside the sandbox (harbor_hf/registr
 
 Prebuilt task images (``HF_JOBS_REPLAY_IMAGE_TEMPLATE``): single-stage Dockerfiles that would
 otherwise be replayed run from an image built ahead of time (scripts/build_task_image.sh), e.g.
-``cr.hf.co/{namespace}/ple-{kind}-{task}:9ca4de8`` where ``{kind}`` is ``task`` for the agent
+``cr.hf.co/openevals/ple-{kind}-{task}:9ca4de8`` where ``{kind}`` is ``task`` for the agent
 environment (and a ``verifier_image = "task"`` grader) and ``verifier`` for a tests/Dockerfile.
 Its build layers are applied on the Dockerfile's base image like a private world image; if
 no image exists for a task the Dockerfile is replayed as before.
