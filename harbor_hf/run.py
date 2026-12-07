@@ -345,6 +345,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.sandbox_backend == "modal":
         modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json", name)
+        if _env("MODAL_PREBUILD_ONLY") == "1":  # warm Modal's image cache, run nothing
+            print((jobs_dir / f"{name}.modal-prebuild.json").read_text())
+            return 0
 
     live = None
     if traces_repo:
