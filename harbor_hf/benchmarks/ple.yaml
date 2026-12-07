@@ -14,6 +14,17 @@ sandbox:
   # The 12 world tasks (multi-stage Dockerfiles) run from images built by
   # scripts/build_world_image.sh from revision e0c21fa; their tasks are byte-identical in 9ca4de8.
   HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/{namespace}/ple-world-{task}:e0c21fa"
+  # The other 17 tasks (single-stage Dockerfiles) and the 12 tests/Dockerfile verifiers run from
+  # images built by scripts/build_task_image.sh at the pinned revision; a task without one
+  # replays its Dockerfile. "off" replays all.
+  HF_JOBS_REPLAY_IMAGE_TEMPLATE: "cr.hf.co/{namespace}/ple-{kind}-{task}:{revision7}"
+  # Base images pinned to the linux/amd64 digests the prebuilt task images were built on
+  # (Docker Hub, 2026-12-07), so a sandbox's start image is exactly the image's base. The
+  # world images were built on an earlier python:3.13-slim-trixie (their layers apply fine).
+  HF_JOBS_BASE_IMAGES: "python:3.11-slim=python@sha256:807598ca5fc229ee3c3df79960185d05138befcd43ebc337d0a0ac3d19612285,\
+    python:3.12-slim=python@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217,\
+    python:3.13-slim-trixie=python@sha256:e123d49d13f666b842ae2b925bf30703910481c67c89edc0a6b42e09d2b2168d,\
+    python:3.11-slim@sha256:d1e9ca7c4e78d1e8ecadb5d44bfc8e956e7a65b659a9950f569f243d72b326d0=python@sha256:d1053354624536b044162aaab1e418bd000ea35184fb1ae098ab3166b1072e72"
   # World apps' loopback ports (measured with harbor_hf.probe_world); never 80/443.
   HF_JOBS_SERVICE_PORTS: "5000-5020,5432,6379,8082,9000,9980"
 agents:
