@@ -274,7 +274,7 @@ is not needed: the errored trial has no reward; use --extra <rerun>:lv-cable-siz
 1 max_output_tokens. Tokens 8.54B in, 8.01B cached, 61.9M out = ~$178 (vs ~$122 with reasoning).
 Same-provider comparison: with reasoning 0.236 vs without 0.212.
 
-## Kimi-K3.1-Pro on PLE (started 2026-12-07, branch claude/ple-kimi-k3.1-pro)
+## Kimi-K3.1-Pro on PLE (2026-12-07, branch claude/ple-kimi-k3.1-pro): terminus-2 0.353, codex 0.340
 
 User request: `moonshotai/Kimi-K3.1-Pro`, 29 dev tasks x 3 attempts, both harnesses. Code from
 claude/glm-ple-eval-continue-nryyuc @ 8684533 (huggingface images, dataset 9ca4de8).
@@ -389,11 +389,78 @@ $9.50/M out): **$226** (727.5M prompt tokens of which 708.7M cached = 97.4%, 5.8
 below the ~$400 estimate. Timings (s, median / p90 / max): environment setup 39 / 255 / 338,
 agent 2098 / 3978 / 4786, verifier 54 / 288 / 355.
 
+### Results: Kimi-K3.1-Pro, codex (together, codex 0.162.1, reasoning high + passed back, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.340** (12 world tasks 0.336, 17 other 0.342; 87 graded trials).
+Attempt 1 = pilot `...-codex-20261207-190956-3b2cdb` (code 456e94d), attempts 2-3 =
+`...-codex-20261207-201427-8be712` (456e94d). The 3 pre-application-capacity-response trials that
+ended in codex "idle timeout waiting for SSE" (pilot 0.179, attempts 2-3 0.487 and 0.205 on partial
+deliverables) were dropped and replaced by clean re-runs: `...-200932-08f4e8` (456e94d, 0.410) and
+`...-212522-1ca62e` (relay fix 3486a6a, 0.487, 0.487). Lower than Kimi's terminus-2 (0.353).
+Reproduce:
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712 --drop ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:pre-application-capacity-response=0.1794871794871795 --drop ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712:pre-application-capacity-response=0.48717948717948717 --drop ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712:pre-application-capacity-response=0.20512820512820512 --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:backfeed-energization-reply --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:cooling-water-flush-plan --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:data-center-site-model --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:data-hall-device-takeoff --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:data-hall-mep-routing --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:data-hall-mep-routing-offset --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:division-26-specifications --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:emergency-spillway-check --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:engineers-estimate-check --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:eor-review-corrections --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:fill-compaction-acceptance --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:fire-solve-convergence --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:fire-test-validation-memo --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:footing-settlement-verification --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:foundation-strategy --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:frame-extension-method --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:heat-rejection-life-cycle-cost --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:landscape-sheet-revision --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:les-mesh-resolution --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:lv-cable-sizing --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:mv-conveyance-study --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:permission-to-operate-memo --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:pre-application-capacity-respons --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:roof-deck-design --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:seismic-diaphragm-shear --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:shoring-design-verification --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:solar-supplemental-review --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:solar-witness-test-package --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb:wind-diaphragm-shear --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-200932-08f4e8:pre-application-capacity-response --extra ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-212522-1ca62e:pre-application-capacity-response`
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.131, 0.164 | 0.153 | …-8be712 + …-3b2cdb |
+| cooling-water-flush-plan | 3 | 0.303, 0.413, 0.372 | 0.363 | …-8be712 + …-3b2cdb |
+| data-center-site-model | 3 | 1.000, 0.000, 1.000 | 0.667 | …-8be712 + …-3b2cdb |
+| data-hall-device-takeoff | 3 | 0.226, 0.243, 0.261 | 0.243 | …-8be712 + …-3b2cdb |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-8be712 + …-3b2cdb |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.674, 0.000 | 0.225 | …-8be712 + …-3b2cdb |
+| division-26-specifications | 3 | 0.228, 0.204, 0.034 | 0.155 | …-8be712 + …-3b2cdb |
+| emergency-spillway-check | 3 | 0.243, 0.270, 0.270 | 0.261 | …-8be712 + …-3b2cdb |
+| engineers-estimate-check | 3 | 0.543, 0.543, 0.130 | 0.406 | …-8be712 + …-3b2cdb |
+| eor-review-corrections | 3 | 0.313, 0.222, 0.312 | 0.282 | …-8be712 + …-3b2cdb |
+| fill-compaction-acceptance | 3 | 0.167, 0.157, 0.167 | 0.164 | …-8be712 + …-3b2cdb |
+| fire-solve-convergence | 3 | 0.419, 0.349, 0.450 | 0.406 | …-8be712 + …-3b2cdb |
+| fire-test-validation-memo | 3 | 0.596, 0.548, 0.548 | 0.564 | …-8be712 + …-3b2cdb |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-8be712 + …-3b2cdb |
+| foundation-strategy | 3 | 0.344, 0.456, 0.798 | 0.533 | …-8be712 + …-3b2cdb |
+| frame-extension-method | 3 | 0.348, 0.335, 0.342 | 0.342 | …-8be712 + …-3b2cdb |
+| heat-rejection-life-cycle-cost | 3 | 0.386, 0.371, 0.371 | 0.376 | …-8be712 + …-3b2cdb |
+| landscape-sheet-revision | 3 | 0.273, 0.195, 0.545 | 0.338 | …-8be712 + …-3b2cdb |
+| les-mesh-resolution | 3 | 0.378, 0.561, 0.561 | 0.500 | …-8be712 + …-3b2cdb |
+| lv-cable-sizing | 3 | 0.309, 0.822, 0.782 | 0.637 | …-8be712 + …-3b2cdb |
+| mv-conveyance-study | 3 | 0.296, 0.341, 0.247 | 0.294 | …-8be712 + …-3b2cdb |
+| permission-to-operate-memo | 3 | 0.068, 0.114, 0.068 | 0.083 | …-8be712 + …-3b2cdb |
+| pre-application-capacity-response | 3 | 0.410, 0.487, 0.487 | 0.462 | …-3b2cdb + …-08f4e8 + …-1ca62e |
+| roof-deck-design | 3 | 0.340, 0.243, 0.314 | 0.299 | …-8be712 + …-3b2cdb |
+| seismic-diaphragm-shear | 3 | 0.292, 0.281, 0.294 | 0.289 | …-8be712 + …-3b2cdb |
+| shoring-design-verification | 3 | 0.467, 0.377, 0.410 | 0.418 | …-8be712 + …-3b2cdb |
+| solar-supplemental-review | 3 | 0.208, 0.182, 0.182 | 0.190 | …-8be712 + …-3b2cdb |
+| solar-witness-test-package | 3 | 0.507, 0.552, 0.985 | 0.682 | …-8be712 + …-3b2cdb |
+| wind-diaphragm-shear | 3 | 0.183, 0.211, 0.225 | 0.206 | …-8be712 + …-3b2cdb |
+
+all: 29/29 tasks scored; mean over tasks = 0.3395
+world: 12/12 tasks scored; mean over tasks = 0.3359
+not world: 17/17 tasks scored; mean over tasks = 0.3420
+
+Notes: no image-limit failures on together (data-hall-device-takeoff graded 0.24 on all 3; earlier
+codex runs lost these trials to provider image limits). data-hall-mep-routing-offset has the first
+non-zero score of any model (0.674, checked above). 2/87 + 1 trials zero. Model cost (Harbor
+agent_result usage at together $2/M in, $0.20/M cached, $10/M out): **~$186** = pilot $64.9 +
+attempts 2-3 $115.4 + re-runs $5.3 (+ $0.2 for the two invalid fb5cae9 re-runs and a cancelled one);
+523M input tokens of which 506M cached (96.7%), 4.97M output. The ~$900 estimate assumed a much
+lower cache hit rate.
+
+### Kimi-K3.1-Pro: sandbox use (for the HF-vs-Modal comparison)
+
+Sandbox-hours from trial timestamps (environment setup start -> agent end, plus the separate
+verifier sandbox), priced at HF Jobs $0.01/h cpu-basic, $0.03/h cpu-upgrade:
+- terminus-2: 21.7 h cpu-basic + 40.6 h cpu-upgrade = 62.3 h, **~$1.44** (51 trials on
+  cpu-upgrade, 36 on cpu-basic)
+- codex (pilot + attempts 2-3): 10.0 h cpu-basic + 26.2 h cpu-upgrade = 36.2 h, **~$0.89**
+- orchestrators (cpu-basic): ~2.9 h + ~1 h + ~1.5 h + re-runs, a few cents. Judge (claude-opus-5-5)
+  calls not metered here.
+Timings per phase are in the sections above (setup medians: 39 s terminus-2 at 29 concurrent, 62 s
+codex pilot at 29, 184 s codex attempts 2-3 at 58 concurrent).
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
 |---|---|---|---|
-| Kimi-K3.1-Pro | 0.353 ($226) | pending | deepinfra (t2), together (codex) |
+| Kimi-K3.1-Pro | 0.353 ($226) | 0.340 (~$186) | deepinfra (t2), together (codex) |
 | Hy4 | 0.349 ($85) | - | deepinfra |
 | GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
 | GLM-5.3 | 0.266 ($201) | - | deepinfra |
