@@ -300,8 +300,8 @@ the run archive to OpenEvals/ple-harbor-traces would be refused. Relaunch with t
 once storage is available (same env: HF_BILL_TO=huggingface, TRACES_REPO=OpenEvals/ple-harbor-traces,
 JOB_TIMEOUT=24h).
 Relaunched 19:04 UTC after the user upgraded OpenEvals to Team (code 456e94d):
-- terminus-2 (deepinfra, 29 x 3, 150 turns): orchestrator `6b170300d4e4160c761bbee1`
-- codex pilot (together, 29 x 1): orchestrator `6b170301ee3e16bc21b04f2c`
+- terminus-2 (deepinfra, 29 x 3, 150 turns): orchestrator `6b170300d4e4160c761bbee1`, run `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee`
+- codex pilot (together, 29 x 1): orchestrator `6b170301ee3e16bc21b04f2c`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-190956-3b2cdb`
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
