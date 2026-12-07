@@ -106,6 +106,7 @@ _LINK_SCRIPT = (Path(__file__).parent / "relay_link.py").read_text()
 _RELAY_SCRIPT = Path(__file__).parent / "relay.py"
 _STREAM_EXEC_MAX_SEC = 300  # longer commands run detached and are polled
 _POLL_FAIL_MAX_SEC = 600
+_MAX_CMD_BYTES = 60000  # Modal's exec limit is 65536 bytes for all arguments
 
 
 def _free_port() -> int:
@@ -342,6 +343,18 @@ print("tcp:1.1.1.1:443", ip())
 
     async def exec(self, command: str, cwd: str | None = None, env: dict[str, str] | None = None,
                    timeout_sec: int | None = None, user: str | int | None = None) -> ExecResult:
+        if len(command.encode()) > _MAX_CMD_BYTES:
+            # Modal refuses exec arguments over 64 KB (ARG_MAX); HF sandboxes don't. terminus-2 can
+            # send a long command (e.g. a file written through a heredoc): run it from a script file.
+            script = f"/tmp/.hf-cmd-{uuid.uuid4().hex}.sh"
+            with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
+                f.write(command)
+            try:
+                await self._sdk_upload_file(f.name, script)
+            finally:
+                os.unlink(f.name)
+            await self._sdk_exec(f"chmod 755 {script}", timeout_sec=30)
+            command = f"bash {script}; rc=$?; rm -f {script}; exit $rc"
         # Only codex trials (agent env with the relay) detach; everything else stays on Harbor's path.
         detach = self._is_agent_env and bool(os.environ.get("HF_JOBS_MODEL_RELAY"))
         if not detach or self._compose_mode or (timeout_sec is not None and timeout_sec <= _STREAM_EXEC_MAX_SEC):
