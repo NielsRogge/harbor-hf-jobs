@@ -10,7 +10,7 @@ run without the tools the image provides. prepare_e2b_dockerfile exports PATH in
 step, and E2BEnvironment passes the image's final environment (base image config + the
 Dockerfile's ENV lines) to every command.
 
-E2BEnvironment: Harbor 0.20.0 always asks E2B for a 24 h sandbox, which E2B's free Hobby tier
+E2BEnvironment: builds templates without E2B's layer cache (it served stale layers). Harbor 0.20.0 always asks E2B for a 24 h sandbox, which E2B's free Hobby tier
 refuses ("Timeout cannot be greater than 1 hours"), so every trial would fail at creation. This
 subclass asks for E2B_SANDBOX_TIMEOUT_SEC instead (default 3600, the Hobby maximum; Pro allows
 86400). A trial still running when the sandbox expires fails.
@@ -23,7 +23,7 @@ import os
 from pathlib import Path
 
 from harbor.models.task.config import NetworkMode
-from harbor.environments.e2b import AsyncSandbox, E2BEnvironment as _E2BEnvironment
+from harbor.environments.e2b import AsyncSandbox, AsyncTemplate, E2BEnvironment as _E2BEnvironment, Template
 
 
 class E2BEnvironment(_E2BEnvironment):
@@ -35,6 +35,19 @@ class E2BEnvironment(_E2BEnvironment):
             self._image_env = dockerfile_env(df) if df.exists() else {}
             self.logger.debug(f"E2B: image env for {df}: {sorted(self._image_env)}")
         return self._image_env
+
+    async def _create_template(self):
+        """As Harbor's, but with skip_cache: E2B's layer cache served a COPY layer without its
+        file (``/tmp/uv: No such file or directory`` in fin-saccr-rwa's grader build, which
+        builds cleanly without the cache). Harbor still reuses a finished template by name."""
+        if self.task_env_config.docker_image:
+            template = Template().from_image(image=self.task_env_config.docker_image)
+        else:
+            template = Template(file_context_path=str(self.environment_dir)).from_dockerfile(
+                dockerfile_content_or_path=str(self._environment_definition_path))
+        sizes = {k: v for k, v in (("cpu_count", self._effective_cpus),
+                                   ("memory_mb", self._effective_memory_mb)) if v is not None}
+        await AsyncTemplate.build(template=template, alias=self._template_name, skip_cache=True, **sizes)
 
     async def _dispatch_command(self, command, *, cwd, env, timeout_sec, user):
         merged = {**self._dockerfile_env(), **(env or {})}
