@@ -13,6 +13,10 @@ route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub;
 prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
 TRACES_REPO while it runs and upload the run archive at the end.
 
+Sandboxes run on HF Jobs (SANDBOX_BACKEND=hf, harbor_hf/hf_jobs.py) or on Modal
+(SANDBOX_BACKEND=modal, harbor_hf/modal_env.py: Harbor's Modal environment, images built on Modal
+and prebuilt once per run by harbor_hf/modal_prebuild.py; job names get a "-modal" tag).
+
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
   codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
@@ -59,6 +63,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--job-name", default=_env("JOB_NAME"))
     ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
+    ap.add_argument("--sandbox-backend", default=_env("SANDBOX_BACKEND", "hf"), choices=["hf", "modal"],
+                    help="where task sandboxes run: HF Jobs (harbor_hf.hf_jobs, default) or Modal "
+                         "(harbor_hf.modal_env; needs MODAL_TOKEN_ID/MODAL_TOKEN_SECRET)")
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
     ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
@@ -216,10 +223,35 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
+    if a.sandbox_backend != "hf":
+        tag += f"-{a.sandbox_backend}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
             f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
+
+
+MODAL_APP = "harbor-hf-jobs"
+
+
+def environment_config(a: argparse.Namespace, name: str) -> dict:
+    if a.sandbox_backend == "modal":
+        # Harbor's Modal environment + the PLE adaptations (harbor_hf/modal_env.py). Sandboxes are
+        # tagged with the run name (hf.run) for cost attribution.
+        os.environ["MODAL_RUN_TAG"] = name
+        return {"import_path": "harbor_hf.modal_env:ModalEnvironment", "force_build": False,
+                "delete": True, "kwargs": {"app_name": _env("MODAL_APP", MODAL_APP)}}
+    return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
+
+
+def modal_prebuild(root: Path, ids: list[str], out: Path) -> None:
+    """Build each task's Modal images once before the trials (they'd otherwise build concurrently)."""
+    if _env("MODAL_PREBUILD", "1") == "0":
+        return
+    cmd = py("harbor_hf.modal_prebuild", str(root), *ids, "--app", _env("MODAL_APP", MODAL_APP),
+             "--concurrency", str(_env("MODAL_PREBUILD_CONCURRENCY", 8)), "--out", str(out))
+    if subprocess.run(cmd).returncode != 0:
+        print("ALERT some Modal image builds failed; their trials will retry the build")
 
 
 def run_harbor(config_path: Path) -> int:
@@ -271,7 +303,13 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
-    bad = unsupported(root, ids)
+    if a.sandbox_backend == "modal" and a.agent == "codex":
+        raise SystemExit("codex on Modal is not supported yet (its model relay is HF-sandbox-specific)")
+    # unsupported() lists what the HF Jobs backend can't do; Modal builds Dockerfiles itself
+    # (multi-stage too), so there only compose files with sidecars would matter.
+    bad = unsupported(root, ids) if a.sandbox_backend == "hf" else {
+        t: "docker-compose with sidecars" for t in ids
+        if _compose_services(root / t / "environment") > 1}
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")
@@ -291,8 +329,7 @@ def main(argv: list[str] | None = None) -> int:
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
         "timeout_multiplier": 1.0, **job_level,
-        "environment": {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment",
-                        "force_build": False, "delete": True},
+        "environment": environment_config(a, name),
         "agents": [agent_config(profile, a, model)],
         "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
     }
@@ -304,11 +341,16 @@ def main(argv: list[str] | None = None) -> int:
           "kwargs:", sorted(config["agents"][0]["kwargs"]))
     if a.dry_run:
         return 0
+    if a.sandbox_backend == "modal":
+        modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json")
 
     live = None
     if traces_repo:
         live = subprocess.Popen(py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo, "--watch"))
     status = run_harbor(cfg_path)
+    prebuild = jobs_dir / f"{name}.modal-prebuild.json"
+    if prebuild.exists() and (jobs_dir / name).is_dir():
+        shutil.copy(prebuild, jobs_dir / name / "modal-prebuild.json")  # into the run archive
     if traces_repo:
         live.send_signal(signal.SIGTERM)
         try:

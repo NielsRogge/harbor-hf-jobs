@@ -9,6 +9,10 @@ dependencies = [
     "pyyaml>=6",
 ]
 
+[project.optional-dependencies]
+# SANDBOX_BACKEND=modal (harbor_hf/modal_env.py)
+modal = ["harbor[modal]==0.20.0", "modal==1.7.0"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

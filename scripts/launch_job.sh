@@ -17,6 +17,8 @@
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
 #   JOB_TIMEOUT    (default: 8h; one trial can take 6h + grading)
 #   HF_JOBS_NAMESPACE / HF_BILL_TO   namespace for the orchestrator job (default: HF_BILL_TO)
+#   SANDBOX_BACKEND  hf (default: sandboxes are HF Jobs) | modal (Modal sandboxes; the orchestrator
+#                  still runs here; MODAL_TOKEN_ID/MODAL_TOKEN_SECRET are passed as job secrets)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -54,7 +56,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK; do
+         HF_RELAY_REASONING_PASSBACK SANDBOX_BACKEND MODAL_APP MODAL_PREBUILD MODAL_PREBUILD_CONCURRENCY; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -70,6 +72,13 @@ if [[ -s "$JUDGE_KEY_FILE" ]]; then
   echo "Judge key: passing $JUDGE_KEY_FILE as a job secret"
 fi
 
+# SANDBOX_BACKEND=modal: Modal credentials go through the same 0600 secrets file.
+if [[ "${SANDBOX_BACKEND:-hf}" == modal ]]; then
+  : "${MODAL_TOKEN_ID:?SANDBOX_BACKEND=modal needs MODAL_TOKEN_ID}" "${MODAL_TOKEN_SECRET:?and MODAL_TOKEN_SECRET}"
+  printf 'MODAL_TOKEN_ID=%s\nMODAL_TOKEN_SECRET=%s\n' "$MODAL_TOKEN_ID" "$MODAL_TOKEN_SECRET" >> "$secrets_file"
+  echo "Sandboxes: Modal (credentials passed as job secrets)"
+fi
+
 read -r -d '' JOB_SCRIPT <<'EOF' || true
 set -euo pipefail
 apt-get update -qq >/dev/null && apt-get install -y -qq git-lfs >/dev/null
@@ -79,7 +88,8 @@ printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
 mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
-cd /app && pip install -q uv && uv pip install --system -q /app
+EXTRA=""; [[ "${SANDBOX_BACKEND:-hf}" == modal ]] && EXTRA="[modal]"
+cd /app && pip install -q uv && uv pip install --system -q "/app$EXTRA"
 JOBS_DIR=/app/jobs exec bash "$ENTRY"
 EOF
 
