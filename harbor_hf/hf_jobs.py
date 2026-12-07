@@ -60,6 +60,11 @@ Environment variables:
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_TASK_IMAGE_TEMPLATE       mirror for prebuilt task images ([environment] docker_image), e.g.
+                                      "cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}"
+                                      ({task}, {task_lower}); a digest-pinned task image keeps its
+                                      digest (repo@sha256:...). Must be public (Jobs can't pull private
+                                      cr.hf.co images); a failed start falls back to the original image
     HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
@@ -634,6 +639,18 @@ def _start_slots() -> asyncio.Semaphore:
     return _START_SLOTS
 
 
+def _mirror_image(template: str, task_image: str, task: str) -> str:
+    """Task image -> its mirror. Digest-pinned images keep the digest (same bytes, verified)."""
+    mapped = template.replace("{task_lower}", task.lower()).replace("{task}", task)
+    if "@sha256:" in task_image:
+        repo = mapped.split("@")[0]
+        last = repo.rsplit("/", 1)[-1]
+        if ":" in last:  # drop the tag: pin by digest instead
+            repo = repo[: len(repo) - len(last)] + last.split(":")[0]
+        mapped = f"{repo}@{task_image.split('@', 1)[1]}"
+    return mapped
+
+
 def _url_port(url: str | None) -> int | None:
     m = re.match(r"^\w+://(127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?", url or "")
     if not m:
@@ -857,10 +874,22 @@ class HFJobsEnvironment(BaseEnvironment):
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
-        self._sandbox = await self._create_sandbox(
-            image, flavor, namespace,
-            float(os.environ.get("HF_JOBS_START_TIMEOUT",
-                                 1800 if (self._prebuilt or use_task_image) else 600)))
+        start_timeout = float(os.environ.get("HF_JOBS_START_TIMEOUT",
+                                             1800 if (self._prebuilt or use_task_image) else 600))
+        mirror_tpl = os.environ.get("HF_JOBS_TASK_IMAGE_TEMPLATE", "").strip()
+        if use_task_image and mirror_tpl:
+            mirror = _mirror_image(mirror_tpl, task_image, self._task_name)
+            try:
+                # One attempt: a mirror that can't be pulled (missing tag, private repo) should
+                # not cost the retry backoff before falling back to the task's own image.
+                self._sandbox = await self._create_sandbox(mirror, flavor, namespace, start_timeout,
+                                                           attempts=1)
+                image = mirror
+            except Exception as e:
+                self.logger.warning(f"Mirror image {mirror} failed to start ({str(e)[-300:]}); "
+                                    f"falling back to {task_image}")
+        if self._sandbox is None:
+            self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
@@ -912,9 +941,9 @@ class HFJobsEnvironment(BaseEnvironment):
         await self._upload_environment_dir_after_start()
 
     async def _create_sandbox(self, image: str, flavor: str, namespace: str | None,
-                              start_timeout: float) -> Sandbox:
+                              start_timeout: float, attempts: int | None = None) -> Sandbox:
         """Sandbox.create with staggered starts and retries (Docker Hub pulls can 429)."""
-        attempts = int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
+        attempts = attempts or int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
         labels = {
             # Without an explicit name the Jobs API derives one from the image, and a
             # digest-pinned reference exceeds its 100-character limit (HTTP 400).

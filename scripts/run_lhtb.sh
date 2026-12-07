@@ -32,6 +32,10 @@
 #   REASONING_EFFORT (default: high; "default" = not sent)   MAX_TOKENS (default: 32768)
 #   LHTB_CONTINUATION  same-conversation (default) | restart-per-phase
 #   MAX_INPUT_TOKENS   context terminus-2 manages to (default: 262144; summarizes before it)
+#   LHTB_TASK_IMAGES   hf (default): start sandboxes from the public HF container mirror of the task
+#                      images (cr.hf.co/huggingface/lhtb-task-images-public, same digests; ~2x faster
+#                      starts, no Docker Hub rate limits, 32 parallel starts); dockerhub: the original
+#                      Docker Hub images (6 parallel starts)
 #   LHTB_URL_FILTER    1 (default): block the benchmark's own sources on allow_internet tasks
 #                      (HF_JOBS_URL_DENYLIST); 0: unfiltered internet, as in the official runs
 set -euo pipefail
@@ -82,6 +86,10 @@ done
 # via api.github.com/repositories/<id>/git/blobs/..., whose URLs name neither) and GraphQL (the
 # query is in the body). Task names are added below once the tasks are downloaded.
 LHTB_DENY+=",*/1292864285,*/60415163,api.github.com/graphql"
+if [[ "${LHTB_TASK_IMAGES:-hf}" == "hf" ]]; then
+  export HF_JOBS_TASK_IMAGE_TEMPLATE="${HF_JOBS_TASK_IMAGE_TEMPLATE:-cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}}"
+  export HF_JOBS_MAX_PARALLEL_STARTS="${HF_JOBS_MAX_PARALLEL_STARTS:-32}"
+fi
 if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
   export HF_JOBS_URL_DENYLIST="${HF_JOBS_URL_DENYLIST-$LHTB_DENY}"
 fi
