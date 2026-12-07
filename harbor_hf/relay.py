@@ -338,12 +338,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         rc = d.get("reasoning_content") or d.get("reasoning")
                         if rc:
                             reasoning.append(rc)
-                            # Reasoning isn't streamed to codex as text, so keep its stream alive:
-                            # codex drops a stream after stream_idle_timeout_ms without an event.
-                            now = time.monotonic()
-                            if now - last_event[0] >= HEARTBEAT_SEC:
-                                last_event[0] = now
-                                self._event("response.in_progress", response=base)
+                    # Reasoning and tool-call arguments aren't streamed to codex as they arrive, so
+                    # keep its stream alive on every upstream chunk: codex drops a stream after
+                    # stream_idle_timeout_ms (300 s) without an event, and a long tool call (e.g. a
+                    # script that writes a document) can stream its arguments for longer than that.
+                    now = time.monotonic()
+                    if now - last_event[0] >= HEARTBEAT_SEC:
+                        last_event[0] = now
+                        self._event("response.in_progress", response=base)
                         if d.get("content"):
                             if not msg_started:
                                 msg_started = True
