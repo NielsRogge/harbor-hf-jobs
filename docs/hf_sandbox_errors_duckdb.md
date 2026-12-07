@@ -32,6 +32,14 @@ workloads: DuckDB builds, `memory_limit` and `threads` pragmas. Sandbox errors h
 (0-5 of 77 trials each). nbody-accel-iterative and sokoban recur across models, and the duckdb failures and Hy4's
 nbody failure all fall on Dec 5-6, so timing may matter as much as the task.
 
+Sandbox API 502 burst, 2026-12-07 (Kimi-K3.1-Pro run, orchestrator `6b16abf6544e98e3afe7c8d8`): 5 trials failed with
+`Sandbox API error (502)` returning an nginx `502 Bad Gateway` page. That's different from the `Could not connect to the workload` 502. Four
+of them finished back to back, between 15:38 and 16:54 UTC. Sandboxes: `6b16ac1f6189de81a1f4461d` (apex-management),
+`6b16ac1e6189de81a1f44616` (chem_reaction), `6b16ac23544e98e3afe7c916` (geology), `6b16d2e4c52f69592717ca85` (samtools),
+`6b16ac24544e98e3afe7c91c` (nrel-pysam). The same day: `6b16ac246189de81a1f4463e` (nbody, 503) and `6b16ba80c52f69592717427c`
+(document-table, `tmux send-keys` failed). That's 7 infra failures in the first 40 trials. The jobs show CANCELED with no
+`finished_at`.
+
 Questions for the team:
 1. What was the termination reason of these pods (OOMKilled, evicted for ephemeral storage, node
    loss)?
