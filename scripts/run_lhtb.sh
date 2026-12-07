@@ -87,7 +87,8 @@ done
 # query is in the body). Task names are added below once the tasks are downloaded.
 LHTB_DENY+=",*/1292864285,*/60415163,api.github.com/graphql"
 if [[ "${LHTB_TASK_IMAGES:-hf}" == "hf" ]]; then
-  export HF_JOBS_TASK_IMAGE_TEMPLATE="${HF_JOBS_TASK_IMAGE_TEMPLATE:-cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}}"
+  default_tpl='cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}'  # (a `}` inside ${:-} ends it)
+  export HF_JOBS_TASK_IMAGE_TEMPLATE="${HF_JOBS_TASK_IMAGE_TEMPLATE:-$default_tpl}"
   export HF_JOBS_MAX_PARALLEL_STARTS="${HF_JOBS_MAX_PARALLEL_STARTS:-32}"
 fi
 if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
