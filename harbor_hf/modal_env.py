@@ -182,9 +182,9 @@ def https(h):
         return "open"
     except Exception as e:
         return "blocked:" + type(e).__name__
-def http80():
+def http80(url="http://example.com/"):
     try:
-        urllib.request.urlopen("http://example.com/", timeout=8); return "open"
+        urllib.request.urlopen(url, timeout=8); return "open"
     except urllib.error.HTTPError:
         return "open"
     except Exception as e:
@@ -197,6 +197,7 @@ def ip():
 for h in sys.argv[1:]:
     print("https://" + h, https(h))
 print("http://example.com", http80())
+print("http://1.1.1.1", http80("http://1.1.1.1/"))
 print("tcp:1.1.1.1:443", ip())
 """
         await asyncio.sleep(2)  # let the policy settle
