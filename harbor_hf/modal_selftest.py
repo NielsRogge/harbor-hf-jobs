@@ -29,7 +29,7 @@ async def step(name, coro, timeout=180):
     try:
         res = await asyncio.wait_for(coro, timeout)
         print(f"SELFTEST {name} ok {time.monotonic() - t0:.1f}s {str(res)[:600]!r}", flush=True)
-        return res
+        return True if res is None else res
     except BaseException as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
