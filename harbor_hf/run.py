@@ -212,6 +212,8 @@ def environment_config(sandbox: str) -> dict:
     if sandbox == "modal":
         # New workspaces default to builder 2023.12, which modal>=1.7 refuses (ConflictError).
         os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
+    if sandbox == "e2b":  # caps the sandbox lifetime at E2B_SANDBOX_TIMEOUT_SEC (harbor_hf/providers.py)
+        return {"import_path": "harbor_hf.providers:E2BEnvironment", "force_build": False, "delete": True}
     return {"type": sandbox, "force_build": False, "delete": True}
 
 
