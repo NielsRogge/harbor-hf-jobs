@@ -18,11 +18,14 @@ subclass asks for E2B_SANDBOX_TIMEOUT_SEC instead (default 3600, the Hobby maxim
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import inspect
 import os
 from pathlib import Path
 
 from harbor.models.task.config import NetworkMode
+from e2b.template.types import TemplateBuildStatus
 from harbor.environments.e2b import AsyncSandbox, AsyncTemplate, E2BEnvironment as _E2BEnvironment, Template
 
 
@@ -36,10 +39,35 @@ class E2BEnvironment(_E2BEnvironment):
             self.logger.debug(f"E2B: image env for {df}: {sorted(self._image_env)}")
         return self._image_env
 
+    _build_locks: dict[str, asyncio.Lock] = {}
+
+    async def _does_template_exist(self) -> bool:
+        """Harbor checks only that the alias exists, but a failed build leaves the alias with its
+        ``default`` tag on the failed build, so every later trial fails at sandbox creation
+        ("tag 'default' does not exist"). Count the template only if a build of it is READY."""
+        name = self._template_name
+        if not await AsyncTemplate.alias_exists(name):
+            return False
+        builds = AsyncTemplate.list_builds(name, statuses=[TemplateBuildStatus.READY], limit=1)
+        if inspect.isawaitable(builds):
+            builds = await builds
+        items = builds.next_items()
+        if inspect.isawaitable(items):
+            items = await items
+        return bool(items)
+
     async def _create_template(self):
-        """As Harbor's, but with skip_cache: E2B's layer cache served a COPY layer without its
-        file (``/tmp/uv: No such file or directory`` in fin-saccr-rwa's grader build, which
-        builds cleanly without the cache). Harbor still reuses a finished template by name."""
+        """One build per template at a time (the attempts of a task start together), re-checked
+        under the lock, and with skip_cache: E2B's layer cache served a COPY layer without its file
+        (``/tmp/uv: No such file or directory`` in fin-saccr-rwa's grader build, which builds
+        cleanly without the cache)."""
+        lock = self._build_locks.setdefault(self._template_name, asyncio.Lock())
+        async with lock:
+            if await self._does_template_exist():
+                return
+            await self._build_template()
+
+    async def _build_template(self):
         if self.task_env_config.docker_image:
             template = Template().from_image(image=self.task_env_config.docker_image)
         else:
