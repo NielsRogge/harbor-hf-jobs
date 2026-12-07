@@ -63,6 +63,9 @@ async def main(root: Path, task_name: str) -> None:
         await step("exec-short-stream", env.exec("echo hi; id -un", timeout_sec=30))
         await step("exec-detached-short", env.exec("echo detached; sleep 2; echo done"), 120)
         await step("exec-detached-heredoc", env.exec("cat >/tmp/x.txt <<EOF\n{\n}\nEOF\ncat /tmp/x.txt"), 120)
+        await step("exec-detached-trailing-heredoc", env.exec(
+            "cat >/tmp/y.txt <<TOML\nk = 1\nTOML"), 120)
+        await step("exec-detached-syntax-error", env.exec("echo (unclosed"), 120)
         await step("set-no-network", env.set_network_policy(NetworkPolicy(network_mode="no-network")), 180)
         await step("exec-detached-after-switch", env.exec("echo still-here"), 120)
         await step("relay-models", env.exec("python3 -c \"import urllib.request;print(urllib.request.urlopen("

@@ -360,7 +360,9 @@ print("tcp:1.1.1.1:443", ip())
             command = f"su {u} -s /bin/bash -c {shlex.quote(command)}"
         cwd = effective_exec_cwd(cwd, self.task_env_config.workdir, self._workdir)
         base = f"/tmp/.hf-exec-{uuid.uuid4().hex}"
-        wrapped = (f"( {command} ) >{base}.out 2>{base}.err </dev/null; "
+        # Newlines around the command: a trailing heredoc terminator (Harbor's codex setup ends
+        # with one) must stay alone on its line.
+        wrapped = (f"(\n{command}\n) >{base}.out 2>{base}.err </dev/null; "
                    f"echo $? >{base}.rc.tmp; mv {base}.rc.tmp {base}.rc")
         start = await self._sdk_exec(
             f"setsid sh -c {shlex.quote(wrapped)} >/dev/null 2>&1 </dev/null & echo $!",
@@ -373,10 +375,17 @@ print("tcp:1.1.1.1:443", ip())
         while True:
             await asyncio.sleep(10)
             try:
-                res = await self._sdk_exec(f"cat {base}.rc 2>/dev/null", timeout_sec=60)
+                alive = f"kill -0 {pid[0]} 2>/dev/null || " if pid[0].isdigit() else ""
+                res = await self._sdk_exec(
+                    f"cat {base}.rc 2>/dev/null || {{ {alive}echo gone; }}", timeout_sec=60)
                 last_ok = loop.time()
-                if (res.stdout or "").strip():
-                    rc = int(res.stdout.strip())
+                out_rc = (res.stdout or "").strip()
+                if out_rc == "gone":  # exited without writing an exit code (e.g. a shell syntax error)
+                    await asyncio.sleep(2)
+                    res = await self._sdk_exec(f"cat {base}.rc 2>/dev/null", timeout_sec=60)
+                    out_rc = (res.stdout or "").strip() or "125"
+                if out_rc:
+                    rc = int(out_rc)
                     break
             except Exception as e:  # noqa: BLE001 - transient control-plane errors
                 if loop.time() - last_ok > _POLL_FAIL_MAX_SEC:
