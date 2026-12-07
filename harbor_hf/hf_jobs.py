@@ -70,6 +70,9 @@ Environment variables:
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
+    HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
+                                      COPY/ADD ({task}, {task_lower}, {hash}; harbor_hf/dockerfile.py):
+                                      start from it and replay only the rest; falls back to a full replay
     HF_JOBS_NETWORK_FALSE             no-network (default) | public: meaning of `network = false`
     HF_JOBS_URL_DENYLIST              comma list of "host" / "host/substring": public agent envs
                                       get a filtering proxy that refuses these URLs (see _FILTER_SCRIPT)
@@ -109,6 +112,7 @@ from harbor.models.trial.paths import TrialPaths
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
+from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, split_prefix
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -522,41 +526,11 @@ class DockerfileReplayError(ValueError):
 
 
 @dataclass
-class _Instr:
-    op: str
-    args: str
-
-
-@dataclass
 class _BuildState:
     env: dict[str, str] = field(default_factory=dict)
     args: dict[str, str] = field(default_factory=dict)
     workdir: str = "/"
     user: str | None = None
-
-
-def _parse_dockerfile(text: str) -> list[_Instr]:
-    """Split a Dockerfile into instructions (joins continuations, drops comments)."""
-    instrs: list[_Instr] = []
-    buf = ""
-    for raw in text.splitlines():
-        line = raw.rstrip()
-        stripped = line.strip()
-        if not buf and (not stripped or stripped.startswith("#")):
-            continue
-        if buf and stripped.startswith("#"):
-            continue  # comment lines inside a continuation are ignored by Docker
-        if line.endswith("\\"):
-            buf += line[:-1] + " "
-            continue
-        buf += line
-        op, _, rest = buf.strip().partition(" ")
-        instrs.append(_Instr(op.upper(), rest.strip()))
-        buf = ""
-    if buf.strip():
-        op, _, rest = buf.strip().partition(" ")
-        instrs.append(_Instr(op.upper(), rest.strip()))
-    return instrs
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -888,6 +862,19 @@ class HFJobsEnvironment(BaseEnvironment):
             except Exception as e:
                 self.logger.warning(f"Mirror image {mirror} failed to start ({str(e)[-300:]}); "
                                     f"falling back to {task_image}")
+        prefix_tpl = os.environ.get("HF_JOBS_PREFIX_IMAGE_TEMPLATE", "").strip()
+        replay_from = None  # index into instrs where the replay starts (None: after the FROM)
+        if not use_task_image and not self._prebuilt and prefix_tpl:
+            sp = split_prefix(instrs)
+            if sp:
+                pimg = prefix_image(prefix_tpl, self._task_name, sp[0])
+                try:
+                    self._sandbox = await self._create_sandbox(pimg, flavor, namespace, start_timeout,
+                                                               attempts=1)
+                    image, replay_from = pimg, len(sp[0])
+                except Exception as e:
+                    self.logger.warning(f"Prefix image {pimg} failed to start ({str(e)[-300:]}); "
+                                        f"replaying the whole Dockerfile on {image}")
         if self._sandbox is None:
             self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
@@ -929,7 +916,14 @@ class HFJobsEnvironment(BaseEnvironment):
                     self._state.user = ins.args.split(":")[0]
             self.logger.info(f"Prebuilt image {image}: Dockerfile not replayed")
         else:
-            await self._replay(instrs[instrs.index(froms[0]) + 1 :])
+            if replay_from is not None:
+                # The image already holds the prefix: apply its state (ENV/ARG/WORKDIR/USER) only.
+                await self._replay(instrs[instrs.index(froms[0]) + 1 : replay_from], state_only=True)
+                self.logger.info(f"Prefix image {image}: skipped "
+                                 f"{sum(i.op == 'RUN' for i in instrs[:replay_from])} RUN step(s)")
+                await self._replay(instrs[replay_from:])
+            else:
+                await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
@@ -995,9 +989,11 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"\n{(res.stderr or '')[-2000:]}"
             )
 
-    async def _replay(self, instrs: list[_Instr]) -> None:
+    async def _replay(self, instrs: list[_Instr], state_only: bool = False) -> None:
         st = self._state
         for ins in instrs:
+            if state_only and ins.op == "RUN":
+                continue
             scope = st.args | st.env
             if ins.op in ("ENV", "ARG"):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}

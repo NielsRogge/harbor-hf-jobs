@@ -35,7 +35,8 @@
 #   LHTB_TASK_IMAGES   hf (default): start sandboxes from the public HF container mirror of the task
 #                      images (cr.hf.co/huggingface/lhtb-task-images-public, same digests; ~2x faster
 #                      starts, no Docker Hub rate limits, 32 parallel starts); dockerhub: the original
-#                      Docker Hub images (6 parallel starts)
+#                      Docker Hub images (6 parallel starts). hf also starts the 3 separate verifiers
+#                      from prebuilt dependency images ({task}-prefix-{hash}, see harbor_hf/dockerfile.py)
 #   LHTB_URL_FILTER    1 (default): block the benchmark's own sources on allow_internet tasks
 #                      (HF_JOBS_URL_DENYLIST); 0: unfiltered internet, as in the official runs
 set -euo pipefail
@@ -89,6 +90,10 @@ LHTB_DENY+=",*/1292864285,*/60415163,api.github.com/graphql"
 if [[ "${LHTB_TASK_IMAGES:-hf}" == "hf" ]]; then
   default_tpl='cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}'  # (a `}` inside ${:-} ends it)
   export HF_JOBS_TASK_IMAGE_TEMPLATE="${HF_JOBS_TASK_IMAGE_TEMPLATE:-$default_tpl}"
+  # Separate verifiers (3 tasks) build tests/Dockerfile per checkpoint: start from the prebuilt
+  # pre-COPY prefix (public: no test files; harbor_hf/dockerfile.py) and replay only COPY onwards.
+  default_prefix='cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}-prefix-{hash}'
+  export HF_JOBS_PREFIX_IMAGE_TEMPLATE="${HF_JOBS_PREFIX_IMAGE_TEMPLATE:-$default_prefix}"
   export HF_JOBS_MAX_PARALLEL_STARTS="${HF_JOBS_MAX_PARALLEL_STARTS:-32}"
 fi
 if [[ "${LHTB_URL_FILTER:-1}" == "1" ]]; then
