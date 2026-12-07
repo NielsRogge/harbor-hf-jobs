@@ -313,8 +313,8 @@ together $2/$0.20/$10 -> full 3 attempts ~$195, far below the ~$1.5k stop thresh
 remaining 2 attempts were launched (scored as pilot + 2-attempt run, like the --extra re-runs).
 Pilot timings (s, median / p90 / max): environment setup 62 / 267 / 326, agent 976 / 2336 / 3284,
 verifier 47 / 277 / 337.
-- codex attempts 2-3 (together, 29 x 2, N_CONCURRENT=58): orchestrator `6b171241d4e4160c761c16a0`
-- codex re-run pre-application-capacity-response x1: orchestrator `6b171242d4e4160c761c16a5`
+- codex attempts 2-3 (together, 29 x 2, N_CONCURRENT=58): orchestrator `6b171241d4e4160c761c16a0`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712`
+- codex re-run pre-application-capacity-response x1: orchestrator `6b171242d4e4160c761c16a5`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-200932-08f4e8`
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
