@@ -299,6 +299,9 @@ the OpenEvals org hit its 100 GB free private-storage limit (the image copy), so
 the run archive to OpenEvals/ple-harbor-traces would be refused. Relaunch with the same commands
 once storage is available (same env: HF_BILL_TO=huggingface, TRACES_REPO=OpenEvals/ple-harbor-traces,
 JOB_TIMEOUT=24h).
+Relaunched 19:04 UTC after the user upgraded OpenEvals to Team (code 456e94d):
+- terminus-2 (deepinfra, 29 x 3, 150 turns): orchestrator `6b170300d4e4160c761bbee1`
+- codex pilot (together, 29 x 1): orchestrator `6b170301ee3e16bc21b04f2c`
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
