@@ -315,6 +315,15 @@ Pilot timings (s, median / p90 / max): environment setup 62 / 267 / 326, agent 9
 verifier 47 / 277 / 337.
 - codex attempts 2-3 (together, 29 x 2, N_CONCURRENT=58): orchestrator `6b171241d4e4160c761c16a0`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712`
 - codex re-run pre-application-capacity-response x1: orchestrator `6b171242d4e4160c761c16a5`, run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-200932-08f4e8`
+  (old relay, finished cleanly: 0.410)
+- Both pre-application-capacity-response trials of attempts 2-3 also hit the codex idle timeout
+  (3 of 4 codex attempts on that task). Each failing request went silent for codex's 300 s window
+  six times in a row (deterministic for that request), consistent with a long tool call whose
+  arguments the relay did not forward and did not heartbeat. Fix fb5cae9: heartbeat on every
+  upstream chunk (model input unchanged; verified locally with a fake upstream streaming slow
+  tool-call arguments). Re-runs on fb5cae9: `6b171f96d4e4160c761c724e` (run
+  `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-210620-b24803`) and `6b171fe7d4e4160c761c75a2`
+  (run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-210802-961a82`).
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
