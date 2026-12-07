@@ -25,11 +25,14 @@ for noisy in ("hpack", "grpclib", "urllib3", "httpx", "asyncio", "modal"):
 
 async def step(name, coro, timeout=180):
     t0 = time.monotonic()
+    print(f"SELFTEST {name} ...", flush=True)
     try:
         res = await asyncio.wait_for(coro, timeout)
         print(f"SELFTEST {name} ok {time.monotonic() - t0:.1f}s {str(res)[:600]!r}", flush=True)
         return res
-    except Exception as e:  # noqa: BLE001
+    except BaseException as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
         print(f"SELFTEST {name} FAILED {time.monotonic() - t0:.1f}s {type(e).__name__}: {str(e)[:600]}", flush=True)
         return None
 
@@ -76,4 +79,14 @@ async def main(root: Path, task_name: str) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(Path(sys.argv[1]), sys.argv[2]))
+    import atexit
+    import faulthandler
+
+    faulthandler.enable()
+    atexit.register(lambda: print("SELFTEST process exiting", flush=True))
+    try:
+        asyncio.run(main(Path(sys.argv[1]), sys.argv[2]))
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        raise
