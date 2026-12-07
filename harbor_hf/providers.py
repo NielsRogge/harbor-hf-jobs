@@ -1,5 +1,12 @@
 """Small adjustments to Harbor's own sandbox backends (SANDBOX=modal | e2b | daytona in harbor_hf.run).
 
+E2B drops the image's ENV: RUN steps of a template build always see the default PATH, and
+commands in a running sandbox get neither the image's PATH nor its other ENV variables. 33 of 66
+Terminal-Bench tasks set PATH, a virtualenv or similar there, so the agent and the grader would
+run without the tools the image provides. prepare_e2b_dockerfile exports PATH in every RUN
+step, and E2BEnvironment passes the image's final environment (base image config + the
+Dockerfile's ENV lines) to every command.
+
 E2BEnvironment: Harbor 0.20.0 always asks E2B for a 24 h sandbox, which E2B's free Hobby tier
 refuses ("Timeout cannot be greater than 1 hours"), so every trial would fail at creation. This
 subclass asks for E2B_SANDBOX_TIMEOUT_SEC instead (default 3600, the Hobby maximum; Pro allows
@@ -17,6 +24,20 @@ from harbor.environments.e2b import AsyncSandbox, E2BEnvironment as _E2BEnvironm
 
 
 class E2BEnvironment(_E2BEnvironment):
+    _image_env: dict[str, str] | None = None
+
+    def _dockerfile_env(self) -> dict[str, str]:
+        if self._image_env is None:
+            df = self._environment_definition_path
+            self._image_env = dockerfile_env(df) if df.exists() else {}
+            self.logger.debug(f"E2B: image env for {df}: {sorted(self._image_env)}")
+        return self._image_env
+
+    async def _dispatch_command(self, command, *, cwd, env, timeout_sec, user):
+        merged = {**self._dockerfile_env(), **(env or {})}
+        return await super()._dispatch_command(command, cwd=cwd, env=merged or None,
+                                               timeout_sec=timeout_sec, user=user)
+
     async def _create_sandbox(self):
         self._sandbox = await AsyncSandbox.create(
             template=self._template_name,
@@ -47,6 +68,70 @@ def _logical_lines(text: str) -> list[str]:
     if cur:
         out.append(cur)
     return out
+
+
+def _env_pairs(args: str) -> list[tuple[str, str]]:
+    """``ENV K=V K2="a b"`` or the legacy ``ENV K value with spaces``."""
+    import shlex
+
+    first = args.split(None, 1)
+    if first and "=" not in first[0]:
+        return [(first[0], first[1].strip() if len(first) > 1 else "")]
+    return [tuple(t.split("=", 1)) for t in shlex.split(args, posix=True) if "=" in t]
+
+
+def _base_env(dockerfile: Path) -> dict[str, str]:
+    """``Env`` of the FROM image (parse_ref fills in Docker Hub for bare names); {} if FROM
+    uses a build arg."""
+    from harbor_hf.image_files import image_config
+
+    for line in _logical_lines(dockerfile.read_text()):
+        tokens = line.split()
+        if tokens and tokens[0].upper() == "FROM":
+            ref = next(t for t in tokens[1:] if not t.startswith("--"))
+            if "$" in ref:
+                return {}
+            env = image_config(ref).get("Env") or []
+            return dict(e.split("=", 1) for e in env if "=" in e)
+    return {}
+
+
+def dockerfile_env(dockerfile: Path) -> dict[str, str]:
+    """The environment a container of this (single-stage) Dockerfile starts with."""
+    from harbor_hf.hf_jobs import _substitute
+
+    env = _base_env(dockerfile)
+    for line in _logical_lines(dockerfile.read_text()):
+        tokens = line.split(None, 1)
+        if len(tokens) == 2 and tokens[0].upper() == "ENV":
+            for k, v in _env_pairs(tokens[1]):
+                env[k] = _substitute(v, env)
+    return env
+
+
+def _export_path(dockerfile: Path) -> int:
+    """Prefix shell-form RUN steps after an ``ENV PATH`` with ``export PATH=...;``."""
+    import shlex
+
+    from harbor_hf.hf_jobs import _substitute
+
+    lines, env, n = _logical_lines(dockerfile.read_text()), None, 0
+    for i, line in enumerate(lines):
+        tokens = line.split(None, 1)
+        if len(tokens) < 2:
+            continue
+        op = tokens[0].upper()
+        if op == "ENV":
+            for k, v in _env_pairs(tokens[1]):
+                if env is None:
+                    env = _base_env(dockerfile)
+                env[k] = _substitute(v, env)
+        elif op == "RUN" and env and "PATH" in env and not tokens[1].lstrip().startswith(("[", "<<", "--")):
+            lines[i] = f"RUN export PATH={shlex.quote(env['PATH'])}; {tokens[1]}"
+            n += 1
+    if n:
+        dockerfile.write_text("\n".join(lines) + "\n")
+    return n
 
 
 def inline_copy_from(dockerfile: Path) -> int:
@@ -98,11 +183,13 @@ def inline_copy_from(dockerfile: Path) -> int:
 
 
 def inline_copy_from_tasks(root: Path, ids: list[str]) -> None:
-    """inline_copy_from on every task's agent and grader Dockerfiles."""
-    total = 0
+    """Make every task's agent and grader Dockerfile build on E2B: inline ``COPY --from=<image>``
+    and export PATH in RUN steps."""
+    copies = paths = 0
     for t in ids:
         for sub in ("environment", "tests"):
             df = root / t / sub / "Dockerfile"
             if df.exists():
-                total += inline_copy_from(df)
-    print(f"E2B: inlined {total} COPY --from=<image> instruction(s) into build contexts")
+                copies += inline_copy_from(df)
+                paths += _export_path(df)
+    print(f"E2B: inlined {copies} COPY --from=<image> instruction(s); exported PATH in {paths} RUN step(s)")
