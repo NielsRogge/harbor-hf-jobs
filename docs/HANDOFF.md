@@ -184,9 +184,16 @@ assistant turn (passback accepted; whether Ergo's template uses it is unverified
 World image builds on Modal (first time; cached afterwards): 460-845 s for most, engineers-estimate-check
 614 s, backfeed-energization-reply 1415 s.
 
+**Result: terminus-2 (amazon-bedrock, 29 x 3, 150-turn cap, Modal sandboxes): 0.211** (world 0.281,
+other 0.163). Run `ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce` (orchestrator 6b1709d3ee3e16bc21b07d34,
+code 79561c2; prebuild 58/58 images in 1216 s) + re-runs of its 4 Modal ARG_MAX failures (fixed in 57e371a:
+commands > 60 KB run from a script file) in `ple-Amazon-FMR-Ergo-modal-20261207-205939-30c578`. Score:
+`python -m harbor_hf.scoring --benchmark ple ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce --extra
+<rerun>:cooling-water-flush-plan --extra <rerun>:emergency-spillway-check --extra <rerun>:mv-conveyance-study
+--extra <rerun>:seismic-diaphragm-shear`. Ergo has no image input on any provider (router 404 "No endpoints
+found that support image input"); the 4 drawing-heavy tasks (data-hall-*, division-26) score 0 on every attempt.
+
 **Runs in flight:**
-- terminus-2, amazon-bedrock, 29 x 3, 150 turns: orchestrator `6b1709d3ee3e16bc21b07d34`,
-  run `ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce` (code 79561c2). Prebuild 58/58 images in 1216 s.
 - codex pilot, relace, 29 x 1 (no turn cap, 6 h): orchestrator `6b17117ed4e4160c761c1341`.
   Smoke projection ~$0.5/trial -> full 29 x 3 ~$45, far under the $600 limit; full run follows a clean pilot.
 
