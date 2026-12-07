@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch a benchmark run (MODE=run, default; BENCHMARK=<profile name or YAML path>) or a
 # regrade (MODE=regrade RUN=<job>) inside an HF CPU Job, so nothing depends on a laptop.
-# The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
+# The committed code at GIT_REF is shipped to the job as a base64 tar.xz in an env var
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
 # Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
@@ -34,8 +34,8 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only (docs would push the env var past the 128 KB argument limit).
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
+# Code only, xz-compressed (one argument may not exceed 128 KB; gzip went past it).
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | xz -9 | base64 | tr -d '\n')"
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
@@ -92,7 +92,7 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
+mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C /app && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
 EXTRA=""; [[ "${SANDBOX_BACKEND:-hf}" == modal ]] && EXTRA="[modal]"
 cd /app && pip install -q uv && uv pip install --system -q "/app$EXTRA"
