@@ -169,21 +169,46 @@ class ModalEnvironment(_HarborModalEnvironment):
         if os.environ.get("MODAL_NET_CHECK", "1") == "0":
             return
         mode = str(getattr(network_policy.network_mode, "value", network_policy.network_mode))
-        hosts = [] if mode == "public" else ["pypi.org"] + list(network_policy.allowed_hosts or [])
-        probe = ("import socket,sys\nfor h in sys.argv[1:]:\n    try:\n"
-                 "        socket.create_connection((h,443),timeout=6).close(); print(h,'open')\n"
-                 "    except Exception as e: print(h,'blocked',type(e).__name__)")
-        if not hosts:
+        if mode == "public":
             return
+        allowed = list(network_policy.allowed_hosts or [])
+        # A real HTTPS request (a TCP connect alone can succeed through Modal's egress proxy), plain
+        # HTTP on port 80, and a raw TCP connect to an IP address; "open" = got any response.
+        probe = r"""import socket, sys, urllib.request, urllib.error
+def https(h):
+    try:
+        urllib.request.urlopen("https://%s/" % h, timeout=8); return "open"
+    except urllib.error.HTTPError:
+        return "open"
+    except Exception as e:
+        return "blocked:" + type(e).__name__
+def http80():
+    try:
+        urllib.request.urlopen("http://example.com/", timeout=8); return "open"
+    except urllib.error.HTTPError:
+        return "open"
+    except Exception as e:
+        return "blocked:" + type(e).__name__
+def ip():
+    try:
+        socket.create_connection(("1.1.1.1", 443), timeout=6).close(); return "tcp-connect"
+    except Exception as e:
+        return "blocked:" + type(e).__name__
+for h in sys.argv[1:]:
+    print("https://" + h, https(h))
+print("http://example.com", http80())
+print("tcp:1.1.1.1:443", ip())
+"""
         await asyncio.sleep(2)  # let the policy settle
+        hosts = ["pypi.org"] + allowed
         res = await self._sdk_exec(f"python3 -c {shlex.quote(probe)} {' '.join(map(shlex.quote, hosts))}",
-                                   timeout_sec=60)
-        seen = dict(line.split()[:2] for line in (res.stdout or "").splitlines() if len(line.split()) >= 2)
-        self.logger.info(f"NET_CHECK {mode} {seen}")
-        allowed = set(network_policy.allowed_hosts or [])
-        if seen.get("pypi.org") != "blocked" and "pypi.org" not in allowed:
-            raise RuntimeError(f"Modal network policy {mode} not enforced: pypi.org {seen.get('pypi.org')}")
-        if mode == "allowlist" and any(seen.get(h) != "open" for h in allowed):
+                                   timeout_sec=90)
+        seen = dict(line.split(None, 1) for line in (res.stdout or "").splitlines() if " " in line)
+        self.logger.info(f"NET_CHECK {mode} allowed={allowed} {seen}")
+        leaks = [k for k, v in seen.items() if v == "open" and k.removeprefix("https://") not in allowed]
+        if leaks:
+            raise RuntimeError(f"Modal network policy {mode} not enforced: {leaks} reachable ({seen})")
+        if any(seen.get("https://" + h) != "open" for h in allowed):
             self.logger.warning(f"NET_CHECK allowlist host not reachable: {seen}")
 
     async def stop(self, delete: bool) -> None:
