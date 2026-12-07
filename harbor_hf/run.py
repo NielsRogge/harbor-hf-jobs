@@ -305,8 +305,6 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
-    if a.sandbox_backend == "modal" and a.agent == "codex":
-        raise SystemExit("codex on Modal is not supported yet (its model relay is HF-sandbox-specific)")
     # unsupported() lists what the HF Jobs backend can't do; Modal builds Dockerfiles itself
     # (multi-stage too), so there only compose files with sidecars would matter.
     bad = unsupported(root, ids) if a.sandbox_backend == "hf" else {

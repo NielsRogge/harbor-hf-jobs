@@ -17,6 +17,13 @@ This subclass adds what the PLE tasks need on top:
   environment/ -- the same Modal image as the agent's, served from Modal's cache.
 - Sandboxes get the tags ``hf.run`` (MODAL_RUN_TAG, the run's job name) and ``hf.kind``
   (agent/verifier) for cost attribution.
+- codex (HF_JOBS_AGENT_PREINSTALL / HF_JOBS_MODEL_RELAY, set by harbor_hf.run as for HF
+  sandboxes): codex is preinstalled right after the sandbox starts (public phase; the same script
+  as on HF), and the model relay (harbor_hf/relay.py) runs on the orchestrator, one per trial,
+  holding the token; the sandbox reaches it on 127.0.0.1:18444 through harbor_hf/relay_link.py
+  over a Modal exec stream, so the agent phase keeps no network and the token never enters
+  Modal. In codex trials, commands that may run longer than 5 min (codex exec) run detached and
+  are polled.
 
 ``image_for(environment_dir)`` returns the exact Image a sandbox would use, so
 ``harbor_hf.modal_prebuild`` can build every image once before the trials start.
@@ -24,11 +31,19 @@ This subclass adds what the PLE tasks need on top:
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import hashlib
 import os
+import shlex
+import socket
+import sys
 import tempfile
 import tomllib
+import uuid
 from pathlib import Path
+
+from harbor.environments.base import ExecResult
 
 from harbor.environments.modal import ModalEnvironment as _HarborModalEnvironment
 
@@ -81,13 +96,31 @@ def image_for(environment_dir: Path):
     return Image.from_dockerfile(dockerfile_for(context), context_dir=context)
 
 
+_RELAY_PORT = 18444  # in the sandbox, as on HF (harbor_hf.run points codex at it)
+_LINK_PATH = "/opt/.hf-relay-link.py"
+_LINK_SCRIPT = (Path(__file__).parent / "relay_link.py").read_text()
+_RELAY_SCRIPT = Path(__file__).parent / "relay.py"
+_STREAM_EXEC_MAX_SEC = 300  # longer commands run detached and are polled
+_POLL_FAIL_MAX_SEC = 600
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class ModalEnvironment(_HarborModalEnvironment):
     def __init__(self, environment_dir: Path, *args, labels: dict[str, str] | None = None, **kwargs):
         labels = dict(labels or {})
         if os.environ.get("MODAL_RUN_TAG"):
             labels.setdefault("hf.run", os.environ["MODAL_RUN_TAG"][:63])
-        labels.setdefault("hf.kind", "verifier" if Path(environment_dir).name == "tests" else "agent")
+        self._is_agent_env = Path(environment_dir).name != "tests"
+        labels.setdefault("hf.kind", "agent" if self._is_agent_env else "verifier")
         super().__init__(environment_dir, *args, labels=labels, **kwargs)
+        self._relay_proc: asyncio.subprocess.Process | None = None
+        self._link_task: asyncio.Task | None = None
+        self._stopping = False
 
     @property
     def _context_dir(self) -> Path:
@@ -103,6 +136,13 @@ class ModalEnvironment(_HarborModalEnvironment):
         super()._validate_definition()
 
     async def start(self, force_build: bool) -> None:
+        await self._start_sandbox(force_build)
+        if self._is_agent_env and os.environ.get("HF_JOBS_AGENT_PREINSTALL"):
+            await self._preinstall_agent()
+        if self._is_agent_env and os.environ.get("HF_JOBS_MODEL_RELAY"):
+            await self._start_model_relay()
+
+    async def _start_sandbox(self, force_build: bool) -> None:
         context = task_image_context(self.environment_dir)
         if context is None:
             return await super().start(force_build)
@@ -114,3 +154,181 @@ class ModalEnvironment(_HarborModalEnvironment):
             return await super().start(force_build)
         finally:
             self.environment_dir = tests_dir
+
+    async def stop(self, delete: bool) -> None:
+        self._stopping = True
+        if self._link_task:
+            self._link_task.cancel()
+        if self._relay_proc and self._relay_proc.returncode is None:
+            self._relay_proc.terminate()
+        await super().stop(delete)
+
+    # ------------------------------------------------------------------ codex
+
+    async def _preinstall_agent(self) -> None:
+        """HF_JOBS_AGENT_PREINSTALL=<agent>@<version>: the HF backend's install script, as root."""
+        from harbor_hf.hf_jobs import _PREINSTALL
+
+        agent, _, version = os.environ["HF_JOBS_AGENT_PREINSTALL"].partition("@")
+        res = await self._sdk_exec(_PREINSTALL[agent].replace("{version}", version), cwd="/",
+                                   timeout_sec=1200)
+        if res.return_code != 0:
+            raise RuntimeError(f"Preinstalling {agent}@{version} failed: "
+                               f"{(res.stdout or '')[-1500:]}{(res.stderr or '')[-1500:]}")
+        self.logger.info(f"Preinstalled {agent}@{version}: {(res.stdout or '').strip()[-200:]}")
+
+    async def _start_model_relay(self) -> None:
+        """relay.py on the orchestrator (one per trial) + the in-sandbox end of the tunnel."""
+        from huggingface_hub import get_token
+
+        host, model, bill = (os.environ["HF_JOBS_MODEL_RELAY"].split("|") + ["", ""])[:3]
+        port = _free_port()
+        fd, tok = tempfile.mkstemp(prefix=".hf-relay-")
+        with os.fdopen(fd, "w") as f:
+            f.write(get_token() or "")
+        stats_dir = self.trial_paths.agent_dir
+        stats_dir.mkdir(parents=True, exist_ok=True)
+        env = {**os.environ, "HF_RELAY_STATS": str(stats_dir / "relay-stats.json")}
+        self._relay_proc = await asyncio.create_subprocess_exec(
+            sys.executable, str(_RELAY_SCRIPT), str(port), host, model, bill, tok, env=env,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                _, w = await asyncio.open_connection("127.0.0.1", port)
+                w.close()
+                break
+            except OSError:
+                await asyncio.sleep(0.1)
+        else:
+            raise RuntimeError("Model relay did not start on the orchestrator")
+        await self._sdk_exec(f"mkdir -p /opt && printf %s {shlex.quote(base64.b64encode(_LINK_SCRIPT.encode()).decode())}"
+                             f" | base64 -d > {_LINK_PATH}", timeout_sec=60)
+        ready = asyncio.get_running_loop().create_future()
+        self._link_task = asyncio.create_task(self._link_loop(port, ready))
+        await asyncio.wait_for(ready, timeout=120)
+        self.logger.info(f"Model relay: sandbox 127.0.0.1:{_RELAY_PORT} -> orchestrator :{port} -> {host} ({model})")
+
+    async def _link_loop(self, port: int, ready: asyncio.Future) -> None:
+        """Keep one tunnel exec running; restart it if the stream breaks."""
+        restarts = 0
+        while not self._stopping and self._sandbox is not None:
+            try:
+                await self._link_once(port, ready)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                self.logger.warning(f"Relay link ended: {type(e).__name__}: {str(e)[:200]}")
+            if self._stopping:
+                return
+            restarts += 1
+            self.logger.info(f"Restarting relay link ({restarts})")
+            await asyncio.sleep(min(30, 2 * restarts))
+
+    async def _link_once(self, port: int, ready: asyncio.Future) -> None:
+        proc = await self._sandbox.exec.aio("python3", _LINK_PATH, str(_RELAY_PORT), text=True, bufsize=1)
+        conns: dict[str, asyncio.StreamWriter] = {}
+        pumps: set[asyncio.Task] = set()
+        lock = asyncio.Lock()
+
+        async def send(line: str) -> None:
+            async with lock:
+                proc.stdin.write(line + "\n")
+                await proc.stdin.drain.aio()
+
+        async def pump(cid: str, reader: asyncio.StreamReader) -> None:
+            try:
+                while data := await reader.read(49152):
+                    await send(f"D {cid} {base64.b64encode(data).decode()}")
+            except Exception:
+                pass
+            finally:
+                if conns.pop(cid, None) is not None:
+                    try:
+                        await send(f"C {cid}")
+                    except Exception:
+                        pass
+
+        try:
+            async for line in proc.stdout:
+                op, _, rest = line.strip().partition(" ")
+                cid, _, payload = rest.partition(" ")
+                if op == "READY":
+                    if not ready.done():
+                        ready.set_result(True)
+                elif op == "O":
+                    try:
+                        r, w = await asyncio.open_connection("127.0.0.1", port, limit=1 << 26)
+                    except OSError:
+                        await send(f"C {cid}")
+                        continue
+                    conns[cid] = w
+                    t = asyncio.create_task(pump(cid, r))
+                    pumps.add(t)
+                    t.add_done_callback(pumps.discard)
+                elif op == "D" and cid in conns:
+                    conns[cid].write(base64.b64decode(payload))
+                    await conns[cid].drain()
+                elif op == "C" and cid in conns:
+                    conns.pop(cid).close()
+        finally:
+            for t in pumps:
+                t.cancel()
+            for w in conns.values():
+                w.close()
+            try:  # stdin EOF ends the in-sandbox end
+                proc.stdin.write_eof()
+                await proc.stdin.drain.aio()
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------ long commands
+
+    async def exec(self, command: str, cwd: str | None = None, env: dict[str, str] | None = None,
+                   timeout_sec: int | None = None, user: str | int | None = None) -> ExecResult:
+        # Only codex trials (agent env with the relay) detach; everything else stays on Harbor's path.
+        detach = self._is_agent_env and bool(os.environ.get("HF_JOBS_MODEL_RELAY"))
+        if not detach or self._compose_mode or (timeout_sec is not None and timeout_sec <= _STREAM_EXEC_MAX_SEC):
+            return await super().exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec, user=user)
+        return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec, user=user)
+
+    async def _detached_exec(self, command: str, *, cwd, env, timeout_sec, user) -> ExecResult:
+        """Run a possibly hours-long command (codex exec) detached and poll for its exit code,
+        instead of holding one exec stream open for hours (on HF sandboxes such streams were cut).
+        Same user/cwd/env handling as Harbor's direct strategy."""
+        from harbor.environments.definition import effective_exec_cwd
+
+        user = self._resolve_user(user)
+        if user is not None:
+            u = f"$(getent passwd {user} | cut -d: -f1)" if isinstance(user, int) else shlex.quote(str(user))
+            command = f"su {u} -s /bin/bash -c {shlex.quote(command)}"
+        cwd = effective_exec_cwd(cwd, self.task_env_config.workdir, self._workdir)
+        base = f"/tmp/.hf-exec-{uuid.uuid4().hex}"
+        wrapped = (f"( {command} ) >{base}.out 2>{base}.err </dev/null; "
+                   f"echo $? >{base}.rc.tmp; mv {base}.rc.tmp {base}.rc")
+        start = await self._sdk_exec(
+            f"setsid sh -c {shlex.quote(wrapped)} >/dev/null 2>&1 </dev/null & echo $!",
+            cwd=cwd, env=env, timeout_sec=120)
+        pid = (start.stdout or "").strip().splitlines()[-1:] or [""]
+        loop = asyncio.get_running_loop()
+        deadline = None if timeout_sec is None else loop.time() + timeout_sec
+        last_ok = loop.time()
+        while True:
+            await asyncio.sleep(10)
+            try:
+                res = await self._sdk_exec(f"cat {base}.rc 2>/dev/null", timeout_sec=60)
+                last_ok = loop.time()
+                if (res.stdout or "").strip():
+                    rc = int(res.stdout.strip())
+                    break
+            except Exception as e:  # noqa: BLE001 - transient control-plane errors
+                if loop.time() - last_ok > _POLL_FAIL_MAX_SEC:
+                    raise RuntimeError(f"Sandbox unreachable while polling a detached command: {e}") from e
+            if deadline is not None and loop.time() > deadline:
+                if pid[0].isdigit():
+                    await self._sdk_exec(f"kill -TERM -- -{pid[0]} 2>/dev/null; sleep 2; "
+                                         f"kill -KILL -- -{pid[0]} 2>/dev/null", timeout_sec=30)
+                rc = 124
+                break
+        out = await self._sdk_exec(f"cat {base}.out 2>/dev/null", timeout_sec=120)
+        err = await self._sdk_exec(f"cat {base}.err 2>/dev/null; rm -f {base}.*", timeout_sec=120)
+        return ExecResult(stdout=out.stdout, stderr=err.stdout, return_code=rc)
