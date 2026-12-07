@@ -24,8 +24,9 @@ def images(root: Path, tasks: list[str]) -> list[tuple[str, str, Path]]:
     out = []
     for t in tasks:
         out.append((t, "task", root / t / "environment"))
-        if (root / t / "tests" / "Dockerfile").exists():
-            out.append((t, "verifier", root / t / "tests"))
+        tests = root / t / "tests"
+        if (tests / "Dockerfile").exists() or modal_env.task_image_context(tests) is not None:
+            out.append((t, "verifier", tests))  # own Dockerfile, or task image + /tests
     return out
 
 

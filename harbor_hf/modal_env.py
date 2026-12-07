@@ -12,9 +12,10 @@ This subclass adds what the PLE tasks need on top:
   secret mounts are dropped (the same edit scripts/build_world_image.sh makes for kaniko).
   The edited Dockerfile is written outside the build context, so the context is unchanged.
 - ``verifier_image = "task"``: Harbor hands the grader environment the task's tests/ dir,
-  which has no Dockerfile for these tasks. As the PLE kit builds it, the grader image is the
-  task's own image (Harbor uploads tests/ to /tests before grading), so it is built from
-  environment/ -- the same Modal image as the agent's, served from Modal's cache.
+  which has no Dockerfile for these tasks, and never uploads tests/ to a separate grader (it
+  expects the grader image to contain /tests). As the PLE kit builds it, the grader image is
+  the task's own image (built from environment/, served from Modal's cache) plus tests/ copied
+  to /tests as one extra layer.
 - Sandboxes get the tags ``hf.run`` (MODAL_RUN_TAG, the run's job name) and ``hf.kind``
   (agent/verifier) for cost attribution.
 - codex (HF_JOBS_AGENT_PREINSTALL / HF_JOBS_MODEL_RELAY, set by harbor_hf.run as for HF
@@ -93,7 +94,10 @@ def image_for(environment_dir: Path):
     from modal import Image
 
     context = build_context(environment_dir)
-    return Image.from_dockerfile(dockerfile_for(context), context_dir=context)
+    image = Image.from_dockerfile(dockerfile_for(context), context_dir=context)
+    if context != environment_dir:  # verifier_image = "task": task image + tests/ at /tests
+        image = image.add_local_dir(environment_dir, "/tests", copy=True)
+    return image
 
 
 _RELAY_PORT = 18444  # in the sandbox, as on HF (harbor_hf.run points codex at it)
@@ -143,17 +147,19 @@ class ModalEnvironment(_HarborModalEnvironment):
             await self._start_model_relay()
 
     async def _start_sandbox(self, force_build: bool) -> None:
-        context = task_image_context(self.environment_dir)
-        if context is None:
+        if task_image_context(self.environment_dir) is None:
             return await super().start(force_build)
-        # Harbor's direct strategy builds Image.from_dockerfile(definition, context_dir=
-        # environment_dir); point environment_dir at environment/ for the build only.
-        tests_dir = self.environment_dir
-        self.environment_dir = context
-        try:
-            return await super().start(force_build)
-        finally:
-            self.environment_dir = tests_dir
+        # verifier_image = "task": Harbor's direct strategy (_ModalDirect.start) with our image.
+        from modal import App
+
+        self._image = image_for(self.environment_dir)
+        self._app = await App.lookup.aio(name=self._app_name, create_if_missing=True)
+        self._sandbox = await self._create_sandbox(
+            entrypoint=self._kwargs.get("keepalive", ["sh", "-c", "sleep infinity"]),
+            experimental_options={"vm_runtime": True} if self._vm_runtime_enabled else None)
+        if self.task_env_config.workdir:
+            await self._sdk_exec(f"mkdir -p {shlex.quote(self.task_env_config.workdir)}")
+        await self.ensure_dirs(self._mount_targets(writable_only=True))
 
     async def stop(self, delete: bool) -> None:
         self._stopping = True
