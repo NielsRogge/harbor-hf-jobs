@@ -274,6 +274,27 @@ is not needed: the errored trial has no reward; use --extra <rerun>:lv-cable-siz
 1 max_output_tokens. Tokens 8.54B in, 8.01B cached, 61.9M out = ~$178 (vs ~$122 with reasoning).
 Same-provider comparison: with reasoning 0.236 vs without 0.212.
 
+## Kimi-K3.1-Pro on PLE (started 2026-12-07, branch claude/ple-kimi-k3.1-pro)
+
+User request: `moonshotai/Kimi-K3.1-Pro`, 29 dev tasks x 3 attempts, both harnesses. Code from
+claude/glm-ple-eval-continue-nryyuc @ 8684533 (huggingface images, dataset 9ca4de8).
+
+**Provider probe (2026-12-07).** Reasoning passback (secret code in the earlier turn's
+reasoning_content/reasoning) and tool calls work on deepinfra, together and fireworks-ai (probed by
+the parent session). Prompt cache (38k-token prompt sent 3x): deepinfra, together, fireworks-ai,
+baseten, nebius all hit ~99% on the 2nd call. Billed (router usage.cost): deepinfra $1.90/M in,
+$0.19/M cached (as listed); together/baseten/nebius $2.00/$0.20; fireworks-ai bills $2.50/M
+uncached, $0.25/M cached (listed $2/$0.20). Images: deepinfra's route 404s ("No allowed providers")
+on requests with 40+ images (30 pass; the same refusal zeroed Inkling-2-Mini's data-hall codex
+trials); baseten 400 "media count limit" at 100; together and nebius take 100.
+Choice: terminus-2 on **deepinfra** (cheapest; terminus-2 sends no images), codex on **together**
+(codex keeps every viewed drawing in the history).
+
+**Launches** (OpenEvals/ple-harbor-traces, JOB_TIMEOUT=24h, N_CONCURRENT=29):
+- terminus-2, 3 attempts, 150-turn cap, deepinfra: orchestrator `6b16fe6fd4e4160c761ba1b2`
+- codex 0.162.1 pilot, 1 attempt, reasoning high + passed back, together: orchestrator
+  `6b16fe70d4e4160c761ba1b9`
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
