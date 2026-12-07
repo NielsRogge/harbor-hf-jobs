@@ -239,6 +239,8 @@ def environment_config(a: argparse.Namespace, name: str) -> dict:
         # Harbor's Modal environment + the PLE adaptations (harbor_hf/modal_env.py). Sandboxes are
         # tagged with the run name (hf.run) for cost attribution.
         os.environ["MODAL_RUN_TAG"] = name
+        # The workspace default (2023.12) is refused by modal 1.7 for new builds.
+        os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
         return {"import_path": "harbor_hf.modal_env:ModalEnvironment", "force_build": False,
                 "delete": True, "kwargs": {"app_name": _env("MODAL_APP", MODAL_APP)}}
     return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
