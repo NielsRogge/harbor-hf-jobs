@@ -7,6 +7,7 @@
 # Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
 #                  | lhtb-audit (scan the LHTB leaderboard for answer lookups, scripts/lhtb_audit.sh)
+#                  | modal-cost (Modal sandbox cost of RUN="<job>...", harbor_hf/modal_cost.py)
 #                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
 #   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
 #                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
@@ -45,8 +46,9 @@ case "$MODE" in
   run) ENTRY=scripts/run_benchmark.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
+  modal-cost) ENTRY=scripts/modal_cost.sh; SANDBOX_BACKEND=modal; : "${RUN:?MODE=modal-cost needs RUN=<job name(s)>}" ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
-  *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
+  *) echo "MODE must be run, regrade, selftest, lhtb-audit or modal-cost"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
@@ -57,7 +59,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK SANDBOX_BACKEND MODAL_APP MODAL_PREBUILD MODAL_PREBUILD_CONCURRENCY; do
+         HF_RELAY_REASONING_PASSBACK SANDBOX_BACKEND MODAL_COST_SINCE MODAL_APP MODAL_PREBUILD MODAL_PREBUILD_CONCURRENCY; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi

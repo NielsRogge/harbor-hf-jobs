@@ -231,7 +231,9 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
             f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
 
 
-MODAL_APP = "harbor-hf-jobs"
+def modal_app(name: str) -> str:
+    """One Modal App per run (Modal bills per App, so its cost is the run's sandbox cost)."""
+    return _env("MODAL_APP") or name[:63]
 
 
 def environment_config(a: argparse.Namespace, name: str) -> dict:
@@ -242,15 +244,15 @@ def environment_config(a: argparse.Namespace, name: str) -> dict:
         # The workspace default (2023.12) is refused by modal 1.7 for new builds.
         os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
         return {"import_path": "harbor_hf.modal_env:ModalEnvironment", "force_build": False,
-                "delete": True, "kwargs": {"app_name": _env("MODAL_APP", MODAL_APP)}}
+                "delete": True, "kwargs": {"app_name": modal_app(name)}}
     return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
 
 
-def modal_prebuild(root: Path, ids: list[str], out: Path) -> None:
+def modal_prebuild(root: Path, ids: list[str], out: Path, name: str) -> None:
     """Build each task's Modal images once before the trials (they'd otherwise build concurrently)."""
     if _env("MODAL_PREBUILD", "1") == "0":
         return
-    cmd = py("harbor_hf.modal_prebuild", str(root), *ids, "--app", _env("MODAL_APP", MODAL_APP),
+    cmd = py("harbor_hf.modal_prebuild", str(root), *ids, "--app", modal_app(name),
              "--concurrency", str(_env("MODAL_PREBUILD_CONCURRENCY", 8)), "--out", str(out))
     if subprocess.run(cmd).returncode != 0:
         print("ALERT some Modal image builds failed; their trials will retry the build")
@@ -342,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.dry_run:
         return 0
     if a.sandbox_backend == "modal":
-        modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json")
+        modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json", name)
 
     live = None
     if traces_repo:
