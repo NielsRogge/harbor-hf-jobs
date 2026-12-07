@@ -874,3 +874,18 @@ The median and p90 drop by about half, cold or warm, at 40 and 77 concurrent sta
 (26-38 s) is about the same for both, so it's scheduling, not the pull. No Docker Hub 429s showed up in
 these bursts. We hit those before in full runs, where sandboxes are re-created and the separate verifier
 sandboxes add many more pulls over hours.
+
+### Task image mirror in the backend (2026-12-07)
+
+`HF_JOBS_TASK_IMAGE_TEMPLATE` (harbor_hf/hf_jobs.py) starts sandboxes from a mirror of the task's prebuilt
+image, e.g. `cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}`. A digest-pinned task image keeps
+its digest (`repo@sha256:...`). The mirror's manifests match Docker Hub's, checked for
+acoustic_beamforming_peak__01. If the mirror fails to start, there's no retry: it falls back to the original
+image at once. LHTB runs use the mirror by default (`LHTB_TASK_IMAGES=hf`, 32 parallel starts);
+`LHTB_TASK_IMAGES=dockerhub` restores the old behaviour (Docker Hub, 6 parallel starts). Smoke tests,
+5-min agent budget, Qwen4-35B-A3B:
+- Mirror, run `lhtb2-image-mirror-smoke-20261207` (job 6b167db2): `2048` (tag) and
+  `acoustic_beamforming_peak__01` (digest) started from cr.hf.co, kept their image workdirs (/app,
+  /app/workspace) and were graded.
+- Fallback, run `lhtb2-image-mirror-fallback-smoke2-20261207` (job 6b167f39): a missing mirror tag failed with
+  `ErrImagePull: NotFound`, then the task started from `zli12321/lhtb-2048:20260615` and was graded.
