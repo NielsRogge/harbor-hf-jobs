@@ -339,10 +339,61 @@ data-hall-mep-routing-offset__S9qjoNM scored 0.674, the first non-zero result of
 task: checked, the deterministic evaluator ran OK (valid, 0 clashes, connectivity gate passed,
 objective 0.711, violation rate 0.052); its sibling attempt got ERR_CLASH (19 clashes) = 0.
 
+### Results: Kimi-K3.1-Pro, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.353** (12 world tasks 0.371, 17 other 0.341; 87/87 graded, 0 errored,
+no re-runs; run `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee`, orchestrator
+`6b170300d4e4160c761bbee1`, 19:10 -> 21:55 UTC, 2 h 44 min). Highest terminus-2 score so far
+(Hy4 0.349). Reproduce: `python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces
+ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee`.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.754, 0.705, 0.541 | 0.667 | …-191031-b3a8ee |
+| cooling-water-flush-plan | 3 | 0.325, 0.333, 0.300 | 0.319 | …-191031-b3a8ee |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-191031-b3a8ee |
+| data-hall-device-takeoff | 3 | 0.191, 0.191, 0.209 | 0.197 | …-191031-b3a8ee |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-191031-b3a8ee |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-191031-b3a8ee |
+| division-26-specifications | 3 | 0.155, 0.197, 0.221 | 0.191 | …-191031-b3a8ee |
+| emergency-spillway-check | 3 | 0.270, 0.378, 0.270 | 0.306 | …-191031-b3a8ee |
+| engineers-estimate-check | 3 | 0.565, 0.565, 0.565 | 0.565 | …-191031-b3a8ee |
+| eor-review-corrections | 3 | 0.327, 0.238, 0.223 | 0.262 | …-191031-b3a8ee |
+| fill-compaction-acceptance | 3 | 0.426, 0.306, 0.704 | 0.478 | …-191031-b3a8ee |
+| fire-solve-convergence | 3 | 0.442, 0.550, 0.388 | 0.460 | …-191031-b3a8ee |
+| fire-test-validation-memo | 3 | 0.442, 0.433, 0.409 | 0.428 | …-191031-b3a8ee |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.306 | 0.296 | …-191031-b3a8ee |
+| foundation-strategy | 3 | 0.375, 0.350, 0.593 | 0.439 | …-191031-b3a8ee |
+| frame-extension-method | 3 | 0.316, 0.335, 0.348 | 0.333 | …-191031-b3a8ee |
+| heat-rejection-life-cycle-cost | 3 | 0.307, 0.243, 0.350 | 0.300 | …-191031-b3a8ee |
+| landscape-sheet-revision | 3 | 0.896, 0.779, 0.519 | 0.732 | …-191031-b3a8ee |
+| les-mesh-resolution | 3 | 0.183, 0.110, 0.317 | 0.203 | …-191031-b3a8ee |
+| lv-cable-sizing | 3 | 0.903, 0.802, 0.273 | 0.659 | …-191031-b3a8ee |
+| mv-conveyance-study | 3 | 0.306, 0.258, 0.295 | 0.286 | …-191031-b3a8ee |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-191031-b3a8ee |
+| pre-application-capacity-response | 3 | 0.462, 0.256, 0.487 | 0.402 | …-191031-b3a8ee |
+| roof-deck-design | 3 | 0.267, 0.238, 0.229 | 0.244 | …-191031-b3a8ee |
+| seismic-diaphragm-shear | 3 | 0.235, 0.257, 0.212 | 0.235 | …-191031-b3a8ee |
+| shoring-design-verification | 3 | 0.213, 0.377, 0.410 | 0.333 | …-191031-b3a8ee |
+| solar-supplemental-review | 3 | 0.208, 0.182, 0.234 | 0.208 | …-191031-b3a8ee |
+| solar-witness-test-package | 3 | 0.522, 0.343, 0.522 | 0.463 | …-191031-b3a8ee |
+| wind-diaphragm-shear | 3 | 0.125, 0.156, 0.221 | 0.167 | …-191031-b3a8ee |
+
+all: 29/29 tasks scored; mean over tasks = 0.3532
+world: 12/12 tasks scored; mean over tasks = 0.3708
+not world: 17/17 tasks scored; mean over tasks = 0.3408
+
+Zeros: only the 6 data-hall-mep-routing(-offset) trials (as for every model). 19/87 trials hit the
+150-turn cap. Model cost (Harbor agent_result usage at deepinfra $1.90/M in, $0.19/M cached,
+$9.50/M out): **$226** (727.5M prompt tokens of which 708.7M cached = 97.4%, 5.88M completion),
+below the ~$400 estimate. Timings (s, median / p90 / max): environment setup 39 / 255 / 338,
+agent 2098 / 3978 / 4786, verifier 54 / 288 / 355.
+
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
 | Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
 |---|---|---|---|
+| Kimi-K3.1-Pro | 0.353 ($226) | pending | deepinfra (t2), together (codex) |
 | Hy4 | 0.349 ($85) | - | deepinfra |
 | GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
 | GLM-5.3 | 0.266 ($201) | - | deepinfra |
