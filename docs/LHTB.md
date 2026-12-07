@@ -889,3 +889,20 @@ image at once. LHTB runs use the mirror by default (`LHTB_TASK_IMAGES=hf`, 32 pa
   /app/workspace) and were graded.
 - Fallback, run `lhtb2-image-mirror-fallback-smoke2-20261207` (job 6b167f39): a missing mirror tag failed with
   `ErrImagePull: NotFound`, then the task started from `zli12321/lhtb-2048:20260615` and was graded.
+
+### Prebuilt verifier prefixes (2026-12-07)
+
+genetic-convergence-testing, langchain-version-migration and nbody-accel-iterative grade in a separate
+verifier sandbox built from `tests/Dockerfile` at every checkpoint. All three end with `COPY . /tests/`,
+which puts the hidden graders in the image, so their full images can't be public. Only the
+steps before the first COPY/ADD are prebuilt (harbor_hf/dockerfile.py: base image + apt/pip installs, no
+build-context files). They're tagged `<task>-prefix-<12-hex hash of those steps>` in
+`cr.hf.co/huggingface/lhtb-task-images-public`, built with kaniko in an HF Job (job 6b168e7b, 14-23 s each).
+A started prefix image (nbody) has numpy 1.24.4 / pytest 8.4.1 installed and no `/tests`.
+`HF_JOBS_PREFIX_IMAGE_TEMPLATE` (default for LHTB with `LHTB_TASK_IMAGES=hf`) starts the verifier from the prefix,
+applies the prefix's ENV/WORKDIR to the replay state, and replays only COPY onwards. If the Dockerfile
+changes, the hash doesn't match, the start fails, and the verifier falls back to a full replay.
+Smoke run `lhtb2-prefix-image-smoke-20261207` (job 6b168ee4, Qwen4-35B-A3B, 5-min budget): all three
+verifiers started from their prefix image (hash matched in the job), skipped 3 / 1 / 1 RUN steps
+(genetic / langchain / nbody), replayed the rest and graded (0.0, 0.111, 0.1). The agent sandboxes started
+from the mirrored task images.
