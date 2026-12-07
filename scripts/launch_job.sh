@@ -14,6 +14,9 @@
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
+#   SANDBOX        hf-jobs (default) | modal | e2b | daytona (Harbor's own backends); the
+#                  provider's credentials (MODAL_TOKEN_ID + MODAL_TOKEN_SECRET, E2B_API_KEY,
+#                  DAYTONA_API_KEY) are read from the environment and passed as job secrets
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
 #   JOB_TIMEOUT    (default: 8h; one trial can take 6h + grading)
 #   HF_JOBS_NAMESPACE / HF_BILL_TO   namespace for the orchestrator job (default: HF_BILL_TO)
@@ -54,7 +57,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK; do
+         HF_RELAY_REASONING_PASSBACK SANDBOX; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -64,6 +67,17 @@ secrets_file=$(mktemp)
 trap 'rm -f "$secrets_file"' EXIT
 chmod 600 "$secrets_file"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
+case "${SANDBOX:-hf-jobs}" in
+  hf-jobs) PROVIDER_SECRETS=() ;;
+  modal) PROVIDER_SECRETS=(MODAL_TOKEN_ID MODAL_TOKEN_SECRET) ;;
+  e2b) PROVIDER_SECRETS=(E2B_API_KEY) ;;
+  daytona) PROVIDER_SECRETS=(DAYTONA_API_KEY) ;;
+  *) echo "SANDBOX must be hf-jobs, modal, e2b or daytona"; exit 1 ;;
+esac
+for v in ${PROVIDER_SECRETS[@]+"${PROVIDER_SECRETS[@]}"}; do
+  : "${!v:?SANDBOX=$SANDBOX needs $v in the environment}"
+  printf '%s=%s\n' "$v" "${!v}" >> "$secrets_file"
+done
 JUDGE_KEY_FILE="${JUDGE_API_KEY_FILE:-$HOME/.config/harbor-hf-jobs/judge_api_key}"
 if [[ -s "$JUDGE_KEY_FILE" ]]; then
   printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
@@ -79,7 +93,7 @@ printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
 mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
-cd /app && pip install -q uv && uv pip install --system -q /app
+cd /app && pip install -q uv && uv pip install --system -q "/app[providers]"
 JOBS_DIR=/app/jobs exec bash "$ENTRY"
 EOF
 
@@ -88,7 +102,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
+  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "sandbox=${SANDBOX:-hf-jobs}" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
   python:3.12 bash -c "$JOB_SCRIPT"
