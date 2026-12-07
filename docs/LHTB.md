@@ -832,3 +832,18 @@ its own `.eval_results/lhtb2_solved.yaml` (as the other LHTB entries), so it sho
 | zai-org/GLM-5.3-Flash | 11 | https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/80 | 6 |
 | thinkingmachines/Inkling-2-Small | 10 | https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/17 | 8 |
 | thinkingmachines/Inkling-2-Mini | 7 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/86 | 11 |
+
+## HF container repos for task images (test, 2026-12-07)
+
+- **Public `cr.hf.co` image as a sandbox image: works.** `Sandbox.create(image="cr.hf.co/huggingfaceswarms/programbench:agent-abishekvashok--cmatrix.5c082c6")`
+  was ready in 18 s with no code changes. A Docker Hub LHTB image (`zli12321/lhtb-duckdb-optimizer-closure:20260615`)
+  took 12 s. The images differ, and single starts don't hit Docker Hub's rate limits, so this doesn't show the
+  parallel-start gain.
+- **Private `cr.hf.co` image: doesn't work from HF Jobs yet.** We created the private container repo
+  `huggingface/lhtb-task-images` and copied the duckdb task image into it from an HF Job
+  (`skopeo copy docker://zli12321/... docker://cr.hf.co/huggingface/lhtb-task-images:duckdb-optimizer-closure`
+  with the HF token as `--dest-creds`, 12 s, job 6b167066). The sandbox failed at pull: `pull access denied ...
+  insufficient_scope: authorization failed`. `huggingface_hub` 2.6.0 has registry credentials only for
+  Inference Endpoints (`container_registry_username/password`). Neither `run_job` nor `Sandbox.create` has
+  them, and `forward_hf_token` only sets the token inside the container.
+- `hf containers` (from the docs) isn't in the `hf` CLI 2.5.0/2.6.0. skopeo in a job works instead.
