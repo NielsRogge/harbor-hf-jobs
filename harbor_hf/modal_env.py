@@ -161,6 +161,31 @@ class ModalEnvironment(_HarborModalEnvironment):
             await self._sdk_exec(f"mkdir -p {shlex.quote(self.task_env_config.workdir)}")
         await self.ensure_dirs(self._mount_targets(writable_only=True))
 
+    async def _apply_network_policy(self, network_policy) -> None:
+        """Harbor's switch, then a check that the sandbox's outbound network matches the policy
+        (MODAL_NET_CHECK=0 skips it): pypi.org must be unreachable unless the phase is public, and
+        allowed hosts must be reachable. A policy that isn't enforced fails the trial."""
+        await super()._apply_network_policy(network_policy)
+        if os.environ.get("MODAL_NET_CHECK", "1") == "0":
+            return
+        mode = str(getattr(network_policy.network_mode, "value", network_policy.network_mode))
+        hosts = [] if mode == "public" else ["pypi.org"] + list(network_policy.allowed_hosts or [])
+        probe = ("import socket,sys\nfor h in sys.argv[1:]:\n    try:\n"
+                 "        socket.create_connection((h,443),timeout=6).close(); print(h,'open')\n"
+                 "    except Exception as e: print(h,'blocked',type(e).__name__)")
+        if not hosts:
+            return
+        await asyncio.sleep(2)  # let the policy settle
+        res = await self._sdk_exec(f"python3 -c {shlex.quote(probe)} {' '.join(map(shlex.quote, hosts))}",
+                                   timeout_sec=60)
+        seen = dict(line.split()[:2] for line in (res.stdout or "").splitlines() if len(line.split()) >= 2)
+        self.logger.info(f"NET_CHECK {mode} {seen}")
+        allowed = set(network_policy.allowed_hosts or [])
+        if seen.get("pypi.org") != "blocked" and "pypi.org" not in allowed:
+            raise RuntimeError(f"Modal network policy {mode} not enforced: pypi.org {seen.get('pypi.org')}")
+        if mode == "allowlist" and any(seen.get(h) != "open" for h in allowed):
+            self.logger.warning(f"NET_CHECK allowlist host not reachable: {seen}")
+
     async def stop(self, delete: bool) -> None:
         self._stopping = True
         if self._link_task:
