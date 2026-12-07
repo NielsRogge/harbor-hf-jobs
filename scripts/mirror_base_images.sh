@@ -10,7 +10,8 @@
 #   the repo itself must exist and be public: Jobs can't pull private images)
 set -euo pipefail
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
-MIRROR="cr.hf.co/${HF_IMAGE_NAMESPACE:-OpenEvals}/harbor-base-python"
+IMAGE_NS="${HF_IMAGE_NAMESPACE:-OpenEvals}"
+MIRROR="cr.hf.co/${IMAGE_NS,,}/harbor-base-python"  # registry references are lowercase
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"

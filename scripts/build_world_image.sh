@@ -28,7 +28,7 @@ SHA=$(curl -s -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/d
   | python3 -c "import json,sys;print(json.load(sys.stdin)['sha'])")
 TAG="${2:-${SHA:0:7}}"
 REPO="$IMAGE_NS/ple-world-$TASK"
-IMAGE="cr.hf.co/$REPO:$TAG"
+IMAGE="cr.hf.co/${REPO,,}:$TAG"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"
 

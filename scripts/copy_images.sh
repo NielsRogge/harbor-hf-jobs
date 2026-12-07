@@ -8,7 +8,9 @@
 #   needs HF_TOKEN with read access to <src_ns> and write access to <dst_ns>
 #   HF_JOBS_NAMESPACE  namespace that runs and pays for the job (default: huggingface)
 set -euo pipefail
-SRC="${1:?usage: copy_images.sh <src_ns> <dst_ns> <repo:tag>...}"; DST="${2:?}"; shift 2
+# Image references must be lowercase: cr.hf.co serves the OpenEvals org as cr.hf.co/openevals/...
+SRC="$(tr '[:upper:]' '[:lower:]' <<<"${1:?usage: copy_images.sh <src_ns> <dst_ns> <repo:tag>...}")"
+DST="$(tr '[:upper:]' '[:lower:]' <<<"${2:?}")"; shift 2
 [[ $# -gt 0 ]] || { echo "no images given"; exit 1; }
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
