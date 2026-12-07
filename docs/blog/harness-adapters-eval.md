@@ -5,7 +5,7 @@ Blog PR: https://github.com/huggingface/blog/pull/3626 (slug agent-evals-on-the-
   copy there is the one to edit from now on)
 Companion links: https://huggingface.co/blog/agentic-evals is the expected URL of huggingface/blog PR 3622 (not merged yet): check it
   before publishing.
-Thumbnail (1300x650, 2x PNG): https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/thumbnail.png
+Thumbnail (1300x650, 2x PNG): https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/thumbnail.png
   (docs/blog/images/thumbnail.png; set it in the article editor, or as `thumbnail:` front matter
   in the huggingface/blog repo)
 Before publishing (see the notes at the end of this file): authors, links to the code,
@@ -79,8 +79,8 @@ the scores, but the traces stay with the people who agreed to the terms.
 ## The stack
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/hub-eval-stack-dark.png">
-  <img src="https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/hub-eval-stack-light.png" alt="The stack: a laptop launches a CPU Job running Harbor; it reads tasks from the gated dataset, calls Inference Providers (terminus-2), drives agent and grader sandboxes on HF Jobs, and pushes traces and results to a private dataset. World images come from the container registry; codex reaches the model through a relay inside the agent sandbox; graders reach only the LLM judge." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/hub-eval-stack-dark.png">
+  <img src="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/hub-eval-stack-light.png" alt="The stack: a laptop launches a CPU Job running Harbor; it reads tasks from the gated dataset, calls Inference Providers (terminus-2), drives agent and grader sandboxes on HF Jobs, and pushes traces and results to a private dataset. World images come from the container registry; codex reaches the model through a relay inside the agent sandbox; graders reach only the LLM judge." width="100%">
 </picture>
 
 The launcher ships the committed code to the job as an archive. Harbor runs there, creates a
@@ -191,8 +191,8 @@ Score: mean over the 29 dev tasks of each task's mean reward over 3 attempts.
 | codex 0.162.1 (reasoning `high`, 6 h limit) | **0.152** | 0.214 | 0.108 |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/ple-per-task-by-harness-dark.png">
-  <img src="https://huggingface.co/buckets/nielsr/hub-agent-evals-blog-figures/resolve/ple-per-task-by-harness-light.png" alt="Per-task reward of GLM-5.3-Flash on the 29 PLE dev tasks with terminus-2 and with codex, mean of 3 attempts, in two panels: 12 world tasks and 17 other tasks. terminus-2 is higher on 24 tasks, codex on 3, and 2 are tied at zero." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/ple-per-task-by-harness-dark.png">
+  <img src="https://huggingface.co/buckets/OpenEvals/hub-agent-evals-blog-figures/resolve/ple-per-task-by-harness-light.png" alt="Per-task reward of GLM-5.3-Flash on the 29 PLE dev tasks with terminus-2 and with codex, mean of 3 attempts, in two panels: 12 world tasks and 17 other tasks. terminus-2 is higher on 24 tasks, codex on 3, and 2 are tied at zero." width="100%">
 </picture>
 
 A few things stand out:

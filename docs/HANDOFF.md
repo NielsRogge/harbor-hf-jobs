@@ -15,7 +15,7 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   push to it. Commit before launching a job: `scripts/launch_job.sh` ships the committed HEAD
   to the job as an archive and refuses a dirty tree.
 - Env vars: `HF_TOKEN`, `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`,
-  `TRACES_REPO=huggingface/ple-harbor-traces`. The judge key is in
+  `TRACES_REPO=OpenEvals/ple-harbor-traces`. The judge key is in
   `~/.config/harbor-hf-jobs/judge_api_key` (the launcher passes it as a job secret). Never
   print, log, or commit any token or key.
 - The `HF_TOKEN` is the user's fine-grained token `physical-engineerings-last-exam`: gated-repo
@@ -70,7 +70,186 @@ the user's laptop is closed. Read `README.md` first; this file is the state and 
   `hf jobs inspect <id> --namespace huggingface` instead. `run_ple.sh` passes `--yes`
   (needed when tasks read host env vars like `JUDGE_*`).
 
-## In flight (2026-11-29): Inkling-2-Mini, both harnesses
+## Generic benchmark runner (2026-12-01, branch claude/glm-ple-eval-continue-nryyuc off main)
+
+Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Terminal-Bench, ...).
+- `harbor_hf/benchmark.py` + `harbor_hf/benchmarks/<name>.yaml`: a profile per benchmark (task
+  source + pinned revision, optional prepare hook, `HF_JOBS_*` sandbox defaults, per-harness agent
+  defaults, scoring metric/subsets, traces repo). `ple.yaml` (+ `ple.py`: judge allowlist hook) and
+  `terminal_bench.yaml` (v4.1.0; profile only).
+- `harbor_hf/run.py` replaces the logic of `run_ple.sh`: always fetches the task dirs at the pinned
+  revision into `<jobs>/<benchmark>-data/tasks` and runs `harbor run -c <generated config>` (the old
+  script used `--repo` for non-judge runs); same agent kwargs as before. Refuses tasks the backend
+  can't run (compose, GPU, multi-stage without prebuilt image) unless `SKIP_UNSUPPORTED=1`:
+  Terminal-Bench 4.1.0 has 18/66 such tasks (11 compose, 3 GPU, 4 multi-stage).
+- `harbor_hf/scoring.py`: generic scorer (`mean` or `solved`@threshold, subsets, `--extra/--prefer/--drop`);
+  `harbor_hf/score.py` wraps it for PLE. Checked: identical tables and scores for GLM-5.3 (0.2657)
+  and GLM-5.3-Flash (0.2726) vs. the old scorer, plus the world/other split.
+- `scripts/launch_job.sh`: `BENCHMARK=` (default ple) -> `scripts/run_benchmark.sh`; `run_ple.sh` wraps it.
+- Dropped: `HARBOR_BACKEND=modal` and `WORLD_IMAGE_TAG` (set `HF_JOBS_IMAGE_TEMPLATE` instead).
+- Default traces repo for PLE is now `OpenEvals/ple-harbor-traces` (as in README/score.py on main).
+- Not yet: LHTB as a profile (waits for PR #4: drop-in harness as a prepare hook, `lhtb_agent`
+  via `agents.terminus-2.import_path`, `scoring.metric: solved` with 46/31 subsets); per-profile
+  dataset cards in live.py/upload.py (both touched by #4).
+- 2026-12-03: #4 (LHTB) and #5 (Terminal-Bench) merged into main; main merged into this branch.
+  LHTB and Terminal-Bench are now profiles (`lhtb.yaml` + `lhtb.py` hook: drop-in harness and URL
+  filter; `terminal_bench.yaml`); `run_lhtb.sh` / `run_terminal_bench.sh` are BENCHMARK wrappers.
+  Support check = `harbor_hf.compat` minus single-service compose files and Dockerfile limits for
+  prebuilt images: PLE 29/29, LHTB 76/77 (chess-mate needs its referee sidecar: in every LHTB run
+  so far it ran without it and with internet, scoring 0 vs 0.14-0.17 on the leaderboard;
+  user decision 2026-12-03: skip it and report LHTB over 76 tasks, see docs/LHTB.md), Terminal-Bench 4.1.0 43/66. Smoke tests through the runner after the merge:
+  PLE (Hy4-flash) engineers-estimate-check 0.565, frame-extension-method 0.336 (run
+  ple-tencent-Hy4-flash-20261203-110649-df8ac8, OpenEvals/ple-harbor-traces); LHTB (Hy4-flash,
+  900 s budget, 300 s checkpoints) 2048 0.545 (2 phases, checkpoints 0.27/0.36),
+  langchain-version-migration 0.0 (run lhtb2-tencent-Hy4-flash-20261203-121318-926464);
+  Terminal-Bench (Inkling-2-Mini, 10-turn cap) fin-saccr-rwa 0, layout-config-recreation 0,
+  graders ran (run tb-v4.1.0-thinkingmachines-Inkling-2-Mini-20261203-120205-43c0dc).
+- Smoke tests (Hy4-flash, deepinfra): terminus-2 frame-extension-method + engineers-estimate-check
+  (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
+  frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
+
+## Hub eval-results PRs for PLE (opened 2026-12-02)
+
+Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
+citing https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (repo public,
+PR #7 merged). terminus-2 results carry a protocol note (user's decision).
+
+| PR | Results | Live rank (2026-12-02) |
+|---|---|---|
+| https://huggingface.co/tencent/Hy4/discussions/5 | terminus-2 34.9 | 1 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | 2, 6 |
+| https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | terminus-2 27.3, Codex 15.2 | 3, 11 |
+| https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
+| https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
+| https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
+
+The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
+which the board does not preview; at the user's request their PR branches were changed to leave
+that file as on main and put the results in `.eval_results/ple.yaml` (the name GLM-5.2's official
+entry uses), so they show while open. The board lists both harness rows per model.
+
+Re-check with the skill's `sweep_eval_prs.py` (dry run first).
+
+## In flight (2026-12-03): Codex reruns with reasoning passed back
+
+The relay used to drop the reasoning items codex sends back (and returned reasoning only as a
+summary), so in the three Codex runs above the model never saw its earlier reasoning. Fixed in
+`harbor_hf/relay.py` (commit 14fe9cc): reasoning returns to codex as a reasoning item with the
+full text (content + opaque encrypted_content, which codex resends verbatim) and is attached to
+the next assistant message as `reasoning_content` + `reasoning`. Probed: fireworks-ai, together,
+deepinfra, baseten, nebius, primeintellect all feed these fields to the model (prompt grows by
+the reasoning; Inkling/Hy4-flash recall a code hidden in it). Per-trial counters in
+`agent/relay-stats.json`. Smoke (Inkling-2-Mini, run
+ple-thinkingmachines-Inkling-2-Mini-codex-20261203-135956-fe4023): engineers-estimate-check 0.283
+(56/186 assistant turns carried reasoning, 157k of 159k chars returned), frame-extension-method
+0.306 (58/66 turns).
+
+Full reruns, 29 x 3, codex 0.162.1, reasoning high, dataset 9ca4de8, OpenEvals/ple-harbor-traces:
+- Inkling-2-Mini (primeintellect): orchestrator `6b1180059a452457e185b391`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-144816-a47cdc`
+- Inkling-2-Small (primeintellect): orchestrator `6b11800b9a452457e185b39e`, run
+  `ple-thinkingmachines-Inkling-2-Small-codex-20261203-144815-df0a08`
+- GLM-5.3-Flash (together; fireworks-ai no longer serves it, so the provider differs from the old
+  run): orchestrator `6b1182a7eac0109646ac30f3`, run `ple-zai-org-GLM-5.3-Flash-codex-20261203-145944-2af89a`
+- Control, GLM-5.3-Flash on together WITHOUT reasoning passed back (code at main a484dbc, the old
+  relay), so the GLM comparison isolates the relay change: orchestrator `6b11845ceac0109646ac3664`,
+  run `ple-zai-org-GLM-5.3-Flash-codex-20261203-150634-a376f1`
+
+Results so far (2026-12-03 20:10 UTC; score = mean over 29 tasks of 3 attempts):
+
+| Model (provider) | Codex, reasoning passed back | Codex, no reasoning | Model cost (with) |
+|---|---|---|---|
+| Inkling-2-Small (primeintellect) | 0.335 (world 0.328, other 0.340) | 0.278 (old run) | ~$104 |
+| GLM-5.3-Flash (together) | 0.216 (0.241 / 0.199) | 0.153 control (0.198 / 0.122); old fireworks 0.152 | ~$40 (control ~$346) |
+| Inkling-2-Mini (primeintellect) | running; ~31 early codex exits to diagnose | 0.212 (old run) | |
+
+Codex exits in the finished runs: GLM-5.3-Flash on together: data-hall-device-takeoff (3 with, 3+2
+data-hall-mep-routing-offset in the control) hit together's limit of 64 images per request
+(provider limit, both arms); Inkling-2-Small: 1 data-hall-device-takeoff hit the router's 30 MB
+image limit, 1 data-center-site-model "idle timeout waiting for SSE" (infra; re-run
+`6b11cca09a452457e18623cb`, run ple-thinkingmachines-Inkling-2-Small-codex-20261203-201031-8b3123,
+combine with --drop <run>:data-center-site-model=0.0 --extra <rerun>:data-center-site-model).
+Token use (Harbor agent_result): Small 2.66B in (2.55B cached), 22.4M out; GLM with 1.15B in (1.13B
+cached), 5.9M out; GLM control 11.05B in (10.98B cached), 12.2M out.
+
+Inkling-2-Mini on primeintellect (run ...-20261203-144816-a47cdc): unusable. ~25 trials got a bare
+400 "Invalid request": primeintellect's Inkling-2-Mini endpoint now rejects requests whose tool
+definitions exceed ~300 KB (first 274 of the 368 MCP tools of permission-to-operate-memo pass,
+275 fail; the last 275 pass; plain prompts of 320k tokens pass). It accepted them on 2026-11-29;
+Inkling-2-Small on primeintellect and Inkling-2-Mini on deepinfra/io-net accept them now.
+Diagnosed with relay-error-N.json (relay dumps the first rejected requests; commit e92da22).
+Second relay bug found: no SSE events during long reasoning -> codex "idle timeout waiting for
+SSE"; fixed with a response.in_progress heartbeat (commit 2c1dccc).
+User decision: rerun Inkling-2-Mini on deepinfra, both arms, 29 x 3:
+- with reasoning (code e92da22): orchestrator `6b11edb19a452457e1864091`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223543-b06e3a`
+- without reasoning (old relay a484dbc): orchestrator `6b11edb79a452457e1864096`, run
+  `ple-thinkingmachines-Inkling-2-Mini-codex-20261203-223552-8ee538`
+Inkling-2-Small data-center-site-model re-run with the heartbeat fix: orchestrator
+`6b11e28b9a452457e186355c` (run ple-thinkingmachines-Inkling-2-Small-codex-20261203-214407-023771).
+Done: the trial completed without error (no idle timeout) and scored 0.0, so Inkling-2-Small codex
+with reasoning is final at 0.335 (world 0.328, other 0.340), 29/29 tasks, vs 0.278 without.
+
+Inkling-2-Mini deepinfra with reasoning finished 2026-12-04 ~06:00 (raw mean 0.210, failed trials = 0).
+30 failed trials: 14 x 429 (both arms share deepinfra's rate limit), 6 x 404 "No allowed providers are
+available ... provider.only permits only deepinfra" (all on data-hall-* tasks: the router does not route
+those image-heavy requests to deepinfra, a provider limitation like together's 64-image limit -> kept as 0;
+the 3 data-hall 429 trials are kept as 0 too, not re-run), 4 runaway outputs (max_output_tokens; kept),
+2 codex idle timeouts (pre-application-capacity-response; re-run), 4 AgentTimeoutError at 6 h (kept).
+Re-runs of the 429 + idle-timeout trials (code e92da22, deepinfra):
+- N=1 cooling-water-flush-plan, landscape-sheet-revision, permission-to-operate-memo,
+  shoring-design-verification: `6b125d8beac0109646ad6a65`, run ...-Inkling-2-Mini-codex-20261204-062934-bbeb2c
+- N=2 foundation-strategy, heat-rejection-life-cycle-cost, pre-application-capacity-response:
+  `6b125d8feac0109646ad6a6c`, run ...-20261204-062919-1bdb5f
+- N=3 seismic-diaphragm-shear: `6b125d939a452457e186db5d`, run ...-20261204-062855-2937ce
+Combine: --drop <run b06e3a>:<task>=<reward> for each replaced trial, --extra <rerun>:<task>.
+
+Inkling-2-Mini deepinfra control (old relay a484dbc, run ...-223552-8ee538) finished 2026-12-04 ~07:30:
+raw mean 0.152, but 53/87 trials failed: 21 codex "idle timeout waiting for SSE" (+2 network errors),
+the relay bug fixed by the heartbeat in 2c1dccc, so the old relay is not a like-for-like control;
+13 x 429; 9 x 404 data-hall (provider); 10 x 6 h agent timeouts. Not used for the comparison.
+New control: commit 1b69b3d adds HF_RELAY_REASONING_PASSBACK=0 (relay drops the reasoning codex sends
+back, keeps every other fix). Full control rerun 29 x 3, N_CONCURRENT=15, deepinfra:
+orchestrator `6b127468eac0109646ada86b` (code 1b69b3d, HF_RELAY_REASONING_PASSBACK=0).
+
+Hy4 codex smoke test (user request, 2026-12-04): 5 tasks x 1 attempt, deepinfra, code 22e3b59 (reasoning
+passed back), tasks emergency-spillway-check, engineers-estimate-check (world), frame-extension-method,
+seismic-diaphragm-shear, fire-test-validation-memo; Hy4 terminus-2 means on these: 0.468, 0.123, 0.355,
+0.243, 0.447 (avg 0.327). Orchestrator `6b12b4a95f905d9800556aff`, run ple-tencent-Hy4-codex-20261204-124234-a47f32.
+Result: engineers-estimate-check 0.565, fire-test-validation-memo 0.442, frame-extension-method 0.332;
+emergency-spillway-check and seismic-diaphragm-shear hit deepinfra 429 -> re-run `6b12c7fc5f905d980055af19`.
+Tokens (5 trials): 26.5M in, 25.8M cached, 0.28M out = ~$2.4 at deepinfra Hy4 $0.834/M in,
+$0.042/M cached, $2.501/M out -> full 29 x 3 roughly $60-90.
+
+Inkling-2-Mini deepinfra WITH reasoning: final 0.2355 (world 0.296, other 0.193), 29/29 tasks.
+13 infra trials (11 x 429 non-data-hall, 2 idle timeouts) replaced by re-runs bbeb2c/1bdb5f/2937ce
+(args in scratchpad mini_reason_score_args.txt); 404 data-hall, max_output_tokens and 6 h timeouts kept as 0.
+Tokens (main + re-runs): 4.00B in, 3.13B cached, 33.3M out = ~$122 at deepinfra $0.075/$0.015/$0.30 per M.
+Hy4 codex smoke: third try (6b12da3b5f905d980055f606, N_CONCURRENT=1) still 429 on both re-run tasks;
+seismic-diaphragm-shear scored 0.247 before the 429, emergency-spillway-check 0. Hy4 capacity is tight on
+both providers (together: "tencent/hy4 is temporarily rate-limited upstream").
+
+Published 2026-12-04 (user OK): Codex-with-reasoning scores (Small 33.5, GLM-5.3-Flash 21.6, Mini 23.6) in
+docs/ple-results.md (this branch, lands on main with PR #8), Hub PRs Inkling-2-Small #18, Inkling-2-Mini #87,
+GLM-5.3-Flash #81 (commits to refs/pr/N), and blog PR huggingface/blog#3647 (figures *-v2-hf-* in the
+OpenEvals/hub-agent-evals-blog-figures bucket). Qwen4-35B-A3B PLE runs delegated to session
+session_011AHARRdZeM8z1NBTF3tMY2.
+
+## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
+
+| Model | terminus-2 (150-turn cap) | codex 0.162.1 (leaderboard setup) | Provider |
+|---|---|---|---|
+| Hy4 | 0.349 ($85) | - | deepinfra |
+| GLM-5.3-Flash | 0.273 | 0.152 | fireworks-ai |
+| GLM-5.3 | 0.266 ($201) | - | deepinfra |
+| Inkling-2-Small | 0.231 ($41) | 0.278 (~$220) | primeintellect |
+| Inkling-2-Mini | 0.157 ($18) | 0.212 (~$216) | primeintellect |
+| Hy4-flash | 0.172 ($7) | - | deepinfra |
+
+GLM-5.3-Flash ran on dataset revision e0c21fa; all others on 9ca4de8 (2 tasks differ, every model
+scores 0 on both).
+
+## Notes (2026-11-29): Inkling-2-Mini launch and the dataset re-publish (done)
 
 The user asked to run the same evaluation for `thinkingmachines/Inkling-2-Mini` (Kimi-K3.1-Pro
 deferred: estimated $1-4k). Provider pinned to `primeintellect` (deepinfra has no tool calls
@@ -102,27 +281,202 @@ Smoke re-run on 9ca4de8 passed: terminus-2 job `6b0c20b46c5d61fff18f3ec1` (engin
   `ple-thinkingmachines-Inkling-2-Mini-codex-20261129-150053`
 
 When done: check errored trials (infra vs agent), re-run infra failures, then
-`python -m harbor_hf.score --repo huggingface/ple-harbor-traces <run>`; cost from the router
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces <run>`; cost from the router
 usage of the bill-to org.
 
-## In flight (2026-11-30 09:25 UTC): Hy4, Hy4-flash, GLM-5.3 (terminus-2)
+## Results: Hy4, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
 
-User request: evaluate tencent/Hy4, tencent/Hy4-flash, zai-org/GLM-5.3. Provider deepinfra for all
-three (tool calls + prompt caching checked). Cached prices derived from usage.cost: Hy4 ~$0.042/M
-(in $0.834, out $2.50), Hy4-flash ~$0.003/M (in $0.07, out $0.281), GLM-5.3 ~$0.125/M (in $0.5625,
-out $2.50; fireworks-ai cached is ~$0.36/M, cloudflare ~$0.10/M). terminus-2 estimates at
-Inkling-like usage: Hy4 ~$105, Hy4-flash ~$10, GLM-5.3 ~$175. codex would be ~10x (not launched;
-asked the user). 29 x 3, 150-turn cap, N_CONCURRENT=29, JOB_TIMEOUT=24h:
-- Hy4: orchestrator `6b0d3fc154072e8b717239ec`, run `ple-tencent-Hy4-20261130-092521`
-- Hy4-flash: orchestrator `6b0d3fc76c5d61fff190f6df`, run `ple-tencent-Hy4-flash-20261130-092534`
-- GLM-5.3: orchestrator `6b0d3fcd6c5d61fff190f6e4`, run `ple-zai-org-GLM-5.3-20261130-092458`
+**Mean over the 29 tasks: 0.349** (12 world tasks 0.360, 17 other 0.341; 87/87 graded, 0 errored;
+run `ple-tencent-Hy4-20261130-092521`, orchestrator `6b0d3fc154072e8b717239ec`, ~4.5 h). Highest
+terminus-2 score so far (GLM-5.3-Flash 0.273, Inkling-2-Small 0.231, Inkling-2-Mini 0.157).
 
-## In flight (2026-11-30 08:54 UTC): Inkling-2-Small, codex
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.393 | 0.240 | …-20261130-092521 |
+| cooling-water-flush-plan | 3 | 0.410, 0.417, 0.339 | 0.389 | …-20261130-092521 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-20261130-092521 |
+| data-hall-device-takeoff | 3 | 0.122, 0.157, 0.157 | 0.145 | …-20261130-092521 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-20261130-092521 |
+| division-26-specifications | 3 | 0.184, 0.172, 0.157 | 0.171 | …-20261130-092521 |
+| emergency-spillway-check | 3 | 0.541, 0.568, 0.297 | 0.468 | …-20261130-092521 |
+| engineers-estimate-check | 3 | 0.130, 0.109, 0.130 | 0.123 | …-20261130-092521 |
+| eor-review-corrections | 3 | 0.278, 0.300, 0.313 | 0.297 | …-20261130-092521 |
+| fill-compaction-acceptance | 3 | 0.333, 0.222, 0.287 | 0.281 | …-20261130-092521 |
+| fire-solve-convergence | 3 | 0.000, 0.395, 0.256 | 0.217 | …-20261130-092521 |
+| fire-test-validation-memo | 3 | 0.399, 0.548, 0.394 | 0.447 | …-20261130-092521 |
+| footing-settlement-verification | 3 | 0.468, 0.468, 0.306 | 0.414 | …-20261130-092521 |
+| foundation-strategy | 3 | 0.417, 0.405, 0.319 | 0.380 | …-20261130-092521 |
+| frame-extension-method | 3 | 0.348, 0.362, 0.355 | 0.355 | …-20261130-092521 |
+| heat-rejection-life-cycle-cost | 3 | 0.364, 0.229, 0.300 | 0.298 | …-20261130-092521 |
+| landscape-sheet-revision | 3 | 0.935, 0.740, 0.831 | 0.835 | …-20261130-092521 |
+| les-mesh-resolution | 3 | 0.305, 0.317, 0.207 | 0.276 | …-20261130-092521 |
+| lv-cable-sizing | 3 | 0.514, 0.766, 0.284 | 0.521 | …-20261130-092521 |
+| mv-conveyance-study | 3 | 0.259, 0.132, 0.259 | 0.217 | …-20261130-092521 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.568 | 0.265 | …-20261130-092521 |
+| pre-application-capacity-response | 3 | 0.692, 0.231, 0.462 | 0.462 | …-20261130-092521 |
+| roof-deck-design | 3 | 0.267, 0.293, 0.283 | 0.281 | …-20261130-092521 |
+| seismic-diaphragm-shear | 3 | 0.235, 0.247, 0.247 | 0.243 | …-20261130-092521 |
+| shoring-design-verification | 3 | 0.377, 0.303, 0.361 | 0.347 | …-20261130-092521 |
+| solar-supplemental-review | 3 | 0.208, 0.805, 0.247 | 0.420 | …-20261130-092521 |
+| solar-witness-test-package | 3 | 0.955, 0.955, 0.522 | 0.811 | …-20261130-092521 |
+| wind-diaphragm-shear | 3 | 0.195, 0.221, 0.244 | 0.220 | …-20261130-092521 |
 
-User request. primeintellect, codex 0.162.1, reasoning high, 29 x 3, N_CONCURRENT=29,
-JOB_TIMEOUT=24h: orchestrator `6b0d387254072e8b71722961`, run
-`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`. Cost estimate at Mini-codex token
-usage and Small prices ($0.15/M in, ~$0.03/M cached, $0.50/M out): ~$400-550.
+29/29 tasks scored; mean over tasks = 0.3491
+
+
+Only 7 zero-reward trials: 5 data-hall-mep-routing(-offset) submissions with clashes (`ERR_CLASH`),
+1 IFC with schema violations, 1 trial that hit the 150-turn cap without a submission. Only 10/87
+trials hit the turn cap (Inkling-2-Mini: 42). No infrastructure or grader failures. Model cost
+(trajectory usage at deepinfra $0.834/M in, ~$0.042/M cached, $2.50/M out): $85.4 (870M prompt
+tokens of which 853M cached, 14.5M completion). Same caveats as the other terminus-2 runs.
+
+## Results: Hy4-flash, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.172** (12 world tasks 0.234, 17 other 0.128). Main run
+`ple-tencent-Hy4-flash-20261130-092534` (82 graded, 5 infra errors: 4x Sandbox API 503, 1x provider
+BadRequest) + re-run `ple-tencent-Hy4-flash-20261130-160107` of those 5 tasks x 1. Reproduce:
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces ple-tencent-Hy4-flash-20261130-092534
+--extra ple-tencent-Hy4-flash-20261130-160107:<task>` for data-hall-mep-routing,
+engineers-estimate-check, eor-review-corrections, foundation-strategy, wind-diaphragm-shear.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-092534 |
+| cooling-water-flush-plan | 3 | 0.236, 0.100, 0.119 | 0.152 | …-092534 |
+| data-center-site-model | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| data-hall-device-takeoff | 3 | 0.174, 0.139, 0.122 | 0.145 | …-092534 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 + …-160107 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092534 |
+| division-26-specifications | 3 | 0.134, 0.000, 0.000 | 0.045 | …-092534 |
+| emergency-spillway-check | 3 | 0.243, 0.000, 0.514 | 0.252 | …-092534 |
+| engineers-estimate-check | 3 | 0.326, 0.543, 0.130 | 0.333 | …-092534 + …-160107 |
+| eor-review-corrections | 3 | 0.000, 0.150, 0.000 | 0.050 | …-092534 + …-160107 |
+| fill-compaction-acceptance | 3 | 0.167, 0.074, 0.093 | 0.111 | …-092534 |
+| fire-solve-convergence | 3 | 0.225, 0.248, 0.318 | 0.264 | …-092534 |
+| fire-test-validation-memo | 3 | 0.000, 0.192, 0.255 | 0.149 | …-092534 |
+| footing-settlement-verification | 3 | 0.274, 0.306, 0.274 | 0.285 | …-092534 |
+| foundation-strategy | 3 | 0.275, 0.316, 0.169 | 0.253 | …-092534 + …-160107 |
+| frame-extension-method | 3 | 0.341, 0.360, 0.258 | 0.320 | …-092534 |
+| heat-rejection-life-cycle-cost | 3 | 0.307, 0.000, 0.000 | 0.102 | …-092534 |
+| landscape-sheet-revision | 3 | 0.078, 0.312, 0.532 | 0.307 | …-092534 |
+| les-mesh-resolution | 3 | 0.000, 0.110, 0.110 | 0.073 | …-092534 |
+| lv-cable-sizing | 3 | 0.136, 0.117, 0.084 | 0.112 | …-092534 |
+| mv-conveyance-study | 3 | 0.056, 0.147, 0.046 | 0.083 | …-092534 |
+| permission-to-operate-memo | 3 | 0.068, 0.068, 0.068 | 0.068 | …-092534 |
+| pre-application-capacity-response | 3 | 0.205, 0.205, 0.205 | 0.205 | …-092534 |
+| roof-deck-design | 3 | 0.143, 0.262, 0.086 | 0.163 | …-092534 |
+| seismic-diaphragm-shear | 3 | 0.200, 0.141, 0.161 | 0.168 | …-092534 |
+| shoring-design-verification | 3 | 0.066, 0.066, 0.049 | 0.060 | …-092534 |
+| solar-supplemental-review | 3 | 0.688, 0.753, 0.818 | 0.753 | …-092534 |
+| solar-witness-test-package | 3 | 0.343, 0.388, 0.000 | 0.244 | …-092534 |
+| wind-diaphragm-shear | 3 | 0.141, 0.114, 0.111 | 0.122 | …-092534 + …-160107 |
+
+29/29 tasks scored; mean over tasks = 0.1719
+
+
+Zeros are agent failures (submissions the graders could not extract or that failed validation:
+EXTRACTION_FAILED, ERR_CLASH, IFC schema violations, a script crash; 3 trials hit the turn cap).
+Model cost: $7.16 ($6.77 main + $0.39 re-run; 388M prompt tokens, 339M cached, 11.6M completion).
+
+## Results: GLM-5.3, terminus-2 (deepinfra, 3 attempts, 150-turn cap, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.266** (12 world tasks 0.294, 17 other 0.245). Main run
+`ple-zai-org-GLM-5.3-20261130-092458` (orchestrator `6b0d3fcd6c5d61fff190f6e4`; 86 graded, 1 infra error:
+`Sandbox API error (400): Your endpoint is in error`) + re-run `ple-zai-org-GLM-5.3-20261130-173306`
+(foundation-strategy x1). Reproduce: `python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces
+ple-zai-org-GLM-5.3-20261130-092458 --extra ple-zai-org-GLM-5.3-20261130-173306:foundation-strategy`.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.131 | 0.153 | …-092458 |
+| cooling-water-flush-plan | 3 | 0.219, 0.281, 0.292 | 0.264 | …-092458 |
+| data-center-site-model | 3 | 1.000, 1.000, 1.000 | 1.000 | …-092458 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-092458 |
+| division-26-specifications | 3 | 0.103, 0.142, 0.177 | 0.141 | …-092458 |
+| emergency-spillway-check | 3 | 0.243, 0.243, 0.243 | 0.243 | …-092458 |
+| engineers-estimate-check | 3 | 0.543, 0.348, 0.348 | 0.413 | …-092458 |
+| eor-review-corrections | 3 | 0.000, 0.176, 0.226 | 0.134 | …-092458 |
+| fill-compaction-acceptance | 3 | 0.139, 0.102, 0.185 | 0.142 | …-092458 |
+| fire-solve-convergence | 3 | 0.411, 0.426, 0.248 | 0.362 | …-092458 |
+| fire-test-validation-memo | 3 | 0.365, 0.341, 0.462 | 0.389 | …-092458 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.468 | 0.360 | …-092458 |
+| foundation-strategy | 3 | 0.372, 0.356, 0.334 | 0.354 | …-092458 + …-173306 |
+| frame-extension-method | 3 | 0.325, 0.339, 0.348 | 0.337 | …-092458 |
+| heat-rejection-life-cycle-cost | 3 | 0.336, 0.343, 0.264 | 0.314 | …-092458 |
+| landscape-sheet-revision | 3 | 0.182, 0.104, 0.156 | 0.147 | …-092458 |
+| les-mesh-resolution | 3 | 0.293, 0.305, 0.220 | 0.272 | …-092458 |
+| lv-cable-sizing | 3 | 0.272, 0.303, 0.238 | 0.271 | …-092458 |
+| mv-conveyance-study | 3 | 0.195, 0.258, 0.197 | 0.216 | …-092458 |
+| permission-to-operate-memo | 3 | 0.114, 0.068, 0.068 | 0.083 | …-092458 |
+| pre-application-capacity-response | 3 | 0.154, 0.154, 0.436 | 0.248 | …-092458 |
+| roof-deck-design | 3 | 0.233, 0.221, 0.271 | 0.242 | …-092458 |
+| seismic-diaphragm-shear | 3 | 0.176, 0.165, 0.210 | 0.184 | …-092458 |
+| shoring-design-verification | 3 | 0.254, 0.262, 0.205 | 0.240 | …-092458 |
+| solar-supplemental-review | 3 | 0.532, 0.649, 0.649 | 0.610 | …-092458 |
+| solar-witness-test-package | 3 | 0.373, 0.343, 0.493 | 0.403 | …-092458 |
+| wind-diaphragm-shear | 3 | 0.179, 0.133, 0.229 | 0.180 | …-092458 |
+
+29/29 tasks scored; mean over tasks = 0.2657
+
+
+All 10 zero-reward trials hit the 150-turn cap (6 never replaced the submission stub on the data-hall
+tasks); 20/87 trials hit the cap overall. data-center-site-model 1.000 x3 (same grader as the
+verified Inkling-2-Small and Hy4 perfect scores). Model cost (deepinfra $0.5625/M in, ~$0.125/M cached,
+$2.50/M out): $201 main run (857M prompt tokens of which 817M cached, 30.7M completion) + the small
+re-run. Slightly below GLM-5.3-Flash (0.273, fireworks-ai, dataset e0c21fa).
+
+## Results: Inkling-2-Small, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
+
+**Mean over the 29 tasks: 0.278** (12 world tasks 0.291, 17 other 0.269; 87/87 graded; run
+`ple-thinkingmachines-Inkling-2-Small-codex-20261130-085400`, orchestrator `6b0d387254072e8b71722961`,
+08:54 -> ~17:00 UTC). Inkling-2-Small terminus-2: 0.231; Inkling-2-Mini codex: 0.212.
+
+| Task | Attempts | Rewards | Mean | Run |
+|---|---|---|---|---|
+| backfeed-energization-reply | 3 | 0.164, 0.164, 0.164 | 0.164 | …-codex-20261130-085400 |
+| cooling-water-flush-plan | 3 | 0.200, 0.222, 0.264 | 0.229 | …-codex-20261130-085400 |
+| data-center-site-model | 3 | 1.000, 0.000, 0.000 | 0.333 | …-codex-20261130-085400 |
+| data-hall-device-takeoff | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| data-hall-mep-routing-offset | 3 | 0.000, 0.000, 0.000 | 0.000 | …-codex-20261130-085400 |
+| division-26-specifications | 3 | 0.076, 0.223, 0.296 | 0.198 | …-codex-20261130-085400 |
+| emergency-spillway-check | 3 | 0.568, 0.541, 0.297 | 0.468 | …-codex-20261130-085400 |
+| engineers-estimate-check | 3 | 0.543, 0.000, 0.543 | 0.362 | …-codex-20261130-085400 |
+| eor-review-corrections | 3 | 0.000, 0.264, 0.267 | 0.177 | …-codex-20261130-085400 |
+| fill-compaction-acceptance | 3 | 0.213, 0.231, 0.139 | 0.194 | …-codex-20261130-085400 |
+| fire-solve-convergence | 3 | 0.465, 0.341, 0.426 | 0.411 | …-codex-20261130-085400 |
+| fire-test-validation-memo | 3 | 0.438, 0.442, 0.514 | 0.465 | …-codex-20261130-085400 |
+| footing-settlement-verification | 3 | 0.306, 0.306, 0.306 | 0.306 | …-codex-20261130-085400 |
+| foundation-strategy | 3 | 0.000, 0.347, 0.369 | 0.239 | …-codex-20261130-085400 |
+| frame-extension-method | 3 | 0.339, 0.443, 0.365 | 0.382 | …-codex-20261130-085400 |
+| heat-rejection-life-cycle-cost | 3 | 0.000, 0.329, 0.321 | 0.217 | …-codex-20261130-085400 |
+| landscape-sheet-revision | 3 | 0.883, 0.935, 0.896 | 0.905 | …-codex-20261130-085400 |
+| les-mesh-resolution | 3 | 0.122, 0.183, 0.110 | 0.138 | …-codex-20261130-085400 |
+| lv-cable-sizing | 3 | 0.793, 0.795, 0.377 | 0.655 | …-codex-20261130-085400 |
+| mv-conveyance-study | 3 | 0.170, 0.229, 0.130 | 0.176 | …-codex-20261130-085400 |
+| permission-to-operate-memo | 3 | 0.114, 0.114, 0.114 | 0.114 | …-codex-20261130-085400 |
+| pre-application-capacity-response | 3 | 0.256, 0.256, 0.333 | 0.282 | …-codex-20261130-085400 |
+| roof-deck-design | 3 | 0.300, 0.290, 0.271 | 0.287 | …-codex-20261130-085400 |
+| seismic-diaphragm-shear | 3 | 0.000, 0.267, 0.259 | 0.175 | …-codex-20261130-085400 |
+| shoring-design-verification | 3 | 0.262, 0.270, 0.320 | 0.284 | …-codex-20261130-085400 |
+| solar-supplemental-review | 3 | 0.000, 0.312, 0.714 | 0.342 | …-codex-20261130-085400 |
+| solar-witness-test-package | 3 | 0.493, 0.373, 0.403 | 0.423 | …-codex-20261130-085400 |
+| wind-diaphragm-shear | 3 | 0.000, 0.210, 0.184 | 0.131 | …-codex-20261130-085400 |
+
+29/29 tasks scored; mean over tasks = 0.2779
+
+
+5 NonZeroAgentExitCodeError trials, all counted as 0 (no re-run): 4 on data-hall-device-takeoff /
+data-hall-mep-routing-offset hit the router's 413 "Downloaded image content cannot exceed 30MB"
+(codex keeps every viewed drawing in the history; same failure as Mini's data-hall-device-takeoff),
+1 provider 400 "Invalid request". The 30 MB limit is a router/relay limitation that OpenAI's API
+would not hit; fixing it (relay drops or downsamples old images) changes what the model sees.
+Model cost (agent_result usage at $0.15/M in, ~$0.03/M cached, $0.50/M out): ~$220 (6.11B input
+of which 5.98B cached = 97.9%, 42.7M output). Note the much better cache hit rate than Mini's codex
+run (86%).
 
 ## Results: Inkling-2-Mini, codex (primeintellect, codex 0.162.1, reasoning high, 3 attempts, dataset 9ca4de8)
 
@@ -280,7 +634,7 @@ changed between e0c21fa (GLM) and 9ca4de8 (Inkling).
 trials). Per-task mean of 3 attempts; `python -m harbor_hf.score` reproduces it:
 
 ```
-python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
+python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces \
   ple-zai-org-GLM-5.3-Flash-20261117-173547 ple-zai-org-GLM-5.3-Flash-20261118-110611 \
   ple-zai-org-GLM-5.3-Flash-20261118-131855 ple-zai-org-GLM-5.3-Flash-20261118-213650 \
   ple-zai-org-GLM-5.3-Flash-20261118-221545 \
@@ -321,7 +675,7 @@ python -m harbor_hf.score --repo huggingface/ple-harbor-traces \
 
 29/29 tasks scored; mean over tasks = 0.2726
 
-Runs (all in `huggingface/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
+Runs (all in `OpenEvals/ple-harbor-traces`, prefix `ple-zai-org-GLM-5.3-Flash-`):
 `20261117-173547` (9 code-graded tasks; regraded after a WORKDIR bug), `20261118-110611`
 (3 checks-judge), `20261118-131855` (5 task-image-grader), `20261118-213650` (12 world tasks x 3;
 its 6 solar trials failed the healthcheck on a port gap and are replaced by `20261118-221545`;
@@ -358,7 +712,7 @@ fails the same binding criteria each time. Judge: claude-opus-5-5 (official). De
 | cooling-water-flush-plan | 0.214 | data-hall-mep-routing | 0.000 |
 | | | data-hall-mep-routing-offset | 0.000 |
 
-Runs (all in `huggingface/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
+Runs (all in `OpenEvals/ple-harbor-traces`, `results/<job>.json` + `runs/<job>*.tar.gz`):
 `ple-zai-org-GLM-5.3-Flash-20261117-173547` (9 code-graded tasks; regraded after a WORKDIR
 bug), `…-20261118-110611` (3 checks-judge tasks), `…-20261118-131855` (5 task-image-grader
 tasks). Caveats: all 6 data-hall zeros hit the 150-turn cap without writing a solution
@@ -382,7 +736,7 @@ open models are large there (DeepSeek-V4.1-Flash: codex 0.059 vs opencode 0.221)
 
 ```
 R1=ple-zai-org-GLM-5.3-Flash-codex-20261119-104613; A=ple-zai-org-GLM-5.3-Flash-codex-20261119-122242
-python -m harbor_hf.score --repo huggingface/ple-harbor-traces $R1 \
+python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces $R1 \
   --drop $R1:heat-rejection-life-cycle-cost=0.0 \
   $(for t in backfeed-energization-reply data-hall-mep-routing eor-review-corrections \
      heat-rejection-life-cycle-cost lv-cable-sizing wind-diaphragm-shear; do echo --extra $A:$t; done) \
@@ -464,7 +818,7 @@ Original launch: orchestrator job `6afed16ee41aae15936d52ed`, run
 high, N_CONCURRENT=29, JOB_TIMEOUT=24h, started 10:46 UTC. Follow `TRIAL`/`ALERT` lines in its
 job logs and `results/ple-zai-org-GLM-5.3-Flash-codex-20261119-104613.json`. When done: check
 errored trials (infra vs agent), re-run infra failures, then
-`python -m harbor_hf.score --repo huggingface/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
+`python -m harbor_hf.score --repo OpenEvals/ple-harbor-traces ple-zai-org-GLM-5.3-Flash-codex-20261119-104613`.
 
 The user asked for a codex run comparable to the PLE dev leaderboard
 (https://ple-bench.com/leaderboard?set=dev: codex 0.162.1, each model at its highest reasoning

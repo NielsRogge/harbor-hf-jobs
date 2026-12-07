@@ -1,0 +1,32 @@
+# Terminal-Bench (harborframework/terminal-bench): one Hub repo, one tag per release.
+# Only tasks the HF Jobs backend can run are selected (harbor_hf.compat): for v4.1.0, 43 of 66.
+# The rest need docker-compose sidecars (11), multi-stage builds (4), GPUs (3), root on a
+# non-root base image (3), or run-time features sandboxes lack (2).
+name: terminal-bench
+title: Terminal-Bench
+source:
+  type: hf
+  repo: harborframework/terminal-bench
+  repo_type: dataset
+  revision: "${TB_REVISION:-v4.1.0}"   # DATASET_REVISION also overrides
+  tasks_dir: tasks
+agents:
+  terminus-2: {}
+  codex: {reasoning_effort: high}
+harbor:
+  # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`.
+  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"
+scoring:
+  # eval.yaml task ids: terminalbench_4_1 / terminalbench_4 / terminalbench_3 (one per tag)
+  metric: mean
+traces:
+  repo: huggingface/terminal-bench-harbor-traces
+  job_prefix: "tb-{revision}"
+  card: harbor_hf/dataset_card_terminal_bench.md
+defaults:
+  tasks: all
+  skip_unsupported: true
+  model_id: thinkingmachines/Inkling-2-Mini
+  provider: deepinfra
+  n_attempts: 1
+  n_concurrent: 8

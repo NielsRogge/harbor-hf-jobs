@@ -1,0 +1,38 @@
+# Physical-Engineering's Last Exam (google/physical-engineerings-last-exam), 29 dev tasks.
+name: ple
+title: Physical-Engineering's Last Exam
+source:
+  type: hf
+  repo: google/physical-engineerings-last-exam
+  repo_type: dataset
+  # Re-published 2026-11-25 as a single commit; e0c21fa (used for GLM-5.3-Flash) no longer exists.
+  revision: 9ca4de831267dd81750f958c6c6c58df6407104b
+  tasks_dir: tasks
+# Judge-graded tasks get a verifier allowlist for the judge's host when JUDGE_API_KEY is set.
+prepare: harbor_hf.benchmarks.ple:prepare
+sandbox:
+  # The 12 world tasks (multi-stage Dockerfiles) run from images built by
+  # scripts/build_world_image.sh from revision e0c21fa; their tasks are byte-identical in 9ca4de8.
+  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/{namespace}/ple-world-{task}:e0c21fa"
+  # World apps' loopback ports (measured with harbor_hf.probe_world); never 80/443.
+  HF_JOBS_SERVICE_PORTS: "5000-5020,5432,6379,8082,9000,9980"
+agents:
+  terminus-2: {}
+  codex: {version: 0.162.1, reasoning_effort: high, web_search: disabled}
+scoring:
+  metric: mean
+  subsets:
+    world: [backfeed-energization-reply, emergency-spillway-check, engineers-estimate-check,
+            fill-compaction-acceptance, fire-solve-convergence, footing-settlement-verification,
+            les-mesh-resolution, permission-to-operate-memo, pre-application-capacity-response,
+            shoring-design-verification, solar-supplemental-review, solar-witness-test-package]
+traces:
+  repo: OpenEvals/ple-harbor-traces
+  job_prefix: ple
+  card: harbor_hf/dataset_card.md
+defaults:
+  tasks: frame-extension-method
+  model_id: zai-org/GLM-5.3-Flash
+  provider: fireworks-ai
+  n_attempts: 1
+  n_concurrent: 4

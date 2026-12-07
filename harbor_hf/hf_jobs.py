@@ -10,8 +10,11 @@ Each Harbor environment (agent or separate verifier) becomes one dedicated
 There is no image build: the task's Dockerfile is *replayed* inside the sandbox.
 The sandbox starts from the Dockerfile's ``FROM`` image and ``RUN``/``ENV``/
 ``ARG``/``WORKDIR``/``USER``/``COPY``/``ADD`` (local sources only) are applied in
-order. Anything else (multi-stage builds, ``COPY --from``, remote ``ADD``,
-``SHELL``, ...) raises, so a task is never silently built differently.
+order. ``COPY --from=<image>`` (e.g. the ``uv`` binary from ghcr.io/astral-sh/uv)
+is served by pulling those paths from the registry on the orchestrator
+(``harbor_hf.image_files``) and uploading them; ``SHELL`` changes how later ``RUN``s
+are invoked. Anything else (multi-stage builds, ``COPY --from=<stage>``, remote
+``ADD``, ``RUN --mount``, ...) raises, so a task is never silently built differently.
 
 Network: HF sandboxes have no NET_ADMIN and cannot create network namespaces,
 so ``no-network`` is enforced with Landlock (kernel >= 6.7, ABI >= 4): every
@@ -82,6 +85,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import glob
 import json
 import os
 import random
@@ -108,6 +112,8 @@ from harbor.environments.tar_transfer import (
 )
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
+
+from harbor_hf.image_files import fetch_image_paths, is_image_ref
 
 from huggingface_hub import Sandbox
 
@@ -531,6 +537,10 @@ class _BuildState:
     args: dict[str, str] = field(default_factory=dict)
     workdir: str = "/"
     user: str | None = None
+    shell: list[str] | None = None  # SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+    # The base image's own environment: only for substituting e.g. $PATH in
+    # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
+    image_env: dict[str, str] = field(default_factory=dict)
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -546,9 +556,17 @@ def _parse_kv(args: str) -> dict[str, str]:
 
 
 def _substitute(value: str, scope: dict[str, str]) -> str:
-    for k, v in scope.items():
-        value = value.replace("${" + k + "}", v).replace("$" + k, v)
-    return value
+    """Docker-style ``$VAR``, ``${VAR}``, ``${VAR:-default}``, ``${VAR:+alt}``; unknown stay."""
+    def sub(m: re.Match) -> str:
+        name = m.group(1) or m.group(4)
+        op, word = m.group(2), m.group(3)
+        val = scope.get(name)
+        if op == ":-":
+            return val if val else _substitute(word, scope)
+        if op == ":+":
+            return _substitute(word, scope) if val else ""
+        return val if val is not None else m.group(0)
+    return re.sub(r"\$\{(\w+)(?:(:[-+])([^}]*))?\}|\$(\w+)", sub, value)
 
 
 def _stages(instrs: list[_Instr]) -> list[tuple[str, str | None, list[_Instr]]]:
@@ -660,6 +678,7 @@ class HFJobsEnvironment(BaseEnvironment):
             **kwargs,
         )
         self._sandbox: Sandbox | None = None
+        self._sandbox_is_root = True  # set from `id -u` once the sandbox runs
         self._state = _BuildState()
         self._confined = False  # Landlock active for every exec from now on
         self._allowed_ports: list[int] = []
@@ -878,6 +897,9 @@ class HFJobsEnvironment(BaseEnvironment):
         if self._sandbox is None:
             self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
+        await self._load_image_env()
+        uid = await self._raw_exec("id -u")
+        self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
             # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
@@ -978,10 +1000,13 @@ class HFJobsEnvironment(BaseEnvironment):
 
     # -------------------------------------------------------- Dockerfile replay
 
-    async def _build_run(self, command: str) -> None:
+    async def _build_run(self, command: str, user: str | None = None) -> None:
+        # Sandboxes can't chown to arbitrary uids (Docker builds can), so `tar -x` as
+        # root fails on archives with foreign owners; extract as the current user.
+        build_env = {"TAR_OPTIONS": "--no-same-owner"} | self._state.env | self._state.args
         res = await self._raw_exec(
-            command, cwd=self._state.workdir, env=self._state.env | self._state.args,
-            user=self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            command, cwd=self._state.workdir, env=build_env,
+            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
@@ -989,12 +1014,21 @@ class HFJobsEnvironment(BaseEnvironment):
                 f"\n{(res.stderr or '')[-2000:]}"
             )
 
+    async def _load_image_env(self) -> None:
+        res = await self._raw_exec("cat /proc/self/environ | tr '\\000' '\\n'", user="root")
+        if res.return_code != 0:
+            raise DockerfileReplayError(f"Could not read the image environment: {res.stderr}")
+        for line in (res.stdout or "").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and re.fullmatch(r"\w+", k):
+                self._state.image_env[k] = v
+
     async def _replay(self, instrs: list[_Instr], state_only: bool = False) -> None:
         st = self._state
         for ins in instrs:
             if state_only and ins.op == "RUN":
                 continue
-            scope = st.args | st.env
+            scope = st.image_env | st.args | st.env
             if ins.op in ("ENV", "ARG"):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}
                 (st.env if ins.op == "ENV" else st.args).update(kv)
@@ -1007,13 +1041,23 @@ class HFJobsEnvironment(BaseEnvironment):
                 st.workdir = wd
             elif ins.op == "USER":
                 st.user = _substitute(ins.args, scope).split(":")[0]
+                if st.user in ("root", "0") and not self._sandbox_is_root:
+                    raise DockerfileReplayError(
+                        "USER root, but the image runs as a non-root user and HF sandboxes "
+                        "cannot switch to root"
+                    )
             elif ins.op == "RUN":
                 body = ins.args
                 if body.startswith("["):
                     body = shlex.join(json.loads(body))
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
-                await self._build_run(_substitute(body, st.args) if st.args else body)
+                body = _substitute(body, st.args) if st.args else body
+                if st.shell:
+                    body = shlex.join([*st.shell, body])
+                await self._build_run(body)
+            elif ins.op == "SHELL":
+                st.shell = json.loads(ins.args)
             elif ins.op in ("COPY", "ADD"):
                 await self._replay_copy(ins)
             elif ins.op in ("LABEL", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK",
@@ -1025,32 +1069,62 @@ class HFJobsEnvironment(BaseEnvironment):
 
     async def _replay_copy(self, ins: _Instr) -> None:
         tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
-        chown = None
+        chown = chmod = None
+        from_image = None
         while tokens and tokens[0].startswith("--"):
             flag = tokens.pop(0)
             if flag.startswith("--chown="):
                 chown = flag.split("=", 1)[1]
-            elif flag.startswith("--chmod=") or flag == "--link":
+            elif flag.startswith("--from=") and ins.op == "COPY":
+                from_image = _substitute(flag.split("=", 1)[1], self._state.args)
+                if not is_image_ref(from_image):
+                    raise DockerfileReplayError(f"COPY --from a build stage: {from_image}")
+            elif flag.startswith("--chmod="):
+                chmod = flag.split("=", 1)[1]
+            elif flag == "--link":
                 continue
             else:
                 raise DockerfileReplayError(f"{ins.op} flag not supported: {flag}")
-        *srcs, dest = [_substitute(t, self._state.args | self._state.env) for t in tokens]
+        st = self._state
+        *srcs, dest = [_substitute(t, st.image_env | st.args | st.env) for t in tokens]
+        dest_is_dir = dest.endswith("/") or dest in (".", "..") or dest.endswith(("/.", "/.."))
         if not PurePosixPath(dest).is_absolute():
             dest = str(PurePosixPath(self._state.workdir) / dest)
+        if dest_is_dir and not dest.endswith("/"):
+            dest += "/"  # PurePosixPath drops a trailing "." ("COPY build.sbt ." -> /app/)
+        context = self._build_context.resolve()
+        if not from_image and any(c in s for s in srcs for c in "*?["):
+            expanded = []
+            for src in srcs:
+                matches = sorted(glob.glob(src, root_dir=context)) if any(c in src for c in "*?[") else [src]
+                if not matches:
+                    raise DockerfileReplayError(f"{ins.op} pattern matched nothing: {src}")
+                expanded += matches
+            srcs = expanded
+            dest = dest if dest.endswith("/") else dest + "/"  # Docker: a pattern copies into dest/
         multi = len(srcs) > 1 or dest.endswith("/")
+        if from_image:
+            self.logger.info(f"COPY --from={from_image}: fetching {srcs} from the registry")
+            context = await asyncio.to_thread(fetch_image_paths, from_image, srcs)
+            srcs = [s.lstrip("/") for s in srcs]
         for src in srcs:
             if "://" in src:
                 raise DockerfileReplayError(f"Remote {ins.op} not supported: {src}")
-            local = (self._build_context / src).resolve()
-            if not local.is_relative_to(self._build_context.resolve()):
+            local = (context / src).resolve()
+            if not local.is_relative_to(context):
                 raise DockerfileReplayError(f"{ins.op} source outside context: {src}")
             if local.is_dir():
                 target = dest
                 await self.upload_dir(local, target)
             else:
                 target = str(PurePosixPath(dest) / local.name) if multi else dest
-                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}")
+                await self._build_run(f"mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}", "root")
                 await self.upload_file(local, target)
+                # The file API doesn't keep permissions; COPY does (e.g. executables).
+                mode = chmod or oct(local.stat().st_mode & 0o7777)[2:]
+                await self._build_run(f"chmod {shlex.quote(mode)} {shlex.quote(target)}", "root")
+            if chmod and local.is_dir():
+                await self._build_run(f"chmod -R {shlex.quote(chmod)} {shlex.quote(target)}", "root")
             if chown:
                 await self._build_run(f"chown -R {shlex.quote(chown)} {shlex.quote(target)}")
 
@@ -1076,11 +1150,13 @@ class HFJobsEnvironment(BaseEnvironment):
         from huggingface_hub import get_token
 
         sbx = self._require()
+        passback = ("HF_RELAY_REASONING_PASSBACK=0 "
+                    if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         await asyncio.to_thread(
             sbx.run,
-            f"chmod 600 {_RELAY_TOKEN_PATH}; exec python3 {_RELAY_PATH} {_RELAY_PORT} "
+            f"chmod 600 {_RELAY_TOKEN_PATH}; {passback}exec python3 {_RELAY_PATH} {_RELAY_PORT} "
             f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH}",
             shell=True, cwd="/", background=True,
         )
@@ -1319,6 +1395,9 @@ class HFJobsEnvironment(BaseEnvironment):
             sbx.run, command, shell=True, cwd=cwd, env=env or None,
             timeout=timeout_sec, check=False,
         )
+        if res.exit_code is None:  # timed out or killed: no exit status from the sandbox
+            note = f"\n[hf-jobs] command ended without an exit status (timeout={timeout_sec}s)"
+            return ExecResult(stdout=res.stdout, stderr=(res.stderr or "") + note, return_code=124)
         return ExecResult(stdout=res.stdout, stderr=res.stderr, return_code=res.exit_code)
 
     async def _detached_exec(

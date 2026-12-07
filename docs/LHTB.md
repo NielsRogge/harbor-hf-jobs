@@ -6,6 +6,30 @@ https://github.com/zli12321/LHTB) with terminus-2, everything on HF Jobs.
 Branch: `claude/lhtb-hy4-flash`. Traces + run archives: private dataset
 `huggingface/lhtb-harbor-traces` (contains task files incl. hidden graders: keep private).
 
+## Reported over 76 tasks: chess-mate excluded (2026-12-03)
+
+From now on LHTB scores are reported over **76 tasks** (45 original + 31 new): `chess-mate` is
+skipped. Its environment is two containers (docker-compose): the agent and an isolated
+referee/opponent (Stockfish) on an internal network without internet. The HF Jobs backend starts
+only the agent's container, so in every run below the agent had no opponent to play and had
+internet access the task meant to deny; it scored 0 for every model (leaderboard runs: 0.14-0.17).
+The `lhtb` profile now skips it (`harbor_hf/benchmarks/lhtb.yaml`: `skip_unsupported`,
+`scoring.exclude`), and `python -m harbor_hf.lhtb_score` leaves it out (`--include-excluded` for the
+77-task view). Solved counts don't change (no model solved it); mean rewards rise by the factor
+77/76. The corrected results below, over 76 tasks:
+
+| Model | solved /77 (corrected) | mean /77 | solved /76 | mean /76 |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 | 16/77 | 0.446 | **16/76** | **0.452** |
+| tencent/Hy4 (new, 2026-12-02) | 14/77 | 0.359 | **14/76** | **0.364** |
+| Hy4-flash | 13/77 | 0.518 | **13/76** | **0.525** |
+| Inkling-2-Small | 10/77 | 0.501 | **10/76** | **0.508** |
+| GLM-5.3-Flash | 9/77 | 0.492 | **9/76** | **0.498** |
+| Inkling-2-Mini | 7/77 | 0.462 | **7/76** | **0.468** |
+
+Leaderboard comparisons stay count-based (`lhtb2_solved` counts tasks out of 77); the leaderboard
+references used here don't solve chess-mate either (0.14-0.17), so the counts compare directly.
+
 ## Corrected results: agents read the hidden grader (2026-12-03)
 
 **All scores below this section are superseded by this table.** Reading the trajectories of every
@@ -103,7 +127,7 @@ MODE=lhtb TRACES_REPO=huggingface/lhtb-harbor-traces TASKS=all N_ATTEMPTS=1 N_CO
 ```
 
 Set `TRACES_REPO` explicitly: the session default points at the PLE dataset.
-`scripts/run_lhtb.sh` (inside the job) downloads the 77 tasks from Harbor Hub
+`scripts/run_lhtb.sh` (inside the job; the `lhtb` profile run by `harbor_hf.run`) downloads the 77 tasks from Harbor Hub
 (`harbor download silrlab/long-horizon-terminal-bench-2.0`; the HF dataset withholds tests/),
 installs LHTB's harness drop-in and runs Harbor with a generated job config.
 `scripts/status.sh <job name>` shows progress (orchestrator label `harbor-orchestrator=lhtb`).
@@ -410,7 +434,7 @@ DeepSeek-V4-Pro, DeepSeek-V4-Flash x2), none on LHTB 1.0; details and a draft re
 authors (not sent) in `docs/LHTB_contamination_report.md`. Scan reports:
 `huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
 
-Mitigation (since 2026-12-02, default in `scripts/run_lhtb.sh`; `LHTB_URL_FILTER=0` disables it):
+Mitigation (since 2026-12-02, default in the `lhtb` profile's prepare hook, `harbor_hf/benchmarks/lhtb.py`; `LHTB_URL_FILTER=0` disables it):
 `allow_internet` tasks run in the "filtered" network mode (`HF_JOBS_URL_DENYLIST`,
 `harbor_hf/hf_jobs.py`). Landlock confines the sandbox to a loopback proxy that tunnels the web
 except: refused hosts (the authors' GitHub Pages, Harbor Hub, code-search engines such as
