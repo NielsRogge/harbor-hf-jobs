@@ -12,9 +12,10 @@
 # sandbox's start image is exactly the image's base.
 #
 # Usage: scripts/build_task_image.sh <task_id> <task|verifier>
-#   needs HF_TOKEN (push access to cr.hf.co/<ns>); creates the private Container Images repo
-#   <ns>/ple-<kind>-<task_id> if missing (additive). Tag = first 7 chars of the revision.
-#   HF_JOBS_NAMESPACE  namespace for the repo and the build job (default: huggingface)
+#   needs HF_TOKEN (push access to cr.hf.co/<image ns>); creates the private Container Images repo
+#   <image ns>/ple-<kind>-<task_id> if missing (additive). Tag = first 7 chars of the revision.
+#   HF_IMAGE_NAMESPACE namespace for the image repo (default: OpenEvals)
+#   HF_JOBS_NAMESPACE  namespace that runs and pays for the build job (default: huggingface)
 #   BUILD_FLAVOR       (default: cpu-upgrade)
 #   HF_USER            registry username (default: from `hf auth whoami`)
 set -euo pipefail
@@ -24,6 +25,7 @@ TASK="${1:?usage: build_task_image.sh <task_id> <task|verifier>}"
 KIND="${2:?usage: build_task_image.sh <task_id> <task|verifier>}"
 case "$KIND" in task) SUB=environment ;; verifier) SUB=tests ;; *) echo "kind must be task or verifier"; exit 1 ;; esac
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
+IMAGE_NS="${HF_IMAGE_NAMESPACE:-OpenEvals}"
 DATASET=google/physical-engineerings-last-exam
 PY="${PYTHON:-python3}"
 read -r REV BASES < <("$PY" -c '
@@ -33,7 +35,7 @@ HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
 HEAD=$(curl -s -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/datasets/$DATASET" \
   | "$PY" -c "import json,sys;print(json.load(sys.stdin)['sha'])")
 [[ "$HEAD" == "$REV" ]] || { echo "Dataset head $HEAD is not the pinned revision $REV"; exit 1; }
-REPO="$NS/ple-$KIND-$TASK"
+REPO="$IMAGE_NS/ple-$KIND-$TASK"
 IMAGE="cr.hf.co/$REPO:${REV:0:7}"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"

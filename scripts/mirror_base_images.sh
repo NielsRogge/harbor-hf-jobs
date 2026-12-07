@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy the PLE base images (digest-pinned linux/amd64 manifests; read from mirror.gcr.io,
 # Google's Docker Hub mirror, falling back to Docker Hub, which rate-limits Jobs egress) into the public
-# HF container repo huggingface/harbor-base-python with crane in an HF Job. crane copies the
+# HF container repo OpenEvals/harbor-base-python with crane in an HF Job. crane copies the
 # manifest bytes unchanged, so cr.hf.co/huggingface/harbor-base-python@<digest> is the same
 # image as python@<digest>, and the prebuilt task images (built on those digests) apply on it
 # exactly. Point HF_JOBS_BASE_IMAGES (harbor_hf/benchmarks/ple.yaml) at the mirror afterwards.
@@ -10,7 +10,7 @@
 #   the repo itself must exist and be public: Jobs can't pull private images)
 set -euo pipefail
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
-MIRROR="cr.hf.co/$NS/harbor-base-python"
+MIRROR="cr.hf.co/${HF_IMAGE_NAMESPACE:-OpenEvals}/harbor-base-python"
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"
