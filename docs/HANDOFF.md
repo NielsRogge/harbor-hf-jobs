@@ -324,6 +324,11 @@ verifier 47 / 277 / 337.
   tool-call arguments). Re-runs on fb5cae9: `6b171f96d4e4160c761c724e` (run
   `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-210620-b24803`) and `6b171fe7d4e4160c761c75a2`
   (run `ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-210802-961a82`).
+Re-run b24803 failed differently (first turn): together returned a tool call with an empty name
+and truncated JSON arguments (`{"request":{"page_size": 100}`); codex answered "unsupported call"
+and together then 400-rejected the history ("tool_calls[0].function.name must be a non-empty
+string"). Provider-side tool-call parsing glitch, unrelated to the relay change; replaced by
+re-run `6b1722eaee3e16bc21b11d02`.
 Codex attempts 2-3 (run ...-201427-8be712) finished ~21:40 UTC: 58 graded, 2 errors (the two
 pre-application trials above, 0.487 and 0.205 on partial deliverables; replaced by the re-runs).
 Tokens 327.5M input, 317.2M cached (96.9%), 3.14M output = $115.4 at together prices.
