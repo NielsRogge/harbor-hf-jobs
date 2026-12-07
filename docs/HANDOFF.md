@@ -294,6 +294,11 @@ Choice: terminus-2 on **deepinfra** (cheapest; terminus-2 sends no images), code
 - terminus-2, 3 attempts, 150-turn cap, deepinfra: orchestrator `6b16fe6fd4e4160c761ba1b2`
 - codex 0.162.1 pilot, 1 attempt, reasoning high + passed back, together: orchestrator
   `6b16fe70d4e4160c761ba1b9`
+Both cancelled at 18:47 UTC while still downloading the dataset (no sandboxes, no model spend):
+the OpenEvals org hit its 100 GB free private-storage limit (the image copy), so trace uploads and
+the run archive to OpenEvals/ple-harbor-traces would be refused. Relaunch with the same commands
+once storage is available (same env: HF_BILL_TO=huggingface, TRACES_REPO=OpenEvals/ple-harbor-traces,
+JOB_TIMEOUT=24h).
 
 ## Summary: all PLE runs (29 dev tasks, 3 attempts, mean over tasks)
 
