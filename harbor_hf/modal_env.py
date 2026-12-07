@@ -366,6 +366,7 @@ print("tcp:1.1.1.1:443", ip())
             f"setsid sh -c {shlex.quote(wrapped)} >/dev/null 2>&1 </dev/null & echo $!",
             cwd=cwd, env=env, timeout_sec=120)
         pid = (start.stdout or "").strip().splitlines()[-1:] or [""]
+        self.logger.debug(f"detached exec {base} pid={pid} rc={start.return_code} err={(start.stderr or '')[-300:]}")
         loop = asyncio.get_running_loop()
         deadline = None if timeout_sec is None else loop.time() + timeout_sec
         last_ok = loop.time()

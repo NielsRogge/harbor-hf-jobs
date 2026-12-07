@@ -46,6 +46,7 @@ case "$MODE" in
   run) ENTRY=scripts/run_benchmark.sh ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
+  modal-selftest) ENTRY=scripts/modal_selftest.sh; SANDBOX_BACKEND=modal ;;
   modal-cost) ENTRY=scripts/modal_cost.sh; SANDBOX_BACKEND=modal; : "${RUN:?MODE=modal-cost needs RUN=<job name(s)>}" ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
   *) echo "MODE must be run, regrade, selftest, lhtb-audit or modal-cost"; exit 1 ;;
