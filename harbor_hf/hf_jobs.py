@@ -1177,6 +1177,8 @@ class HFJobsEnvironment(BaseEnvironment):
         sbx = self._require()
         passback = ("HF_RELAY_REASONING_PASSBACK=0 "
                     if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
+        if os.environ.get("HF_RELAY_TEXT_ONLY") == "1":
+            passback += "HF_RELAY_TEXT_ONLY=1 "
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         await asyncio.to_thread(
