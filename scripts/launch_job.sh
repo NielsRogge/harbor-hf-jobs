@@ -11,6 +11,7 @@
 #   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
 #                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
 #   HF_TOKEN       defaults to the locally saved HF token
+#   JUDGE_API_KEY  the judge's API key (passed as a job secret); else JUDGE_API_KEY_FILE:
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
@@ -67,7 +68,10 @@ trap 'rm -f "$secrets_file"' EXIT
 chmod 600 "$secrets_file"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
 JUDGE_KEY_FILE="${JUDGE_API_KEY_FILE:-$HOME/.config/harbor-hf-jobs/judge_api_key}"
-if [[ -s "$JUDGE_KEY_FILE" ]]; then
+if [[ -n "${JUDGE_API_KEY:-}" ]]; then
+  printf 'JUDGE_API_KEY=%s\n' "$JUDGE_API_KEY" >> "$secrets_file"
+  echo "Judge key: passing JUDGE_API_KEY from the environment as a job secret"
+elif [[ -s "$JUDGE_KEY_FILE" ]]; then
   printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
   echo "Judge key: passing $JUDGE_KEY_FILE as a job secret"
 fi
