@@ -438,7 +438,8 @@ not world: 17/17 tasks scored; mean over tasks = 0.3420
 
 Notes: no image-limit failures on together (data-hall-device-takeoff graded 0.24 on all 3; earlier
 codex runs lost these trials to provider image limits). data-hall-mep-routing-offset has the first
-non-zero score of any model (0.674, checked above). 2/87 + 1 trials zero. Model cost (Harbor
+non-zero score of any model (0.674, checked above). 6 zero trials: data-hall-mep-routing x3,
+data-hall-mep-routing-offset x2, data-center-site-model x1. Model cost (Harbor
 agent_result usage at together $2/M in, $0.20/M cached, $10/M out): **~$186** = pilot $64.9 +
 attempts 2-3 $115.4 + re-runs $5.3 (+ $0.2 for the two invalid fb5cae9 re-runs and a cancelled one);
 523M input tokens of which 506M cached (96.7%), 4.97M output. The ~$900 estimate assumed a much
