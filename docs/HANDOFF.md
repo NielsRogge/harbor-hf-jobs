@@ -108,6 +108,32 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
+## Prebuilt images and the move to OpenEvals (2026-12-07)
+
+**Prebuilt single-stage images (done).** The 17 single-stage tasks and the 12 tests/Dockerfile
+verifiers no longer replay their Dockerfiles: `scripts/build_task_image.sh` built 29 private
+images (kaniko in a Job, FROM pinned to a digest) tagged `9ca4de8`, and `HF_JOBS_REPLAY_IMAGE_TEMPLATE`
+in `ple.yaml` applies their layers on the base (a task without an image falls back to replay).
+`HF_JOBS_BASE_IMAGES` maps each Dockerfile base to a digest in the public mirror
+`harbor-base-python` (`scripts/mirror_base_images.sh`, copied from mirror.gcr.io because Docker Hub
+rate-limits Jobs egress); a sandbox starts from it in ~5 s. Baseline before (Qwen4 run 8c38e1):
+non-world environment setup median 61 s, p90 89 s. Smoke tests: job 6b1671135f905d9800642ace
+(Docker Hub digests, GIT_REF f652733) and 6b1674a9dccc34da945cc238 (mirror, GIT_REF 224d65e),
+4 tasks each; timing comparison pending.
+
+**Move to the OpenEvals org (user request, 2026-12-07).** All eval artifacts go to `OpenEvals`;
+Jobs still run and bill under `huggingface` (OpenEvals is a free org: 100 GB private storage,
+traces use ~20 GB). Done: private `OpenEvals/lhtb-harbor-traces` (copy of deaa30b, 649 files) and
+`OpenEvals/terminal-bench-harbor-traces` (copy of c9b43fc, 256 files), file lists verified;
+configs and docs point there. Pending: container publishing is not enabled for OpenEvals
+(`Container publishing is not enabled for "OpenEvals"` on repo create), so the 41 private images
+(29 `ple-{task,verifier}-*:9ca4de8`, 12 `ple-world-*:e0c21fa`) and the public
+`harbor-base-python` are still only under `huggingface`. Once enabled: create the repos
+(private, base mirror public), run `scripts/copy_images.sh huggingface OpenEvals <repo:tag>...`,
+then repoint `ple.yaml` / `hf_jobs.py` / `probe_network.py` to `cr.hf.co/OpenEvals/...` and run a
+smoke test. The originals under `huggingface` stay (additive-only); the user may delete them.
+If anything wrote to the old `huggingface/*-harbor-traces` after the copy, re-sync it.
+
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
 Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),

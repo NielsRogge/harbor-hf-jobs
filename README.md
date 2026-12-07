@@ -129,7 +129,7 @@ through Inference Providers (default
 on `deepinfra`; `primeintellect` also serves it).
 
 ```bash
-export HF_BILL_TO=huggingface TRACES_REPO=huggingface/terminal-bench-harbor-traces
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/terminal-bench-harbor-traces
 
 # Smoke test: one task, a few turns
 BENCHMARK=terminal-bench TASKS=fin-saccr-rwa MAX_TURNS=5 scripts/launch_job.sh
