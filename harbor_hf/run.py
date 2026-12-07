@@ -13,6 +13,12 @@ route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub;
 prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
 TRACES_REPO while it runs and upload the run archive at the end.
 
+Sandboxes: SANDBOX=hf-jobs (default; harbor_hf.hf_jobs) or one of Harbor's own backends,
+SANDBOX=modal | e2b | daytona, which build the task images themselves (credentials: MODAL_TOKEN_ID
++ MODAL_TOKEN_SECRET, E2B_API_KEY, DAYTONA_API_KEY). With a Harbor backend, only tasks that backend
+can't run at all are left out (PROVIDER_UNSUPPORTED below); the rest run, and a provider's
+remaining limits show up as failed trials with their exception.
+
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
   codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
@@ -37,6 +43,15 @@ from harbor_hf import benchmark
 
 ROUTER = "https://router.huggingface.co/v1"
 RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
+SANDBOXES = ["hf-jobs", "modal", "e2b", "daytona"]
+# What Harbor 0.20.0's own backends can't run at all (per trial they would only fail at once).
+# Modal and Daytona run docker-compose tasks with Docker-in-Docker and allocate GPUs.
+PROVIDER_UNSUPPORTED = {
+    "e2b": {"compose": "docker-compose task (Harbor's E2B backend has no compose support)",
+            "gpu": "needs a GPU (E2B has none)"},
+}
+PROVIDER_CREDENTIALS = {"modal": ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"], "e2b": ["E2B_API_KEY"],
+                        "daytona": ["DAYTONA_API_KEY"]}
 
 
 def _env(name: str, default=None):
@@ -51,6 +66,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--model-id", default=_env("MODEL_ID"))
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex"])
+    ap.add_argument("--sandbox", default=_env("SANDBOX", "hf-jobs"), choices=SANDBOXES,
+                    help="sandbox backend (default hf-jobs)")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
     ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
     ap.add_argument("--max-turns", type=int, default=_env("MAX_TURNS"))
@@ -168,6 +185,33 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     return out
 
 
+def provider_unsupported(sandbox: str, root: Path, ids: list[str]) -> dict[str, str]:
+    """Tasks a Harbor backend (modal, e2b, daytona) can't run at all, with the reason."""
+    import tomllib
+
+    rules = PROVIDER_UNSUPPORTED.get(sandbox, {})
+    out: dict[str, str] = {}
+    for t in ids:
+        env = tomllib.loads((root / t / "task.toml").read_text()).get("environment", {})
+        why = []
+        if "compose" in rules and _compose_services(root / t / "environment") > 1:
+            why.append(rules["compose"])
+        if "gpu" in rules and int(env.get("gpus") or 0) > 0:
+            why.append(rules["gpu"])
+        if why:
+            out[t] = "; ".join(why)
+    return out
+
+
+def environment_config(sandbox: str) -> dict:
+    if sandbox == "hf-jobs":
+        return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
+    missing = [v for v in PROVIDER_CREDENTIALS[sandbox] if not _env(v)]
+    if missing:
+        raise SystemExit(f"SANDBOX={sandbox} needs {', '.join(missing)}")
+    return {"type": sandbox, "force_build": False, "delete": True}
+
+
 def _drop_unset(d):
     """Agent kwargs whose value expanded to "" or "default" are not sent (provider default)."""
     if isinstance(d, dict):
@@ -179,6 +223,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = _env("HF_BILL_TO")
     if a.agent == "codex":
+        if a.sandbox != "hf-jobs":
+            raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
         if d.get("web_search"):
@@ -216,6 +262,8 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
+    if a.sandbox != "hf-jobs":
+        tag += f"-{a.sandbox}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
@@ -271,12 +319,13 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
-    bad = unsupported(root, ids)
+    bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)
+    print(f"Sandbox: {a.sandbox}")
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")
         if not skip_unsupported:
-            raise SystemExit(f"{len(bad)} task(s) need what the HF Jobs backend can't do yet; "
+            raise SystemExit(f"{len(bad)} task(s) need what the {a.sandbox} backend can't do yet; "
                              "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
         ids = [t for t in ids if t not in bad]
         tasks = ids
@@ -291,8 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
         "timeout_multiplier": 1.0, **job_level,
-        "environment": {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment",
-                        "force_build": False, "delete": True},
+        "environment": environment_config(a.sandbox),
         "agents": [agent_config(profile, a, model)],
         "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
     }

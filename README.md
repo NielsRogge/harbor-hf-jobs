@@ -155,6 +155,23 @@ A score over the 43 tasks is therefore **not** comparable to the official 66-tas
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
 
+### Other sandbox providers (Modal, E2B, Daytona)
+
+`SANDBOX=modal | e2b | daytona` swaps the HF Jobs backend for one of Harbor's own, which
+build the task's Dockerfile as a real image (no replay limits). The orchestrator still runs
+in an HF CPU Job; `scripts/launch_job.sh` passes the provider's key from your environment as
+a job secret (`MODAL_TOKEN_ID` + `MODAL_TOKEN_SECRET`, `E2B_API_KEY`, `DAYTONA_API_KEY`).
+
+```bash
+SANDBOX=modal BENCHMARK=terminal-bench TASKS=all N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 \
+  JOB_TIMEOUT=24h scripts/launch_job.sh
+```
+
+Modal and Daytona run docker-compose tasks with Docker-in-Docker and allocate GPUs, so
+every task is attempted; E2B has neither, so its 11 compose and 3 GPU tasks are skipped
+(52 run). Anything else a provider can't do shows up as a failed trial with its exception.
+E2B's free Hobby tier also caps sandboxes at 1 hour, 8 GiB of RAM and 10 at once.
+
 ## Dataset layout
 
 | Path | Written |
