@@ -26,6 +26,12 @@ landlock: abi 6 [...])`.
   (e.g. nbody-accel-iterative for tencent/Hy4, and sokoban for Qwen4-35B-A3B right after an
   in-sandbox verifier run).
 
+Cross-run check (each run's results json): duckdb-optimizer-closure failed only for Qwen4-35B-A3B. DeepSeek-V4.1-Flash
+and Hy4 solved it, and GLM-5.3-Flash, both Inkling-2 models and Hy4-flash were graded. Their trajectories show similar
+workloads: DuckDB builds, `memory_limit` and `threads` pragmas. Sandbox errors hit every run except the two Inkling runs
+(0-5 of 77 trials each). nbody-accel-iterative and sokoban recur across models, and the duckdb failures and Hy4's
+nbody failure all fall on Dec 5-6, so timing may matter as much as the task.
+
 Questions for the team:
 1. What was the termination reason of these pods (OOMKilled, evicted for ephemeral storage, node
    loss)?
