@@ -334,6 +334,10 @@ def main(argv: list[str] | None = None) -> int:
                              "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
         ids = [t for t in ids if t not in bad]
         tasks = ids
+    if a.sandbox == "e2b":
+        from harbor_hf.providers import inline_copy_from_tasks
+
+        inline_copy_from_tasks(root, ids)
     hook = profile.prepare_hook()
     if hook:
         root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent,
