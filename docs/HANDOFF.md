@@ -143,6 +143,16 @@ graded with 0 errors, every image (incl. `ple-world-engineers-estimate-check:e0c
 (commit 846f322). OpenEvals is now on the Team plan.
 If anything wrote to the old `huggingface/*-harbor-traces` after the copy, re-sync it.
 
+**Private image pulls (2026-12-08).** Jobs can now pull private cr.hf.co images: a plain Job
+(6b180de0126924c4c850018a) and `Sandbox.create` with huggingface_hub 2.6.0 (6b180de46c8590431150f812)
+both started from `cr.hf.co/openevals/ple-world-engineers-estimate-check:e0c21fa` with no credentials
+passed (cold sandbox start 173 s for the 7 GB image, about the same as streaming). `HF_JOBS_PRIVATE_PULL=1`
+(c338add) starts sandboxes from the prebuilt world/task/verifier images directly; off by default,
+streaming stays the fallback. Same day the Hub's registry token endpoint started rejecting
+`service=container_registry` (HTTP 400, expects `https://cr.hf.co`), which broke layer streaming too;
+fixed in 49dc98a (service and realm read from the registry's 401 challenge). First direct-pull smoke
+(6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02.
+
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
 Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
