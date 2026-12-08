@@ -151,7 +151,7 @@ passed (cold sandbox start 173 s for the 7 GB image, about the same as streaming
 streaming stays the fallback. Same day the Hub's registry token endpoint started rejecting
 `service=container_registry` (HTTP 400, expects `https://cr.hf.co`), which broke layer streaming too;
 fixed in 49dc98a (service and realm read from the registry's 401 challenge). First direct-pull smoke
-(6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02.
+(6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02 (GLM-5.3-Flash, fireworks-ai, terminus-2, 4 tasks) pulled all 4 images directly, 0 errors, mean 0.258. Setup: single-stage tasks 21-26 s (streaming: 25-26 s); world engineers-estimate-check 215 s (streaming: 164 s). Direct pulls are no faster: every sandbox still pulls the full image cold, so the flag stays opt-in (default off) until Jobs caches images; it is simpler, so switch once a cached/lazy pull lands (Corentin mentioned a Xet-backed lazy containerd snapshotter PoC).
 
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
