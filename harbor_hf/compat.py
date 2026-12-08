@@ -6,7 +6,8 @@
 Static check of each task's agent environment (``environment/``) and, for
 ``environment_mode = "separate"``, its verifier environment (``tests/``) against what
 ``HFJobsEnvironment`` supports: one sandbox per environment (no docker-compose
-sidecars), CPU flavors only, and a Dockerfile that can be replayed.
+sidecars), a CPU or GPU flavor big enough (GPU types: the task's gpu_types or
+HF_JOBS_GPU_TYPES), and a Dockerfile that can be replayed.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile
+from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile, gpu_flavor
 from harbor_hf.image_files import image_user, is_image_ref
 
 _USER_CACHE: dict[str, str | None] = {}
@@ -89,10 +90,12 @@ def env_problems(env_dir: Path, cfg: dict, what: str) -> list[str]:
     problems = []
     if (env_dir / "docker-compose.yaml").exists() or (env_dir / "docker-compose.yml").exists():
         problems.append(f"{what}: docker-compose (multi-container)")
-    if cfg.get("gpus"):
-        problems.append(f"{what}: needs {cfg['gpus']} GPU")
     cpus, mem_gb = cfg.get("cpus", 1), cfg.get("memory_mb", 1024) / 1024
-    if not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
+    if cfg.get("gpus"):
+        if not gpu_flavor(cfg["gpus"], cfg.get("gpu_types"), cpus, mem_gb):
+            problems.append(f"{what}: no GPU flavor with {cfg['gpus']} x {cfg.get('gpu_types') or 'any'} "
+                            f"GPU, {cpus} vCPU / {mem_gb:.0f} GB")
+    elif not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
         problems.append(f"{what}: no flavor with {cpus} vCPU / {mem_gb:.0f} GB")
     dockerfile = env_dir / "Dockerfile"
     if dockerfile.exists():

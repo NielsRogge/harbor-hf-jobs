@@ -55,7 +55,9 @@ def summarize(job: Path) -> dict:
         if res is None:
             continue
         n_finished += 1
-        task = trial.name.split("__")[0]
+        # The task dir's name (trial names truncate it to 32 chars; FantasticML's contain "__").
+        task = (((res.get("config") or {}).get("task") or {}).get("path") or "").rstrip("/").rsplit("/", 1)[-1] \
+            or trial.name.rsplit("__", 1)[0]
         reward = _reward(res)
         if reward is not None:
             tasks[task]["rewards"].append(reward)

@@ -50,7 +50,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--tasks", default=_env("TASKS"))
     ap.add_argument("--model-id", default=_env("MODEL_ID"))
     ap.add_argument("--provider", default=_env("PROVIDER"))
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex"])
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle"],
+                    help="oracle: apply the task's reference solution (no model; checks sandboxes + verifier)")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
     ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
     ap.add_argument("--max-turns", type=int, default=_env("MAX_TURNS"))
@@ -113,11 +114,32 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
                        check=True, stdout=subprocess.DEVNULL)
         root = next(dest.rglob("task.toml")).parent.parent
+    elif st == "git":
+        # A git repo pinned to a commit; only the selected task dirs are checked out (sparse).
+        # Git LFS files are fetched for the selected tasks only (e.g. FantasticML's 3DGS scenes).
+        url, rev = profile.fmt(profile.source["url"]), profile.revision
+        tdir = profile.source.get("tasks_dir", "tasks").strip("/")
+        prefix = profile.source.get("task_prefix", "")
+        env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
+        if not (dest / ".git").exists():
+            subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", "-q", url, str(dest)],
+                           check=True, env=env)
+        git = ["git", "-C", str(dest)]
+        sparse = [f"/{tdir}/{prefix}{t}/" for t in tasks] if tasks else [f"/{tdir}/"]
+        subprocess.run([*git, "sparse-checkout", "set", "--no-cone", *sparse], check=True, env=env)
+        subprocess.run([*git, "checkout", "-q", "--detach", rev], check=True, env=env)
+        if shutil.which("git-lfs") and not _env("GIT_LFS_SKIP"):  # GIT_LFS_SKIP=1: local dry runs
+            include = ",".join(s.strip("/") + "/**" for s in sparse)
+            subprocess.run([*git, "lfs", "pull", "--include", include], check=True)
+        root = dest / tdir
     elif st == "local":
         root = Path(profile.fmt(profile.source["path"]))
     else:
         raise SystemExit(f"Unknown source type {st!r}")
     ids = sorted(p.parent.name for p in root.glob("*/task.toml"))
+    prefix = profile.source.get("task_prefix", "")
+    if tasks and prefix:
+        tasks = [t if t.startswith(prefix) else prefix + t for t in tasks]
     if tasks:
         missing = sorted(set(tasks) - set(ids))
         if missing:
@@ -160,7 +182,7 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
             if (p.startswith("agent env: ") and prebuilt
-                    and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
+                    and not any(k in p for k in ("docker-compose", "GPU", "no flavor", "no GPU flavor"))):
                 continue
             keep.append(p)
         if keep:
@@ -178,6 +200,8 @@ def _drop_unset(d):
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = _env("HF_BILL_TO")
+    if a.agent == "oracle":
+        return {"name": "oracle"}
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
@@ -216,6 +240,8 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
+    if a.agent == "oracle":
+        return (f"{prefix}-oracle-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
@@ -265,13 +291,17 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.setdefault("HF_TRACES_CARD", str((repo_root / card).resolve()))
     if traces_repo and profile.traces.get("repo") and traces_repo != profile.fmt(profile.traces["repo"]):
         print(f"Note: traces go to {traces_repo}, not the profile's {profile.fmt(profile.traces['repo'])}")
-    print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset'))}"
+    print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset') or profile.source.get('url'))}"
           f"@{profile.revision}")
-    if not a.dry_run:
+    if not a.dry_run and a.agent != "oracle":
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids)
+    for t, why in (profile.skip or {}).items():  # protocol exclusions, e.g. FantasticML's H100-only tasks
+        t = t if t in ids else profile.source.get("task_prefix", "") + t
+        if t in ids and not (tasks and t in tasks and _env("FORCE_SKIPPED")):
+            bad[t] = why
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")

@@ -1,0 +1,53 @@
+# FantasticML (https://fantastic-ml.com, github.com/imbernoulli/fantastic-ml): 48 open ML-research
+# tasks. The agent edits a codebase for 6-30 h with GPUs and internet; a separate verifier
+# container (tests/Dockerfile on the task's evaluation image) runs the submission on every scored
+# setting for up to 92 h and writes a reward in [0, 1]. Score = mean task score (x100 on the site).
+# docs/FANTASTIC_ML.md has the details.
+#
+# On HF Jobs: both containers become GPU sandboxes started from the task's digest-pinned images
+# (agent: [environment] docker_image; verifier: tests/Dockerfile replayed on the eval image).
+# Each GPU-only docker-compose.yaml just reserves GPUs and sets shm_size, so it is ignored, like
+# the repo's own daytona_env.py does. Jobs offer H200 but no H100. The task table's "Runs on"
+# column allows H200 for 43 tasks; the 5 "H100 only" tasks are skipped (below), and so is the
+# one CPU task, whose 48 vCPUs no CPU flavor has.
+name: fantastic-ml
+title: FantasticML
+source:
+  type: git
+  url: https://github.com/imbernoulli/fantastic-ml.git
+  revision: "${FML_REVISION:-d6a3c4516643423ff279dcfa9c7752ef2b0f7fa8}"   # main, 2026-12-07
+  tasks_dir: tasks
+  task_prefix: "fantastic-ml__"   # TASKS may omit it
+sandbox:
+  HF_JOBS_GPU_TYPES: "H100,H200"  # the README's `--ek gpu_types=H100,H200`; Jobs pick H200
+  HF_JOBS_START_TIMEOUT: 7200     # images are 6-224 GB (task build_timeout_sec is 7200)
+  HF_JOBS_START_ATTEMPTS: 2
+  HF_JOBS_MAX_PARALLEL_STARTS: 4
+agents:
+  terminus-2:
+    llm_call_kwargs:
+      reasoning_effort: "${REASONING_EFFORT:-high}"   # the leaderboard uses the highest effort
+  codex: {reasoning_effort: high}
+harbor:
+  timeout_multiplier: 1.0
+  quiet: true
+scoring:
+  metric: mean
+skip:
+  # "Runs on: H100 only" in the README's task table: an evaluation on H200 is not valid.
+  security-availability-poisoning: "H100 only (HF Jobs have no H100)"
+  ai4bio-conformational-ensemble-train: "H100 only (HF Jobs have no H100)"
+  spec-drafter-block-head: "H100 only (HF Jobs have no H100)"
+  cv-video-sparse-attention: "H100 only (HF Jobs have no H100)"
+  robo-humanoid-motion-tracking: "H100 only (HF Jobs have no H100)"
+traces:
+  repo: "{namespace}/fantastic-ml-harbor-traces"
+  job_prefix: fml
+  card: harbor_hf/dataset_card_fantastic_ml.md
+defaults:
+  tasks: all
+  model_id: tencent/Hy4
+  provider: deepinfra
+  n_attempts: 1
+  n_concurrent: 8
+  skip_unsupported: true

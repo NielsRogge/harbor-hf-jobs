@@ -15,6 +15,8 @@ where traces go. harbor_hf.run and harbor_hf.scoring read it; the sandbox backen
       tasks_dir: tasks
       # type: harbor_hub          # a Harbor Hub dataset, e.g. silrlab/long-horizon-terminal-bench-2.0
       # dataset: org/name
+      # type: git                 # a git repo: url, revision (commit), tasks_dir, task_prefix
+      # url: https://github.com/org/repo.git
     prepare: harbor_hf.benchmarks.ple:prepare   # optional hook(task_root, task_ids, ctx) -> task_root
     sandbox:                      # defaults for HF_JOBS_* (env vars set by the user win)
       HF_JOBS_SERVICE_PORTS: 5000-5020,5432
@@ -35,6 +37,8 @@ where traces go. harbor_hf.run and harbor_hf.scoring read it; the sandbox backen
       repo: OpenEvals/ple-harbor-traces
       job_prefix: ple
       card: harbor_hf/dataset_card.md   # README of a new traces dataset
+    skip: {task: reason}          # tasks never run (protocol exclusions); counted as unsupported
+                                  # (FORCE_SKIPPED=1 runs them when named in TASKS)
     defaults: {tasks: all, n_attempts: 3, n_concurrent: 29, model_id: ..., provider: ...,
                skip_unsupported: false}
 
@@ -71,6 +75,7 @@ class Profile:
     scoring: dict[str, Any] = field(default_factory=dict)
     traces: dict[str, Any] = field(default_factory=dict)
     defaults: dict[str, Any] = field(default_factory=dict)
+    skip: dict[str, str] = field(default_factory=dict)
     path: Path | None = None
 
     # ------------------------------------------------------------------ source

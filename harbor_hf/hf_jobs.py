@@ -60,6 +60,8 @@ Environment variables:
     HF_TOKEN                          token with job.write on the namespace
     HF_JOBS_NAMESPACE                 user or org to run and bill Jobs under
     HF_JOBS_FLAVOR                    force a flavor instead of sizing from the task
+    HF_JOBS_GPU_TYPES                 GPU types a GPU task may get, e.g. "H100,H200" (default:
+                                      the task's gpu_types). Jobs offer A100 and H200 (no H100)
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
@@ -118,6 +120,38 @@ _CPU_FLAVORS = [
     ("cpu-xl", 16, 124),
     ("cpu-performance", 32, 256),
 ]
+
+# (name, GPU type, GPU count, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
+# Jobs offer no H100; H200 flavors stand in where a task allows it (HF_JOBS_GPU_TYPES).
+_GPU_FLAVORS = [
+    ("a100-large", "A100", 1, 12, 142),
+    ("h200", "H200", 1, 23, 256),
+    ("a100x4", "A100", 4, 48, 568),
+    ("h200x2", "H200", 2, 46, 512),
+    ("a100x8", "A100", 8, 96, 1136),
+    ("h200x4", "H200", 4, 92, 1024),
+    ("h200x8", "H200", 8, 184, 2048),
+]
+
+
+def gpu_flavor(gpus: int, gpu_types: list[str] | None, cpus: float, mem_gb: float) -> str | None:
+    """Cheapest GPU flavor with at least `gpus` GPUs of an allowed type, `cpus` and `mem_gb`.
+
+    Allowed types: HF_JOBS_GPU_TYPES (comma list, e.g. "H100,H200") if set, else the task's
+    gpu_types, else any. A flavor may have more GPUs than asked for; the agent environment then
+    sees only the first `gpus` (CUDA_VISIBLE_DEVICES).
+    """
+    override = os.environ.get("HF_JOBS_GPU_TYPES")
+    types = [t.strip().upper() for t in override.split(",")] if override else gpu_types
+    types = {t.upper() for t in types or []}
+    for name, typ, n, vcpu, ram in _GPU_FLAVORS:
+        if (not types or typ in types) and n >= gpus and vcpu >= cpus and ram >= mem_gb:
+            return name
+    return None
+
+
+def flavor_gpus(flavor: str) -> int:
+    return next((n for name, _, n, _, _ in _GPU_FLAVORS if name == flavor), 0)
 
 _CONFINE_PATH = "/opt/.hf-jobs-noconnect.py"
 # Exec argv with outbound TCP connect denied (Landlock ABI >= 4), except to the TCP ports
@@ -745,6 +779,7 @@ class HFJobsEnvironment(BaseEnvironment):
     @override
     def capabilities(self) -> EnvironmentCapabilities:
         return EnvironmentCapabilities(
+            gpus=True,
             disable_internet=True,
             network_allowlist=True,
             network_allowlist_hostnames=True,
@@ -832,6 +867,12 @@ class HFJobsEnvironment(BaseEnvironment):
             return forced
         cpus = self._effective_cpus or 1
         mem_gb = (self._effective_memory_mb or 1024) / 1024
+        if self._effective_gpus:
+            types = self.task_env_config.gpu_types
+            if flavor := gpu_flavor(self._effective_gpus, types, cpus, mem_gb):
+                return flavor
+            raise ValueError(f"No HF Jobs GPU flavor has {self._effective_gpus} x {types or 'any'} "
+                             f"GPU, {cpus} vCPU and {mem_gb:.0f} GB (HF_JOBS_GPU_TYPES widens the types)")
         for name, vcpu, ram in _CPU_FLAVORS:
             if vcpu >= cpus and ram >= mem_gb:
                 return name
@@ -882,6 +923,10 @@ class HFJobsEnvironment(BaseEnvironment):
                                  1800 if (self._prebuilt or use_task_image) else 600)))
 
         await self._load_image_env()
+        if self._effective_gpus and flavor_gpus(flavor) > self._effective_gpus:
+            # Bigger machine than asked for (e.g. 3 GPUs -> h200x4): expose only the task's GPUs
+            # to everything Harbor runs (agent and verifier).
+            self._state.env["CUDA_VISIBLE_DEVICES"] = ",".join(map(str, range(self._effective_gpus)))
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
