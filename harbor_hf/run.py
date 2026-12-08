@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"JOB_NAME={name}")
     print(json.dumps({k: v for k, v in config.items() if k != "agents"}, indent=1))
     print("agent:", json.dumps({k: v for k, v in config["agents"][0].items() if k != "kwargs"}),
-          "kwargs:", sorted(config["agents"][0]["kwargs"]))
+          "kwargs:", sorted(config["agents"][0].get("kwargs", {})))
     if a.dry_run:
         return 0
 
