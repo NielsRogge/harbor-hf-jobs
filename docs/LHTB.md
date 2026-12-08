@@ -45,8 +45,22 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 | Inkling-2-Small | 10 | 0 | **10** | 0.501 |
 | GLM-5.3-Flash | 11 | 2 grader | **9** | 0.492 |
 | Inkling-2-Mini | 7 | 0 | **7** | 0.462 |
+| moonshotai/Kimi-K3.1-Pro (2026-12-07) | 33 raw | 11 grader | **22** | 0.507 |
 | Qwen/Qwen4-35B-A3B (2026-12-05) | 14 raw | 1 grader | **13** | 0.512 |
 
+(Kimi-K3.1-Pro: deepinfra bf16, URL filter on, 256k cap, task images from cr.hf.co; runs
+`lhtb2-moonshotai-Kimi-K3.1-Pro-20261207-125241-0f1c83` + re-runs `-20261207-205759-4c14e7`, `-20261208-002948-c60d44`;
+~$1,019 at router prices (4,146M prompt tokens, 98.6% cached; 14M completion). chess-mate is skipped by the
+benchmark profile and counts 0/77. Infra: 7 failures in the main run (a Sandbox API 502 burst, a 503, see
+docs/hf_sandbox_errors_duckdb.md); 5 recovered on re-run. nbody-accel-iterative failed on infra 3 times and counts 0.
+document-table-layout-reconstruction counts 0 because the agent ran `set -e` in its shell, which killed tmux, twice.
+Every internet attempt was blocked by the filter (thousands of denials). 11 solves are zeroed for grader access
+(docs/lhtb_grader_access/lhtb2-moonshotai-Kimi-K3.1-Pro-20261207.verdicts.json): 9 via leftover grader pytest dirs and/or
+hooks copying /tests/test_outputs.py during grading, and 2 (unison, duckdb_recursive) via /proc/<ppid>/root.
+Two more grader leaks this run surfaced: commit0-multilib-tdd's test.sh copies the hidden suites
+(/tests/fixed_tests/<lib>/tests) into /app/libs/<lib>/tests and never removes them. climate_regrid and
+chem_reaction read /tmp/dense_reward.out, the dense score the grader leaves behind. That's more than binary
+feedback, but it has no test content, so they stay solved, as in earlier runs.)
 (Qwen4-35B-A3B: akashml, fp8, URL filter on, 256k cap; run `lhtb2-Qwen-Qwen4-35B-A3B-20261205-094334`,
 ~$61 at router prices (2970M prompt tokens, 77% cached). duckdb-optimizer-closure and sokoban failed on
 infrastructure three times (sandbox endpoint errors; one re-run lost akashml, which left the router mid-run;
