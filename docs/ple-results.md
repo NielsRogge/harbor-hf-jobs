@@ -62,7 +62,7 @@ between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8,
   Kimi-K3.1-Pro's Codex run used together because deepinfra's route refuses requests with 40+
   images; it hit no image limit. Three of its Codex attempts on `pre-application-capacity-response`
   ended in a relay stream timeout (the relay sent codex no keep-alive while a long tool call
-  streamed) and were re-run, one of them after a relay fix.
+  streamed) and were re-run, two of them after a relay fix.
 
 Per-task tables, costs and the commands that reproduce each score from the run results are in
 [`docs/HANDOFF.md`](HANDOFF.md). Traces are kept in a private dataset because they contain task
