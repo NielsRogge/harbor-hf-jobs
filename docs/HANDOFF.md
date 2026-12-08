@@ -148,6 +148,7 @@ PR #7 merged). terminus-2 results carry a protocol note (user's decision).
 | PR | Results | Live rank (2026-12-02) |
 |---|---|---|
 | https://huggingface.co/tencent/Hy4/discussions/5 | terminus-2 34.9 | 1 |
+| https://huggingface.co/moonshotai/Kimi-K3.1-Pro/discussions/31 (2026-12-08, new PR; the user's own #29 there is Terminal-Bench, left untouched) | Codex 34.0, terminus-2 35.3 | |
 | https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/18 | Codex 27.8, terminus-2 23.1 | 2, 6 |
 | https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/81 | terminus-2 27.3, Codex 15.2 | 3, 11 |
 | https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
@@ -160,6 +161,8 @@ that file as on main and put the results in `.eval_results/ple.yaml` (the name G
 entry uses), so they show while open. The board lists both harness rows per model.
 
 Re-check with the skill's `sweep_eval_prs.py` (dry run first).
+Kimi-K3.1-Pro (user OK 2026-12-08): row added to docs/ple-results.md on branch claude/ple-kimi-k3.1-pro
+(needs merging into main for the PR's source link to show it); spec entry in docs/ple-eval-results-spec.json.
 
 ## In flight (2026-12-03): Codex reruns with reasoning passed back
 

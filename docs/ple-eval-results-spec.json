@@ -100,5 +100,25 @@
     "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (deepinfra)."
    }
   ]
+ },
+ {
+  "repo": "moonshotai/Kimi-K3.1-Pro",
+  "source_url": "https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md",
+  "source_name": "harbor-hf-jobs PLE results",
+  "origin": "the results table of https://github.com/NielsRogge/harbor-hf-jobs/blob/main/docs/ple-results.md (Kimi-K3.1-Pro row, Codex column and terminus-2 column)",
+  "results": [
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 34.0,
+    "notes": "Harness: Codex 0.162.1 (reasoning effort high, reasoning passed back between turns), 6-hour limit per task. Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (together)."
+   },
+   {
+    "dataset": "google/physical-engineerings-last-exam",
+    "task_id": "overall-score",
+    "value": 35.3,
+    "notes": "Harness: Harbor terminus-2 with a 150-turn cap, no image input and no MCP client (not the leaderboard protocol). Mean of 3 runs on the 29 dev tasks. Community run by Hugging Face on HF Jobs sandboxes; model served via Inference Providers (deepinfra)."
+   }
+  ]
  }
 ]
