@@ -20,6 +20,9 @@ No harbor imports: the probe (harbor_hf.probe_world) uses this too.
 from __future__ import annotations
 
 import json
+import re
+import urllib.error
+import urllib.parse
 import urllib.request
 
 from huggingface_hub import get_token, whoami
@@ -73,14 +76,26 @@ def is_private_hf_image(image: str) -> bool:
     return image.startswith("cr.hf.co/")
 
 
+def _auth_challenge(host: str) -> tuple[str, str]:
+    """Token realm and service from the registry's 401 challenge (the Hub changed the
+    service name on 2026-12-08, from "container_registry" to "https://cr.hf.co")."""
+    try:
+        urllib.request.urlopen(f"https://{host}/v2/", timeout=30)
+    except urllib.error.HTTPError as e:
+        params = dict(re.findall(r'(\w+)="([^"]*)"', e.headers.get("WWW-Authenticate", "")))
+        if "realm" in params:
+            return params["realm"], params.get("service", f"https://{host}")
+    return "https://huggingface.co/api/registry/token", f"https://{host}"
+
+
 def _image_meta(image: str) -> tuple[str, str, dict, dict]:
     """Pull-only bearer token, blob base URL, platform manifest and config of a cr.hf.co image."""
     host, repo, tag = split_image(image)
     hf_token = get_token()
     user = whoami(token=hf_token)["name"]
+    realm, service = _auth_challenge(host)
     req = urllib.request.Request(
-        f"https://huggingface.co/api/registry/token?service=container_registry"
-        f"&scope=repository:{repo}:pull")
+        f"{realm}?service={urllib.parse.quote(service, safe='')}&scope=repository:{repo}:pull")
     import base64
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{hf_token}".encode()).decode())
     with urllib.request.urlopen(req, timeout=60) as r:
