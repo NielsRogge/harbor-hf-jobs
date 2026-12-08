@@ -193,14 +193,16 @@ commands > 60 KB run from a script file) in `ple-Amazon-FMR-Ergo-modal-20261207-
 --extra <rerun>:seismic-diaphragm-shear`. Ergo has no image input on any provider (router 404 "No endpoints
 found that support image input"); the 4 drawing-heavy tasks (data-hall-*, division-26) score 0 on every attempt.
 
-**Result: codex 0.162.1 (relace, reasoning high, 29 x 3, 6 h, Modal sandboxes): 0.272 (provisional)**
-(world 0.271, other 0.273). Attempt 1 = pilot `ple-Amazon-FMR-Ergo-codex-modal-20261207-203010-ddc973`
-(orchestrator 6b17159aee3e16bc21b0b49b); attempts 2-3 = `ple-Amazon-FMR-Ergo-codex-modal-20261207-211234-11a205`
-(6b171fabee3e16bc21b0ff1c, N_CONCURRENT=12); all with `HF_RELAY_TEXT_ONLY=1`. Score: base = attempts 2-3,
-`--extra <pilot>:<task>` for all 29 tasks, `--drop <2-3 run>:seismic-diaphragm-shear=0.2806722689075631
---extra ple-Amazon-FMR-Ergo-codex-modal-20261208-003759-2ce5c2:seismic-diaphragm-shear` (its 429 trial, re-run
-alone, clean). Pending: the pilot's data-hall-mep-routing trial (0.0, 429), re-run in
-`ple-Amazon-FMR-Ergo-codex-modal-20261207-225352-f577c2` (6b1738e4ee3e16bc21b1f695); replace with --drop/--extra.
+**Result: codex 0.162.1 (relace, reasoning high, 29 x 3, 6 h, Modal sandboxes): 0.272**
+(world 0.271, other 0.273). Attempt 1 = pilot `ple-Amazon-FMR-Ergo-codex-modal-20261207-203010-ddc973` (P;
+orchestrator 6b17159aee3e16bc21b0b49b); attempts 2-3 = `ple-Amazon-FMR-Ergo-codex-modal-20261207-211234-11a205`
+(B; 6b171fabee3e16bc21b0ff1c, N_CONCURRENT=12); all with `HF_RELAY_TEXT_ONLY=1`. Two 429 trials re-run alone
+(clean): seismic-diaphragm-shear in `ple-Amazon-FMR-Ergo-codex-modal-20261208-003759-2ce5c2` (S) and the
+pilot's data-hall-mep-routing in `ple-Amazon-FMR-Ergo-codex-modal-20261207-225352-f577c2` (D). Score
+(the pilot is listed first so --drop applies to it; tasks take B as base, --extra appends P):
+`python -m harbor_hf.scoring --benchmark ple P B $(for t in <29 tasks>; do echo --extra P:$t; done)
+--drop B:seismic-diaphragm-shear=0.2806722689075631 --extra S:seismic-diaphragm-shear
+--drop P:data-hall-mep-routing=0.0 --extra D:data-hall-mep-routing`.
 division-26-specifications hits relace's rate limit even at 2 concurrent (its requests are huge): kept as
 scored (provider limit; 0.244, 0.269, 0.220), caveat. Cancelled: the first pilot (6b17117e..., trials died on
 the image 404) and the first 29 x 2 launch (429s at ~40 concurrent agents together with the pilot).
