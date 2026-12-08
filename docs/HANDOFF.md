@@ -127,16 +127,20 @@ remaining ~25 s is sandbox creation plus streaming the layers. Run 1 applied all
 orchestrator hit JOB_TIMEOUT while data-hall-mep-routing's agent was still working (no archive).
 
 **Move to the OpenEvals org (user request, 2026-12-07).** All eval artifacts go to `OpenEvals`;
-Jobs still run and bill under `huggingface` (OpenEvals is a free org: 100 GB private storage,
+Jobs still run and bill under `huggingface` (OpenEvals is on the Team plan since 2026-12-07;
 traces use ~20 GB). Done: private `OpenEvals/lhtb-harbor-traces` (copy of deaa30b, 649 files) and
 `OpenEvals/terminal-bench-harbor-traces` (copy of c9b43fc, 256 files), file lists verified;
-configs and docs point there. Pending: container publishing is not enabled for OpenEvals
-(`Container publishing is not enabled for "OpenEvals"` on repo create), so the 41 private images
-(29 `ple-{task,verifier}-*:9ca4de8`, 12 `ple-world-*:e0c21fa`) and the public
-`harbor-base-python` are still only under `huggingface`. Once enabled: create the repos
-(private, base mirror public), run `scripts/copy_images.sh huggingface OpenEvals <repo:tag>...`,
-then repoint `ple.yaml` / `hf_jobs.py` / `probe_network.py` to `cr.hf.co/OpenEvals/...` and run a
-smoke test. The originals under `huggingface` stay (additive-only); the user may delete them.
+configs and docs point there. Images (done 2026-12-07 after the user enabled container repos and
+upgraded OpenEvals to Team; the free plan's 100 GB filled up: world images are up to 7.4 GB each):
+all 45 copied with `scripts/copy_images.sh` (crane, digests verified): 29 private
+`ple-{task,verifier}-*:9ca4de8`, 12 private `ple-world-*:e0c21fa`, and the public
+`harbor-base-python` (4 tags). Registry references must be lowercase: `cr.hf.co/openevals/...`
+(the Hub repo is `OpenEvals/...`). `ple.yaml`, `hf_jobs.py` and `probe_network.py` point there.
+The originals under `huggingface` stay (additive-only); the user may delete them.
+Verified by smoke job 6b170328d4e4160c761bc0ab (GLM-5.3-Flash, terminus-2, 4 tasks): all 4
+graded with 0 errors, every image (incl. `ple-world-engineers-estimate-check:e0c21fa`) applied from
+`cr.hf.co/openevals` on the openevals base mirror, traces uploaded to `OpenEvals/ple-harbor-traces`
+(commit 846f322). OpenEvals is now on the Team plan.
 If anything wrote to the old `huggingface/*-harbor-traces` after the copy, re-sync it.
 
 ## Hub eval-results PRs for PLE (opened 2026-12-02)

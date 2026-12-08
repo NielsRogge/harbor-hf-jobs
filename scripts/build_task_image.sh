@@ -36,7 +36,7 @@ HEAD=$(curl -s -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/
   | "$PY" -c "import json,sys;print(json.load(sys.stdin)['sha'])")
 [[ "$HEAD" == "$REV" ]] || { echo "Dataset head $HEAD is not the pinned revision $REV"; exit 1; }
 REPO="$IMAGE_NS/ple-$KIND-$TASK"
-IMAGE="cr.hf.co/$REPO:${REV:0:7}"
+IMAGE="cr.hf.co/${REPO,,}:${REV:0:7}"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"
 
