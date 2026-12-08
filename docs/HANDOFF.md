@@ -266,6 +266,7 @@ PR #7 merged). terminus-2 results carry a protocol note (user's decision).
 | https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
 | https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
+| https://huggingface.co/Amazon-FMR/Ergo/discussions/31 (2026-12-08, user request; Modal sandboxes, `.eval_results/ple.yaml`; ple-results.md row pushed to main ac40c13) | Codex 27.2, terminus-2 21.1 | |
 
 The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
 which the board does not preview; at the user's request their PR branches were changed to leave
