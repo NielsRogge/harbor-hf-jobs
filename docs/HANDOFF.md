@@ -193,17 +193,62 @@ commands > 60 KB run from a script file) in `ple-Amazon-FMR-Ergo-modal-20261207-
 --extra <rerun>:seismic-diaphragm-shear`. Ergo has no image input on any provider (router 404 "No endpoints
 found that support image input"); the 4 drawing-heavy tasks (data-hall-*, division-26) score 0 on every attempt.
 
-**Runs in flight:**
-- codex pilot, relace, 29 x 1 (no turn cap, 6 h): orchestrator `6b17117ed4e4160c761c1341`.
-  Smoke projection ~$0.5/trial -> full 29 x 3 ~$45, far under the $600 limit; full run follows a clean pilot.
+**Result: codex 0.162.1 (relace, reasoning high, 29 x 3, 6 h, Modal sandboxes): 0.272 (provisional)**
+(world 0.271, other 0.273). Attempt 1 = pilot `ple-Amazon-FMR-Ergo-codex-modal-20261207-203010-ddc973`
+(orchestrator 6b17159aee3e16bc21b0b49b); attempts 2-3 = `ple-Amazon-FMR-Ergo-codex-modal-20261207-211234-11a205`
+(6b171fabee3e16bc21b0ff1c, N_CONCURRENT=12); all with `HF_RELAY_TEXT_ONLY=1`. Score: base = attempts 2-3,
+`--extra <pilot>:<task>` for all 29 tasks, `--drop <2-3 run>:seismic-diaphragm-shear=0.2806722689075631
+--extra ple-Amazon-FMR-Ergo-codex-modal-20261208-003759-2ce5c2:seismic-diaphragm-shear` (its 429 trial, re-run
+alone, clean). Pending: the pilot's data-hall-mep-routing trial (0.0, 429), re-run in
+`ple-Amazon-FMR-Ergo-codex-modal-20261207-225352-f577c2` (6b1738e4ee3e16bc21b1f695); replace with --drop/--extra.
+division-26-specifications hits relace's rate limit even at 2 concurrent (its requests are huge): kept as
+scored (provider limit; 0.244, 0.269, 0.220), caveat. Cancelled: the first pilot (6b17117e..., trials died on
+the image 404) and the first 29 x 2 launch (429s at ~40 concurrent agents together with the pilot).
+Model cost ~$141 (pilot $36.77, attempts 2-3 $102.20, re-runs ~$2; 96% of input tokens cached; the relay
+replaced 8,435 images over 14,273 requests). terminus-2 model cost ~$128 (bedrock, 95% cached).
+**Deviations (report):** Ergo is text-only on every router provider, so images codex attaches (view_image)
+are replaced by a note ("[image not shown: this model accepts text input only]"); reasoning passback is
+accepted by relace but whether Ergo's template uses it is unverified; plus the relay deviations listed under
+"Codex setup and history".
 
-**Early HF vs Modal observations** (to be replaced by the full-run comparison):
-- Environment setup: Modal 2-25 s (non-world 2 s, world 7-14 s; codex trials ~20-25 s incl. codex
-  install) vs HF 26 s non-world / 164-203 s world (HF streams the world image layers into each sandbox).
-- CPU: Harbor's Modal env with the default (AUTO) policy reserves exactly the task's cpus (request =
-  limit); memory is request-only. HF picks the smallest flavor covering cpus/memory, often more cores.
-- Network: Modal enforces domain allowlists in its egress proxy (no Landlock); world tasks' loopback
-  services need no port allowlist (HF allows ~23 loopback ports, which also reach external hosts).
+### HF Jobs vs Modal sandboxes
+
+HF baseline: the Kimi-K3.1-Pro runs of the same day on HF sandboxes (same code otherwise, prebuilt images,
+29 concurrent): terminus-2 `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee` (0 infra errors) and codex
+`ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712`. Numbers from `python -m harbor_hf.timings <run>`.
+
+| Median (p90) | Modal terminus-2 | HF terminus-2 | Modal codex (att. 2-3) | HF codex |
+|---|---|---|---|---|
+| env setup, world tasks | 11 s (57) | 211 s (301) | 27 s (42) | 252 s (365) |
+| env setup, other tasks | 1 s (6) | 25 s (46) | 20 s (23) | 172 s (184) |
+| grader, world tasks | 45 s (62) | 261 s (326) | 43 s (60) | 260 s (326) |
+| grader, other tasks | 5 s (22) | 42 s (64) | 7 s (31) | 40 s (57) |
+
+codex setup includes the codex preinstall on both. Why Modal is faster: it runs the built image natively,
+while an HF sandbox starts from the base image and streams the prebuilt layers in (~7 GB for backfeed).
+First-time Modal image builds (once; cached for every later run): single-stage tasks seconds to ~1 min,
+world images 460-1415 s; a run's prebuild of 58 cached images takes seconds.
+
+- **Start failures / retries:** 0 Modal sandbox start failures in the ~350 sandboxes of the full runs (HF
+  Kimi run: 0 too). Modal-specific infra failures: 4 terminus-2 trials on Modal's 64 KB exec-argument limit
+  (fixed, re-run). The 429s were provider-side (relace), not Modal.
+- **Sandbox cost:** Modal billed ~$19.5 (terminus-2, 87 trials; billing lags 1-2 h, so slightly low), $1.7
+  (4 re-runs), $10.3 + $23.5 + $0.3 (codex). The same sandbox-hours on HF Jobs (cpu-basic $0.01/h,
+  cpu-upgrade $0.03/h, smallest flavor covering the task) would cost $0.67, $0.07, $0.37 + $0.85: Modal is
+  ~25-30x more (~$0.68 vs ~$0.023 per sandbox-hour). Either way small next to the model cost (~$270).
+- **CPU/memory:** Harbor's Modal env (AUTO policy) reserves exactly the task's cpus (request = limit: 2 or 4)
+  and requests the memory. HF picks the smallest flavor covering both: 2-cpu tasks get cpu-basic (2 vCPU/16 GB),
+  4-cpu tasks cpu-upgrade (8 vCPU/32 GB), so HF gives 4-cpu tasks twice the cores. (The previous session's
+  note that Modal bursts +16 cores applies only to the REQUEST policy, not the default.)
+- **Network policy:** Modal enforces no-network and the judge allowlist in its egress proxy, switched per
+  phase; NET_CHECK showed HTTPS, HTTP and HTTP-to-IP blocked in every agent phase (a bare TCP handshake to an
+  IP completes, no data passes). HF uses Landlock, which is port-based: world tasks there allow ~23 loopback
+  service ports that also reach external hosts on those ports; Modal needs no port list. Modal agents run
+  as root under gVisor without Landlock, so the codex relay moved to the orchestrator (token never in Modal).
+- **Limits found:** exec arguments <= 64 KB; world Dockerfiles' `RUN --mount=type=secret` must be dropped;
+  the image builder version must be set; Harbor 0.20.0's Modal env uses deprecated Modal network APIs
+  (warnings only).
+- **Scores are not a backend comparison** (Ergo on HF sandboxes was not run).
 
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
