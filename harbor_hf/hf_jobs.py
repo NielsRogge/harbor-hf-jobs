@@ -669,6 +669,12 @@ def _raw_network_false(task_toml: Path) -> bool:
 _START_SLOTS: asyncio.Semaphore | None = None
 
 
+def _private_pull() -> bool:
+    """HF_JOBS_PRIVATE_PULL=1: sandboxes start from private cr.hf.co images directly (Jobs pull
+    them since 2026-12-08) instead of streaming their layers onto the public base."""
+    return os.environ.get("HF_JOBS_PRIVATE_PULL", "") == "1"
+
+
 def _start_slots() -> asyncio.Semaphore:
     global _START_SLOTS
     if _START_SLOTS is None:
@@ -868,6 +874,7 @@ class HFJobsEnvironment(BaseEnvironment):
         task_image = self.task_env_config.docker_image
         use_task_image = bool(task_image) and (not force_build or not self._dockerfile.exists())
         replay_image: str | None = None
+        direct_cfg: dict | None = None  # set when the sandbox starts from a private image itself
         if use_task_image:
             # Like Harbor's docker environment: run the task's prebuilt image, no build.
             instrs = [_Instr("FROM", task_image)]
@@ -888,9 +895,12 @@ class HFJobsEnvironment(BaseEnvironment):
             self._prebuilt = template.replace("{task}", self._task_name)
             image = self._prebuilt
             if registry.is_private_hf_image(image):
-                # Jobs can't pull private cr.hf.co images: start from the public base and
-                # apply the build layers inside the sandbox (see harbor_hf/registry.py).
-                image = _final_base_image(instrs)
+                if _private_pull():
+                    direct_cfg = await asyncio.to_thread(registry.image_config, image)
+                else:
+                    # Without private pulls: start from the public base and apply the
+                    # build layers inside the sandbox (see harbor_hf/registry.py).
+                    image = _final_base_image(instrs)
         else:
             pre_from_args: dict[str, str] = {}
             for ins in instrs:
@@ -902,7 +912,17 @@ class HFJobsEnvironment(BaseEnvironment):
             if tmpl and tmpl != "off":
                 kind = "task" if self._build_context.resolve().name == "environment" else "verifier"
                 replay_image = tmpl.replace("{task}", self._task_name).replace("{kind}", kind)
-        if not use_task_image and not (self._prebuilt and not registry.is_private_hf_image(self._prebuilt)):
+                if _private_pull() and registry.is_private_hf_image(replay_image):
+                    try:
+                        direct_cfg = await asyncio.to_thread(registry.image_config, replay_image)
+                        image, replay_image = replay_image, None
+                    except urllib.error.HTTPError as e:
+                        if e.code not in (401, 403, 404):
+                            raise
+                        self.logger.warning(f"No prebuilt image {replay_image} (HTTP {e.code}): replaying the Dockerfile")
+                        replay_image = None
+        if direct_cfg is None and not use_task_image and not (
+                self._prebuilt and not registry.is_private_hf_image(self._prebuilt)):
             image = _map_base_image(image)
 
         flavor = self._flavor()
@@ -910,14 +930,20 @@ class HFJobsEnvironment(BaseEnvironment):
         self._sandbox = await self._create_sandbox(
             image, flavor, namespace,
             float(os.environ.get("HF_JOBS_START_TIMEOUT",
-                                 1800 if (self._prebuilt or use_task_image) else 600)))
+                                 1800 if (self._prebuilt or use_task_image or direct_cfg) else 600)))
 
         await self._load_image_env()
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if replay_image and not await self._apply_prebuilt(replay_image, image, missing_ok=True):
             replay_image = None
-        if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
+        if direct_cfg is not None:
+            # Started from the private image itself: only its exec defaults are left to set.
+            self._state.env.update(direct_cfg["env"])
+            self._state.workdir = direct_cfg["workdir"]
+            self._state.user = direct_cfg["user"]
+            self.logger.info(f"Private image {image} pulled directly (HF_JOBS_PRIVATE_PULL=1)")
+        elif self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             await self._apply_prebuilt(self._prebuilt, image)
         elif use_task_image:
             # The image's own WORKDIR/USER/ENV: the sandbox server runs with them.
