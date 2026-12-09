@@ -56,9 +56,38 @@ done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
 grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer" "$LOG" | head -20 || true
 
+# Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
+# llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
+# requests in flight, and the generation tok/s per request (aggregate / in flight). Single-request
+# speed is what to compare with API providers' per-request throughput.
+metrics_loop() {
+  local interval="${LLAMA_METRICS_INTERVAL:-300}" prev="" cur
+  [[ "$interval" -gt 0 ]] || return 0
+  while kill -0 "$SERVER_PID" 2>/dev/null; do
+    cur="$(date +%s) $(curl -sf "http://127.0.0.1:$PORT/metrics" | awk '
+      /^llamacpp:tokens_predicted_total /{p=$2} /^llamacpp:prompt_tokens_total /{q=$2}
+      /^llamacpp:requests_processing /{r=$2} /^llamacpp:kv_cache_usage_ratio /{k=$2}
+      END{printf "%s %s %s %s", p+0, q+0, r+0, k+0}')"
+    if [[ -n "$prev" ]]; then
+      awk -v a="$prev" -v b="$cur" 'BEGIN{split(a,x," "); split(b,y," "); dt=y[1]-x[1]; if (dt<=0) exit;
+        gen=(y[2]-x[2])/dt; pp=(y[3]-x[3])/dt; r=y[4];
+        printf "LLAMA_METRICS gen_tok_s=%.1f prompt_tok_s=%.1f in_flight=%d gen_tok_s_per_request=%s kv_used=%.2f\n",
+          gen, pp, r, (r>0 ? sprintf("%.1f", gen/r) : "-"), y[5]}'
+    fi
+    prev="$cur"
+    sleep "$interval"
+  done
+}
+metrics_loop &
+
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=llama.cpp
 status=0
-bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
+if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
+  # Speed benchmark instead of an agent benchmark (scripts/bench_llama.py).
+  python3 "$REPO_ROOT/scripts/bench_llama.py" --url "http://127.0.0.1:$PORT" || status=$?
+else
+  bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
+fi
 echo "--- llama-server log (tail) ---"
 grep -iE "error|fail|out of memory" "$LOG" | tail -20 || true
 tail -5 "$LOG"

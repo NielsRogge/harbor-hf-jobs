@@ -183,7 +183,11 @@ BENCHMARK=deep-swe GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL \
 
 `LLAMA_CTX` is the context per slot (default 262144; keep the profile's `MAX_INPUT_TOKENS`,
 default 196608, below it). `LLAMA_SAMPLING` defaults to Qwen's thinking-mode recommendation;
-`LLAMA_ARGS` adds llama-server flags. `MODEL_BASE_URL` also works on its own with any
+`LLAMA_ARGS` adds llama-server flags. Every 5 minutes (`LLAMA_METRICS_INTERVAL`) the job log
+gets a `LLAMA_METRICS` line with generation and prompt tok/s, requests in flight and generation tok/s
+per request. `LLAMA_BENCH=1` runs `scripts/bench_llama.py` instead of a benchmark: per-request
+generation speed at 1 and 8 concurrent requests, 16k and 128k-token prompts (compare with the
+providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
 ## Dataset layout
