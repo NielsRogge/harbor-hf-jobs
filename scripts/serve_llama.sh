@@ -21,6 +21,8 @@ PARALLEL="${LLAMA_PARALLEL:-${N_CONCURRENT:-1}}"
 CTX="${LLAMA_CTX:-262144}"
 SAMPLING="${LLAMA_SAMPLING:---temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0}"
 MODEL_DIR="${MODEL_DIR:-/models}"
+# The images ship llama-server's shared libraries (libllama*.so, libggml*.so) next to it.
+export LD_LIBRARY_PATH="$(dirname "$LLAMA_SERVER")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 PORT=8080
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
