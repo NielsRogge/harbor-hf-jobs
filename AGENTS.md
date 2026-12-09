@@ -22,10 +22,8 @@ Traces and run archives contain benchmark task files (gated or held-out data suc
 PLE and LHTB's hidden graders): those datasets stay **private**. `harbor_hf/upload.py` and
 `harbor_hf/live.py` create them private and refuse a public one; never make them public.
 
-Older runs live in `huggingface/lhtb-harbor-traces`, `huggingface/terminal-bench-harbor-traces`
-and `huggingface/deep-swe-harbor-traces` (the first DeepSWE smoke test, since copied to
-`OpenEvals/deep-swe-harbor-traces`). Docs that cite them
-refer to that history. Read from them as needed, but write new runs only to OpenEvals.
+Older runs live in `huggingface/lhtb-harbor-traces` and `huggingface/terminal-bench-harbor-traces`.
+Docs that cite them refer to that history. Read from them as needed, but write new runs only to OpenEvals.
 
 ## Compute and billing
 

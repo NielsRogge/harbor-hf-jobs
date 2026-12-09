@@ -37,6 +37,7 @@ scoring:
 traces:
   repo: OpenEvals/deep-swe-harbor-traces   # private (held-out benchmark data)
   job_prefix: deepswe
+  card: harbor_hf/dataset_card_deep_swe.md
 defaults:
   tasks: all
   model_id: Qwen/Qwen4-35B-A3B
