@@ -83,8 +83,10 @@ metrics_loop &
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=llama.cpp
 status=0
 if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
-  # Speed benchmark instead of an agent benchmark (scripts/bench_llama.py).
-  python3 "$REPO_ROOT/scripts/bench_llama.py" --url "http://127.0.0.1:$PORT" || status=$?
+  # Speed benchmark instead of an agent benchmark (scripts/bench_llama.py; LLAMA_BENCH_ARGS
+  # passes options, e.g. "--concurrency 1,2,4").
+  # shellcheck disable=SC2086
+  python3 "$REPO_ROOT/scripts/bench_llama.py" --url "http://127.0.0.1:$PORT" ${LLAMA_BENCH_ARGS:-} || status=$?
 else
   bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
 fi
