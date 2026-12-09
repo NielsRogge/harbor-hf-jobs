@@ -58,7 +58,7 @@ grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
 # llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
-# requests in flight, and the generation tok/s per request (aggregate / in flight). Single-request
+# requests in flight, and the generation tok/s per request (aggregate / in flight, a snapshot). Single-request
 # speed is what to compare with API providers' per-request throughput.
 metrics_loop() {
   local interval="${LLAMA_METRICS_INTERVAL:-300}" prev="" cur
@@ -66,13 +66,13 @@ metrics_loop() {
   while kill -0 "$SERVER_PID" 2>/dev/null; do
     cur="$(date +%s) $(curl -sf "http://127.0.0.1:$PORT/metrics" | awk '
       /^llamacpp:tokens_predicted_total /{p=$2} /^llamacpp:prompt_tokens_total /{q=$2}
-      /^llamacpp:requests_processing /{r=$2} /^llamacpp:kv_cache_usage_ratio /{k=$2}
-      END{printf "%s %s %s %s", p+0, q+0, r+0, k+0}')"
+      /^llamacpp:requests_processing /{r=$2}
+      END{printf "%s %s %s", p+0, q+0, r+0}')"
     if [[ -n "$prev" ]]; then
       awk -v a="$prev" -v b="$cur" 'BEGIN{split(a,x," "); split(b,y," "); dt=y[1]-x[1]; if (dt<=0) exit;
         gen=(y[2]-x[2])/dt; pp=(y[3]-x[3])/dt; r=y[4];
-        printf "LLAMA_METRICS gen_tok_s=%.1f prompt_tok_s=%.1f in_flight=%d gen_tok_s_per_request=%s kv_used=%.2f\n",
-          gen, pp, r, (r>0 ? sprintf("%.1f", gen/r) : "-"), y[5]}'
+        printf "LLAMA_METRICS gen_tok_s=%.1f prompt_tok_s=%.1f in_flight=%d gen_tok_s_per_request=%s\n",
+          gen, pp, r, (r>0 ? sprintf("%.1f", gen/r) : "-")}'
     fi
     prev="$cur"
     sleep "$interval"

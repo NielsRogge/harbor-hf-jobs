@@ -3,10 +3,11 @@
     python3 scripts/bench_llama.py --url http://127.0.0.1:8080 [--concurrency 1,8]
         [--contexts 16000,128000] [--n-predict 512]
 
-For each prompt length and concurrency level it sends that many /completion requests at once
-(distinct prompts, no prompt cache, fixed output length via ignore_eos) and reports the server's
-own timings per request: generation tok/s (comparable to API providers' per-request throughput)
-and prompt-processing tok/s. Run inside a GPU job with LLAMA_BENCH=1 (scripts/serve_llama.sh).
+For each prompt length and concurrency level it first prefills one distinct prompt per request
+(so each slot holds its prompt in the KV cache, as in an agent loop where ~99% of prompt tokens
+are cached), then sends all requests at once with the prompt cached and a fixed output length
+(ignore_eos), and reports the server's timings per request: generation tok/s (comparable to API
+providers' per-request throughput). Prefill speed is reported from the prefill phase. Run inside a GPU job with LLAMA_BENCH=1 (scripts/serve_llama.sh).
 Standard library only.
 """
 
@@ -44,10 +45,10 @@ def make_prompt(url: str, n_tokens: int, seed: int) -> str:
     return text + "\n\nContinue the document:"
 
 
-def one(url: str, prompt: str, n_predict: int) -> dict:
+def one(url: str, prompt: str, n_predict: int, slot: int) -> dict:
     t0 = time.time()
     r = post(f"{url}/completion", {"prompt": prompt, "n_predict": n_predict, "ignore_eos": True,
-                                   "cache_prompt": False, "temperature": 1.0})
+                                   "cache_prompt": True, "id_slot": slot, "temperature": 1.0})
     t = r.get("timings", {})
     return {"wall_s": time.time() - t0, "prompt_n": t.get("prompt_n"),
             "prompt_tok_s": t.get("prompt_per_second"), "gen_n": t.get("predicted_n"),
@@ -58,7 +59,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--url", default="http://127.0.0.1:8080")
     ap.add_argument("--concurrency", default="1,8")
-    ap.add_argument("--contexts", default="16000,128000")
+    ap.add_argument("--contexts", default="32000,128000")
     ap.add_argument("--n-predict", type=int, default=512)
     a = ap.parse_args()
     url = a.url.rstrip("/")
@@ -68,29 +69,33 @@ def main() -> None:
                     urllib.request.urlopen(f"{url}/metrics").read().decode().splitlines()
                     if line.startswith("llamacpp:")})
     print("metrics:", names)
-    post(f"{url}/completion", {"prompt": "Hello", "n_predict": 8})  # warm-up
+    # Warm-up (first requests pay one-time CUDA setup).
+    one(url, make_prompt(url, 8000, seed=1), 64, slot=0)
 
     rows = []
     for ctx in [int(x) for x in a.contexts.split(",")]:
         for conc in [int(x) for x in a.concurrency.split(",")]:
             prompts = [make_prompt(url, ctx, seed=1000 * ctx + 10 * conc + i) for i in range(conc)]
+            # Prefill: one prompt per slot, one at a time, cached in that slot.
+            pre = [one(url, p, 1, slot=i) for i, p in enumerate(prompts)]
+            pp = [r["prompt_tok_s"] for r in pre if r["prompt_tok_s"]]
             t0 = time.time()
             with ThreadPoolExecutor(conc) as ex:
-                res = list(ex.map(lambda p: one(url, p, a.n_predict), prompts))
+                res = list(ex.map(lambda ip: one(url, ip[1], a.n_predict, slot=ip[0]), enumerate(prompts)))
             wall = time.time() - t0
             gen = [r["gen_tok_s"] for r in res if r["gen_tok_s"]]
-            pp = [r["prompt_tok_s"] for r in res if r["prompt_tok_s"]]
             row = {"context": ctx, "concurrency": conc,
                    "gen_tok_s_per_request_median": round(statistics.median(gen), 1),
                    "gen_tok_s_per_request_min": round(min(gen), 1),
                    "gen_tok_s_aggregate": round(sum(r["gen_n"] for r in res) / wall, 1),
                    "prompt_tok_s_per_request_median": round(statistics.median(pp), 1),
+                   "uncached_prompt_tokens_max": max(r["prompt_n"] or 0 for r in res),
                    "wall_s": round(wall, 1)}
             rows.append(row)
             print("BENCH", json.dumps(row), flush=True)
 
     print("\n| prompt tokens | concurrent requests | gen tok/s per request (median / min) | "
-          "gen tok/s total | prompt tok/s per request | wall s |")
+          "gen tok/s total | prefill tok/s (one at a time) | wall s |")
     print("|---|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['context']} | {r['concurrency']} | {r['gen_tok_s_per_request_median']} / "

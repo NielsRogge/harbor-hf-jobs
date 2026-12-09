@@ -186,7 +186,7 @@ default 196608, below it). `LLAMA_SAMPLING` defaults to Qwen's thinking-mode rec
 `LLAMA_ARGS` adds llama-server flags. Every 5 minutes (`LLAMA_METRICS_INTERVAL`) the job log
 gets a `LLAMA_METRICS` line with generation and prompt tok/s, requests in flight and generation tok/s
 per request. `LLAMA_BENCH=1` runs `scripts/bench_llama.py` instead of a benchmark: per-request
-generation speed at 1 and 8 concurrent requests, 16k and 128k-token prompts (compare with the
+generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts already cached (compare with the
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
