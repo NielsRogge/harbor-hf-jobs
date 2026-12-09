@@ -4,7 +4,8 @@
         [--agent terminus-2|codex] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
-MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT), so
+MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT,
+MODEL_BASE_URL), so
 scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
 (harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
 
@@ -12,6 +13,10 @@ Steps: resolve the profile; set the sandbox backend's HF_JOBS_* defaults; check 
 route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub; run the profile's
 prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
 TRACES_REPO while it runs and upload the run archive at the end.
+
+Self-hosted models: MODEL_BASE_URL (an OpenAI-compatible /v1 endpoint, e.g. llama-server started
+by scripts/serve_llama.sh) replaces the router; MODEL_ID is then the served model name, PROVIDER
+is only a label, and MODEL_API_KEY (default "none") is sent as the key. terminus-2 only.
 
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
@@ -50,6 +55,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--tasks", default=_env("TASKS"))
     ap.add_argument("--model-id", default=_env("MODEL_ID"))
     ap.add_argument("--provider", default=_env("PROVIDER"))
+    ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
+                    help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
     ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex"])
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
     ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
@@ -81,12 +88,14 @@ def set_profile_env(profile: benchmark.Profile) -> None:
             os.environ[k] = str(v)
 
 
-def router_preflight(model: str) -> None:
-    headers = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}", "Content-Type": "application/json"}
-    if _env("HF_BILL_TO"):
+def router_preflight(model: str, base_url: str | None = None) -> None:
+    """One tiny chat completion through the router (or MODEL_BASE_URL) before any sandbox starts."""
+    key = _env("MODEL_API_KEY", "none") if base_url else os.environ["HF_TOKEN"]
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    if _env("HF_BILL_TO") and not base_url:
         headers["X-HF-Bill-To"] = os.environ["HF_BILL_TO"]
     req = urllib.request.Request(
-        f"{ROUTER}/chat/completions", headers=headers,
+        f"{(base_url or ROUTER).rstrip('/')}/chat/completions", headers=headers,
         data=json.dumps({"model": model, "max_tokens": 5,
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
@@ -177,7 +186,10 @@ def _drop_unset(d):
 
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
-    bill = _env("HF_BILL_TO")
+    bill = None if a.model_base_url else _env("HF_BILL_TO")
+    if a.agent == "codex" and a.model_base_url:
+        raise SystemExit("MODEL_BASE_URL works with terminus-2 only (codex reaches the model "
+                         "through the in-sandbox relay to the HF router)")
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
@@ -192,14 +204,15 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
     else:
-        kwargs = {"api_base": ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
+        kwargs = {"api_base": a.model_base_url or ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
         if bill:
             kwargs.setdefault("llm_kwargs", {}).setdefault("extra_headers", {})["X-HF-Bill-To"] = bill
         max_turns = a.max_turns or d.get("max_turns")
         if max_turns:
             kwargs["max_turns"] = int(max_turns)
-        # terminus-2 calls the router from the Harbor process through LiteLLM.
-        os.environ["OPENAI_API_KEY"] = os.environ["HF_TOKEN"]
+        # terminus-2 calls the router (or MODEL_BASE_URL) from the Harbor process through LiteLLM.
+        os.environ["OPENAI_API_KEY"] = (_env("MODEL_API_KEY", "none") if a.model_base_url
+                                        else os.environ["HF_TOKEN"])
         cfg = {"model_name": f"openai/{model}", "kwargs": kwargs}
         if d.get("import_path"):
             cfg["import_path"] = d["import_path"]
@@ -245,9 +258,14 @@ def main(argv: list[str] | None = None) -> int:
 
     model_id = a.model_id or profile.default("model_id")
     provider = a.provider or profile.default("provider")
-    if not model_id or not provider:
+    if a.model_base_url:
+        if not a.model_id:
+            raise SystemExit("MODEL_BASE_URL needs MODEL_ID (the served model name)")
+        model = model_id  # served name; PROVIDER is only a label here
+    elif not model_id or not provider:
         raise SystemExit("Set MODEL_ID and PROVIDER (no profile default)")
-    model = f"{model_id}:{provider}"
+    else:
+        model = f"{model_id}:{provider}"
     tasks_arg = a.tasks or profile.default("tasks", "all")
     skip_unsupported = a.skip_unsupported or bool(profile.default("skip_unsupported", False))
     if tasks_arg == "supported":  # scripts/run_terminal_bench.sh's TASKS=supported
@@ -267,8 +285,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Note: traces go to {traces_repo}, not the profile's {profile.fmt(profile.traces['repo'])}")
     print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset'))}"
           f"@{profile.revision}")
+    if a.model_base_url:
+        print(f"Model: {model} at {a.model_base_url} (not the HF router)")
     if not a.dry_run:
-        router_preflight(model)
+        router_preflight(model, a.model_base_url)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids)

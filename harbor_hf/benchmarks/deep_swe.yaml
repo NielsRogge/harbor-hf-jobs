@@ -1,0 +1,45 @@
+# DeepSWE (datacurve/deep-swe, gated): 113 long-horizon software-engineering tasks in TypeScript,
+# Go, Python, JavaScript and Rust, in Harbor task format. Every task runs from a prebuilt image
+# (public.ecr.aws) with no internet, 2 CPUs / 8 GB, a 90-minute agent budget and a 30-minute
+# verifier; the verifier applies a hidden test patch and writes reward 1 only if both the
+# baseline and the new tests pass. All 113 pass harbor_hf.compat.
+#
+# The official leaderboard runs Pier (a Harbor fork) with mini-swe-agent on Modal; here the
+# harness is terminus-2, so scores are comparable across models/quantizations run this way,
+# not directly with the leaderboard.
+#
+# Self-hosted GGUF quants: GGUF_REPO=... GGUF_QUANT=... scripts/launch_job.sh serves the model
+# with llama-server inside the (GPU) orchestrator job; see scripts/serve_llama.sh.
+name: deep-swe
+title: DeepSWE
+source:
+  type: hf
+  repo: datacurve/deep-swe
+  repo_type: dataset
+  revision: "${DEEPSWE_REVISION:-6d6f134460c137e24c6bb7e1e69954116ea9dbb3}"   # DATASET_REVISION also overrides
+  tasks_dir: tasks
+agents:
+  terminus-2:
+    llm_call_kwargs:
+      max_tokens: "${MAX_TOKENS:-32768}"
+      timeout: 1800
+      num_retries: 8
+    model_info:
+      # Summarizes before this; keep it below llama-server's per-slot context (LLAMA_CTX).
+      max_input_tokens: "${MAX_INPUT_TOKENS:-196608}"
+      max_output_tokens: "${MAX_TOKENS:-32768}"
+      input_cost_per_token: "${PRICE_IN:-0}"
+      output_cost_per_token: "${PRICE_OUT:-0}"
+harbor:
+  timeout_multiplier: 1.0
+scoring:
+  metric: mean   # rewards are 0/1, so this is the pass rate
+traces:
+  repo: huggingface/deep-swe-harbor-traces   # private (held-out benchmark data)
+  job_prefix: deepswe
+defaults:
+  tasks: all
+  model_id: Qwen/Qwen4-35B-A3B
+  provider: akashml
+  n_attempts: 1
+  n_concurrent: 4

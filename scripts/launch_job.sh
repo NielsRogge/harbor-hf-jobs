@@ -10,6 +10,10 @@
 #                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
 #   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
 #                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
+#   GGUF_REPO, GGUF_QUANT  serve a GGUF quant with llama-server inside the orchestrator job and
+#                  run the benchmark against it (scripts/serve_llama.sh): the job then uses
+#                  LLAMA_IMAGE (default: a pinned llama.cpp CUDA image) and a GPU JOB_FLAVOR
+#                  (default: h200). LLAMA_CTX, LLAMA_PARALLEL, LLAMA_SAMPLING, LLAMA_ARGS pass through.
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -38,14 +42,23 @@ MODE="${MODE:-run}"
 # Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
 if [[ "$MODE" == lhtb ]]; then MODE=run; BENCHMARK=lhtb; fi  # old spelling of BENCHMARK=lhtb
+IMAGE=python:3.12
+CODE_DIR=/app   # where the job unpacks this repo (the llama.cpp images keep their binaries in /app)
 case "$MODE" in
-  run) ENTRY=scripts/run_benchmark.sh ;;
+  run) ENTRY=scripts/run_benchmark.sh
+       if [[ -n "${GGUF_REPO:-}" ]]; then
+         : "${GGUF_QUANT:?GGUF_REPO needs GGUF_QUANT (e.g. UD-IQ1_S)}"
+         ENTRY=scripts/serve_llama.sh
+         IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
+       fi ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
   *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
-ENV_ARGS+=(-e "ENTRY=$ENTRY")
+ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
@@ -54,7 +67,8 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK; do
+         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
+         LLAMA_ARGS MODEL_BASE_URL DEEPSWE_REVISION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -77,10 +91,12 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
+mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C "$CODE_DIR" && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
-cd /app && pip install -q uv && uv pip install --system -q /app
-JOBS_DIR=/app/jobs exec bash "$ENTRY"
+# --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
+cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv) \
+  && uv pip install --system --break-system-packages -q "$CODE_DIR"
+JOBS_DIR="$CODE_DIR/jobs" exec bash "$ENTRY"
 EOF
 
 NS_ARGS=()
@@ -91,4 +107,4 @@ hf jobs run --detach \
   --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
-  python:3.12 bash -c "$JOB_SCRIPT"
+  "$IMAGE" bash -c "$JOB_SCRIPT"
