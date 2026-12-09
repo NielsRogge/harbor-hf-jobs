@@ -131,7 +131,7 @@ through Inference Providers (default
 on `deepinfra`; `primeintellect` also serves it).
 
 ```bash
-export HF_BILL_TO=huggingface TRACES_REPO=huggingface/terminal-bench-harbor-traces
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/terminal-bench-harbor-traces
 
 # Smoke test: one task, a few turns
 BENCHMARK=terminal-bench TASKS=fin-saccr-rwa MAX_TURNS=5 scripts/launch_job.sh
@@ -170,7 +170,7 @@ default `h200`), downloads the quant, starts `llama-server` on `127.0.0.1`, and 
 at it through `MODEL_BASE_URL` instead of the HF router. The model never leaves the job.
 
 ```bash
-export HF_BILL_TO=huggingface TRACES_REPO=huggingface/deep-swe-harbor-traces
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/deep-swe-harbor-traces
 
 # Smoke test: one task, the 1-bit quant
 BENCHMARK=deep-swe TASKS=abs-stepped-slices GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S \

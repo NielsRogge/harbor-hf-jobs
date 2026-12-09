@@ -35,7 +35,7 @@ harbor:
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
 traces:
-  repo: huggingface/deep-swe-harbor-traces   # private (held-out benchmark data)
+  repo: OpenEvals/deep-swe-harbor-traces   # private (held-out benchmark data)
   job_prefix: deepswe
 defaults:
   tasks: all
