@@ -41,6 +41,6 @@ traces:
 defaults:
   tasks: all
   model_id: Qwen/Qwen4-35B-A3B
-  provider: akashml
+  provider: primeintellect   # serves FP8; check the router for live providers
   n_attempts: 1
   n_concurrent: 4
