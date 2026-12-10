@@ -11,7 +11,7 @@ phase. They follow the fixes proposed upstream:
   error. Pin polars < 1.40 (datacurve-ai/deep-swe#11, #30). Needs the verifier's network
   (HF_JOBS_VERIFIER_NETWORK=public, the deep-swe default).
 - langchain-request-coalescing: a stored syrupy snapshot predates langchain-core's
-  `output_version` field. Update that snapshot line (datacurve-ai/deep-swe#17).
+  `output_version` field. Update those snapshots (datacurve-ai/deep-swe#17).
 
 Scores with these fixes are on "DeepSWE @ 6d6f134 + harbor-hf-jobs fixes", not the published set.
 """
@@ -31,12 +31,13 @@ PY="$(command -v python || command -v python3)"
 """
 
 _LANGCHAIN_SNAPSHOT = """\
-# harbor-hf-jobs fix: stale snapshot from before langchain-core's output_version field.
-log "harbor-hf-jobs fix: updating the FakeListChatModel snapshot"
+# harbor-hf-jobs fix: stale snapshots from before langchain-core's output_version field
+# (all 14 FakeListChatModel reprs in test_runnable.ambr at the base commit).
+log "harbor-hf-jobs fix: updating the FakeListChatModel snapshots"
 SNAP=/app/libs/core/tests/unit_tests/runnables/__snapshots__/test_runnable.ambr
-grep -q "FakeListChatModel(responses=\\['foo'\\])" "$SNAP" \\
-    || { log "ERROR: snapshot line not found in $SNAP"; exit 8; }
-sed -i "s/FakeListChatModel(responses=\\['foo'\\])/FakeListChatModel(output_version=None, responses=['foo'])/" "$SNAP"
+grep -q "FakeListChatModel(responses=" "$SNAP" \\
+    || { log "ERROR: no FakeListChatModel snapshot in $SNAP"; exit 8; }
+sed -i "s/FakeListChatModel(responses=/FakeListChatModel(output_version=None, responses=/g" "$SNAP"
 """
 
 FIXES: dict[str, str] = {
