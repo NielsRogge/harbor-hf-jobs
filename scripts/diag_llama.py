@@ -57,11 +57,21 @@ class Backend:
         m = (r.get("choices") or [{}])[0].get("message") or {}
         return {"content": m.get("content") or "", "reasoning": m.get("reasoning_content") or m.get("reasoning") or "",
                 "finish": (r.get("choices") or [{}])[0].get("finish_reason"), "usage": r.get("usage") or {},
+                "timings": r.get("timings") or {},
                 "s": round(time.time() - t0, 1)}
 
 
 def ntok(llama: str, text: str) -> int:
     return len(http(f"{llama}/tokenize", {"content": text})["tokens"]) if text else 0
+
+
+def fetch(path: str) -> str:
+    """A local path, or hf://datasets/<org>/<repo>/<file> downloaded with the hf CLI."""
+    if path.startswith("hf://datasets/"):
+        org, repo, file = path[len("hf://datasets/"):].split("/", 2)
+        path = subprocess.run(["hf", "download", f"{org}/{repo}", file, "--repo-type", "dataset", "--quiet"],
+                              check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1]
+    return path
 
 
 def section(title: str) -> None:
@@ -211,6 +221,25 @@ def check_replays(backends: list[Backend], llama: str, traj: dict, points: list[
                       + (f", error {r['error']}" if "error" in r else ""))
 
 
+def check_speed(b: Backend, traj: dict, points: list[int], samples: int) -> None:
+    """Decode speed on real agent requests, `b.workers` at a time (llama-server timings)."""
+    section(f"S. Decode speed on replayed requests, {b.workers} concurrent (Qwen thinking sampling)")
+    histories = {p: rebuild(traj, p) for p in points}
+    jobs = [(p, i) for p in points for i in range(samples)]
+    t0 = time.time()
+    with ThreadPoolExecutor(b.workers) as ex:
+        res = list(ex.map(lambda pi: (pi, b.chat(histories[pi[0]], max_tokens=16384, **QWEN_SAMPLING)), jobs))
+    wall = time.time() - t0
+    tim = [r.get("timings") or {} for _, r in res]
+    tps = [t["predicted_per_second"] for t in tim if t.get("predicted_n", 0) >= 200]
+    gen = sum(t.get("predicted_n", 0) for t in tim)
+    dn, da = sum(t.get("draft_n", 0) for t in tim), sum(t.get("draft_n_accepted", 0) for t in tim)
+    print(f"{b.name}: per-request decode tok/s median {statistics.median(tps):.1f} min {min(tps):.1f} "
+          f"max {max(tps):.1f} ({len(tps)} requests with >=200 tokens) | {gen} tokens generated in {wall:.0f} s "
+          f"| draft acceptance {da}/{dn}" + (f" = {da / dn:.2f}" if dn else " (no drafting)"), flush=True)
+    print("     timings keys:", sorted(tim[0]) if tim else None)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--url", default="http://127.0.0.1:8080")
@@ -219,24 +248,29 @@ def main() -> None:
     ap.add_argument("--points", default=os.environ.get("DIAG_POINTS", "1,30,80,150"))
     ap.add_argument("--samples", type=int, default=int(os.environ.get("DIAG_SAMPLES", "3")))
     ap.add_argument("--needle-sizes", default=os.environ.get("DIAG_NEEDLE_SIZES", "8000,32000,128000"))
+    ap.add_argument("--speed", action="store_true", default=os.environ.get("DIAG_SPEED") == "1",
+                    help="only measure llama-server decode speed on replayed requests (needs --trajectory)")
+    ap.add_argument("--concurrency", default=os.environ.get("DIAG_CONCURRENCY", "1,4"))
     a = ap.parse_args()
     llama = a.url.rstrip("/")
     served = http(f"{llama}/v1/models")["data"][0]["id"]
     ref_headers = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}"}
     if os.environ.get("HF_BILL_TO"):
         ref_headers["X-HF-Bill-To"] = os.environ["HF_BILL_TO"]
+    if a.speed:
+        traj = json.load(open(fetch(a.trajectory)))
+        for c in (int(x) for x in a.concurrency.split(",")):
+            check_speed(Backend(f"llama.cpp {served}", f"{llama}/v1", served, {}, workers=c), traj,
+                        [int(x) for x in a.points.split(",")], max(a.samples, c))
+        section("done")
+        return
     backends = [Backend(f"llama.cpp {served}", f"{llama}/v1", served, {}, workers=4),
                 Backend(f"router {a.ref_model}", ROUTER, a.ref_model, ref_headers, workers=8)]
     check_server(llama)
     check_questions(backends, llama)
     check_needles(backends, llama, [int(x) for x in a.needle_sizes.split(",")])
     if a.trajectory:
-        path = a.trajectory
-        if path.startswith("hf://datasets/"):  # hf://datasets/<org>/<repo>/<file>
-            org, repo, file = path[len("hf://datasets/"):].split("/", 2)
-            path = subprocess.run(["hf", "download", f"{org}/{repo}", file, "--repo-type", "dataset", "--quiet"],
-                                  check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1]
-        check_replays(backends, llama, json.load(open(path)), [int(x) for x in a.points.split(",")], a.samples)
+        check_replays(backends, llama, json.load(open(fetch(a.trajectory))), [int(x) for x in a.points.split(",")], a.samples)
     section("done")
 
 
