@@ -54,7 +54,7 @@ for _ in $(seq 1 360); do
   sleep 5
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
-grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer" "$LOG" | head -20 || true
+grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
 # llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
@@ -94,5 +94,6 @@ else
 fi
 echo "--- llama-server log (tail) ---"
 grep -iE "error|fail|out of memory" "$LOG" | tail -20 || true
+grep -iE "cuda graph|draft acceptance|spec" "$LOG" | sort | uniq -c | sort -rn | head -10 || true
 tail -5 "$LOG"
 exit "$status"
