@@ -1,7 +1,7 @@
 """Run a model on a Harbor benchmark with HF Jobs sandboxes and Inference Providers.
 
     python -m harbor_hf.run --benchmark ple [--tasks a,b] [--model-id org/name --provider p]
-        [--agent terminus-2|codex|oracle] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
+        [--agent terminus-2|codex|oracle|nop] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
 MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT,
@@ -57,9 +57,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
                     help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle"],
-                    help="oracle runs each task's reference solution (solution/solve.sh): no model, "
-                         "checks which tasks the sandbox backend can grade correctly")
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle", "nop"],
+                    help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
+                         "nothing: no model; they check which tasks the backend grades correctly")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
     ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
     ap.add_argument("--max-turns", type=int, default=_env("MAX_TURNS"))
@@ -187,8 +187,8 @@ def _drop_unset(d):
 
 
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
-    if a.agent == "oracle":
-        cfg = {"name": "oracle"}
+    if a.agent in ("oracle", "nop"):
+        cfg = {"name": a.agent}
         timeout = a.agent_timeout or profile.fmt(profile.harbor.get("override_timeout_sec"))
         if timeout:
             cfg["override_timeout_sec"] = float(timeout)
@@ -236,8 +236,8 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
     if a.job_name:
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
-    if a.agent == "oracle":
-        return f"{prefix}-oracle-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}"
+    if a.agent in ("oracle", "nop"):
+        return f"{prefix}-{a.agent}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}"
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
@@ -297,8 +297,8 @@ def main(argv: list[str] | None = None) -> int:
           f"@{profile.revision}")
     if a.model_base_url:
         print(f"Model: {model} at {a.model_base_url} (not the HF router)")
-    if a.agent == "oracle":
-        print("Agent: oracle (reference solutions, no model calls)")
+    if a.agent in ("oracle", "nop"):
+        print(f"Agent: {a.agent} (no model calls)")
     elif not a.dry_run:
         router_preflight(model, a.model_base_url)
 
