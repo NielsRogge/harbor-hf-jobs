@@ -34,8 +34,9 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only (docs would push the env var past the 128 KB argument limit).
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
+# Code only, xz-compressed: one argument may not exceed 128 KB (docs would not fit).
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | xz -9e | base64 | tr -d '\n')"
+if (( ${#CODE_B64} > 130000 )); then echo "Code archive too large for one job argument (${#CODE_B64} bytes)"; exit 1; fi
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
 MODE="${MODE:-run}"
@@ -68,7 +69,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
          HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
-         LLAMA_ARGS TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION; do
+         LLAMA_ARGS TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -91,7 +92,7 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C "$CODE_DIR" && unset CODE_B64
+mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_DIR" && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv) \
