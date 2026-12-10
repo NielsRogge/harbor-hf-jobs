@@ -34,6 +34,11 @@ harbor:
   # TIMEOUT_MULTIPLIER scales the agent and verifier timeouts; 2.5 for llama.cpp quants served
   # at ~70 tok/s per request, which otherwise run out of the 5400 s agent budget.
   timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
+sandbox:
+  # The agent runs without network (allow_internet = false); the verifier runs unconfined so
+  # tests reach the localhost servers they start and test.sh can fetch what it needs, as on
+  # Docker/Modal. Runs before 2026-12-10 graded with a confined verifier (see scoring).
+  HF_JOBS_VERIFIER_NETWORK: public
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
 traces:
