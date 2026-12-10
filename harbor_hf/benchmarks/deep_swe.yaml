@@ -12,6 +12,7 @@
 # with llama-server inside the (GPU) orchestrator job; see scripts/serve_llama.sh.
 name: deep-swe
 title: DeepSWE
+prepare: harbor_hf.benchmarks.deep_swe:prepare   # task fixes, see deep_swe.py
 source:
   type: hf
   repo: datacurve/deep-swe
