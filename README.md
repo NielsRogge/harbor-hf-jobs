@@ -166,10 +166,13 @@ The leaderboard uses Pier + mini-swe-agent; here the harness is terminus-2.
 
 Grading: Landlock blocks TCP by port, so it also blocks localhost, which many DeepSWE tests use
 (servers they start, MongoDB) and Docker/Modal allow. The profile sets `HF_JOBS_VERIFIER_NETWORK=public`:
-the agent stays without network and the verifier runs unconfined. With it the reference solutions
-(`AGENT=oracle`) pass 109/113; the 3 that always fail here are in `scoring.exclude`. Runs graded
-before this setting (confined verifier) are scored with `--exclude-set confined-verifier` (19 more
-tasks the reference solution fails under it). `TIMEOUT_MULTIPLIER` scales the agent and verifier
+the agent stays without network and the verifier runs unconfined. Three tasks can't be passed as
+published (their existing tests fail in the image at the base commit: polars >= 1.40, a stale
+langchain snapshot; datacurve-ai/deep-swe#11, #17, #30). `harbor_hf/benchmarks/deep_swe.py` fixes
+them in the grading phase (profile `prepare`). With both, the reference solutions (`AGENT=oracle`)
+pass all tasks except a flaky timing test (happy-dom-abort-pending-body-read, 2 of 3 runs). Runs
+started before these fixes are scored with `--exclude-set legacy-grading` (91 tasks). `AGENT=nop`
+changes nothing, which shows whether a task's existing tests pass at the base commit. `TIMEOUT_MULTIPLIER` scales the agent and verifier
 timeouts (2.5 for llama.cpp quants at 4 slots per GPU, which otherwise run out of time).
 
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
@@ -192,7 +195,7 @@ BENCHMARK=deep-swe TASKS=abs-stepped-slices GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF
 BENCHMARK=deep-swe GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL \
   N_CONCURRENT=4 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h scripts/launch_job.sh
 
-# Score (runs graded before HF_JOBS_VERIFIER_NETWORK=public: add --exclude-set confined-verifier)
+# Score (runs started before the 2026-12-10 grading fixes: add --exclude-set legacy-grading)
 python -m harbor_hf.scoring --benchmark deep-swe <run> [<run> ...]
 ```
 

@@ -42,14 +42,15 @@ sandbox:
   HF_JOBS_VERIFIER_NETWORK: public
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
-  # The reference solution fails these on HF Jobs sandboxes in every oracle run (AGENT=oracle,
-  # 2026-12-10): their existing tests already fail in the task image here.
-  exclude: [langchain-request-coalescing, narwhals-rolling-window-suite, skrub-duration-encoding]
-  # `--exclude-set confined-verifier` (harbor_hf.scoring): runs graded before
-  # HF_JOBS_VERIFIER_NETWORK=public (commit b447030) ran tests under Landlock, where the
-  # reference solution fails these too (tests reach localhost servers or fetch crates).
+  # `--exclude-set legacy-grading` (harbor_hf.scoring) for runs started before the grading
+  # fixes of 2026-12-10 (HF_JOBS_VERIFIER_NETWORK=public, commit b447030; task fixes in
+  # deep_swe.py, commit 90b410d): the reference solution fails these 22 tasks under that
+  # grading, so they are excluded to compare such runs on the same 91 tasks.
   exclude_sets:
-    confined-verifier:
+    legacy-grading:
+      - langchain-request-coalescing
+      - narwhals-rolling-window-suite
+      - skrub-duration-encoding
       - aiomonitor-task-snapshots-diff
       - anko-default-function-arguments
       - effect-sse-httpapi-streaming
