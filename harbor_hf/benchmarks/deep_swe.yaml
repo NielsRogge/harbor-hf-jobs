@@ -41,6 +41,33 @@ sandbox:
   HF_JOBS_VERIFIER_NETWORK: public
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
+  # The reference solution fails these on HF Jobs sandboxes in every oracle run (AGENT=oracle,
+  # 2026-12-10): their existing tests already fail in the task image here.
+  exclude: [langchain-request-coalescing, narwhals-rolling-window-suite, skrub-duration-encoding]
+  # `--exclude-set confined-verifier` (harbor_hf.scoring): runs graded before
+  # HF_JOBS_VERIFIER_NETWORK=public (commit b447030) ran tests under Landlock, where the
+  # reference solution fails these too (tests reach localhost servers or fetch crates).
+  exclude_sets:
+    confined-verifier:
+      - aiomonitor-task-snapshots-diff
+      - anko-default-function-arguments
+      - effect-sse-httpapi-streaming
+      - eicrud-keyset-pagination-cursor
+      - go-genai-streamed-function-args
+      - goreleaser-retry-publish-auditing
+      - gql-incremental-graphql-delivery
+      - httpx-deterministic-cookie-store
+      - httpx-multipart-response-parsing
+      - httpx-streaming-json-iteration
+      - ofetch-per-origin-circuit-breaker
+      - pest-character-class-coalescing
+      - prometheus-transactional-reload-status
+      - pwntools-tube-multiplexing
+      - quill-shared-toolbar-focus
+      - scriggo-method-declarations
+      - testem-bail-on-test-failure
+      - testem-per-launcher-reports
+      - updo-policy-alerting
 traces:
   repo: OpenEvals/deep-swe-harbor-traces   # private (held-out benchmark data)
   job_prefix: deepswe

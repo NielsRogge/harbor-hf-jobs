@@ -119,11 +119,18 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prefer", action="append", default=[])
     ap.add_argument("--extra", action="append", default=[])
     ap.add_argument("--drop", action="append", default=[])
+    ap.add_argument("--exclude-set", action="append", default=[],
+                    help="also exclude a named list from the profile's scoring.exclude_sets")
     a = ap.parse_args(argv)
     profile = benchmark.load(a.benchmark)
     repo = a.repo or profile.fmt(profile.traces.get("repo"))
     ids = profile.task_ids()
     excluded = set(profile.scoring.get("exclude") or [])
+    sets = profile.scoring.get("exclude_sets") or {}
+    for name in a.exclude_set:
+        if name not in sets:
+            raise SystemExit(f"Unknown exclude set {name!r}; the profile has {sorted(sets)}")
+        excluded |= set(sets[name])
     chosen = {t: v for t, v in combine(repo, a.jobs, ids, a.prefer, a.extra, a.drop).items()
               if t not in excluded}
     if excluded:
