@@ -164,6 +164,17 @@ but carries a "never in training corpora" canary; traces still go to a private d
 from its prebuilt `public.ecr.aws` image, with no network, 2 CPUs / 8 GB, 90 minutes for the agent.
 The leaderboard uses Pier + mini-swe-agent; here the harness is terminus-2.
 
+Grading: Landlock blocks TCP by port, so it also blocks localhost, which many DeepSWE tests use
+(servers they start, MongoDB) and Docker/Modal allow. The profile sets `HF_JOBS_VERIFIER_NETWORK=public`:
+the agent stays without network and the verifier runs unconfined. With it the reference solutions
+(`AGENT=oracle`) pass 109/113; the 3 that always fail here are in `scoring.exclude`. Runs graded
+before this setting (confined verifier) are scored with `--exclude-set confined-verifier` (19 more
+tasks the reference solution fails under it). `TIMEOUT_MULTIPLIER` scales the agent and verifier
+timeouts (2.5 for llama.cpp quants at 4 slots per GPU, which otherwise run out of time).
+
+`AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
+only) of which tasks this backend grades correctly.
+
 To evaluate a GGUF quant, set `GGUF_REPO` and `GGUF_QUANT` (the quant's folder in the repo). The
 run job then uses a pinned llama.cpp CUDA image (`LLAMA_IMAGE`) on a GPU flavor (`JOB_FLAVOR`,
 default `h200`), downloads the quant, starts `llama-server` on `127.0.0.1`, and points terminus-2
@@ -176,9 +187,13 @@ export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/deep-swe-harbor-traces
 BENCHMARK=deep-swe TASKS=abs-stepped-slices GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S \
   N_CONCURRENT=1 JOB_TIMEOUT=3h scripts/launch_job.sh
 
-# All tasks, 8 parallel slots on one GPU (LLAMA_PARALLEL defaults to N_CONCURRENT)
+# All tasks, 4 parallel slots on one GPU (LLAMA_PARALLEL defaults to N_CONCURRENT); split TASKS
+# across several jobs so each finishes inside the 24h cap
 BENCHMARK=deep-swe GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL \
-  N_CONCURRENT=8 JOB_TIMEOUT=24h scripts/launch_job.sh
+  N_CONCURRENT=4 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h scripts/launch_job.sh
+
+# Score (runs graded before HF_JOBS_VERIFIER_NETWORK=public: add --exclude-set confined-verifier)
+python -m harbor_hf.scoring --benchmark deep-swe <run> [<run> ...]
 ```
 
 `LLAMA_CTX` is the context per slot (default 262144; keep the profile's `MAX_INPUT_TOKENS`,
