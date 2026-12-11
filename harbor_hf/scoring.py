@@ -16,7 +16,10 @@ The metric comes from the profile's `scoring` section:
           unscored tasks counted as 0 (LHTB-style)
 Subsets (profile `scoring.subsets`: name -> task list or regex) are reported separately; tasks in
 `scoring.exclude` (ones the backend can't run faithfully) are left out of every count.
-Prints a markdown table.
+Prints a markdown table. With the profile's `scoring.audit: true` (or `--audit`), the passing
+trials of the scored runs are also checked for fetching the solution from outside during
+grading (harbor_hf.audit): flagged trials are listed for manual review, with the score they
+would give if they were invalid. `--no-audit` skips it.
 """
 
 from __future__ import annotations
@@ -119,6 +122,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prefer", action="append", default=[])
     ap.add_argument("--extra", action="append", default=[])
     ap.add_argument("--drop", action="append", default=[])
+    ap.add_argument("--audit", action=argparse.BooleanOptionalAction, default=None,
+                    help="scan passing trials' traces for outside fetches (default: profile scoring.audit)")
     ap.add_argument("--exclude-set", action="append", default=[],
                     help="also exclude a named list from the profile's scoring.exclude_sets")
     a = ap.parse_args(argv)
@@ -135,7 +140,32 @@ def main(argv: list[str] | None = None) -> None:
               if t not in excluded}
     if excluded:
         print(f"Excluded: {', '.join(sorted(excluded))}")
-    print(report(profile, [t for t in ids if t not in excluded], chosen))
+    tasks = [t for t in ids if t not in excluded]
+    print(report(profile, tasks, chosen))
+    if a.audit if a.audit is not None else profile.scoring.get("audit", False):
+        print()
+        print(audit_report(repo, tasks or sorted(chosen), chosen))
+
+
+def audit_report(repo: str, tasks: list[str], chosen: dict[str, tuple[str, list[float]]]) -> str:
+    """Audit the traces behind the chosen rewards; report flagged trials and the adjusted score."""
+    from harbor_hf import audit
+
+    runs = sorted({j.strip() for src, _ in chosen.values() for j in src.split(" + ")})
+    trials = [t for j in runs for t in audit.audit_job(repo, j)]
+    # Trace names carry Harbor's truncated trial name: map them back to the task ids.
+    def task_of(name: str) -> str | None:
+        m = [t for t in tasks if t == name] or [t for t in tasks if t.startswith(name)]
+        return m[0] if len(m) == 1 else None
+    used = [t for t in trials if (tid := task_of(t.task)) and t.job in chosen.get(tid, ("", []))[0]]
+    out = [audit.report(used)]
+    flagged = {task_of(t.task) for t in used if t.flags}
+    if flagged:
+        means = {t: (sum(r) / len(r) if r else 0.0) for t, (_, r) in chosen.items() if t in tasks}
+        adj = sum(0.0 if t in flagged else means.get(t, 0.0) for t in tasks) / max(len(tasks), 1)
+        out.append(f"If the {len(flagged)} flagged tasks are invalid: mean over tasks = {adj:.4f} "
+                   f"(unscored = 0)")
+    return "\n".join(out)
 
 
 if __name__ == "__main__":

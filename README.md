@@ -30,6 +30,7 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/benchmarks/` | The profiles (`ple.yaml`, `lhtb.yaml`, `terminal_bench.yaml`, `deep_swe.yaml`) and their prepare hooks (`ple.py`: judge allowlist; `lhtb.py`: LHTB's continue-until-timeout harness and URL filter) |
 | `harbor_hf/run.py` | Runs any profile: fetch tasks, prepare, write the Harbor job config, run, stream traces |
 | `harbor_hf/scoring.py` | Score runs from `results/<job>.json`: mean over tasks or solved@threshold, with subsets and re-run merging |
+| `harbor_hf/audit.py` | Scan passing trials' traces for fetching the solution from outside (run by scoring when the profile sets `scoring.audit`) |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
 | `scripts/serve_llama.sh` | With `GGUF_REPO`/`GGUF_QUANT`: serve a GGUF quant with llama-server in the (GPU) run job, then run the benchmark against it (`MODEL_BASE_URL`) |
 | `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `run_ple.sh`, `run_lhtb.sh` and `run_terminal_bench.sh` set `BENCHMARK` and call it |
@@ -175,6 +176,16 @@ started before these fixes are scored with `--exclude-set legacy-grading` (91 ta
 changes nothing, which shows whether a task's existing tests pass at the base commit. `TIMEOUT_MULTIPLIER` scales the agent and verifier
 timeouts (2.5 for llama.cpp quants at 4 slots per GPU, which otherwise run out of time).
 
+Because the verifier has network, an agent could leave code behind that fetches the upstream fix
+during grading (it cannot reach the internet itself: the agent phase stays confined).
+`harbor_hf/audit.py` scans the commands in each passing trial's trace for that: a file written
+with a download from a code host or registry, a dependency manifest pointed at a git URL, a
+test/install hook (conftest.py, sitecustomize.py, *.pth, package.json scripts, ...) that uses
+the network, or an agent-phase request that got an answer. Scoring runs it for DeepSWE (profile
+`scoring.audit: true`; `--no-audit` skips it) and lists flagged trials for manual review, with
+the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothing was flagged;
+the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
+
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
 only) of which tasks this backend grades correctly.
 
@@ -195,7 +206,7 @@ BENCHMARK=deep-swe TASKS=abs-stepped-slices GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF
 BENCHMARK=deep-swe GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL \
   N_CONCURRENT=4 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h scripts/launch_job.sh
 
-# Score (runs started before the 2026-12-10 grading fixes: add --exclude-set legacy-grading)
+# Score, with the trace audit (runs started before the 2026-12-10 grading fixes: add --exclude-set legacy-grading)
 python -m harbor_hf.scoring --benchmark deep-swe <run> [<run> ...]
 ```
 

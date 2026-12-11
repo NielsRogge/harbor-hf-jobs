@@ -42,6 +42,10 @@ sandbox:
   HF_JOBS_VERIFIER_NETWORK: public
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
+  # The verifier runs with network (above), so an agent could leave code behind that fetches the
+  # upstream fix during grading. Scoring scans the passing trials' traces for that
+  # (harbor_hf.audit) and lists flagged trials for manual review; `--no-audit` skips it.
+  audit: true
   # `--exclude-set legacy-grading` (harbor_hf.scoring) for runs started before the grading
   # fixes of 2026-12-10 (HF_JOBS_VERIFIER_NETWORK=public, commit b447030; task fixes in
   # deep_swe.py, commit 90b410d): the reference solution fails these 22 tasks under that
