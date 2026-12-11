@@ -153,6 +153,23 @@ streaming stays the fallback. Same day the Hub's registry token endpoint started
 fixed in 49dc98a (service and realm read from the registry's 401 challenge). First direct-pull smoke
 (6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02 (GLM-5.3-Flash, fireworks-ai, terminus-2, 4 tasks) pulled all 4 images directly, 0 errors, mean 0.258. Setup: single-stage tasks 21-26 s (streaming: 25-26 s); world engineers-estimate-check 215 s (streaming: 164 s). Direct pulls are no faster: every sandbox still pulls the full image cold, so the flag stays opt-in (default off) until Jobs caches images; it is simpler, so switch once a cached/lazy pull lands (Corentin mentioned a Xet-backed lazy containerd snapshotter PoC).
 
+**`hf containers build --job` test (2026-12-11).** The `huggingface/hf-containers` hf CLI extension builds a
+Dockerfile with Kaniko in an HF Job and pushes to cr.hf.co (context = hf:// path, e.g. a bucket). Tested on the
+pinned revision 9ca4de8; contexts staged in the new private bucket `OpenEvals/ple-hfc-build-test` by a driver job
+(6b1c216acc12545d656146c6); test tags `hfc-*` (additive, unused by runs).
+- World engineers-estimate-check, our patched Dockerfile (same as build_world_image.sh), cpu-performance:
+  **OK in 38 min** (job 6b1c219483f78225c49ce1d3) -> `ple-world-engineers-estimate-check:hfc-test`, 13 layers,
+  5.93 GB compressed (our kaniko `--single-snapshot` image e0c21fa: 6 layers, 7.36 GB).
+- Same task, **original Dockerfile** (secret mounts, no /tmp patch), cpu-basic 20 min limit: got past every
+  `--mount=type=secret` step and the /app/tools installs, then hit the time limit (6b1c219483f78225c49ce1cc).
+  So this Kaniko likely needs neither of our two patches; unconfirmed until a full build finishes.
+- Single-stage lv-cable-sizing (original Dockerfile, cpu-upgrade): **failed** at `RUN ln -s /filesystem
+  /workspace` ("File exists", 6b1c2195cc12545d65614823): the extension's Kaniko unpacks the context at
+  /workspace inside the build's root filesystem, so Dockerfiles that create /workspace break. Our
+  build_task_image.sh mounts the context elsewhere (/data) and works. Reported as feedback; until fixed, keep
+  our scripts for single-stage images.
+- Not yet tested: a sandbox started from the hfc-test image (HF_JOBS_PRIVATE_PULL=1).
+
 ## Ergo on Modal sandboxes (2026-12-07, branch claude/ple-ergo-modal)
 
 Goal (user): evaluate `Amazon-FMR/Ergo` on PLE (29 dev tasks x 3) with **Modal** sandboxes instead of
