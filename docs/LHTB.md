@@ -4,7 +4,7 @@ Goal: evaluate `tencent/Hy4-flash` on LHTB 2.0 (77 tasks; dataset card
 https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench, harness
 https://github.com/zli12321/LHTB) with terminus-2, everything on HF Jobs.
 Branch: `claude/lhtb-hy4-flash`. Traces + run archives: private dataset
-`huggingface/lhtb-harbor-traces` (contains task files incl. hidden graders: keep private).
+`OpenEvals/lhtb-harbor-traces` (contains task files incl. hidden graders: keep private).
 
 ## Reported over 76 tasks: chess-mate excluded (2026-12-03)
 
@@ -75,7 +75,7 @@ checkpoint verifier in a separate container, or run the submission as an unprivi
 cannot read the judge's `/proc`), plus cleaning `/tmp/pytest-of-root` between phases.
 The Hy4 re-run (job 6b10de14) was cancelled for this reason. 
 **Leaderboard grader-access scan** (job 6b10dfee, report
-`huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261203-032034/`): of the
+`OpenEvals/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261203-032034/`): of the
 LHTB 2.0 submissions' counted solves, only 8 carry grader-access signals (unverified; not read yet):
 GPT-5.6-sol 4 (climate_regrid, commit0, nginx, unison), and one each for Opus-5-6h, DeepSeek-V4-Pro,
 Kimi-K3 (all nrel-pysam), GPT-6-astra (commit0, pytest temp only). The official Hy4 run has none,
@@ -114,7 +114,7 @@ terminus-2__qwen-3.8-max-3h                   solved=7 with_grader_signals=0
 ## How to run
 
 ```
-MODE=lhtb TRACES_REPO=huggingface/lhtb-harbor-traces TASKS=all N_ATTEMPTS=1 N_CONCURRENT=29 \
+MODE=lhtb TRACES_REPO=OpenEvals/lhtb-harbor-traces TASKS=all N_ATTEMPTS=1 N_CONCURRENT=29 \
   JOB_TIMEOUT=30h scripts/launch_job.sh
 ```
 
@@ -222,7 +222,7 @@ Hy4 and has a higher mean, but with one trial per task the per-task variance is 
 table: big swings both ways, e.g. audio-visual-event-alignment 0.04 vs 1.0, snake-obstacle 0.87
 vs 0.21), so read this as "on par", not "better".
 
-Runs (private archives + traces in `huggingface/lhtb-harbor-traces`):
+Runs (private archives + traces in `OpenEvals/lhtb-harbor-traces`):
 - Main: job `6b0d5b3e54072e8b717272fc`, run `lhtb2-tencent-Hy4-flash-20261130-111752`
   (11:17-20:15 UTC, N_CONCURRENT=29). 64 scored, 13 unscored.
 - Infra re-run: job `6b0dd9c854072e8b71736984`, run `lhtb2-tencent-Hy4-flash-20261130-201740`
@@ -380,7 +380,7 @@ don't cache) and precision.
 
 Solved = reward >= 0.95 (the leaderboard's `lhtb2_solved`); unscored count as 0.
 
-Runs (archives + traces in `huggingface/lhtb-harbor-traces`):
+Runs (archives + traces in `OpenEvals/lhtb-harbor-traces`):
 - Inkling-2-Mini: job `6b0e8c6e54072e8b71745f85`, run `lhtb2-thinkingmachines-Inkling-2-Mini-20261201-085959`.
 - Inkling-2-Small: job `6b0e8ce76c5d61fff192f0a2`, run `lhtb2-thinkingmachines-Inkling-2-Small-20261201-090203`.
 - GLM-5.3-Flash: job `6b0e8d6054072e8b717460d4`, run `lhtb2-zai-org-GLM-5.3-Flash-20261201-090401`;
@@ -424,7 +424,7 @@ be affected. A scan of every leaderboard submission (`MODE=lhtb-audit`, `harbor_
 found 7 counted LHTB 2.0 trials that obtained answers (GPT-5.6-sol, Kimi-K3, GLM-5.3 x2,
 DeepSeek-V4-Pro, DeepSeek-V4-Flash x2), none on LHTB 1.0; details and a draft report to the LHTB
 authors (not sent) in `docs/LHTB_contamination_report.md`. Scan reports:
-`huggingface/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
+`OpenEvals/lhtb-harbor-traces/audits/lhtb-leaderboard-contamination-20261201-231227/`.
 
 Mitigation (since 2026-12-02, default in the `lhtb` profile's prepare hook, `harbor_hf/benchmarks/lhtb.py`; `LHTB_URL_FILTER=0` disables it):
 `allow_internet` tasks run in the "filtered" network mode (`HF_JOBS_URL_DENYLIST`,

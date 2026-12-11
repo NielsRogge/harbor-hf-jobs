@@ -51,7 +51,7 @@ scoring:
     # the 31 tasks added in 2.0: 30 reconstruction tasks (`__NN`) + genetic-convergence-testing
     new in 2.0: "__\\d\\d$|^genetic-convergence-testing$"
 traces:
-  repo: huggingface/lhtb-harbor-traces
+  repo: OpenEvals/lhtb-harbor-traces
   job_prefix: lhtb2
   card: harbor_hf/dataset_card_lhtb.md
 defaults:

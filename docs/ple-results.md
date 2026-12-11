@@ -9,6 +9,7 @@ reward over the 29 tasks (each task: mean of 3 attempts), ×100, as on the
 
 | Model | Codex (leaderboard harness) | terminus-2 (150-turn cap) | Provider (terminus-2 / Codex) | Dates |
 |---|---|---|---|---|
+| [moonshotai/Kimi-K3.1-Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) | 34.0 | 35.3 | deepinfra / together | 2026-12-07 |
 | [tencent/Hy4](https://huggingface.co/tencent/Hy4) | – | 34.9 | deepinfra | 2026-11-30 |
 | [thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small) | 33.5 | 23.1 | primeintellect | 2026-11-29/30, Codex 2026-12-03 |
 | [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | 24.8 | 27.7 | akashml | 2026-12-04/05 |
@@ -35,7 +36,8 @@ between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8,
 - **Tasks:** all 29 dev tasks, 3 attempts each. Dataset revision `9ca4de8` (release 0.4.7), except
   GLM-5.3-Flash with terminus-2, which ran on `e0c21fa` before the dataset was re-published; the two
   tasks that differ between the revisions (`data-hall-mep-routing`, `data-hall-mep-routing-offset`)
-  scored 0 in every run except GLM-5.3-Flash with Codex (0.14 on the second).
+  scored 0 in every run except GLM-5.3-Flash with Codex (0.14 on the second) and Kimi-K3.1-Pro with
+  Codex (0.674 in one attempt on the second).
 - **Grading:** the official verifiers: automated checks, plus Claude Opus 5.5 as the judge for
   rubric-graded tasks (the PLE README's documented route). The 17 tasks with task-image verifiers
   are graded in their own task image.
@@ -57,6 +59,10 @@ between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8,
   all (Inkling-2-Mini: all 9 data-hall attempts). Rate-limited (429) attempts were re-run.
   Qwen4-35B-A3B's Codex run hit no provider limit on these tasks; akashml rate-limited 27 of its
   Codex attempts (re-run, some several times, until each task had 3 attempts not cut short by a 429).
+  Kimi-K3.1-Pro's Codex run used together because deepinfra's route refuses requests with 40+
+  images; it hit no image limit. Three of its Codex attempts on `pre-application-capacity-response`
+  ended in a relay stream timeout (the relay sent codex no keep-alive while a long tool call
+  streamed) and were re-run, two of them after a relay fix.
 
 Per-task tables, costs and the commands that reproduce each score from the run results are in
 [`docs/HANDOFF.md`](HANDOFF.md). Traces are kept in a private dataset because they contain task

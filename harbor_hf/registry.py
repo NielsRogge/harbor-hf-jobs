@@ -59,7 +59,7 @@ def split_image(image: str) -> tuple[str, str, str]:
 
 
 def _docker_hub_layers(image: str) -> set[str]:
-    name, _, tag = image.partition(":")
+    name, _, tag = image.partition("@") if "@" in image else image.partition(":")
     if "/" not in name:
         name = f"library/{name}"
     tok = _get(f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{name}:pull",

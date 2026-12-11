@@ -20,7 +20,7 @@ scoring:
   # eval.yaml task ids: terminalbench_4_1 / terminalbench_4 / terminalbench_3 (one per tag)
   metric: mean
 traces:
-  repo: huggingface/terminal-bench-harbor-traces
+  repo: OpenEvals/terminal-bench-harbor-traces
   job_prefix: "tb-{revision}"
   card: harbor_hf/dataset_card_terminal_bench.md
 defaults:

@@ -30,11 +30,23 @@ is blocked too. If Landlock is unavailable, ``start`` fails unless
 
 Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
 prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
-``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
+``cr.hf.co/openevals/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
 see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
+
+Prebuilt task images (``HF_JOBS_REPLAY_IMAGE_TEMPLATE``): single-stage Dockerfiles that would
+otherwise be replayed run from an image built ahead of time (scripts/build_task_image.sh), e.g.
+``cr.hf.co/openevals/ple-{kind}-{task}:9ca4de8`` where ``{kind}`` is ``task`` for the agent
+environment (and a ``verifier_image = "task"`` grader) and ``verifier`` for a tests/Dockerfile.
+Its build layers are applied on the Dockerfile's base image like a private world image; if
+no image exists for a task the Dockerfile is replayed as before.
+
+Base images (``HF_JOBS_BASE_IMAGES``): a comma list of ``ref=replacement`` that swaps a
+Dockerfile's base image for the sandbox's start image, e.g. ``python:3.12-slim=python@sha256:…``
+(pin to the digest the prebuilt images were built on) or a mirror on cr.hf.co, so sandbox
+starts don't depend on a moving tag or on Docker Hub's rate limits.
 
 Task images (``[environment] docker_image``): like Harbor's docker environment, the
 sandbox starts from the task's prebuilt image instead of building environment/Dockerfile
@@ -63,6 +75,8 @@ Environment variables:
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_REPLAY_IMAGE_TEMPLATE     prebuilt image for replayable ones ({task}, {kind}); "off" = replay
+    HF_JOBS_BASE_IMAGES               "ref=replacement,..." start-image substitutions for base images
     HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
@@ -85,6 +99,7 @@ import re
 import shlex
 import tempfile
 import tomllib
+import urllib.error
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -518,6 +533,15 @@ codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** 
 }
 
 
+def _map_base_image(image: str) -> str:
+    """The sandbox start image for a Dockerfile base image (HF_JOBS_BASE_IMAGES)."""
+    for pair in os.environ.get("HF_JOBS_BASE_IMAGES", "").split(","):
+        ref, sep, repl = pair.strip().partition("=")
+        if sep and ref == image:
+            return repl
+    return image
+
+
 class DockerfileReplayError(ValueError):
     pass
 
@@ -843,6 +867,7 @@ class HFJobsEnvironment(BaseEnvironment):
     async def start(self, force_build: bool):
         task_image = self.task_env_config.docker_image
         use_task_image = bool(task_image) and (not force_build or not self._dockerfile.exists())
+        replay_image: str | None = None
         if use_task_image:
             # Like Harbor's docker environment: run the task's prebuilt image, no build.
             instrs = [_Instr("FROM", task_image)]
@@ -873,6 +898,12 @@ class HFJobsEnvironment(BaseEnvironment):
                     break
                 pre_from_args.update(_parse_kv(ins.args))
             image = _substitute(froms[0].args.split()[0], pre_from_args)
+            tmpl = os.environ.get("HF_JOBS_REPLAY_IMAGE_TEMPLATE", "")
+            if tmpl and tmpl != "off":
+                kind = "task" if self._build_context.resolve().name == "environment" else "verifier"
+                replay_image = tmpl.replace("{task}", self._task_name).replace("{kind}", kind)
+        if not use_task_image and not (self._prebuilt and not registry.is_private_hf_image(self._prebuilt)):
+            image = _map_base_image(image)
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
@@ -884,27 +915,10 @@ class HFJobsEnvironment(BaseEnvironment):
         await self._load_image_env()
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
+        if replay_image and not await self._apply_prebuilt(replay_image, image, missing_ok=True):
+            replay_image = None
         if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
-            # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
-            # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
-            # (dozens of sandboxes pulling multi-GB layers) a CDN stream sometimes breaks off.
-            attempts = 4
-            for attempt in range(1, attempts + 1):
-                layer_plan = await asyncio.to_thread(registry.plan, self._prebuilt, image)
-                try:
-                    log = await asyncio.to_thread(
-                        registry.materialize, self._sandbox, layer_plan,
-                        self.task_env_config.build_timeout_sec)
-                    break
-                except RuntimeError as e:
-                    if attempt == attempts:
-                        raise
-                    self.logger.warning(f"Layer apply attempt {attempt} failed, retrying: {str(e)[-300:]}")
-                    await asyncio.sleep(15 * attempt)
-            self._state.env.update(layer_plan["env"])
-            self._state.workdir = layer_plan["workdir"]
-            self._state.user = layer_plan["user"]
-            self.logger.info(f"Prebuilt image {self._prebuilt} applied on {image}: {log.strip()}")
+            await self._apply_prebuilt(self._prebuilt, image)
         elif use_task_image:
             # The image's own WORKDIR/USER/ENV: the sandbox server runs with them.
             res = await self._raw_exec("pwd; id -un", timeout_sec=60)
@@ -921,6 +935,8 @@ class HFJobsEnvironment(BaseEnvironment):
                 elif ins.op == "USER":
                     self._state.user = ins.args.split(":")[0]
             self.logger.info(f"Prebuilt image {image}: Dockerfile not replayed")
+        elif replay_image:
+            pass  # build layers applied above; the image config gives Env/WorkingDir/User
         else:
             await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
@@ -932,6 +948,40 @@ class HFJobsEnvironment(BaseEnvironment):
         await self._setup_network_control()
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()
+
+    async def _apply_prebuilt(self, prebuilt: str, base: str, missing_ok: bool = False) -> bool:
+        """Apply a private cr.hf.co image's build layers on the running base (registry.py).
+
+        With ``missing_ok``, a prebuilt image that doesn't exist returns False (the caller
+        replays the Dockerfile instead).
+        """
+        # Plan (incl. the short-lived pull token) only now: sandbox start can queue.
+        # Retries get a fresh token (e.g. after a 401) and restart the stream: under load
+        # (dozens of sandboxes pulling multi-GB layers) a CDN stream sometimes breaks off.
+        attempts = 4
+        for attempt in range(1, attempts + 1):
+            try:
+                layer_plan = await asyncio.to_thread(registry.plan, prebuilt, base)
+            except urllib.error.HTTPError as e:
+                if missing_ok and e.code in (401, 403, 404):
+                    self.logger.warning(f"No prebuilt image {prebuilt} (HTTP {e.code}): replaying the Dockerfile")
+                    return False
+                raise
+            try:
+                log = await asyncio.to_thread(
+                    registry.materialize, self._sandbox, layer_plan,
+                    self.task_env_config.build_timeout_sec)
+                break
+            except RuntimeError as e:
+                if attempt == attempts:
+                    raise
+                self.logger.warning(f"Layer apply attempt {attempt} failed, retrying: {str(e)[-300:]}")
+                await asyncio.sleep(15 * attempt)
+        self._state.env.update(layer_plan["env"])
+        self._state.workdir = layer_plan["workdir"]
+        self._state.user = layer_plan["user"]
+        self.logger.info(f"Prebuilt image {prebuilt} applied on {base}: {log.strip()}")
+        return True
 
     async def _create_sandbox(self, image: str, flavor: str, namespace: str | None,
                               start_timeout: float) -> Sandbox:
