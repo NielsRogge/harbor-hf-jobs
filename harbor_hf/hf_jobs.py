@@ -71,6 +71,12 @@ Environment variables:
     HF_JOBS_NETWORK_FALSE             no-network (default) | public: meaning of `network = false`
     HF_JOBS_URL_DENYLIST              comma list of "host" / "host/substring": public agent envs
                                       get a filtering proxy that refuses these URLs (see _FILTER_SCRIPT)
+    HF_JOBS_VERIFIER_NETWORK          confined (default) | public: "public" starts the verifier's
+                                      commands without Landlock (from the upload of /tests on), so
+                                      tests can reach localhost servers they start and download
+                                      what test.sh fetches; processes the agent left running stay
+                                      confined. DeepSWE needs it: its tests assume Docker-style
+                                      loopback, which a port-based Landlock ruleset can't give.
 """
 
 from __future__ import annotations
@@ -1493,6 +1499,12 @@ class HFJobsEnvironment(BaseEnvironment):
     @override
     async def upload_dir(self, source_dir: Path | str, target_dir: str):
         sbx = self._require()
+        if (self._confined and str(target_dir) == "/tests"
+                and os.environ.get("HF_JOBS_VERIFIER_NETWORK", "confined") == "public"):
+            # Harbor's verifier uploads tests/ right before running test.sh: the agent is done.
+            self._confined = False
+            self.logger.info("Verifier phase: commands run without network confinement "
+                             "(HF_JOBS_VERIFIER_NETWORK=public)")
         remote = f"/tmp/.harbor-up-{uuid.uuid4().hex}.tar.gz"
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "up.tar.gz"

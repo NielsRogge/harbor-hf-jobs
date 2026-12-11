@@ -7,7 +7,8 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 (`harbor_hf/benchmarks/<name>.yaml`) run by one runner: [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam)
 (`ple`), [Long-Horizon Terminal-Bench 2.0](https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench)
 (`lhtb`, see `docs/LHTB.md`) and [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench)
-(`terminal-bench`, see [Terminal-Bench](#terminal-bench)).
+(`terminal-bench`, see [Terminal-Bench](#terminal-bench)) and [DeepSWE](https://huggingface.co/datasets/datacurve/deep-swe)
+(`deep-swe`, see [DeepSWE and GGUF quants](#deepswe-and-gguf-quants)).
 
 ## Workflow
 
@@ -26,10 +27,12 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/live.py` | During a run: push each finished trial's trace + `results/<job>.json` |
 | `harbor_hf/regrade.py` | Re-run only the verifier for trials whose grading failed, from saved artifacts |
 | `harbor_hf/benchmark.py` | Benchmark profiles: task source + pinned revision, prepare hook, sandbox defaults, agent defaults, scoring, traces repo |
-| `harbor_hf/benchmarks/` | The profiles (`ple.yaml`, `lhtb.yaml`, `terminal_bench.yaml`) and their prepare hooks (`ple.py`: judge allowlist; `lhtb.py`: LHTB's continue-until-timeout harness and URL filter) |
+| `harbor_hf/benchmarks/` | The profiles (`ple.yaml`, `lhtb.yaml`, `terminal_bench.yaml`, `deep_swe.yaml`) and their prepare hooks (`ple.py`: judge allowlist; `lhtb.py`: LHTB's continue-until-timeout harness and URL filter) |
 | `harbor_hf/run.py` | Runs any profile: fetch tasks, prepare, write the Harbor job config, run, stream traces |
 | `harbor_hf/scoring.py` | Score runs from `results/<job>.json`: mean over tasks or solved@threshold, with subsets and re-run merging |
+| `harbor_hf/audit.py` | Scan passing trials' traces for fetching the solution from outside (run by scoring when the profile sets `scoring.audit`) |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
+| `scripts/serve_llama.sh` | With `GGUF_REPO`/`GGUF_QUANT`: serve a GGUF quant with llama-server in the (GPU) run job, then run the benchmark against it (`MODEL_BASE_URL`) |
 | `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `run_ple.sh`, `run_lhtb.sh` and `run_terminal_bench.sh` set `BENCHMARK` and call it |
 | `harbor_hf/image_files.py` | Pulls files out of public registry images for `COPY --from=<image>` (no Docker) |
 | `harbor_hf/compat.py` | Lists which tasks of a dataset the backend can run, and why not the others |
@@ -129,7 +132,7 @@ through Inference Providers (default
 on `deepinfra`; `primeintellect` also serves it).
 
 ```bash
-export HF_BILL_TO=huggingface TRACES_REPO=huggingface/terminal-bench-harbor-traces
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/terminal-bench-harbor-traces
 
 # Smoke test: one task, a few turns
 BENCHMARK=terminal-bench TASKS=fin-saccr-rwa MAX_TURNS=5 scripts/launch_job.sh
@@ -154,6 +157,67 @@ accepts. Of the 66 tasks in v4.1.0, **43** run on this backend; 23 are skipped:
 A score over the 43 tasks is therefore **not** comparable to the official 66-task
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
+
+## DeepSWE and GGUF quants
+
+`BENCHMARK=deep-swe` runs [`datacurve/deep-swe`](https://huggingface.co/datasets/datacurve/deep-swe)
+(gated, 113 tasks, Harbor format) at a pinned revision. All 113 tasks run on this backend: each starts
+from its prebuilt `public.ecr.aws` image, with no network, 2 CPUs / 8 GB, 90 minutes for the agent.
+The leaderboard uses Pier + mini-swe-agent; here the harness is terminus-2.
+
+Grading: Landlock blocks TCP by port, so it also blocks localhost, which many DeepSWE tests use
+(servers they start, MongoDB) and Docker/Modal allow. The profile sets `HF_JOBS_VERIFIER_NETWORK=public`:
+the agent stays without network and the verifier runs unconfined. Three tasks can't be passed as
+published (their existing tests fail in the image at the base commit: polars >= 1.40, a stale
+langchain snapshot; datacurve-ai/deep-swe#11, #17, #30). `harbor_hf/benchmarks/deep_swe.py` fixes
+them in the grading phase (profile `prepare`). With both, the reference solutions (`AGENT=oracle`)
+pass all tasks except a flaky timing test (happy-dom-abort-pending-body-read, 2 of 3 runs). Runs
+started before these fixes are scored with `--exclude-set legacy-grading` (91 tasks). `AGENT=nop`
+changes nothing, which shows whether a task's existing tests pass at the base commit. `TIMEOUT_MULTIPLIER` scales the agent and verifier
+timeouts (2.5 for llama.cpp quants at 4 slots per GPU, which otherwise run out of time).
+
+Because the verifier has network, an agent could leave code behind that fetches the upstream fix
+during grading (it cannot reach the internet itself: the agent phase stays confined).
+`harbor_hf/audit.py` scans the commands in each passing trial's trace for that: a file written
+with a download from a code host or registry, a dependency manifest pointed at a git URL, a
+test/install hook (conftest.py, sitecustomize.py, *.pth, package.json scripts, ...) that uses
+the network, or an agent-phase request that got an answer. Scoring runs it for DeepSWE (profile
+`scoring.audit: true`; `--no-audit` skips it) and lists flagged trials for manual review, with
+the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothing was flagged;
+the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
+
+`AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
+only) of which tasks this backend grades correctly.
+
+To evaluate a GGUF quant, set `GGUF_REPO` and `GGUF_QUANT` (the quant's folder in the repo). The
+run job then uses a pinned llama.cpp CUDA image (`LLAMA_IMAGE`) on a GPU flavor (`JOB_FLAVOR`,
+default `h200`), downloads the quant, starts `llama-server` on `127.0.0.1`, and points terminus-2
+at it through `MODEL_BASE_URL` instead of the HF router. The model never leaves the job.
+
+```bash
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/deep-swe-harbor-traces
+
+# Smoke test: one task, the 1-bit quant
+BENCHMARK=deep-swe TASKS=abs-stepped-slices GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S \
+  N_CONCURRENT=1 JOB_TIMEOUT=3h scripts/launch_job.sh
+
+# All tasks, 4 parallel slots on one GPU (LLAMA_PARALLEL defaults to N_CONCURRENT); split TASKS
+# across several jobs so each finishes inside the 24h cap
+BENCHMARK=deep-swe GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL \
+  N_CONCURRENT=4 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h scripts/launch_job.sh
+
+# Score, with the trace audit (runs started before the 2026-12-10 grading fixes: add --exclude-set legacy-grading)
+python -m harbor_hf.scoring --benchmark deep-swe <run> [<run> ...]
+```
+
+`LLAMA_CTX` is the context per slot (default 262144; keep the profile's `MAX_INPUT_TOKENS`,
+default 196608, below it). `LLAMA_SAMPLING` defaults to Qwen's thinking-mode recommendation;
+`LLAMA_ARGS` adds llama-server flags. Every 5 minutes (`LLAMA_METRICS_INTERVAL`) the job log
+gets a `LLAMA_METRICS` line with generation and prompt tok/s, requests in flight and generation tok/s
+per request. `LLAMA_BENCH=1` runs `scripts/bench_llama.py` instead of a benchmark: per-request
+generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts already cached (compare with the
+providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
+OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
 ## Dataset layout
 

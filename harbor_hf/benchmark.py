@@ -104,13 +104,15 @@ class Profile:
         if self.source_type != "hf":
             return list(self.source.get("task_ids") or [])
         from huggingface_hub import HfApi
+        from huggingface_hub.hf_api import RepoFolder
 
         tasks_dir = self.source.get("tasks_dir", "tasks").strip("/")
         files = HfApi().list_repo_tree(
             self.source["repo"], repo_type=self.source.get("repo_type", "dataset"),
             revision=self.revision, path_in_repo=tasks_dir,
         )
-        return sorted(f.path.rsplit("/", 1)[-1] for f in files if not f.path.endswith(".md"))
+        # Task directories only: DeepSWE also keeps dataset.toml and manifests in tasks/.
+        return sorted(f.path.rsplit("/", 1)[-1] for f in files if isinstance(f, RepoFolder))
 
     # ------------------------------------------------------------------ hooks
 
