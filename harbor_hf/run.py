@@ -4,7 +4,7 @@
         [--agent terminus-2|codex|oracle|nop] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
-MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT,
+MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, INTERLEAVED_THINKING, AGENT_TIMEOUT,
 MODEL_BASE_URL), so
 scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
 (harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
@@ -213,6 +213,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
     else:
         kwargs = {"api_base": a.model_base_url or ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
+        if isinstance(kwargs.get("interleaved_thinking"), str):
+            kwargs["interleaved_thinking"] = kwargs["interleaved_thinking"].strip().lower() in ("1", "true", "yes")
         if bill:
             kwargs.setdefault("llm_kwargs", {}).setdefault("extra_headers", {})["X-HF-Bill-To"] = bill
         max_turns = a.max_turns or d.get("max_turns")

@@ -21,6 +21,13 @@ source:
   tasks_dir: tasks
 agents:
   terminus-2:
+    # Qwen4 defaults to reasoning_effort=high with its earlier reasoning kept in context
+    # (preserve_thinking). terminus-2 drops the reasoning from the history unless
+    # INTERLEAVED_THINKING=true; the HF router (PrimeIntellect) then renders it in later turns.
+    # REASONING_EFFORT (e.g. xhigh) is sent as the OpenAI reasoning_effort parameter; "default"
+    # leaves it to the provider.
+    reasoning_effort: "${REASONING_EFFORT:-default}"
+    interleaved_thinking: "${INTERLEAVED_THINKING:-false}"
     llm_call_kwargs:
       max_tokens: "${MAX_TOKENS:-32768}"
       timeout: 1800
