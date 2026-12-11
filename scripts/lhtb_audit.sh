@@ -5,7 +5,7 @@
 # uploads the report to $TRACES_REPO under audits/ (new files only).
 set -euo pipefail
 LB_REPO="${LB_REPO:-IntelligenceLab/LHTB-leaderboard}"
-TRACES_REPO="${TRACES_REPO:-huggingface/lhtb-harbor-traces}"
+TRACES_REPO="${TRACES_REPO:-OpenEvals/lhtb-harbor-traces}"
 OUT="audits/lhtb-leaderboard-contamination-$(date -u +%Y%m%d-%H%M%S)"
 DATA=/app/jobs/lb
 mkdir -p "$DATA" /app/jobs/out
