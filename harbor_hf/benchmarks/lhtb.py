@@ -13,7 +13,7 @@
    refuses the benchmark's sites, code-search engines, GitHub mirrors and fetch proxies, and URLs
    on code hosts that mention the benchmark, its repo/owner ids or a (distinctive) task name.
 3. Unless LHTB_TASK_IMAGES=dockerhub, sandboxes start from the public HF container mirror of the
-   task images (cr.hf.co/huggingface/lhtb-task-images-public, same digests: ~2x faster starts, no
+   task images (cr.hf.co/openevals/lhtb-task-images-public, same digests: ~2x faster starts, no
    Docker Hub pull limits, 32 parallel starts), and the 3 separate verifiers from prebuilt images of
    their tests/Dockerfile steps before `COPY . /tests/` (no test files; harbor_hf/dockerfile.py).
 """
@@ -105,7 +105,7 @@ def url_denylist(task_ids: list[str]) -> str:
     return ",".join(deny)
 
 
-IMAGE_REPO = "cr.hf.co/huggingface/lhtb-task-images-public"
+IMAGE_REPO = "cr.hf.co/openevals/lhtb-task-images-public"
 
 
 def prepare(task_root: Path, task_ids: list[str], ctx: dict) -> Path:

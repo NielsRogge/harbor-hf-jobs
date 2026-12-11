@@ -888,6 +888,13 @@ its own `.eval_results/lhtb2_solved.yaml` (as the other LHTB entries), so it sho
 
 ### Public container repo + parallel startup benchmark (2026-12-07)
 
+> **Current location (2026-12-11):** the mirror moved to the public `cr.hf.co/openevals/lhtb-task-images-public`
+> (all 80 tags, same digests), following AGENTS.md (everything published goes to OpenEvals). The LHTB profile
+> uses it, and the sections below keep the original `huggingface/` names they were tested with. The old
+> `huggingface/lhtb-task-images-public` and the private `huggingface/lhtb-task-images` (one test image) are
+> left in place, since the org is additive-only.
+
+
 All 77 LHTB task images are copied to the public `cr.hf.co/huggingface/lhtb-task-images-public:<task name, lowercased>`.
 The copy ran in an HF Job with `skopeo copy` from Docker Hub (job 6b16720a): 76 images in 10 min. The
 77th (`robotics-slam-benchmark-repair`) hit `toomanyrequests: rate limited by the Hugging Face Hub` and

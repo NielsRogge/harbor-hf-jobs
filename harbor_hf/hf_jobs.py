@@ -76,7 +76,7 @@ Environment variables:
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
     HF_JOBS_TASK_IMAGE_TEMPLATE       mirror for prebuilt task images ([environment] docker_image), e.g.
-                                      "cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}"
+                                      "cr.hf.co/openevals/lhtb-task-images-public:{task_lower}"
                                       ({task}, {task_lower}); a digest-pinned task image keeps its
                                       digest (repo@sha256:...). Must be public (Jobs can't pull private
                                       cr.hf.co images); a failed start falls back to the original image
