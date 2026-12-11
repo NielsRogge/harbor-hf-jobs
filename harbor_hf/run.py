@@ -13,6 +13,10 @@ route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub;
 prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
 TRACES_REPO while it runs and upload the run archive at the end.
 
+Sandboxes run on HF Jobs (SANDBOX_BACKEND=hf, harbor_hf/hf_jobs.py) or on Modal
+(SANDBOX_BACKEND=modal, harbor_hf/modal_env.py: Harbor's Modal environment, images built on Modal
+and prebuilt once per run by harbor_hf/modal_prebuild.py; job names get a "-modal" tag).
+
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
   codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
@@ -30,6 +34,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -59,6 +64,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--job-name", default=_env("JOB_NAME"))
     ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
+    ap.add_argument("--sandbox-backend", default=_env("SANDBOX_BACKEND", "hf"), choices=["hf", "modal"],
+                    help="where task sandboxes run: HF Jobs (harbor_hf.hf_jobs, default) or Modal "
+                         "(harbor_hf.modal_env; needs MODAL_TOKEN_ID/MODAL_TOKEN_SECRET)")
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
     ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
@@ -90,10 +98,17 @@ def router_preflight(model: str) -> None:
         data=json.dumps({"model": model, "max_tokens": 5,
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
-    try:
-        body = json.load(urllib.request.urlopen(req, timeout=120))
-    except Exception as e:  # noqa: BLE001
-        raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
+    for attempt in range(6):  # transient 429/5xx from the provider: back off and retry
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=120))
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == 5:
+                raise SystemExit(f"Router call failed for {model}: HTTP {e.code}: {str(e)[:300]}")
+            print(f"Router preflight: HTTP {e.code}, retrying in {30 * (attempt + 1)} s")
+            time.sleep(30 * (attempt + 1))
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
     if "choices" not in body:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
@@ -216,10 +231,64 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
+    if a.sandbox_backend != "hf":
+        tag += f"-{a.sandbox_backend}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
             f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
+
+
+def modal_app(name: str) -> str:
+    """One Modal App per run (Modal bills per App, so its cost is the run's sandbox cost)."""
+    return _env("MODAL_APP") or name[:63]
+
+
+def modal_sandbox_lifetime(root: Path, ids: list[str], agent_timeout: float | None) -> int:
+    """Longest a trial's sandbox can legitimately live: build + agent + verifier timeouts of the
+    slowest task, plus an hour. Modal's default is 24 h, which let a cancelled run's sandboxes run
+    on for hours (harbor_hf/modal_cleanup.py)."""
+    import tomllib
+
+    longest = 0.0
+    for t in ids:
+        try:
+            cfg = tomllib.loads((root / t / "task.toml").read_text())
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        agent = agent_timeout or float(cfg.get("agent", {}).get("timeout_sec", 3600))
+        longest = max(longest, agent + float(cfg.get("verifier", {}).get("timeout_sec", 600))
+                      + float(cfg.get("environment", {}).get("build_timeout_sec", 600)))
+    return int(min(24 * 3600, (longest or 6 * 3600) + 3600))
+
+
+def environment_config(a: argparse.Namespace, name: str, sandbox_lifetime: int | None = None) -> dict:
+    if a.sandbox_backend == "modal":
+        # Harbor's Modal environment + the PLE adaptations (harbor_hf/modal_env.py). Sandboxes are
+        # tagged with the run name (hf.run) for cost attribution.
+        os.environ["MODAL_RUN_TAG"] = name
+        # The workspace default (2023.12) is refused by modal 1.7 for new builds.
+        os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
+        return {"import_path": "harbor_hf.modal_env:ModalEnvironment", "force_build": False,
+                "delete": True, "kwargs": {
+                    "app_name": modal_app(name),
+                    # Backstops for sandboxes nobody stops (e.g. the orchestrator was killed): a hard
+                    # lifetime, and termination after 30 min without any exec. Running trials exec
+                    # far more often (terminus every turn, detached codex polls every 10 s).
+                    "sandbox_timeout_secs": int(_env("MODAL_SANDBOX_TIMEOUT_SEC", sandbox_lifetime or 6 * 3600)),
+                    "sandbox_idle_timeout_secs": int(_env("MODAL_SANDBOX_IDLE_TIMEOUT_SEC", 1800)),
+                }}
+    return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
+
+
+def modal_prebuild(root: Path, ids: list[str], out: Path, name: str) -> None:
+    """Build each task's Modal images once before the trials (they'd otherwise build concurrently)."""
+    if _env("MODAL_PREBUILD", "1") == "0":
+        return
+    cmd = py("harbor_hf.modal_prebuild", str(root), *ids, "--app", modal_app(name),
+             "--concurrency", str(_env("MODAL_PREBUILD_CONCURRENCY", 8)), "--out", str(out))
+    if subprocess.run(cmd).returncode != 0:
+        print("ALERT some Modal image builds failed; their trials will retry the build")
 
 
 def run_harbor(config_path: Path) -> int:
@@ -271,7 +340,11 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
-    bad = unsupported(root, ids)
+    # unsupported() lists what the HF Jobs backend can't do; Modal builds Dockerfiles itself
+    # (multi-stage too), so there only compose files with sidecars would matter.
+    bad = unsupported(root, ids) if a.sandbox_backend == "hf" else {
+        t: "docker-compose with sidecars" for t in ids
+        if _compose_services(root / t / "environment") > 1}
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")
@@ -286,13 +359,14 @@ def main(argv: list[str] | None = None) -> int:
                                 "dry_run": a.dry_run})
 
     name = job_name(profile, a, model_id)
+    agent_timeout = a.agent_timeout or profile.fmt((profile.harbor or {}).get("override_timeout_sec"))
     job_level = {k: v for k, v in profile.fmt(profile.harbor or {}).items() if k != "override_timeout_sec"}
     config = {
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
         "timeout_multiplier": 1.0, **job_level,
-        "environment": {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment",
-                        "force_build": False, "delete": True},
+        "environment": environment_config(a, name, modal_sandbox_lifetime(
+            root, ids, float(agent_timeout) if agent_timeout else None) if a.sandbox_backend == "modal" else None),
         "agents": [agent_config(profile, a, model)],
         "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
     }
@@ -304,11 +378,27 @@ def main(argv: list[str] | None = None) -> int:
           "kwargs:", sorted(config["agents"][0]["kwargs"]))
     if a.dry_run:
         return 0
+    if a.sandbox_backend == "modal":
+        modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json", name)
+        if _env("MODAL_PREBUILD_ONLY") == "1":  # warm Modal's image cache, run nothing
+            print((jobs_dir / f"{name}.modal-prebuild.json").read_text())
+            return 0
 
     live = None
     if traces_repo:
         live = subprocess.Popen(py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo, "--watch"))
-    status = run_harbor(cfg_path)
+    if a.sandbox_backend == "modal":
+        # A cancelled HF Job gets SIGTERM: exit through the finally below so the run's Modal
+        # sandboxes are stopped instead of running on (and billing) until their timeout.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    try:
+        status = run_harbor(cfg_path)
+    finally:
+        if a.sandbox_backend == "modal":
+            subprocess.run(py("harbor_hf.modal_cleanup", modal_app(name)), timeout=300, check=False)
+    prebuild = jobs_dir / f"{name}.modal-prebuild.json"
+    if prebuild.exists() and (jobs_dir / name).is_dir():
+        shutil.copy(prebuild, jobs_dir / name / "modal-prebuild.json")  # into the run archive
     if traces_repo:
         live.send_signal(signal.SIGTERM)
         try:

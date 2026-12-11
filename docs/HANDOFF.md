@@ -153,6 +153,131 @@ streaming stays the fallback. Same day the Hub's registry token endpoint started
 fixed in 49dc98a (service and realm read from the registry's 401 challenge). First direct-pull smoke
 (6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02 (GLM-5.3-Flash, fireworks-ai, terminus-2, 4 tasks) pulled all 4 images directly, 0 errors, mean 0.258. Setup: single-stage tasks 21-26 s (streaming: 25-26 s); world engineers-estimate-check 215 s (streaming: 164 s). Direct pulls are no faster: every sandbox still pulls the full image cold, so the flag stays opt-in (default off) until Jobs caches images; it is simpler, so switch once a cached/lazy pull lands (Corentin mentioned a Xet-backed lazy containerd snapshotter PoC).
 
+## Ergo on Modal sandboxes (2026-12-07, branch claude/ple-ergo-modal)
+
+Goal (user): evaluate `Amazon-FMR/Ergo` on PLE (29 dev tasks x 3) with **Modal** sandboxes instead of
+HF Jobs sandboxes, to compare the two backends. The orchestrator still runs as an HF CPU Job; only
+the per-trial sandboxes move. Modal credentials (`MODAL_TOKEN_ID/SECRET`) are passed as job secrets;
+the HF token never enters Modal (the user asked to be consulted before storing it there).
+
+**How (`SANDBOX_BACKEND=modal`):**
+- `harbor_hf/modal_env.py` subclasses Harbor 0.20.0's `ModalEnvironment` (`harbor[modal]`, modal 1.7.0,
+  extra `.[modal]`). Modal builds each task's Dockerfile itself (multi-stage world tasks too) and caches
+  the images; per-phase network policies use Modal's outbound allowlist, switched at runtime. Additions:
+  drops the world Dockerfiles' optional `RUN --mount=type=secret` flags (copy outside the context);
+  `verifier_image = "task"` graders = task image + `tests/` at `/tests` (Harbor never uploads tests to a
+  separate grader); sandboxes tagged `hf.run`/`hf.kind`; **NET_CHECK** after every policy switch (HTTPS
+  to pypi.org, HTTP to example.com and to 1.1.1.1 must fail, else the trial fails).
+- `harbor_hf/modal_prebuild.py`: builds all images of a run before the trials (`PREBUILD` lines);
+  `MODAL_PREBUILD_ONLY=1` warms the cache and stops. Image builder `2025.06` (workspace default 2023.12
+  is refused by modal 1.7). One Modal App per run (named after the run) so Modal billing gives the
+  run's sandbox cost: `MODE=modal-cost RUN="<job>..." scripts/launch_job.sh` (`harbor_hf/modal_cost.py`).
+- **codex**: preinstalled with the HF backend's script; the model relay (`relay.py`) runs **on the
+  orchestrator**, one per trial, and the sandbox reaches it on 127.0.0.1:18444 through
+  `harbor_hf/relay_link.py`, which frames TCP over a long-lived Modal exec's stdin/stdout. The sandbox
+  stays offline in the agent phase and holds no token (Modal sandboxes are gVisor without Landlock and
+  the agent is root, so an in-sandbox relay could not protect the token). Long codex execs run detached
+  and are polled (`_detached_exec`).
+- `MODE=modal-selftest` (`harbor_hf/modal_selftest.py`): one sandbox, detached execs, policy switch,
+  relay `/v1/models` + a 5-token completion with the sandbox offline. All pass (job 6b170b8aee3e16bc21b084c4).
+- `harbor_hf/timings.py`: per-phase medians/p90 and errors of runs (backend comparison).
+- Launcher: code shipped as tar.xz (tar.gz passed the 128 KB per-argument limit); `JUDGE_API_KEY` taken
+  from the environment when set (user approved passing it as a job secret, 2026-12-07).
+
+**Bugs found on the way:** builder version refused; graders of `verifier_image = "task"` tasks lacked
+/tests (RewardFileNotFoundError); detached exec hung when a command ended with a heredoc terminator
+(Harbor's codex auth setup), fixed; a bare TCP connect to an IP still completes under no-network (no
+data passes: HTTP to the same IP is blocked) -- the NET_CHECK probe uses real requests.
+
+**Smoke tests** (Ergo; traces copied to OpenEvals/ple-harbor-traces, originals in huggingface/):
+terminus-2 run ple-Amazon-FMR-Ergo-modal-20261207-185147-c69fd8 (4 tasks, 30 turns, no judge key);
+judge runs ...-191458-aa8848, ...-192025-89a4b7; codex run ple-Amazon-FMR-Ergo-codex-modal-20261207-194220-fc0012
+(relace): engineers-estimate-check 0.304 (rubric judge reached from a Modal grader), frame-extension-method
+0.348; 28/62 requests, 96-99% of input tokens cached, ~$0.34/$0.63 per trial; reasoning attached to every
+assistant turn (passback accepted; whether Ergo's template uses it is unverified, see the parent session's probe).
+World image builds on Modal (first time; cached afterwards): 460-845 s for most, engineers-estimate-check
+614 s, backfeed-energization-reply 1415 s.
+
+**Result: terminus-2 (amazon-bedrock, 29 x 3, 150-turn cap, Modal sandboxes): 0.211** (world 0.281,
+other 0.163). Run `ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce` (orchestrator 6b1709d3ee3e16bc21b07d34,
+code 79561c2; prebuild 58/58 images in 1216 s) + re-runs of its 4 Modal ARG_MAX failures (fixed in 57e371a:
+commands > 60 KB run from a script file) in `ple-Amazon-FMR-Ergo-modal-20261207-205939-30c578`. Score:
+`python -m harbor_hf.scoring --benchmark ple ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce --extra
+<rerun>:cooling-water-flush-plan --extra <rerun>:emergency-spillway-check --extra <rerun>:mv-conveyance-study
+--extra <rerun>:seismic-diaphragm-shear`. Ergo has no image input on any provider (router 404 "No endpoints
+found that support image input"); the 4 drawing-heavy tasks (data-hall-*, division-26) score 0 on every attempt.
+
+**Result: codex 0.162.1 (relace, reasoning high, 29 x 3, 6 h, Modal sandboxes): 0.272**
+(world 0.271, other 0.273). Attempt 1 = pilot `ple-Amazon-FMR-Ergo-codex-modal-20261207-203010-ddc973` (P;
+orchestrator 6b17159aee3e16bc21b0b49b); attempts 2-3 = `ple-Amazon-FMR-Ergo-codex-modal-20261207-211234-11a205`
+(B; 6b171fabee3e16bc21b0ff1c, N_CONCURRENT=12); all with `HF_RELAY_TEXT_ONLY=1`. Two 429 trials re-run alone
+(clean): seismic-diaphragm-shear in `ple-Amazon-FMR-Ergo-codex-modal-20261208-003759-2ce5c2` (S) and the
+pilot's data-hall-mep-routing in `ple-Amazon-FMR-Ergo-codex-modal-20261207-225352-f577c2` (D). Score
+(the pilot is listed first so --drop applies to it; tasks take B as base, --extra appends P):
+`python -m harbor_hf.scoring --benchmark ple P B $(for t in <29 tasks>; do echo --extra P:$t; done)
+--drop B:seismic-diaphragm-shear=0.2806722689075631 --extra S:seismic-diaphragm-shear
+--drop P:data-hall-mep-routing=0.0 --extra D:data-hall-mep-routing`.
+division-26-specifications hits relace's rate limit even at 2 concurrent (its requests are huge): kept as
+scored (provider limit; 0.244, 0.269, 0.220), caveat. Cancelled: the first pilot (6b17117e..., trials died on
+the image 404) and the first 29 x 2 launch (429s at ~40 concurrent agents together with the pilot).
+Model cost ~$141 (pilot $36.77, attempts 2-3 $102.20, re-runs ~$2; 96% of input tokens cached; the relay
+replaced 8,435 images over 14,273 requests). terminus-2 model cost ~$128 (bedrock, 95% cached).
+**Deviations (report):** Ergo is text-only on every router provider, so images codex attaches (view_image)
+are replaced by a note ("[image not shown: this model accepts text input only]"); reasoning passback is
+accepted by relace but whether Ergo's template uses it is unverified; plus the relay deviations listed under
+"Codex setup and history".
+
+### HF Jobs vs Modal sandboxes
+
+HF baseline: the Kimi-K3.1-Pro runs of the same day on HF sandboxes (same code otherwise, prebuilt images,
+29 concurrent): terminus-2 `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee` (0 infra errors) and codex
+`ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712`. Numbers from `python -m harbor_hf.timings <run>`.
+
+| Median (p90) | Modal terminus-2 | HF terminus-2 | Modal codex (att. 2-3) | HF codex |
+|---|---|---|---|---|
+| env setup, world tasks | 11 s (57) | 211 s (301) | 27 s (42) | 252 s (365) |
+| env setup, other tasks | 1 s (6) | 25 s (46) | 20 s (23) | 172 s (184) |
+| grader, world tasks | 45 s (62) | 261 s (326) | 43 s (60) | 260 s (326) |
+| grader, other tasks | 5 s (22) | 42 s (64) | 7 s (31) | 40 s (57) |
+
+codex setup includes the codex preinstall on both. Why Modal is faster: it runs the built image natively,
+while an HF sandbox starts from the base image and streams the prebuilt layers in (~7 GB for backfeed).
+First-time Modal image builds (once; cached for every later run): single-stage tasks seconds to ~1 min,
+world images 460-1415 s; a run's prebuild of 58 cached images takes seconds.
+
+- **Start failures / retries:** 0 Modal sandbox start failures in the ~350 sandboxes of the full runs (HF
+  Kimi run: 0 too). Modal-specific infra failures: 4 terminus-2 trials on Modal's 64 KB exec-argument limit
+  (fixed, re-run). The 429s were provider-side (relace), not Modal.
+- **Sandbox cost:** Modal billed ~$19.5 (terminus-2, 87 trials; billing lags 1-2 h, so slightly low), $1.7
+  (4 re-runs), $10.3 + $23.5 + $0.3 (codex). The same sandbox-hours on HF Jobs (cpu-basic $0.01/h,
+  cpu-upgrade $0.03/h, smallest flavor covering the task) would cost $0.67, $0.07, $0.37 + $0.85: Modal is
+  ~25-30x more (~$0.68 vs ~$0.023 per sandbox-hour). Either way small next to the model cost (~$270).
+- **Modal cost, corrected (2026-12-11):** the figures above cover only the reported runs (~$55). Modal's
+  billing report shows **$251 on 2026-12-07/08** for the whole workspace (the user then got a $100 overdue
+  invoice: credits used up). By App: `...-codex-modal-20261207-201041-a5d582` **$114** (the cancelled first
+  codex pilot: a flat $13.11/h from 20:10 to ~04:50 UTC, i.e. its sandboxes ran on for ~8.5 h after the
+  orchestrator was cancelled, until Modal's lifetime limit), `__harbor__` $74 (Dec 7 14:00-18:00 UTC, before
+  this project used Modal at 18:34; origin unknown), `harbor-hf-jobs-selftest` $14 (same leak pattern, $1.52/h),
+  `...-201833-c91f52` $6.5 (the cancelled first 29 x 2 launch), and the reported runs. So ~$120 was leaked
+  sandboxes. Fixed: run.py now stops all of a run's sandboxes when Harbor exits or the Job gets SIGTERM
+  (`harbor_hf/modal_cleanup.py`), and every Modal sandbox gets a lifetime (slowest task's build + agent +
+  verifier timeouts + 1 h; `MODAL_SANDBOX_TIMEOUT_SEC`) and a 30 min idle timeout
+  (`MODAL_SANDBOX_IDLE_TIMEOUT_SEC`). Query billing yourself from an HF Job with the Modal secrets
+  (`modal.billing.workspace_billing_report`, daily resolution, at most 31 days per call).
+- **CPU/memory:** Harbor's Modal env (AUTO policy) reserves exactly the task's cpus (request = limit: 2 or 4)
+  and requests the memory. HF picks the smallest flavor covering both: 2-cpu tasks get cpu-basic (2 vCPU/16 GB),
+  4-cpu tasks cpu-upgrade (8 vCPU/32 GB), so HF gives 4-cpu tasks twice the cores. (The previous session's
+  note that Modal bursts +16 cores applies only to the REQUEST policy, not the default.)
+- **Network policy:** Modal enforces no-network and the judge allowlist in its egress proxy, switched per
+  phase; NET_CHECK showed HTTPS, HTTP and HTTP-to-IP blocked in every agent phase (a bare TCP handshake to an
+  IP completes, no data passes). HF uses Landlock, which is port-based: world tasks there allow ~23 loopback
+  service ports that also reach external hosts on those ports; Modal needs no port list. Modal agents run
+  as root under gVisor without Landlock, so the codex relay moved to the orchestrator (token never in Modal).
+- **Limits found:** exec arguments <= 64 KB; world Dockerfiles' `RUN --mount=type=secret` must be dropped;
+  the image builder version must be set; Harbor 0.20.0's Modal env uses deprecated Modal network APIs
+  (warnings only).
+- **Scores are not a backend comparison** (Ergo on HF sandboxes was not run).
+
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
 Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
@@ -167,6 +292,7 @@ PR #7 merged). terminus-2 results carry a protocol note (user's decision).
 | https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
 | https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
+| https://huggingface.co/Amazon-FMR/Ergo/discussions/31 (2026-12-08, user request; Modal sandboxes, `.eval_results/ple.yaml`; ple-results.md row pushed to main ac40c13) | Codex 27.2, terminus-2 21.1 | |
 
 The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
 which the board does not preview; at the user's request their PR branches were changed to leave

@@ -11,10 +11,19 @@ reward over the 29 tasks (each task: mean of 3 attempts), ×100, as on the
 |---|---|---|---|---|
 | [tencent/Hy4](https://huggingface.co/tencent/Hy4) | – | 34.9 | deepinfra | 2026-11-30 |
 | [thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small) | 33.5 | 23.1 | primeintellect | 2026-11-29/30, Codex 2026-12-03 |
+| [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | 24.8 | 27.7 | akashml | 2026-12-04/05 |
 | [zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) | 21.6 | 27.3 | fireworks-ai / together | 2026-11-17, Codex 2026-12-03 |
+| [Amazon-FMR/Ergo](https://huggingface.co/Amazon-FMR/Ergo) ¹ | 27.2 | 21.1 | amazon-bedrock / relace | 2026-12-07/08 |
 | [zai-org/GLM-5.3](https://huggingface.co/zai-org/GLM-5.3) | – | 26.6 | deepinfra | 2026-11-30 |
 | [thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) | 23.6 | 15.7 | primeintellect / deepinfra | 2026-11-29/30, Codex 2026-12-03/04 |
 | [tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash) | – | 17.2 | deepinfra | 2026-11-30 |
+
+¹ Ergo ran in [Modal](https://modal.com) sandboxes instead of HF Jobs sandboxes (Harbor's Modal
+environment; same tasks, verifiers, judge and harnesses; agent phase offline, checked in every trial).
+Ergo takes no image input on any Inference Provider, so in its Codex run the images Codex attaches
+(`view_image`) were replaced by a text note saying the model accepts text only; the drawing-heavy
+data-hall tasks score 0 or near 0 with both harnesses. Its `division-26-specifications` Codex attempts
+were cut short by relace's rate limit (huge requests; also at 2 concurrent) and are kept as scored.
 
 Codex runs before 2026-12-03 went through a relay that did not pass the model's reasoning back
 between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8, GLM-5.3-Flash
@@ -46,6 +55,8 @@ between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8,
   attempts are scored as graded: together's 64-image limit (GLM-5.3-Flash: 3 attempts), the
   router's 30 MB image limit (Inkling-2-Small: 1), and deepinfra not accepting these requests at
   all (Inkling-2-Mini: all 9 data-hall attempts). Rate-limited (429) attempts were re-run.
+  Qwen4-35B-A3B's Codex run hit no provider limit on these tasks; akashml rate-limited 27 of its
+  Codex attempts (re-run, some several times, until each task had 3 attempts not cut short by a 429).
 
 Per-task tables, costs and the commands that reproduce each score from the run results are in
 [`docs/HANDOFF.md`](HANDOFF.md). Traces are kept in a private dataset because they contain task
