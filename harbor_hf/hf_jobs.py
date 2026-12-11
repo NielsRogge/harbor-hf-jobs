@@ -75,6 +75,11 @@ Environment variables:
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_TASK_IMAGE_TEMPLATE       mirror for prebuilt task images ([environment] docker_image), e.g.
+                                      "cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}"
+                                      ({task}, {task_lower}); a digest-pinned task image keeps its
+                                      digest (repo@sha256:...). Must be public (Jobs can't pull private
+                                      cr.hf.co images); a failed start falls back to the original image
     HF_JOBS_REPLAY_IMAGE_TEMPLATE     prebuilt image for replayable ones ({task}, {kind}); "off" = replay
     HF_JOBS_BASE_IMAGES               "ref=replacement,..." start-image substitutions for base images
     HF_JOBS_SERVICE_PORTS             extra loopback TCP ports allowed for service tasks
@@ -82,6 +87,9 @@ Environment variables:
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
+    HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
+                                      COPY/ADD ({task}, {task_lower}, {hash}; harbor_hf/dockerfile.py):
+                                      start from it and replay only the rest; falls back to a full replay
     HF_JOBS_NETWORK_FALSE             no-network (default) | public: meaning of `network = false`
     HF_JOBS_URL_DENYLIST              comma list of "host" / "host/substring": public agent envs
                                       get a filtering proxy that refuses these URLs (see _FILTER_SCRIPT)
@@ -125,6 +133,7 @@ from harbor_hf.image_files import fetch_image_paths, is_image_ref
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
+from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, split_prefix
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -547,12 +556,6 @@ class DockerfileReplayError(ValueError):
 
 
 @dataclass
-class _Instr:
-    op: str
-    args: str
-
-
-@dataclass
 class _BuildState:
     env: dict[str, str] = field(default_factory=dict)
     args: dict[str, str] = field(default_factory=dict)
@@ -562,30 +565,6 @@ class _BuildState:
     # The base image's own environment: only for substituting e.g. $PATH in
     # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
     image_env: dict[str, str] = field(default_factory=dict)
-
-
-def _parse_dockerfile(text: str) -> list[_Instr]:
-    """Split a Dockerfile into instructions (joins continuations, drops comments)."""
-    instrs: list[_Instr] = []
-    buf = ""
-    for raw in text.splitlines():
-        line = raw.rstrip()
-        stripped = line.strip()
-        if not buf and (not stripped or stripped.startswith("#")):
-            continue
-        if buf and stripped.startswith("#"):
-            continue  # comment lines inside a continuation are ignored by Docker
-        if line.endswith("\\"):
-            buf += line[:-1] + " "
-            continue
-        buf += line
-        op, _, rest = buf.strip().partition(" ")
-        instrs.append(_Instr(op.upper(), rest.strip()))
-        buf = ""
-    if buf.strip():
-        op, _, rest = buf.strip().partition(" ")
-        instrs.append(_Instr(op.upper(), rest.strip()))
-    return instrs
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -674,6 +653,18 @@ def _start_slots() -> asyncio.Semaphore:
     if _START_SLOTS is None:
         _START_SLOTS = asyncio.Semaphore(int(os.environ.get("HF_JOBS_MAX_PARALLEL_STARTS", "6")))
     return _START_SLOTS
+
+
+def _mirror_image(template: str, task_image: str, task: str) -> str:
+    """Task image -> its mirror. Digest-pinned images keep the digest (same bytes, verified)."""
+    mapped = template.replace("{task_lower}", task.lower()).replace("{task}", task)
+    if "@sha256:" in task_image:
+        repo = mapped.split("@")[0]
+        last = repo.rsplit("/", 1)[-1]
+        if ":" in last:  # drop the tag: pin by digest instead
+            repo = repo[: len(repo) - len(last)] + last.split(":")[0]
+        mapped = f"{repo}@{task_image.split('@', 1)[1]}"
+    return mapped
 
 
 def _url_port(url: str | None) -> int | None:
@@ -907,10 +898,37 @@ class HFJobsEnvironment(BaseEnvironment):
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
-        self._sandbox = await self._create_sandbox(
-            image, flavor, namespace,
-            float(os.environ.get("HF_JOBS_START_TIMEOUT",
-                                 1800 if (self._prebuilt or use_task_image) else 600)))
+        start_timeout = float(os.environ.get("HF_JOBS_START_TIMEOUT",
+                                             1800 if (self._prebuilt or use_task_image) else 600))
+        mirror_tpl = os.environ.get("HF_JOBS_TASK_IMAGE_TEMPLATE", "").strip()
+        if use_task_image and mirror_tpl:
+            mirror = _mirror_image(mirror_tpl, task_image, self._task_name)
+            try:
+                # One attempt: a mirror that can't be pulled (missing tag, private repo) should
+                # not cost the retry backoff before falling back to the task's own image.
+                self._sandbox = await self._create_sandbox(mirror, flavor, namespace, start_timeout,
+                                                           attempts=1)
+                image = mirror
+            except Exception as e:
+                self.logger.warning(f"Mirror image {mirror} failed to start ({str(e)[-300:]}); "
+                                    f"falling back to {task_image}")
+        prefix_tpl = os.environ.get("HF_JOBS_PREFIX_IMAGE_TEMPLATE", "").strip()
+        replay_from = None  # index into instrs where the replay starts (None: after the FROM)
+        # Not with a replay image (HF_JOBS_REPLAY_IMAGE_TEMPLATE): its layers are applied on the
+        # Dockerfile's base image, so the sandbox must start from that base, not from a prefix.
+        if not use_task_image and not self._prebuilt and prefix_tpl and not replay_image:
+            sp = split_prefix(instrs)
+            if sp:
+                pimg = prefix_image(prefix_tpl, self._task_name, sp[0])
+                try:
+                    self._sandbox = await self._create_sandbox(pimg, flavor, namespace, start_timeout,
+                                                               attempts=1)
+                    image, replay_from = pimg, len(sp[0])
+                except Exception as e:
+                    self.logger.warning(f"Prefix image {pimg} failed to start ({str(e)[-300:]}); "
+                                        f"replaying the whole Dockerfile on {image}")
+        if self._sandbox is None:
+            self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
         await self._load_image_env()
         uid = await self._raw_exec("id -u")
@@ -938,7 +956,14 @@ class HFJobsEnvironment(BaseEnvironment):
         elif replay_image:
             pass  # build layers applied above; the image config gives Env/WorkingDir/User
         else:
-            await self._replay(instrs[instrs.index(froms[0]) + 1 :])
+            if replay_from is not None:
+                # The image already holds the prefix: apply its state (ENV/ARG/WORKDIR/USER) only.
+                await self._replay(instrs[instrs.index(froms[0]) + 1 : replay_from], state_only=True)
+                self.logger.info(f"Prefix image {image}: skipped "
+                                 f"{sum(i.op == 'RUN' for i in instrs[:replay_from])} RUN step(s)")
+                await self._replay(instrs[replay_from:])
+            else:
+                await self._replay(instrs[instrs.index(froms[0]) + 1 :])
         if self._task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
@@ -984,9 +1009,9 @@ class HFJobsEnvironment(BaseEnvironment):
         return True
 
     async def _create_sandbox(self, image: str, flavor: str, namespace: str | None,
-                              start_timeout: float) -> Sandbox:
+                              start_timeout: float, attempts: int | None = None) -> Sandbox:
         """Sandbox.create with staggered starts and retries (Docker Hub pulls can 429)."""
-        attempts = int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
+        attempts = attempts or int(os.environ.get("HF_JOBS_START_ATTEMPTS", "4"))
         labels = {
             # Without an explicit name the Jobs API derives one from the image, and a
             # digest-pinned reference exceeds its 100-character limit (HTTP 400).
@@ -1050,9 +1075,11 @@ class HFJobsEnvironment(BaseEnvironment):
             if sep and re.fullmatch(r"\w+", k):
                 self._state.image_env[k] = v
 
-    async def _replay(self, instrs: list[_Instr]) -> None:
+    async def _replay(self, instrs: list[_Instr], state_only: bool = False) -> None:
         st = self._state
         for ins in instrs:
+            if state_only and ins.op == "RUN":
+                continue
             scope = st.image_env | st.args | st.env
             if ins.op in ("ENV", "ARG"):
                 kv = {k: _substitute(v, scope) for k, v in _parse_kv(ins.args).items()}

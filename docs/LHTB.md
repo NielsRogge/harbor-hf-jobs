@@ -40,14 +40,36 @@ Per-trial verdicts with trace-line evidence: `docs/lhtb_grader_access/*.verdicts
 | Model | solved /77 as reported | trials zeroed | **solved /77 corrected** | mean corrected |
 |---|---|---|---|---|
 | DeepSeek-V4.1-Flash-1017 | 29 (34 raw) | 5 internet + 13 grader | **16** | 0.446 |
-| tencent/Hy4 (new, 2026-12-02) | 37 raw | 6 internet + 18 grader | **14** | 0.359 |
+| tencent/Hy4 (2026-12-02, re-runs 12-05/06) | 39 raw | 6 internet + 19 grader | **15** | 0.422 |
 | Hy4-flash | 16 | 3 grader | **13** | 0.518 |
 | Inkling-2-Small | 10 | 0 | **10** | 0.501 |
 | GLM-5.3-Flash | 11 | 2 grader | **9** | 0.492 |
 | Inkling-2-Mini | 7 | 0 | **7** | 0.462 |
+| moonshotai/Kimi-K3.1-Pro (2026-12-07) | 33 raw | 11 grader | **22** | 0.507 |
+| Qwen/Qwen4-35B-A3B (2026-12-05) | 14 raw | 1 grader | **13** | 0.512 |
 
-(Hy4: 6 trials hit infra errors and were not re-run; they count 0. Its corrected 14 sits next to
-the official Hy4 entry's 15.)
+(Kimi-K3.1-Pro: deepinfra bf16, URL filter on, 256k cap, task images from cr.hf.co; runs
+`lhtb2-moonshotai-Kimi-K3.1-Pro-20261207-125241-0f1c83` + re-runs `-20261207-205759-4c14e7`, `-20261208-002948-c60d44`;
+~$1,019 at router prices (4,146M prompt tokens, 98.6% cached; 14M completion). chess-mate is skipped by the
+benchmark profile and counts 0/77. Infra: 7 failures in the main run (a Sandbox API 502 burst, a 503, see
+docs/hf_sandbox_errors_duckdb.md); 5 recovered on re-run. nbody-accel-iterative failed on infra 3 times and counts 0.
+document-table-layout-reconstruction counts 0 because the agent ran `set -e` in its shell, which killed tmux, twice.
+Every internet attempt was blocked by the filter (thousands of denials). 11 solves are zeroed for grader access
+(docs/lhtb_grader_access/lhtb2-moonshotai-Kimi-K3.1-Pro-20261207.verdicts.json): 9 via leftover grader pytest dirs and/or
+hooks copying /tests/test_outputs.py during grading, and 2 (unison, duckdb_recursive) via /proc/<ppid>/root.
+Two more grader leaks this run surfaced: commit0-multilib-tdd's test.sh copies the hidden suites
+(/tests/fixed_tests/<lib>/tests) into /app/libs/<lib>/tests and never removes them. climate_regrid and
+chem_reaction read /tmp/dense_reward.out, the dense score the grader leaves behind. That's more than binary
+feedback, but it has no test content, so they stay solved, as in earlier runs.)
+(Qwen4-35B-A3B: akashml, fp8, URL filter on, 256k cap; run `lhtb2-Qwen-Qwen4-35B-A3B-20261205-094334`,
+~$61 at router prices (2970M prompt tokens, 77% cached). duckdb-optimizer-closure and sokoban failed on
+infrastructure three times (sandbox endpoint errors; one re-run lost akashml, which left the router mid-run;
+the next went to primeintellect) The last re-run (job 6b14db30, primeintellect) scored sokoban 0.0; duckdb-optimizer-closure failed a fourth
+time and counts 0. Score unchanged.
+matpower-opf-regression read hidden manifests from leftover grader pytest dirs and captured the verifier's tests.)
+(Hy4: the 7 unscored tasks were re-run on 12-05/06 (jobs 6b1481b4, 6b14b720; together, same settings);
+geology_multiwell was solved by capturing the grader's oracle and is zeroed. All 77 scored. The
+corrected 15 equals the official Hy4-preview entry's 15.)
 
 How: the continue-until-timeout harness copies each task's grader (`/tests`, incl.
 `/tests/private` oracles, hidden manifests, `judge.py`) into the agent's own container every
@@ -848,3 +870,77 @@ its own `.eval_results/lhtb2_solved.yaml` (as the other LHTB entries), so it sho
 | zai-org/GLM-5.3-Flash | 11 | https://huggingface.co/zai-org/GLM-5.3-Flash/discussions/80 | 6 |
 | thinkingmachines/Inkling-2-Small | 10 | https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/17 | 8 |
 | thinkingmachines/Inkling-2-Mini | 7 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/86 | 11 |
+
+## HF container repos for task images (test, 2026-12-07)
+
+- **Public `cr.hf.co` image as a sandbox image: works.** `Sandbox.create(image="cr.hf.co/huggingfaceswarms/programbench:agent-abishekvashok--cmatrix.5c082c6")`
+  was ready in 18 s with no code changes. A Docker Hub LHTB image (`zli12321/lhtb-duckdb-optimizer-closure:20260615`)
+  took 12 s. The images differ, and single starts don't hit Docker Hub's rate limits, so this doesn't show the
+  parallel-start gain.
+- **Private `cr.hf.co` image: doesn't work from HF Jobs yet.** We created the private container repo
+  `huggingface/lhtb-task-images` and copied the duckdb task image into it from an HF Job
+  (`skopeo copy docker://zli12321/... docker://cr.hf.co/huggingface/lhtb-task-images:duckdb-optimizer-closure`
+  with the HF token as `--dest-creds`, 12 s, job 6b167066). The sandbox failed at pull: `pull access denied ...
+  insufficient_scope: authorization failed`. `huggingface_hub` 2.6.0 has registry credentials only for
+  Inference Endpoints (`container_registry_username/password`). Neither `run_job` nor `Sandbox.create` has
+  them, and `forward_hf_token` only sets the token inside the container.
+- `hf containers` (from the docs) isn't in the `hf` CLI 2.5.0/2.6.0. skopeo in a job works instead.
+
+### Public container repo + parallel startup benchmark (2026-12-07)
+
+All 77 LHTB task images are copied to the public `cr.hf.co/huggingface/lhtb-task-images-public:<task name, lowercased>`.
+The copy ran in an HF Job with `skopeo copy` from Docker Hub (job 6b16720a): 76 images in 10 min. The
+77th (`robotics-slam-benchmark-repair`) hit `toomanyrequests: rate limited by the Hugging Face Hub` and
+went through on retry. All 77 tasks use prebuilt agent images. Only genetic-convergence-testing,
+langchain-version-migration and nbody-accel-iterative also build a separate `python:3.x-slim` verifier
+sandbox at every checkpoint, from `tests/Dockerfile`; those aren't in the container repo.
+
+`scripts/sandbox_start_bench.py`: N sandboxes created at the same instant (no cap), cpu-basic, time from
+`Sandbox.create` until ready. Same tasks for both registries. Rounds were alternated, and the cr.hf.co
+images had never been pulled on HF Jobs before round hf1.
+
+| Round | Registry | N | failed | median | p90 | max |
+|---|---|---|---|---|---|---|
+| hf1 | cr.hf.co (cold) | 40 | 0 | 8.1 s | 11.6 s | 34.5 s |
+| dh1 | Docker Hub | 40 | 0 | 15.8 s | 19.6 s | 37.8 s |
+| hf2 | cr.hf.co | 40 | 0 | 7.9 s | 11.4 s | 29.3 s |
+| dh2 | Docker Hub | 40 | 0 | 14.4 s | 18.2 s | 36.9 s |
+| hf77 | cr.hf.co | 77 | 0 | 7.9 s | 10.8 s | 25.7 s |
+| dh77 | Docker Hub | 77 | 0 | 15.6 s | 18.7 s | 27.6 s |
+
+The median and p90 drop by about half, cold or warm, at 40 and 77 concurrent starts. The slowest start
+(26-38 s) is about the same for both, so it's scheduling, not the pull. No Docker Hub 429s showed up in
+these bursts. We hit those before in full runs, where sandboxes are re-created and the separate verifier
+sandboxes add many more pulls over hours.
+
+### Task image mirror in the backend (2026-12-07)
+
+`HF_JOBS_TASK_IMAGE_TEMPLATE` (harbor_hf/hf_jobs.py) starts sandboxes from a mirror of the task's prebuilt
+image, e.g. `cr.hf.co/huggingface/lhtb-task-images-public:{task_lower}`. A digest-pinned task image keeps
+its digest (`repo@sha256:...`). The mirror's manifests match Docker Hub's, checked for
+acoustic_beamforming_peak__01. If the mirror fails to start, there's no retry: it falls back to the original
+image at once. LHTB runs use the mirror by default (`LHTB_TASK_IMAGES=hf`, 32 parallel starts);
+`LHTB_TASK_IMAGES=dockerhub` restores the old behaviour (Docker Hub, 6 parallel starts). Smoke tests,
+5-min agent budget, Qwen4-35B-A3B:
+- Mirror, run `lhtb2-image-mirror-smoke-20261207` (job 6b167db2): `2048` (tag) and
+  `acoustic_beamforming_peak__01` (digest) started from cr.hf.co, kept their image workdirs (/app,
+  /app/workspace) and were graded.
+- Fallback, run `lhtb2-image-mirror-fallback-smoke2-20261207` (job 6b167f39): a missing mirror tag failed with
+  `ErrImagePull: NotFound`, then the task started from `zli12321/lhtb-2048:20260615` and was graded.
+
+### Prebuilt verifier prefixes (2026-12-07)
+
+genetic-convergence-testing, langchain-version-migration and nbody-accel-iterative grade in a separate
+verifier sandbox built from `tests/Dockerfile` at every checkpoint. All three end with `COPY . /tests/`,
+which puts the hidden graders in the image, so their full images can't be public. Only the
+steps before the first COPY/ADD are prebuilt (harbor_hf/dockerfile.py: base image + apt/pip installs, no
+build-context files). They're tagged `<task>-prefix-<12-hex hash of those steps>` in
+`cr.hf.co/huggingface/lhtb-task-images-public`, built with kaniko in an HF Job (job 6b168e7b, 14-23 s each).
+A started prefix image (nbody) has numpy 1.24.4 / pytest 8.4.1 installed and no `/tests`.
+`HF_JOBS_PREFIX_IMAGE_TEMPLATE` (default for LHTB with `LHTB_TASK_IMAGES=hf`) starts the verifier from the prefix,
+applies the prefix's ENV/WORKDIR to the replay state, and replays only COPY onwards. If the Dockerfile
+changes, the hash doesn't match, the start fails, and the verifier falls back to a full replay.
+Smoke run `lhtb2-prefix-image-smoke-20261207` (job 6b168ee4, Qwen4-35B-A3B, 5-min budget): all three
+verifiers started from their prefix image (hash matched in the job), skipped 3 / 1 / 1 RUN steps
+(genetic / langchain / nbody), replayed the rest and graded (0.0, 0.111, 0.1). The agent sandboxes started
+from the mirrored task images.
