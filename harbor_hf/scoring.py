@@ -71,7 +71,9 @@ def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra
     for spec in extra:
         j, t = spec.split(":", 1)
         src, r = chosen.get(full(t), (None, []))
-        chosen[full(t)] = (f"{src} + {j}" if src else j, r + runs[j][full(t)])
+        r = r + runs[j].get(full(t), [])
+        if r:  # a task with no reward in either run stays unscored
+            chosen[full(t)] = (f"{src} + {j}" if src else j, r)
     return chosen
 
 
