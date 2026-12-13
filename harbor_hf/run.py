@@ -102,7 +102,9 @@ def router_preflight(model: str, base_url: str | None = None) -> None:
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
     try:
-        body = json.load(urllib.request.urlopen(req, timeout=120))
+        # A local llama-server's first request after loading can take minutes (CUDA graph
+        # warm-up; seen on Inkling-2-Mini's UD-Q2_K_XL and UD-IQ1_S), so wait longer for one.
+        body = json.load(urllib.request.urlopen(req, timeout=900 if base_url else 120))
     except Exception as e:  # noqa: BLE001
         raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
     if "choices" not in body:
