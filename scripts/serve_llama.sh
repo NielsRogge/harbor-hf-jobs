@@ -7,6 +7,8 @@
 #
 #   GGUF_REPO       e.g. unsloth/Qwen4-35B-A3B-GGUF
 #   GGUF_QUANT      the quant's folder (or file infix) in the repo, e.g. UD-IQ1_S, UD-Q4_K_XL, Q8_0
+#   GGUF_SUBDIR     take the quant from this folder of the repo instead, e.g. Mainline_Support in
+#                   unsloth/Inkling-2-Mini-GGUF (files there end in .gguf_file and are renamed to .gguf)
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -30,10 +32,18 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader ||
 
 echo "Downloading $GGUF_REPO ($GGUF_QUANT)"
 t0=$(date +%s)
-hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" \
-  --local-dir "$MODEL_DIR" >/dev/null
+SEARCH_DIR="$MODEL_DIR"
+if [[ -n "${GGUF_SUBDIR:-}" ]]; then
+  hf download "$GGUF_REPO" --include "$GGUF_SUBDIR/*-$GGUF_QUANT*" \
+    --local-dir "$MODEL_DIR" >/dev/null
+  SEARCH_DIR="$MODEL_DIR/$GGUF_SUBDIR"
+  for f in "$SEARCH_DIR"/*.gguf_file; do [[ -e "$f" ]] && mv "$f" "${f%.gguf_file}.gguf"; done
+else
+  hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" \
+    --local-dir "$MODEL_DIR" >/dev/null
+fi
 # The first shard of a split GGUF (llama.cpp loads the rest), or the single file.
-MODEL_FILE="$(find "$MODEL_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of-*' -o ! -name '*-of-*' \) \
+MODEL_FILE="$(find "$SEARCH_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of-*' -o ! -name '*-of-*' \) \
   ! -name 'mmproj*' ! -path '*/MTP/*' | sort | head -1)"
 [[ -n "$MODEL_FILE" ]] || { echo "No GGUF for $GGUF_QUANT in $GGUF_REPO"; exit 1; }
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
