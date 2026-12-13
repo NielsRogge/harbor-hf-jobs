@@ -53,6 +53,11 @@ case "$MODE" in
          IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
          JOB_FLAVOR="${JOB_FLAVOR:-h200}"
          CODE_DIR=/work
+       elif [[ -n "${VLLM_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_vllm.sh
+         IMAGE="${VLLM_IMAGE:-vllm/vllm-openai:qwen4}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
        fi ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
@@ -68,7 +73,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT GGUF_SUBDIR LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
+         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT GGUF_SUBDIR VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
          LLAMA_ARGS TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
@@ -95,8 +100,14 @@ chmod 600 ~/.git-credentials
 mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_DIR" && unset CODE_B64
 echo "Running harbor-hf-jobs @ $GIT_REF"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
-cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv) \
-  && uv pip install --system --break-system-packages -q "$CODE_DIR"
+cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
+if [[ -n "${VLLM_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM.
+  export HARBOR_VENV=/opt/harbor-venv
+  uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$CODE_DIR"
+else
+  uv pip install --system --break-system-packages -q "$CODE_DIR"
+fi
 JOBS_DIR="$CODE_DIR/jobs" exec bash "$ENTRY"
 EOF
 
