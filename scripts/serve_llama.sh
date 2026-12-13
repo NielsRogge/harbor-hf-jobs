@@ -9,6 +9,9 @@
 #   GGUF_QUANT      the quant's folder (or file infix) in the repo, e.g. UD-IQ1_S, UD-Q4_K_XL, Q8_0
 #   GGUF_SUBDIR     take the quant from this folder of the repo instead, e.g. Mainline_Support in
 #                   unsloth/Inkling-2-Mini-GGUF (files there end in .gguf_file and are renamed to .gguf)
+#   GGUF_NGRAM      a file of the repo to link in as the quant's last shard, e.g.
+#                   ngram/Qwen4-35B-A3B-ngram-BF16.gguf in ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, whose
+#                   builds ship only shard 1 of 2 and share one n-gram table as shard 2
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -46,6 +49,12 @@ fi
 MODEL_FILE="$(find "$SEARCH_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of-*' -o ! -name '*-of-*' \) \
   ! -name 'mmproj*' ! -path '*/MTP/*' | sort | head -1)"
 [[ -n "$MODEL_FILE" ]] || { echo "No GGUF for $GGUF_QUANT in $GGUF_REPO"; exit 1; }
+if [[ -n "${GGUF_NGRAM:-}" ]]; then
+  hf download "$GGUF_REPO" "$GGUF_NGRAM" --local-dir "$MODEL_DIR" >/dev/null
+  n="${MODEL_FILE##*-of-}"; n="${n%.gguf}"
+  ln -sf "$MODEL_DIR/$GGUF_NGRAM" "${MODEL_FILE%-00001-of-*}-$n-of-$n.gguf"
+  echo "Linked $GGUF_NGRAM as shard $n of $n"
+fi
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
 
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
