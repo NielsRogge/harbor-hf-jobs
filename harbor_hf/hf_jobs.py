@@ -1525,10 +1525,12 @@ class HFJobsEnvironment(BaseEnvironment):
             user = self._state.user
         merged = self._state.env | (self._merge_env(env) or {})
         workdir = cwd or self.task_env_config.workdir or self._state.workdir
-        if command.startswith("set -o pipefail;"):
-            # Harbor's installed agents (mini-swe-agent, ...) prefix this bashism; the sandbox runs
-            # commands with /bin/sh, which is dash on Debian/Ubuntu images.
-            command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{command[len('set -o pipefail;'):]}\nfi"
+        # Harbor's Docker environment runs every command with `bash -c`; the sandbox runs them with
+        # /bin/sh (dash on Debian/Ubuntu). Use bash when the image has it, as Docker does: this
+        # also decides what runs a script without a shebang on its first line (Terminal-Bench-Science
+        # test.sh files put the canary comment above `#!/bin/bash`, then `set -o pipefail`).
+        fallback = command[len("set -o pipefail;"):] if command.startswith("set -o pipefail;") else command
+        command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{fallback}\nfi"
         return await self._raw_exec(
             command, cwd=workdir, env=merged, user=user, timeout_sec=timeout_sec
         )
