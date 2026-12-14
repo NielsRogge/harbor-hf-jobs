@@ -1049,9 +1049,13 @@ class HFJobsEnvironment(BaseEnvironment):
         # Sandboxes can't chown to arbitrary uids (Docker builds can), so `tar -x` as
         # root fails on archives with foreign owners; extract as the current user.
         build_env = {"TAR_OPTIONS": "--no-same-owner"} | self._state.env | self._state.args
+        # No per-step limit: Harbor bounds the whole start by build_timeout_sec times
+        # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
+        # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
+        # one R install step takes longer than its 1000 s).
         res = await self._raw_exec(
             command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            user=user or self._state.user, timeout_sec=None,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
