@@ -536,7 +536,7 @@ fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null;
            elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates >/dev/null; fi; fetch; } \
   || { echo "could not fetch uv (no working curl, wget or python3, and no package manager)"; exit 1; }
 tar -xzf /tmp/uv.tgz -C $M/bin --strip-components=1 && rm -f /tmp/uv.tgz
-export UV_TOOL_DIR=$M/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=$M/python UV_CACHE_DIR=/tmp/.uv-cache
+export UV_TOOL_DIR=$M/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=$M/python UV_CACHE_DIR=/tmp/.uv-cache UV_PYTHON_PREFERENCE=only-managed
 # uv uses its own TLS roots, so it works without the image's certificates. One retry for flaky downloads.
 for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}" >/tmp/.mswea-install.log 2>&1 && break
   [ $i = 2 ] && { grep -iE "error|fail" /tmp/.mswea-install.log | tail -8; tail -5 /tmp/.mswea-install.log; exit 1; }; sleep 5; done
@@ -1160,7 +1160,7 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(
             sbx.run,
             # The relay is stdlib-only; images without python3 use the preinstalled agent's Python.
-            f"chmod 600 {_RELAY_TOKEN_PATH}; PY=$(command -v python3 || ls /opt/hf-mswea/python/*/bin/python3 2>/dev/null | head -1); "
+            f"chmod 600 {_RELAY_TOKEN_PATH}; PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
             f"{passback}exec $PY {_RELAY_PATH} {_RELAY_PORT} "
             f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH} >/tmp/.hf-jobs-relay.log 2>&1",
             shell=True, cwd="/", background=True,
@@ -1168,7 +1168,8 @@ class HFJobsEnvironment(BaseEnvironment):
         wait = await self._raw_exec(
             f"for i in $(seq 1 300); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
             f"socket.create_connection(('127.0.0.1',{_RELAY_PORT}),timeout=1)\" 2>/dev/null && exit 0; "
-            "sleep 0.2; done; tail -5 /tmp/.hf-jobs-relay.log 2>/dev/null; exit 1", cwd="/", user="root", timeout_sec=90)
+            "sleep 0.2; done; echo \"python3=$(command -v python3) mswea=$(ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>&1)\"; "
+            "ls -la /tmp/.hf-jobs-relay.log 2>&1; tail -5 /tmp/.hf-jobs-relay.log 2>/dev/null; exit 1", cwd="/", user="root", timeout_sec=90)
         if wait.return_code != 0:
             raise RuntimeError(f"Model relay did not start: {(wait.stdout or '').strip()[-400:]}")
         self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
