@@ -526,16 +526,20 @@ codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** 
     "mini-swe-agent": r"""set -e
 M=/opt/hf-mswea; mkdir -p $M/bin
 U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz
-if command -v curl >/dev/null; then curl -fsSL $U -o /tmp/uv.tgz
-elif command -v wget >/dev/null; then wget -qO /tmp/uv.tgz $U
-elif command -v python3 >/dev/null; then python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/uv.tgz')"
-elif command -v apt-get >/dev/null; then apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null && curl -fsSL $U -o /tmp/uv.tgz
-elif command -v apk >/dev/null; then apk add --no-cache curl >/dev/null && curl -fsSL $U -o /tmp/uv.tgz
-else echo "no curl, wget, python3 or package manager to fetch uv"; exit 1; fi
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/uv.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/uv.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/uv.tgz')" 2>/dev/null; }
+}
+# Images without curl/wget, or whose Python lacks CA certificates: install curl + certificates.
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates >/dev/null; fi; fetch; } \
+  || { echo "could not fetch uv (no working curl, wget or python3, and no package manager)"; exit 1; }
 tar -xzf /tmp/uv.tgz -C $M/bin --strip-components=1 && rm -f /tmp/uv.tgz
 export UV_TOOL_DIR=$M/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=$M/python UV_CACHE_DIR=/tmp/.uv-cache
-$M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}" --with 'litellm[proxy]' >/tmp/.mswea-install.log 2>&1 \
-  || { tail -20 /tmp/.mswea-install.log; exit 1; }
+# uv uses its own TLS roots, so it works without the image's certificates. One retry for flaky downloads.
+for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}" >/tmp/.mswea-install.log 2>&1 && break
+  [ $i = 2 ] && { grep -iE "error|fail" /tmp/.mswea-install.log | tail -8; tail -5 /tmp/.mswea-install.log; exit 1; }; sleep 5; done
 rm -rf /tmp/.uv-cache; chmod -R a+rX $M
 MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
 """,
@@ -1155,16 +1159,18 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         await asyncio.to_thread(
             sbx.run,
-            f"chmod 600 {_RELAY_TOKEN_PATH}; {passback}exec python3 {_RELAY_PATH} {_RELAY_PORT} "
-            f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH}",
+            # The relay is stdlib-only; images without python3 use the preinstalled agent's Python.
+            f"chmod 600 {_RELAY_TOKEN_PATH}; PY=$(command -v python3 || ls /opt/hf-mswea/python/*/bin/python3 2>/dev/null | head -1); "
+            f"{passback}exec $PY {_RELAY_PATH} {_RELAY_PORT} "
+            f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH} >/tmp/.hf-jobs-relay.log 2>&1",
             shell=True, cwd="/", background=True,
         )
         wait = await self._raw_exec(
-            f"for i in $(seq 1 50); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
+            f"for i in $(seq 1 300); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
             f"socket.create_connection(('127.0.0.1',{_RELAY_PORT}),timeout=1)\" 2>/dev/null && exit 0; "
-            "sleep 0.2; done; exit 1", cwd="/", user="root", timeout_sec=30)
+            "sleep 0.2; done; tail -5 /tmp/.hf-jobs-relay.log 2>/dev/null; exit 1", cwd="/", user="root", timeout_sec=90)
         if wait.return_code != 0:
-            raise RuntimeError("Model relay did not start")
+            raise RuntimeError(f"Model relay did not start: {(wait.stdout or '').strip()[-400:]}")
         self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
         self._needs_confinement = True  # the relay is pointless without it
         self.logger.info(f"Model relay on 127.0.0.1:{_RELAY_PORT} -> {host} (model {model})")
@@ -1502,6 +1508,10 @@ class HFJobsEnvironment(BaseEnvironment):
             user = self._state.user
         merged = self._state.env | (self._merge_env(env) or {})
         workdir = cwd or self.task_env_config.workdir or self._state.workdir
+        if command.startswith("set -o pipefail;"):
+            # Harbor's installed agents (mini-swe-agent, ...) prefix this bashism; the sandbox runs
+            # commands with /bin/sh, which is dash on Debian/Ubuntu images.
+            command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{command[len('set -o pipefail;'):]}\nfi"
         return await self._raw_exec(
             command, cwd=workdir, env=merged, user=user, timeout_sec=timeout_sec
         )
