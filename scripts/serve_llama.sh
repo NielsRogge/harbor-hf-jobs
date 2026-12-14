@@ -6,7 +6,7 @@
 # terminus-2 runs in the Harbor process).
 #
 #   GGUF_REPO       e.g. unsloth/Qwen4-35B-A3B-GGUF
-#   GGUF_QUANT      the quant's folder (or file infix) in the repo, e.g. UD-IQ1_S, UD-Q4_K_XL, Q8_0
+#   GGUF_QUANT      the quant's folder (or file infix: -Q8_0.gguf, -Q8_0-00001-of-*, .Q8_0.gguf) in the repo, e.g. UD-IQ1_S, UD-Q4_K_XL, Q8_0
 #   GGUF_SUBDIR     take the quant from this folder of the repo instead, e.g. Mainline_Support in
 #                   unsloth/Inkling-2-Mini-GGUF (files there end in .gguf_file and are renamed to .gguf)
 #   GGUF_NGRAM      a file of the repo to link in as the quant's last shard, e.g.
@@ -42,7 +42,7 @@ if [[ -n "${GGUF_SUBDIR:-}" ]]; then
   SEARCH_DIR="$MODEL_DIR/$GGUF_SUBDIR"
   for f in "$SEARCH_DIR"/*.gguf_file; do [[ -e "$f" ]] && mv "$f" "${f%.gguf_file}.gguf"; done
 else
-  hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" \
+  hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" "*.$GGUF_QUANT.gguf" \
     --local-dir "$MODEL_DIR" >/dev/null
 fi
 # The first shard of a split GGUF (llama.cpp loads the rest), or the single file.
