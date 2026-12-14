@@ -23,6 +23,10 @@ Harnesses:
   codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
               sandbox setup and reaches the model only through a loopback relay that holds the
               token (harbor_hf/hf_jobs.py, harbor_hf/relay.py).
+  mini-swe-agent  Artificial Analysis's Terminal-Bench harness; like codex, preinstalled during
+              sandbox setup (MSWEA_VERSION) and reaches the model through the relay.
+              REASONING_EFFORT is sent as the chat request's reasoning_effort;
+              MAX_TURNS sets its step limit (profile default: 500, as on Artificial Analysis).
 """
 
 from __future__ import annotations
@@ -57,7 +61,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
                     help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle", "nop"],
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "oracle", "nop"],
                     help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
                          "nothing: no model; they check which tasks the backend grades correctly")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
@@ -213,6 +217,27 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         if a.max_turns:
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    elif a.agent == "mini-swe-agent":
+        if a.model_base_url:
+            raise SystemExit("MODEL_BASE_URL works with terminus-2 only")
+        version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
+        # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
+        # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
+        # to a non-streaming Responses call, which the relay (streaming only) does not serve.
+        config = {}
+        effort = _env("REASONING_EFFORT", d.get("reasoning_effort", ""))
+        if effort and effort != "default":
+            config["model"] = {"model_kwargs": {"reasoning_effort": effort}}
+        step_limit = a.max_turns or d.get("max_turns")
+        if step_limit:
+            config["agent"] = {"step_limit": int(step_limit)}
+        kwargs = {"version": version, **({"config": config} if config else {})}
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
+        os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
+        cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",
+               "model_name": f"openai/{model}", "kwargs": kwargs}
     else:
         kwargs = {"api_base": a.model_base_url or ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
         if isinstance(kwargs.get("interleaved_thinking"), str):

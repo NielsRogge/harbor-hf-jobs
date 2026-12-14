@@ -521,6 +521,24 @@ BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/nul
 codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
   && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
 """,
+    # mini-swe-agent (Artificial Analysis's Terminal-Bench harness) in a private uv tool dir with
+    # its own Python, so the task's Python is untouched. Static (musl) uv runs on any libc.
+    "mini-swe-agent": r"""set -e
+M=/opt/hf-mswea; mkdir -p $M/bin
+U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz
+if command -v curl >/dev/null; then curl -fsSL $U -o /tmp/uv.tgz
+elif command -v wget >/dev/null; then wget -qO /tmp/uv.tgz $U
+elif command -v python3 >/dev/null; then python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/uv.tgz')"
+elif command -v apt-get >/dev/null; then apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null && curl -fsSL $U -o /tmp/uv.tgz
+elif command -v apk >/dev/null; then apk add --no-cache curl >/dev/null && curl -fsSL $U -o /tmp/uv.tgz
+else echo "no curl, wget, python3 or package manager to fetch uv"; exit 1; fi
+tar -xzf /tmp/uv.tgz -C $M/bin --strip-components=1 && rm -f /tmp/uv.tgz
+export UV_TOOL_DIR=$M/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=$M/python UV_CACHE_DIR=/tmp/.uv-cache
+$M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}" --with 'litellm[proxy]' >/tmp/.mswea-install.log 2>&1 \
+  || { tail -20 /tmp/.mswea-install.log; exit 1; }
+rm -rf /tmp/.uv-cache; chmod -R a+rX $M
+MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
+""",
 }
 
 
