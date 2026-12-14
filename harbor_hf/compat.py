@@ -32,6 +32,9 @@ KNOWN_INCOMPATIBLE = {
     # Its verifier's isolated benchmark worker (rewardkit Worker + seccomp IPC restriction)
     # fails its setup in a sandbox (exit 70, no reward file).
     "distributed-dedup": "verifier's isolated benchmark worker can't be set up in a sandbox",
+    # Terminal-Bench-Science 0.1.0: its one compose service is a sidecar (the evaluator the
+    # agent queries over HTTP), not the main container, so the one-service exemption is wrong here.
+    "noisy-blackbox-optimization": "sidecar service (public-evaluator) in its compose file",
 }
 
 

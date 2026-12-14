@@ -115,6 +115,19 @@ def router_preflight(model: str, base_url: str | None = None) -> None:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
 
+def _flatten(root: Path, flat: Path) -> Path:
+    """Tasks nested in category folders (tasks/<domain>/<field>/<task>/) -> flat/<task> symlinks."""
+    if flat.exists():
+        shutil.rmtree(flat)
+    flat.mkdir(parents=True)
+    for toml in sorted(root.rglob("task.toml")):
+        link = flat / toml.parent.name
+        if link.exists():
+            raise SystemExit(f"Duplicate task name {toml.parent.name!r} under {root}")
+        link.symlink_to(toml.parent.resolve(), target_is_directory=True)
+    return flat
+
+
 def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
     """Materialise the task dirs locally; returns (task_root, task ids)."""
     st = profile.source_type
@@ -122,10 +135,15 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         from huggingface_hub import snapshot_download
 
         tdir = profile.source.get("tasks_dir", "tasks").strip("/")
-        patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        nested = bool(profile.source.get("nested"))
+        # fnmatch's * also matches "/", so "<tdir>/*/<task>/*" finds a task at any depth.
+        sub = "*/" if nested else ""
+        patterns = [f"{tdir}/{sub}{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
         snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
+        if nested:
+            root = _flatten(root, dest / "_flat")
     elif st == "harbor_hub":
         subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
                        check=True, stdout=subprocess.DEVNULL)

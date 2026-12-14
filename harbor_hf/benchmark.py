@@ -13,6 +13,7 @@ where traces go. harbor_hf.run and harbor_hf.scoring read it; the sandbox backen
       repo_type: dataset
       revision: 9ca4de8...        # pinned commit or tag (DATASET_REVISION overrides)
       tasks_dir: tasks
+      # nested: true            # tasks sit deeper (tasks/<domain>/<field>/<task>/); ids are leaf names
       # type: harbor_hub          # a Harbor Hub dataset, e.g. silrlab/long-horizon-terminal-bench-2.0
       # dataset: org/name
     prepare: harbor_hf.benchmarks.ple:prepare   # optional hook(task_root, task_ids, ctx) -> task_root
@@ -111,6 +112,12 @@ class Profile:
             self.source["repo"], repo_type=self.source.get("repo_type", "dataset"),
             revision=self.revision, path_in_repo=tasks_dir,
         )
+        if self.source.get("nested"):  # tasks/<domain>/<field>/<task>/task.toml
+            files = HfApi().list_repo_tree(
+                self.source["repo"], repo_type=self.source.get("repo_type", "dataset"),
+                revision=self.revision, path_in_repo=tasks_dir, recursive=True,
+            )
+            return sorted(f.path.rsplit("/", 2)[-2] for f in files if f.path.endswith("/task.toml"))
         # Task directories only: DeepSWE also keeps dataset.toml and manifests in tasks/.
         return sorted(f.path.rsplit("/", 1)[-1] for f in files if isinstance(f, RepoFolder))
 
