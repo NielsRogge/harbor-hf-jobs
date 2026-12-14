@@ -6,7 +6,13 @@
 # runs on the Mac. terminus-2 runs in the Harbor process; mini-swe-agent would run inside the
 # sandbox and could not reach the Mac.
 #
-#   OMLX_REPO        e.g. Jundot/Qwen4-35B-A3B-oQ4h-mtp (downloaded to $OMLX_HOME/models/<name>)
+# Setup (once, no admin needed): a Python 3.12 venv in $OMLX_HOME/.venv with the oMLX release
+# wheel (0.8.6rc2+ for oQh v2; the wheel ships the trellis Metal kernels, a source build needs
+# full Xcode), huggingface_hub[cli], and xgrammar + tiktoken, which the Qwen4 repos' tokenizer
+# code imports (trust_remote_code). Harbor goes in its own venv first on PATH. Each server log
+# line "Chat completion: ... (N tok/s)" is one request's generation speed.
+#
+#   OMLX_REPO        e.g.Jundot/Qwen4-35B-A3B-oQ4h-mtp (downloaded to $OMLX_HOME/models/<name>)
 #   OMLX_HOME        working directory (default ~/omlx-eval): venv in .venv, settings in base/
 #   OMLX_BIN         omlx executable (default $OMLX_HOME/.venv/bin/omlx)
 #   OMLX_CTX         max prompt tokens per request (default 262144; keep MAX_INPUT_TOKENS below it)
