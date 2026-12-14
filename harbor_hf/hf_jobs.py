@@ -580,7 +580,9 @@ def _parse_dockerfile(text: str) -> list[_Instr]:
         if buf and stripped.startswith("#"):
             continue  # comment lines inside a continuation are ignored by Docker
         if line.endswith("\\"):
-            buf += line[:-1] + " "
+            # Docker drops the backslash-newline and adds nothing: `python -c "\` followed by an
+            # unindented line must not become `python -c " import ...` (IndentationError).
+            buf += line[:-1]
             continue
         buf += line
         op, _, rest = buf.strip().partition(" ")
@@ -590,6 +592,17 @@ def _parse_dockerfile(text: str) -> list[_Instr]:
         op, _, rest = buf.strip().partition(" ")
         instrs.append(_Instr(op.upper(), rest.strip()))
     return instrs
+
+
+def _json_array(args: str) -> list[str] | None:
+    """Docker's exec form: the arguments parse as a JSON array of strings; otherwise shell form."""
+    if not args.startswith("["):
+        return None
+    try:
+        val = json.loads(args)
+    except json.JSONDecodeError:
+        return None
+    return val if isinstance(val, list) and all(isinstance(v, str) for v in val) else None
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -1051,8 +1064,9 @@ class HFJobsEnvironment(BaseEnvironment):
                     )
             elif ins.op == "RUN":
                 body = ins.args
-                if body.startswith("["):
-                    body = shlex.join(json.loads(body))
+                exec_form = _json_array(body)
+                if exec_form is not None:  # else shell form, e.g. RUN [ "$(uname -m)" = x86_64 ]
+                    body = shlex.join(exec_form)
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
                 body = _substitute(body, st.args) if st.args else body
@@ -1071,7 +1085,7 @@ class HFJobsEnvironment(BaseEnvironment):
         self.logger.info("Dockerfile replay finished")
 
     async def _replay_copy(self, ins: _Instr) -> None:
-        tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
+        tokens = _json_array(ins.args) or shlex.split(ins.args)
         chown = chmod = None
         from_image = None
         while tokens and tokens[0].startswith("--"):
