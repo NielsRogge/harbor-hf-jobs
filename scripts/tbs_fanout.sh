@@ -31,6 +31,7 @@ RUNS=(
   "swift-fp8|vllm|VLLM_MODEL=ukisai/Swift-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true"
   "swift-q4|gguf|GGUF_REPO=ukisai/Swift-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL"
   "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
+  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
   "inkling-q8|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q8_K_XL"
   "inkling-q4|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q4_K_XL"
   "inkling-q2|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q2_K_XL"
