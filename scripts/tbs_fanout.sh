@@ -3,7 +3,7 @@
 # with the per-model settings of the DeepSWE comparison (NielsRogge/harbor-hf-jobs#12).
 #
 #   scripts/tbs_fanout.sh [RUN ...]     # default: every run below; RUN = a label from the table
-#   SPLIT=2   llama.cpp runs are split over SPLIT jobs (TASKS partitioned), 4 slots each
+#   SPLIT=1, SPLIT_INKLING=2  llama.cpp runs are split over that many jobs (TASKS partitioned), 4 slots each
 #   TASK_LIST comma-separated task ids (default: every task the backend supports)
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE / TRACES_REPO in the environment (checked below).
@@ -11,7 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${HF_BILL_TO:?}" "${HF_JOBS_NAMESPACE:?}" "${TRACES_REPO:?}"
 export BENCHMARK=terminal-bench-science N_ATTEMPTS=1
-SPLIT="${SPLIT:-2}"
+SPLIT="${SPLIT:-1}"
+SPLIT_INKLING="${SPLIT_INKLING:-2}"   # Inkling 2 Mini GGUFs generate ~36 tok/s per request
 : "${TASK_LIST:?set TASK_LIST (python -m harbor_hf.compat on the tasks, --ids)}"
 INKLING_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0'
 
@@ -51,7 +52,7 @@ for row in "${RUNS[@]}"; do
     api)  n=1; extra="N_CONCURRENT=20 JOB_TIMEOUT=24h" ;;
     vllm) n=1; extra="N_CONCURRENT=16 JOB_TIMEOUT=24h" ;;
     gguf) n=$SPLIT; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
-    gguf-inkling) n=$SPLIT; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
+    gguf-inkling) n=$SPLIT_INKLING; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
   esac
   for ((i=0; i<n; i++)); do
     tasks="$(part "$i" "$n")"
