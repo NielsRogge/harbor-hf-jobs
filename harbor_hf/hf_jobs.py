@@ -1157,16 +1157,18 @@ class HFJobsEnvironment(BaseEnvironment):
                     if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
+        # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
+        # the relay and for the readiness check alike.
+        find_py = "PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
         await asyncio.to_thread(
             sbx.run,
-            # The relay is stdlib-only; images without python3 use the preinstalled agent's Python.
-            f"chmod 600 {_RELAY_TOKEN_PATH}; PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
+            f"chmod 600 {_RELAY_TOKEN_PATH}; {find_py}"
             f"{passback}exec $PY {_RELAY_PATH} {_RELAY_PORT} "
             f"{shlex.quote(host)} {shlex.quote(model)} {shlex.quote(bill)} {_RELAY_TOKEN_PATH} >/tmp/.hf-jobs-relay.log 2>&1",
             shell=True, cwd="/", background=True,
         )
         wait = await self._raw_exec(
-            f"for i in $(seq 1 300); do [ ! -e {_RELAY_TOKEN_PATH} ] && python3 -c \"import socket;"
+            f"{find_py}for i in $(seq 1 300); do [ ! -e {_RELAY_TOKEN_PATH} ] && $PY -c \"import socket;"
             f"socket.create_connection(('127.0.0.1',{_RELAY_PORT}),timeout=1)\" 2>/dev/null && exit 0; "
             "sleep 0.2; done; echo \"python3=$(command -v python3) mswea=$(ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>&1)\"; "
             "ls -la /tmp/.hf-jobs-relay.log 2>&1; tail -5 /tmp/.hf-jobs-relay.log 2>/dev/null; exit 1", cwd="/", user="root", timeout_sec=90)
