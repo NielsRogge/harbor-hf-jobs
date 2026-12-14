@@ -14,6 +14,8 @@
 #                  run the benchmark against it (scripts/serve_llama.sh): the job then uses
 #                  LLAMA_IMAGE (default: a pinned llama.cpp CUDA image) and a GPU JOB_FLAVOR
 #                  (default: h200). LLAMA_CTX, LLAMA_PARALLEL, LLAMA_SAMPLING, LLAMA_ARGS pass through.
+#   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
+#                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -53,6 +55,12 @@ case "$MODE" in
          IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
          JOB_FLAVOR="${JOB_FLAVOR:-h200}"
          CODE_DIR=/work
+       elif [[ -n "${SGLANG_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_sglang.sh
+         # lmsysorg/sglang:v0.5.16-cu130, the digest RecursiveSI/flint-v1.1's kit was validated with
+         IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang@sha256:7b6a35df9839fd593a94a1eaee82d7777f472225d9f3ad1f8a2e0cb2bd1785d0}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
        elif [[ -n "${VLLM_MODEL:-}" ]]; then
          ENTRY=scripts/serve_vllm.sh
          IMAGE="${VLLM_IMAGE:-vllm/vllm-openai:qwen4}"
@@ -73,7 +81,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
+         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
          LLAMA_ARGS TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
@@ -101,8 +109,8 @@ mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_
 echo "Running harbor-hf-jobs @ $GIT_REF"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
-if [[ -n "${VLLM_MODEL:-}" ]]; then
-  # Keep Harbor's dependencies out of the image's Python, which runs vLLM.
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang.
   export HARBOR_VENV=/opt/harbor-venv
   uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$CODE_DIR"
 else
