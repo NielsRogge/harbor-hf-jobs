@@ -37,8 +37,10 @@ harbor:
   # The tasks' own agent budget is 8 h, so the default is 1.0 (DeepSWE's 2.5 made up for a
   # 90-minute budget sized for provider speeds).
   timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
-  # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`.
-  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"
+  # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`, and every trial
+  # rebuilds: hbv-calibration-1 compiles 22 CRAN packages from source in both its agent and
+  # verifier images and ran out of 3 x 1000 s.
+  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-8}"
 scoring:
   metric: mean   # mean over tasks of the per-task reward
 traces:
