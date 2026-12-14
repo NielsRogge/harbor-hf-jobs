@@ -151,12 +151,39 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
 os.close(fd)
 os.execvp(args[0], args)
 """
+# The same in Perl, for images without python3 (perl-base is Essential on Debian/Ubuntu; e.g.
+# rocker/r-ver verifier images). x86_64 syscall numbers, as above; prctl is 157.
+_CONFINE_PL_PATH = "/opt/.hf-jobs-noconnect.pl"
+_CONFINE_PL_SCRIPT = r"""use strict;
+my @args = @ARGV; my @ports;
+if (@args && $args[0] =~ /^--ports=(.*)$/) { shift @args; @ports = grep { length } split /,/, $1; }
+my $abi = syscall(444, 0, 0, 1);
+if ($abi < 4) { print STDERR "landlock ABI $abi < 4\n"; exit 111; }
+my $CONNECT_TCP = 1 << 1;
+my $attr = pack("QQ", 0, $CONNECT_TCP);
+my $fd = syscall(444, $attr, 16, 0);
+if ($fd < 0) { print STDERR "landlock create failed\n"; exit 111; }
+for my $p (@ports) {
+    my $rule = pack("QQ", $CONNECT_TCP, $p);
+    if (syscall(445, $fd, 2, $rule, 0) != 0) { print STDERR "landlock rule for port $p failed\n"; exit 111; }
+}
+if (syscall(157, 38, 1, 0, 0, 0) != 0 || syscall(446, $fd, 0) != 0) { print STDERR "landlock setup failed\n"; exit 111; }
+exec { $args[0] } @args or do { print STDERR "exec $args[0]: $!\n"; exit 127; };
+"""
+# Runs the Python helper, or the Perl one where the image has no python3.
+_CONFINE_SH_PATH = "/opt/.hf-jobs-confine.sh"
+_CONFINE_SH_SCRIPT = f"""if command -v python3 >/dev/null 2>&1; then exec python3 {_CONFINE_PATH} "$@"; fi
+exec perl {_CONFINE_PL_PATH} "$@"
+"""
 # Commands that may run longer than this are run detached and polled (see _detached_exec).
 _STREAM_EXEC_MAX_SEC = 300
 _POLL_FAIL_MAX_SEC = 600  # give up on a sandbox that stays unreachable this long
 
 _NET_CHECK = (
-    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
+    "if command -v python3 >/dev/null 2>&1; then "
+    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\"; else "
+    "perl -MIO::Socket::INET -e "
+    "'IO::Socket::INET->new(PeerAddr => q(pypi.org:443), Timeout => 8) or die qq(connect: $!\\n)'; fi"
 )
 
 # Allowlist mode: an HTTPS CONNECT proxy on loopback, started outside Landlock, forwards
@@ -1207,6 +1234,8 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         sbx = self._require()
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_PL_PATH, _CONFINE_PL_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_SH_PATH, _CONFINE_SH_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
         if self._net_mode == "filtered":
@@ -1409,7 +1438,7 @@ class HFJobsEnvironment(BaseEnvironment):
             command = f"exec runuser -u {shlex.quote(str(user))} -- sh -c {shlex.quote(command)}"
         if self._confined:
             ports = ",".join(str(p) for p in self._allowed_ports)
-            command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
+            command = (f"exec sh {_CONFINE_SH_PATH} --ports={ports} "
                        f"sh -c {shlex.quote(command)}")
         if timeout_sec is None or timeout_sec > _STREAM_EXEC_MAX_SEC:
             return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec)
