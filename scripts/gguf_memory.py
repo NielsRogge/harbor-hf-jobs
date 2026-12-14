@@ -22,6 +22,7 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   inkling-2-mini   4 global layers of 24, 8 KV heads x 128: 16 KiB/token, + 20 sliding layers x 1,024 tokens
   qwen3.8-27b      16 of 64 layers full attention, 4 KV heads x 256: 64 KiB/token, + DeltaNet state
   qwen3.8-27b-mtp  the same plus the MTP draft layer's KV (4 KiB/token)
+  flint-v1.1       14 of 49 layers full attention, 4 KV heads x 128: 28 KiB/token, + 35 sliding layers x 513 tokens
 Use --kv-gb to give the KV cache directly for other models.
 """
 import argparse
@@ -37,6 +38,7 @@ KV_PRESETS = {
     "inkling-2-mini": (16384, 20 * 1024 * 8 * 128 * 2 * 2),
     "qwen3.8-27b": (65536, 0.15e9),
     "qwen3.8-27b-mtp": (65536 + 4096, 0.15e9),
+    "flint-v1.1": (14 * 4 * 128 * 2 * 2, 35 * 513 * 4 * 128 * 2 * 2),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}
