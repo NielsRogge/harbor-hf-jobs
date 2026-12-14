@@ -1250,6 +1250,13 @@ class HFJobsEnvironment(BaseEnvironment):
                 raise ValueError(f"Service ports {sorted(bad)} would allow web access to any host")
             self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
             self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
+        if (await self._raw_exec("command -v Rscript >/dev/null 2>&1", user="root",
+                                 timeout_sec=60)).return_code == 0:
+            # R's parallel::makePSOCKcluster workers connect back to the master over loopback
+            # on a random port in 11000-11999. Docker's network=none keeps loopback; Landlock
+            # cannot tell loopback from other hosts, so open just that range.
+            self._allowed_ports = sorted(set(self._allowed_ports) | set(range(11000, 12000)))
+            self.logger.info("R found: TCP ports 11000-11999 allowed for PSOCK clusters")
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
