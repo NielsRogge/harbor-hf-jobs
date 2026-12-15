@@ -38,17 +38,9 @@ RUNS=(
   "inkling-q4|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q4_K_XL"
   "inkling-q2|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q2_K_XL"
   "inkling-iq1|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-IQ1_S"
-  # DeepSeek-V4.1-Flash-1214 GGUFs (UD-Q8_K_XL skipped: its MXFP8 Engram table does not load in llama.cpp)
+  # DeepSeek-V4.1-Flash-1214 GGUFs: the two quants of the DeepSWE comparison (1x and 2x H200)
   "deepseek-iq1s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ1_S JOB_FLAVOR=h200"
-  "deepseek-iq1m|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ1_M JOB_FLAVOR=h200x2"
-  "deepseek-iq2xxs|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ2_XXS JOB_FLAVOR=h200x2"
   "deepseek-q2|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q2_K_XL JOB_FLAVOR=h200x2"
-  "deepseek-iq3xxs|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ3_XXS JOB_FLAVOR=h200x2"
-  "deepseek-iq3s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ3_S JOB_FLAVOR=h200x2"
-  "deepseek-q3|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q3_K_XL JOB_FLAVOR=h200x4"
-  "deepseek-q4|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200x4"
-  "deepseek-q8|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=Q8_0 JOB_FLAVOR=h200x4"
-  "deepseek-bf16|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=BF16 JOB_FLAVOR=h200x4"
 )
 
 IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
