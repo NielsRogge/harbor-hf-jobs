@@ -108,6 +108,21 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
+## PLE dataset revision cff3e54 and world images (2026-12-15)
+
+The dataset was re-published on 2026-12-11 as a single commit `cff3e54` (9ca4de8 is gone); `ple.yaml`
+pins it. Harbor `dirhash` checksums vs the Dec 4 Qwen4 run (job 6b2116dbb9ed41260c17ed6e): 24/29
+tasks identical; 5 world tasks differ (backfeed-energization-reply, permission-to-operate-memo,
+pre-application-capacity-response, solar-supplemental-review, solar-witness-test-package).
+All 12 world images now have tag `:cff3e54` in `OpenEvals/ple-world-<task>` (private, additive):
+the 5 changed ones rebuilt with `scripts/build_world_image.sh` (70-85 min each on cpu-performance),
+the 7 unchanged ones copied from `:e0c21fa` with `hf containers copy --preserve-digests`. The
+single-stage task/verifier images stay at `:9ca4de8` (identical tasks). `build_world_image.sh` now
+swaps each external `FROM` for its digest-pinned copy in the public `OpenEvals/harbor-base-python`
+(HF_JOBS_BASE_IMAGES), so no build or sandbox pulls from Docker Hub (a build had hit its anonymous
+pull limit). The 4 images rebuilt before that change were built on Docker Hub's
+`python:3.13-slim-trixie` of 2026-12-15 rather than the pinned digest; sandboxes run them as built.
+
 ## Prebuilt images and the move to OpenEvals (2026-12-07)
 
 **Prebuilt single-stage images (done).** The 17 single-stage tasks and the 12 tests/Dockerfile
