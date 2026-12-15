@@ -15,6 +15,8 @@ SPLIT="${SPLIT:-1}"
 SPLIT_INKLING="${SPLIT_INKLING:-2}"   # Inkling 2 Mini GGUFs generate ~36 tok/s per request
 : "${TASK_LIST:?set TASK_LIST (python -m harbor_hf.compat on the tasks, --ids)}"
 INKLING_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0'
+DEEPSEEK_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0'
+DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'  # Engram table stays in system RAM
 
 # label | kind | settings (env assignments)
 RUNS=(
@@ -36,6 +38,17 @@ RUNS=(
   "inkling-q4|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q4_K_XL"
   "inkling-q2|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q2_K_XL"
   "inkling-iq1|gguf-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-IQ1_S"
+  # DeepSeek-V4.1-Flash-1214 GGUFs (UD-Q8_K_XL skipped: its MXFP8 Engram table does not load in llama.cpp)
+  "deepseek-iq1s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ1_S JOB_FLAVOR=h200"
+  "deepseek-iq1m|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ1_M JOB_FLAVOR=h200x2"
+  "deepseek-iq2xxs|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ2_XXS JOB_FLAVOR=h200x2"
+  "deepseek-q2|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q2_K_XL JOB_FLAVOR=h200x2"
+  "deepseek-iq3xxs|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ3_XXS JOB_FLAVOR=h200x2"
+  "deepseek-iq3s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-IQ3_S JOB_FLAVOR=h200x2"
+  "deepseek-q3|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q3_K_XL JOB_FLAVOR=h200x4"
+  "deepseek-q4|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200x4"
+  "deepseek-q8|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=Q8_0 JOB_FLAVOR=h200x4"
+  "deepseek-bf16|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false GGUF_QUANT=BF16 JOB_FLAVOR=h200x4"
 )
 
 IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
@@ -54,11 +67,14 @@ for row in "${RUNS[@]}"; do
     vllm) n=1; extra="N_CONCURRENT=16 JOB_TIMEOUT=24h" ;;
     gguf) n=$SPLIT; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
     gguf-inkling) n=$SPLIT_INKLING; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
+    gguf-deepseek) n=1; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
   esac
   for ((i=0; i<n; i++)); do
     tasks="$(part "$i" "$n")"
     echo "== $label part $((i+1))/$n: $(tr ',' '\n' <<< "$tasks" | wc -l) tasks"
-    if [[ "$kind" == gguf-inkling ]]; then
+    if [[ "$kind" == gguf-deepseek ]]; then
+      env $settings $extra LLAMA_SAMPLING="$DEEPSEEK_SAMPLING" LLAMA_ARGS="$DEEPSEEK_ARGS" TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -o "huggingface/[0-9a-f]*" | head -1
+    elif [[ "$kind" == gguf-inkling ]]; then
       env $settings $extra LLAMA_SAMPLING="$INKLING_SAMPLING" TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -o "huggingface/[0-9a-f]*" | head -1
     else
       env $settings $extra TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -o "huggingface/[0-9a-f]*" | head -1
