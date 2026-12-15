@@ -123,6 +123,13 @@ swaps each external `FROM` for its digest-pinned copy in the public `OpenEvals/h
 pull limit). The 4 images rebuilt before that change were built on Docker Hub's
 `python:3.13-slim-trixie` of 2026-12-15 rather than the pinned digest; sandboxes run them as built.
 
+Quant smoke (2026-12-15, job 6b211a8b382910e4f024b995, unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_XL via
+`scripts/serve_llama.sh` on h200, terminus-2, 2 tasks x 1, TIMEOUT_MULTIPLIER 1.0): engineers-estimate-check
+0.109 (53 min, 315k output tokens), lv-cable-sizing 0.339 (234 min, 701k output tokens); 0 errors,
+mean 0.224. API run 8c38e1 on the same tasks: 0.109/0.130/0.130 (40-76 min) and 0.289/0.325/0.0
+(122-168 min), so scores match and wall time is ~1.5x the API. llama-server ~130 output tok/s per
+request. Traces: OpenEvals/ple-harbor-traces runs/ple-unsloth-Qwen4-35B-A3B-GGUF-UD-Q4_K_XL-20261215-105515-ae1bf9.
+
 ## Prebuilt images and the move to OpenEvals (2026-12-07)
 
 **Prebuilt single-stage images (done).** The 17 single-stage tasks and the 12 tests/Dockerfile
