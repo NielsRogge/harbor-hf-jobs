@@ -11,22 +11,24 @@
 # them; without the secret those steps behave identically).
 #
 # Usage: scripts/build_world_image.sh <task_id> [tag]
-#   needs HF_TOKEN (push access to cr.hf.co/<ns>) and a private Container Images repo
-#   <ns>/ple-world-<task_id>; created here if missing (additive).
-#   HF_JOBS_NAMESPACE  namespace for the repo and the build job (default: huggingface)
+#   needs HF_TOKEN (push access to cr.hf.co/<image ns>) and a private Container Images repo
+#   <image ns>/ple-world-<task_id>; created here if missing (additive).
+#   HF_IMAGE_NAMESPACE namespace for the image repo (default: OpenEvals)
+#   HF_JOBS_NAMESPACE  namespace that runs and pays for the build job (default: huggingface)
 #   BUILD_FLAVOR       (default: cpu-performance = 32 vCPU / 256 GB)
 #   HF_USER            registry username (default: from `hf auth whoami`)
 set -euo pipefail
 
 TASK="${1:?usage: build_world_image.sh <task_id> [tag]}"
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
+IMAGE_NS="${HF_IMAGE_NAMESPACE:-OpenEvals}"
 DATASET=google/physical-engineerings-last-exam
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
 SHA=$(curl -s -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/datasets/$DATASET" \
   | python3 -c "import json,sys;print(json.load(sys.stdin)['sha'])")
 TAG="${2:-${SHA:0:7}}"
-REPO="$NS/ple-world-$TASK"
-IMAGE="cr.hf.co/$REPO:$TAG"
+REPO="$IMAGE_NS/ple-world-$TASK"
+IMAGE="cr.hf.co/${REPO,,}:$TAG"
 HF_USER="${HF_USER:-$(HF_TOKEN=$HF_TOKEN hf auth whoami 2>/dev/null | sed -nE 's/^user=([^ ]+).*/\1/p')}"
 : "${HF_USER:?could not determine HF username; set HF_USER}"
 
