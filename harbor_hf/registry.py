@@ -155,6 +155,7 @@ for layer in plan["layers"]:
     # Existing directories can't be unlinked: tar keeps them and reports it, which is fine.
     bad = [e for e in open(err_path).read().splitlines()
            if e.strip() and "Cannot unlink: Directory not empty" not in e
+           and not e.endswith(": .: Cannot unlink: Invalid argument")  # the layer's "./" entry
            and "Exiting with failure status" not in e and "Removing leading" not in e]
     os.unlink(err_path)
     if rc != 0 and bad:
@@ -241,7 +242,7 @@ B=/root/.hf-jobs-bin
 # --unlink-first (see LAYER_SCRIPT); only "Directory not empty" errors are expected.
 $B/gzip -dc /root/.hf-jobs-layer.tgz | $B/tar -x -v -f - -C / --numeric-owner --same-owner -p \
   --unlink-first --anchored {excludes} > /root/.hf-jobs-layer-names 2> /root/.hf-jobs-layer-errors || true
-if grep -vE "Cannot unlink: Directory not empty|Exiting with failure status|Removing leading" \
+if grep -vE "Cannot unlink: Directory not empty|: \.: Cannot unlink: Invalid argument|Exiting with failure status|Removing leading" \
     /root/.hf-jobs-layer-errors | grep -q .; then cat /root/.hf-jobs-layer-errors >&2; exit 1; fi
 rm -f /root/.hf-jobs-layer-errors
 grep -E '(^|/)\.wh\.' /root/.hf-jobs-layer-names | while IFS= read -r n; do
