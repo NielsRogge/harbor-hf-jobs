@@ -5,7 +5,7 @@
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
 MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, INTERLEAVED_THINKING, AGENT_TIMEOUT,
-MODEL_BASE_URL), so
+MODEL_BASE_URL, RESUME_FROM), so
 scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
 (harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
 
@@ -17,6 +17,12 @@ TRACES_REPO while it runs and upload the run archive at the end.
 Self-hosted models: MODEL_BASE_URL (an OpenAI-compatible /v1 endpoint, e.g. llama-server started
 by scripts/serve_llama.sh) replaces the router; MODEL_ID is then the served model name, PROVIDER
 is only a label, and MODEL_API_KEY (default "none") is sent as the key. terminus-2 only.
+
+Resuming a killed run: RESUME_FROM=<job>[,<job>...] (--resume-from) reads results/<job>.json of
+those runs from TRACES_REPO and runs only the selected tasks that don't yet have N_ATTEMPTS
+rewards there. Trials that ended without a reward (infra errors, the kill itself) count as not
+done. A task with some but not all of its attempts is run again for all N_ATTEMPTS. Score with
+`harbor_hf.scoring <job> ... <this job>`: the last run listed wins for each task.
 
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
@@ -73,6 +79,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
+    ap.add_argument("--resume-from", default=_env("RESUME_FROM"),
+                    help="comma-separated earlier runs (job names) of the same model in TRACES_REPO; "
+                         "only tasks without N_ATTEMPTS rewards in them are run")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
     ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
                     help="drop tasks the backend can't run yet (compose, GPU, multi-stage without a "
@@ -201,6 +210,64 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
         if keep:
             out[t] = "; ".join(dict.fromkeys(keep))
     return out
+
+
+def load_results(repo: str, job: str) -> dict | None:
+    """results/<job>.json from the traces dataset, or None if the run never finished a trial."""
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import EntryNotFoundError
+
+    try:
+        path = hf_hub_download(repo, f"results/{job}.json", repo_type="dataset", force_download=True)
+    except EntryNotFoundError:
+        return None
+    return json.loads(Path(path).read_text())
+
+
+def rewards_by_task(results: list[dict], ids: list[str]) -> dict[str, int]:
+    """Number of rewards per task id across earlier runs' results/<job>.json summaries.
+
+    Result keys are matched to task ids by prefix (Harbor truncates long trial names, as in
+    harbor_hf.scoring). Keys of tasks outside the selection (TASKS) are ignored; a key that
+    matches several ids is skipped with a warning, so those tasks run again rather than being
+    wrongly counted as done.
+    """
+    counts = dict.fromkeys(ids, 0)
+    for res in results:
+        for key, v in (res.get("tasks") or {}).items():
+            m = [t for t in ids if t == key] or [t for t in ids if t.startswith(key)]
+            if len(m) > 1:
+                print(f"RESUME warning: result key {key!r} in {res.get('job')} matches "
+                      f"{len(m)} tasks ({', '.join(m)}); not counted")
+            if len(m) != 1:
+                continue
+            counts[m[0]] += sum(1 for r in v.get("rewards") or [] if r is not None)
+    return counts
+
+
+def resume_remaining(repo: str | None, jobs: list[str], ids: list[str], n_attempts: int,
+                     model_id: str) -> list[str]:
+    """The selected tasks that the earlier runs `jobs` did not finish with n_attempts rewards."""
+    if not repo:
+        raise SystemExit("RESUME_FROM needs the traces repo the earlier runs uploaded to")
+    slug = model_id.replace("/", "-").replace(":", "-")
+    results = []
+    for job in jobs:
+        if slug not in job:
+            print(f"RESUME warning: {job} does not name {model_id}; is it a run of the same model?")
+        res = load_results(repo, job)
+        if res is None:
+            print(f"RESUME {job}: no results/{job}.json in {repo} (no trial finished); nothing to skip")
+            continue
+        results.append(res)
+    counts = rewards_by_task(results, ids)
+    done = [t for t in ids if counts[t] >= n_attempts]
+    partial = [t for t in ids if 0 < counts[t] < n_attempts]
+    remaining = [t for t in ids if counts[t] < n_attempts]
+    print(f"RESUME from {','.join(jobs)}: {len(done)}/{len(ids)} task(s) done, "
+          f"{len(remaining)} to run" + (f" ({len(partial)} partial, rerun for all "
+                                         f"{n_attempts} attempts: {','.join(partial)})" if partial else ""))
+    return remaining
 
 
 def _drop_unset(d):
@@ -359,6 +426,13 @@ def main(argv: list[str] | None = None) -> int:
                              "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
         ids = [t for t in ids if t not in bad]
         tasks = ids
+    resume_jobs = [j for j in (a.resume_from or "").split(",") if j]
+    if resume_jobs:
+        ids = resume_remaining(traces_repo, resume_jobs, ids, n_attempts, model_id)
+        tasks = ids
+        if not ids:
+            print("RESUME: every selected task is done; nothing to run")
+            return 0
     hook = profile.prepare_hook()
     if hook:
         root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent,
@@ -381,6 +455,9 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: v for k, v in config.items() if k != "agents"}, indent=1))
     print("agent:", json.dumps({k: v for k, v in config["agents"][0].items() if k != "kwargs"}),
           "kwargs:", sorted(config["agents"][0].get("kwargs", {})))
+    if resume_jobs:
+        print(f"RESUME score with: python -m harbor_hf.scoring --benchmark {profile.name} "
+              f"{' '.join(resume_jobs)} {name}")
     if a.dry_run:
         return 0
 

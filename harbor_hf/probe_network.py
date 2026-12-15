@@ -30,7 +30,7 @@ from huggingface_hub import Sandbox, get_token
 from harbor_hf import registry
 
 NS = os.environ.get("HF_JOBS_NAMESPACE", "huggingface")
-WORLD_IMAGE = "cr.hf.co/huggingface/ple-world-engineers-estimate-check:e0c21fa"
+WORLD_IMAGE = "cr.hf.co/openevals/ple-world-engineers-estimate-check:e0c21fa"
 WORLD_SLUG = "confirm-the-phase-3-engineer-s-estimate-ahead-of-the-bond-conversation-f38f3a26"
 RELAY_PORT = 18444
 
