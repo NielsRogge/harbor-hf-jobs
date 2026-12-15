@@ -159,8 +159,8 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
     environment starts from a prebuilt image instead of replaying the Dockerfile: the agent
-    environment with HF_JOBS_IMAGE_TEMPLATE or the task's docker_image, a multi-stage verifier
-    (tests/Dockerfile) with HF_JOBS_IMAGE_TEMPLATE ({kind} = "verifier").
+    environment with HF_JOBS_IMAGE_TEMPLATE or the task's docker_image, a multi-stage or heredoc
+    verifier (tests/Dockerfile) with HF_JOBS_IMAGE_TEMPLATE ({kind} = "verifier").
     """
     import tomllib
 
@@ -173,9 +173,11 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
         prebuilt = have_template or bool(tomllib.loads((task / "task.toml").read_text())
                                          .get("environment", {}).get("docker_image"))
         problems = compat.task_problems(task)
-        # A multi-stage tests/Dockerfile runs from the template's verifier image.
+        # A tests/Dockerfile the replay can't run (multi-stage, heredoc) runs from the
+        # template's verifier image.
         prebuilt_verifier = have_template and any(
-            p.startswith("verifier env: ") and p.endswith("-stage build") for p in problems)
+            p.startswith("verifier env: ") and (p.endswith("-stage build") or p.endswith("RUN heredoc"))
+            for p in problems)
         keep = []
         for p in problems:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")

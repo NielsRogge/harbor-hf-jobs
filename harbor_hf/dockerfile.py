@@ -14,6 +14,8 @@ matches a stale image (it falls back to a full replay).
 
 from __future__ import annotations
 
+import re
+
 import hashlib
 import sys
 from dataclasses import dataclass
@@ -26,11 +28,19 @@ class _Instr:
     args: str
 
 
+_HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+
 def _parse_dockerfile(text: str) -> list[_Instr]:
-    """Split a Dockerfile into instructions (joins continuations, drops comments)."""
+    """Split a Dockerfile into instructions (joins continuations, drops comments).
+
+    A heredoc body (``RUN python - <<'EOF' ... EOF``) stays part of its instruction, joined
+    with newlines, so its lines (e.g. ``from x import y``) are never read as instructions.
+    """
     instrs: list[_Instr] = []
     buf = ""
-    for raw in text.splitlines():
+    lines = iter(text.splitlines())
+    for raw in lines:
         line = raw.rstrip()
         stripped = line.strip()
         if not buf and (not stripped or stripped.startswith("#")):
@@ -41,6 +51,11 @@ def _parse_dockerfile(text: str) -> list[_Instr]:
             buf += line[:-1] + " "
             continue
         buf += line
+        for m in _HEREDOC.finditer(line):
+            for body in lines:
+                buf += "\n" + body
+                if (body.lstrip("\t") if m.group(1) else body) == m.group(3):
+                    break
         op, _, rest = buf.strip().partition(" ")
         instrs.append(_Instr(op.upper(), rest.strip()))
         buf = ""
@@ -98,3 +113,14 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def has_heredoc(instrs: list[_Instr]) -> bool:
+    return any(i.op in ("RUN", "COPY", "ADD") and _HEREDOC.search(i.args.split("\n", 1)[0])
+               for i in instrs)
+
+
+def replayable(instrs: list[_Instr]) -> bool:
+    """Single-stage, starts with FROM (or ARGs), and no heredocs: the replay can run it."""
+    froms = [i for i in instrs if i.op == "FROM"]
+    return len(froms) == 1 and bool(instrs) and instrs[0].op in ("FROM", "ARG") and not has_heredoc(instrs)

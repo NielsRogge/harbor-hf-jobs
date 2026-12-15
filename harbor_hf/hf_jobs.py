@@ -136,7 +136,7 @@ from harbor_hf.image_files import fetch_image_paths, is_image_ref
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
-from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, split_prefix
+from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -911,12 +911,12 @@ class HFJobsEnvironment(BaseEnvironment):
             froms = [i for i in instrs if i.op == "FROM"]
         if use_task_image:
             pass
-        elif len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
+        elif not replayable(instrs):
             template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
             if not template or not froms:
                 raise DockerfileReplayError(
-                    "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
-                    "to run from a prebuilt image)"
+                    "Only single-stage Dockerfiles without heredocs are supported (or set "
+                    "HF_JOBS_IMAGE_TEMPLATE to run from a prebuilt image)"
                 )
             kind = "task" if self._build_context.resolve().name == "environment" else "verifier"
             self._prebuilt = template.replace("{task}", self._task_name).replace("{kind}", kind)
