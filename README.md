@@ -224,6 +224,9 @@ Backend behaviour these tasks needed (it now matches Docker):
 The agent has internet and the source repo, with reference solutions, is public on GitHub, so
 check passing trials' traces for fetches of it before trusting a score.
 
+Results so far: `docs/tbs_results.md` (8 h limit, interim) and the 2.5× follow-up plan
+`docs/tbs_timeout_followup.md` (`scripts/tbs_followup.sh`).
+
 ## DeepSWE and GGUF quants
 
 `BENCHMARK=deep-swe` runs [`datacurve/deep-swe`](https://huggingface.co/datasets/datacurve/deep-swe)
