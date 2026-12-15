@@ -32,6 +32,20 @@ HF Jobs (orchestrator and sandboxes) and Inference Providers run and bill under 
 `huggingface` namespace: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`. Running a
 job is not publishing; its outputs still go to OpenEvals.
 
+### H200 cap: at most 50 H200 GPUs until Thursday 2026-12-17
+
+The H200s on HF Jobs are shared with Inference Endpoints customers, and on 2026-12-15 the
+infra team asked us not to go above the **50 H200s** we were using then, at least until
+Thursday 2026-12-17. Until the cap is lifted:
+
+- Keep the total across all our running and queued jobs at **≤ 50 H200 GPUs**. Count GPUs,
+  not jobs: an `h200x4` job uses 4 of the 50. Include other sessions' runs (e.g.
+  Terminal-Bench Science) in the count.
+- Check current usage with `hf jobs ps --namespace huggingface` before launching anything
+  on H200, and do not queue jobs beyond the cap.
+- Prefer other GPU flavors where a run doesn't need H200.
+- Don't raise the cap on your own after Thursday; wait for the user to confirm it is lifted.
+
 ## Running
 
 See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state of past runs).
