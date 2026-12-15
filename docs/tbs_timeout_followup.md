@@ -1,7 +1,7 @@
 # Terminal-Bench-Science follow-up: 2.5× task time limit (planned, not launched)
 
-**Status:** waiting for H200 capacity. Nothing in this plan runs until H200 use is cleared again
-(HF infra asked us to cut H200 use on 2026-12-15).
+**Status:** approved; waiting for the hardware choice (H200 use is on hold since 2026-12-15, so
+flavors are picked per model from what is available).
 
 ## Why
 
@@ -42,35 +42,30 @@ gives every run the same, larger budget so the quants can be compared on quality
 - **Launch in waves** of at most ~20 H200 GPUs at a time (each GGUF run = 4 jobs; DeepSeek
   UD-Q2_K_XL uses 2×H200 per job).
 
-## Runs and cost (upper bound = every job runs its full 24 h)
+## Runs (chosen 2026-12-15; launcher: `scripts/tbs_followup.sh`)
 
-| Family | Full precision | GGUF quants | GPU jobs |
-|---|---|---|---|
-| Qwen4-35B-A3B | FP8 API | Q8_0, UD-Q4_K_XL, UD-Q2_K_XL, UD-IQ1_S | 16 × H200 |
-| Qwen4 abliterated | – | UD-Q4_K_XL, UD-Q2_K_XL | 8 × H200 |
-| ThinkingCap | FP8 vLLM | Q8_0, Q4_K_M | 1 + 8 × H200 |
-| Swift | FP8 vLLM | Q4_K_XL | 1 + 4 × H200 |
-| Inkling 2 Mini | FP4 API | UD-Q8_K_XL, UD-Q4_K_XL, UD-Q2_K_XL, UD-IQ1_S | 16 × H200 |
-| DeepSeek-V4.1-Flash | API | UD-IQ1_S, UD-Q2_K_XL | 4 × H200 + 4 × 2×H200 |
+Run alongside a Terminal-Bench 4.1 follow-up of the same design (16 of its 43 supported tasks,
+same seed), which the DeepSWE session runs.
 
-- **Full plan:** 15 GGUF quants. Upper bound ≈ $7.7k of H200 time (14 × 4 × 24 h × $5 + DeepSeek
-  UD-Q2_K_XL at 2×H200 ≈ $960) + 2 vLLM jobs (≤ $240) + API tokens (~$50–150 per model, 3 models).
-  Expect ~60–70% of the bound, since jobs end when their 4 tasks finish: **~$5–5.5k**.
-- **Core plan:** one ~4-bit quant per family (Qwen4 UD-Q4_K_XL, abliterated UD-Q4_K_XL,
-  ThinkingCap Q4_K_M, Swift Q4_K_XL, Inkling UD-Q4_K_XL, DeepSeek UD-Q2_K_XL) plus the
-  full-precision runs. Upper bound ≈ $3.6k, expected **~$2.5k**.
+| Family | Anchor (full precision) | GGUF quants |
+|---|---|---|
+| Qwen4-35B-A3B | FP8 API; NVFP4 on vLLM (`nvidia/Qwen4-35B-NVFP4`) | Unsloth Q8_0, UD-Q4_K_XL, UD-Q2_K_XL, UD-IQ1_S; QUASAR-QAT Q4_K_XL; ISTA-DASLab GSQ-RCO IQ3_S; nokeepai Unbound Q4_K_M; ThinkingCap Q4_K_M |
+| Qwen3.8-Flash-Next | – | UD-Q4_K_XL, UD-IQ1_S |
+| Inkling 2 Mini | FP4 API | UD-Q4_K_XL |
+| DeepSeek-V4.1-Flash | API | UD-IQ1_S, UD-Q2_K_XL |
 
-## Launch (once H200 use is cleared and the plan size is chosen)
+13 GGUF runs + 1 vLLM run, each 4 jobs of 4 tasks (56 GPU jobs), + 3 CPU-only API runs. GPU
+flavors are chosen at launch (`FLAVORS="label=flavor ..."`), depending on what is available; the
+8 h runs used H200s, so per-task speed (and with it timeouts) can differ from them. Finished
+trials of the 8 h runs are a separate comparison and are not mixed into the 2.5x scores.
+
+## Launch (once the hardware is settled)
 
 ```bash
 export HF_BILL_TO=huggingface HF_JOBS_NAMESPACE=huggingface \
-  TRACES_REPO=OpenEvals/terminal-bench-science-harbor-traces TIMEOUT_MULTIPLIER=2.5 \
-  TASK_LIST=betalactam-multimodal-transfer,cell-lineage-reconstruction,clinical-metadata-recovery,cmb-cross-inference,finite-free-stam,gen-turan-paths,genomic-model-ranking,highdim-mediation-debiasing,hysteretic-aquifer-control,mri-harmonization,nanoindentation-property-extraction,navigation-sensor-calibration,neo-orbit-determination,ode-law-discovery,regularized-game-proof,supraglacial-lake-classification
-SPLIT=4 SPLIT_INKLING=4 scripts/tbs_fanout.sh <labels of one wave>
+  TRACES_REPO=OpenEvals/terminal-bench-science-harbor-traces
+DRY_RUN=1 FLAVORS="qwen4-q4=<flavor> deepseek-iq1s=<flavor> ..." scripts/tbs_followup.sh <labels>
 ```
-
-`scripts/tbs_fanout.sh` sets `JOB_TIMEOUT=24h` and passes `TIMEOUT_MULTIPLIER` through the
-environment; `SPLIT` applies to the Qwen-family and DeepSeek GGUF rows, `SPLIT_INKLING` to Inkling.
 
 Score each family against its full-precision run on the 16 tasks, and report the 20 h timeout
 rate per run next to the pass rate.
