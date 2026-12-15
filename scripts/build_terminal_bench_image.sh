@@ -76,6 +76,9 @@ hf jobs run --detach --flavor "${BUILD_FLAVOR:-cpu-upgrade}" --timeout "${BUILD_
     printf "{\"auths\":{\"cr.hf.co\":{\"auth\":\"%s\"}}}" "$(printf "%s:%s" "$HF_USER" "$HF_TOKEN" | base64 | tr -d "\n")" \
       > /kaniko/.docker/config.json
     unset HF_TOKEN
-    exec /kaniko/executor --context "dir://$CONTEXT" --dockerfile /tmp/Dockerfile \
+    # The mounted dataset files belong to uid 65534, and kaniko COPY keeps the source owner
+    # (docker build makes them root): build from a root-owned copy under /kaniko (not in the image).
+    cp -r "$CONTEXT" /kaniko/ctx && chown -R 0:0 /kaniko/ctx
+    exec /kaniko/executor --context dir:///kaniko/ctx --dockerfile /tmp/Dockerfile \
       --destination "$IMAGE" --single-snapshot --snapshot-mode=redo --use-new-run --cache=false \
       --registry-mirror=mirror.gcr.io --push-retry=3 --verbosity=info'
