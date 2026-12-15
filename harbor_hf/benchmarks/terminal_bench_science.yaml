@@ -1,0 +1,56 @@
+# Terminal-Bench-Science (harborframework/terminal-bench-science, gated): computational research
+# workflows across the life, physical, earth, mathematical and engineering sciences, in Harbor
+# format. One Hub repo, one tag per release; v0.1.0 has 70 tasks under
+# tasks/<domain>/<field>/<task>/ (hence `nested`). Every task gives the agent 8 hours with
+# internet access (network_mode = "public") and grades in a separate verifier environment
+# (mostly no-network) from the artifacts the agent leaves behind.
+#
+# harbor_hf.compat accepts 57 of the 70: 5 need docker-compose sidecars and 8 have multi-stage
+# Dockerfiles (agent or verifier image), which the sandbox backend can't build.
+#
+# Agent settings follow the deep-swe profile (same terminus-2 limits, REASONING_EFFORT,
+# INTERLEAVED_THINKING), so GGUF/vLLM/API runs are set up as in the DeepSWE comparison.
+name: terminal-bench-science
+title: Terminal-Bench-Science
+source:
+  type: hf
+  repo: harborframework/terminal-bench-science
+  repo_type: dataset
+  revision: "${TBS_REVISION:-v0.1.0}"   # DATASET_REVISION also overrides
+  tasks_dir: tasks
+  nested: true
+agents:
+  terminus-2:
+    reasoning_effort: "${REASONING_EFFORT:-default}"
+    interleaved_thinking: "${INTERLEAVED_THINKING:-false}"
+    llm_call_kwargs:
+      max_tokens: "${MAX_TOKENS:-32768}"
+      timeout: 1800
+      num_retries: 8
+    model_info:
+      # Summarizes before this; keep it below llama-server's per-slot context (LLAMA_CTX).
+      max_input_tokens: "${MAX_INPUT_TOKENS:-196608}"
+      max_output_tokens: "${MAX_TOKENS:-32768}"
+      input_cost_per_token: "${PRICE_IN:-0}"
+      output_cost_per_token: "${PRICE_OUT:-0}"
+harbor:
+  # The tasks' own agent budget is 8 h, so the default is 1.0 (DeepSWE's 2.5 made up for a
+  # 90-minute budget sized for provider speeds).
+  timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
+  # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`, and every trial
+  # rebuilds: hbv-calibration-1 compiles 22 CRAN packages from source in both its agent and
+  # verifier images and ran out of 3 x 1000 s.
+  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-8}"
+scoring:
+  metric: mean   # mean over tasks of the per-task reward
+traces:
+  repo: OpenEvals/terminal-bench-science-harbor-traces   # private (answer keys, canary)
+  job_prefix: "tbs-{revision}"
+  card: harbor_hf/dataset_card_terminal_bench_science.md
+defaults:
+  tasks: all
+  skip_unsupported: true
+  model_id: Qwen/Qwen4-35B-A3B
+  provider: primeintellect
+  n_attempts: 1
+  n_concurrent: 4
