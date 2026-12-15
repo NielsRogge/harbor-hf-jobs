@@ -33,11 +33,13 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only. Passed in an env file: as a -e argument it would pass Linux's 128 KB limit for
-# one argument (MAX_ARG_STRLEN).
+# Code only, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs refuses an env
+# var over 128 KiB (and Linux an argument that long).
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
-printf 'CODE_B64=%s\n' "$CODE_B64" > "$code_env_file"
+for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
+  printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"
+done
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" --env-file "$code_env_file")
 MODE="${MODE:-run}"
@@ -95,7 +97,9 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p /app && printf '%s' "$CODE_B64" | base64 -d | tar -xz -C /app && unset CODE_B64
+mkdir -p /app && for i in $(seq 0 99); do v=CODE_B64_$i; [[ -n "${!v:-}" ]] || break; printf '%s' "${!v}"; done \
+  | base64 -d | tar -xz -C /app
+unset $(compgen -v CODE_B64_)
 echo "Running harbor-hf-jobs @ $GIT_REF"
 cd /app && pip install -q uv && uv pip install --system -q "/app[providers]"
 JOBS_DIR=/app/jobs exec bash "$ENTRY"
