@@ -92,7 +92,21 @@ hf jobs logs <job id> --namespace huggingface
 
 # Regrade trials whose grading failed (agents are not re-run)
 MODE=regrade RUN=<JOB_NAME> scripts/launch_job.sh
+
+# Resume a killed or evicted run: same settings, plus the earlier run(s); runs only the tasks
+# without N_ATTEMPTS rewards in their results/<job>.json, then prints the scoring command
+RESUME_FROM=<JOB_NAME>[,<JOB_NAME>...] BENCHMARK=ple MODEL_ID=... PROVIDER=... TASKS=all \
+  N_ATTEMPTS=3 scripts/launch_job.sh
+python -m harbor_hf.scoring --benchmark ple <JOB_NAME> <RESUMED_JOB>
 ```
+
+Resuming works per task, not per agent step. A run uploads each trial to `TRACES_REPO` as it
+finishes, so a killed job loses only the trials still in flight, and those start over. Trials
+without a reward (infra errors, the kill itself) count as not done, and a task with only some of
+its attempts runs again for all of them (the resumed run then wins for it in scoring). Use the
+same `TASKS` as the killed run, e.g. its partition of a split run, so tasks another job is still
+running aren't started twice. Pass the job names exactly: a name with no `results/<job>.json`
+(typo, or no trial finished) skips nothing.
 
 `scripts/run_benchmark.sh` (or `python -m harbor_hf.run --benchmark <name>`) also works locally
 (Harbor on your machine, sandboxes on HF Jobs); `--dry-run` fetches and prepares the tasks and
