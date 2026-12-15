@@ -1,0 +1,53 @@
+# Agent instructions for harbor-hf-jobs
+
+## Where things are published: the OpenEvals org
+
+Everything this project publishes to the Hub goes to the **`OpenEvals`** org, never to
+`huggingface` or a personal namespace. That covers:
+
+- traces and run archives (`TRACES_REPO`, the profiles' `traces.repo`):
+  `OpenEvals/<benchmark>-harbor-traces`, e.g. `OpenEvals/deep-swe-harbor-traces`,
+  `OpenEvals/ple-harbor-traces`, `OpenEvals/terminal-bench-harbor-traces`,
+  `OpenEvals/lhtb-harbor-traces`;
+- audits, score tables, result files and any other dataset;
+- figures and other files in buckets (e.g. `OpenEvals/hub-agent-evals-blog-figures`);
+- new models, Spaces or collections made for this work.
+
+Before any upload, check that the target repo starts with `OpenEvals/`. Some shells have
+`TRACES_REPO` exported to an old value, so pass `TRACES_REPO=OpenEvals/...` explicitly when
+launching a run. If a profile, script or doc still names a `huggingface/...` repo as a target,
+change it to `OpenEvals/...`.
+
+Traces and run archives contain benchmark task files (gated or held-out data such as DeepSWE,
+PLE and LHTB's hidden graders): those datasets stay **private**. `harbor_hf/upload.py` and
+`harbor_hf/live.py` create them private and refuse a public one; never make them public.
+
+The older `huggingface/lhtb-harbor-traces` and `huggingface/terminal-bench-harbor-traces` were
+copied in full to their `OpenEvals/` namesakes on 2026-12-09 (every file verified identical).
+Use the OpenEvals copies; never write to the `huggingface/` ones.
+
+## Compute and billing
+
+HF Jobs (orchestrator and sandboxes) and Inference Providers run and bill under the
+`huggingface` namespace: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`. Running a
+job is not publishing; its outputs still go to OpenEvals.
+
+### H200 cap: at most 50 H200 GPUs until Thursday 2026-12-17
+
+The H200s on HF Jobs are shared with Inference Endpoints customers, and on 2026-12-15 the
+infra team asked us not to go above the **50 H200s** we were using then, at least until
+Thursday 2026-12-17. Until the cap is lifted:
+
+- Keep the total across all our running and queued jobs at **≤ 50 H200 GPUs**. Count GPUs,
+  not jobs: an `h200x4` job uses 4 of the 50. Include other sessions' runs (e.g.
+  Terminal-Bench Science) in the count.
+- Check current usage with `hf jobs ps --namespace huggingface` before launching anything
+  on H200, and do not queue jobs beyond the cap.
+- Prefer other GPU flavors where a run doesn't need H200.
+- Don't raise the cap on your own after Thursday; wait for the user to confirm it is lifted.
+
+## Running
+
+See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state of past runs).
+Runs execute committed code (`scripts/launch_job.sh` ships `GIT_REF`), so commit before
+launching.
