@@ -40,7 +40,7 @@ VIRTUAL_ENV="$VENV" uv pip install -q torch==2.9.0 --index-url https://download.
 VIRTUAL_ENV="$VENV" uv pip install -q torch==2.9.0 "$EXL3_WHEEL" triton "flash-linear-attention>=0.5.0" \
   --extra-index-url https://download.pytorch.org/whl/cu128 \
   -r <(python3 -c "import tomllib; print('\n'.join(tomllib.load(open('$TABBY/pyproject.toml','rb'))['project']['dependencies']))")
-"$VENV/bin/python" -c "import torch, exllamav3; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'exllamav3', exllamav3.__version__, torch.cuda.get_device_name(0))"
+"$VENV/bin/python" -c "import torch, exllamav3, importlib.metadata as m; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'exllamav3', m.version('exllamav3'), torch.cuda.get_device_name(0))"
 echo "Installed in $(( $(date +%s) - t0 ))s"
 
 echo "Downloading $EXL3_MODEL"
