@@ -24,7 +24,8 @@ source:
 sandbox:
   # Multi-stage Dockerfiles run from prebuilt private images: {env} = environment (agent image)
   # or tests (separate verifier image). Build: scripts/build_tbs_image.sh <task> <env>.
-  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/{namespace}/tbs-{task}-{env}:{revision}"
+  # Private images in the OpenEvals org (cr.hf.co wants it lowercase).
+  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/tbs-{task}-{env}:{revision}"
 agents:
   terminus-2:
     reasoning_effort: "${REASONING_EFFORT:-default}"

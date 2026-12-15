@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a Terminal-Bench-Science image whose Dockerfile is multi-stage (our Dockerfile replay
 # runs single-stage Dockerfiles only) with kaniko in an HF Job, and push it to a private
-# Container Images repo on cr.hf.co. The sandbox then runs it via HF_JOBS_IMAGE_TEMPLATE
+# Container Images repo on cr.hf.co (OpenEvals org). The sandbox then runs it via HF_JOBS_IMAGE_TEMPLATE
 # (see harbor_hf/benchmarks/terminal_bench_science.yaml).
 #
 # The build context is the task's environment/ (agent image) or tests/ (separate verifier
@@ -11,7 +11,8 @@
 #
 # Usage: scripts/build_tbs_image.sh <task_id> <environment|tests>
 #   needs HF_TOKEN (push access to cr.hf.co/<ns>, read access to the gated dataset)
-#   HF_JOBS_NAMESPACE  namespace for the image repos and the build job (default: huggingface)
+#   HF_IMAGE_NAMESPACE namespace for the private image repo (default: OpenEvals)
+#   HF_JOBS_NAMESPACE  namespace that runs and pays for the build job (default: huggingface)
 #   TBS_REVISION       dataset revision (default: v0.1.0); also the image tag
 #   BUILD_FLAVOR       (default: cpu-performance = 32 vCPU / 256 GB)
 #   HF_USER            registry username (default: from `hf auth whoami`)
@@ -21,6 +22,8 @@ TASK="${1:?usage: build_tbs_image.sh <task_id> <environment|tests>}"
 ENV_DIR="${2:?usage: build_tbs_image.sh <task_id> <environment|tests>}"
 [[ "$ENV_DIR" == environment || "$ENV_DIR" == tests ]] || { echo "env must be environment or tests"; exit 1; }
 NS="${HF_JOBS_NAMESPACE:-huggingface}"
+# Image references must be lowercase: cr.hf.co serves the OpenEvals org as cr.hf.co/openevals/...
+IMAGE_NS="${HF_IMAGE_NAMESPACE:-OpenEvals}"
 DATASET=harborframework/terminal-bench-science
 REV="${TBS_REVISION:-v0.1.0}"
 HF_TOKEN="${HF_TOKEN:-$(cat "${HF_HOME:-$HOME/.cache/huggingface}/token")}"
@@ -39,8 +42,8 @@ if len(hits) != 1:
 print(hits[0])
 EOF
 )
-REPO="$NS/tbs-$TASK-$ENV_DIR"
-IMAGE="cr.hf.co/$REPO:$REV"
+REPO="$IMAGE_NS/tbs-$TASK-$ENV_DIR"
+IMAGE="cr.hf.co/$(tr '[:upper:]' '[:lower:]' <<<"$REPO"):$REV"
 
 code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $HF_TOKEN" \
   "https://huggingface.co/api/containers/$REPO")
