@@ -139,16 +139,26 @@ for layer in plan["layers"]:
     comp = "--zstd" if "zstd" in mt else ("-z" if "gzip" in mt or mt.endswith("tar.gz") else "-z")
     excl = [f"--exclude={p}{s}" for s in SKIP for p in ("", "./", "/")]
     names_path = f"/root/.hf-jobs-layer-names"
-    with open(names_path, "w") as names:
+    err_path = "/root/.hf-jobs-layer-errors"
+    with open(names_path, "w") as names, open(err_path, "w") as errs:
+        # --unlink-first, not --overwrite: --overwrite rewrites an existing file in place, and a
+        # layer that upgrades libc6 then truncates the running dynamic loader, after which no
+        # process can start (EACCES). Unlinking gives the new file a new inode instead.
         tar = subprocess.Popen([os.environ.get("HF_JOBS_TAR", "tar"), "-x", "-v", comp, "-f", "-", "-C", "/", "--numeric-owner",
-                                "--same-owner", "-p", "--overwrite", "--anchored", *excl],
-                               stdin=subprocess.PIPE, stdout=names)
+                                "--same-owner", "-p", "--unlink-first", "--anchored", *excl],
+                               stdin=subprocess.PIPE, stdout=names, stderr=errs)
         src = stream(layer["digest"])
         while chunk := src.read(1 << 20):
             tar.stdin.write(chunk)
         tar.stdin.close()
-        if tar.wait() != 0:
-            sys.exit(f"tar failed for {layer['digest']}")
+        rc = tar.wait()
+    # Existing directories can't be unlinked: tar keeps them and reports it, which is fine.
+    bad = [e for e in open(err_path).read().splitlines()
+           if e.strip() and "Cannot unlink: Directory not empty" not in e
+           and "Exiting with failure status" not in e and "Removing leading" not in e]
+    os.unlink(err_path)
+    if rc != 0 and bad:
+        sys.exit(f"tar failed for {layer['digest']}: " + "; ".join(bad[-5:]))
     wh = 0
     for n in open(names_path).read().splitlines():
         n = n.strip().lstrip("./")
@@ -198,8 +208,15 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     while time.monotonic() < deadline:
         time.sleep(10)
         # Liveness by PID (a pattern match on the command line would match this shell).
-        r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
-                    shell=True, check=False, timeout=60)
+        try:
+            r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
+                        shell=True, check=False, timeout=60)
+        except Exception as e:
+            # While a layer replaces libc or the dynamic loader, no new process can start
+            # ("failed to spawn '/bin/sh': Permission denied") until the files are complete.
+            if "failed to spawn" in str(e):
+                continue
+            raise
         log = r.stdout or ""
         if "ALL LAYERS APPLIED" in log:
             sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} {pid_path} /root/.hf-jobs-bin", shell=True,
@@ -221,8 +238,12 @@ _SKIP = ("proc", "sys", "dev", "etc/hosts", "etc/hostname", "etc/resolv.conf", "
 # may replace them), then apply its whiteouts (.wh.<name> deletes <name>).
 _SHELL_APPLY = r"""set -e
 B=/root/.hf-jobs-bin
+# --unlink-first (see LAYER_SCRIPT); only "Directory not empty" errors are expected.
 $B/gzip -dc /root/.hf-jobs-layer.tgz | $B/tar -x -v -f - -C / --numeric-owner --same-owner -p \
-  --overwrite --anchored {excludes} > /root/.hf-jobs-layer-names
+  --unlink-first --anchored {excludes} > /root/.hf-jobs-layer-names 2> /root/.hf-jobs-layer-errors || true
+if grep -vE "Cannot unlink: Directory not empty|Exiting with failure status|Removing leading" \
+    /root/.hf-jobs-layer-errors | grep -q .; then cat /root/.hf-jobs-layer-errors >&2; exit 1; fi
+rm -f /root/.hf-jobs-layer-errors
 grep -E '(^|/)\.wh\.' /root/.hf-jobs-layer-names | while IFS= read -r n; do
   n=${{n#./}}; n=${{n%/}}; d=/$(dirname "$n"); b=$(basename "$n")
   rm -f "$d/$b"
