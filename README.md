@@ -180,19 +180,29 @@ BENCHMARK=terminal-bench-science MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintel
   N_CONCURRENT=20 JOB_TIMEOUT=24h scripts/launch_job.sh
 ```
 
-Of the 70 tasks, **57** run on this backend; 13 are skipped:
+Of the 70 tasks, **63** run on this backend; 7 are skipped:
 
 | Why | Tasks |
 |---|---|
 | docker-compose sidecar services (5) | inverse-lithography, longitudinal-clinical-agent, noisy-blackbox-optimization, protein-active-learning, tamp-skill-planning |
-| multi-stage build, agent or verifier image (8) | animal-reid, geometric-pharmacophore-alignment, highdim-mediation-debiasing, masked-spherical-remap, nanoindentation-property-extraction, ont-tn-qc, rdkit-ic-constraints, xrd-multiphase-qpa |
+| verifier empties `/tmp`, where the sandbox's `/tmp/termination-log` mount can't be removed (1) | rdkit-ic-constraints |
+| upstream Dockerfile doesn't build: conflicting `lightglue` URLs (1) | animal-reid |
+
+The 7 multi-stage tasks that build (6 agent images, 2 verifier images; rdkit-ic-constraints is one
+of them) run from images built once per release with `scripts/build_tbs_image.sh <task>
+<environment|tests>` (kaniko in an HF Job, pushed to private `cr.hf.co/<ns>/tbs-<task>-<env>:<rev>`);
+the profile's `HF_JOBS_IMAGE_TEMPLATE` points at them. The 6 that run score 1.0 with their
+reference solutions.
 
 Backend behaviour these tasks needed (it now matches Docker):
 - Dockerfile line continuations are joined without a space, and `RUN [ ... ]` is shell form unless
   it parses as a JSON array.
 - Commands run with `bash -c` when the image has bash, as Harbor's Docker environment does, so a
   `test.sh` whose shebang is not on line 1 still runs under bash.
-- no-network confinement falls back to Perl where the image has no `python3` (R verifier images).
+- no-network confinement falls back to Perl where the image has no `python3` (R verifier images),
+  and allows R's PSOCK ports (11000-11999) in images with R, whose workers connect over loopback.
+- Prebuilt images apply on base images without `python3` too (a pinned standalone CPython is
+  uploaded for the layer apply and removed after).
 - A Dockerfile `RUN` step has no time limit of its own; Harbor's start timeout (`build_timeout_sec`
   times `BUILD_TIMEOUT_MULTIPLIER`, 8 in this profile) bounds the build. hbv-calibration-1 compiles
   22 R packages from source in every trial.

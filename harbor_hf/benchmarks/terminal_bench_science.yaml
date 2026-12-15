@@ -5,9 +5,10 @@
 # internet access (network_mode = "public") and grades in a separate verifier environment
 # (mostly no-network) from the artifacts the agent leaves behind.
 #
-# 65 of the 70 run: 5 need docker-compose sidecars. 8 have multi-stage Dockerfiles (agent or
-# verifier image), which Dockerfile replay can't run; those start from images built once with
-# scripts/build_tbs_image.sh (HF_JOBS_IMAGE_TEMPLATE below).
+# 63 of the 70 run: 5 need docker-compose sidecars, rdkit-ic-constraints' verifier can't clear
+# /tmp in a sandbox and animal-reid's Dockerfile doesn't build (harbor_hf.compat). The 7 buildable
+# multi-stage Dockerfiles (agent or verifier image), which Dockerfile replay can't run, start from
+# images built once with scripts/build_tbs_image.sh (HF_JOBS_IMAGE_TEMPLATE below).
 #
 # Agent settings follow the deep-swe profile (same terminus-2 limits, REASONING_EFFORT,
 # INTERLEAVED_THINKING), so GGUF/vLLM/API runs are set up as in the DeepSWE comparison.
