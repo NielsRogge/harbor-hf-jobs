@@ -33,10 +33,13 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only (docs would push the env var past the 128 KB argument limit).
+# Code only. Passed in an env file: as a -e argument it would pass Linux's 128 KB limit for
+# one argument (MAX_ARG_STRLEN).
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
+code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
+printf 'CODE_B64=%s\n' "$CODE_B64" > "$code_env_file"
 
-ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
+ENV_ARGS=(-e "GIT_REF=$GIT_REF" --env-file "$code_env_file")
 MODE="${MODE:-run}"
 # Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
@@ -65,7 +68,7 @@ if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
 
 # The token goes through a 0600 file so it never appears in the process list.
 secrets_file=$(mktemp)
-trap 'rm -f "$secrets_file"' EXIT
+trap 'rm -f "$secrets_file" "$code_env_file"' EXIT
 chmod 600 "$secrets_file"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
 case "${SANDBOX:-hf-jobs}" in
