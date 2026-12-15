@@ -974,6 +974,10 @@ class HFJobsEnvironment(BaseEnvironment):
             self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
         await self._load_image_env()
+        # The sandbox's exec server runs from /tmp/.sbx-server, a file a docker container
+        # doesn't have; graders that check for stray binaries (risk-scorer-replay) flag it.
+        # The running server doesn't need the file, so remove it.
+        await self._raw_exec("rm -f /tmp/.sbx-server 2>/dev/null || true", timeout_sec=60)
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if replay_image and not await self._apply_prebuilt(replay_image, image, missing_ok=True):
