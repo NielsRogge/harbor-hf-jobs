@@ -42,9 +42,13 @@ if [[ -z "${GIT_REF:-}" ]]; then
 fi
 # Code only, xz-compressed: one argument may not exceed 128 KB (docs would not fit).
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | xz -9e | base64 | tr -d '\n')"
-if (( ${#CODE_B64} > 130000 )); then echo "Code archive too large for one job argument (${#CODE_B64} bytes)"; exit 1; fi
+# One argument may not exceed 128 KB: ship the archive in up to three env vars of <=120000 chars.
+if (( ${#CODE_B64} > 360000 )); then echo "Code archive too large (${#CODE_B64} bytes)"; exit 1; fi
+CODE_B64_1="${CODE_B64:120000:120000}"; CODE_B64_2="${CODE_B64:240000}"; CODE_B64="${CODE_B64:0:120000}"
 
 ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
+[[ -n "$CODE_B64_1" ]] && ENV_ARGS+=(-e "CODE_B64_1=$CODE_B64_1")
+[[ -n "$CODE_B64_2" ]] && ENV_ARGS+=(-e "CODE_B64_2=$CODE_B64_2")
 MODE="${MODE:-run}"
 # Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
@@ -128,7 +132,7 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_DIR" && unset CODE_B64
+mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" "${CODE_B64_1:-}" "${CODE_B64_2:-}" | base64 -d | tar -xJ -C "$CODE_DIR" && unset CODE_B64 CODE_B64_1 CODE_B64_2
 echo "Running harbor-hf-jobs @ $GIT_REF"
 EXTRA=""; [[ "${SANDBOX_BACKEND:-hf}" == modal ]] && EXTRA="[modal]"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
