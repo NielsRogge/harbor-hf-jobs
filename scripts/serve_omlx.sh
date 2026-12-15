@@ -24,6 +24,7 @@
 #   OMLX_SETTINGS    extra JSON merged into the model's settings
 #   OMLX_ARGS        extra `omlx serve` flags (default: --memory-guard safe, for shared Macs)
 #   OMLX_PORT        default 8000
+#   OMLX_LOG         server log (default $OMLX_HOME/logs/omlx-server-<model>-<timestamp>.log, one per run)
 #   OMLX_METRICS_INTERVAL  seconds between OMLX_METRICS lines (default 300; 0 = off)
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 #
@@ -68,7 +69,9 @@ json.dump({"version": 4, "models": {name: s}}, open(path, "w"), indent=2)
 print("model settings:", json.dumps(s))
 PY
 
-LOG="$OMLX_HOME/omlx-server-$NAME.log"
+LOG="${OMLX_LOG:-$OMLX_HOME/logs/omlx-server-$NAME-$(date +%Y%m%d-%H%M%S).log}"  # one per run
+mkdir -p "$(dirname "$LOG")"
+echo "oMLX server log: $LOG"
 # shellcheck disable=SC2086
 "$OMLX_BIN" serve --model-dir "$MODELS" --host 127.0.0.1 --port "$PORT" \
   --max-concurrent-requests "$PARALLEL" ${OMLX_ARGS:---memory-guard safe} >"$LOG" 2>&1 &
