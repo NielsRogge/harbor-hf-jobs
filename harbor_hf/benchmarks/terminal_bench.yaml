@@ -1,7 +1,7 @@
 # Terminal-Bench (harborframework/terminal-bench): one Hub repo, one tag per release.
-# Only tasks the HF Jobs backend can run are selected (harbor_hf.compat): for v4.1.0, 43 of 66.
-# The rest need docker-compose sidecars (11), multi-stage builds (4), GPUs (3), root on a
-# non-root base image (3), or run-time features sandboxes lack (2).
+# Only tasks the HF Jobs backend can run are selected (harbor_hf.compat): for v4.1.0, 53 of 66.
+# The rest need docker-compose sidecars (11) or run-time features sandboxes lack (2).
+# Three workarounds below cover 10 tasks that a plain Dockerfile replay on CPU can't run.
 name: terminal-bench
 title: Terminal-Bench
 source:
@@ -13,6 +13,17 @@ source:
 agents:
   terminus-2: {}
   codex: {reasoning_effort: high}
+sandbox:
+  # Multi-stage / RUN-heredoc Dockerfiles (data-anonymization, mp-checkpoint-consolidation,
+  # risk-scorer-replay, vpp-loss-divergence; the first and last also for tests/) run from
+  # private images built by scripts/build_terminal_bench_image.sh ({kind}: task | verifier).
+  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/tb-{kind}-{task}:{revision}"
+  # freecad-* start FROM mambaorg/micromamba (default user mambauser) and switch to root, which a
+  # sandbox can't: start from a public copy whose default user is root (scripts/root_base_image.sh;
+  # same layers, only User changed).
+  HF_JOBS_BASE_IMAGES: "mambaorg/micromamba:1.5@sha256:e3797091302382ea841498bc93a7b0a50f7c1448333d5e946d2d1608d0c5f43d=cr.hf.co/openevals/harbor-base-root@sha256:1c4893adf83a9a5b49f488cc4eb747338ac7b07d17e01624bf1efca5f6e949e1"
+  # GPU tasks (fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader: 1x H100) get a GPU flavor:
+  # the HF Jobs backend maps H100 to h200 (same Hopper chip; HF Jobs has no H100 flavor).
 harbor:
   # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`.
   environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"

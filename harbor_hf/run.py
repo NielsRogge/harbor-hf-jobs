@@ -1,7 +1,7 @@
 """Run a model on a Harbor benchmark with HF Jobs sandboxes and Inference Providers.
 
     python -m harbor_hf.run --benchmark ple [--tasks a,b] [--model-id org/name --provider p]
-        [--agent terminus-2|codex] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
+        [--agent terminus-2|codex|oracle] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
 MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT), so
@@ -65,7 +65,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--tasks", default=_env("TASKS"))
     ap.add_argument("--model-id", default=_env("MODEL_ID"))
     ap.add_argument("--provider", default=_env("PROVIDER"))
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex"])
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle"])
     ap.add_argument("--sandbox", default=_env("SANDBOX", "hf-jobs"), choices=SANDBOXES,
                     help="sandbox backend (default hf-jobs)")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
@@ -158,8 +158,9 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
 
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
-    agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
-    docker_image) instead of replaying the Dockerfile.
+    environment starts from a prebuilt image instead of replaying the Dockerfile: the agent
+    environment with HF_JOBS_IMAGE_TEMPLATE or the task's docker_image, a multi-stage verifier
+    (tests/Dockerfile) with HF_JOBS_IMAGE_TEMPLATE ({kind} = "verifier").
     """
     import tomllib
 
@@ -171,12 +172,17 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
         task = root / t
         prebuilt = have_template or bool(tomllib.loads((task / "task.toml").read_text())
                                          .get("environment", {}).get("docker_image"))
+        problems = compat.task_problems(task)
+        # A multi-stage tests/Dockerfile runs from the template's verifier image.
+        prebuilt_verifier = have_template and any(
+            p.startswith("verifier env: ") and p.endswith("-stage build") for p in problems)
         keep = []
-        for p in compat.task_problems(task):
+        for p in problems:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
-            if (p.startswith("agent env: ") and prebuilt
+            if (((p.startswith("agent env: ") and prebuilt)
+                 or (p.startswith("verifier env: ") and prebuilt_verifier))
                     and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
                 continue
             keep.append(p)
@@ -229,6 +235,10 @@ def _drop_unset(d):
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = _env("HF_BILL_TO")
+    if a.agent == "oracle":
+        # Harbor's oracle agent runs each task's reference solution (solution/solve.sh): a
+        # check that the environment and grader work, with no model calls.
+        return {"name": "oracle"}
     if a.agent == "codex":
         if a.sandbox != "hf-jobs":
             raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
@@ -322,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Note: traces go to {traces_repo}, not the profile's {profile.fmt(profile.traces['repo'])}")
     print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset'))}"
           f"@{profile.revision}")
-    if not a.dry_run:
+    if not a.dry_run and a.agent != "oracle":
         router_preflight(model)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")

@@ -19,6 +19,7 @@ No harbor imports: the probe (harbor_hf.probe_world) uses this too.
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 
 from huggingface_hub import get_token, whoami
@@ -178,6 +179,8 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     """
     import time
 
+    if sbx.run("command -v python3", shell=True, check=False).exit_code != 0:
+        return _materialize_via_client(sbx, image_plan, timeout)
     log_path = "/root/.hf-jobs-layers.log"
     sbx.files.write(SCRIPT_PATH, LAYER_SCRIPT)
     sbx.files.write(PLAN_PATH, json.dumps(image_plan))
@@ -209,3 +212,66 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
             break
     sbx.run(f"rm -f {PLAN_PATH}", shell=True, check=False)
     raise RuntimeError(f"Applying {image_plan['image']} layers failed: {log[-2000:]}")
+
+
+_SKIP = ("proc", "sys", "dev", "etc/hosts", "etc/hostname", "etc/resolv.conf", "tmp/termination-log",
+         "tmp/.sbx-server", ".hf-sbx-server")
+# Unpack one uploaded layer with the image's own tar and gzip (private copies, since the layer
+# may replace them), then apply its whiteouts (.wh.<name> deletes <name>).
+_SHELL_APPLY = r"""set -e
+B=/root/.hf-jobs-bin
+$B/gzip -dc /root/.hf-jobs-layer.tgz | $B/tar -x -v -f - -C / --numeric-owner --same-owner -p \
+  --overwrite --anchored {excludes} > /root/.hf-jobs-layer-names
+grep -E '(^|/)\.wh\.' /root/.hf-jobs-layer-names | while IFS= read -r n; do
+  n=${{n#./}}; n=${{n%/}}; d=/$(dirname "$n"); b=$(basename "$n")
+  rm -f "$d/$b"
+  [ "$b" = ".wh..wh..opq" ] && continue
+  rm -rf "$d/${{b#.wh.}}"
+done
+rm -f /root/.hf-jobs-layer.tgz /root/.hf-jobs-layer-names
+"""
+
+
+def _materialize_via_client(sbx, image_plan: dict, timeout: float) -> str:
+    """materialize() for a base image without python3 (e.g. ubuntu): this process downloads
+    each layer and uploads it to the sandbox, which unpacks it with tar and gzip."""
+    import shlex
+    import tempfile
+    import time
+
+    excludes = " ".join(shlex.quote(f"--exclude={p}{s}") for s in _SKIP for p in ("", "./", "/"))
+    script = _SHELL_APPLY.format(excludes=excludes)
+    r = sbx.run('mkdir -p /root/.hf-jobs-bin && cp "$(command -v tar)" "$(command -v gzip)" /root/.hf-jobs-bin/',
+                shell=True, check=False)
+    if r.exit_code != 0:
+        raise RuntimeError(f"Applying {image_plan['image']} layers needs tar and gzip in the base: {r.stderr}")
+    opener = urllib.request.build_opener(_NoRedirect)
+    t0, log = time.time(), []
+    for layer in image_plan["layers"]:
+        if "zstd" in layer["media_type"]:
+            raise RuntimeError(f"zstd layer {layer['digest']} needs python3 in the base image")
+        req = urllib.request.Request(image_plan["blob_url"] + layer["digest"])
+        req.add_header("Authorization", "Bearer " + image_plan["bearer"])
+        try:
+            src = opener.open(req, timeout=120)
+        except urllib.error.HTTPError as e:  # 307 to storage: follow without our token
+            if e.code not in (301, 302, 303, 307, 308):
+                raise
+            src = urllib.request.urlopen(e.headers["Location"], timeout=120)
+        with tempfile.NamedTemporaryFile(suffix=".tgz") as tmp:
+            while chunk := src.read(1 << 20):
+                tmp.write(chunk)
+            tmp.flush()
+            sbx.files.upload(tmp.name, "/root/.hf-jobs-layer.tgz")
+        r = sbx.run(script, shell=True, check=False, timeout=timeout)
+        if r.exit_code != 0:
+            raise RuntimeError(f"Applying {image_plan['image']} layer {layer['digest']} failed: "
+                               f"{(r.stderr or r.stdout or '')[-2000:]}")
+        log.append(f"layer {layer['digest'][7:19]} {layer['size']/1e6:.0f} MB done at {time.time()-t0:.0f}s")
+    sbx.run("rm -rf /root/.hf-jobs-bin", shell=True, check=False)
+    return "\n".join(log + ["ALL LAYERS APPLIED (via client upload)"])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None

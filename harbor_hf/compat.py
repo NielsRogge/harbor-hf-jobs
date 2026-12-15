@@ -6,7 +6,9 @@
 Static check of each task's agent environment (``environment/``) and, for
 ``environment_mode = "separate"``, its verifier environment (``tests/``) against what
 ``HFJobsEnvironment`` supports: one sandbox per environment (no docker-compose
-sidecars), CPU flavors only, and a Dockerfile that can be replayed.
+sidecars), an HF Jobs CPU or GPU flavor big enough, and a Dockerfile that can be replayed
+(a base image that runs as non-root counts as root when HF_JOBS_BASE_IMAGES maps it to a
+root copy, scripts/root_base_image.sh).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from harbor_hf.hf_jobs import _CPU_FLAVORS, _parse_dockerfile
+from harbor_hf.hf_jobs import _CPU_FLAVORS, _map_base_image, _parse_dockerfile, gpu_flavor
 from harbor_hf.image_files import image_user, is_image_ref
 
 _USER_CACHE: dict[str, str | None] = {}
@@ -58,7 +60,7 @@ def dockerfile_problems(path: Path) -> list[str]:
     if froms and users and users[0] in ("root", "0"):
         # `USER root` first means the base image runs as someone else; HF sandboxes
         # run as the image's user and cannot become root.
-        ref = froms[0].args.split()[0]
+        ref = _map_base_image(froms[0].args.split()[0])
         default = _default_user(ref)
         if default and default.split(":")[0] not in ("root", "0"):
             problems.append(f"base image runs as non-root user {default!r} (needs root)")
@@ -89,10 +91,12 @@ def env_problems(env_dir: Path, cfg: dict, what: str) -> list[str]:
     problems = []
     if (env_dir / "docker-compose.yaml").exists() or (env_dir / "docker-compose.yml").exists():
         problems.append(f"{what}: docker-compose (multi-container)")
-    if cfg.get("gpus"):
-        problems.append(f"{what}: needs {cfg['gpus']} GPU")
     cpus, mem_gb = cfg.get("cpus", 1), cfg.get("memory_mb", 1024) / 1024
-    if not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
+    if cfg.get("gpus"):
+        if not gpu_flavor(int(cfg["gpus"]), cfg.get("gpu_types"), cpus, mem_gb):
+            problems.append(f"{what}: no GPU flavor with {cfg['gpus']}x {cfg.get('gpu_types') or 'GPU'}, "
+                            f"{cpus} vCPU / {mem_gb:.0f} GB")
+    elif not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
         problems.append(f"{what}: no flavor with {cpus} vCPU / {mem_gb:.0f} GB")
     dockerfile = env_dir / "Dockerfile"
     if dockerfile.exists():
