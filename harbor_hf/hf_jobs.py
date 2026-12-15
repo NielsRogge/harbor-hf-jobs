@@ -31,7 +31,8 @@ is blocked too. If Landlock is unavailable, ``start`` fails unless
 Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
 prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
 ``cr.hf.co/huggingface/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
-see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
+see scripts/build_world_image.sh; ``{env}`` = ``environment`` or ``tests``, the directory of
+the Dockerfile, for tasks with a separate verifier image). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
@@ -928,7 +929,9 @@ class HFJobsEnvironment(BaseEnvironment):
                     "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
                     "to run from a prebuilt image)"
                 )
-            self._prebuilt = template.replace("{task}", self._task_name)
+            # {env}: the Dockerfile's directory, environment/ (agent) or tests/ (separate verifier).
+            self._prebuilt = (template.replace("{task}", self._task_name)
+                              .replace("{env}", self.environment_dir.resolve().name))
             image = self._prebuilt
             if registry.is_private_hf_image(image):
                 # Jobs can't pull private cr.hf.co images: start from the public base and

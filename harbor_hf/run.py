@@ -177,7 +177,8 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
     agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
-    docker_image) instead of replaying the Dockerfile.
+    docker_image), or a separate verifier environment from HF_JOBS_IMAGE_TEMPLATE, instead of
+    replaying the Dockerfile.
     """
     import tomllib
 
@@ -194,7 +195,9 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
-            if (p.startswith("agent env: ") and prebuilt
+            # A separate verifier image can come from the template too ({env} = tests).
+            if (((p.startswith("agent env: ") and prebuilt)
+                    or (p.startswith("verifier env: ") and have_template))
                     and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
                 continue
             keep.append(p)

@@ -5,8 +5,9 @@
 # internet access (network_mode = "public") and grades in a separate verifier environment
 # (mostly no-network) from the artifacts the agent leaves behind.
 #
-# harbor_hf.compat accepts 57 of the 70: 5 need docker-compose sidecars and 8 have multi-stage
-# Dockerfiles (agent or verifier image), which the sandbox backend can't build.
+# 65 of the 70 run: 5 need docker-compose sidecars. 8 have multi-stage Dockerfiles (agent or
+# verifier image), which Dockerfile replay can't run; those start from images built once with
+# scripts/build_tbs_image.sh (HF_JOBS_IMAGE_TEMPLATE below).
 #
 # Agent settings follow the deep-swe profile (same terminus-2 limits, REASONING_EFFORT,
 # INTERLEAVED_THINKING), so GGUF/vLLM/API runs are set up as in the DeepSWE comparison.
@@ -19,6 +20,10 @@ source:
   revision: "${TBS_REVISION:-v0.1.0}"   # DATASET_REVISION also overrides
   tasks_dir: tasks
   nested: true
+sandbox:
+  # Multi-stage Dockerfiles run from prebuilt private images: {env} = environment (agent image)
+  # or tests (separate verifier image). Build: scripts/build_tbs_image.sh <task> <env>.
+  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/{namespace}/tbs-{task}-{env}:{revision}"
 agents:
   terminus-2:
     reasoning_effort: "${REASONING_EFFORT:-default}"
