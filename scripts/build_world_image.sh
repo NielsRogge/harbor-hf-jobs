@@ -17,6 +17,8 @@
 #   HF_JOBS_NAMESPACE  namespace that runs and pays for the build job (default: huggingface)
 #   BUILD_FLAVOR       (default: cpu-performance = 32 vCPU / 256 GB)
 #   HF_USER            registry username (default: from `hf auth whoami`)
+#   KANIKO_REGISTRY_MIRROR  Docker Hub mirror for base images (default: mirror.gcr.io, which
+#                      avoids Docker Hub's anonymous pull limit; kaniko falls back to Docker Hub)
 set -euo pipefail
 
 TASK="${1:?usage: build_world_image.sh <task_id> [tag]}"
@@ -61,7 +63,7 @@ printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets"
 echo "Building $IMAGE from $DATASET@${SHA:0:7} tasks/$TASK/environment"
 hf jobs run --detach --flavor "${BUILD_FLAVOR:-cpu-performance}" --timeout "${BUILD_TIMEOUT:-3h}" \
   --namespace "$NS" --label harbor-image-build=ple --label "task=$TASK" \
-  --secrets-file "$secrets" -e "DF_B64=$DF_B64" -e "HF_USER=$HF_USER" -e "IMAGE=$IMAGE" -e "TASK=$TASK" \
+  --secrets-file "$secrets" -e "DF_B64=$DF_B64" -e "HF_USER=$HF_USER" -e "IMAGE=$IMAGE" -e "TASK=$TASK" -e "MIRROR=${KANIKO_REGISTRY_MIRROR:-mirror.gcr.io}" \
   -v "hf://datasets/$DATASET:/data:ro" \
   gcr.io/kaniko-project/executor:v1.23.2-debug -- /busybox/sh -c '
     set -e
@@ -72,4 +74,4 @@ hf jobs run --detach --flavor "${BUILD_FLAVOR:-cpu-performance}" --timeout "${BU
     unset HF_TOKEN
     exec /kaniko/executor --context "dir:///data/tasks/$TASK/environment" --dockerfile /tmp/Dockerfile \
       --destination "$IMAGE" --single-snapshot --snapshot-mode=redo --use-new-run --cache=false \
-      --push-retry=3 --verbosity=info'
+      --push-retry=3 --verbosity=info ${MIRROR:+--registry-mirror=$MIRROR}'
