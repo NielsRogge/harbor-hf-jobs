@@ -1,0 +1,100 @@
+"""Dockerfile parsing and prebuilt "prefix" images (no Harbor dependency).
+
+A prefix image is the result of a single-stage Dockerfile's instructions up to, not including,
+its first COPY/ADD: the base image plus the package installs, i.e. the slow part of a replay,
+and nothing from the build context. LHTB's separate verifiers COPY the hidden tests into the
+image, so the full image must stay private, but the prefix carries no test material and can be
+public. The backend starts from the prefix image (when HF_JOBS_PREFIX_IMAGE_TEMPLATE is set),
+applies the prefix's ENV/ARG/WORKDIR/USER to its state without re-running its RUNs, and replays
+the rest. The tag carries a hash of the prefix's instructions, so a changed Dockerfile never
+matches a stale image (it falls back to a full replay).
+
+    python -m harbor_hf.dockerfile TASK_DIR [TASK_DIR ...]   # print tag + prefix Dockerfile
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class _Instr:
+    op: str
+    args: str
+
+
+def _parse_dockerfile(text: str) -> list[_Instr]:
+    """Split a Dockerfile into instructions (joins continuations, drops comments)."""
+    instrs: list[_Instr] = []
+    buf = ""
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        stripped = line.strip()
+        if not buf and (not stripped or stripped.startswith("#")):
+            continue
+        if buf and stripped.startswith("#"):
+            continue  # comment lines inside a continuation are ignored by Docker
+        if line.endswith("\\"):
+            buf += line[:-1] + " "
+            continue
+        buf += line
+        op, _, rest = buf.strip().partition(" ")
+        instrs.append(_Instr(op.upper(), rest.strip()))
+        buf = ""
+    if buf.strip():
+        op, _, rest = buf.strip().partition(" ")
+        instrs.append(_Instr(op.upper(), rest.strip()))
+    return instrs
+
+
+# Instructions whose effect lives only in image metadata / our replay state.
+_STATE_OPS = {"ARG", "ENV", "WORKDIR", "USER", "LABEL", "EXPOSE", "CMD", "ENTRYPOINT",
+              "HEALTHCHECK", "STOPSIGNAL", "VOLUME", "MAINTAINER"}
+
+
+def split_prefix(instrs: list[_Instr]) -> tuple[list[_Instr], list[_Instr]] | None:
+    """(prefix, rest) for a single-stage Dockerfile whose prefix has at least one RUN; else None.
+
+    prefix = everything before the first COPY/ADD (incl. pre-FROM ARGs and the FROM).
+    """
+    if sum(i.op == "FROM" for i in instrs) != 1 or not instrs or instrs[0].op not in ("FROM", "ARG"):
+        return None
+    cut = next((k for k, i in enumerate(instrs) if i.op in ("COPY", "ADD")), len(instrs))
+    prefix, rest = instrs[:cut], instrs[cut:]
+    if not any(i.op == "RUN" for i in prefix):
+        return None  # nothing slow to skip
+    if any(i.op not in _STATE_OPS | {"FROM", "RUN"} for i in prefix):
+        return None
+    return prefix, rest
+
+
+def prefix_text(prefix: list[_Instr]) -> str:
+    return "".join(f"{i.op} {i.args}\n" for i in prefix)
+
+
+def prefix_hash(prefix: list[_Instr]) -> str:
+    return hashlib.sha256(prefix_text(prefix).encode()).hexdigest()[:12]
+
+
+def prefix_image(template: str, task: str, prefix: list[_Instr]) -> str:
+    return (template.replace("{task_lower}", task.lower()).replace("{task}", task)
+            .replace("{hash}", prefix_hash(prefix)))
+
+
+def main() -> None:
+    for d in map(Path, sys.argv[1:]):
+        for sub in ("tests", "environment"):
+            df = d / sub / "Dockerfile"
+            if not df.exists():
+                continue
+            sp = split_prefix(_parse_dockerfile(df.read_text()))
+            if sp:
+                print(f"### {d.name.lower()} {sub} {prefix_hash(sp[0])}")
+                print(prefix_text(sp[0]), end="")
+
+
+if __name__ == "__main__":
+    main()
