@@ -261,6 +261,12 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         max_turns = a.max_turns or d.get("max_turns")
         if max_turns:
             kwargs["max_turns"] = int(max_turns)
+        if a.model_base_url and "model_info" not in kwargs:
+            # LiteLLM knows no context window for a self-served model name: summarize before
+            # llama-server's per-slot context (LLAMA_CTX, default 262144) overflows, as deep-swe does.
+            kwargs["model_info"] = {"max_input_tokens": int(_env("MAX_INPUT_TOKENS", 196608)),
+                                    "max_output_tokens": int(_env("MAX_TOKENS", 32768)),
+                                    "input_cost_per_token": 0, "output_cost_per_token": 0}
         # terminus-2 calls the router (or MODEL_BASE_URL) from the Harbor process through LiteLLM.
         os.environ["OPENAI_API_KEY"] = (_env("MODEL_API_KEY", "none") if a.model_base_url
                                         else os.environ["HF_TOKEN"])

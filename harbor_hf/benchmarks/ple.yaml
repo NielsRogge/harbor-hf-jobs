@@ -33,6 +33,10 @@ sandbox:
 agents:
   terminus-2: {}
   codex: {version: 0.162.1, reasoning_effort: high, web_search: disabled}
+harbor:
+  # TIMEOUT_MULTIPLIER scales the agent and verifier timeouts (self-hosted quants generate more
+  # slowly than the router's providers; see the deep-swe profile).
+  timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
 scoring:
   metric: mean
   subsets:
