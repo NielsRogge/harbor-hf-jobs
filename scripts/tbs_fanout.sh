@@ -59,7 +59,7 @@ for row in "${RUNS[@]}"; do
     vllm) n=1; extra="N_CONCURRENT=16 JOB_TIMEOUT=24h" ;;
     gguf) n=$SPLIT; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
     gguf-inkling) n=$SPLIT_INKLING; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
-    gguf-deepseek) n=1; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
+    gguf-deepseek) n=$SPLIT; extra="N_CONCURRENT=4 JOB_TIMEOUT=24h" ;;
   esac
   for ((i=0; i<n; i++)); do
     tasks="$(part "$i" "$n")"
