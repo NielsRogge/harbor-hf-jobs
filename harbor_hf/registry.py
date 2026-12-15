@@ -78,7 +78,7 @@ def plan(image: str, base_image: str) -> dict:
     hf_token = get_token()
     user = whoami(token=hf_token)["name"]
     req = urllib.request.Request(
-        f"https://huggingface.co/api/registry/token?service=container_registry"
+        f"https://huggingface.co/api/registry/token?service=https://{host}"
         f"&scope=repository:{repo}:pull")
     import base64
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{hf_token}".encode()).decode())
