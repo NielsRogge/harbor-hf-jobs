@@ -13,6 +13,7 @@ source:
 agents:
   terminus-2: {}
   codex: {reasoning_effort: high}
+  mini-swe-agent: {version: 2.4.6, max_turns: 500}   # Artificial Analysis's TB 4.1 setup
 harbor:
   # Replaying a Dockerfile in a sandbox is slower than a cached `docker build`.
   environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"
