@@ -7,7 +7,8 @@
 # base image (harbor_hf/registry.py), since Jobs can't pull private images.
 #
 # The build context is the task's environment/ (kind "task") or tests/ (kind "verifier"),
-# read-only from the dataset mounted at main. The build refuses to run unless that task's
+# read-only from the dataset mounted at main; the Dockerfile is the one at the revision, with
+# quoted RUN heredocs rewritten for kaniko (harbor_hf.dockerfile.inline_heredocs). The build refuses to run unless that task's
 # tree at main is the same as at the requested revision. Images are private: the tasks carry
 # the "never in training corpora" canary.
 #
@@ -50,6 +51,15 @@ if [[ "$code" == 404 ]]; then
   echo "Created private container repo $REPO"
 fi
 
+# The task's Dockerfile at $REV with quoted RUN heredocs rewritten (kaniko drops heredoc bodies:
+# `RUN python - <<'EOF'` ran with empty stdin); see harbor_hf.dockerfile.inline_heredocs.
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DF_B64=$(curl -sfL -H "Authorization: Bearer $HF_TOKEN" \
+    "https://huggingface.co/datasets/$DATASET/resolve/$REV/tasks/$TASK/$SUBDIR/Dockerfile" \
+  | PYTHONPATH="$REPO_ROOT" python3 -c "import sys; from harbor_hf.dockerfile import inline_heredocs; sys.stdout.write(inline_heredocs(sys.stdin.read()))" \
+  | base64 | tr -d '\n')
+[[ -n "$DF_B64" ]] || { echo "could not fetch or rewrite the Dockerfile"; exit 1; }
+
 secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets"
 
@@ -57,13 +67,15 @@ echo "Building $IMAGE from $DATASET@$REV tasks/$TASK/$SUBDIR"
 hf jobs run --detach --flavor "${BUILD_FLAVOR:-cpu-upgrade}" --timeout "${BUILD_TIMEOUT:-2h}" \
   --namespace "$NS" --label harbor-image-build=terminal-bench --label "task=$TASK" --label "kind=$KIND" \
   --secrets-file "$secrets" -e "HF_USER=$HF_USER" -e "IMAGE=$IMAGE" -e "CONTEXT=/data/tasks/$TASK/$SUBDIR" \
+  -e "DF_B64=$DF_B64" \
   -v "hf://datasets/$DATASET:/data:ro" \
   gcr.io/kaniko-project/executor:v1.23.2-debug -- /busybox/sh -c '
     set -e
+    printf "%s" "$DF_B64" | base64 -d > /tmp/Dockerfile
     mkdir -p /kaniko/.docker
     printf "{\"auths\":{\"cr.hf.co\":{\"auth\":\"%s\"}}}" "$(printf "%s:%s" "$HF_USER" "$HF_TOKEN" | base64 | tr -d "\n")" \
       > /kaniko/.docker/config.json
     unset HF_TOKEN
-    exec /kaniko/executor --context "dir://$CONTEXT" --dockerfile "$CONTEXT/Dockerfile" \
+    exec /kaniko/executor --context "dir://$CONTEXT" --dockerfile /tmp/Dockerfile \
       --destination "$IMAGE" --single-snapshot --snapshot-mode=redo --use-new-run --cache=false \
       --registry-mirror=mirror.gcr.io --push-retry=3 --verbosity=info'

@@ -124,3 +124,41 @@ def replayable(instrs: list[_Instr]) -> bool:
     """Single-stage, starts with FROM (or ARGs), and no heredocs: the replay can run it."""
     froms = [i for i in instrs if i.op == "FROM"]
     return len(froms) == 1 and bool(instrs) and instrs[0].op in ("FROM", "ARG") and not has_heredoc(instrs)
+
+
+def inline_heredocs(text: str) -> str:
+    """Rewrite quoted ``RUN ... <<'TAG'`` heredocs for builders without heredoc support (kaniko).
+
+    Kaniko runs ``RUN python - <<'PYEOF'`` with the body dropped (``python -`` reads nothing).
+    Each quoted heredoc body is written to a temp file from base64 and the ``<<'TAG'`` becomes
+    ``< file``, which is what the shell would do with a quoted (non-expanding) heredoc.
+    Unquoted heredocs (which expand ``$VARS``) are refused.
+    """
+    import base64
+
+    out: list[str] = []
+    lines = text.splitlines()
+    i = n = 0
+    while i < len(lines):
+        line = lines[i]
+        m = _HEREDOC.search(line)
+        if not (m and line.lstrip().upper().startswith("RUN ")):
+            out.append(line)
+            i += 1
+            continue
+        if not m.group(2):
+            raise ValueError(f"unquoted heredoc (expands variables) not supported: {line.strip()}")
+        tag, strip_tabs = m.group(3), bool(m.group(1))
+        body: list[str] = []
+        i += 1
+        while i < len(lines) and (lines[i].lstrip("\t") if strip_tabs else lines[i]) != tag:
+            body.append(lines[i].lstrip("\t") if strip_tabs else lines[i])
+            i += 1
+        i += 1  # the terminator
+        path = f"/tmp/.heredoc-{n}"
+        n += 1
+        data = base64.b64encode(("\n".join(body) + "\n").encode()).decode()
+        cmd = line.lstrip()[4:].lstrip()
+        cmd = _HEREDOC.sub(f"< {path}", cmd, count=1)
+        out.append(f"RUN printf '%s' '{data}' | base64 -d > {path} && {{ {cmd} ; }} && rm -f {path}")
+    return "\n".join(out) + "\n"
