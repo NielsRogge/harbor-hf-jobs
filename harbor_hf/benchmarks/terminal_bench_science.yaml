@@ -27,6 +27,9 @@ sandbox:
   # Private images in the OpenEvals org (cr.hf.co wants it lowercase).
   HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/tbs-{task}-{env}:{revision}"
 agents:
+  # Artificial Analysis's setup (scripts/tbs_aa.sh): 1,000 steps, mini-swe-agent's default 30 s
+  # per shell command, the tasks' own time limits, 3 attempts per task.
+  mini-swe-agent: {version: 2.4.6, max_turns: 1000}
   # Claude Code inside the sandbox through the relay (harbor_hf/run.py). 64k output per request,
   # auto-compaction at a 200k window (it would otherwise assume 1M for non-Claude models).
   claude-code:
