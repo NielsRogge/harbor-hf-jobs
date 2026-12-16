@@ -11,6 +11,9 @@
 #                  each. mini-swe-agent reaches the server through the jobs proxy (launch_job.sh).
 #   TASK_LIST      comma-separated task ids (default: the 63 runnable tasks)
 #   PARTS=1,2      launch only these parts (1-based) of each selected run (waves under a GPU cap)
+#   GPU_CTX        context per request on the GGUF / vLLM servers (default 1048576, the models' native
+#                  length and what the API providers serve; at 262144 a third of the trajectories
+#                  overflowed, because mini-swe-agent has no compaction and replays past reasoning)
 #   DRY_RUN=1      print the launches only
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE / TRACES_REPO.
@@ -21,10 +24,13 @@ export BENCHMARK=terminal-bench-science AGENT=mini-swe-agent MAX_TURNS=1000 N_AT
   TIMEOUT_MULTIPLIER=1.0 JOB_TIMEOUT=24h N_CONCURRENT="${N_CONCURRENT:-32}"
 SPLIT="${SPLIT:-3}"
 SPLIT_GGUF="${SPLIT_GGUF:-7}"
+GPU_CTX="${GPU_CTX:-1048576}"
 : "${TASK_LIST:?set TASK_LIST (the runnable task ids, python -m harbor_hf.compat ... --ids)}"
 
 DEEPSEEK_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0'
-DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'  # Engram table in system RAM
+# Engram table in system RAM. The IQ1_S weights leave room for ~1M tokens of KV cache on one H200, so
+# the 4 slots share one unified pool of GPU_CTX tokens: any one request can still grow to GPU_CTX.
+DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU --kv-unified'
 
 # label | kind | settings (env assignments)
 RUNS=(
@@ -51,8 +57,10 @@ for row in "${RUNS[@]}"; do
   IFS='|' read -r label kind settings <<< "$row"
   [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
   n=$SPLIT; extra=()
-  [[ "$kind" == gguf* || "$kind" == vllm ]] && { n=$SPLIT_GGUF; extra=(N_CONCURRENT=4); }
-  [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
+  [[ "$kind" == gguf* || "$kind" == vllm ]] && {
+    n=$SPLIT_GGUF; extra=(N_CONCURRENT=4 "LLAMA_CTX=$GPU_CTX" "VLLM_MAX_LEN=$GPU_CTX"); }
+  # unified KV: serve_llama.sh sizes the pool as LLAMA_CTX x slots, so give each slot a quarter of it
+  [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_CTX=$((GPU_CTX / 4))" "LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
   for ((i=0; i<n; i++)); do
     [[ -n "${PARTS:-}" && ",$PARTS," != *",$((i+1)),"* ]] && continue
     tasks="$(part "$i" "$n")"
