@@ -33,7 +33,7 @@ python3 -c "import sglang; print('sglang', sglang.__version__)" || true
 LOG=/tmp/sglang-server.log
 # shellcheck disable=SC2086
 MODEL="$MODEL_DIR" PORT="$PORT" bash "$MODEL_DIR/$KIT/$SERVE" \
-  --host "${SERVE_HOST:-127.0.0.1}" --served-model-name "$ALIAS" \
+  --host 127.0.0.1 --served-model-name "$ALIAS" \
   --max-running-requests "${N_CONCURRENT:-4}" ${SGLANG_ARGS:-} >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT

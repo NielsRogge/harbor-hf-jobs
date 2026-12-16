@@ -71,7 +71,7 @@ echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s)
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # shellcheck disable=SC2086
-"$LLAMA_SERVER" -m "$MODEL_FILE" --host "${SERVE_HOST:-127.0.0.1}" --port "$PORT" --alias "$ALIAS" \
+"$LLAMA_SERVER" -m "$MODEL_FILE" --host 127.0.0.1 --port "$PORT" --alias "$ALIAS" \
   -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
   >"$LOG" 2>&1 &
 SERVER_PID=$!

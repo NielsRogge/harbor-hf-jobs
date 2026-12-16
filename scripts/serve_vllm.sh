@@ -28,7 +28,7 @@ python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
 # shellcheck disable=SC2086
-vllm serve "$VLLM_MODEL" --host "${SERVE_HOST:-127.0.0.1}" --port "$PORT" --served-model-name "$ALIAS" \
+vllm serve "$VLLM_MODEL" --host 127.0.0.1 --port "$PORT" --served-model-name "$ALIAS" \
   --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
   --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
 SERVER_PID=$!
