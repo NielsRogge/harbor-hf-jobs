@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Serve a Hub model with vLLM on this machine's GPU(s), then run a benchmark profile against it
+# (MODEL_BASE_URL=http://127.0.0.1:8080/v1, terminus-2). What scripts/launch_job.sh runs when
+# VLLM_MODEL is set: the orchestrator job then uses a vLLM image and a GPU flavor, and the model
+# never leaves the job. The benchmark runs from the venv at $HARBOR_VENV (set up by launch_job.sh),
+# so that Harbor's dependencies don't change the image's vLLM install.
+#
+#   VLLM_MODEL        Hub repo to serve, e.g. ukisai/Swift-Qwen4-35B-A3B-FP8
+#   VLLM_MAX_LEN      context length (default 262144)
+#   VLLM_MAX_SEQS     concurrent sequences (default N_CONCURRENT, else 16)
+#   VLLM_ARGS         extra `vllm serve` flags (default: the Qwen4 reasoning parser and trust-remote-code)
+# plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
+set -euo pipefail
+: "${VLLM_MODEL:?Set VLLM_MODEL}"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MAX_LEN="${VLLM_MAX_LEN:-262144}"
+MAX_SEQS="${VLLM_MAX_SEQS:-${N_CONCURRENT:-16}}"
+ARGS="${VLLM_ARGS:---reasoning-parser qwen4 --trust-remote-code}"
+# REASONING_EFFORT also becomes the chat template default, so it applies even to a request without it.
+if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default ]]; then
+  ARGS="$ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"$REASONING_EFFORT\"}"
+fi
+PORT=8080
+ALIAS="$VLLM_MODEL"
+
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
+python3 -c "import vllm; print('vllm', vllm.__version__)" || true
+
+LOG=/tmp/vllm-server.log
+# shellcheck disable=SC2086
+vllm serve "$VLLM_MODEL" --host 127.0.0.1 --port "$PORT" --served-model-name "$ALIAS" \
+  --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
+  --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+health() { python3 -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:$PORT/health', timeout=5)" 2>/dev/null; }
+echo "Waiting for vLLM (pid $SERVER_PID, $MAX_SEQS seqs x $MAX_LEN ctx)"
+for _ in $(seq 1 540); do
+  if health; then break; fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then echo "vLLM exited:"; tail -80 "$LOG"; exit 1; fi
+  sleep 5
+done
+health || { echo "vLLM not healthy after 45 min"; tail -80 "$LOG"; exit 1; }
+grep -E "Loading weights took|model weights took|KV cache|Maximum concurrency|quantization|version" "$LOG" | head -20 || true
+
+# Every VLLM_METRICS_INTERVAL seconds (default 300; 0 = off): vLLM's own throughput log lines.
+( interval="${VLLM_METRICS_INTERVAL:-300}"; [[ "$interval" -gt 0 ]] || exit 0
+  while kill -0 "$SERVER_PID" 2>/dev/null; do sleep "$interval"; grep "throughput" "$LOG" | tail -1; done ) &
+
+export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=vllm
+export PATH="${HARBOR_VENV:+$HARBOR_VENV/bin:}$PATH"
+status=0
+bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
+echo "--- vLLM log (tail) ---"
+grep -iE "error|out of memory" "$LOG" | tail -20 || true
+tail -5 "$LOG"
+exit "$status"
