@@ -14,6 +14,10 @@
 #                  run the benchmark against it (scripts/serve_llama.sh): the job then uses
 #                  LLAMA_IMAGE (default: a pinned llama.cpp CUDA image) and a GPU JOB_FLAVOR
 #                  (default: h200). LLAMA_CTX, LLAMA_PARALLEL, LLAMA_SAMPLING, LLAMA_ARGS pass through.
+#   EXL3_MODEL     serve an EXL3 quant with ExLlamaV3 behind TabbyAPI (scripts/serve_tabby.sh;
+#                  EXL3_TEMPLATE and TABBY_* pass through) in the python:3.12 image on a GPU flavor
+#   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
+#                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -36,11 +40,13 @@ if [[ -z "${GIT_REF:-}" ]]; then
 fi
 # Code only, xz-compressed: one argument may not exceed 128 KB (docs and README.md would not fit;
 # pyproject.toml declares no readme, so the install does not need it).
-# Scripts that only run where jobs are launched (image builds, fan-out launchers, local probes)
-# stay out of the archive: it must fit in one job argument.
+# Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
+# scoring and its trace audit) stays out of the archive: it must fit in one job argument.
+# scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
 LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
             ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
-            ':(exclude)scripts/probe_chat.py' ':(exclude)scripts/status.sh')
+            ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
+            ':(exclude)harbor_hf/audit.py')
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
 if (( ${#CODE_B64} > 130000 )); then echo "Code archive too large for one job argument (${#CODE_B64} bytes)"; exit 1; fi
 
@@ -57,6 +63,16 @@ case "$MODE" in
          : "${GGUF_QUANT:?GGUF_REPO needs GGUF_QUANT (e.g. UD-IQ1_S)}"
          ENTRY=scripts/serve_llama.sh
          IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
+       elif [[ -n "${EXL3_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_tabby.sh
+         JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
+         CODE_DIR=/work
+       elif [[ -n "${SGLANG_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_sglang.sh
+         # lmsysorg/sglang:v0.5.16-cu130, the digest RecursiveSI/flint-v1.1's kit was validated with
+         IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang@sha256:7b6a35df9839fd593a94a1eaee82d7777f472225d9f3ad1f8a2e0cb2bd1785d0}"
          JOB_FLAVOR="${JOB_FLAVOR:-h200}"
          CODE_DIR=/work
        elif [[ -n "${VLLM_MODEL:-}" ]]; then
@@ -88,7 +104,8 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
          HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
          GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
-         LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM; do
+         LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM \
+         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -115,8 +132,8 @@ mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_
 echo "Running harbor-hf-jobs @ $GIT_REF"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
-if [[ -n "${VLLM_MODEL:-}" ]]; then
-  # Keep Harbor's dependencies out of the image's Python, which runs vLLM.
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang.
   export HARBOR_VENV=/opt/harbor-venv
   uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$CODE_DIR"
 else
