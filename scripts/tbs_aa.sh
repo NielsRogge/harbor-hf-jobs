@@ -5,9 +5,12 @@
 # time limits, 3 attempts per task (pass@1 averaged), every task the backend runs.
 #
 #   scripts/tbs_aa.sh [LABEL ...]       # default: every run below
-#   SPLIT=3        tasks are split over this many jobs per model (each runs all 3 attempts of its
-#                  tasks, N_CONCURRENT trials at a time, so a job needs ~2 rounds of <= 8 h)
+#   SPLIT=3        API runs: tasks are split over this many jobs per model (each runs all 3 attempts
+#                  of its tasks, N_CONCURRENT trials at a time, so a job needs ~2 rounds of <= 8 h)
+#   SPLIT_GGUF=7   GGUF runs (llama.cpp on one H200, 4 slots): jobs per quant, ~9 tasks x 3 attempts
+#                  each. mini-swe-agent reaches the server through the jobs proxy (launch_job.sh).
 #   TASK_LIST      comma-separated task ids (default: the 63 runnable tasks)
+#   PARTS=1,2      launch only these parts (1-based) of each selected run (waves under a GPU cap)
 #   DRY_RUN=1      print the launches only
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE / TRACES_REPO.
@@ -17,13 +20,19 @@ cd "$(dirname "$0")/.."
 export BENCHMARK=terminal-bench-science AGENT=mini-swe-agent MAX_TURNS=1000 N_ATTEMPTS=3 \
   TIMEOUT_MULTIPLIER=1.0 JOB_TIMEOUT=24h N_CONCURRENT="${N_CONCURRENT:-32}"
 SPLIT="${SPLIT:-3}"
+SPLIT_GGUF="${SPLIT_GGUF:-7}"
 : "${TASK_LIST:?set TASK_LIST (the runnable task ids, python -m harbor_hf.compat ... --ids)}"
 
-# label | settings (env assignments)
+DEEPSEEK_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0'
+DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'  # Engram table in system RAM
+
+# label | kind | settings (env assignments)
 RUNS=(
-  "qwen4-fp8|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07"
-  "deepseek-flash|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
-  "inkling-fp4|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
+  "qwen4-fp8|api|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07"
+  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
+  "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
+  "qwen4-q4|gguf|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200"
+  "deepseek-iq1s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF GGUF_QUANT=UD-IQ1_S JOB_FLAVOR=h200"
 )
 
 IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
@@ -35,13 +44,17 @@ part() {  # part <i> <n>: every n-th task starting at i
 
 want=" ${*:-} "
 for row in "${RUNS[@]}"; do
-  IFS='|' read -r label settings <<< "$row"
+  IFS='|' read -r label kind settings <<< "$row"
   [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
-  for ((i=0; i<SPLIT; i++)); do
-    tasks="$(part "$i" "$SPLIT")"
-    echo "== $label part $((i+1))/$SPLIT ($(tr ',' '\n' <<< "$tasks" | wc -l) tasks x $N_ATTEMPTS attempts)"
+  n=$SPLIT; extra=()
+  [[ "$kind" == gguf* ]] && { n=$SPLIT_GGUF; extra=(N_CONCURRENT=4); }
+  [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
+  for ((i=0; i<n; i++)); do
+    [[ -n "${PARTS:-}" && ",$PARTS," != *",$((i+1)),"* ]] && continue
+    tasks="$(part "$i" "$n")"
+    echo "== $label part $((i+1))/$n ($(tr ',' '\n' <<< "$tasks" | wc -l) tasks x $N_ATTEMPTS attempts)"
     [[ -n "${DRY_RUN:-}" ]] && continue
     # shellcheck disable=SC2086
-    env $settings TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -o "huggingface/[0-9a-f]*" | head -1
+    env $settings ${extra[@]+"${extra[@]}"} TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -o "huggingface/[0-9a-f]*" | head -1
   done
 done
