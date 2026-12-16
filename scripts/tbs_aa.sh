@@ -29,6 +29,8 @@ DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'  # Engram tabl
 # label | kind | settings (env assignments)
 RUNS=(
   "qwen4-fp8|api|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07"
+  # Same as qwen4-fp8 at high reasoning effort (sent as the chat request's reasoning_effort).
+  "qwen4-fp8-high|api|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=high"
   "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
   "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
   "qwen4-q4|gguf|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200"
