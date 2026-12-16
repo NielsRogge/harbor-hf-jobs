@@ -296,16 +296,21 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = None if a.model_base_url else _env("HF_BILL_TO")
-    if a.agent in ("codex", "claude-code") and a.model_base_url:
-        raise SystemExit(f"MODEL_BASE_URL works with terminus-2 only ({a.agent} reaches the model "
-                         "through the in-sandbox relay to the HF router)")
+    # In-sandbox agents reach the model through the relay: the HF router, or a self-hosted server
+    # whose port the job exposes on the jobs domain (MODEL_RELAY_UPSTREAM, set by serve_*.sh).
+    relay_host = "router.huggingface.co"
+    if a.agent in ("codex", "claude-code", "mini-swe-agent") and a.model_base_url:
+        relay_host = _env("MODEL_RELAY_UPSTREAM")
+        if not relay_host:
+            raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
+                             "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
         if d.get("web_search"):
             kwargs["web_search"] = d["web_search"]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         # codex talks to the relay inside the sandbox, which adds the real token.
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
@@ -318,7 +323,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         # and thinking blocks), so the relay only passes requests through with the token.
         version = _env("CC_VERSION", d.get("version", "2.1.341"))
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"claude-code@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["ANTHROPIC_API_KEY"] = "hf-jobs-relay"
         os.environ["ANTHROPIC_BASE_URL"] = RELAY_BASE_URL.removesuffix("/v1")
         # Claude Code's own cap for model ids it doesn't know is 128k (default 32k).
@@ -335,8 +340,6 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_AUTOUPDATER": "1"}
         cfg = {"name": "claude-code", "model_name": model, "kwargs": kwargs, "env": env}
     elif a.agent == "mini-swe-agent":
-        if a.model_base_url:
-            raise SystemExit("MODEL_BASE_URL works with terminus-2 only")
         version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
         # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
         # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
@@ -350,7 +353,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             config["agent"] = {"step_limit": int(step_limit)}
         kwargs = {"version": version, **({"config": config} if config else {})}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",

@@ -70,6 +70,13 @@ case "$MODE" in
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
   *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
+# In-sandbox agents (codex, claude-code, mini-swe-agent) with a self-hosted model: the task
+# sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
+# each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
+EXPOSE_ARGS=()
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent)$ ]]; then
+  EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
+fi
 ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
@@ -125,5 +132,5 @@ hf jobs run --detach \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
-  "${ENV_ARGS[@]}" \
+  ${EXPOSE_ARGS[@]+"${EXPOSE_ARGS[@]}"} "${ENV_ARGS[@]}" \
   "$IMAGE" bash -c "$JOB_SCRIPT"
