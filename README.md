@@ -54,8 +54,13 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
   `ENV` sees the base image's environment; `COPY` wildcards are expanded. Anything else
   (multi-stage, `COPY --from=<stage>`, remote `ADD`, `RUN --mount`) fails.
 - **Users.** A sandbox runs as the image's default user and can't become root, nor chown to
-  uids outside a limited range (`tar` in builds runs with `--no-same-owner`).
+  uids outside a limited range (`tar` in builds runs with `--no-same-owner`). A Dockerfile that
+  starts from a non-root base and switches to `USER root` replays from a public copy of the base
+  whose default user is root (`scripts/root_base_image.sh`, mapped with `HF_JOBS_BASE_IMAGES`).
 - **Sizing.** The cheapest CPU flavor covering the task's cpus/memory (`HF_JOBS_FLAVOR` overrides).
+  A task with `gpus` gets the cheapest GPU flavor with that many GPUs of an accepted model
+  (`gpu_types`; HF Jobs has no H100, so H100 maps to the H200, the same Hopper chip);
+  `HF_JOBS_GPU_FLAVOR` overrides.
 - **Network.** HF sandboxes have no `NET_ADMIN` and can't create network namespaces, so
   `no-network` is enforced with **Landlock** (kernel ≥ 6.7): every command after the build runs
   with outbound TCP `connect` denied, inherited by children and irreversible, even for root.
@@ -69,6 +74,9 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
   task's healthcheck starts the apps; apps, agent and collect hook share one Landlock
   confinement that allows TCP only to the apps' loopback ports (`HF_JOBS_SERVICE_PORTS`, never
   80/443). Landlock filters ports, not addresses, so this isolation is weaker than `no-network`.
+  `{kind}` in the template is `task` (environment/) or `verifier` (tests/), so multi-stage
+  graders can be prebuilt too. On a base without `python3` (e.g. `ubuntu`), the orchestrator
+  downloads the layers and uploads them to the sandbox instead.
 
 ## Run
 
@@ -158,20 +166,47 @@ BENCHMARK=terminal-bench N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 JOB_TIMEOUT=
 ```
 
 `TASKS=supported` (the default) selects the tasks `python -m harbor_hf.compat <tasks dir>`
-accepts. Of the 66 tasks in v4.1.0, **43** run on this backend; 23 are skipped:
+accepts. Of the 66 tasks in v4.1.0, **53** run on this backend. Ten of them need a workaround,
+set in `harbor_hf/benchmarks/terminal_bench.yaml`:
+
+| Workaround | Tasks |
+|---|---|
+| private prebuilt image (`scripts/build_terminal_bench_image.sh`, kaniko in an HF Job): multi-stage build or `RUN` heredoc; for data-anonymization and vpp-loss-divergence also the verifier | data-anonymization, mp-checkpoint-consolidation, risk-scorer-replay, vpp-loss-divergence |
+| public root copy of the `mambaorg/micromamba` base (`scripts/root_base_image.sh`) | freecad-impeller, freecad-platform-drawing, freecad-spring-clip |
+| GPU flavor (`h200` for their H100) | fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader |
+
+To rebuild the images for another release: `scripts/build_terminal_bench_image.sh <task> [task|verifier] <tag>`.
+13 tasks are skipped:
 
 | Why | Tasks |
 |---|---|
 | docker-compose sidecar services (11) | ctr-optimization, cumulative-layout-shift, freight-dispatch-shift, heat-pump-warranty, intrastat-meldung, kv-live-surgery, legacy-utility-triage, live-database-cutover, medical-claims-processing, nextjs-performance, payments-pipeline-fix |
-| GPU (3) | fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader |
-| multi-stage build (4) | data-anonymization, mp-checkpoint-consolidation, risk-scorer-replay, vpp-loss-divergence |
-| base image runs as a non-root user but the build needs root (3) | freecad-impeller, freecad-platform-drawing, freecad-spring-clip |
 | verifier chowns to arbitrary uids, which sandboxes can't map (1) | vba-userform-port |
 | verifier's isolated benchmark worker fails its setup in a sandbox (1) | distributed-dedup |
 
-A score over the 43 tasks is therefore **not** comparable to the official 66-task
+`AGENT=oracle` runs the tasks' reference solutions instead of a model: a check that each
+environment builds and its grader passes a correct solution.
+
+A score over the 53 tasks is therefore **not** comparable to the official 66-task
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
+
+### Other sandbox providers (Modal, E2B, Daytona)
+
+`SANDBOX=modal | e2b | daytona` swaps the HF Jobs backend for one of Harbor's own, which
+build the task's Dockerfile as a real image (no replay limits). The orchestrator still runs
+in an HF CPU Job; `scripts/launch_job.sh` passes the provider's key from your environment as
+a job secret (`MODAL_TOKEN_ID` + `MODAL_TOKEN_SECRET`, `E2B_API_KEY`, `DAYTONA_API_KEY`).
+
+```bash
+SANDBOX=modal BENCHMARK=terminal-bench TASKS=all N_ATTEMPTS=3 N_CONCURRENT=16 MAX_TURNS=150 \
+  JOB_TIMEOUT=24h scripts/launch_job.sh
+```
+
+Modal and Daytona run docker-compose tasks with Docker-in-Docker and allocate GPUs, so
+every task is attempted; E2B has neither, so its 11 compose and 3 GPU tasks are skipped
+(52 run). Anything else a provider can't do shows up as a failed trial with its exception.
+E2B's free Hobby tier also caps sandboxes at 1 hour, 8 GiB of RAM and 10 at once.
 
 ## Terminal-Bench-Science
 

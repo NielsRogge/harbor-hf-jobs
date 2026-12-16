@@ -22,6 +22,9 @@
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
+#   SANDBOX        hf-jobs (default) | modal | e2b | daytona (Harbor's own backends); the
+#                  provider's credentials (MODAL_TOKEN_ID + MODAL_TOKEN_SECRET, E2B_API_KEY,
+#                  DAYTONA_API_KEY) are read from the environment and passed as job secrets
 #   JOB_FLAVOR     orchestrator flavor (default: cpu-basic)
 #   JOB_TIMEOUT    (default: 8h; one trial can take 6h + grading)
 #   HF_JOBS_NAMESPACE / HF_BILL_TO   namespace for the orchestrator job (default: HF_BILL_TO)
@@ -38,19 +41,23 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only, xz-compressed: one argument may not exceed 128 KB (docs and README.md would not fit;
-# pyproject.toml declares no readme, so the install does not need it).
+# Code only, xz-compressed, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs
+# refuses an env var over 128 KiB (and Linux an argument that long). pyproject.toml declares no
+# readme, so the install does not need README.md.
 # Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
-# scoring and its trace audit) stays out of the archive: it must fit in one job argument.
+# scoring and its trace audit) stays out of the archive.
 # scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
 LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
             ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
             ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
             ':(exclude)harbor_hf/audit.py')
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
-if (( ${#CODE_B64} > 130000 )); then echo "Code archive too large for one job argument (${#CODE_B64} bytes)"; exit 1; fi
+code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
+for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
+  printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"
+done
 
-ENV_ARGS=(-e "GIT_REF=$GIT_REF" -e "CODE_B64=$CODE_B64")
+ENV_ARGS=(-e "GIT_REF=$GIT_REF" --env-file "$code_env_file")
 MODE="${MODE:-run}"
 # Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
@@ -105,16 +112,28 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
          GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
          LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM \
-         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF; do
+         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
+         SANDBOX E2B_SANDBOX_TIMEOUT_SEC; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
 
 # The token goes through a 0600 file so it never appears in the process list.
 secrets_file=$(mktemp)
-trap 'rm -f "$secrets_file"' EXIT
+trap 'rm -f "$secrets_file" "$code_env_file"' EXIT
 chmod 600 "$secrets_file"
 printf 'HF_TOKEN=%s\n' "$HF_TOKEN" > "$secrets_file"
+case "${SANDBOX:-hf-jobs}" in
+  hf-jobs) PROVIDER_SECRETS=() ;;
+  modal) PROVIDER_SECRETS=(MODAL_TOKEN_ID MODAL_TOKEN_SECRET) ;;
+  e2b) PROVIDER_SECRETS=(E2B_API_KEY) ;;
+  daytona) PROVIDER_SECRETS=(DAYTONA_API_KEY) ;;
+  *) echo "SANDBOX must be hf-jobs, modal, e2b or daytona"; exit 1 ;;
+esac
+for v in ${PROVIDER_SECRETS[@]+"${PROVIDER_SECRETS[@]}"}; do
+  : "${!v:?SANDBOX=$SANDBOX needs $v in the environment}"
+  printf '%s=%s\n' "$v" "${!v}" >> "$secrets_file"
+done
 JUDGE_KEY_FILE="${JUDGE_API_KEY_FILE:-$HOME/.config/harbor-hf-jobs/judge_api_key}"
 if [[ -s "$JUDGE_KEY_FILE" ]]; then
   printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
@@ -128,16 +147,20 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p "$CODE_DIR" && printf '%s' "$CODE_B64" | base64 -d | tar -xJ -C "$CODE_DIR" && unset CODE_B64
+mkdir -p "$CODE_DIR" && for i in $(seq 0 99); do v=CODE_B64_$i; [[ -n "${!v:-}" ]] || break; printf '%s' "${!v}"; done \
+  | base64 -d | tar -xJ -C "$CODE_DIR"
+unset $(compgen -v CODE_B64_)
 echo "Running harbor-hf-jobs @ $GIT_REF"
+# Harbor's own sandbox backends (SANDBOX=modal | e2b | daytona) need the providers extra.
+PKG="$CODE_DIR"; [[ "${SANDBOX:-hf-jobs}" != hf-jobs ]] && PKG="$CODE_DIR[providers]"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
 if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" ]]; then
   # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang.
   export HARBOR_VENV=/opt/harbor-venv
-  uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$CODE_DIR"
+  uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$PKG"
 else
-  uv pip install --system --break-system-packages -q "$CODE_DIR"
+  uv pip install --system --break-system-packages -q "$PKG"
 fi
 JOBS_DIR="$CODE_DIR/jobs" exec bash "$ENTRY"
 EOF
@@ -147,7 +170,7 @@ if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
+  --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "sandbox=${SANDBOX:-hf-jobs}" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   ${EXPOSE_ARGS[@]+"${EXPOSE_ARGS[@]}"} "${ENV_ARGS[@]}" \
   "$IMAGE" bash -c "$JOB_SCRIPT"
