@@ -28,9 +28,9 @@ GPU_CTX="${GPU_CTX:-1048576}"
 : "${TASK_LIST:?set TASK_LIST (the runnable task ids, python -m harbor_hf.compat ... --ids)}"
 
 DEEPSEEK_SAMPLING='--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0'
-# Engram table in system RAM. The IQ1_S weights leave room for ~1M tokens of KV cache on one H200, so
-# the 4 slots share one unified pool of GPU_CTX tokens: any one request can still grow to GPU_CTX.
-DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU --kv-unified'
+# Engram table in system RAM. DeepSeek V4.1's compressed KV cache is small: 4 slots x 1M tokens fit next
+# to the IQ1_S weights on one H200 (verified: the server starts and serves at n_ctx_slot = 1048576).
+DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'
 
 # label | kind | settings (env assignments)
 RUNS=(
@@ -59,8 +59,7 @@ for row in "${RUNS[@]}"; do
   n=$SPLIT; extra=()
   [[ "$kind" == gguf* || "$kind" == vllm ]] && {
     n=$SPLIT_GGUF; extra=(N_CONCURRENT=4 "LLAMA_CTX=$GPU_CTX" "VLLM_MAX_LEN=$GPU_CTX"); }
-  # unified KV: serve_llama.sh sizes the pool as LLAMA_CTX x slots, so give each slot a quarter of it
-  [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_CTX=$((GPU_CTX / 4))" "LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
+  [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
   for ((i=0; i<n; i++)); do
     [[ -n "${PARTS:-}" && ",$PARTS," != *",$((i+1)),"* ]] && continue
     tasks="$(part "$i" "$n")"
