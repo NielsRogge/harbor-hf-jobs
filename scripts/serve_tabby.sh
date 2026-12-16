@@ -53,9 +53,12 @@ if [[ ! -e "$MODEL_DIR/$NAME/chat_template.jinja" ]] && ! grep -q '"chat_templat
 fi
 echo "Model: $MODEL_DIR/$NAME ($(du -sh "$MODEL_DIR/$NAME" | cut -f1), $(( $(date +%s) - t0 ))s)"
 
+# With SERVE_EXPOSED (set by launch_job.sh for agents that run in the sandboxes, e.g.
+# mini-swe-agent), listen on all interfaces so the job's exposed port reaches the server.
+HOST=127.0.0.1; [[ -n "${SERVE_EXPOSED:-}" ]] && HOST=0.0.0.0
 cat > "$TABBY/config.yml" <<YAML
 network:
-  host: 127.0.0.1
+  host: $HOST
   port: $PORT
   disable_auth: true
   enable_metrics: true
