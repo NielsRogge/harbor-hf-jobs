@@ -7,7 +7,7 @@
 #   scripts/tbs_aa.sh [LABEL ...]       # default: every run below
 #   SPLIT=3        API runs: tasks are split over this many jobs per model (each runs all 3 attempts
 #                  of its tasks, N_CONCURRENT trials at a time, so a job needs ~2 rounds of <= 8 h)
-#   SPLIT_GGUF=7   GGUF runs (llama.cpp on one H200, 4 slots): jobs per quant, ~9 tasks x 3 attempts
+#   SPLIT_GGUF=7   GGUF / vLLM runs (one GPU, 4 slots): jobs per model, ~9 tasks x 3 attempts
 #                  each. mini-swe-agent reaches the server through the jobs proxy (launch_job.sh).
 #   TASK_LIST      comma-separated task ids (default: the 63 runnable tasks)
 #   PARTS=1,2      launch only these parts (1-based) of each selected run (waves under a GPU cap)
@@ -32,6 +32,7 @@ RUNS=(
   "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
   "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
   "qwen4-q4|gguf|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200"
+  "qwen4-nvfp4|vllm|VLLM_MODEL=nvidia/Qwen4-35B-NVFP4 JOB_FLAVOR=rtx-pro-6000"
   "deepseek-iq1s|gguf-deepseek|GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF GGUF_QUANT=UD-IQ1_S JOB_FLAVOR=h200"
 )
 
@@ -47,7 +48,7 @@ for row in "${RUNS[@]}"; do
   IFS='|' read -r label kind settings <<< "$row"
   [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
   n=$SPLIT; extra=()
-  [[ "$kind" == gguf* ]] && { n=$SPLIT_GGUF; extra=(N_CONCURRENT=4); }
+  [[ "$kind" == gguf* || "$kind" == vllm ]] && { n=$SPLIT_GGUF; extra=(N_CONCURRENT=4); }
   [[ "$kind" == gguf-deepseek ]] && extra+=("LLAMA_SAMPLING=$DEEPSEEK_SAMPLING" "LLAMA_ARGS=$DEEPSEEK_ARGS")
   for ((i=0; i<n; i++)); do
     [[ -n "${PARTS:-}" && ",$PARTS," != *",$((i+1)),"* ]] && continue
