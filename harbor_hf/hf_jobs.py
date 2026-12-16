@@ -90,6 +90,7 @@ Environment variables:
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_RUN_ATTEMPTS              attempts for a Dockerfile RUN step that failed on a download (default 3)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
     HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
                                       COPY/ADD ({task}, {task_lower}, {hash}; harbor_hf/dockerfile.py):
@@ -144,6 +145,13 @@ from huggingface_hub import Sandbox
 
 from harbor_hf import registry
 from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
+
+# Output of a Dockerfile RUN step that failed on a download rather than on the step itself.
+_TRANSIENT_FETCH = re.compile(
+    r"Failed to fetch|Mirror sync in progress|Hash Sum mismatch|unexpected size|"
+    r"Temporary failure resolving|Could not resolve|Could not connect|Connection (?:timed out|reset|refused)|"
+    r"Unable to connect|404\s+Not Found|503\s+Service Unavailable|Unable to fetch some archives|"
+    r"Some index files failed to download", re.I)
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -1196,10 +1204,23 @@ class HFJobsEnvironment(BaseEnvironment):
         # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
         # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
         # one R install step takes longer than its 1000 s).
-        res = await self._raw_exec(
-            command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=None,
-        )
+        # A step that failed on a download (package mirror mid-sync, 404 from a stale index, DNS
+        # or connection error) is retried with a backoff: apt has no retries by default, and
+        # one flaky mirror otherwise fails the whole trial. Other failures are final, since
+        # rerunning an arbitrary step is not always safe.
+        attempts = max(int(os.environ.get("HF_JOBS_RUN_ATTEMPTS", "3")), 1)
+        for attempt in range(1, attempts + 1):
+            res = await self._raw_exec(
+                command, cwd=self._state.workdir, env=build_env,
+                user=user or self._state.user, timeout_sec=None,
+            )
+            out = f"{res.stdout or ''}\n{res.stderr or ''}"
+            if res.return_code == 0 or attempt == attempts or not _TRANSIENT_FETCH.search(out):
+                break
+            wait = 60 * 3 ** (attempt - 1) + random.uniform(0, 30)
+            self.logger.warning(f"RUN failed on a download (attempt {attempt}/{attempts}), "
+                                f"retrying in {wait:.0f}s: {out.strip()[-300:]}")
+            await asyncio.sleep(wait)
         if res.return_code != 0:
             raise DockerfileReplayError(
                 f"RUN failed ({res.return_code}): {command}\n{(res.stdout or '')[-2000:]}"
