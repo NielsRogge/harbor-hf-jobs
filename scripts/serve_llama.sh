@@ -32,6 +32,14 @@ MODEL_DIR="${MODEL_DIR:-/models}"
 # The images ship llama-server's shared libraries (libllama*.so, libggml*.so) next to it.
 export LD_LIBRARY_PATH="$(dirname "$LLAMA_SERVER")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 PORT=8080
+# SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
+# publishes the port as https://$HF_JOB_ID--$PORT.hf.jobs behind HF-token auth.
+HOST=127.0.0.1
+if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
+  : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
+  HOST=0.0.0.0
+  export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
+fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 "$LLAMA_SERVER" --version 2>&1 | tail -2 || true
@@ -71,7 +79,7 @@ echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s)
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # shellcheck disable=SC2086
-"$LLAMA_SERVER" -m "$MODEL_FILE" --host 127.0.0.1 --port "$PORT" --alias "$ALIAS" \
+"$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
   -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
   >"$LOG" 2>&1 &
 SERVER_PID=$!

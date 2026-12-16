@@ -78,7 +78,7 @@ def plan(image: str, base_image: str) -> dict:
     hf_token = get_token()
     user = whoami(token=hf_token)["name"]
     req = urllib.request.Request(
-        f"https://huggingface.co/api/registry/token?service=container_registry"
+        f"https://huggingface.co/api/registry/token?service=https://{host}"
         f"&scope=repository:{repo}:pull")
     import base64
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{hf_token}".encode()).decode())
@@ -170,6 +170,33 @@ print("ALL LAYERS APPLIED", flush=True)
 '''
 
 
+# python-build-standalone CPython for base images without python3 (pinned, checksummed).
+_PBS_URL = ("https://releases.astral.sh/github/python-build-standalone/releases/download/20261021/"
+            "cpython-3.12.15%2B20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz")
+_PBS_SHA256 = "6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772"
+
+
+def _standalone_python() -> bytes:
+    import hashlib
+    import os
+    from pathlib import Path
+
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "harbor_hf" / "cpython.tgz"
+    if cache.exists() and hashlib.sha256(cache.read_bytes()).hexdigest() == _PBS_SHA256:
+        return cache.read_bytes()
+    # The release CDN rejects urllib's default User-Agent (403).
+    req = urllib.request.Request(_PBS_URL, headers={"User-Agent": "harbor-hf-jobs"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != _PBS_SHA256:
+        raise RuntimeError(f"Checksum mismatch for {_PBS_URL}")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(cache)
+    return data
+
+
 def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     """Apply the plan's layers inside a running sandbox (as root). Returns the log.
 
@@ -183,11 +210,24 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     sbx.files.write(PLAN_PATH, json.dumps(image_plan))
     # Private copies of the interpreter and tar: the layers overwrite the originals, and a
     # running executable can't be replaced in place ("Text file busy").
-    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
-            "/root/.hf-jobs-bin/python3 && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
+    py = "/root/.hf-jobs-bin/python3"
+    ssl_env = ""
+    if sbx.run("command -v python3 >/dev/null 2>&1", shell=True, check=False).exit_code == 0:
+        sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
+                f"{py}", shell=True, check=False)
+    else:
+        # Base image without python3 (e.g. plain ubuntu): a self-contained CPython, plus a CA
+        # bundle since such images often lack ca-certificates too.
+        import certifi
+        sbx.files.write("/root/.hf-jobs-bin/python.tgz", _standalone_python())
+        sbx.files.write("/root/.hf-jobs-bin/cacert.pem", open(certifi.where(), "rb").read())
+        sbx.run("cd /root/.hf-jobs-bin && tar -xzf python.tgz && rm python.tgz", shell=True, check=True)
+        py = "/root/.hf-jobs-bin/python/bin/python3"
+        ssl_env = "SSL_CERT_FILE=/root/.hf-jobs-bin/cacert.pem "
+    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
             shell=True, check=False)
     pid_path = "/root/.hf-jobs-layers.pid"
-    sbx.run(f"HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup /root/.hf-jobs-bin/python3 {SCRIPT_PATH} "
+    sbx.run(f"{ssl_env}HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup {py} {SCRIPT_PATH} "
             f"{PLAN_PATH} > {log_path} 2>&1 & echo $! > {pid_path}", shell=True, check=False)
     deadline = time.monotonic() + timeout
     log = ""

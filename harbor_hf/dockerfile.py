@@ -38,7 +38,9 @@ def _parse_dockerfile(text: str) -> list[_Instr]:
         if buf and stripped.startswith("#"):
             continue  # comment lines inside a continuation are ignored by Docker
         if line.endswith("\\"):
-            buf += line[:-1] + " "
+            # Docker drops the backslash-newline and adds nothing: `python -c "\` followed by an
+            # unindented line must not become `python -c " import ...` (IndentationError).
+            buf += line[:-1]
             continue
         buf += line
         op, _, rest = buf.strip().partition(" ")

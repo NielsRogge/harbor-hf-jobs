@@ -7,7 +7,8 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 (`harbor_hf/benchmarks/<name>.yaml`) run by one runner: [Physical-Engineering's Last Exam](https://huggingface.co/datasets/google/physical-engineerings-last-exam)
 (`ple`), [Long-Horizon Terminal-Bench 2.0](https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench)
 (`lhtb`, see `docs/LHTB.md`) and [Terminal-Bench](https://huggingface.co/datasets/harborframework/terminal-bench)
-(`terminal-bench`, see [Terminal-Bench](#terminal-bench)) and [DeepSWE](https://huggingface.co/datasets/datacurve/deep-swe)
+(`terminal-bench`, see [Terminal-Bench](#terminal-bench)), [Terminal-Bench-Science](https://huggingface.co/datasets/harborframework/terminal-bench-science)
+(`terminal-bench-science`, see [Terminal-Bench-Science](#terminal-bench-science)) and [DeepSWE](https://huggingface.co/datasets/datacurve/deep-swe)
 (`deep-swe`, see [DeepSWE and GGUF quants](#deepswe-and-gguf-quants)).
 
 ## Workflow
@@ -171,6 +172,60 @@ accepts. Of the 66 tasks in v4.1.0, **43** run on this backend; 23 are skipped:
 A score over the 43 tasks is therefore **not** comparable to the official 66-task
 leaderboard, and terminus-2 is one harness among several. Terminal-Bench data is Apache-2.0
 but carries a "never in training corpora" canary; traces still go to a private dataset.
+
+## Terminal-Bench-Science
+
+`BENCHMARK=terminal-bench-science` runs [`harborframework/terminal-bench-science`](https://huggingface.co/datasets/harborframework/terminal-bench-science)
+(gated: accept its terms with the account whose token runs the jobs) pinned to a release tag
+(`TBS_REVISION`, default `v0.1.0`, 70 tasks). Tasks sit under `tasks/<domain>/<field>/<task>/`; the
+profile sets `source.nested: true`, so they are selected by their leaf name (`TASKS=symbolic-regression,...`).
+Every task gives the agent 8 hours with internet access and grades in a separate verifier
+environment (mostly no-network) from the artifacts the agent leaves behind. Agent settings follow
+the `deep-swe` profile (`REASONING_EFFORT`, `INTERLEAVED_THINKING`, GGUF/vLLM serving).
+
+```bash
+export HF_BILL_TO=huggingface TRACES_REPO=OpenEvals/terminal-bench-science-harbor-traces
+
+# Reference solutions on every supported task (CPU sandboxes only): checks the grading here
+BENCHMARK=terminal-bench-science AGENT=oracle N_CONCURRENT=20 scripts/launch_job.sh
+
+# One model, every supported task; scripts/tbs_fanout.sh launches the whole model comparison
+BENCHMARK=terminal-bench-science MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect \
+  N_CONCURRENT=20 JOB_TIMEOUT=24h scripts/launch_job.sh
+```
+
+Of the 70 tasks, **63** run on this backend; 7 are skipped:
+
+| Why | Tasks |
+|---|---|
+| docker-compose sidecar services (5) | inverse-lithography, longitudinal-clinical-agent, noisy-blackbox-optimization, protein-active-learning, tamp-skill-planning |
+| verifier empties `/tmp`, where the sandbox's `/tmp/termination-log` mount can't be removed (1) | rdkit-ic-constraints |
+| upstream Dockerfile doesn't build: conflicting `lightglue` URLs (1) | animal-reid |
+
+The 7 multi-stage tasks that build (6 agent images, 2 verifier images; rdkit-ic-constraints is one
+of them) run from images built once per release with `scripts/build_tbs_image.sh <task>
+<environment|tests>` (kaniko in an HF Job, pushed to private `cr.hf.co/<ns>/tbs-<task>-<env>:<rev>`);
+the profile's `HF_JOBS_IMAGE_TEMPLATE` points at them. The 6 that run score 1.0 with their
+reference solutions.
+
+Backend behaviour these tasks needed (it now matches Docker):
+- Dockerfile line continuations are joined without a space, and `RUN [ ... ]` is shell form unless
+  it parses as a JSON array.
+- Commands run with `bash -c` when the image has bash, as Harbor's Docker environment does, so a
+  `test.sh` whose shebang is not on line 1 still runs under bash.
+- no-network confinement falls back to Perl where the image has no `python3` (R verifier images),
+  and allows R's PSOCK ports (11000-11999) in images with R, whose workers connect over loopback.
+- Prebuilt images apply on base images without `python3` too (a pinned standalone CPython is
+  uploaded for the layer apply and removed after).
+- A Dockerfile `RUN` step has no time limit of its own; Harbor's start timeout (`build_timeout_sec`
+  times `BUILD_TIMEOUT_MULTIPLIER`, 8 in this profile) bounds the build. hbv-calibration-1 compiles
+  22 R packages from source in every trial.
+
+The agent has internet and the source repo, with reference solutions, is public on GitHub, so
+check passing trials' traces for fetches of it before trusting a score.
+
+Results so far: `docs/tbs_results.md` (8 h limit, interim) and the 2.5× follow-up plan
+`docs/tbs_timeout_followup.md` (`scripts/tbs_followup.sh`).
 
 ## DeepSWE and GGUF quants
 

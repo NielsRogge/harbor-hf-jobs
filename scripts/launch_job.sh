@@ -39,10 +39,14 @@ if [[ -z "${GIT_REF:-}" ]]; then
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
 # Code only, xz-compressed: one argument may not exceed 128 KB (docs and README.md would not fit;
-# pyproject.toml declares no readme, so the install does not need it). Scripts that only run where
-# jobs are launched (image builds and copies, local probes) stay out of the archive too.
+# pyproject.toml declares no readme, so the install does not need it).
+# Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
+# scoring and its trace audit) stays out of the archive: it must fit in one job argument.
+# scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
 LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
-            ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/gguf_memory.py' ':(exclude)scripts/status.sh')
+            ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
+            ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
+            ':(exclude)harbor_hf/audit.py')
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
 if (( ${#CODE_B64} > 130000 )); then echo "Code archive too large for one job argument (${#CODE_B64} bytes)"; exit 1; fi
 
@@ -82,25 +86,26 @@ case "$MODE" in
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
   *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
+# In-sandbox agents (codex, claude-code, mini-swe-agent) with a self-hosted model: the task
+# sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
+# each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
+EXPOSE_ARGS=()
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent)$ ]]; then
+  EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
+fi
 ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
-         HF_JOBS_IMAGE_TEMPLATE HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR AGENT CODEX_VERSION \
-         MSWEA_VERSION REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION BUILD_TIMEOUT_MULTIPLIER \
-         JOB_NAME HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES \
+         HF_JOBS_IMAGE_TEMPLATE HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR \
+         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM GGUF_DRAFT VLLM_MODEL \
-         VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL SGLANG_MODEL SGLANG_KIT \
-         SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
-         LLAMA_ARGS TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT \
-         DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED \
-         DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL \
-         DEEPSWE_REVISION LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
-         RESUME_FROM EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE \
-         TABBY_DRAFT_MODE TABBY_REF; do
+         HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
+         GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
+         LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM \
+         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -144,5 +149,5 @@ hf jobs run --detach \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
-  "${ENV_ARGS[@]}" \
+  ${EXPOSE_ARGS[@]+"${EXPOSE_ARGS[@]}"} "${ENV_ARGS[@]}" \
   "$IMAGE" bash -c "$JOB_SCRIPT"

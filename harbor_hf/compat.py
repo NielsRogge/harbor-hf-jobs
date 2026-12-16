@@ -32,6 +32,15 @@ KNOWN_INCOMPATIBLE = {
     # Its verifier's isolated benchmark worker (rewardkit Worker + seccomp IPC restriction)
     # fails its setup in a sandbox (exit 70, no reward file).
     "distributed-dedup": "verifier's isolated benchmark worker can't be set up in a sandbox",
+    # Terminal-Bench-Science 0.1.0: its one compose service is a sidecar (the evaluator the
+    # agent queries over HTTP), not the main container, so the one-service exemption is wrong here.
+    "noisy-blackbox-optimization": "sidecar service (public-evaluator) in its compose file",
+    # Its verifier empties /tmp, /var/tmp and /dev/shm before grading; HF Jobs bind-mounts
+    # /tmp/termination-log, which nobody in the sandbox can remove or unmount (EBUSY).
+    "rdkit-ic-constraints": "verifier empties /tmp; the sandbox's /tmp/termination-log mount can't be removed",
+    # Its Dockerfile doesn't build anywhere: the pinned glue-factory commit asks for
+    # LightGlue by its unpinned git URL while requirements.txt pins another, and uv rejects both.
+    "animal-reid": "upstream Dockerfile doesn't build (conflicting lightglue URLs in requirements)",
 }
 
 

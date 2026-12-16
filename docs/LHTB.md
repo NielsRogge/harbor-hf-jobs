@@ -951,3 +951,14 @@ Smoke run `lhtb2-prefix-image-smoke-20261207` (job 6b168ee4, Qwen4-35B-A3B, 5-mi
 verifiers started from their prefix image (hash matched in the job), skipped 3 / 1 / 1 RUN steps
 (genetic / langchain / nbody), replayed the rest and graded (0.0, 0.111, 0.1). The agent sandboxes started
 from the mirrored task images.
+
+Rebuilt 2026-12-15 for the Dockerfile parser fix (continuation lines joined as Docker does, with
+no added space; on terminal-bench-science and omlx-deepswe, not yet on main). The fix changes the
+prefix text, so all three hashes moved: genetic-convergence-testing `2aefce592d36` -> `130060713048`,
+langchain-version-migration `919fdbe70e97` -> `ca80e26f3564`, nbody-accel-iterative
+`a5984a9825d1` -> `e113b9c529a5`. Built with `scripts/build_prefix_images.sh` (kaniko, empty
+build context, one cpu-upgrade job each: 6b216102, 6b21613d (retry after a Docker Hub pull rate limit
+in 6b216103), 6b216104). The old tags stay for code with the old parser. Bases are the
+Dockerfiles' unpinned tags (`python:3.11-slim`, `python:3.10-slim`), as in a full replay.
+Rebuild with the same script after any parser or Dockerfile change:
+`SUB=tests scripts/build_prefix_images.sh <task dirs from harbor download>` (DRY_RUN=1 to see tags).

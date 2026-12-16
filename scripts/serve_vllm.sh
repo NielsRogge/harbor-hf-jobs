@@ -21,6 +21,18 @@ if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default ]]; then
   ARGS="$ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"$REASONING_EFFORT\"}"
 fi
 PORT=8080
+# SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
+# publishes the port as https://$HF_JOB_ID--$PORT.hf.jobs behind HF-token auth.
+HOST=127.0.0.1
+if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
+  : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
+  HOST=0.0.0.0
+  export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
+  # These agents call the model with native tool calls (terminus-2 does not), which vLLM refuses
+  # ("auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser).
+  # VLLM_TOOL_PARSER: the model family's parser in vLLM (qwen4 covers Qwen4 and its fine-tunes).
+  ARGS="$ARGS --enable-auto-tool-choice --tool-call-parser ${VLLM_TOOL_PARSER:-qwen4}"
+fi
 ALIAS="$VLLM_MODEL"
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
@@ -28,7 +40,7 @@ python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
 # shellcheck disable=SC2086
-vllm serve "$VLLM_MODEL" --host 127.0.0.1 --port "$PORT" --served-model-name "$ALIAS" \
+vllm serve "$VLLM_MODEL" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
   --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
   --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
 SERVER_PID=$!

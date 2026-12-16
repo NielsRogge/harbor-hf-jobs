@@ -31,7 +31,8 @@ is blocked too. If Landlock is unavailable, ``start`` fails unless
 Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
 prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
 ``cr.hf.co/openevals/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
-see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
+see scripts/build_world_image.sh; ``{env}`` = ``environment`` or ``tests``, the directory of
+the Dockerfile, for tasks with a separate verifier image). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
@@ -175,12 +176,39 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
 os.close(fd)
 os.execvp(args[0], args)
 """
+# The same in Perl, for images without python3 (perl-base is Essential on Debian/Ubuntu; e.g.
+# rocker/r-ver verifier images). x86_64 syscall numbers, as above; prctl is 157.
+_CONFINE_PL_PATH = "/opt/.hf-jobs-noconnect.pl"
+_CONFINE_PL_SCRIPT = r"""use strict;
+my @args = @ARGV; my @ports;
+if (@args && $args[0] =~ /^--ports=(.*)$/) { shift @args; @ports = grep { length } split /,/, $1; }
+my $abi = syscall(444, 0, 0, 1);
+if ($abi < 4) { print STDERR "landlock ABI $abi < 4\n"; exit 111; }
+my $CONNECT_TCP = 1 << 1;
+my $attr = pack("QQ", 0, $CONNECT_TCP);
+my $fd = syscall(444, $attr, 16, 0);
+if ($fd < 0) { print STDERR "landlock create failed\n"; exit 111; }
+for my $p (@ports) {
+    my $rule = pack("QQ", $CONNECT_TCP, $p);
+    if (syscall(445, $fd, 2, $rule, 0) != 0) { print STDERR "landlock rule for port $p failed\n"; exit 111; }
+}
+if (syscall(157, 38, 1, 0, 0, 0) != 0 || syscall(446, $fd, 0) != 0) { print STDERR "landlock setup failed\n"; exit 111; }
+exec { $args[0] } @args or do { print STDERR "exec $args[0]: $!\n"; exit 127; };
+"""
+# Runs the Python helper, or the Perl one where the image has no python3.
+_CONFINE_SH_PATH = "/opt/.hf-jobs-confine.sh"
+_CONFINE_SH_SCRIPT = f"""if command -v python3 >/dev/null 2>&1; then exec python3 {_CONFINE_PATH} "$@"; fi
+exec perl {_CONFINE_PL_PATH} "$@"
+"""
 # Commands that may run longer than this are run detached and polled (see _detached_exec).
 _STREAM_EXEC_MAX_SEC = 300
 _POLL_FAIL_MAX_SEC = 600  # give up on a sandbox that stays unreachable this long
 
 _NET_CHECK = (
-    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
+    "if command -v python3 >/dev/null 2>&1; then "
+    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\"; else "
+    "perl -MIO::Socket::INET -e "
+    "'IO::Socket::INET->new(PeerAddr => q(pypi.org:443), Timeout => 8) or die qq(connect: $!\\n)'; fi"
 )
 
 # Allowlist mode: an HTTPS CONNECT proxy on loopback, started outside Landlock, forwards
@@ -545,6 +573,24 @@ BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/nul
 codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
   && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
 """,
+    # Claude Code: its native binary straight from the npm registry (the platform package the
+    # @anthropic-ai/claude-code launcher installs), so the image needs no Node. glibc or musl build.
+    "claude-code": r"""set -e
+C=/opt/hf-claude-code; mkdir -p $C
+if ls /lib/ld-musl-* >/dev/null 2>&1; then P=claude-code-linux-x64-musl; else P=claude-code-linux-x64; fi
+U=https://registry.npmjs.org/@anthropic-ai/$P/-/$P-{version}.tgz
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/cc.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/cc.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/cc.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/cc.tgz -C $C --strip-components=1 package/claude && rm -f /tmp/cc.tgz
+install -m 755 $C/claude /usr/local/bin/claude && rm -rf $C
+claude --version
+""",
     # mini-swe-agent (Artificial Analysis's Terminal-Bench harness) in a private uv tool dir with
     # its own Python, so the task's Python is untouched. Static (musl) uv runs on any libc.
     "mini-swe-agent": r"""set -e
@@ -593,6 +639,17 @@ class _BuildState:
     # The base image's own environment: only for substituting e.g. $PATH in
     # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
     image_env: dict[str, str] = field(default_factory=dict)
+
+
+def _json_array(args: str) -> list[str] | None:
+    """Docker's exec form: the arguments parse as a JSON array of strings; otherwise shell form."""
+    if not args.startswith("["):
+        return None
+    try:
+        val = json.loads(args)
+    except json.JSONDecodeError:
+        return None
+    return val if isinstance(val, list) and all(isinstance(v, str) for v in val) else None
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -904,7 +961,9 @@ class HFJobsEnvironment(BaseEnvironment):
                     "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
                     "to run from a prebuilt image)"
                 )
-            self._prebuilt = template.replace("{task}", self._task_name)
+            # {env}: the Dockerfile's directory, environment/ (agent) or tests/ (separate verifier).
+            self._prebuilt = (template.replace("{task}", self._task_name)
+                              .replace("{env}", self.environment_dir.resolve().name))
             image = self._prebuilt
             if registry.is_private_hf_image(image):
                 # Jobs can't pull private cr.hf.co images: start from the public base and
@@ -1084,9 +1143,13 @@ class HFJobsEnvironment(BaseEnvironment):
         # Sandboxes can't chown to arbitrary uids (Docker builds can), so `tar -x` as
         # root fails on archives with foreign owners; extract as the current user.
         build_env = {"TAR_OPTIONS": "--no-same-owner"} | self._state.env | self._state.args
+        # No per-step limit: Harbor bounds the whole start by build_timeout_sec times
+        # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
+        # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
+        # one R install step takes longer than its 1000 s).
         res = await self._raw_exec(
             command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            user=user or self._state.user, timeout_sec=None,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
@@ -1128,8 +1191,9 @@ class HFJobsEnvironment(BaseEnvironment):
                     )
             elif ins.op == "RUN":
                 body = ins.args
-                if body.startswith("["):
-                    body = shlex.join(json.loads(body))
+                exec_form = _json_array(body)
+                if exec_form is not None:  # else shell form, e.g. RUN [ "$(uname -m)" = x86_64 ]
+                    body = shlex.join(exec_form)
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
                 body = _substitute(body, st.args) if st.args else body
@@ -1148,7 +1212,7 @@ class HFJobsEnvironment(BaseEnvironment):
         self.logger.info("Dockerfile replay finished")
 
     async def _replay_copy(self, ins: _Instr) -> None:
-        tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
+        tokens = _json_array(ins.args) or shlex.split(ins.args)
         chown = chmod = None
         from_image = None
         while tokens and tokens[0].startswith("--"):
@@ -1270,6 +1334,8 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         sbx = self._require()
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_PL_PATH, _CONFINE_PL_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_SH_PATH, _CONFINE_SH_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
         if self._net_mode == "filtered":
@@ -1280,6 +1346,13 @@ class HFJobsEnvironment(BaseEnvironment):
                 raise ValueError(f"Service ports {sorted(bad)} would allow web access to any host")
             self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
             self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
+        if (await self._raw_exec("command -v Rscript >/dev/null 2>&1", user="root",
+                                 timeout_sec=60)).return_code == 0:
+            # R's parallel::makePSOCKcluster workers connect back to the master over loopback
+            # on a random port in 11000-11999. Docker's network=none keeps loopback; Landlock
+            # cannot tell loopback from other hosts, so open just that range.
+            self._allowed_ports = sorted(set(self._allowed_ports) | set(range(11000, 12000)))
+            self.logger.info("R found: TCP ports 11000-11999 allowed for PSOCK clusters")
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
@@ -1472,7 +1545,7 @@ class HFJobsEnvironment(BaseEnvironment):
             command = f"exec runuser -u {shlex.quote(str(user))} -- sh -c {shlex.quote(command)}"
         if self._confined:
             ports = ",".join(str(p) for p in self._allowed_ports)
-            command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
+            command = (f"exec sh {_CONFINE_SH_PATH} --ports={ports} "
                        f"sh -c {shlex.quote(command)}")
         if timeout_sec is None or timeout_sec > _STREAM_EXEC_MAX_SEC:
             return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec)
@@ -1588,10 +1661,12 @@ class HFJobsEnvironment(BaseEnvironment):
             user = self._state.user
         merged = self._state.env | (self._merge_env(env) or {})
         workdir = cwd or self.task_env_config.workdir or self._state.workdir
-        if command.startswith("set -o pipefail;"):
-            # Harbor's installed agents (mini-swe-agent, ...) prefix this bashism; the sandbox runs
-            # commands with /bin/sh, which is dash on Debian/Ubuntu images.
-            command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{command[len('set -o pipefail;'):]}\nfi"
+        # Harbor's Docker environment runs every command with `bash -c`; the sandbox runs them with
+        # /bin/sh (dash on Debian/Ubuntu). Use bash when the image has it, as Docker does: this
+        # also decides what runs a script without a shebang on its first line (Terminal-Bench-Science
+        # test.sh files put the canary comment above `#!/bin/bash`, then `set -o pipefail`).
+        fallback = command[len("set -o pipefail;"):] if command.startswith("set -o pipefail;") else command
+        command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{fallback}\nfi"
         return await self._raw_exec(
             command, cwd=workdir, env=merged, user=user, timeout_sec=timeout_sec
         )

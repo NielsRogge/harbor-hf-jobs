@@ -33,6 +33,13 @@ Harnesses:
               sandbox setup (MSWEA_VERSION) and reaches the model through the relay.
               REASONING_EFFORT is sent as the chat request's reasoning_effort;
               MAX_TURNS sets its step limit (profile default: 500, as on Artificial Analysis).
+  claude-code Harbor's Claude Code agent (`claude -p`, bypassPermissions), preinstalled during
+              sandbox setup as the native binary (CC_VERSION; not CLAUDE_CODE_VERSION, which
+              a host running Claude Code sets itself). It speaks the Anthropic
+              Messages API, which the HF router serves natively; the relay passes /v1/messages
+              through with the token. CC_MAX_OUTPUT_TOKENS (default 64000; Claude Code
+              caps unknown models at 128k) and CC_AUTO_COMPACT_WINDOW (default 200000:
+              it would otherwise assume a 1M context for non-Claude models) set its limits.
 """
 
 from __future__ import annotations
@@ -67,7 +74,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
                     help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "oracle", "nop"],
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "claude-code", "oracle", "nop"],
                     help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
                          "nothing: no model; they check which tasks the backend grades correctly")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
@@ -124,6 +131,19 @@ def router_preflight(model: str, base_url: str | None = None) -> None:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
 
+def _flatten(root: Path, flat: Path) -> Path:
+    """Tasks nested in category folders (tasks/<domain>/<field>/<task>/) -> flat/<task> symlinks."""
+    if flat.exists():
+        shutil.rmtree(flat)
+    flat.mkdir(parents=True)
+    for toml in sorted(root.rglob("task.toml")):
+        link = flat / toml.parent.name
+        if link.exists():
+            raise SystemExit(f"Duplicate task name {toml.parent.name!r} under {root}")
+        link.symlink_to(toml.parent.resolve(), target_is_directory=True)
+    return flat
+
+
 def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
     """Materialise the task dirs locally; returns (task_root, task ids)."""
     st = profile.source_type
@@ -131,10 +151,15 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         from huggingface_hub import snapshot_download
 
         tdir = profile.source.get("tasks_dir", "tasks").strip("/")
-        patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        nested = bool(profile.source.get("nested"))
+        # fnmatch's * also matches "/", so "<tdir>/*/<task>/*" finds a task at any depth.
+        sub = "*/" if nested else ""
+        patterns = [f"{tdir}/{sub}{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
         snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
+        if nested:
+            root = _flatten(root, dest / "_flat")
     elif st == "harbor_hub":
         subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
                        check=True, stdout=subprocess.DEVNULL)
@@ -168,7 +193,8 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
     agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
-    docker_image) instead of replaying the Dockerfile.
+    docker_image), or a separate verifier environment from HF_JOBS_IMAGE_TEMPLATE, instead of
+    replaying the Dockerfile.
     """
     import tomllib
 
@@ -185,7 +211,9 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
-            if (p.startswith("agent env: ") and prebuilt
+            # A separate verifier image can come from the template too ({env} = tests).
+            if (((p.startswith("agent env: ") and prebuilt)
+                    or (p.startswith("verifier env: ") and have_template))
                     and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
                 continue
             keep.append(p)
@@ -268,25 +296,50 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = None if a.model_base_url else _env("HF_BILL_TO")
-    if a.agent == "codex" and a.model_base_url:
-        raise SystemExit("MODEL_BASE_URL works with terminus-2 only (codex reaches the model "
-                         "through the in-sandbox relay to the HF router)")
+    # In-sandbox agents reach the model through the relay: the HF router, or a self-hosted server
+    # whose port the job exposes on the jobs domain (MODEL_RELAY_UPSTREAM, set by serve_*.sh).
+    relay_host = "router.huggingface.co"
+    if a.agent in ("codex", "claude-code", "mini-swe-agent") and a.model_base_url:
+        relay_host = _env("MODEL_RELAY_UPSTREAM")
+        if not relay_host:
+            raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
+                             "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
         if d.get("web_search"):
             kwargs["web_search"] = d["web_search"]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         # codex talks to the relay inside the sandbox, which adds the real token.
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         if a.max_turns:
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    elif a.agent == "claude-code":
+        # Harbor's claude-code agent (`claude -p`, stream-json) inside the sandbox. It speaks the
+        # Anthropic Messages API, which the HF router serves natively (/v1/messages, with tool_use
+        # and thinking blocks), so the relay only passes requests through with the token.
+        version = _env("CC_VERSION", d.get("version", "2.1.341"))
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"claude-code@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
+        os.environ["ANTHROPIC_API_KEY"] = "hf-jobs-relay"
+        os.environ["ANTHROPIC_BASE_URL"] = RELAY_BASE_URL.removesuffix("/v1")
+        # Claude Code's own cap for model ids it doesn't know is 128k (default 32k).
+        os.environ["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(_env("CC_MAX_OUTPUT_TOKENS",
+                                                               d.get("max_output_tokens", 64000)))
+        kwargs = {"version": version}
+        max_turns = a.max_turns or d.get("max_turns")
+        if max_turns:
+            kwargs["max_turns"] = int(max_turns)
+        # For a model id it doesn't know, Claude Code assumes a 1M-token context and would only
+        # auto-compact near it; compact at the window the model is meant to be run with instead.
+        window = str(_env("CC_AUTO_COMPACT_WINDOW", d.get("auto_compact_window", 200000)))
+        env = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": window, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": window,
+               "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_AUTOUPDATER": "1"}
+        cfg = {"name": "claude-code", "model_name": model, "kwargs": kwargs, "env": env}
     elif a.agent == "mini-swe-agent":
-        if a.model_base_url:
-            raise SystemExit("MODEL_BASE_URL works with terminus-2 only")
         version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
         # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
         # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
@@ -300,7 +353,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             config["agent"] = {"step_limit": int(step_limit)}
         kwargs = {"version": version, **({"config": config} if config else {})}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",

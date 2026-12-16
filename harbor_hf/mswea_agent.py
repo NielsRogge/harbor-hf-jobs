@@ -13,8 +13,26 @@ from __future__ import annotations
 
 from typing import override
 
+import harbor.agents.installed.mini_swe_agent as _mswea
 from harbor.agents.installed.mini_swe_agent import MiniSweAgent
 from harbor.environments.base import BaseEnvironment
+
+# Harbor's trajectory export, in tool-calling mode, records the message *content* as the step's
+# reasoning and drops the reasoning the provider returned (`reasoning_content` / `reasoning`),
+# which mini-swe-agent keeps in each assistant message (and sends back with the history). Keep
+# the model's actual reasoning in the trace; fall back to Harbor's behaviour without it.
+_harbor_parse_tool_calls = _mswea._parse_tool_calls
+
+
+def _parse_tool_calls(message, content, step_id):
+    tool_calls, reasoning = _harbor_parse_tool_calls(message, content, step_id)
+    native = message.get("reasoning_content") or message.get("reasoning")
+    if isinstance(native, str) and native.strip():
+        reasoning = native
+    return tool_calls, reasoning
+
+
+_mswea._parse_tool_calls = _parse_tool_calls
 
 
 class PreinstalledMiniSweAgent(MiniSweAgent):
