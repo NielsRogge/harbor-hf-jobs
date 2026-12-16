@@ -1,10 +1,12 @@
 """Run a model on a Harbor benchmark with HF Jobs sandboxes and Inference Providers.
 
     python -m harbor_hf.run --benchmark ple [--tasks a,b] [--model-id org/name --provider p]
-        [--agent terminus-2|codex|oracle] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
+        [--agent terminus-2|codex|mini-swe-agent|claude-code|oracle|nop] [--sandbox hf-jobs|modal|e2b|daytona]
+        [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
-MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, AGENT_TIMEOUT), so
+MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, INTERLEAVED_THINKING, AGENT_TIMEOUT,
+MODEL_BASE_URL, RESUME_FROM), so
 scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
 (harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
 
@@ -19,11 +21,32 @@ SANDBOX=modal | e2b | daytona, which build the task images themselves (credentia
 can't run at all are left out (PROVIDER_UNSUPPORTED below); the rest run, and a provider's
 remaining limits show up as failed trials with their exception.
 
+Self-hosted models: MODEL_BASE_URL (an OpenAI-compatible /v1 endpoint, e.g. llama-server started
+by scripts/serve_llama.sh) replaces the router; MODEL_ID is then the served model name, PROVIDER
+is only a label, and MODEL_API_KEY (default "none") is sent as the key. terminus-2 only.
+
+Resuming a killed run: RESUME_FROM=<job>[,<job>...] (--resume-from) reads results/<job>.json of
+those runs from TRACES_REPO and runs only the selected tasks that don't yet have N_ATTEMPTS
+rewards there. Trials that ended without a reward (infra errors, the kill itself) count as not
+done. A task with some but not all of its attempts is run again for all N_ATTEMPTS. Score with
+`harbor_hf.scoring <job> ... <this job>`: the last run listed wins for each task.
+
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
   codex       runs inside the sandbox (as on the PLE leaderboard); it is preinstalled during
               sandbox setup and reaches the model only through a loopback relay that holds the
               token (harbor_hf/hf_jobs.py, harbor_hf/relay.py).
+  mini-swe-agent  Artificial Analysis's Terminal-Bench harness; like codex, preinstalled during
+              sandbox setup (MSWEA_VERSION) and reaches the model through the relay.
+              REASONING_EFFORT is sent as the chat request's reasoning_effort;
+              MAX_TURNS sets its step limit (profile default: 500, as on Artificial Analysis).
+  claude-code Harbor's Claude Code agent (`claude -p`, bypassPermissions), preinstalled during
+              sandbox setup as the native binary (CC_VERSION; not CLAUDE_CODE_VERSION, which
+              a host running Claude Code sets itself). It speaks the Anthropic
+              Messages API, which the HF router serves natively; the relay passes /v1/messages
+              through with the token. CC_MAX_OUTPUT_TOKENS (default 64000; Claude Code
+              caps unknown models at 128k) and CC_AUTO_COMPACT_WINDOW (default 200000:
+              it would otherwise assume a 1M context for non-Claude models) set its limits.
 """
 
 from __future__ import annotations
@@ -65,7 +88,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--tasks", default=_env("TASKS"))
     ap.add_argument("--model-id", default=_env("MODEL_ID"))
     ap.add_argument("--provider", default=_env("PROVIDER"))
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "oracle"])
+    ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
+                    help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "claude-code", "oracle", "nop"],
+                    help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
+                         "nothing: no model; they check which tasks the backend grades correctly")
     ap.add_argument("--sandbox", default=_env("SANDBOX", "hf-jobs"), choices=SANDBOXES,
                     help="sandbox backend (default hf-jobs)")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
@@ -77,6 +104,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
+    ap.add_argument("--resume-from", default=_env("RESUME_FROM"),
+                    help="comma-separated earlier runs (job names) of the same model in TRACES_REPO; "
+                         "only tasks without N_ATTEMPTS rewards in them are run")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
     ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
                     help="drop tasks the backend can't run yet (compose, GPU, multi-stage without a "
@@ -98,21 +128,38 @@ def set_profile_env(profile: benchmark.Profile) -> None:
             os.environ[k] = str(v)
 
 
-def router_preflight(model: str) -> None:
-    headers = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}", "Content-Type": "application/json"}
-    if _env("HF_BILL_TO"):
+def router_preflight(model: str, base_url: str | None = None) -> None:
+    """One tiny chat completion through the router (or MODEL_BASE_URL) before any sandbox starts."""
+    key = _env("MODEL_API_KEY", "none") if base_url else os.environ["HF_TOKEN"]
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    if _env("HF_BILL_TO") and not base_url:
         headers["X-HF-Bill-To"] = os.environ["HF_BILL_TO"]
     req = urllib.request.Request(
-        f"{ROUTER}/chat/completions", headers=headers,
+        f"{(base_url or ROUTER).rstrip('/')}/chat/completions", headers=headers,
         data=json.dumps({"model": model, "max_tokens": 5,
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
     try:
-        body = json.load(urllib.request.urlopen(req, timeout=120))
+        # A local llama-server's first request after loading can take minutes (CUDA graph
+        # warm-up; seen on Inkling-2-Mini's UD-Q2_K_XL and UD-IQ1_S), so wait longer for one.
+        body = json.load(urllib.request.urlopen(req, timeout=900 if base_url else 120))
     except Exception as e:  # noqa: BLE001
         raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
     if "choices" not in body:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
+
+
+def _flatten(root: Path, flat: Path) -> Path:
+    """Tasks nested in category folders (tasks/<domain>/<field>/<task>/) -> flat/<task> symlinks."""
+    if flat.exists():
+        shutil.rmtree(flat)
+    flat.mkdir(parents=True)
+    for toml in sorted(root.rglob("task.toml")):
+        link = flat / toml.parent.name
+        if link.exists():
+            raise SystemExit(f"Duplicate task name {toml.parent.name!r} under {root}")
+        link.symlink_to(toml.parent.resolve(), target_is_directory=True)
+    return flat
 
 
 def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
@@ -122,10 +169,15 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         from huggingface_hub import snapshot_download
 
         tdir = profile.source.get("tasks_dir", "tasks").strip("/")
-        patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        nested = bool(profile.source.get("nested"))
+        # fnmatch's * also matches "/", so "<tdir>/*/<task>/*" finds a task at any depth.
+        sub = "*/" if nested else ""
+        patterns = [f"{tdir}/{sub}{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
         snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
+        if nested:
+            root = _flatten(root, dest / "_flat")
     elif st == "harbor_hub":
         subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
                        check=True, stdout=subprocess.DEVNULL)
@@ -158,9 +210,9 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
 
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
-    environment starts from a prebuilt image instead of replaying the Dockerfile: the agent
-    environment with HF_JOBS_IMAGE_TEMPLATE or the task's docker_image, a multi-stage or heredoc
-    verifier (tests/Dockerfile) with HF_JOBS_IMAGE_TEMPLATE ({kind} = "verifier").
+    agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
+    docker_image), or a separate verifier environment from HF_JOBS_IMAGE_TEMPLATE ({env} = tests,
+    {kind} = verifier), instead of replaying the Dockerfile.
     """
     import tomllib
 
@@ -173,18 +225,14 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
         prebuilt = have_template or bool(tomllib.loads((task / "task.toml").read_text())
                                          .get("environment", {}).get("docker_image"))
         problems = compat.task_problems(task)
-        # A tests/Dockerfile the replay can't run (multi-stage, heredoc) runs from the
-        # template's verifier image.
-        prebuilt_verifier = have_template and any(
-            p.startswith("verifier env: ") and (p.endswith("-stage build") or p.endswith("RUN heredoc"))
-            for p in problems)
         keep = []
         for p in problems:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
+            # A separate verifier image can come from the template too ({env} = tests).
             if (((p.startswith("agent env: ") and prebuilt)
-                 or (p.startswith("verifier env: ") and prebuilt_verifier))
+                    or (p.startswith("verifier env: ") and have_template))
                     and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
                 continue
             keep.append(p)
@@ -227,6 +275,64 @@ def environment_config(sandbox: str) -> dict:
     return {"type": sandbox, "force_build": False, "delete": True}
 
 
+def load_results(repo: str, job: str) -> dict | None:
+    """results/<job>.json from the traces dataset, or None if the run never finished a trial."""
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import EntryNotFoundError
+
+    try:
+        path = hf_hub_download(repo, f"results/{job}.json", repo_type="dataset", force_download=True)
+    except EntryNotFoundError:
+        return None
+    return json.loads(Path(path).read_text())
+
+
+def rewards_by_task(results: list[dict], ids: list[str]) -> dict[str, int]:
+    """Number of rewards per task id across earlier runs' results/<job>.json summaries.
+
+    Result keys are matched to task ids by prefix (Harbor truncates long trial names, as in
+    harbor_hf.scoring). Keys of tasks outside the selection (TASKS) are ignored; a key that
+    matches several ids is skipped with a warning, so those tasks run again rather than being
+    wrongly counted as done.
+    """
+    counts = dict.fromkeys(ids, 0)
+    for res in results:
+        for key, v in (res.get("tasks") or {}).items():
+            m = [t for t in ids if t == key] or [t for t in ids if t.startswith(key)]
+            if len(m) > 1:
+                print(f"RESUME warning: result key {key!r} in {res.get('job')} matches "
+                      f"{len(m)} tasks ({', '.join(m)}); not counted")
+            if len(m) != 1:
+                continue
+            counts[m[0]] += sum(1 for r in v.get("rewards") or [] if r is not None)
+    return counts
+
+
+def resume_remaining(repo: str | None, jobs: list[str], ids: list[str], n_attempts: int,
+                     model_id: str) -> list[str]:
+    """The selected tasks that the earlier runs `jobs` did not finish with n_attempts rewards."""
+    if not repo:
+        raise SystemExit("RESUME_FROM needs the traces repo the earlier runs uploaded to")
+    slug = model_id.replace("/", "-").replace(":", "-")
+    results = []
+    for job in jobs:
+        if slug not in job:
+            print(f"RESUME warning: {job} does not name {model_id}; is it a run of the same model?")
+        res = load_results(repo, job)
+        if res is None:
+            print(f"RESUME {job}: no results/{job}.json in {repo} (no trial finished); nothing to skip")
+            continue
+        results.append(res)
+    counts = rewards_by_task(results, ids)
+    done = [t for t in ids if counts[t] >= n_attempts]
+    partial = [t for t in ids if 0 < counts[t] < n_attempts]
+    remaining = [t for t in ids if counts[t] < n_attempts]
+    print(f"RESUME from {','.join(jobs)}: {len(done)}/{len(ids)} task(s) done, "
+          f"{len(remaining)} to run" + (f" ({len(partial)} partial, rerun for all "
+                                         f"{n_attempts} attempts: {','.join(partial)})" if partial else ""))
+    return remaining
+
+
 def _drop_unset(d):
     """Agent kwargs whose value expanded to "" or "default" are not sent (provider default)."""
     if isinstance(d, dict):
@@ -235,12 +341,22 @@ def _drop_unset(d):
 
 
 def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) -> dict:
+    if a.agent in ("oracle", "nop"):
+        cfg = {"name": a.agent}
+        timeout = a.agent_timeout or profile.fmt(profile.harbor.get("override_timeout_sec"))
+        if timeout:
+            cfg["override_timeout_sec"] = float(timeout)
+        return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
-    bill = _env("HF_BILL_TO")
-    if a.agent == "oracle":
-        # Harbor's oracle agent runs each task's reference solution (solution/solve.sh): a
-        # check that the environment and grader work, with no model calls.
-        return {"name": "oracle"}
+    bill = None if a.model_base_url else _env("HF_BILL_TO")
+    # In-sandbox agents reach the model through the relay: the HF router, or a self-hosted server
+    # whose port the job exposes on the jobs domain (MODEL_RELAY_UPSTREAM, set by serve_*.sh).
+    relay_host = "router.huggingface.co"
+    if a.agent in ("codex", "claude-code", "mini-swe-agent") and a.model_base_url:
+        relay_host = _env("MODEL_RELAY_UPSTREAM")
+        if not relay_host:
+            raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
+                             "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
     if a.agent == "codex":
         if a.sandbox != "hf-jobs":
             raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
@@ -249,22 +365,66 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         if d.get("web_search"):
             kwargs["web_search"] = d["web_search"]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         # codex talks to the relay inside the sandbox, which adds the real token.
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         if a.max_turns:
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    elif a.agent == "claude-code":
+        # Harbor's claude-code agent (`claude -p`, stream-json) inside the sandbox. It speaks the
+        # Anthropic Messages API, which the HF router serves natively (/v1/messages, with tool_use
+        # and thinking blocks), so the relay only passes requests through with the token.
+        version = _env("CC_VERSION", d.get("version", "2.1.341"))
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"claude-code@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
+        os.environ["ANTHROPIC_API_KEY"] = "hf-jobs-relay"
+        os.environ["ANTHROPIC_BASE_URL"] = RELAY_BASE_URL.removesuffix("/v1")
+        # Claude Code's own cap for model ids it doesn't know is 128k (default 32k).
+        os.environ["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(_env("CC_MAX_OUTPUT_TOKENS",
+                                                               d.get("max_output_tokens", 64000)))
+        kwargs = {"version": version}
+        max_turns = a.max_turns or d.get("max_turns")
+        if max_turns:
+            kwargs["max_turns"] = int(max_turns)
+        # For a model id it doesn't know, Claude Code assumes a 1M-token context and would only
+        # auto-compact near it; compact at the window the model is meant to be run with instead.
+        window = str(_env("CC_AUTO_COMPACT_WINDOW", d.get("auto_compact_window", 200000)))
+        env = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": window, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": window,
+               "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_AUTOUPDATER": "1"}
+        cfg = {"name": "claude-code", "model_name": model, "kwargs": kwargs, "env": env}
+    elif a.agent == "mini-swe-agent":
+        version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
+        # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
+        # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
+        # to a non-streaming Responses call, which the relay (streaming only) does not serve.
+        config = {}
+        effort = _env("REASONING_EFFORT", d.get("reasoning_effort", ""))
+        if effort and effort != "default":
+            config["model"] = {"model_kwargs": {"reasoning_effort": effort}}
+        step_limit = a.max_turns or d.get("max_turns")
+        if step_limit:
+            config["agent"] = {"step_limit": int(step_limit)}
+        kwargs = {"version": version, **({"config": config} if config else {})}
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
+        os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
+        os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
+        cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",
+               "model_name": f"openai/{model}", "kwargs": kwargs}
     else:
-        kwargs = {"api_base": ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
+        kwargs = {"api_base": a.model_base_url or ROUTER, **{k: v for k, v in d.items() if k not in ("import_path", "max_turns")}}
+        if isinstance(kwargs.get("interleaved_thinking"), str):
+            kwargs["interleaved_thinking"] = kwargs["interleaved_thinking"].strip().lower() in ("1", "true", "yes")
         if bill:
             kwargs.setdefault("llm_kwargs", {}).setdefault("extra_headers", {})["X-HF-Bill-To"] = bill
         max_turns = a.max_turns or d.get("max_turns")
         if max_turns:
             kwargs["max_turns"] = int(max_turns)
-        # terminus-2 calls the router from the Harbor process through LiteLLM.
-        os.environ["OPENAI_API_KEY"] = os.environ["HF_TOKEN"]
+        # terminus-2 calls the router (or MODEL_BASE_URL) from the Harbor process through LiteLLM.
+        os.environ["OPENAI_API_KEY"] = (_env("MODEL_API_KEY", "none") if a.model_base_url
+                                        else os.environ["HF_TOKEN"])
         cfg = {"model_name": f"openai/{model}", "kwargs": kwargs}
         if d.get("import_path"):
             cfg["import_path"] = d["import_path"]
@@ -280,6 +440,8 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
     if a.job_name:
         return a.job_name
     prefix = profile.fmt(profile.traces.get("job_prefix", profile.name))
+    if a.agent in ("oracle", "nop"):
+        return f"{prefix}-{a.agent}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}"
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
     if a.sandbox != "hf-jobs":
         tag += f"-{a.sandbox}"
@@ -312,9 +474,14 @@ def main(argv: list[str] | None = None) -> int:
 
     model_id = a.model_id or profile.default("model_id")
     provider = a.provider or profile.default("provider")
-    if not model_id or not provider:
+    if a.model_base_url:
+        if not a.model_id:
+            raise SystemExit("MODEL_BASE_URL needs MODEL_ID (the served model name)")
+        model = model_id  # served name; PROVIDER is only a label here
+    elif not model_id or not provider:
         raise SystemExit("Set MODEL_ID and PROVIDER (no profile default)")
-    model = f"{model_id}:{provider}"
+    else:
+        model = f"{model_id}:{provider}"
     tasks_arg = a.tasks or profile.default("tasks", "all")
     skip_unsupported = a.skip_unsupported or bool(profile.default("skip_unsupported", False))
     if tasks_arg == "supported":  # scripts/run_terminal_bench.sh's TASKS=supported
@@ -334,8 +501,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Note: traces go to {traces_repo}, not the profile's {profile.fmt(profile.traces['repo'])}")
     print(f"Benchmark: {profile.name} ({profile.title}) source={profile.fmt(profile.source.get('repo') or profile.source.get('dataset'))}"
           f"@{profile.revision}")
-    if not a.dry_run and a.agent != "oracle":
-        router_preflight(model)
+    if a.model_base_url:
+        print(f"Model: {model} at {a.model_base_url} (not the HF router)")
+    if a.agent in ("oracle", "nop"):
+        print(f"Agent: {a.agent} (no model calls)")
+    elif not a.dry_run:
+        router_preflight(model, a.model_base_url)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)
@@ -352,6 +523,13 @@ def main(argv: list[str] | None = None) -> int:
         from harbor_hf.providers import inline_copy_from_tasks
 
         inline_copy_from_tasks(root, ids)
+    resume_jobs = [j for j in (a.resume_from or "").split(",") if j]
+    if resume_jobs:
+        ids = resume_remaining(traces_repo, resume_jobs, ids, n_attempts, model_id)
+        tasks = ids
+        if not ids:
+            print("RESUME: every selected task is done; nothing to run")
+            return 0
     hook = profile.prepare_hook()
     if hook:
         root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent,
@@ -373,6 +551,9 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: v for k, v in config.items() if k != "agents"}, indent=1))
     print("agent:", json.dumps({k: v for k, v in config["agents"][0].items() if k != "kwargs"}),
           "kwargs:", sorted(config["agents"][0].get("kwargs", {})))
+    if resume_jobs:
+        print(f"RESUME score with: python -m harbor_hf.scoring --benchmark {profile.name} "
+              f"{' '.join(resume_jobs)} {name}")
     if a.dry_run:
         return 0
 

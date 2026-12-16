@@ -13,6 +13,7 @@ source:
 agents:
   terminus-2: {}
   codex: {reasoning_effort: high}
+  mini-swe-agent: {version: 2.4.6, max_turns: 500}   # Artificial Analysis's TB 4.1 setup
 sandbox:
   # Multi-stage / RUN-heredoc Dockerfiles (data-anonymization, mp-checkpoint-consolidation,
   # risk-scorer-replay, vpp-loss-divergence; the first and last also for tests/) run from

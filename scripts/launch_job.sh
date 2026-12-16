@@ -10,6 +10,14 @@
 #                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
 #   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
 #                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
+#   GGUF_REPO, GGUF_QUANT  serve a GGUF quant with llama-server inside the orchestrator job and
+#                  run the benchmark against it (scripts/serve_llama.sh): the job then uses
+#                  LLAMA_IMAGE (default: a pinned llama.cpp CUDA image) and a GPU JOB_FLAVOR
+#                  (default: h200). LLAMA_CTX, LLAMA_PARALLEL, LLAMA_SAMPLING, LLAMA_ARGS pass through.
+#   EXL3_MODEL     serve an EXL3 quant with ExLlamaV3 behind TabbyAPI (scripts/serve_tabby.sh;
+#                  EXL3_TEMPLATE and TABBY_* pass through) in the python:3.12 image on a GPU flavor
+#   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
+#                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
@@ -33,9 +41,17 @@ if [[ -z "${GIT_REF:-}" ]]; then
   fi
   GIT_REF="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
-# Code only, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs refuses an env
-# var over 128 KiB (and Linux an argument that long).
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar.gz "$GIT_REF" -- harbor_hf scripts pyproject.toml README.md | base64 | tr -d '\n')"
+# Code only, xz-compressed, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs
+# refuses an env var over 128 KiB (and Linux an argument that long). pyproject.toml declares no
+# readme, so the install does not need README.md.
+# Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
+# scoring and its trace audit) stays out of the archive.
+# scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
+LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
+            ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
+            ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
+            ':(exclude)harbor_hf/audit.py')
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
 for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
   printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"
@@ -46,24 +62,58 @@ MODE="${MODE:-run}"
 # Every benchmark is a profile in harbor_hf/benchmarks/, run by harbor_hf.run.
 BENCHMARK="${BENCHMARK:-ple}"
 if [[ "$MODE" == lhtb ]]; then MODE=run; BENCHMARK=lhtb; fi  # old spelling of BENCHMARK=lhtb
+IMAGE=python:3.12
+CODE_DIR=/app   # where the job unpacks this repo (the llama.cpp images keep their binaries in /app)
 case "$MODE" in
-  run) ENTRY=scripts/run_benchmark.sh ;;
+  run) ENTRY=scripts/run_benchmark.sh
+       if [[ -n "${GGUF_REPO:-}" ]]; then
+         : "${GGUF_QUANT:?GGUF_REPO needs GGUF_QUANT (e.g. UD-IQ1_S)}"
+         ENTRY=scripts/serve_llama.sh
+         IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
+       elif [[ -n "${EXL3_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_tabby.sh
+         JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
+         CODE_DIR=/work
+       elif [[ -n "${SGLANG_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_sglang.sh
+         # lmsysorg/sglang:v0.5.16-cu130, the digest RecursiveSI/flint-v1.1's kit was validated with
+         IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang@sha256:7b6a35df9839fd593a94a1eaee82d7777f472225d9f3ad1f8a2e0cb2bd1785d0}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
+       elif [[ -n "${VLLM_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_vllm.sh
+         IMAGE="${VLLM_IMAGE:-vllm/vllm-openai:qwen4}"
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
+       fi ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
   *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
-ENV_ARGS+=(-e "ENTRY=$ENTRY")
+# In-sandbox agents (codex, claude-code, mini-swe-agent) with a self-hosted model: the task
+# sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
+# each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
+EXPOSE_ARGS=()
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent)$ ]]; then
+  EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
+fi
+ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR \
-         AGENT CODEX_VERSION REASONING_EFFORT TB_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
+         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
-         HF_JOBS_NETWORK_FALSE HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
+         HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
          MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE \
-         HF_JOBS_PREFIX_IMAGE_TEMPLATE SANDBOX E2B_SANDBOX_TIMEOUT_SEC; do
+         HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
+         GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
+         LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM \
+         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
+         SANDBOX E2B_SANDBOX_TIMEOUT_SEC; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -97,12 +147,22 @@ git lfs install >/dev/null
 git config --global credential.helper store
 printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > ~/.git-credentials
 chmod 600 ~/.git-credentials
-mkdir -p /app && for i in $(seq 0 99); do v=CODE_B64_$i; [[ -n "${!v:-}" ]] || break; printf '%s' "${!v}"; done \
-  | base64 -d | tar -xz -C /app
+mkdir -p "$CODE_DIR" && for i in $(seq 0 99); do v=CODE_B64_$i; [[ -n "${!v:-}" ]] || break; printf '%s' "${!v}"; done \
+  | base64 -d | tar -xJ -C "$CODE_DIR"
 unset $(compgen -v CODE_B64_)
 echo "Running harbor-hf-jobs @ $GIT_REF"
-cd /app && pip install -q uv && uv pip install --system -q "/app[providers]"
-JOBS_DIR=/app/jobs exec bash "$ENTRY"
+# Harbor's own sandbox backends (SANDBOX=modal | e2b | daytona) need the providers extra.
+PKG="$CODE_DIR"; [[ "${SANDBOX:-hf-jobs}" != hf-jobs ]] && PKG="$CODE_DIR[providers]"
+# --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
+cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang.
+  export HARBOR_VENV=/opt/harbor-venv
+  uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$PKG"
+else
+  uv pip install --system --break-system-packages -q "$PKG"
+fi
+JOBS_DIR="$CODE_DIR/jobs" exec bash "$ENTRY"
 EOF
 
 NS_ARGS=()
@@ -112,5 +172,5 @@ hf jobs run --detach \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "sandbox=${SANDBOX:-hf-jobs}" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
-  "${ENV_ARGS[@]}" \
-  python:3.12 bash -c "$JOB_SCRIPT"
+  ${EXPOSE_ARGS[@]+"${EXPOSE_ARGS[@]}"} "${ENV_ARGS[@]}" \
+  "$IMAGE" bash -c "$JOB_SCRIPT"

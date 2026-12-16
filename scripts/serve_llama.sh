@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Serve a GGUF quant with llama.cpp's llama-server on this machine's GPU(s), then run a benchmark
+# profile against it (MODEL_BASE_URL=http://127.0.0.1:8080/v1, terminus-2). What
+# scripts/launch_job.sh runs when GGUF_REPO is set: the orchestrator job then uses a llama.cpp
+# CUDA image and a GPU flavor, and the model never leaves the job (sandboxes don't call it;
+# terminus-2 runs in the Harbor process).
+#
+#   GGUF_REPO       e.g. unsloth/Qwen4-35B-A3B-GGUF
+#   GGUF_QUANT      the quant's folder (or file infix: -Q8_0.gguf, -Q8_0-00001-of-*, .Q8_0.gguf) in the repo, e.g. UD-IQ1_S, UD-Q4_K_XL, Q8_0
+#   GGUF_SUBDIR     take the quant from this folder of the repo instead, e.g. Mainline_Support in
+#                   unsloth/Inkling-2-Mini-GGUF (files there end in .gguf_file and are renamed to .gguf)
+#   GGUF_NGRAM      a file of the repo to link in as the quant's last shard, e.g.
+#                   ngram/Qwen4-35B-A3B-ngram-BF16.gguf in ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, whose
+#                   builds ship only shard 1 of 2 and share one n-gram table as shard 2
+#   GGUF_DRAFT      a file of the repo to load as the speculative draft model (-md), e.g.
+#                   dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf in unsloth/DeepSeek-V4.1-Flash-1214-GGUF; pick the
+#                   speculation type in LLAMA_ARGS (e.g. --spec-type draft-dspark --spec-draft-n-max 3)
+#   LLAMA_CTX       context per parallel slot (default 262144)
+#   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
+#   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
+#   LLAMA_ARGS      extra llama-server flags
+#   LLAMA_SERVER    llama-server binary (default /app/llama-server, as in the llama.cpp images)
+# plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
+set -euo pipefail
+: "${GGUF_REPO:?Set GGUF_REPO}" "${GGUF_QUANT:?Set GGUF_QUANT}"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+LLAMA_SERVER="${LLAMA_SERVER:-/app/llama-server}"
+PARALLEL="${LLAMA_PARALLEL:-${N_CONCURRENT:-1}}"
+CTX="${LLAMA_CTX:-262144}"
+SAMPLING="${LLAMA_SAMPLING:---temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0}"
+MODEL_DIR="${MODEL_DIR:-/models}"
+# The images ship llama-server's shared libraries (libllama*.so, libggml*.so) next to it.
+export LD_LIBRARY_PATH="$(dirname "$LLAMA_SERVER")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+PORT=8080
+# SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
+# publishes the port as https://$HF_JOB_ID--$PORT.hf.jobs behind HF-token auth.
+HOST=127.0.0.1
+if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
+  : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
+  HOST=0.0.0.0
+  export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
+fi
+
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
+"$LLAMA_SERVER" --version 2>&1 | tail -2 || true
+
+echo "Downloading $GGUF_REPO ($GGUF_QUANT)"
+t0=$(date +%s)
+SEARCH_DIR="$MODEL_DIR"
+if [[ -n "${GGUF_SUBDIR:-}" ]]; then
+  hf download "$GGUF_REPO" --include "$GGUF_SUBDIR/*-$GGUF_QUANT*" \
+    --local-dir "$MODEL_DIR" >/dev/null
+  SEARCH_DIR="$MODEL_DIR/$GGUF_SUBDIR"
+  for f in "$SEARCH_DIR"/*.gguf_file; do [[ -e "$f" ]] && mv "$f" "${f%.gguf_file}.gguf"; done
+else
+  hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" "*.$GGUF_QUANT.gguf" \
+    --local-dir "$MODEL_DIR" >/dev/null
+fi
+# The first shard of a split GGUF (llama.cpp loads the rest), or the single file.
+MODEL_FILE="$(find "$SEARCH_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of-*' -o ! -name '*-of-*' \) \
+  ! -name 'mmproj*' ! -path '*/MTP/*' | sort | head -1)"
+[[ -n "$MODEL_FILE" ]] || { echo "No GGUF for $GGUF_QUANT in $GGUF_REPO"; exit 1; }
+if [[ -n "${GGUF_NGRAM:-}" ]]; then
+  hf download "$GGUF_REPO" "$GGUF_NGRAM" --local-dir "$MODEL_DIR" >/dev/null
+  n="${MODEL_FILE##*-of-}"; n="${n%.gguf}"
+  ln -sf "$MODEL_DIR/$GGUF_NGRAM" "${MODEL_FILE%-00001-of-*}-$n-of-$n.gguf"
+  echo "Linked $GGUF_NGRAM as shard $n of $n"
+fi
+DRAFT_ARGS=()
+if [[ -n "${GGUF_DRAFT:-}" ]]; then
+  hf download "$GGUF_REPO" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
+  DRAFT="$MODEL_DIR/$GGUF_DRAFT"
+  [[ "$DRAFT" == *.gguf_file ]] && { mv "$DRAFT" "${DRAFT%_file}"; DRAFT="${DRAFT%_file}"; }
+  DRAFT_ARGS=(-md "$DRAFT")
+  echo "Draft model: $DRAFT"
+fi
+echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
+
+ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
+LOG=/tmp/llama-server.log
+# shellcheck disable=SC2086
+"$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
+  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
+  >"$LOG" 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+echo "Waiting for llama-server (pid $SERVER_PID, $PARALLEL x $CTX ctx)"
+for _ in $(seq 1 360); do
+  if curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; then break; fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then echo "llama-server exited:"; tail -50 "$LOG"; exit 1; fi
+  sleep 5
+done
+curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
+grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
+
+# Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
+# llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
+# requests in flight (a snapshot), and generation tok/s per request = generated tokens / time the
+# slots spent generating (tokens_predicted_seconds_total). That per-request speed is what to
+# compare with API providers' per-request throughput.
+metrics_loop() {
+  local interval="${LLAMA_METRICS_INTERVAL:-300}" prev="" cur
+  [[ "$interval" -gt 0 ]] || return 0
+  while kill -0 "$SERVER_PID" 2>/dev/null; do
+    cur="$(date +%s) $(curl -sf "http://127.0.0.1:$PORT/metrics" | awk '
+      /^llamacpp:tokens_predicted_total /{p=$2} /^llamacpp:prompt_tokens_total /{q=$2}
+      /^llamacpp:requests_processing /{r=$2} /^llamacpp:tokens_predicted_seconds_total /{g=$2}
+      END{printf "%s %s %s %s", p+0, q+0, r+0, g+0}')"
+    if [[ -n "$prev" ]]; then
+      awk -v a="$prev" -v b="$cur" 'BEGIN{split(a,x," "); split(b,y," "); dt=y[1]-x[1]; if (dt<=0) exit;
+        gen=(y[2]-x[2])/dt; pp=(y[3]-x[3])/dt; gs=y[5]-x[5];
+        printf "LLAMA_METRICS gen_tok_s=%.1f prompt_tok_s=%.1f in_flight=%d gen_tok_s_per_request=%s\n",
+          gen, pp, y[4], (gs>0 ? sprintf("%.1f", (y[2]-x[2])/gs) : "-")}'
+      # Speculative decoding counters, when llama-server exports them (cumulative).
+      curl -sf "http://127.0.0.1:$PORT/metrics" | awk '/^llamacpp:[a-z_]*draft[a-z_]* /{s=s sprintf("%s=%s ", substr($1,10), $2)}
+        END{if (s != "") print "LLAMA_SPEC " s}' || true
+    fi
+    prev="$cur"
+    sleep "$interval"
+  done
+}
+metrics_loop &
+
+export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=llama.cpp
+status=0
+if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
+  # Speed benchmark instead of an agent benchmark (scripts/bench_llama.py; LLAMA_BENCH_ARGS
+  # passes options, e.g. "--concurrency 1,2,4"). LLAMA_BENCH_SCRIPT runs another script with the
+  # same --url, e.g. scripts/diag_llama.py.
+  # shellcheck disable=SC2086
+  python3 "$REPO_ROOT/${LLAMA_BENCH_SCRIPT:-scripts/bench_llama.py}" --url "http://127.0.0.1:$PORT" ${LLAMA_BENCH_ARGS:-} || status=$?
+else
+  bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
+fi
+echo "--- llama-server log (tail) ---"
+grep -iE "error|fail|out of memory" "$LOG" | tail -20 || true
+grep -iE "cuda graph|draft acceptance|spec" "$LOG" | sort | uniq -c | sort -rn | head -10 || true
+tail -5 "$LOG"
+exit "$status"
