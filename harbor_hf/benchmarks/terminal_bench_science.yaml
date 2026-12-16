@@ -27,6 +27,12 @@ sandbox:
   # Private images in the OpenEvals org (cr.hf.co wants it lowercase).
   HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/tbs-{task}-{env}:{revision}"
 agents:
+  # Claude Code inside the sandbox through the relay (harbor_hf/run.py). 64k output per request,
+  # auto-compaction at a 200k window (it would otherwise assume 1M for non-Claude models).
+  claude-code:
+    version: "${CC_VERSION:-2.1.341}"
+    max_output_tokens: "${CC_MAX_OUTPUT_TOKENS:-64000}"
+    auto_compact_window: "${CC_AUTO_COMPACT_WINDOW:-200000}"
   terminus-2:
     reasoning_effort: "${REASONING_EFFORT:-default}"
     interleaved_thinking: "${INTERLEAVED_THINKING:-false}"

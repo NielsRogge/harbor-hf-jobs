@@ -33,6 +33,13 @@ Harnesses:
               sandbox setup (MSWEA_VERSION) and reaches the model through the relay.
               REASONING_EFFORT is sent as the chat request's reasoning_effort;
               MAX_TURNS sets its step limit (profile default: 500, as on Artificial Analysis).
+  claude-code Harbor's Claude Code agent (`claude -p`, bypassPermissions), preinstalled during
+              sandbox setup as the native binary (CC_VERSION; not CLAUDE_CODE_VERSION, which
+              a host running Claude Code sets itself). It speaks the Anthropic
+              Messages API, which the HF router serves natively; the relay passes /v1/messages
+              through with the token. CC_MAX_OUTPUT_TOKENS (default 64000; Claude Code
+              caps unknown models at 128k) and CC_AUTO_COMPACT_WINDOW (default 200000:
+              it would otherwise assume a 1M context for non-Claude models) set its limits.
 """
 
 from __future__ import annotations
@@ -67,7 +74,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
                     help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "oracle", "nop"],
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "claude-code", "oracle", "nop"],
                     help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
                          "nothing: no model; they check which tasks the backend grades correctly")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
@@ -289,8 +296,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = None if a.model_base_url else _env("HF_BILL_TO")
-    if a.agent == "codex" and a.model_base_url:
-        raise SystemExit("MODEL_BASE_URL works with terminus-2 only (codex reaches the model "
+    if a.agent in ("codex", "claude-code") and a.model_base_url:
+        raise SystemExit(f"MODEL_BASE_URL works with terminus-2 only ({a.agent} reaches the model "
                          "through the in-sandbox relay to the HF router)")
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
@@ -305,6 +312,28 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         if a.max_turns:
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    elif a.agent == "claude-code":
+        # Harbor's claude-code agent (`claude -p`, stream-json) inside the sandbox. It speaks the
+        # Anthropic Messages API, which the HF router serves natively (/v1/messages, with tool_use
+        # and thinking blocks), so the relay only passes requests through with the token.
+        version = _env("CC_VERSION", d.get("version", "2.1.341"))
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"claude-code@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["ANTHROPIC_API_KEY"] = "hf-jobs-relay"
+        os.environ["ANTHROPIC_BASE_URL"] = RELAY_BASE_URL.removesuffix("/v1")
+        # Claude Code's own cap for model ids it doesn't know is 128k (default 32k).
+        os.environ["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(_env("CC_MAX_OUTPUT_TOKENS",
+                                                               d.get("max_output_tokens", 64000)))
+        kwargs = {"version": version}
+        max_turns = a.max_turns or d.get("max_turns")
+        if max_turns:
+            kwargs["max_turns"] = int(max_turns)
+        # For a model id it doesn't know, Claude Code assumes a 1M-token context and would only
+        # auto-compact near it; compact at the window the model is meant to be run with instead.
+        window = str(_env("CC_AUTO_COMPACT_WINDOW", d.get("auto_compact_window", 200000)))
+        env = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": window, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": window,
+               "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_AUTOUPDATER": "1"}
+        cfg = {"name": "claude-code", "model_name": model, "kwargs": kwargs, "env": env}
     elif a.agent == "mini-swe-agent":
         if a.model_base_url:
             raise SystemExit("MODEL_BASE_URL works with terminus-2 only")

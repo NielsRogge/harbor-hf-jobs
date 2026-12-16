@@ -573,6 +573,24 @@ BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/nul
 codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
   && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
 """,
+    # Claude Code: its native binary straight from the npm registry (the platform package the
+    # @anthropic-ai/claude-code launcher installs), so the image needs no Node. glibc or musl build.
+    "claude-code": r"""set -e
+C=/opt/hf-claude-code; mkdir -p $C
+if ls /lib/ld-musl-* >/dev/null 2>&1; then P=claude-code-linux-x64-musl; else P=claude-code-linux-x64; fi
+U=https://registry.npmjs.org/@anthropic-ai/$P/-/$P-{version}.tgz
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/cc.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/cc.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/cc.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/cc.tgz -C $C --strip-components=1 package/claude && rm -f /tmp/cc.tgz
+install -m 755 $C/claude /usr/local/bin/claude && rm -rf $C
+claude --version
+""",
     # mini-swe-agent (Artificial Analysis's Terminal-Bench harness) in a private uv tool dir with
     # its own Python, so the task's Python is untouched. Static (musl) uv runs on any libc.
     "mini-swe-agent": r"""set -e
