@@ -54,6 +54,32 @@ ROUTER = "https://router.huggingface.co/v1"
 RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
 
 
+def relay_upstream(model_base_url: str | None) -> str:
+    """Host the in-sandbox relay forwards to: the HF router, or a model served in this job.
+
+    Sandboxes are separate jobs, so they can't reach this job's 127.0.0.1. A model served here
+    (MODEL_BASE_URL=http://127.0.0.1:8080/v1) is reached through the port scripts/launch_job.sh
+    exposes on the jobs domain, https://<JOB_ID>--<port>.hf.jobs, which accepts only an HF token
+    with access to the namespace (the relay adds it) and does not pass that token on to the server.
+    MODEL_EXPOSE_HOST overrides the host, e.g. for a model served by another job.
+    """
+    if not model_base_url:
+        return "router.huggingface.co"
+    from urllib.parse import urlsplit
+    u = urlsplit(model_base_url)
+    if u.path.rstrip("/") != "/v1":
+        raise SystemExit(f"MODEL_BASE_URL must end in /v1 for the relay, not {model_base_url}")
+    if os.environ.get("MODEL_EXPOSE_HOST"):
+        return os.environ["MODEL_EXPOSE_HOST"]
+    if u.hostname not in ("127.0.0.1", "localhost"):
+        return u.netloc if u.scheme == "https" else f"http://{u.netloc}"
+    job = os.environ.get("JOB_ID")
+    if not job:
+        raise SystemExit("A local MODEL_BASE_URL with an in-sandbox agent needs to run in an HF job "
+                         "(JOB_ID) that exposes the port; see scripts/launch_job.sh")
+    return f"{job}--{u.port or 80}.hf.jobs"
+
+
 def _env(name: str, default=None):
     v = os.environ.get(name)
     return v if v not in (None, "") else default
@@ -101,6 +127,25 @@ def set_profile_env(profile: benchmark.Profile) -> None:
         v = profile.fmt(v)
         if _env(k) is None and v not in (None, ""):
             os.environ[k] = str(v)
+
+
+def exposed_preflight(host: str) -> None:
+    """Check the sandboxes' route to the served model (GET /v1/models with the HF token)."""
+    import time
+    import urllib.request
+    from huggingface_hub import get_token
+    url = (host if host.startswith("http") else f"https://{host}") + "/v1/models"
+    err = None
+    for _ in range(30):  # the exposed route can take a moment to appear
+        try:
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                print(f"Sandboxes reach the model at {url} (HTTP {r.status})")
+                return
+        except Exception as e:
+            err = e
+            time.sleep(10)
+    raise SystemExit(f"The served model is not reachable at {url}: {err}")
 
 
 def router_preflight(model: str, base_url: str | None = None) -> None:
@@ -268,16 +313,16 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = None if a.model_base_url else _env("HF_BILL_TO")
-    if a.agent == "codex" and a.model_base_url:
-        raise SystemExit("MODEL_BASE_URL works with terminus-2 only (codex reaches the model "
-                         "through the in-sandbox relay to the HF router)")
+    relay_host = relay_upstream(a.model_base_url) if a.agent in ("codex", "mini-swe-agent") else None
+    if relay_host and a.model_base_url:
+        exposed_preflight(relay_host)
     if a.agent == "codex":
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
         if d.get("web_search"):
             kwargs["web_search"] = d["web_search"]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         # codex talks to the relay inside the sandbox, which adds the real token.
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
@@ -285,8 +330,6 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
     elif a.agent == "mini-swe-agent":
-        if a.model_base_url:
-            raise SystemExit("MODEL_BASE_URL works with terminus-2 only")
         version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
         # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
         # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
@@ -300,7 +343,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             config["agent"] = {"step_limit": int(step_limit)}
         kwargs = {"version": version, **({"config": config} if config else {})}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",

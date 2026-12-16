@@ -55,7 +55,7 @@ echo "Model: $MODEL_DIR/$NAME ($(du -sh "$MODEL_DIR/$NAME" | cut -f1), $(( $(dat
 
 cat > "$TABBY/config.yml" <<YAML
 network:
-  host: 127.0.0.1
+  host: ${SERVE_HOST:-127.0.0.1}
   port: $PORT
   disable_auth: true
   enable_metrics: true

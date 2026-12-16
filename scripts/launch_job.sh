@@ -83,6 +83,14 @@ case "$MODE" in
   *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
 esac
 ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
+# Agents that run inside the sandboxes (mini-swe-agent, codex) reach a model served in this job
+# through its port exposed on the jobs domain (https://<job id>--8080.hf.jobs, which only accepts
+# an HF token with access to the namespace); the in-sandbox relay adds the token.
+EXPOSE_ARGS=()
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(mini-swe-agent|codex)$ ]]; then
+  EXPOSE_ARGS=(--expose 8080)
+  ENV_ARGS+=(-e "SERVE_HOST=0.0.0.0")
+fi
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
@@ -141,7 +149,7 @@ NS_ARGS=()
 if [[ -n "$NAMESPACE" ]]; then NS_ARGS=(--namespace "$NAMESPACE"); fi
 hf jobs run --detach \
   --flavor "${JOB_FLAVOR:-cpu-basic}" --timeout "${JOB_TIMEOUT:-8h}" \
-  ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
+  ${NS_ARGS[@]+"${NS_ARGS[@]}"} ${EXPOSE_ARGS[@]+"${EXPOSE_ARGS[@]}"} \
   --label "harbor-orchestrator=$([[ $MODE == lhtb-audit ]] && echo lhtb || echo "$BENCHMARK")" --label "mode=$MODE" --label "git-ref=${GIT_REF:0:12}" \
   --secrets-file "$secrets_file" \
   "${ENV_ARGS[@]}" \
