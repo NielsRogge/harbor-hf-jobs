@@ -16,6 +16,22 @@ Index = mean of the two scores (equal weight). Every model runs with the same ha
 benchmark, without extra time for slow serving. Tokens per second and GPU-hours are reported in their own
 columns, so the index stays a measure of quality.
 
+## Harness: DeepSWE moves to Pi
+
+PLE runs with Pi (the go-to harness for local models); DeepSWE still uses terminus-2, and is to move to Pi
+too. Until then the two components use different harnesses. The two DeepSWE runs with Pi so far (API
+serving, timeout ×2.5, `pi-deepswe-{deepseek,qwen}` + their `-rerun`, scored over 113 with unscored = 0):
+
+| Model | Pi | terminus-2 (leaderboard) | Difference |
+|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 | 76.1 | 71.7 | +4.4 |
+| Qwen4-35B-A3B (FP8 API) | 46.9 | 54.9 | −8.0 |
+
+The shifts go in opposite directions (each within ~1.5× the ±4.7-point sampling noise of a 113-task score),
+so terminus-2 scores can't be converted to Pi: every leaderboard model needs a Pi run. At ~69 H200-hours per
+GGUF model for all 113 tasks, the 46 current rows come to ~3,200 H200-hours (~$16k at $5/h); `index-40`
+would bring that to ~1,100.
+
 ## Cost per model (measured on past runs)
 
 - **DeepSWE, GGUF on llama.cpp (4 slots per H200, timeout ×2.5):** median agent time 122 min per task, 19%
