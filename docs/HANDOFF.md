@@ -139,6 +139,13 @@ Runs take 3-6.5 h per job, not the 9-10 h estimated. ThinkingCap FP8 errors (dat
 data-hall-device-takeoff) still to re-run; Qwen4 EXL3 part 2 had an eor-review-corrections verifier error.
 The spread (0.21-0.26) is within what one attempt per task can separate, so treat it as noisy.
 
+Sandbox idle timeout (from the DeepSWE session, 20:35 UTC): sandboxes were created with a 60 min idle
+timeout, so a reply from a slow self-served model that took over an hour got the sandbox reclaimed
+mid-trial ("HF sandbox unreachable ... endpoint is in error"): ~7 trials so far, on the data-hall tasks
+and emergency-spillway-check. The default is now 8h (626863f), for launches after 20:40; running jobs keep
+60m. 7 other trials failed the Pi preinstall (npm ETARGET on an @aws-sdk dependency, likely transient).
+Re-run all of these errored trials once the queue drains.
+
 Later changes: `ple_refill.sh` launches a split run as one 29-task job when only one H200 is free.
 `PLE_FLAVOR=rtx-pro-6000` moves runs to RTX PRO 6000, but those count against the 15-GPU RTX cap
 (AGENTS.md, PR #26): a 26-job RTX launch at ~16:45 broke it (38 total) and 24 jobs were cancelled within
