@@ -42,8 +42,8 @@ Thursday 2026-12-17. Until the cap is lifted:
   not jobs: an `h200x4` job uses 4 of the 50. Include other sessions' runs (e.g.
   Terminal-Bench Science) in the count.
 - Check current usage with `hf jobs ps --namespace huggingface --limit 0` before launching anything
-  (without `--limit 0` it lists only 100 jobs, and sandbox jobs can hide every GPU job)
-  on H200, and do not queue jobs beyond the cap.
+  on H200, and do not queue jobs beyond the cap. Without `--limit 0` it lists only 100 jobs, and
+  sandbox jobs can hide every GPU job.
 - Prefer other GPU flavors where a run doesn't need H200.
 - Don't raise the cap on your own after Thursday; wait for the user to confirm it is lifted.
 
