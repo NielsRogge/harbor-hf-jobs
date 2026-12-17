@@ -160,6 +160,11 @@ while i < len(a):
     if x == "--secrets-file":
         spec["secrets"] = sorted(l.split("=", 1)[0] for l in open(a[i + 1]) if "=" in l); i += 2; continue
     if x in ("-e", "--env"): k, v = a[i + 1].split("=", 1); spec["env"][k] = v; i += 2; continue
+    if x == "--env-file":
+        for l in open(a[i + 1]).read().splitlines():
+            if "=" in l and not l.startswith("#"):
+                k, v = l.split("=", 1); spec["env"][k] = v
+        i += 2; continue
     pos = a[i:]; break
 spec["image"], spec["command"] = pos[0], pos[1:]
 with open(os.environ["GPU_QUEUE_CAPTURE"], "a") as f:
