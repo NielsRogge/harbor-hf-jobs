@@ -10,7 +10,8 @@
 #
 #   scripts/ple_quants.sh [LABEL ...]   # default: every run below (first six, then the next batch)
 #   DRY_RUN=1  print the launches only
-#   PLE_FLAVOR=rtx-pro-6000  run the listed H200 runs on another flavor (outside the H200 cap; the
+#   PLE_FLAVOR=rtx-pro-6000  run the listed H200 runs on another flavor (outside the H200 cap, but
+#              inside the 15-GPU RTX PRO 6000 cap in AGENTS.md: count first; the
 #              Qwen4-35B-A3B quants up to ~Q4 fit one RTX PRO 6000, as on DeepSWE)
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE (huggingface), TRACES_REPO (OpenEvals/ple-harbor-traces)
