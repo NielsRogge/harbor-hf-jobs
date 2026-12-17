@@ -30,24 +30,18 @@ the **58 scored tasks** (see *Task set* below). Traces and run archives: private
   the Qwen4 default run does reason (~810 output tokens per step vs ~1,100 at xhigh; xhigh reasons on
   64% of steps, median 523 characters).
 
-### Self-hosted quants: 262k vs 1M context (running)
+### Self-hosted quants: stopped
+
+Terminal-Bench-Science runs of self-hosted quants were stopped on 2026-12-17 (quant comparisons cover
+DeepSWE and PLE only for now); the API runs continue. What we learned:
 
 The first GGUF / vLLM runs served a 262,144-token context. 27-40% of their trials ended in a context
 overflow (`ContextWindowExceededError`, or a reply cut off when it filled the remaining context): the
 agent has no compaction and the chat templates replay past reasoning, while the API providers serve
 1,048,576 tokens. That was the main reason DeepSeek UD-IQ1_S scored ~1%: its trajectories died at a
-median 93 steps, where the API model's passes take a median 267. Since PR #21/#22 the servers run at
-the models' native 1M context (DeepSeek: 4 separate 1M slots on one H200), and every task without 3
-clean attempts at 262k is rerun at 1M (the rerun replaces the task's result). In the first 133
-finished 1M trials, 1 overflowed.
-
-| Run | Serving | 262k run | 1M reruns |
-|---|---|---|---|
-| Qwen4 NVFP4 | vLLM, RTX PRO 6000 | done | running |
-| Qwen4 UD-Q4_K_XL | llama.cpp, H200 | done (1 job killed by infra; its task rerun at 1M) | running |
-| DeepSeek UD-IQ1_S | llama.cpp, H200 | 6 of 7 jobs done | running |
-
-Scores follow when the reruns finish.
+median 93 steps, where the API model's passes take a median 267. PRs #21 and #22 serve the models'
+native 1M context instead (DeepSeek UD-IQ1_S: 4 separate 1M slots on one H200); in the first 133 1M
+trials, 1 overflowed. Any future quant run on long-horizon agent benchmarks should use 1M.
 
 ---
 
