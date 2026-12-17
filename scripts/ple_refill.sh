@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch queued scripts/ple_quants.sh runs as H200s free up, never going above H200_CAP GPUs across
-# every running or scheduled job in the namespace (AGENTS.md). Each label in QUEUE_FILE (one per line,
+# every running or scheduled job in the namespace, other sessions' included (AGENTS.md). `hf jobs ps`
+# lists only 100 jobs by default, so --limit 0: sandbox jobs would otherwise hide the GPU ones. Each label in QUEUE_FILE (one per line,
 # in launch order) is launched once; launched labels are appended to "$QUEUE_FILE.done".
 #   QUEUE_FILE=queue.txt scripts/ple_refill.sh        # one pass: launch what fits now
 # Needs the same env as scripts/ple_quants.sh. GPUs per run: 2 (split runs), 1 for kind "one".
@@ -10,7 +11,7 @@ cd "$(dirname "$0")/.."
 CAP="${H200_CAP:-50}"
 touch "$QUEUE_FILE.done"
 used() {
-  hf jobs ps --namespace "$HF_JOBS_NAMESPACE" --format json | python3 -c '
+  hf jobs ps --namespace "$HF_JOBS_NAMESPACE" --limit 0 --format json | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 print(sum((int(j["flavor"].split("x")[1]) if "x" in j["flavor"] else 1) for j in d

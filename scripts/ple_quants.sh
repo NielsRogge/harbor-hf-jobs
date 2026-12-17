@@ -13,7 +13,7 @@
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE (huggingface), TRACES_REPO (OpenEvals/ple-harbor-traces)
 # and the judge key (JUDGE_API_KEY or ~/.config/harbor-hf-jobs/judge_api_key).
-# H200s: check `hf jobs ps --namespace huggingface` against the cap in AGENTS.md first.
+# H200s: check `hf jobs ps --namespace huggingface --limit 0` against the cap in AGENTS.md first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${HF_BILL_TO:?}" "${HF_JOBS_NAMESPACE:?}" "${TRACES_REPO:?}"

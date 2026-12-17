@@ -41,7 +41,8 @@ Thursday 2026-12-17. Until the cap is lifted:
 - Keep the total across all our running and queued jobs at **≤ 50 H200 GPUs**. Count GPUs,
   not jobs: an `h200x4` job uses 4 of the 50. Include other sessions' runs (e.g.
   Terminal-Bench Science) in the count.
-- Check current usage with `hf jobs ps --namespace huggingface` before launching anything
+- Check current usage with `hf jobs ps --namespace huggingface --limit 0` before launching anything
+  (without `--limit 0` it lists only 100 jobs, and sandbox jobs can hide every GPU job)
   on H200, and do not queue jobs beyond the cap.
 - Prefer other GPU flavors where a run doesn't need H200.
 - Don't raise the cap on your own after Thursday; wait for the user to confirm it is lifted.
