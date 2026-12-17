@@ -116,8 +116,35 @@ servers through Pi's built-in MCP (exposure `direct`, `harbor_hf/pi_agent.py`), 
 TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h, dataset cff3e54, text only (no image input). llama.cpp /
 TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); the two vLLM runs (ThinkingCap FP8, Swift FP8,
 reasoning xhigh) are one job each (16 at a time). 50 H200 (the cap) + 2 RTX PRO 6000 (EXL3).
-Traces: OpenEvals/ple-harbor-traces (private). Expected ~9-10 h per llama.cpp job (unmeasured for Pi).
+Traces: OpenEvals/ple-harbor-traces (private). Measured 3-6.5 h per job (see results).
 Score a split run: `python -m harbor_hf.scoring --benchmark ple <part 1 job name> <part 2 job name>`.
+
+Results so far (19:53 UTC; mean over all 29 tasks, errored trials count 0; wall time = longest job):
+
+| Model | Quant | Mean | Scored | Hardware, time |
+|---|---|---|---|---|
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | IQ3_XXS | 0.260 | 29/29 | 2x h200, 5.2 h |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 (vLLM) | FP8 | 0.240 | 27/29 (2 errors) | 1x h200, 3.3 h |
+| unsloth/Qwen4-35B-A3B-GGUF | Q8_0 | 0.233 | 29/29 | 2x h200, 5.5 h |
+| unsloth/Qwen3.8-Flash-Next-GGUF | UD-Q2_K_XL | 0.232 | 29/29 | 2x h200, 6.4 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | Q4_K_S | 0.227 | 29/29 | 2x h200, 4.7 h |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF | Q8_0 | 0.226 | 29/29 | 2x h200, 3.1 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | IQ3_S | 0.225 | 29/29 | 2x h200, 5.7 h |
+| ukisai/Swift-Qwen4-35B-A3B-FP8 (vLLM) | FP8 | 0.214 | 29/29 | 1x h200, 5.2 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | Q3_K_XL | 0.212 | 29/29 | 2x h200, 4.8 h |
+| QUASAR-QAT/Qwen4-35B-A3B-GGUF | Q4_K_M | 0.209 | 29/29 | 2x h200, 5.2 h |
+| unsloth/Qwen4-35B-A3B-GGUF | UD-Q4_K_XL | 0.206 | 29/29 | 2x h200, 4.9 h |
+
+Runs take 3-6.5 h per job, not the 9-10 h estimated. ThinkingCap FP8 errors (data-hall-mep-routing-offset,
+data-hall-device-takeoff) still to re-run; Qwen4 EXL3 part 2 had an eor-review-corrections verifier error.
+The spread (0.21-0.26) is within what one attempt per task can separate, so treat it as noisy.
+
+Later changes: `ple_refill.sh` launches a split run as one 29-task job when only one H200 is free.
+`PLE_FLAVOR=rtx-pro-6000` moves runs to RTX PRO 6000, but those count against the 15-GPU RTX cap
+(AGENTS.md, PR #26): a 26-job RTX launch at ~16:45 broke it (38 total) and 24 jobs were cancelled within
+~15 min, keeping qwen4-q2 on 2 RTX; the rest went back to the H200 queue. At ~18:35 the total read 51/50
+after another session's DeepSWE job and an H200 task sandbox started just after a refill launch; the
+newest run (inkling-iq1) was cancelled and requeued.
 
 H200 cap incident (13:05-13:10 UTC): `hf jobs ps` without `--limit 0` lists only 100 jobs (mostly
 sandboxes), so the counts missed another session's 10 DeepSWE DeepSeek-V4.1-Flash UD-IQ2_XXS h200x2 jobs
