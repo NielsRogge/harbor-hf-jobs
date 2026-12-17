@@ -63,6 +63,14 @@ harbor:
   environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-8}"
 scoring:
   metric: mean   # mean over tasks of the per-task reward
+  # Tasks whose reference solution doesn't score 1.0 on this backend (oracle runs, 2026-12-15):
+  # left out of every score, so 58 of the 63 runnable tasks are scored.
+  exclude:
+    - baseline-free-localization     # grader workers exceed their 30 s single-threaded limit
+    - certified-sparse-regression    # verifier time-out (3600 s)
+    - energy-routing                 # MILP 1% off at its time limit (passes on cpu-performance, PR #27; not rerun)
+    - localized-sspd-solver          # reference solver exits 1
+    - tess-transit-vetting           # EINVAL creating files under /run in the verifier
 traces:
   repo: OpenEvals/terminal-bench-science-harbor-traces   # private (answer keys, canary)
   job_prefix: "tbs-{revision}"
