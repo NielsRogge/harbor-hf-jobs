@@ -5,7 +5,7 @@ run confined. HF_JOBS_AGENT_PREINSTALL=pi@<version> installs it during sandbox s
 (harbor_hf/hf_jobs.py), so install() here only checks that it is there.
 
 Pi talks to the relay (OPENAI_BASE_URL, a dummy key) as a custom OpenAI Chat Completions
-provider written to ~/.pi/agent/models.json. Pi compacts the conversation on its own when it
+provider written to /tmp/.pi-agent/models.json (PI_CODING_AGENT_DIR). Pi compacts the conversation on its own when it
 nears ``context_window`` (summarising older turns, keeping the most recent ``keep_recent_tokens``).
 
 Pi writes no ATIF trajectory, so after the run its JSON event stream (pi.txt) is converted to
@@ -27,6 +27,7 @@ from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
 PROVIDER = "hfrelay"
+AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
 _LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 
 
@@ -91,23 +92,25 @@ class PreinstalledPi(Pi):
     @with_prompt_template
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         models, settings, thinking = self._config()
+        # Config and sessions in /tmp: the agent user's $HOME is not always writable.
         setup = (
-            'mkdir -p "$HOME/.pi/agent" /logs/agent/pi/sessions && '
-            f"printf %s {shlex.quote(json.dumps(models))} > \"$HOME/.pi/agent/models.json\" && "
-            f"printf %s {shlex.quote(json.dumps(settings))} > \"$HOME/.pi/agent/settings.json\""
+            f"mkdir -p {AGENT_DIR}/sessions && "
+            f"printf %s {shlex.quote(json.dumps(models))} > {AGENT_DIR}/models.json && "
+            f"printf %s {shlex.quote(json.dumps(settings))} > {AGENT_DIR}/settings.json"
         )
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
         await self.exec_as_agent(
             environment,
             command=(
-                "pi --print --mode json --session-dir /logs/agent/pi/sessions "
+                f"pi --print --mode json --session-dir {AGENT_DIR}/sessions "
                 f"--provider {PROVIDER} --model {shlex.quote(self._model_id)} {flags}"
                 f"{shlex.quote(instruction)} "
                 f"2>&1 </dev/null | grep --line-buffered -v '\"type\":\"message_update\"' "
                 f"| tee /logs/agent/{self._OUTPUT_FILENAME}"
             ),
-            env={"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"},
+            env={"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0",
+                 "PI_CODING_AGENT_DIR": AGENT_DIR},
         )
 
     @override

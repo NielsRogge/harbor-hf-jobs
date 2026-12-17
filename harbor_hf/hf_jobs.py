@@ -671,9 +671,12 @@ fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null;
 tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
 for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @mariozechner/pi-coding-agent@{version} \
   >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
-# The model relay is a Python script: images without python3 get a standalone one (uv-managed).
-if ! command -v python3 >/dev/null 2>&1; then
-  P=/opt/hf-pi-py; mkdir -p $P/bin
+# The model relay is a Python script started outside this shell's PATH: link a python3 at a fixed
+# path (the image's own, e.g. from conda; else a standalone uv-managed one).
+P=/opt/hf-pi-py; mkdir -p $P/bin
+if command -v python3 >/dev/null 2>&1; then
+  ln -sf "$(command -v python3)" $P/bin/python3
+else
   U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz; fetch && mv /tmp/node.tgz /tmp/uv.tgz
   tar -xzf /tmp/uv.tgz -C $P/bin --strip-components=1 && rm -f /tmp/uv.tgz
   UV_PYTHON_INSTALL_DIR=$P/python UV_CACHE_DIR=/tmp/.uv-cache $P/bin/uv python install 3.12 >/tmp/.pi-py.log 2>&1 \
