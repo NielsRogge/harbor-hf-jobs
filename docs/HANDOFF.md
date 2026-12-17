@@ -108,6 +108,50 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
+## PLE quant runs with Pi (launched 2026-12-17 ~11:30-12:00 UTC)
+
+16 quants from the Local LLM Leaderboard (DeepSWE ranks 1-17 among self-served runs, NVFP4 left out),
+`scripts/ple_quants.sh`: AGENT=pi (merged from PR #12's branch; Pi in the sandbox reaches the job's
+server through the relay on its exposed port), 1 attempt, TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h,
+dataset cff3e54. llama.cpp / TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); vLLM is one job
+(16 at a time). All 31 jobs were serving Pi traffic within ~30 min; 0 errors at that point.
+Expected ~9-10 h per llama.cpp job (estimate from the terminus-2 smoke, unmeasured for Pi).
+29 H200 + 2 RTX PRO 6000 (H200 cap 50, AGENTS.md). Traces: OpenEvals/ple-harbor-traces (private).
+Score a split run: `python -m harbor_hf.scoring --benchmark ple <part 1 job name> <part 2 job name>`.
+The terminus-2 ThinkingCap Q8_0 jobs 6b23c77c.../6b23c77e... were cancelled before any trial (switched to Pi).
+Jobs (label part job):
+  q38fn-q4 1/2 huggingface/6b23cbcfecc075d8acb91255
+  q38fn-q4 2/2 huggingface/6b23cbd00b2303e8158f350a
+  q38fn-iq1 1/2 huggingface/6b23cbd1ecc075d8acb9125d
+  q38fn-iq1 2/2 huggingface/6b23cbd3ecc075d8acb91260
+  q38fn-q2 1/2 huggingface/6b23cbd40b2303e8158f3512
+  q38fn-q2 2/2 huggingface/6b23cbd50b2303e8158f3515
+  tcap-q4km 1/2 huggingface/6b23cbd60b2303e8158f3517
+  tcap-q4km 2/2 huggingface/6b23cbd8ecc075d8acb91268
+  quasar-q4xl 1/2 huggingface/6b23cbd9ecc075d8acb9126a
+  quasar-q4xl 2/2 huggingface/6b23cbda0b2303e8158f3523
+  gsq-iq3s 1/2 huggingface/6b23cbdb0b2303e8158f3525
+  gsq-iq3s 2/2 huggingface/6b23cbdd0b2303e8158f3527
+  qwen4-q4 1/2 huggingface/6b23cbdeecc075d8acb9127c
+  qwen4-q4 2/2 huggingface/6b23cbdf0b2303e8158f353a
+  gsq-q4ks 1/2 huggingface/6b23cbe0ecc075d8acb91288
+  gsq-q4ks 2/2 huggingface/6b23cbe1ecc075d8acb9128a
+  gsq-q3kxl 1/2 huggingface/6b23cbe30b2303e8158f353e
+  gsq-q3kxl 2/2 huggingface/6b23cbe40b2303e8158f3542
+  quasar-q4km 1/2 huggingface/6b23cbe50b2303e8158f3545
+  quasar-q4km 2/2 huggingface/6b23cbe6ecc075d8acb91294
+  gsq-iq3xxs 1/2 huggingface/6b23cbe70b2303e8158f354d
+  gsq-iq3xxs 2/2 huggingface/6b23cbe9ecc075d8acb912a1
+  qwen4-q8 1/2 huggingface/6b23cbea0b2303e8158f3557
+  qwen4-q8 2/2 huggingface/6b23cbeb0b2303e8158f355d
+  gsq-q2kxl 1/2 huggingface/6b23cbececc075d8acb912ae
+  gsq-q2kxl 2/2 huggingface/6b23cbed0b2303e8158f3564
+  tcap-q8 1/2 huggingface/6b23c8bfecc075d8acb90d92
+  tcap-q8 2/2 huggingface/6b23c8c0ecc075d8acb90d97
+  tcap-fp8 1/1 huggingface/6b23c8c10b2303e8158f30b6
+  qwen4-exl3 1/2 huggingface/6b23c8c3ecc075d8acb90d9c
+  qwen4-exl3 2/2 huggingface/6b23c8c4ecc075d8acb90da1
+
 ## PLE dataset revision cff3e54 and world images (2026-12-15)
 
 The dataset was re-published on 2026-12-11 as a single commit `cff3e54` (9ca4de8 is gone); `ple.yaml`
