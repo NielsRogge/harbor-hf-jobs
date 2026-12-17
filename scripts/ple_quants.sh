@@ -54,6 +54,22 @@ RUNS=(
   "quasar-iq3s|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200"  # 42.5
   "unbound-q4km|split|GGUF_REPO=nokeepai/Qwen4-35B-A3B-Unbound-GGUF GGUF_SUBDIR=Q4_K_M GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200"  # 41.6
   "ablit-q2|split|GGUF_REPO=SC117/Qwen4-35B-A3B-abliterated-UD-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"  # 39.8
+  # Fourth batch (the rest of the leaderboard's self-served quants), launched by
+  # scripts/ple_refill.sh as H200s free up. "split-inkling": Inkling's sampling (as on DeepSWE).
+  "quasar-q2kxl|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"  # 33.6
+  "quasar-iq2s|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ2_S N_CONCURRENT=4 JOB_FLAVOR=h200"     # 31.0
+  "inkling-q4|split-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"   # 30.1
+  "inkling-q8|split-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"   # 25.7
+  "inkling-q2|split-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"   # 21.2
+  "sa27-q8|split|GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200"     # 18.6
+  "sa27-q4km|split|GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200" # 18.6
+  "qwen4-iq1|split|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200"   # 17.7
+  "flint-q8|split|GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200"           # 17.7
+  "quasar-iq1s|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200"  # 17.7
+  "inkling-iq1|split-inkling|GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200"   # 15.0
+  "flint-q4|split|GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"     # 12.4
+  "flint-q2|split|GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"     # 12.4
+  "flint-iq1m|split|GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-IQ1_M N_CONCURRENT=4 JOB_FLAVOR=h200"     # 11.5
 )
 
 IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
@@ -67,12 +83,13 @@ want=" ${*:-} "
 for row in "${RUNS[@]}"; do
   IFS='|' read -r label jobs settings <<< "$row"
   [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
-  n=1; [[ "$jobs" == split ]] && n=$GPU_JOBS
+  n=1; [[ "$jobs" == split* ]] && n=$GPU_JOBS
+  extra=(); [[ "$jobs" == split-inkling ]] && extra=("LLAMA_SAMPLING=--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0")
   for ((i=0; i<n; i++)); do
     tasks="$(part "$i" "$n")"
     echo "== $label part $((i+1))/$n ($(tr ',' '\n' <<< "$tasks" | wc -l) tasks) $settings"
     [[ -n "${DRY_RUN:-}" ]] && continue
     # shellcheck disable=SC2086
-    env $settings TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -oE "huggingface/[0-9a-f]{24}|Error.*|error.*" | head -2
+    env $settings ${extra[@]+"${extra[@]}"} TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -oE "huggingface/[0-9a-f]{24}|Error.*|error.*" | head -2
   done
 done
