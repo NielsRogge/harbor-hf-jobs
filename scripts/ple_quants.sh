@@ -10,6 +10,8 @@
 #
 #   scripts/ple_quants.sh [LABEL ...]   # default: every run below (first six, then the next batch)
 #   DRY_RUN=1  print the launches only
+#   PLE_FLAVOR=rtx-pro-6000  run the listed H200 runs on another flavor (outside the H200 cap; the
+#              Qwen4-35B-A3B quants up to ~Q4 fit one RTX PRO 6000, as on DeepSWE)
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE (huggingface), TRACES_REPO (OpenEvals/ple-harbor-traces)
 # and the judge key (JUDGE_API_KEY or ~/.config/harbor-hf-jobs/judge_api_key).
@@ -82,6 +84,7 @@ part() {  # part <i> <n>: every n-th task starting at i
 want=" ${*:-} "
 for row in "${RUNS[@]}"; do
   IFS='|' read -r label jobs settings <<< "$row"
+  [[ -n "${PLE_FLAVOR:-}" ]] && settings="${settings/JOB_FLAVOR=h200/JOB_FLAVOR=$PLE_FLAVOR}"
   [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
   n=1; [[ "$jobs" == split* ]] && n=$GPU_JOBS
   extra=(); [[ "$jobs" == split-inkling ]] && extra=("LLAMA_SAMPLING=--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0")
