@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# PLE (29 dev tasks, terminus-2, 1 attempt) for the six best self-served quants on the Local LLM
+# PLE (29 dev tasks, Pi harness, 1 attempt) for the six best self-served quants on the Local LLM
 # Leaderboard (OpenEvals/local-llm-leaderboard, DeepSWE pass rate, 2026-12-17), with the same
-# serving as their DeepSWE runs. TIMEOUT_MULTIPLIER 2.0: the Qwen4 UD-Q4_K_XL smoke run
+# serving as their DeepSWE runs. Agent: Pi (pi.dev, harbor_hf/pi_agent.py) in the task sandbox,
+# reaching the job's model server through the relay on its exposed port (MODEL_RELAY_UPSTREAM). TIMEOUT_MULTIPLIER 2.0: the Qwen4 UD-Q4_K_XL smoke run
 # (job 6b211a8b382910e4f024b995) took ~1.5x the API's wall time per trial.
 # llama.cpp / TabbyAPI runs (4 slots) are split into GPU_JOBS jobs so each stays well inside
 # JOB_TIMEOUT; the vLLM run (16 at a time) is one job. Score a split run with
@@ -17,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${HF_BILL_TO:?}" "${HF_JOBS_NAMESPACE:?}" "${TRACES_REPO:?}"
 [[ "$TRACES_REPO" == OpenEvals/* ]] || { echo "TRACES_REPO must be in OpenEvals/"; exit 1; }
-export BENCHMARK=ple N_ATTEMPTS=1 TIMEOUT_MULTIPLIER="${TIMEOUT_MULTIPLIER:-2.0}" JOB_TIMEOUT="${JOB_TIMEOUT:-24h}"
+export BENCHMARK=ple AGENT="${AGENT:-pi}" N_ATTEMPTS=1 TIMEOUT_MULTIPLIER="${TIMEOUT_MULTIPLIER:-2.0}" JOB_TIMEOUT="${JOB_TIMEOUT:-24h}"
 TASK_LIST="backfeed-energization-reply,cooling-water-flush-plan,data-center-site-model,data-hall-device-takeoff,data-hall-mep-routing,data-hall-mep-routing-offset,division-26-specifications,emergency-spillway-check,engineers-estimate-check,eor-review-corrections,fill-compaction-acceptance,fire-solve-convergence,fire-test-validation-memo,footing-settlement-verification,foundation-strategy,frame-extension-method,heat-rejection-life-cycle-cost,landscape-sheet-revision,les-mesh-resolution,lv-cable-sizing,mv-conveyance-study,permission-to-operate-memo,pre-application-capacity-response,roof-deck-design,seismic-diaphragm-shear,shoring-design-verification,solar-supplemental-review,solar-witness-test-package,wind-diaphragm-shear"
 GPU_JOBS="${GPU_JOBS:-2}"
 
