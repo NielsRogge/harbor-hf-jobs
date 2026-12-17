@@ -15,7 +15,7 @@ PLAN.md lists what is queued and why.
 
 A spec is the exact `hf jobs run` that scripts/launch_job.sh would make (image, command, env,
 flavor, labels, exposed port), captured with a stand-in `hf` on PATH, so a queued run is launched
-just as by hand, from the committed GIT_REF. Each job carries the label queue=<suite>.<key>; the
+just as by hand, from the committed GIT_REF. Each job carries the label queue=<suite>__<key>; the
 controller launches a key again only if its last job ended in ERROR (at most MAX_TRIES times).
 Secrets: only HF_TOKEN goes to the launched jobs (DeepSWE and Terminal-Bench need no other).
 
@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -201,7 +202,7 @@ def build(suite: str, only: list[str]) -> None:
                     sys.exit(f"{key}: launch_job.sh failed\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
                 spec = json.loads(lines[0])
                 spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
-                spec["labels"]["queue"] = f"{suite}.{spec['key']}"
+                spec["labels"]["queue"] = f"{suite}__{spec['key']}"
                 specs.append(spec)
                 print(spec["key"], spec.get("flavor"), len(part), "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)
@@ -224,9 +225,13 @@ def say(*a):
 
 
 def load(suites: list[str]) -> list[dict]:
-    if os.environ.get("QUEUE_B64"):  # in the controller job
-        allq = json.loads(base64.b64decode(os.environ["QUEUE_B64"]))
-        return [s for name in suites for s in allq[name]]
+    if os.environ.get("QUEUE_B64"):  # in the controller job: specs without the code archive
+        allq = json.loads(zlib.decompress(base64.b64decode(os.environ["QUEUE_B64"])))
+        code = {k: v for k, v in os.environ.items() if k.startswith("CODE_B64_")}
+        out = [s for name in suites for s in allq[name]]
+        for s in out:
+            s["env"].update(code)
+        return out
     return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
 
 
@@ -309,11 +314,21 @@ def main() -> None:
     elif cmd == "submit":
         api = _api()
         allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
+        # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
+        codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)
+                 for q in allq.values() for s in q}
+        assert len(codes) == 1, "specs built from different commits: rebuild them"
+        shared = json.loads(codes.pop())
+        for q in allq.values():
+            for s in q:
+                s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
+        packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
+        assert len(packed) < 120_000, len(packed)
         code = base64.b64encode(Path(__file__).read_bytes()).decode()
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
                         command=["bash", "-c", "pip -q install huggingface_hub && echo $CODE_B64 | base64 -d > /q.py "
                                  f"&& python -u /q.py run {' '.join(args)}"],
-                        env={"CODE_B64": code, "QUEUE_B64": base64.b64encode(json.dumps(allq).encode()).decode(),
+                        env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                         labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)})
