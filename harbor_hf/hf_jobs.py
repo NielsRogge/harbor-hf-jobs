@@ -90,6 +90,7 @@ Environment variables:
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_RUN_ATTEMPTS              attempts for a Dockerfile RUN step that failed on a download (default 3)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
     HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
                                       COPY/ADD ({task}, {task_lower}, {hash}; harbor_hf/dockerfile.py):
@@ -144,6 +145,13 @@ from huggingface_hub import Sandbox
 
 from harbor_hf import registry
 from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
+
+# Output of a Dockerfile RUN step that failed on a download rather than on the step itself.
+_TRANSIENT_FETCH = re.compile(
+    r"Failed to fetch|Mirror sync in progress|Hash Sum mismatch|unexpected size|"
+    r"Temporary failure resolving|Could not resolve|Could not connect|Connection (?:timed out|reset|refused)|"
+    r"Unable to connect|404\s+Not Found|503\s+Service Unavailable|Unable to fetch some archives|"
+    r"Some index files failed to download", re.I)
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -645,6 +653,41 @@ for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}
   [ $i = 2 ] && { grep -iE "error|fail" /tmp/.mswea-install.log | tail -8; tail -5 /tmp/.mswea-install.log; exit 1; }; sleep 5; done
 rm -rf /tmp/.uv-cache; chmod -R a+rX $M
 MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
+""",
+    # Pi (pi.dev, @mariozechner/pi-coding-agent) on a private Node in /opt/hf-pi-node, so the
+    # task's own Node (if any) is untouched. Launcher on PATH; harbor_hf/pi_agent.py runs it.
+    "pi": r"""set -e
+N=/opt/hf-pi-node; mkdir -p $N
+U=https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.gz
+if ls /lib/ld-musl-* >/dev/null 2>&1; then U=https://unofficial-builds.nodejs.org/download/release/v22.21.1/node-v22.21.1-linux-x64-musl.tar.gz; fi
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/node.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/node.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/node.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates libstdc++ >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
+for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @mariozechner/pi-coding-agent@{version} \
+  >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
+# The model relay is a Python script started outside this shell's PATH: link a python3 at a fixed
+# path (the image's own, e.g. from conda; else a standalone uv-managed one).
+P=/opt/hf-pi-py; mkdir -p $P/bin
+if command -v python3 >/dev/null 2>&1; then
+  ln -sf "$(command -v python3)" $P/bin/python3
+else
+  U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz; fetch && mv /tmp/node.tgz /tmp/uv.tgz
+  tar -xzf /tmp/uv.tgz -C $P/bin --strip-components=1 && rm -f /tmp/uv.tgz
+  UV_PYTHON_INSTALL_DIR=$P/python UV_CACHE_DIR=/tmp/.uv-cache $P/bin/uv python install 3.12 >/tmp/.pi-py.log 2>&1 \
+    || { tail -5 /tmp/.pi-py.log; exit 1; }
+  ln -sf "$(UV_PYTHON_INSTALL_DIR=$P/python $P/bin/uv python find 3.12)" $P/bin/python3
+  rm -rf /tmp/.uv-cache; chmod -R a+rX $P; $P/bin/python3 --version
+fi
+JS=$(readlink -f $N/bin/pi)
+printf '#!/bin/sh\nexec %s/bin/node %s "$@"\n' "$N" "$JS" > /usr/local/bin/pi
+chmod 755 /usr/local/bin/pi; chmod -R a+rX $N; rm -rf /root/.npm
+PI_OFFLINE=1 pi --version
 """,
 }
 
@@ -1222,10 +1265,23 @@ class HFJobsEnvironment(BaseEnvironment):
         # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
         # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
         # one R install step takes longer than its 1000 s).
-        res = await self._raw_exec(
-            command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=None,
-        )
+        # A step that failed on a download (package mirror mid-sync, 404 from a stale index, DNS
+        # or connection error) is retried with a backoff: apt has no retries by default, and
+        # one flaky mirror otherwise fails the whole trial. Other failures are final, since
+        # rerunning an arbitrary step is not always safe.
+        attempts = max(int(os.environ.get("HF_JOBS_RUN_ATTEMPTS", "3")), 1)
+        for attempt in range(1, attempts + 1):
+            res = await self._raw_exec(
+                command, cwd=self._state.workdir, env=build_env,
+                user=user or self._state.user, timeout_sec=None,
+            )
+            out = f"{res.stdout or ''}\n{res.stderr or ''}"
+            if res.return_code == 0 or attempt == attempts or not _TRANSIENT_FETCH.search(out):
+                break
+            wait = 60 * 3 ** (attempt - 1) + random.uniform(0, 30)
+            self.logger.warning(f"RUN failed on a download (attempt {attempt}/{attempts}), "
+                                f"retrying in {wait:.0f}s: {out.strip()[-300:]}")
+            await asyncio.sleep(wait)
         if res.return_code != 0:
             raise DockerfileReplayError(
                 f"RUN failed ({res.return_code}): {command}\n{(res.stdout or '')[-2000:]}"
@@ -1377,7 +1433,8 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
-        find_py = "PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
+        find_py = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 "
+                   "/opt/hf-pi-py/bin/python3 2>/dev/null | head -1); ")
         await asyncio.to_thread(
             sbx.run,
             f"chmod 600 {_RELAY_TOKEN_PATH}; {find_py}"
