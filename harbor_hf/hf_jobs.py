@@ -73,6 +73,8 @@ Environment variables:
     HF_TOKEN                          token with job.write on the namespace
     HF_JOBS_NAMESPACE                 user or org to run and bill Jobs under
     HF_JOBS_FLAVOR                    force the flavor of CPU tasks instead of sizing from the task
+    HF_JOBS_TASK_FLAVORS              per-task flavors, "task=flavor,task=flavor" (task dir names); wins
+                                      over sizing and HF_JOBS_FLAVOR, for agent and verifier sandboxes alike
     HF_JOBS_GPU_FLAVOR                force the flavor of tasks that need GPUs (default: the cheapest
                                       GPU flavor matching the task's gpus/gpu_types; H100 -> h200)
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
@@ -962,6 +964,10 @@ class HFJobsEnvironment(BaseEnvironment):
         return sorted(ports)
 
     def _flavor(self) -> str:
+        per_task = dict(part.strip().split("=", 1) for part in
+                        os.environ.get("HF_JOBS_TASK_FLAVORS", "").split(",") if "=" in part)
+        if flavor := per_task.get(self._task_name):
+            return flavor.strip()
         cpus = self._effective_cpus or 1
         mem_gb = (self._effective_memory_mb or 1024) / 1024
         if self._effective_gpus > 0:
