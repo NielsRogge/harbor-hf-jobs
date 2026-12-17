@@ -8,7 +8,7 @@
 # JOB_TIMEOUT; the vLLM run (16 at a time) is one job. Score a split run with
 #   python -m harbor_hf.scoring --benchmark ple <job name part 1> <job name part 2>
 #
-#   scripts/ple_quants.sh [LABEL ...]   # default: every run below
+#   scripts/ple_quants.sh [LABEL ...]   # default: every run below (first six, then the next batch)
 #   DRY_RUN=1  print the launches only
 #
 # Needs HF_BILL_TO / HF_JOBS_NAMESPACE (huggingface), TRACES_REPO (OpenEvals/ple-harbor-traces)
@@ -30,6 +30,18 @@ RUNS=(
   "tcap-fp8|one|VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200"  # 57.5
   "q38fn-q2|split|GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q2_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200"  # 57.5
   "qwen4-exl3|split|EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000"                                   # 57.5
+  # Next batch (ranks 7-17 on DeepSWE, NVFP4 left out: FP4 needs the RTX PRO 6000, not H200).
+  # The GSQ-RCO Q4_K_S / Q3_K_XL DeepSWE runs were on an RTX PRO 6000; here on H200, same llama.cpp.
+  "tcap-q4km|split|GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200"   # 55.8
+  "quasar-q4xl|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"              # 54.0
+  "gsq-iq3s|split|GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200"   # 54.0
+  "qwen4-q4|split|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200"                 # 53.1
+  "gsq-q4ks|split|GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf GGUF_QUANT=Q4_K_S N_CONCURRENT=4 JOB_FLAVOR=h200"  # 53.1
+  "gsq-q3kxl|split|GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf GGUF_QUANT=Q3_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200" # 53.1
+  "quasar-q4km|split|GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200"              # 52.2
+  "gsq-iq3xxs|split|GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=h200" # 52.2
+  "qwen4-q8|split|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200"                       # 51.3
+  "gsq-q2kxl|split|GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200" # 51.3
 )
 
 IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
