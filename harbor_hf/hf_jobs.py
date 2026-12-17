@@ -671,6 +671,16 @@ fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null;
 tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
 for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @mariozechner/pi-coding-agent@{version} \
   >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
+# The model relay is a Python script: images without python3 get a standalone one (uv-managed).
+if ! command -v python3 >/dev/null 2>&1; then
+  P=/opt/hf-pi-py; mkdir -p $P/bin
+  U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz; fetch && mv /tmp/node.tgz /tmp/uv.tgz
+  tar -xzf /tmp/uv.tgz -C $P/bin --strip-components=1 && rm -f /tmp/uv.tgz
+  UV_PYTHON_INSTALL_DIR=$P/python UV_CACHE_DIR=/tmp/.uv-cache $P/bin/uv python install 3.12 >/tmp/.pi-py.log 2>&1 \
+    || { tail -5 /tmp/.pi-py.log; exit 1; }
+  ln -sf "$(UV_PYTHON_INSTALL_DIR=$P/python $P/bin/uv python find 3.12)" $P/bin/python3
+  rm -rf /tmp/.uv-cache; chmod -R a+rX $P; $P/bin/python3 --version
+fi
 JS=$(readlink -f $N/bin/pi)
 printf '#!/bin/sh\nexec %s/bin/node %s "$@"\n' "$N" "$JS" > /usr/local/bin/pi
 chmod 755 /usr/local/bin/pi; chmod -R a+rX $N; rm -rf /root/.npm
@@ -1392,7 +1402,8 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
-        find_py = "PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
+        find_py = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 "
+                   "/opt/hf-pi-py/bin/python3 2>/dev/null | head -1); ")
         await asyncio.to_thread(
             sbx.run,
             f"chmod 600 {_RELAY_TOKEN_PATH}; {find_py}"
