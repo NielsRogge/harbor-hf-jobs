@@ -110,7 +110,7 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
 
 ## PLE quant runs with Pi 1.10 + MCP (launched 2026-12-17 ~12:55 UTC)
 
-27 quants from the Local LLM Leaderboard (DeepSWE ranks 1-28 among self-served runs; NVFP4 left out),
+Quants from the Local LLM Leaderboard (all self-served runs except NVFP4, in DeepSWE rank order),
 `scripts/ple_quants.sh`: AGENT=pi, Pi 1.10.0 (`@earendil-works/pi-coding-agent`) with the task's MCP
 servers through Pi's built-in MCP (exposure `direct`, `harbor_hf/pi_agent.py`), 1 attempt,
 TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h, dataset cff3e54, text only (no image input). llama.cpp /
@@ -118,6 +118,17 @@ TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); the two vLLM runs (Think
 reasoning xhigh) are one job each (16 at a time). 50 H200 (the cap) + 2 RTX PRO 6000 (EXL3).
 Traces: OpenEvals/ple-harbor-traces (private). Expected ~9-10 h per llama.cpp job (unmeasured for Pi).
 Score a split run: `python -m harbor_hf.scoring --benchmark ple <part 1 job name> <part 2 job name>`.
+
+H200 cap incident (13:05-13:10 UTC): `hf jobs ps` without `--limit 0` lists only 100 jobs (mostly
+sandboxes), so the counts missed another session's 10 DeepSWE DeepSeek-V4.1-Flash UD-IQ2_XXS h200x2 jobs
+(20 H200, running since Dec 16/17). The launches above therefore put the total at 70, and a refill pass
+briefly launched 28 more H200 jobs (cancelled within ~2 min, before loading models). Fixed by cancelling
+the ten 2-job runs of the third batch (qwen4-q2, swift-q4, gsq-iq2s, gsq-q3kxxs, ablit-q4, gsq-q3k,
+quasar-q8, quasar-iq3s, unbound-q4km, ablit-q2): back to 50 (30 ours + 20 DeepSeek). Running now:
+the first 16 quants + swift-fp8. `scripts/ple_refill.sh` (now `--limit 0`) relaunches those ten and
+then the fourth batch (QUASAR Q2_K_XL/IQ2_S/IQ1_S, Inkling 2 Mini GGUFs, Qwen3.8-27B super-adapter,
+Qwen4 UD-IQ1_S, Flint v1.1) in rank order as H200s free up, from a queue file in the session
+scratchpad. AGENTS.md now says `--limit 0`.
 
 History: a first launch at ~11:30 used Pi 0.73.1 (`@mariozechner/`, May 2026), which has no MCP, so the
 12 world tasks had no apps tools; all 31 of its jobs were cancelled after ~1 h. Pi 1.10 smoke
