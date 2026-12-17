@@ -654,6 +654,28 @@ for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}
 rm -rf /tmp/.uv-cache; chmod -R a+rX $M
 MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
 """,
+    # Pi (pi.dev, @mariozechner/pi-coding-agent) on a private Node in /opt/hf-pi-node, so the
+    # task's own Node (if any) is untouched. Launcher on PATH; harbor_hf/pi_agent.py runs it.
+    "pi": r"""set -e
+N=/opt/hf-pi-node; mkdir -p $N
+U=https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.gz
+if ls /lib/ld-musl-* >/dev/null 2>&1; then U=https://unofficial-builds.nodejs.org/download/release/v22.21.1/node-v22.21.1-linux-x64-musl.tar.gz; fi
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/node.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/node.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/node.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates libstdc++ >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
+for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @mariozechner/pi-coding-agent@{version} \
+  >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
+JS=$(readlink -f $N/bin/pi)
+printf '#!/bin/sh\nexec %s/bin/node %s "$@"\n' "$N" "$JS" > /usr/local/bin/pi
+chmod 755 /usr/local/bin/pi; chmod -R a+rX $N; rm -rf /root/.npm
+PI_OFFLINE=1 pi --version
+""",
 }
 
 

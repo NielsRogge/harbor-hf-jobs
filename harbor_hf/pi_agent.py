@@ -1,0 +1,177 @@
+"""Pi (pi.dev) as an in-sandbox harness, reaching the model through the HF Jobs relay.
+
+Harbor's ``Pi`` agent installs Node with nvm and pi from npm at agent setup, which HF sandboxes
+run confined. HF_JOBS_AGENT_PREINSTALL=pi@<version> installs it during sandbox setup instead
+(harbor_hf/hf_jobs.py), so install() here only checks that it is there.
+
+Pi talks to the relay (OPENAI_BASE_URL, a dummy key) as a custom OpenAI Chat Completions
+provider written to ~/.pi/agent/models.json. Pi compacts the conversation on its own when it
+nears ``context_window`` (summarising older turns, keeping the most recent ``keep_recent_tokens``).
+
+Pi writes no ATIF trajectory, so after the run its JSON event stream (pi.txt) is converted to
+agent/trajectory.json, which harbor_hf.traces / harbor_hf.live upload like any other harness's.
+
+Use with: agents[].import_path = harbor_hf.pi_agent:PreinstalledPi
+"""
+
+from __future__ import annotations
+
+import json
+import shlex
+from datetime import datetime, timezone
+from typing import override
+
+from harbor.agents.installed.base import with_prompt_template
+from harbor.agents.installed.pi import Pi
+from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
+
+PROVIDER = "hfrelay"
+_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
+
+
+def _ts(ms) -> str | None:
+    try:
+        return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _text(content) -> str:
+    if isinstance(content, str):
+        return content
+    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict) and c.get("type") == "text")
+
+
+class PreinstalledPi(Pi):
+    def __init__(self, *args, model_id: str = "model", base_url: str = "", effort: str = "",
+                 context_window: int = 262144, max_tokens: int = 32768,
+                 reserve_tokens: int = 16384, keep_recent_tokens: int = 20000, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._model_id = model_id
+        self._base_url = base_url
+        self._effort = effort or ""
+        self._context_window = int(context_window)
+        self._max_tokens = int(max_tokens)
+        self._reserve = int(reserve_tokens)
+        self._keep_recent = int(keep_recent_tokens)
+
+    @override
+    def get_version_command(self) -> str | None:
+        return "PI_OFFLINE=1 pi --version"
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        res = await environment.exec("PI_OFFLINE=1 pi --version")
+        if res.return_code != 0:
+            raise RuntimeError("pi is not preinstalled (HF_JOBS_AGENT_PREINSTALL=pi@<version>)")
+
+    def _config(self) -> tuple[dict, dict, str | None]:
+        model: dict = {"id": self._model_id, "reasoning": True, "contextWindow": self._context_window,
+                       "maxTokens": self._max_tokens}
+        compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
+        thinking = None
+        effort = self._effort.lower()
+        if effort in ("", "default"):
+            compat["supportsReasoningEffort"] = False  # send no effort: the provider's default
+        elif effort in _LEVELS:
+            thinking = effort
+        else:  # e.g. DeepSeek's "max": pi's top level, sent as the provider's value
+            thinking = "xhigh"
+            model["thinkingLevelMap"] = {"xhigh": effort}
+        models = {"providers": {PROVIDER: {"baseUrl": self._base_url, "api": "openai-completions",
+                                           "apiKey": "OPENAI_API_KEY", "compat": compat,
+                                           "models": [model]}}}
+        settings = {"compaction": {"enabled": True, "reserveTokens": self._reserve,
+                                   "keepRecentTokens": self._keep_recent},
+                    "enableInstallTelemetry": False}
+        return models, settings, thinking
+
+    @override
+    @with_prompt_template
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        models, settings, thinking = self._config()
+        setup = (
+            'mkdir -p "$HOME/.pi/agent" /logs/agent/pi/sessions && '
+            f"printf %s {shlex.quote(json.dumps(models))} > \"$HOME/.pi/agent/models.json\" && "
+            f"printf %s {shlex.quote(json.dumps(settings))} > \"$HOME/.pi/agent/settings.json\""
+        )
+        await self.exec_as_agent(environment, command=setup)
+        flags = f"--thinking {thinking} " if thinking else ""
+        await self.exec_as_agent(
+            environment,
+            command=(
+                "pi --print --mode json --session-dir /logs/agent/pi/sessions "
+                f"--provider {PROVIDER} --model {shlex.quote(self._model_id)} {flags}"
+                f"{shlex.quote(instruction)} "
+                f"2>&1 </dev/null | grep --line-buffered -v '\"type\":\"message_update\"' "
+                f"| tee /logs/agent/{self._OUTPUT_FILENAME}"
+            ),
+            env={"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"},
+        )
+
+    @override
+    def populate_context_post_run(self, context: AgentContext) -> None:
+        super().populate_context_post_run(context)
+        out = self.logs_dir / self._OUTPUT_FILENAME
+        if out.exists():
+            try:
+                self._write_trajectory(out, context)
+            except Exception as e:  # the trace is extra; never fail the trial on it
+                self.logger.warning(f"pi trajectory conversion failed: {e!r}")
+
+    def _write_trajectory(self, out, context: AgentContext) -> None:
+        steps: list[dict] = []
+        session_id = None
+        compactions = 0
+        pending: dict | None = None  # the last assistant step, to attach tool results to
+
+        def add(step: dict) -> None:
+            step["step_id"] = len(steps) + 1
+            steps.append(step)
+
+        for line in out.read_text(errors="replace").splitlines():
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            kind = ev.get("type")
+            if kind == "session":
+                session_id = ev.get("id")
+            elif kind == "compaction_end" or kind == "compaction":
+                compactions += 1
+                add({"source": "system", "message": f"[pi compacted the context ({compactions})]"})
+            elif kind == "message_end":
+                m = ev.get("message") or {}
+                role, ts = m.get("role"), _ts(m.get("timestamp"))
+                if role == "user":
+                    add({"source": "user", "message": _text(m.get("content")), "timestamp": ts})
+                elif role == "assistant":
+                    content = m.get("content") or []
+                    thinking = "\n".join(c.get("thinking", "") for c in content
+                                         if isinstance(c, dict) and c.get("type") == "thinking")
+                    calls = [{"tool_call_id": c.get("id"), "function_name": c.get("name"),
+                              "arguments": c.get("arguments") or {}}
+                             for c in content if isinstance(c, dict) and c.get("type") == "toolCall"]
+                    pending = {"source": "agent", "message": _text(content), "timestamp": ts,
+                               "model_name": m.get("model"), "reasoning_content": thinking or None,
+                               "tool_calls": calls or None, "observation": {"results": []}}
+                    if m.get("stopReason") == "error" and m.get("errorMessage"):
+                        pending["message"] = (pending["message"] + f"\n[error] {m['errorMessage']}").strip()
+                    add(pending)
+                elif role == "toolResult":
+                    res = {"source_call_id": m.get("toolCallId"), "content": _text(m.get("content"))}
+                    if pending is not None:
+                        pending["observation"]["results"].append(res)
+                    else:
+                        add({"source": "user", "message": res["content"], "timestamp": ts})
+        traj = {
+            "schema_version": "ATIF-v1.7",
+            "session_id": session_id,
+            "agent": {"name": "pi", "version": self._version, "model_name": self.model_name,
+                      "extra": {"compactions": compactions, "context_window": self._context_window}},
+            "steps": steps,
+            "final_metrics": {"total_prompt_tokens": context.n_input_tokens,
+                              "total_completion_tokens": context.n_output_tokens},
+        }
+        (self.logs_dir / "trajectory.json").write_text(json.dumps(traj, ensure_ascii=False))
