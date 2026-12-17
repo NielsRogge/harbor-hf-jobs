@@ -100,6 +100,10 @@ class PreinstalledPi(Pi):
         )
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
+        # Pi's CLI has no "--": a message starting with "-" is read as an option and one starting
+        # with "@" as a file to attach. A leading newline keeps such an instruction a plain message.
+        if instruction.startswith(("-", "@")):
+            instruction = "\n" + instruction
         await self.exec_as_agent(
             environment,
             command=(
