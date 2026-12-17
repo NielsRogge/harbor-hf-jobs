@@ -12,6 +12,9 @@
 #   GGUF_NGRAM      a file of the repo to link in as the quant's last shard, e.g.
 #                   ngram/Qwen4-35B-A3B-ngram-BF16.gguf in ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, whose
 #                   builds ship only shard 1 of 2 and share one n-gram table as shard 2
+#   GGUF_DRAFT      a file of the repo to load as the speculative draft model (-md), e.g.
+#                   dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf in unsloth/DeepSeek-V4.1-Flash-1214-GGUF; pick the
+#                   speculation type in LLAMA_ARGS (e.g. --spec-type draft-dspark --spec-draft-n-max 3)
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -29,6 +32,14 @@ MODEL_DIR="${MODEL_DIR:-/models}"
 # The images ship llama-server's shared libraries (libllama*.so, libggml*.so) next to it.
 export LD_LIBRARY_PATH="$(dirname "$LLAMA_SERVER")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 PORT=8080
+# SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
+# publishes the port as https://$HF_JOB_ID--$PORT.hf.jobs behind HF-token auth.
+HOST=127.0.0.1
+if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
+  : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
+  HOST=0.0.0.0
+  export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
+fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 "$LLAMA_SERVER" --version 2>&1 | tail -2 || true
@@ -55,13 +66,21 @@ if [[ -n "${GGUF_NGRAM:-}" ]]; then
   ln -sf "$MODEL_DIR/$GGUF_NGRAM" "${MODEL_FILE%-00001-of-*}-$n-of-$n.gguf"
   echo "Linked $GGUF_NGRAM as shard $n of $n"
 fi
+DRAFT_ARGS=()
+if [[ -n "${GGUF_DRAFT:-}" ]]; then
+  hf download "$GGUF_REPO" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
+  DRAFT="$MODEL_DIR/$GGUF_DRAFT"
+  [[ "$DRAFT" == *.gguf_file ]] && { mv "$DRAFT" "${DRAFT%_file}"; DRAFT="${DRAFT%_file}"; }
+  DRAFT_ARGS=(-md "$DRAFT")
+  echo "Draft model: $DRAFT"
+fi
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
 
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # shellcheck disable=SC2086
-"$LLAMA_SERVER" -m "$MODEL_FILE" --host 127.0.0.1 --port "$PORT" --alias "$ALIAS" \
-  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics $SAMPLING ${LLAMA_ARGS:-} \
+"$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
+  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
   >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -93,6 +112,9 @@ metrics_loop() {
         gen=(y[2]-x[2])/dt; pp=(y[3]-x[3])/dt; gs=y[5]-x[5];
         printf "LLAMA_METRICS gen_tok_s=%.1f prompt_tok_s=%.1f in_flight=%d gen_tok_s_per_request=%s\n",
           gen, pp, y[4], (gs>0 ? sprintf("%.1f", (y[2]-x[2])/gs) : "-")}'
+      # Speculative decoding counters, when llama-server exports them (cumulative).
+      curl -sf "http://127.0.0.1:$PORT/metrics" | awk '/^llamacpp:[a-z_]*draft[a-z_]* /{s=s sprintf("%s=%s ", substr($1,10), $2)}
+        END{if (s != "") print "LLAMA_SPEC " s}' || true
     fi
     prev="$cur"
     sleep "$interval"

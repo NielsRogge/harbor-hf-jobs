@@ -1,11 +1,12 @@
 """Run a model on a Harbor benchmark with HF Jobs sandboxes and Inference Providers.
 
     python -m harbor_hf.run --benchmark ple [--tasks a,b] [--model-id org/name --provider p]
-        [--agent terminus-2|codex|oracle|nop] [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
+        [--agent terminus-2|codex|mini-swe-agent|claude-code|oracle|nop] [--sandbox hf-jobs|modal|e2b|daytona]
+        [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
 MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, INTERLEAVED_THINKING, AGENT_TIMEOUT,
-MODEL_BASE_URL), so
+MODEL_BASE_URL, RESUME_FROM), so
 scripts/launch_job.sh can pass them through; defaults come from the benchmark profile
 (harbor_hf/benchmarks/<name>.yaml, see harbor_hf/benchmark.py).
 
@@ -14,12 +15,21 @@ route; fetch the task dirs at the pinned revision (Hub repo) or from Harbor Hub;
 prepare hook; write a Harbor job config; run `harbor run -c`; stream traces + results to
 TRACES_REPO while it runs and upload the run archive at the end.
 
-Sandboxes run on HF Jobs (SANDBOX_BACKEND=hf, harbor_hf/hf_jobs.py) or on Modal
-(SANDBOX_BACKEND=modal, harbor_hf/modal_env.py: Harbor's Modal environment, images built on Modal
-and prebuilt once per run by harbor_hf/modal_prebuild.py; job names get a "-modal" tag).
+Sandboxes: SANDBOX=hf-jobs (default; harbor_hf.hf_jobs) or one of Harbor's own backends,
+SANDBOX=modal | e2b | daytona, which build the task images themselves (credentials: MODAL_TOKEN_ID
++ MODAL_TOKEN_SECRET, E2B_API_KEY, DAYTONA_API_KEY). With a Harbor backend, only tasks that backend
+can't run at all are left out (PROVIDER_UNSUPPORTED below); the rest run, and a provider's
+remaining limits show up as failed trials with their exception.
+
 Self-hosted models: MODEL_BASE_URL (an OpenAI-compatible /v1 endpoint, e.g. llama-server started
 by scripts/serve_llama.sh) replaces the router; MODEL_ID is then the served model name, PROVIDER
 is only a label, and MODEL_API_KEY (default "none") is sent as the key. terminus-2 only.
+
+Resuming a killed run: RESUME_FROM=<job>[,<job>...] (--resume-from) reads results/<job>.json of
+those runs from TRACES_REPO and runs only the selected tasks that don't yet have N_ATTEMPTS
+rewards there. Trials that ended without a reward (infra errors, the kill itself) count as not
+done. A task with some but not all of its attempts is run again for all N_ATTEMPTS. Score with
+`harbor_hf.scoring <job> ... <this job>`: the last run listed wins for each task.
 
 Harnesses:
   terminus-2  runs in the Harbor process and calls the router through LiteLLM.
@@ -30,6 +40,13 @@ Harnesses:
               sandbox setup (MSWEA_VERSION) and reaches the model through the relay.
               REASONING_EFFORT is sent as the chat request's reasoning_effort;
               MAX_TURNS sets its step limit (profile default: 500, as on Artificial Analysis).
+  claude-code Harbor's Claude Code agent (`claude -p`, bypassPermissions), preinstalled during
+              sandbox setup as the native binary (CC_VERSION; not CLAUDE_CODE_VERSION, which
+              a host running Claude Code sets itself). It speaks the Anthropic
+              Messages API, which the HF router serves natively; the relay passes /v1/messages
+              through with the token. CC_MAX_OUTPUT_TOKENS (default 64000; Claude Code
+              caps unknown models at 128k) and CC_AUTO_COMPACT_WINDOW (default 200000:
+              it would otherwise assume a 1M context for non-Claude models) set its limits.
 """
 
 from __future__ import annotations
@@ -50,6 +67,15 @@ from harbor_hf import benchmark
 
 ROUTER = "https://router.huggingface.co/v1"
 RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
+SANDBOXES = ["hf-jobs", "modal", "e2b", "daytona"]
+# What Harbor 0.20.0's own backends can't run at all (per trial they would only fail at once).
+# Modal and Daytona run docker-compose tasks with Docker-in-Docker and allocate GPUs.
+PROVIDER_UNSUPPORTED = {
+    "e2b": {"compose": "docker-compose task (Harbor's E2B backend has no compose support)",
+            "gpu": "needs a GPU (E2B has none)"},
+}
+PROVIDER_CREDENTIALS = {"modal": ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"], "e2b": ["E2B_API_KEY"],
+                        "daytona": ["DAYTONA_API_KEY"]}
 
 
 def _env(name: str, default=None):
@@ -65,9 +91,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--provider", default=_env("PROVIDER"))
     ap.add_argument("--model-base-url", default=_env("MODEL_BASE_URL"),
                     help="OpenAI-compatible endpoint to use instead of the HF router (terminus-2 only)")
-    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "oracle", "nop"],
+    ap.add_argument("--agent", default=_env("AGENT", "terminus-2"), choices=["terminus-2", "codex", "mini-swe-agent", "claude-code", "oracle", "nop"],
                     help="oracle runs each task's reference solution (solution/solve.sh) and nop changes "
                          "nothing: no model; they check which tasks the backend grades correctly")
+    ap.add_argument("--sandbox", default=_env("SANDBOX", "hf-jobs"), choices=SANDBOXES,
+                    help="sandbox backend (default hf-jobs)")
     ap.add_argument("--n-attempts", type=int, default=_env("N_ATTEMPTS"))
     ap.add_argument("--n-concurrent", type=int, default=_env("N_CONCURRENT"))
     ap.add_argument("--max-turns", type=int, default=_env("MAX_TURNS"))
@@ -76,10 +104,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--job-name", default=_env("JOB_NAME"))
     ap.add_argument("--jobs-dir", default=_env("JOBS_DIR", "jobs"))
     ap.add_argument("--traces-repo", default=_env("TRACES_REPO"))
-    ap.add_argument("--sandbox-backend", default=_env("SANDBOX_BACKEND", "hf"), choices=["hf", "modal"],
-                    help="where task sandboxes run: HF Jobs (harbor_hf.hf_jobs, default) or Modal "
-                         "(harbor_hf.modal_env; needs MODAL_TOKEN_ID/MODAL_TOKEN_SECRET)")
     ap.add_argument("--no-traces", action="store_true", help="do not upload traces")
+    ap.add_argument("--resume-from", default=_env("RESUME_FROM"),
+                    help="comma-separated earlier runs (job names) of the same model in TRACES_REPO; "
+                         "only tasks without N_ATTEMPTS rewards in them are run")
     ap.add_argument("--dry-run", action="store_true", help="prepare tasks and print the config only")
     ap.add_argument("--skip-unsupported", action="store_true", default=bool(_env("SKIP_UNSUPPORTED")),
                     help="drop tasks the backend can't run yet (compose, GPU, multi-stage without a "
@@ -129,6 +157,19 @@ def router_preflight(model: str, base_url: str | None = None) -> None:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
 
+def _flatten(root: Path, flat: Path) -> Path:
+    """Tasks nested in category folders (tasks/<domain>/<field>/<task>/) -> flat/<task> symlinks."""
+    if flat.exists():
+        shutil.rmtree(flat)
+    flat.mkdir(parents=True)
+    for toml in sorted(root.rglob("task.toml")):
+        link = flat / toml.parent.name
+        if link.exists():
+            raise SystemExit(f"Duplicate task name {toml.parent.name!r} under {root}")
+        link.symlink_to(toml.parent.resolve(), target_is_directory=True)
+    return flat
+
+
 def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
     """Materialise the task dirs locally; returns (task_root, task ids)."""
     st = profile.source_type
@@ -136,10 +177,15 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         from huggingface_hub import snapshot_download
 
         tdir = profile.source.get("tasks_dir", "tasks").strip("/")
-        patterns = [f"{tdir}/{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        nested = bool(profile.source.get("nested"))
+        # fnmatch's * also matches "/", so "<tdir>/*/<task>/*" finds a task at any depth.
+        sub = "*/" if nested else ""
+        patterns = [f"{tdir}/{sub}{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
         snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
+        if nested:
+            root = _flatten(root, dest / "_flat")
     elif st == "harbor_hub":
         subprocess.run(["harbor", "download", profile.fmt(profile.source["dataset"]), "-o", str(dest)],
                        check=True, stdout=subprocess.DEVNULL)
@@ -173,7 +219,8 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
     Two of compat's findings don't block a run here: a compose file with at most one service
     (no sidecars; PLE's world tasks ship one for local use), and Dockerfile replay limits when the
     agent environment starts from a prebuilt image (HF_JOBS_IMAGE_TEMPLATE or the task's
-    docker_image) instead of replaying the Dockerfile.
+    docker_image), or a separate verifier environment from HF_JOBS_IMAGE_TEMPLATE ({env} = tests,
+    {kind} = verifier), instead of replaying the Dockerfile.
     """
     import tomllib
 
@@ -185,18 +232,118 @@ def unsupported(root: Path, ids: list[str]) -> dict[str, str]:
         task = root / t
         prebuilt = have_template or bool(tomllib.loads((task / "task.toml").read_text())
                                          .get("environment", {}).get("docker_image"))
+        problems = compat.task_problems(task)
         keep = []
-        for p in compat.task_problems(task):
+        for p in problems:
             env_dir = task / ("tests" if p.startswith("verifier env") else "environment")
             if "docker-compose" in p and _compose_services(env_dir) <= 1:
                 continue
-            if (p.startswith("agent env: ") and prebuilt
+            # A separate verifier image can come from the template too ({env} = tests).
+            if (((p.startswith("agent env: ") and prebuilt)
+                    or (p.startswith("verifier env: ") and have_template))
                     and not any(k in p for k in ("docker-compose", "GPU", "no flavor"))):
                 continue
             keep.append(p)
         if keep:
             out[t] = "; ".join(dict.fromkeys(keep))
     return out
+
+
+def provider_unsupported(sandbox: str, root: Path, ids: list[str]) -> dict[str, str]:
+    """Tasks a Harbor backend (modal, e2b, daytona) can't run at all, with the reason."""
+    import tomllib
+
+    rules = PROVIDER_UNSUPPORTED.get(sandbox, {})
+    out: dict[str, str] = {}
+    for t in ids:
+        env = tomllib.loads((root / t / "task.toml").read_text()).get("environment", {})
+        why = []
+        if "compose" in rules and _compose_services(root / t / "environment") > 1:
+            why.append(rules["compose"])
+        if "gpu" in rules and int(env.get("gpus") or 0) > 0:
+            why.append(rules["gpu"])
+        if why:
+            out[t] = "; ".join(why)
+    return out
+
+
+def environment_config(sandbox: str, sandbox_lifetime: int | None = None) -> dict:
+    if sandbox == "hf-jobs":
+        return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
+    missing = [v for v in PROVIDER_CREDENTIALS[sandbox] if not _env(v)]
+    if missing:
+        raise SystemExit(f"SANDBOX={sandbox} needs {', '.join(missing)}")
+    if sandbox == "modal":
+        # New workspaces default to builder 2023.12, which modal>=1.7 refuses (ConflictError).
+        os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
+    if sandbox == "modal":  # decodes command output leniently (harbor_hf/providers.py)
+        # Backstops for sandboxes nobody stops (e.g. the orchestrator was killed): a hard lifetime
+        # and termination after 30 min without any exec. Modal's default lifetime is 24 h, which let
+        # a cancelled run's sandboxes bill for hours (2026-12-07).
+        return {"import_path": "harbor_hf.providers:ModalEnvironment", "force_build": False, "delete": True,
+                "kwargs": {"sandbox_timeout_secs": int(_env("MODAL_SANDBOX_TIMEOUT_SEC", sandbox_lifetime or 6 * 3600)),
+                           "sandbox_idle_timeout_secs": int(_env("MODAL_SANDBOX_IDLE_TIMEOUT_SEC", 1800))}}
+    if sandbox == "e2b":  # caps the sandbox lifetime at E2B_SANDBOX_TIMEOUT_SEC (harbor_hf/providers.py)
+        return {"import_path": "harbor_hf.providers:E2BEnvironment", "force_build": False, "delete": True}
+    return {"type": sandbox, "force_build": False, "delete": True}
+
+
+def load_results(repo: str, job: str) -> dict | None:
+    """results/<job>.json from the traces dataset, or None if the run never finished a trial."""
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import EntryNotFoundError
+
+    try:
+        path = hf_hub_download(repo, f"results/{job}.json", repo_type="dataset", force_download=True)
+    except EntryNotFoundError:
+        return None
+    return json.loads(Path(path).read_text())
+
+
+def rewards_by_task(results: list[dict], ids: list[str]) -> dict[str, int]:
+    """Number of rewards per task id across earlier runs' results/<job>.json summaries.
+
+    Result keys are matched to task ids by prefix (Harbor truncates long trial names, as in
+    harbor_hf.scoring). Keys of tasks outside the selection (TASKS) are ignored; a key that
+    matches several ids is skipped with a warning, so those tasks run again rather than being
+    wrongly counted as done.
+    """
+    counts = dict.fromkeys(ids, 0)
+    for res in results:
+        for key, v in (res.get("tasks") or {}).items():
+            m = [t for t in ids if t == key] or [t for t in ids if t.startswith(key)]
+            if len(m) > 1:
+                print(f"RESUME warning: result key {key!r} in {res.get('job')} matches "
+                      f"{len(m)} tasks ({', '.join(m)}); not counted")
+            if len(m) != 1:
+                continue
+            counts[m[0]] += sum(1 for r in v.get("rewards") or [] if r is not None)
+    return counts
+
+
+def resume_remaining(repo: str | None, jobs: list[str], ids: list[str], n_attempts: int,
+                     model_id: str) -> list[str]:
+    """The selected tasks that the earlier runs `jobs` did not finish with n_attempts rewards."""
+    if not repo:
+        raise SystemExit("RESUME_FROM needs the traces repo the earlier runs uploaded to")
+    slug = model_id.replace("/", "-").replace(":", "-")
+    results = []
+    for job in jobs:
+        if slug not in job:
+            print(f"RESUME warning: {job} does not name {model_id}; is it a run of the same model?")
+        res = load_results(repo, job)
+        if res is None:
+            print(f"RESUME {job}: no results/{job}.json in {repo} (no trial finished); nothing to skip")
+            continue
+        results.append(res)
+    counts = rewards_by_task(results, ids)
+    done = [t for t in ids if counts[t] >= n_attempts]
+    partial = [t for t in ids if 0 < counts[t] < n_attempts]
+    remaining = [t for t in ids if counts[t] < n_attempts]
+    print(f"RESUME from {','.join(jobs)}: {len(done)}/{len(ids)} task(s) done, "
+          f"{len(remaining)} to run" + (f" ({len(partial)} partial, rerun for all "
+                                         f"{n_attempts} attempts: {','.join(partial)})" if partial else ""))
+    return remaining
 
 
 def _drop_unset(d):
@@ -215,25 +362,52 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         return cfg
     d = _drop_unset(profile.fmt(profile.agent_defaults(a.agent)))
     bill = None if a.model_base_url else _env("HF_BILL_TO")
-    if a.agent == "codex" and a.model_base_url:
-        raise SystemExit("MODEL_BASE_URL works with terminus-2 only (codex reaches the model "
-                         "through the in-sandbox relay to the HF router)")
+    # In-sandbox agents reach the model through the relay: the HF router, or a self-hosted server
+    # whose port the job exposes on the jobs domain (MODEL_RELAY_UPSTREAM, set by serve_*.sh).
+    relay_host = "router.huggingface.co"
+    if a.agent in ("codex", "claude-code", "mini-swe-agent") and a.model_base_url:
+        relay_host = _env("MODEL_RELAY_UPSTREAM")
+        if not relay_host:
+            raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
+                             "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
     if a.agent == "codex":
+        if a.sandbox != "hf-jobs":
+            raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
         version = _env("CODEX_VERSION", d.get("version", "0.162.1"))
         kwargs = {"version": version, "reasoning_effort": _env("REASONING_EFFORT", d.get("reasoning_effort", "high"))}
         if d.get("web_search"):
             kwargs["web_search"] = d["web_search"]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"codex@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         # codex talks to the relay inside the sandbox, which adds the real token.
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         if a.max_turns:
             print("MAX_TURNS is ignored for codex (no turn cap)")
         cfg = {"name": "codex", "model_name": f"openai/{model}", "kwargs": kwargs}
+    elif a.agent == "claude-code":
+        # Harbor's claude-code agent (`claude -p`, stream-json) inside the sandbox. It speaks the
+        # Anthropic Messages API, which the HF router serves natively (/v1/messages, with tool_use
+        # and thinking blocks), so the relay only passes requests through with the token.
+        version = _env("CC_VERSION", d.get("version", "2.1.341"))
+        os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"claude-code@{version}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
+        os.environ["ANTHROPIC_API_KEY"] = "hf-jobs-relay"
+        os.environ["ANTHROPIC_BASE_URL"] = RELAY_BASE_URL.removesuffix("/v1")
+        # Claude Code's own cap for model ids it doesn't know is 128k (default 32k).
+        os.environ["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(_env("CC_MAX_OUTPUT_TOKENS",
+                                                               d.get("max_output_tokens", 64000)))
+        kwargs = {"version": version}
+        max_turns = a.max_turns or d.get("max_turns")
+        if max_turns:
+            kwargs["max_turns"] = int(max_turns)
+        # For a model id it doesn't know, Claude Code assumes a 1M-token context and would only
+        # auto-compact near it; compact at the window the model is meant to be run with instead.
+        window = str(_env("CC_AUTO_COMPACT_WINDOW", d.get("auto_compact_window", 200000)))
+        env = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": window, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": window,
+               "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_AUTOUPDATER": "1"}
+        cfg = {"name": "claude-code", "model_name": model, "kwargs": kwargs, "env": env}
     elif a.agent == "mini-swe-agent":
-        if a.model_base_url:
-            raise SystemExit("MODEL_BASE_URL works with terminus-2 only")
         version = _env("MSWEA_VERSION", d.get("version", "2.4.6"))
         # Chat Completions (mini-swe-agent's default model class) through the relay's pass-through,
         # with the effort as a request field: Harbor's own reasoning_effort switches openai/ models
@@ -247,7 +421,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
             config["agent"] = {"step_limit": int(step_limit)}
         kwargs = {"version": version, **({"config": config} if config else {})}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"mini-swe-agent@{version}"
-        os.environ["HF_JOBS_MODEL_RELAY"] = f"router.huggingface.co|{model}|{bill or ''}"
+        os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
         os.environ["OPENAI_BASE_URL"] = RELAY_BASE_URL
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",
@@ -288,17 +462,12 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
     if a.agent in ("oracle", "nop"):
         return f"{prefix}-{a.agent}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}"
     tag = "" if a.agent == "terminus-2" else f"-{a.agent}"
-    if a.sandbox_backend != "hf":
-        tag += f"-{a.sandbox_backend}"
+    if a.sandbox != "hf-jobs":
+        tag += f"-{a.sandbox}"
     # The random suffix keeps two runs launched in the same second from sharing a name
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
             f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
-
-
-def modal_app(name: str) -> str:
-    """One Modal App per run (Modal bills per App, so its cost is the run's sandbox cost)."""
-    return _env("MODAL_APP") or name[:63]
 
 
 def modal_sandbox_lifetime(root: Path, ids: list[str], agent_timeout: float | None) -> int:
@@ -317,35 +486,6 @@ def modal_sandbox_lifetime(root: Path, ids: list[str], agent_timeout: float | No
         longest = max(longest, agent + float(cfg.get("verifier", {}).get("timeout_sec", 600))
                       + float(cfg.get("environment", {}).get("build_timeout_sec", 600)))
     return int(min(24 * 3600, (longest or 6 * 3600) + 3600))
-
-
-def environment_config(a: argparse.Namespace, name: str, sandbox_lifetime: int | None = None) -> dict:
-    if a.sandbox_backend == "modal":
-        # Harbor's Modal environment + the PLE adaptations (harbor_hf/modal_env.py). Sandboxes are
-        # tagged with the run name (hf.run) for cost attribution.
-        os.environ["MODAL_RUN_TAG"] = name
-        # The workspace default (2023.12) is refused by modal 1.7 for new builds.
-        os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
-        return {"import_path": "harbor_hf.modal_env:ModalEnvironment", "force_build": False,
-                "delete": True, "kwargs": {
-                    "app_name": modal_app(name),
-                    # Backstops for sandboxes nobody stops (e.g. the orchestrator was killed): a hard
-                    # lifetime, and termination after 30 min without any exec. Running trials exec
-                    # far more often (terminus every turn, detached codex polls every 10 s).
-                    "sandbox_timeout_secs": int(_env("MODAL_SANDBOX_TIMEOUT_SEC", sandbox_lifetime or 6 * 3600)),
-                    "sandbox_idle_timeout_secs": int(_env("MODAL_SANDBOX_IDLE_TIMEOUT_SEC", 1800)),
-                }}
-    return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
-
-
-def modal_prebuild(root: Path, ids: list[str], out: Path, name: str) -> None:
-    """Build each task's Modal images once before the trials (they'd otherwise build concurrently)."""
-    if _env("MODAL_PREBUILD", "1") == "0":
-        return
-    cmd = py("harbor_hf.modal_prebuild", str(root), *ids, "--app", modal_app(name),
-             "--concurrency", str(_env("MODAL_PREBUILD_CONCURRENCY", 8)), "--out", str(out))
-    if subprocess.run(cmd).returncode != 0:
-        print("ALERT some Modal image builds failed; their trials will retry the build")
 
 
 def run_harbor(config_path: Path) -> int:
@@ -406,19 +546,27 @@ def main(argv: list[str] | None = None) -> int:
         router_preflight(model, a.model_base_url)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
-    # unsupported() lists what the HF Jobs backend can't do; Modal builds Dockerfiles itself
-    # (multi-stage too), so there only compose files with sidecars would matter.
-    bad = unsupported(root, ids) if a.sandbox_backend == "hf" else {
-        t: "docker-compose with sidecars" for t in ids
-        if _compose_services(root / t / "environment") > 1}
+    bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)
+    print(f"Sandbox: {a.sandbox}")
     if bad:
         for t, why in bad.items():
             print(f"UNSUPPORTED {t}: {why}")
         if not skip_unsupported:
-            raise SystemExit(f"{len(bad)} task(s) need what the HF Jobs backend can't do yet; "
+            raise SystemExit(f"{len(bad)} task(s) need what the {a.sandbox} backend can't do yet; "
                              "pass --skip-unsupported (SKIP_UNSUPPORTED=1) to run the others")
         ids = [t for t in ids if t not in bad]
         tasks = ids
+    if a.sandbox == "e2b":
+        from harbor_hf.providers import inline_copy_from_tasks
+
+        inline_copy_from_tasks(root, ids)
+    resume_jobs = [j for j in (a.resume_from or "").split(",") if j]
+    if resume_jobs:
+        ids = resume_remaining(traces_repo, resume_jobs, ids, n_attempts, model_id)
+        tasks = ids
+        if not ids:
+            print("RESUME: every selected task is done; nothing to run")
+            return 0
     hook = profile.prepare_hook()
     if hook:
         root = hook(root, ids, {"profile": profile, "jobs_dir": jobs_dir, "agent": a.agent,
@@ -431,8 +579,8 @@ def main(argv: list[str] | None = None) -> int:
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
         "timeout_multiplier": 1.0, **job_level,
-        "environment": environment_config(a, name, modal_sandbox_lifetime(
-            root, ids, float(agent_timeout) if agent_timeout else None) if a.sandbox_backend == "modal" else None),
+        "environment": environment_config(a.sandbox, modal_sandbox_lifetime(
+            root, ids, float(agent_timeout) if agent_timeout else None) if a.sandbox == "modal" else None),
         "agents": [agent_config(profile, a, model)],
         "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
     }
@@ -442,29 +590,16 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: v for k, v in config.items() if k != "agents"}, indent=1))
     print("agent:", json.dumps({k: v for k, v in config["agents"][0].items() if k != "kwargs"}),
           "kwargs:", sorted(config["agents"][0].get("kwargs", {})))
+    if resume_jobs:
+        print(f"RESUME score with: python -m harbor_hf.scoring --benchmark {profile.name} "
+              f"{' '.join(resume_jobs)} {name}")
     if a.dry_run:
         return 0
-    if a.sandbox_backend == "modal":
-        modal_prebuild(root, ids, jobs_dir / f"{name}.modal-prebuild.json", name)
-        if _env("MODAL_PREBUILD_ONLY") == "1":  # warm Modal's image cache, run nothing
-            print((jobs_dir / f"{name}.modal-prebuild.json").read_text())
-            return 0
 
     live = None
     if traces_repo:
         live = subprocess.Popen(py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo, "--watch"))
-    if a.sandbox_backend == "modal":
-        # A cancelled HF Job gets SIGTERM: exit through the finally below so the run's Modal
-        # sandboxes are stopped instead of running on (and billing) until their timeout.
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    try:
-        status = run_harbor(cfg_path)
-    finally:
-        if a.sandbox_backend == "modal":
-            subprocess.run(py("harbor_hf.modal_cleanup", modal_app(name)), timeout=300, check=False)
-    prebuild = jobs_dir / f"{name}.modal-prebuild.json"
-    if prebuild.exists() and (jobs_dir / name).is_dir():
-        shutil.copy(prebuild, jobs_dir / name / "modal-prebuild.json")  # into the run archive
+    status = run_harbor(cfg_path)
     if traces_repo:
         live.send_signal(signal.SIGTERM)
         try:

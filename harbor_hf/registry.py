@@ -173,16 +173,27 @@ for layer in plan["layers"]:
     comp = "--zstd" if "zstd" in mt else ("-z" if "gzip" in mt or mt.endswith("tar.gz") else "-z")
     excl = [f"--exclude={p}{s}" for s in SKIP for p in ("", "./", "/")]
     names_path = f"/root/.hf-jobs-layer-names"
-    with open(names_path, "w") as names:
+    err_path = "/root/.hf-jobs-layer-errors"
+    with open(names_path, "w") as names, open(err_path, "w") as errs:
+        # --unlink-first, not --overwrite: --overwrite rewrites an existing file in place, and a
+        # layer that upgrades libc6 then truncates the running dynamic loader, after which no
+        # process can start (EACCES). Unlinking gives the new file a new inode instead.
         tar = subprocess.Popen([os.environ.get("HF_JOBS_TAR", "tar"), "-x", "-v", comp, "-f", "-", "-C", "/", "--numeric-owner",
-                                "--same-owner", "-p", "--overwrite", "--anchored", *excl],
-                               stdin=subprocess.PIPE, stdout=names)
+                                "--same-owner", "-p", "--unlink-first", "--anchored", *excl],
+                               stdin=subprocess.PIPE, stdout=names, stderr=errs)
         src = stream(layer["digest"])
         while chunk := src.read(1 << 20):
             tar.stdin.write(chunk)
         tar.stdin.close()
-        if tar.wait() != 0:
-            sys.exit(f"tar failed for {layer['digest']}")
+        rc = tar.wait()
+    # Existing directories can't be unlinked: tar keeps them and reports it, which is fine.
+    bad = [e for e in open(err_path).read().splitlines()
+           if e.strip() and "Cannot unlink: Directory not empty" not in e
+           and not e.endswith(": .: Cannot unlink: Invalid argument")  # the layer's "./" entry
+           and "Exiting with failure status" not in e and "Removing leading" not in e]
+    os.unlink(err_path)
+    if rc != 0 and bad:
+        sys.exit(f"tar failed for {layer['digest']}: " + "; ".join(bad[-5:]))
     wh = 0
     for n in open(names_path).read().splitlines():
         n = n.strip().lstrip("./")
@@ -206,6 +217,33 @@ print("ALL LAYERS APPLIED", flush=True)
 '''
 
 
+# python-build-standalone CPython for base images without python3 (pinned, checksummed).
+_PBS_URL = ("https://releases.astral.sh/github/python-build-standalone/releases/download/20261021/"
+            "cpython-3.12.15%2B20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz")
+_PBS_SHA256 = "6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772"
+
+
+def _standalone_python() -> bytes:
+    import hashlib
+    import os
+    from pathlib import Path
+
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "harbor_hf" / "cpython.tgz"
+    if cache.exists() and hashlib.sha256(cache.read_bytes()).hexdigest() == _PBS_SHA256:
+        return cache.read_bytes()
+    # The release CDN rejects urllib's default User-Agent (403).
+    req = urllib.request.Request(_PBS_URL, headers={"User-Agent": "harbor-hf-jobs"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != _PBS_SHA256:
+        raise RuntimeError(f"Checksum mismatch for {_PBS_URL}")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(cache)
+    return data
+
+
 def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     """Apply the plan's layers inside a running sandbox (as root). Returns the log.
 
@@ -214,24 +252,46 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
     """
     import time
 
+    if sbx.run("command -v python3", shell=True, check=False).exit_code != 0:
+        return _materialize_via_client(sbx, image_plan, timeout)
     log_path = "/root/.hf-jobs-layers.log"
     sbx.files.write(SCRIPT_PATH, LAYER_SCRIPT)
     sbx.files.write(PLAN_PATH, json.dumps(image_plan))
     # Private copies of the interpreter and tar: the layers overwrite the originals, and a
     # running executable can't be replaced in place ("Text file busy").
-    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
-            "/root/.hf-jobs-bin/python3 && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
+    py = "/root/.hf-jobs-bin/python3"
+    ssl_env = ""
+    if sbx.run("command -v python3 >/dev/null 2>&1", shell=True, check=False).exit_code == 0:
+        sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(readlink -f \"$(command -v python3)\")\" "
+                f"{py}", shell=True, check=False)
+    else:
+        # Base image without python3 (e.g. plain ubuntu): a self-contained CPython, plus a CA
+        # bundle since such images often lack ca-certificates too.
+        import certifi
+        sbx.files.write("/root/.hf-jobs-bin/python.tgz", _standalone_python())
+        sbx.files.write("/root/.hf-jobs-bin/cacert.pem", open(certifi.where(), "rb").read())
+        sbx.run("cd /root/.hf-jobs-bin && tar -xzf python.tgz && rm python.tgz", shell=True, check=True)
+        py = "/root/.hf-jobs-bin/python/bin/python3"
+        ssl_env = "SSL_CERT_FILE=/root/.hf-jobs-bin/cacert.pem "
+    sbx.run("mkdir -p /root/.hf-jobs-bin && cp \"$(command -v tar)\" /root/.hf-jobs-bin/tar",
             shell=True, check=False)
     pid_path = "/root/.hf-jobs-layers.pid"
-    sbx.run(f"HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup /root/.hf-jobs-bin/python3 {SCRIPT_PATH} "
+    sbx.run(f"{ssl_env}HF_JOBS_TAR=/root/.hf-jobs-bin/tar nohup {py} {SCRIPT_PATH} "
             f"{PLAN_PATH} > {log_path} 2>&1 & echo $! > {pid_path}", shell=True, check=False)
     deadline = time.monotonic() + timeout
     log = ""
     while time.monotonic() < deadline:
         time.sleep(10)
         # Liveness by PID (a pattern match on the command line would match this shell).
-        r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
-                    shell=True, check=False, timeout=60)
+        try:
+            r = sbx.run(f"cat {log_path}; kill -0 \"$(cat {pid_path})\" 2>/dev/null || echo __EXITED__",
+                        shell=True, check=False, timeout=60)
+        except Exception as e:
+            # While a layer replaces libc or the dynamic loader, no new process can start
+            # ("failed to spawn '/bin/sh': Permission denied") until the files are complete.
+            if "failed to spawn" in str(e):
+                continue
+            raise
         log = r.stdout or ""
         if "ALL LAYERS APPLIED" in log:
             sbx.run(f"rm -rf {SCRIPT_PATH} {PLAN_PATH} {log_path} {pid_path} /root/.hf-jobs-bin", shell=True,
@@ -245,3 +305,70 @@ def materialize(sbx, image_plan: dict, timeout: float = 3600) -> str:
             break
     sbx.run(f"rm -f {PLAN_PATH}", shell=True, check=False)
     raise RuntimeError(f"Applying {image_plan['image']} layers failed: {log[-2000:]}")
+
+
+_SKIP = ("proc", "sys", "dev", "etc/hosts", "etc/hostname", "etc/resolv.conf", "tmp/termination-log",
+         "tmp/.sbx-server", ".hf-sbx-server")
+# Unpack one uploaded layer with the image's own tar and gzip (private copies, since the layer
+# may replace them), then apply its whiteouts (.wh.<name> deletes <name>).
+_SHELL_APPLY = r"""set -e
+B=/root/.hf-jobs-bin
+# --unlink-first (see LAYER_SCRIPT); only "Directory not empty" errors are expected.
+$B/gzip -dc /root/.hf-jobs-layer.tgz | $B/tar -x -v -f - -C / --numeric-owner --same-owner -p \
+  --unlink-first --anchored {excludes} > /root/.hf-jobs-layer-names 2> /root/.hf-jobs-layer-errors || true
+if grep -vE "Cannot unlink: Directory not empty|: \.: Cannot unlink: Invalid argument|Exiting with failure status|Removing leading" \
+    /root/.hf-jobs-layer-errors | grep -q .; then cat /root/.hf-jobs-layer-errors >&2; exit 1; fi
+rm -f /root/.hf-jobs-layer-errors
+grep -E '(^|/)\.wh\.' /root/.hf-jobs-layer-names | while IFS= read -r n; do
+  n=${{n#./}}; n=${{n%/}}; d=/$(dirname "$n"); b=$(basename "$n")
+  rm -f "$d/$b"
+  [ "$b" = ".wh..wh..opq" ] && continue
+  rm -rf "$d/${{b#.wh.}}"
+done
+rm -f /root/.hf-jobs-layer.tgz /root/.hf-jobs-layer-names
+"""
+
+
+def _materialize_via_client(sbx, image_plan: dict, timeout: float) -> str:
+    """materialize() for a base image without python3 (e.g. ubuntu): this process downloads
+    each layer and uploads it to the sandbox, which unpacks it with tar and gzip."""
+    import shlex
+    import tempfile
+    import time
+
+    excludes = " ".join(shlex.quote(f"--exclude={p}{s}") for s in _SKIP for p in ("", "./", "/"))
+    script = _SHELL_APPLY.format(excludes=excludes)
+    r = sbx.run('mkdir -p /root/.hf-jobs-bin && cp "$(command -v tar)" "$(command -v gzip)" /root/.hf-jobs-bin/',
+                shell=True, check=False)
+    if r.exit_code != 0:
+        raise RuntimeError(f"Applying {image_plan['image']} layers needs tar and gzip in the base: {r.stderr}")
+    opener = urllib.request.build_opener(_NoRedirect)
+    t0, log = time.time(), []
+    for layer in image_plan["layers"]:
+        if "zstd" in layer["media_type"]:
+            raise RuntimeError(f"zstd layer {layer['digest']} needs python3 in the base image")
+        req = urllib.request.Request(image_plan["blob_url"] + layer["digest"])
+        req.add_header("Authorization", "Bearer " + image_plan["bearer"])
+        try:
+            src = opener.open(req, timeout=120)
+        except urllib.error.HTTPError as e:  # 307 to storage: follow without our token
+            if e.code not in (301, 302, 303, 307, 308):
+                raise
+            src = urllib.request.urlopen(e.headers["Location"], timeout=120)
+        with tempfile.NamedTemporaryFile(suffix=".tgz") as tmp:
+            while chunk := src.read(1 << 20):
+                tmp.write(chunk)
+            tmp.flush()
+            sbx.files.upload(tmp.name, "/root/.hf-jobs-layer.tgz")
+        r = sbx.run(script, shell=True, check=False, timeout=timeout)
+        if r.exit_code != 0:
+            raise RuntimeError(f"Applying {image_plan['image']} layer {layer['digest']} failed: "
+                               f"{(r.stderr or r.stdout or '')[-2000:]}")
+        log.append(f"layer {layer['digest'][7:19]} {layer['size']/1e6:.0f} MB done at {time.time()-t0:.0f}s")
+    sbx.run("rm -rf /root/.hf-jobs-bin", shell=True, check=False)
+    return "\n".join(log + ["ALL LAYERS APPLIED (via client upload)"])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None

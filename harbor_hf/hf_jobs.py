@@ -31,7 +31,8 @@ is blocked too. If Landlock is unavailable, ``start`` fails unless
 Prebuilt images: a Dockerfile that can't be replayed (multi-stage) runs from a
 prebuilt image when ``HF_JOBS_IMAGE_TEMPLATE`` is set, e.g.
 ``cr.hf.co/openevals/ple-world-{task}:e0c21fa`` (``{task}`` = the task dir name;
-see scripts/build_world_image.sh). Only the final stage's WORKDIR/USER are applied
+see scripts/build_world_image.sh; ``{env}`` = ``environment`` or ``tests``, the directory of
+the Dockerfile, for tasks with a separate verifier image). Only the final stage's WORKDIR/USER are applied
 (the image carries its own ENV). A ``verifier_image = "task"`` grader uses the same
 image plus tests/ at /tests. Private ``cr.hf.co`` images (Jobs can't pull them) are
 applied as layers on the public base image inside the sandbox (harbor_hf/registry.py).
@@ -71,10 +72,13 @@ agent reaches the services, and nothing reaches other hosts except on those port
 Environment variables:
     HF_TOKEN                          token with job.write on the namespace
     HF_JOBS_NAMESPACE                 user or org to run and bill Jobs under
-    HF_JOBS_FLAVOR                    force a flavor instead of sizing from the task
+    HF_JOBS_FLAVOR                    force the flavor of CPU tasks instead of sizing from the task
+    HF_JOBS_GPU_FLAVOR                force the flavor of tasks that need GPUs (default: the cheapest
+                                      GPU flavor matching the task's gpus/gpu_types; H100 -> h200)
     HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
-    HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task})
+    HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task}, {kind}:
+                                      "task" for environment/, "verifier" for tests/)
     HF_JOBS_TASK_IMAGE_TEMPLATE       mirror for prebuilt task images ([environment] docker_image), e.g.
                                       "cr.hf.co/openevals/lhtb-task-images-public:{task_lower}"
                                       ({task}, {task_lower}); a digest-pinned task image keeps its
@@ -139,7 +143,7 @@ from harbor_hf.image_files import fetch_image_paths, is_image_ref
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
-from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, split_prefix
+from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -148,6 +152,36 @@ _CPU_FLAVORS = [
     ("cpu-xl", 16, 124),
     ("cpu-performance", 32, 256),
 ]
+
+# (name, vCPU, RAM GB, GPU model, GPU count), cheapest first per model. From `hf jobs hardware`.
+_GPU_FLAVORS = [
+    ("t4-small", 4, 15, "T4", 1), ("t4-medium", 8, 30, "T4", 1),
+    ("l4x1", 8, 30, "L4", 1), ("l4x4", 48, 186, "L4", 4),
+    ("a10g-small", 4, 15, "A10G", 1), ("a10g-large", 12, 46, "A10G", 1),
+    ("a10g-largex2", 24, 92, "A10G", 2), ("a10g-largex4", 48, 184, "A10G", 4),
+    ("l40sx1", 8, 62, "L40S", 1), ("l40sx4", 48, 382, "L40S", 4), ("l40sx8", 192, 1534, "L40S", 8),
+    ("a100-large", 12, 142, "A100", 1), ("a100x4", 48, 568, "A100", 4), ("a100x8", 96, 1136, "A100", 8),
+    ("rtx-pro-6000", 23, 256, "RTX-PRO-6000", 1), ("rtx-pro-6000x2", 46, 512, "RTX-PRO-6000", 2),
+    ("rtx-pro-6000x4", 92, 1024, "RTX-PRO-6000", 4), ("rtx-pro-6000x8", 184, 2048, "RTX-PRO-6000", 8),
+    ("h200", 23, 256, "H200", 1), ("h200x2", 46, 512, "H200", 2),
+    ("h200x4", 92, 1024, "H200", 4), ("h200x8", 184, 2048, "H200", 8),
+]
+# A task's gpu_types entry -> the HF GPU models that can stand in for it. HF Jobs has no H100;
+# the H200 is the same Hopper chip (sm_90, FP8) with more memory.
+_GPU_EQUIVALENTS = {"H100": ("H200",), "A100": ("A100", "H200")}
+
+
+def gpu_flavor(gpus: int, gpu_types: list[str] | None, cpus: float, mem_gb: float) -> str | None:
+    """The cheapest HF Jobs GPU flavor with ``gpus`` GPUs of an accepted model, or None."""
+    allowed = None
+    if gpu_types:
+        allowed = {m for t in gpu_types
+                   for m in _GPU_EQUIVALENTS.get(t.upper(), (t.upper(),))}
+    fits = [f for f in _GPU_FLAVORS
+            if f[4] >= gpus and f[1] >= cpus and f[2] >= mem_gb
+            and (allowed is None or f[3] in allowed)]
+    # Fewest surplus GPUs first, then the list order (cheapest within a model).
+    return min(fits, key=lambda f: (f[4], _GPU_FLAVORS.index(f)))[0] if fits else None
 
 _CONFINE_PATH = "/opt/.hf-jobs-noconnect.py"
 # Exec argv with outbound TCP connect denied (Landlock ABI >= 4), except to the TCP ports
@@ -175,12 +209,39 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0:
 os.close(fd)
 os.execvp(args[0], args)
 """
+# The same in Perl, for images without python3 (perl-base is Essential on Debian/Ubuntu; e.g.
+# rocker/r-ver verifier images). x86_64 syscall numbers, as above; prctl is 157.
+_CONFINE_PL_PATH = "/opt/.hf-jobs-noconnect.pl"
+_CONFINE_PL_SCRIPT = r"""use strict;
+my @args = @ARGV; my @ports;
+if (@args && $args[0] =~ /^--ports=(.*)$/) { shift @args; @ports = grep { length } split /,/, $1; }
+my $abi = syscall(444, 0, 0, 1);
+if ($abi < 4) { print STDERR "landlock ABI $abi < 4\n"; exit 111; }
+my $CONNECT_TCP = 1 << 1;
+my $attr = pack("QQ", 0, $CONNECT_TCP);
+my $fd = syscall(444, $attr, 16, 0);
+if ($fd < 0) { print STDERR "landlock create failed\n"; exit 111; }
+for my $p (@ports) {
+    my $rule = pack("QQ", $CONNECT_TCP, $p);
+    if (syscall(445, $fd, 2, $rule, 0) != 0) { print STDERR "landlock rule for port $p failed\n"; exit 111; }
+}
+if (syscall(157, 38, 1, 0, 0, 0) != 0 || syscall(446, $fd, 0) != 0) { print STDERR "landlock setup failed\n"; exit 111; }
+exec { $args[0] } @args or do { print STDERR "exec $args[0]: $!\n"; exit 127; };
+"""
+# Runs the Python helper, or the Perl one where the image has no python3.
+_CONFINE_SH_PATH = "/opt/.hf-jobs-confine.sh"
+_CONFINE_SH_SCRIPT = f"""if command -v python3 >/dev/null 2>&1; then exec python3 {_CONFINE_PATH} "$@"; fi
+exec perl {_CONFINE_PL_PATH} "$@"
+"""
 # Commands that may run longer than this are run detached and polled (see _detached_exec).
 _STREAM_EXEC_MAX_SEC = 300
 _POLL_FAIL_MAX_SEC = 600  # give up on a sandbox that stays unreachable this long
 
 _NET_CHECK = (
-    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\""
+    "if command -v python3 >/dev/null 2>&1; then "
+    "python3 -c \"import socket;socket.create_connection(('pypi.org',443),timeout=8)\"; else "
+    "perl -MIO::Socket::INET -e "
+    "'IO::Socket::INET->new(PeerAddr => q(pypi.org:443), Timeout => 8) or die qq(connect: $!\\n)'; fi"
 )
 
 # Allowlist mode: an HTTPS CONNECT proxy on loopback, started outside Landlock, forwards
@@ -545,6 +606,24 @@ BIN=$(find $N/lib/node_modules/@openai -type f -name codex -perm -u+x 2>/dev/nul
 codex --version; printf '*** Begin Patch\n*** Add File: /tmp/.ap-test\n+ok\n*** End Patch\n' | apply_patch >/dev/null 2>&1 \
   && grep -qx ok /tmp/.ap-test && echo "apply_patch ok ($BIN)"; rm -f /tmp/.ap-test
 """,
+    # Claude Code: its native binary straight from the npm registry (the platform package the
+    # @anthropic-ai/claude-code launcher installs), so the image needs no Node. glibc or musl build.
+    "claude-code": r"""set -e
+C=/opt/hf-claude-code; mkdir -p $C
+if ls /lib/ld-musl-* >/dev/null 2>&1; then P=claude-code-linux-x64-musl; else P=claude-code-linux-x64; fi
+U=https://registry.npmjs.org/@anthropic-ai/$P/-/$P-{version}.tgz
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/cc.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/cc.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/cc.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/cc.tgz -C $C --strip-components=1 package/claude && rm -f /tmp/cc.tgz
+install -m 755 $C/claude /usr/local/bin/claude && rm -rf $C
+claude --version
+""",
     # mini-swe-agent (Artificial Analysis's Terminal-Bench harness) in a private uv tool dir with
     # its own Python, so the task's Python is untouched. Static (musl) uv runs on any libc.
     "mini-swe-agent": r"""set -e
@@ -593,6 +672,17 @@ class _BuildState:
     # The base image's own environment: only for substituting e.g. $PATH in
     # `ENV PATH=/opt/venv/bin:$PATH` (the sandbox's processes inherit it already).
     image_env: dict[str, str] = field(default_factory=dict)
+
+
+def _json_array(args: str) -> list[str] | None:
+    """Docker's exec form: the arguments parse as a JSON array of strings; otherwise shell form."""
+    if not args.startswith("["):
+        return None
+    try:
+        val = json.loads(args)
+    except json.JSONDecodeError:
+        return None
+    return val if isinstance(val, list) and all(isinstance(v, str) for v in val) else None
 
 
 def _parse_kv(args: str) -> dict[str, str]:
@@ -794,6 +884,7 @@ class HFJobsEnvironment(BaseEnvironment):
     @override
     def capabilities(self) -> EnvironmentCapabilities:
         return EnvironmentCapabilities(
+            gpus=True,  # GPU flavors (_GPU_FLAVORS)
             disable_internet=True,
             network_allowlist=True,
             network_allowlist_hostnames=True,
@@ -877,10 +968,18 @@ class HFJobsEnvironment(BaseEnvironment):
         return sorted(ports)
 
     def _flavor(self) -> str:
-        if forced := os.environ.get("HF_JOBS_FLAVOR"):
-            return forced
         cpus = self._effective_cpus or 1
         mem_gb = (self._effective_memory_mb or 1024) / 1024
+        if self._effective_gpus > 0:
+            if forced := os.environ.get("HF_JOBS_GPU_FLAVOR"):
+                return forced
+            name = gpu_flavor(self._effective_gpus, self.task_env_config.gpu_types, cpus, mem_gb)
+            if name is None:
+                raise ValueError(f"No HF Jobs GPU flavor has {self._effective_gpus}x "
+                                 f"{self.task_env_config.gpu_types or 'GPU'}, {cpus} vCPU, {mem_gb:.0f} GB")
+            return name
+        if forced := os.environ.get("HF_JOBS_FLAVOR"):
+            return forced
         for name, vcpu, ram in _CPU_FLAVORS:
             if vcpu >= cpus and ram >= mem_gb:
                 return name
@@ -904,14 +1003,19 @@ class HFJobsEnvironment(BaseEnvironment):
             froms = [i for i in instrs if i.op == "FROM"]
         if use_task_image:
             pass
-        elif len(froms) != 1 or instrs[0].op not in ("FROM", "ARG"):
+        elif not replayable(instrs):
             template = os.environ.get("HF_JOBS_IMAGE_TEMPLATE")
             if not template or not froms:
                 raise DockerfileReplayError(
-                    "Only single-stage Dockerfiles are supported (or set HF_JOBS_IMAGE_TEMPLATE "
-                    "to run from a prebuilt image)"
+                    "Only single-stage Dockerfiles without heredocs are supported (or set "
+                    "HF_JOBS_IMAGE_TEMPLATE to run from a prebuilt image)"
                 )
-            self._prebuilt = template.replace("{task}", self._task_name)
+            # {env}: the Dockerfile's directory, environment/ (agent) or tests/ (separate verifier);
+            # {kind}: the same as task | verifier.
+            env_name = self.environment_dir.resolve().name
+            kind = "task" if env_name == "environment" else "verifier"
+            self._prebuilt = (template.replace("{task}", self._task_name)
+                              .replace("{env}", env_name).replace("{kind}", kind))
             image = self._prebuilt
             if registry.is_private_hf_image(image):
                 if _private_pull():
@@ -979,6 +1083,10 @@ class HFJobsEnvironment(BaseEnvironment):
             self._sandbox = await self._create_sandbox(image, flavor, namespace, start_timeout)
 
         await self._load_image_env()
+        # The sandbox's exec server runs from /tmp/.sbx-server, a file a docker container
+        # doesn't have; graders that check for stray binaries (risk-scorer-replay) flag it.
+        # The running server doesn't need the file, so remove it.
+        await self._raw_exec("rm -f /tmp/.sbx-server 2>/dev/null || true", timeout_sec=60)
         uid = await self._raw_exec("id -u")
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if replay_image and not await self._apply_prebuilt(replay_image, image, missing_ok=True):
@@ -1110,9 +1218,13 @@ class HFJobsEnvironment(BaseEnvironment):
         # Sandboxes can't chown to arbitrary uids (Docker builds can), so `tar -x` as
         # root fails on archives with foreign owners; extract as the current user.
         build_env = {"TAR_OPTIONS": "--no-same-owner"} | self._state.env | self._state.args
+        # No per-step limit: Harbor bounds the whole start by build_timeout_sec times
+        # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
+        # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
+        # one R install step takes longer than its 1000 s).
         res = await self._raw_exec(
             command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=self.task_env_config.build_timeout_sec,
+            user=user or self._state.user, timeout_sec=None,
         )
         if res.return_code != 0:
             raise DockerfileReplayError(
@@ -1154,8 +1266,9 @@ class HFJobsEnvironment(BaseEnvironment):
                     )
             elif ins.op == "RUN":
                 body = ins.args
-                if body.startswith("["):
-                    body = shlex.join(json.loads(body))
+                exec_form = _json_array(body)
+                if exec_form is not None:  # else shell form, e.g. RUN [ "$(uname -m)" = x86_64 ]
+                    body = shlex.join(exec_form)
                 if body.startswith("--"):
                     raise DockerfileReplayError(f"RUN flags not supported: {body[:60]}")
                 body = _substitute(body, st.args) if st.args else body
@@ -1174,7 +1287,7 @@ class HFJobsEnvironment(BaseEnvironment):
         self.logger.info("Dockerfile replay finished")
 
     async def _replay_copy(self, ins: _Instr) -> None:
-        tokens = shlex.split(ins.args) if not ins.args.startswith("[") else json.loads(ins.args)
+        tokens = _json_array(ins.args) or shlex.split(ins.args)
         chown = chmod = None
         from_image = None
         while tokens and tokens[0].startswith("--"):
@@ -1298,6 +1411,8 @@ class HFJobsEnvironment(BaseEnvironment):
         )
         sbx = self._require()
         await asyncio.to_thread(sbx.files.write, _CONFINE_PATH, _CONFINE_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_PL_PATH, _CONFINE_PL_SCRIPT)
+        await asyncio.to_thread(sbx.files.write, _CONFINE_SH_PATH, _CONFINE_SH_SCRIPT)
         if self._net_mode == "allowlist":
             await self._start_allowlist_proxy()
         if self._net_mode == "filtered":
@@ -1308,6 +1423,13 @@ class HFJobsEnvironment(BaseEnvironment):
                 raise ValueError(f"Service ports {sorted(bad)} would allow web access to any host")
             self._allowed_ports = sorted(set(self._allowed_ports) | set(service_ports))
             self.logger.info(f"Service task: loopback TCP ports allowed: {self._allowed_ports}")
+        if (await self._raw_exec("command -v Rscript >/dev/null 2>&1", user="root",
+                                 timeout_sec=60)).return_code == 0:
+            # R's parallel::makePSOCKcluster workers connect back to the master over loopback
+            # on a random port in 11000-11999. Docker's network=none keeps loopback; Landlock
+            # cannot tell loopback from other hosts, so open just that range.
+            self._allowed_ports = sorted(set(self._allowed_ports) | set(range(11000, 12000)))
+            self.logger.info("R found: TCP ports 11000-11999 allowed for PSOCK clusters")
         self._confined = True
         check = await self._raw_exec(_NET_CHECK, user="root", timeout_sec=60)
         if check.return_code == 0 or "Permission denied" not in (check.stderr or ""):
@@ -1500,7 +1622,7 @@ class HFJobsEnvironment(BaseEnvironment):
             command = f"exec runuser -u {shlex.quote(str(user))} -- sh -c {shlex.quote(command)}"
         if self._confined:
             ports = ",".join(str(p) for p in self._allowed_ports)
-            command = (f"exec python3 {_CONFINE_PATH} --ports={ports} "
+            command = (f"exec sh {_CONFINE_SH_PATH} --ports={ports} "
                        f"sh -c {shlex.quote(command)}")
         if timeout_sec is None or timeout_sec > _STREAM_EXEC_MAX_SEC:
             return await self._detached_exec(command, cwd=cwd, env=env, timeout_sec=timeout_sec)
@@ -1616,10 +1738,12 @@ class HFJobsEnvironment(BaseEnvironment):
             user = self._state.user
         merged = self._state.env | (self._merge_env(env) or {})
         workdir = cwd or self.task_env_config.workdir or self._state.workdir
-        if command.startswith("set -o pipefail;"):
-            # Harbor's installed agents (mini-swe-agent, ...) prefix this bashism; the sandbox runs
-            # commands with /bin/sh, which is dash on Debian/Ubuntu images.
-            command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{command[len('set -o pipefail;'):]}\nfi"
+        # Harbor's Docker environment runs every command with `bash -c`; the sandbox runs them with
+        # /bin/sh (dash on Debian/Ubuntu). Use bash when the image has it, as Docker does: this
+        # also decides what runs a script without a shebang on its first line (Terminal-Bench-Science
+        # test.sh files put the canary comment above `#!/bin/bash`, then `set -o pipefail`).
+        fallback = command[len("set -o pipefail;"):] if command.startswith("set -o pipefail;") else command
+        command = f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(command)}; else\n{fallback}\nfi"
         return await self._raw_exec(
             command, cwd=workdir, env=merged, user=user, timeout_sec=timeout_sec
         )

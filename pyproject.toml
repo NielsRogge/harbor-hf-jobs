@@ -10,8 +10,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# SANDBOX_BACKEND=modal (harbor_hf/modal_env.py)
-modal = ["harbor[modal]==0.20.0", "modal==1.7.0"]
+# Harbor's own sandbox backends (SANDBOX=modal | e2b | daytona)
+# daytona 2.x moved its API (Daytona.v0); Harbor 0.20.0's backend only imports with 0.x.
+providers = ["harbor[modal,e2b,daytona]==0.20.0", "daytona>=0.192.0,<1"]
 
 [build-system]
 requires = ["hatchling"]
