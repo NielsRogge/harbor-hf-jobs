@@ -50,7 +50,9 @@ Harnesses:
   pi          Pi (pi.dev), preinstalled during sandbox setup on a private Node (PI_VERSION),
               reaching the relay as a custom Chat Completions provider. It compacts the
               conversation itself near PI_CONTEXT_WINDOW (default 262144; PI_RESERVE_TOKENS,
-              PI_KEEP_RECENT_TOKENS). REASONING_EFFORT maps to --thinking (default: none sent;
+              PI_KEEP_RECENT_TOKENS). The task's MCP servers go to Pi's built-in MCP (Pi >= 1.0) with
+              PI_MCP_EXPOSURE (default direct: declared like built-in tools, as codex gets them);
+              PI_IMAGES=1 declares image input. REASONING_EFFORT maps to --thinking (default: none sent;
               a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit.
 """
 
@@ -64,6 +66,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -144,12 +147,19 @@ def router_preflight(model: str, base_url: str | None = None) -> None:
         data=json.dumps({"model": model, "max_tokens": 5,
                          "messages": [{"role": "user", "content": "ok"}]}).encode(),
     )
-    try:
-        # A local llama-server's first request after loading can take minutes (CUDA graph
-        # warm-up; seen on Inkling-2-Mini's UD-Q2_K_XL and UD-IQ1_S), so wait longer for one.
-        body = json.load(urllib.request.urlopen(req, timeout=900 if base_url else 120))
-    except Exception as e:  # noqa: BLE001
-        raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
+    # A local llama-server's first request after loading can take minutes (CUDA graph
+    # warm-up; seen on Inkling-2-Mini's UD-Q2_K_XL and UD-IQ1_S), so wait longer for one.
+    for attempt in range(6):  # transient 429/5xx from the provider: back off and retry
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=900 if base_url else 120))
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == 5:
+                raise SystemExit(f"Router call failed for {model}: HTTP {e.code}: {str(e)[:300]}")
+            print(f"Router preflight: HTTP {e.code}, retrying in {30 * (attempt + 1)} s")
+            time.sleep(30 * (attempt + 1))
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f"Router call failed for {model}: {type(e).__name__}: {str(e)[:300]}")
     if "choices" not in body:
         raise SystemExit(f"Router call failed for {model}: {str(body)[:300]}")
 
@@ -264,7 +274,7 @@ def provider_unsupported(sandbox: str, root: Path, ids: list[str]) -> dict[str, 
     return out
 
 
-def environment_config(sandbox: str) -> dict:
+def environment_config(sandbox: str, sandbox_lifetime: int | None = None) -> dict:
     if sandbox == "hf-jobs":
         return {"import_path": "harbor_hf.hf_jobs:HFJobsEnvironment", "force_build": False, "delete": True}
     missing = [v for v in PROVIDER_CREDENTIALS[sandbox] if not _env(v)]
@@ -274,7 +284,12 @@ def environment_config(sandbox: str) -> dict:
         # New workspaces default to builder 2023.12, which modal>=1.7 refuses (ConflictError).
         os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
     if sandbox == "modal":  # decodes command output leniently (harbor_hf/providers.py)
-        return {"import_path": "harbor_hf.providers:ModalEnvironment", "force_build": False, "delete": True}
+        # Backstops for sandboxes nobody stops (e.g. the orchestrator was killed): a hard lifetime
+        # and termination after 30 min without any exec. Modal's default lifetime is 24 h, which let
+        # a cancelled run's sandboxes bill for hours (2026-12-07).
+        return {"import_path": "harbor_hf.providers:ModalEnvironment", "force_build": False, "delete": True,
+                "kwargs": {"sandbox_timeout_secs": int(_env("MODAL_SANDBOX_TIMEOUT_SEC", sandbox_lifetime or 6 * 3600)),
+                           "sandbox_idle_timeout_secs": int(_env("MODAL_SANDBOX_IDLE_TIMEOUT_SEC", 1800))}}
     if sandbox == "e2b":  # caps the sandbox lifetime at E2B_SANDBOX_TIMEOUT_SEC (harbor_hf/providers.py)
         return {"import_path": "harbor_hf.providers:E2BEnvironment", "force_build": False, "delete": True}
     return {"type": sandbox, "force_build": False, "delete": True}
@@ -419,7 +434,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",
                "model_name": f"openai/{model}", "kwargs": kwargs}
     elif a.agent == "pi":
-        version = _env("PI_VERSION", d.get("version", "0.73.1"))
+        version = _env("PI_VERSION", d.get("version", "1.10.0"))
         if a.max_turns:
             print("MAX_TURNS is ignored for pi (no step limit)")
         kwargs = {"version": version, "model_id": model, "base_url": RELAY_BASE_URL,
@@ -427,7 +442,9 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "context_window": int(_env("PI_CONTEXT_WINDOW", d.get("context_window", 262144))),
                   "max_tokens": int(_env("PI_MAX_TOKENS", d.get("max_tokens", 32768))),
                   "reserve_tokens": int(_env("PI_RESERVE_TOKENS", d.get("reserve_tokens", 16384))),
-                  "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000)))}
+                  "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000))),
+                  "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
+                  "images": _env("PI_IMAGES", "") == "1"}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
@@ -442,6 +459,12 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         max_turns = a.max_turns or d.get("max_turns")
         if max_turns:
             kwargs["max_turns"] = int(max_turns)
+        if a.model_base_url and "model_info" not in kwargs:
+            # LiteLLM knows no context window for a self-served model name: summarize before
+            # llama-server's per-slot context (LLAMA_CTX, default 262144) overflows, as deep-swe does.
+            kwargs["model_info"] = {"max_input_tokens": int(_env("MAX_INPUT_TOKENS", 196608)),
+                                    "max_output_tokens": int(_env("MAX_TOKENS", 32768)),
+                                    "input_cost_per_token": 0, "output_cost_per_token": 0}
         # terminus-2 calls the router (or MODEL_BASE_URL) from the Harbor process through LiteLLM.
         os.environ["OPENAI_API_KEY"] = (_env("MODEL_API_KEY", "none") if a.model_base_url
                                         else os.environ["HF_TOKEN"])
@@ -469,6 +492,24 @@ def job_name(profile: benchmark.Profile, a: argparse.Namespace, model_id: str) -
     # (and colliding on runs/<job>.tar.gz in the traces repo).
     return (f"{prefix}-{model_id.replace('/', '-').replace(':', '-')}{tag}-"
             f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}")
+
+
+def modal_sandbox_lifetime(root: Path, ids: list[str], agent_timeout: float | None) -> int:
+    """Longest a trial's sandbox can legitimately live: build + agent + verifier timeouts of the
+    slowest task, plus an hour. Modal's default is 24 h, which let a cancelled run's sandboxes run
+    on for hours (harbor_hf/modal_cleanup.py)."""
+    import tomllib
+
+    longest = 0.0
+    for t in ids:
+        try:
+            cfg = tomllib.loads((root / t / "task.toml").read_text())
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        agent = agent_timeout or float(cfg.get("agent", {}).get("timeout_sec", 3600))
+        longest = max(longest, agent + float(cfg.get("verifier", {}).get("timeout_sec", 600))
+                      + float(cfg.get("environment", {}).get("build_timeout_sec", 600)))
+    return int(min(24 * 3600, (longest or 6 * 3600) + 3600))
 
 
 def run_harbor(config_path: Path) -> int:
@@ -556,12 +597,14 @@ def main(argv: list[str] | None = None) -> int:
                                 "dry_run": a.dry_run})
 
     name = job_name(profile, a, model_id)
+    agent_timeout = a.agent_timeout or profile.fmt((profile.harbor or {}).get("override_timeout_sec"))
     job_level = {k: v for k, v in profile.fmt(profile.harbor or {}).items() if k != "override_timeout_sec"}
     config = {
         "job_name": name, "jobs_dir": str(jobs_dir),
         "n_attempts": n_attempts, "n_concurrent_trials": n_concurrent,
         "timeout_multiplier": 1.0, **job_level,
-        "environment": environment_config(a.sandbox),
+        "environment": environment_config(a.sandbox, modal_sandbox_lifetime(
+            root, ids, float(agent_timeout) if agent_timeout else None) if a.sandbox == "modal" else None),
         "agents": [agent_config(profile, a, model)],
         "datasets": [{"path": str(root), **({"task_names": ids} if tasks else {})}],
     }

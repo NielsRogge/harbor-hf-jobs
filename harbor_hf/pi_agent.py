@@ -47,7 +47,8 @@ def _text(content) -> str:
 class PreinstalledPi(Pi):
     def __init__(self, *args, model_id: str = "model", base_url: str = "", effort: str = "",
                  context_window: int = 262144, max_tokens: int = 32768,
-                 reserve_tokens: int = 16384, keep_recent_tokens: int = 20000, **kwargs):
+                 reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
+                 mcp_exposure: str = "direct", images: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -56,6 +57,8 @@ class PreinstalledPi(Pi):
         self._max_tokens = int(max_tokens)
         self._reserve = int(reserve_tokens)
         self._keep_recent = int(keep_recent_tokens)
+        self._mcp_exposure = mcp_exposure
+        self._images = bool(images)
 
     @override
     def get_version_command(self) -> str | None:
@@ -69,7 +72,7 @@ class PreinstalledPi(Pi):
 
     def _config(self) -> tuple[dict, dict, str | None]:
         model: dict = {"id": self._model_id, "reasoning": True, "contextWindow": self._context_window,
-                       "maxTokens": self._max_tokens}
+                       "maxTokens": self._max_tokens, "input": ["text", "image"] if self._images else ["text"]}
         compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
         thinking = None
         effort = self._effort.lower()
@@ -88,6 +91,19 @@ class PreinstalledPi(Pi):
                     "enableInstallTelemetry": False}
         return models, settings, thinking
 
+    def _mcp_config(self) -> dict | None:
+        """The task's MCP servers (task.toml [[environment.mcp_servers]]) for Pi's built-in MCP
+        support (Pi >= 1.0 reads mcp.json in its agent dir)."""
+        servers = {}
+        for srv in self.mcp_servers or []:
+            if srv.transport == "stdio":
+                entry = {"command": srv.command, "args": list(srv.args or [])}
+            else:  # streamable-http (Pi rejects the legacy SSE transport)
+                entry = {"url": srv.url}
+            entry["exposure"] = self._mcp_exposure
+            servers[srv.name] = entry
+        return {"mcpServers": servers} if servers else None
+
     @override
     @with_prompt_template
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
@@ -98,6 +114,9 @@ class PreinstalledPi(Pi):
             f"printf %s {shlex.quote(json.dumps(models))} > {AGENT_DIR}/models.json && "
             f"printf %s {shlex.quote(json.dumps(settings))} > {AGENT_DIR}/settings.json"
         )
+        mcp = self._mcp_config()
+        if mcp:
+            setup += f" && printf %s {shlex.quote(json.dumps(mcp))} > {AGENT_DIR}/mcp.json"
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
         # Pi's CLI has no "--": a message starting with "-" is read as an option and one starting

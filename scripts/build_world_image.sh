@@ -53,6 +53,27 @@ grep -q -- "--mount=type" <<<"$(sed 1d <<<"$DF")" && { echo "Unexpected --mount 
 # not part of the image either way).
 TMP_PATCH='RUN grep -rlE "rm -rf .* /tmp/\*" /app/tools 2>/dev/null | xargs -r sed -i -E "s# /tmp/\*( |$)# \$(find /tmp -mindepth 1 -maxdepth 1 ! -name termination-log)\1#g" || true'
 DF=$(TMP_PATCH="$TMP_PATCH" awk '{print} /^COPY tools/ {print ENVIRON["TMP_PATCH"]}' <<<"$DF")
+# Base images from cr.hf.co, never Docker Hub: each external FROM is swapped for its
+# digest-pinned copy in OpenEvals/harbor-base-python (HF_JOBS_BASE_IMAGES in ple.yaml,
+# copied by scripts/mirror_base_images.sh). FROMs of earlier stages stay as they are.
+BASES=$(python3 -c 'import yaml; print(yaml.safe_load(open("harbor_hf/benchmarks/ple.yaml"))["sandbox"]["HF_JOBS_BASE_IMAGES"])')
+DF=$(BASES="$BASES" python3 -c '
+import os, re, sys
+bases = dict(p.strip().split("=", 1) for p in os.environ["BASES"].split(",") if "=" in p)
+stages, out = set(), []
+for line in sys.stdin.read().splitlines():
+    m = re.match(r"(FROM\s+)(\S+)(.*)", line)
+    if m:
+        ref, rest = m.group(2), m.group(3)
+        if ref not in stages:
+            if ref not in bases:
+                sys.exit(f"no HF_JOBS_BASE_IMAGES entry for base image {ref}")
+            line = m.group(1) + bases[ref] + rest
+        a = re.search(r"\bAS\s+(\S+)", rest, re.I)
+        if a:
+            stages.add(a.group(1))
+    out.append(line)
+print("\n".join(out))' <<<"$DF")
 DF_B64=$(printf '%s' "$DF" | base64 | tr -d '\n')
 
 secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"

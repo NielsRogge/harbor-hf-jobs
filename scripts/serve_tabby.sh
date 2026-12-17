@@ -55,7 +55,12 @@ echo "Model: $MODEL_DIR/$NAME ($(du -sh "$MODEL_DIR/$NAME" | cut -f1), $(( $(dat
 
 # With SERVE_EXPOSED (set by launch_job.sh for agents that run in the sandboxes, e.g.
 # mini-swe-agent), listen on all interfaces so the job's exposed port reaches the server.
-HOST=127.0.0.1; [[ -n "${SERVE_EXPOSED:-}" ]] && HOST=0.0.0.0
+HOST=127.0.0.1
+if [[ -n "${SERVE_EXPOSED:-}" ]]; then
+  : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
+  HOST=0.0.0.0
+  export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"  # the sandboxes' relay reaches the server here
+fi
 cat > "$TABBY/config.yml" <<YAML
 network:
   host: $HOST
