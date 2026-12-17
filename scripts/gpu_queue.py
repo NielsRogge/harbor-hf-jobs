@@ -105,10 +105,10 @@ ROWS: list[tuple[str, str, int]] = [
     ("dsf-iq2xxs", f"{DSF} GGUF_QUANT=UD-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     ("dsf-iq1s", f"{DSF} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     # API reference rows (no GPU).
-    ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect N_CONCURRENT=16", 1),
-    ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
+    ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
+    ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
     ("api-inkling", "MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect N_CONCURRENT=16", 1),
-    ("api-dsf", "MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm N_CONCURRENT=16", 1),
+    ("api-dsf", "MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07 N_CONCURRENT=16", 1),
 ]
 
 SUITES = {

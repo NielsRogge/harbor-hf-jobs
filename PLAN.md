@@ -1,0 +1,165 @@
+# Plan: a Local AI Intelligence Index
+
+Goal: an intelligence index for **local models**, like Artificial Analysis's index but for
+models that run on-device without an API (GGUF and MLX), published on the
+[Local LLM Leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard).
+
+Local models are slow to serve, so the index uses benchmarks that are **quick to run when a
+new model or quant comes out**:
+
+- a **40-task subset of DeepSWE** instead of all 113 tasks;
+- **PLE**, all 29 tasks, 1 attempt per task;
+- later, a subset of **Terminal-Bench 4.1**.
+
+**Pi** ([pi.dev](https://pi.dev); native MCP and automatic context compaction) becomes the
+default harness, replacing legacy harnesses like terminus-2 and mini-swe-agent.
+
+## Compute rule: use every allowed GPU, all the time
+
+HF Jobs, billed to `huggingface`. Caps from the HF team, counted across **every** running and
+scheduling job in the namespace, whichever session launched it. Count GPUs, not jobs: an
+`h200x2` job uses 2.
+
+| Flavor | Cap | Notes |
+|---|---|---|
+| H200 | **50** | until the user says otherwise |
+| RTX PRO 6000 | **15** | permanent |
+
+Using all of them is as important as not exceeding them.
+
+- `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`). Every 10 min it counts
+  GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
+  label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
+- The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
+  filler (`h200-filler-controller=1`) also launch within the same caps.
+- Check regularly (at least every few hours):
+
+  ```bash
+  hf jobs ps --namespace huggingface --limit 0
+  ```
+
+  Sum the H200 and RTX GPUs over RUNNING + SCHEDULING jobs. If usage is under the caps and
+  nothing is queued, queue the next phase below.
+
+## Phases
+
+Status as of 2026-12-17 23:30 UTC.
+
+### 1. PLE + Pi for every quant on the leaderboard (29 tasks, 1 attempt)
+
+The PLE session (branch `claude/glm-ple-eval-continue-nryyuc`, `scripts/ple_quants.sh`) has
+launched every self-served leaderboard row. Failed trials are rerun by
+`scripts/ple_rerun_failed.py`, for example sandbox idle-timeout and npm ETARGET failures.
+
+Still missing:
+
+- NVFP4 (FP4 needs the RTX PRO 6000);
+- the API reference rows (Qwen4 FP8, Inkling 2 Mini, DeepSeek-V4.1-Flash);
+- the DeepSeek-V4.1-Flash GGUFs.
+
+Results: `OpenEvals/ple-harbor-traces`, scored with
+`python -m harbor_hf.scoring --benchmark ple <runs>`.
+
+### 2. Finish the DeepSeek-V4.1-Flash GGUF quants on DeepSWE + terminus-2 (113 tasks)
+
+UD-IQ2_XXS, UD-Q2_K_XL and UD-IQ1_S run with a 5x timeout on h200x2 / RTX x4 / RTX x2. The
+filler (job `6b2443faecc075d8acba194f`) relaunches failed tasks. All remaining tasks are running.
+
+When they finish: score them, then add them to the leaderboard Space and the dashboard artifact.
+
+### 3. Index v0: DeepSWE (113, terminus-2) + PLE (29, Pi)
+
+For each row that has both results, the index is the mean of the two benchmark scores:
+
+- DeepSWE: pass rate;
+- PLE: mean score over the 29 tasks, normalised to 0-100.
+
+Equal weight per benchmark, as in Artificial Analysis's index. Shown as a new column and the
+default sort on the Space. Rows missing a benchmark show no index.
+
+### 4. Migrate DeepSWE to Pi on a 40-task subset (all quants)
+
+**The subset** is in `harbor_hf/benchmarks/subsets/deep-swe-40.txt`. It was chosen from the 48
+DeepSWE runs on the leaderboard (113 tasks each):
+
+- drop tasks that fewer than 3% or more than 95% of runs pass;
+- sort the rest by pass rate into 5 difficulty bins;
+- take the 8 tasks with the highest item-rest correlation from each bin.
+
+On models held out from the selection, the subset's scores track the full 113-task scores:
+
+| Subset | Pearson | Kendall τ |
+|---|---|---|
+| This subset | 0.973 | 0.868 |
+| Random 40 tasks | 0.961 | 0.831 |
+
+The averages are over 20 random 24/24 splits of the runs. On all 48 runs, this subset scores
+Pearson 0.980 and Kendall τ 0.864.
+
+A subset fitted directly to maximise correlation reached 0.998 in-sample, but did no better
+than random on held-out models, so it was not used.
+
+The remaining gap to the full benchmark is mostly sampling noise: one run of 113 tasks has a
+standard error of about 4.7 points.
+
+**The runs:** suite `deepswe40-pi` in `scripts/gpu_queue.py`.
+
+- Every leaderboard row, with the same serving as its terminus-2 run.
+- Pi 1.10.0, 262k context window.
+- 1 attempt, `TIMEOUT_MULTIPLIER=2.5`.
+- The API rows are re-run with Pi 1.10 on the subset as references.
+- Traces go to `OpenEvals/deep-swe-harbor-traces`.
+
+### 5. Index v1: DeepSWE-40 (Pi) + PLE (Pi)
+
+Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. Keep the
+terminus-2 DeepSWE-113 column on the Space for reference, and publish the per-model change
+from v0 to v1.
+
+### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
+
+**Proposed subset:** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
+TB 4.1 tasks that run on HF sandboxes, leaving out the 3 GPU tasks. It is the set used for the
+`tb41-full-*` and `tb41-1m-*` runs. To be confirmed by the user.
+
+Once the first batch is in, it may be cut down the same way as DeepSWE-40.
+
+Suite `tb41-pi`, after the context-window question below is settled.
+
+### 7. Index v2: DeepSWE-40 + PLE + TB 4.1 (all with Pi)
+
+The mean of the three, equal weights.
+
+## Open question: does a 262k context window suffice, or do quants need 1M?
+
+**Evidence so far:**
+
+- **DeepSWE with Pi (API, 113 tasks, 262k window):** no conversation ever reached compaction.
+  That is 0 compactions for both Qwen4 and DeepSeek. 262k is enough for DeepSWE.
+- **TB 4.1 A/B with mini-swe-agent (no compaction), Qwen4 Q8_0, about 30 tasks per arm:**
+
+  | Arm | Score |
+  |---|---|
+  | 262k, xhigh | 25% (7/28) |
+  | 1M, xhigh | 60% (18/30) |
+  | API, xhigh | 39% |
+  | 1M, high | 14% |
+
+  Without compaction, long TB trajectories run out of room at 262k.
+
+**Plan:**
+
+- Suite `ctx-ab-pi`: Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
+  each, 2 slots.
+- Measure peak context per trial and how often Pi compacts.
+- If 262k + compaction is within noise of 1M, use 262k for every quant: it needs a quarter of
+  the KV cache, more slots per GPU and faster runs.
+- Otherwise run TB with 1M where the GPU fits it.
+- PLE: check peak context and compactions in its Pi traces the same way.
+
+## Who does what
+
+| Area | Session |
+|---|---|
+| PLE runs and reruns (phase 1) | PLE session, branch `claude/glm-ple-eval-continue-nryyuc` |
+| Everything else in this plan (phases 2-7, `gpu_queue.py`, the leaderboard Space and dashboard) | branch `claude/lucid-pasteur-x925wq` |
