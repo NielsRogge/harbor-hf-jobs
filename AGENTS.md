@@ -46,6 +46,20 @@ Thursday 2026-12-17. Until the cap is lifted:
 - Prefer other GPU flavors where a run doesn't need H200.
 - Don't raise the cap on your own after Thursday; wait for the user to confirm it is lifted.
 
+### RTX PRO 6000 cap: at most 15 RTX PRO 6000 GPUs at all times
+
+This cap is permanent, with no end date:
+
+- Keep the total across all our running and queued jobs at **≤ 15 RTX PRO 6000 GPUs**.
+  Count GPUs, not jobs: an `rtx-pro-6000x4` job uses 4 of the 15. Include other sessions'
+  runs, and sandboxes that the GPU sizing in `harbor_hf/hf_jobs.py` put on an
+  `rtx-pro-6000*` flavor.
+- Check current usage with `hf jobs ps --namespace huggingface` before launching anything
+  on RTX PRO 6000 (the `EXL3_MODEL` orchestrator defaults to `rtx-pro-6000`), and do not
+  queue jobs beyond the cap.
+- When moving a run off H200 to stay under the H200 cap, it still has to fit within this one.
+- Never raise this cap on your own.
+
 ## Running
 
 See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state of past runs).
