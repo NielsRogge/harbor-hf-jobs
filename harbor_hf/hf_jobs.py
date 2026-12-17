@@ -75,7 +75,8 @@ Environment variables:
     HF_JOBS_FLAVOR                    force the flavor of CPU tasks instead of sizing from the task
     HF_JOBS_GPU_FLAVOR                force the flavor of tasks that need GPUs (default: the cheapest
                                       GPU flavor matching the task's gpus/gpu_types; H100 -> h200)
-    HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
+    HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "8h": a slow self-served model can take
+                                      over an hour for one reply, and an idle sandbox is reclaimed)
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task}, {kind}:
                                       "task" for environment/, "verifier" for tests/)
@@ -1206,7 +1207,7 @@ class HFJobsEnvironment(BaseEnvironment):
                     await asyncio.sleep(random.uniform(0, 3))
                     sbx = await asyncio.to_thread(
                         Sandbox.create, image=image, flavor=flavor, namespace=namespace,
-                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
+                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "8h"),
                         labels=labels, start_timeout=start_timeout)
                 self.logger.info(f"HF sandbox ready: {sbx.id}")
                 return sbx
