@@ -50,7 +50,9 @@ Harnesses:
   pi          Pi (pi.dev), preinstalled during sandbox setup on a private Node (PI_VERSION),
               reaching the relay as a custom Chat Completions provider. It compacts the
               conversation itself near PI_CONTEXT_WINDOW (default 262144; PI_RESERVE_TOKENS,
-              PI_KEEP_RECENT_TOKENS). REASONING_EFFORT maps to --thinking (default: none sent;
+              PI_KEEP_RECENT_TOKENS). The task's MCP servers go to Pi's built-in MCP (Pi >= 1.0) with
+              PI_MCP_EXPOSURE (default direct: declared like built-in tools, as codex gets them);
+              PI_IMAGES=1 declares image input. REASONING_EFFORT maps to --thinking (default: none sent;
               a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit.
 """
 
@@ -432,7 +434,7 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         cfg = {"import_path": "harbor_hf.mswea_agent:PreinstalledMiniSweAgent",
                "model_name": f"openai/{model}", "kwargs": kwargs}
     elif a.agent == "pi":
-        version = _env("PI_VERSION", d.get("version", "0.73.1"))
+        version = _env("PI_VERSION", d.get("version", "1.10.0"))
         if a.max_turns:
             print("MAX_TURNS is ignored for pi (no step limit)")
         kwargs = {"version": version, "model_id": model, "base_url": RELAY_BASE_URL,
@@ -440,7 +442,9 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "context_window": int(_env("PI_CONTEXT_WINDOW", d.get("context_window", 262144))),
                   "max_tokens": int(_env("PI_MAX_TOKENS", d.get("max_tokens", 32768))),
                   "reserve_tokens": int(_env("PI_RESERVE_TOKENS", d.get("reserve_tokens", 16384))),
-                  "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000)))}
+                  "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000))),
+                  "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
+                  "images": _env("PI_IMAGES", "") == "1"}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"

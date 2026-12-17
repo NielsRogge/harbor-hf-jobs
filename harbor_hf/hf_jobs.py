@@ -654,7 +654,7 @@ for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}
 rm -rf /tmp/.uv-cache; chmod -R a+rX $M
 MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
 """,
-    # Pi (pi.dev, @mariozechner/pi-coding-agent) on a private Node in /opt/hf-pi-node, so the
+    # Pi (pi.dev, @earendil-works/pi-coding-agent; 0.x: @mariozechner/) on a private Node in /opt/hf-pi-node, so the
     # task's own Node (if any) is untouched. Launcher on PATH; harbor_hf/pi_agent.py runs it.
     "pi": r"""set -e
 N=/opt/hf-pi-node; mkdir -p $N
@@ -669,7 +669,9 @@ fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null;
            elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates libstdc++ >/dev/null; fi; fetch; } \
   || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
 tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
-for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit @mariozechner/pi-coding-agent@{version} \
+# Pi 1.x (built-in MCP) is published as @earendil-works/pi-coding-agent; 0.x as @mariozechner/.
+PKG=@earendil-works/pi-coding-agent; case "{version}" in 0.*) PKG=@mariozechner/pi-coding-agent;; esac
+for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit --ignore-scripts $PKG@{version} \
   >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
 # The model relay is a Python script started outside this shell's PATH: link a python3 at a fixed
 # path (the image's own, e.g. from conda; else a standalone uv-managed one).
