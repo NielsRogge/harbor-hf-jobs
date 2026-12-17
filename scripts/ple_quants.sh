@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# PLE (29 dev tasks, terminus-2, 1 attempt) for the six best self-served quants on the Local LLM
+# Leaderboard (OpenEvals/local-llm-leaderboard, DeepSWE pass rate, 2026-12-17), with the same
+# serving as their DeepSWE runs. TIMEOUT_MULTIPLIER 2.0: the Qwen4 UD-Q4_K_XL smoke run
+# (job 6b211a8b382910e4f024b995) took ~1.5x the API's wall time per trial.
+# llama.cpp / TabbyAPI runs (4 slots) are split into GPU_JOBS jobs so each stays well inside
+# JOB_TIMEOUT; the vLLM run (16 at a time) is one job. Score a split run with
+#   python -m harbor_hf.scoring --benchmark ple <job name part 1> <job name part 2>
+#
+#   scripts/ple_quants.sh [LABEL ...]   # default: every run below
+#   DRY_RUN=1  print the launches only
+#
+# Needs HF_BILL_TO / HF_JOBS_NAMESPACE (huggingface), TRACES_REPO (OpenEvals/ple-harbor-traces)
+# and the judge key (JUDGE_API_KEY or ~/.config/harbor-hf-jobs/judge_api_key).
+# H200s: check `hf jobs ps --namespace huggingface` against the cap in AGENTS.md first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${HF_BILL_TO:?}" "${HF_JOBS_NAMESPACE:?}" "${TRACES_REPO:?}"
+[[ "$TRACES_REPO" == OpenEvals/* ]] || { echo "TRACES_REPO must be in OpenEvals/"; exit 1; }
+export BENCHMARK=ple N_ATTEMPTS=1 TIMEOUT_MULTIPLIER="${TIMEOUT_MULTIPLIER:-2.0}" JOB_TIMEOUT="${JOB_TIMEOUT:-24h}"
+TASK_LIST="backfeed-energization-reply,cooling-water-flush-plan,data-center-site-model,data-hall-device-takeoff,data-hall-mep-routing,data-hall-mep-routing-offset,division-26-specifications,emergency-spillway-check,engineers-estimate-check,eor-review-corrections,fill-compaction-acceptance,fire-solve-convergence,fire-test-validation-memo,footing-settlement-verification,foundation-strategy,frame-extension-method,heat-rejection-life-cycle-cost,landscape-sheet-revision,les-mesh-resolution,lv-cable-sizing,mv-conveyance-study,permission-to-operate-memo,pre-application-capacity-response,roof-deck-design,seismic-diaphragm-shear,shoring-design-verification,solar-supplemental-review,solar-witness-test-package,wind-diaphragm-shear"
+GPU_JOBS="${GPU_JOBS:-2}"
+
+# label | jobs | settings (env assignments, no spaces in values); DeepSWE pass rate in the comment
+RUNS=(
+  "q38fn-q4|split|GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q4_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200"   # 60.2
+  "q38fn-iq1|split|GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-IQ1_S INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200"    # 60.2
+  "tcap-q8|split|GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200"                          # 59.3
+  "tcap-fp8|one|VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200"  # 57.5
+  "q38fn-q2|split|GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q2_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200"  # 57.5
+  "qwen4-exl3|split|EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000"                                   # 57.5
+)
+
+IFS=, read -r -a ALL_TASKS <<< "$TASK_LIST"
+part() {  # part <i> <n>: every n-th task starting at i
+  local i=$1 n=$2 out=() k
+  for ((k=i; k<${#ALL_TASKS[@]}; k+=n)); do out+=("${ALL_TASKS[k]}"); done
+  (IFS=,; echo "${out[*]}")
+}
+
+want=" ${*:-} "
+for row in "${RUNS[@]}"; do
+  IFS='|' read -r label jobs settings <<< "$row"
+  [[ "$want" == "  " || "$want" == *" $label "* ]] || continue
+  n=1; [[ "$jobs" == split ]] && n=$GPU_JOBS
+  for ((i=0; i<n; i++)); do
+    tasks="$(part "$i" "$n")"
+    echo "== $label part $((i+1))/$n ($(tr ',' '\n' <<< "$tasks" | wc -l) tasks) $settings"
+    [[ -n "${DRY_RUN:-}" ]] && continue
+    # shellcheck disable=SC2086
+    env $settings TASKS="$tasks" scripts/launch_job.sh 2>&1 | grep -oE "huggingface/[0-9a-f]{24}|Error.*|error.*" | head -2
+  done
+done
