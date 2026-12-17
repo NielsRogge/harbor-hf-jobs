@@ -108,49 +108,74 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
-## PLE quant runs with Pi (launched 2026-12-17 ~11:30-12:00 UTC)
+## PLE quant runs with Pi 1.10 + MCP (launched 2026-12-17 ~12:55 UTC)
 
-16 quants from the Local LLM Leaderboard (DeepSWE ranks 1-17 among self-served runs, NVFP4 left out),
-`scripts/ple_quants.sh`: AGENT=pi (merged from PR #12's branch; Pi in the sandbox reaches the job's
-server through the relay on its exposed port), 1 attempt, TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h,
-dataset cff3e54. llama.cpp / TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); vLLM is one job
-(16 at a time). All 31 jobs were serving Pi traffic within ~30 min; 0 errors at that point.
-Expected ~9-10 h per llama.cpp job (estimate from the terminus-2 smoke, unmeasured for Pi).
-29 H200 + 2 RTX PRO 6000 (H200 cap 50, AGENTS.md). Traces: OpenEvals/ple-harbor-traces (private).
+27 quants from the Local LLM Leaderboard (DeepSWE ranks 1-28 among self-served runs; NVFP4 left out),
+`scripts/ple_quants.sh`: AGENT=pi, Pi 1.10.0 (`@earendil-works/pi-coding-agent`) with the task's MCP
+servers through Pi's built-in MCP (exposure `direct`, `harbor_hf/pi_agent.py`), 1 attempt,
+TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h, dataset cff3e54, text only (no image input). llama.cpp /
+TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); the two vLLM runs (ThinkingCap FP8, Swift FP8,
+reasoning xhigh) are one job each (16 at a time). 50 H200 (the cap) + 2 RTX PRO 6000 (EXL3).
+Traces: OpenEvals/ple-harbor-traces (private). Expected ~9-10 h per llama.cpp job (unmeasured for Pi).
 Score a split run: `python -m harbor_hf.scoring --benchmark ple <part 1 job name> <part 2 job name>`.
-The terminus-2 ThinkingCap Q8_0 jobs 6b23c77c.../6b23c77e... were cancelled before any trial (switched to Pi).
+
+History: a first launch at ~11:30 used Pi 0.73.1 (`@mariozechner/`, May 2026), which has no MCP, so the
+12 world tasks had no apps tools; all 31 of its jobs were cancelled after ~1 h. Pi 1.10 smoke
+(ple-Qwen-Qwen4-35B-A3B-pi-20261217-123032-e2a20b, API Qwen4 via primeintellect): engineers-estimate-check
+0.326 with 25 mcp__apps__* calls (excel_v2, pdfs, word_v2, filesystem), lv-cable-sizing 0.0.
 Jobs (label part job):
-  q38fn-q4 1/2 huggingface/6b23cbcfecc075d8acb91255
-  q38fn-q4 2/2 huggingface/6b23cbd00b2303e8158f350a
-  q38fn-iq1 1/2 huggingface/6b23cbd1ecc075d8acb9125d
-  q38fn-iq1 2/2 huggingface/6b23cbd3ecc075d8acb91260
-  q38fn-q2 1/2 huggingface/6b23cbd40b2303e8158f3512
-  q38fn-q2 2/2 huggingface/6b23cbd50b2303e8158f3515
-  tcap-q4km 1/2 huggingface/6b23cbd60b2303e8158f3517
-  tcap-q4km 2/2 huggingface/6b23cbd8ecc075d8acb91268
-  quasar-q4xl 1/2 huggingface/6b23cbd9ecc075d8acb9126a
-  quasar-q4xl 2/2 huggingface/6b23cbda0b2303e8158f3523
-  gsq-iq3s 1/2 huggingface/6b23cbdb0b2303e8158f3525
-  gsq-iq3s 2/2 huggingface/6b23cbdd0b2303e8158f3527
-  qwen4-q4 1/2 huggingface/6b23cbdeecc075d8acb9127c
-  qwen4-q4 2/2 huggingface/6b23cbdf0b2303e8158f353a
-  gsq-q4ks 1/2 huggingface/6b23cbe0ecc075d8acb91288
-  gsq-q4ks 2/2 huggingface/6b23cbe1ecc075d8acb9128a
-  gsq-q3kxl 1/2 huggingface/6b23cbe30b2303e8158f353e
-  gsq-q3kxl 2/2 huggingface/6b23cbe40b2303e8158f3542
-  quasar-q4km 1/2 huggingface/6b23cbe50b2303e8158f3545
-  quasar-q4km 2/2 huggingface/6b23cbe6ecc075d8acb91294
-  gsq-iq3xxs 1/2 huggingface/6b23cbe70b2303e8158f354d
-  gsq-iq3xxs 2/2 huggingface/6b23cbe9ecc075d8acb912a1
-  qwen4-q8 1/2 huggingface/6b23cbea0b2303e8158f3557
-  qwen4-q8 2/2 huggingface/6b23cbeb0b2303e8158f355d
-  gsq-q2kxl 1/2 huggingface/6b23cbececc075d8acb912ae
-  gsq-q2kxl 2/2 huggingface/6b23cbed0b2303e8158f3564
-  tcap-q8 1/2 huggingface/6b23c8bfecc075d8acb90d92
-  tcap-q8 2/2 huggingface/6b23c8c0ecc075d8acb90d97
-  tcap-fp8 1/1 huggingface/6b23c8c10b2303e8158f30b6
-  qwen4-exl3 1/2 huggingface/6b23c8c3ecc075d8acb90d9c
-  qwen4-exl3 2/2 huggingface/6b23c8c4ecc075d8acb90da1
+  q38fn-q4 1/2 huggingface/6b23d95e0b2303e8158f5507
+  q38fn-q4 2/2 huggingface/6b23d95fecc075d8acb934ff
+  q38fn-iq1 1/2 huggingface/6b23d960ecc075d8acb93505
+  q38fn-iq1 2/2 huggingface/6b23d961ecc075d8acb9350a
+  tcap-q8 1/2 huggingface/6b23d9630b2303e8158f5511
+  tcap-q8 2/2 huggingface/6b23d964ecc075d8acb93511
+  tcap-fp8 1/1 huggingface/6b23d965ecc075d8acb93518
+  q38fn-q2 1/2 huggingface/6b23d966ecc075d8acb9351b
+  q38fn-q2 2/2 huggingface/6b23d9670b2303e8158f551e
+  qwen4-exl3 1/2 huggingface/6b23d9690b2303e8158f5523
+  qwen4-exl3 2/2 huggingface/6b23d96aecc075d8acb93522
+  tcap-q4km 1/2 huggingface/6b23d96becc075d8acb93524
+  tcap-q4km 2/2 huggingface/6b23d96decc075d8acb93528
+  quasar-q4xl 1/2 huggingface/6b23d96e0b2303e8158f552f
+  quasar-q4xl 2/2 huggingface/6b23d96f0b2303e8158f5531
+  gsq-iq3s 1/2 huggingface/6b23d970ecc075d8acb93531
+  gsq-iq3s 2/2 huggingface/6b23d971ecc075d8acb93533
+  qwen4-q4 1/2 huggingface/6b23d973ecc075d8acb93538
+  qwen4-q4 2/2 huggingface/6b23d974ecc075d8acb9353a
+  gsq-q4ks 1/2 huggingface/6b23d9750b2303e8158f553b
+  gsq-q4ks 2/2 huggingface/6b23d976ecc075d8acb9353c
+  gsq-q3kxl 1/2 huggingface/6b23d9780b2303e8158f5540
+  gsq-q3kxl 2/2 huggingface/6b23d979ecc075d8acb93540
+  quasar-q4km 1/2 huggingface/6b23d97aecc075d8acb93547
+  quasar-q4km 2/2 huggingface/6b23d97becc075d8acb93549
+  gsq-iq3xxs 1/2 huggingface/6b23d97d0b2303e8158f5547
+  gsq-iq3xxs 2/2 huggingface/6b23d97e0b2303e8158f554f
+  qwen4-q8 1/2 huggingface/6b23d97fecc075d8acb93551
+  qwen4-q8 2/2 huggingface/6b23d9800b2303e8158f5559
+  gsq-q2kxl 1/2 huggingface/6b23d982ecc075d8acb93555
+  gsq-q2kxl 2/2 huggingface/6b23d983ecc075d8acb9355a
+  swift-fp8 1/1 huggingface/6b23d98f0b2303e8158f5573
+  qwen4-q2 1/2 huggingface/6b23d9910b2303e8158f557a
+  qwen4-q2 2/2 huggingface/6b23d993ecc075d8acb93573
+  swift-q4 1/2 huggingface/6b23d9950b2303e8158f5581
+  swift-q4 2/2 huggingface/6b23d996ecc075d8acb93577
+  gsq-iq2s 1/2 huggingface/6b23d9990b2303e8158f5588
+  gsq-iq2s 2/2 huggingface/6b23d99a0b2303e8158f558d
+  gsq-q3kxxs 1/2 huggingface/6b23d99d0b2303e8158f5593
+  gsq-q3kxxs 2/2 huggingface/6b23d99e0b2303e8158f5595
+  ablit-q4 1/2 huggingface/6b23d9a1ecc075d8acb93582
+  ablit-q4 2/2 huggingface/6b23d9a30b2303e8158f55a3
+  gsq-q3k 1/2 huggingface/6b23d9a60b2303e8158f55a6
+  gsq-q3k 2/2 huggingface/6b23d9a7ecc075d8acb93587
+  quasar-q8 1/2 huggingface/6b23d9aaecc075d8acb9358b
+  quasar-q8 2/2 huggingface/6b23d9abecc075d8acb93590
+  quasar-iq3s 1/2 huggingface/6b23d9aeecc075d8acb93594
+  quasar-iq3s 2/2 huggingface/6b23d9af0b2303e8158f55b0
+  unbound-q4km 1/2 huggingface/6b23d9b1ecc075d8acb93599
+  unbound-q4km 2/2 huggingface/6b23d9b3ecc075d8acb9359b
+  ablit-q2 1/2 huggingface/6b23d9b60b2303e8158f55bc
+  ablit-q2 2/2 huggingface/6b23d9b7ecc075d8acb935af
 
 ## PLE dataset revision cff3e54 and world images (2026-12-15)
 
