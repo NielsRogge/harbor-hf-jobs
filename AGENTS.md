@@ -60,6 +60,21 @@ This cap is permanent, with no end date:
 - When moving a run off H200 to stay under the H200 cap, it still has to fit within this one.
 - Never raise this cap on your own.
 
+## Branch names
+
+Every branch gets a descriptive name that says what the work is, never a random or
+auto-generated one like `claude/amazing-mccarthy-bfva4d`:
+
+- Format: `claude/<benchmark-or-area>-<what>`, lowercase, words joined by hyphens, e.g.
+  `claude/ple-kimi-k3.1-pro`, `claude/lhtb-hy4-flash`, `claude/h200-cap-docs`,
+  `claude/upload-private-repos`.
+- Name the benchmark, model or component the change is about, so the branch is
+  recognizable in `git branch -a` and on GitHub without opening it.
+- If the session was handed an auto-generated branch name, create a descriptive branch
+  before the first commit (`git checkout -b claude/<descriptive-name>`) and push that
+  one instead; mention the new name to the user. Don't rename a branch that already has
+  an open PR.
+
 ## Running
 
 See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state of past runs).
