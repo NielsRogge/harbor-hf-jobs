@@ -4,6 +4,7 @@
         [--agent terminus-2|codex|mini-swe-agent|claude-code|oracle|nop] [--sandbox hf-jobs|modal|e2b|daytona]
         [--n-attempts 3] [--n-concurrent 29] [--max-turns 150]
 
+TASKS takes a comma list, `all`, or `set:NAME[:I/N]` (a profile task set, optionally part I of N).
 Every option also reads an env var (TASKS, MODEL_ID, PROVIDER, AGENT, N_ATTEMPTS, N_CONCURRENT,
 MAX_TURNS, JOB_NAME, JOBS_DIR, TRACES_REPO, CODEX_VERSION, REASONING_EFFORT, INTERLEAVED_THINKING, AGENT_TIMEOUT,
 MODEL_BASE_URL, RESUME_FROM), so
@@ -486,6 +487,8 @@ def main(argv: list[str] | None = None) -> int:
     skip_unsupported = a.skip_unsupported or bool(profile.default("skip_unsupported", False))
     if tasks_arg == "supported":  # scripts/run_terminal_bench.sh's TASKS=supported
         tasks_arg, skip_unsupported = "all", True
+    if tasks_arg.startswith("set:"):  # TASKS=set:NAME[:I/N], a profile scoring.task_sets list
+        tasks_arg = ",".join(profile.task_set(tasks_arg))
     tasks = None if tasks_arg == "all" else [t for t in tasks_arg.split(",") if t]
     n_attempts = int(a.n_attempts or profile.default("n_attempts", 1))
     n_concurrent = int(a.n_concurrent or profile.default("n_concurrent", 4))

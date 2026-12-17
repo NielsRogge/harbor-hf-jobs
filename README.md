@@ -290,6 +290,13 @@ the network, or an agent-phase request that got an answer. Scoring runs it for D
 the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothing was flagged;
 the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
 
+**Index subset.** `TASKS=set:index-40` runs a fixed 40-task subset (the profile's
+`scoring.task_sets.index-40`; how it was drawn is in the comment there), meant for the local-LLM
+leaderboard's intelligence index. On past runs it ranks models like the full 113 tasks at about a
+third of the agent time. Split a GGUF run over two jobs with `set:index-40:1/2` and
+`set:index-40:2/2`, and score with `python -m harbor_hf.scoring --benchmark deep-swe --task-set
+index-40 <runs>`.
+
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
 only) of which tasks this backend grades correctly.
 
