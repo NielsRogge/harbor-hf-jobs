@@ -4,7 +4,8 @@
         [--repo TRACES_REPO] [--prefer JOB:task1,task2] [--extra JOB:task] [--drop JOB:task=reward]
 
 Each task takes its rewards from the *last* listed run that scored it, unless `--prefer` pins it
-to a run. `--extra JOB:task` appends that run's rewards for the task (a re-run of attempts that
+to a run. With `--pool`, a task instead takes the graded rewards of *every* listed run (a rerun of
+infrastructure-lost attempts then adds to the earlier attempts rather than replacing them). `--extra JOB:task` appends that run's rewards for the task (a re-run of attempts that
 failed for infrastructure reasons); `--drop JOB:task=value` removes one reward (an
 infrastructure-killed trial that was still graded, when its re-run replaces it). Result keys are
 matched to the benchmark's task ids by prefix (Harbor truncates long trial names).
@@ -40,7 +41,7 @@ def load(repo: str, job: str) -> dict[str, list[float]]:
 
 
 def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra: list[str],
-            drop: list[str]) -> dict[str, tuple[str, list[float]]]:
+            drop: list[str], pool: bool = False) -> dict[str, tuple[str, list[float]]]:
     def full(name: str) -> str:
         if not ids:
             return name
@@ -62,7 +63,10 @@ def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra
     chosen: dict[str, tuple[str, list[float]]] = {}
     for j in jobs:
         for t, r in runs[j].items():
-            if r:
+            if r and pool and t in chosen:
+                src, prev = chosen[t]
+                chosen[t] = (f"{src} + {j}", prev + list(r))
+            elif r:
                 chosen[t] = (j, list(r))
     for spec in prefer:
         j, tasks = spec.split(":", 1)
@@ -124,6 +128,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prefer", action="append", default=[])
     ap.add_argument("--extra", action="append", default=[])
     ap.add_argument("--drop", action="append", default=[])
+    ap.add_argument("--pool", action="store_true",
+                    help="pool every listed run's graded rewards per task instead of the last run's")
     ap.add_argument("--audit", action=argparse.BooleanOptionalAction, default=None,
                     help="scan passing trials' traces for outside fetches (default: profile scoring.audit)")
     ap.add_argument("--exclude-set", action="append", default=[],
@@ -138,7 +144,7 @@ def main(argv: list[str] | None = None) -> None:
         if name not in sets:
             raise SystemExit(f"Unknown exclude set {name!r}; the profile has {sorted(sets)}")
         excluded |= set(sets[name])
-    chosen = {t: v for t, v in combine(repo, a.jobs, ids, a.prefer, a.extra, a.drop).items()
+    chosen = {t: v for t, v in combine(repo, a.jobs, ids, a.prefer, a.extra, a.drop, a.pool).items()
               if t not in excluded}
     if excluded:
         print(f"Excluded: {', '.join(sorted(excluded))}")
