@@ -29,8 +29,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b253a7eb24e6835cb5783c6`, suites in priority order `deepswe-rest-pi` (priority), `deepswe40-pi`,
-  `deepswe40-pi-fix`, `deepswe-pi-full`, `ctx-ab-pi2`, `tb41-pi`). Every 10 min it counts
+  `6b2556881ba84414f2838b0f`, suites in priority order `deepswe-rest-pi` (priority), `ctx-ab-pi2`,
+  `tb41-pi`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -88,9 +88,18 @@ For each row that has both results, the index is the mean of the two benchmark s
 Equal weight per benchmark, as in Artificial Analysis's index. Shown as a new column and the
 default sort on the Space. Rows missing a benchmark show no index.
 
-### 4. Migrate DeepSWE to Pi: all 113 tasks, every quant
+### 4. DeepSWE with Pi: on hold except for the DeepSeek quants
 
-**Decision (user, 2026-12-18):** use the full DeepSWE, not the 40-task subset. Every row already ran
+**Current decision (user, 2026-12-18 ~16:00):** the index uses DeepSWE-113 with the existing
+terminus-2 results (index v1 = DeepSWE-113 terminus-2 + PLE Pi, 50/50; see the intelligence-index
+session's branch `claude/amazing-mccarthy-bfva4d`). DeepSWE-40 is shelved. Re-running all 113 tasks
+with Pi for every row is an open question. So the queue keeps only the DeepSeek quants' 113-task Pi
+runs (`deepswe-rest-pi`). The suites `deepswe40-pi`, `deepswe40-pi-fix` (batch 2 never started) and
+`deepswe-pi-full` were removed from the queue at ~16:00; their running jobs finish and upload as usual.
+`deepswe-pi-full` had started only its API rows (CPU). The two new models' DeepSWE runs were in
+`deepswe-pi-full`, so they are not running either; they stay in TB 4.1 (`tb41-pi`) and PLE.
+
+**Earlier the same day (13:40), now superseded:** use the full DeepSWE, not the 40-task subset. Every row already ran
 the 40 subset tasks with Pi (suite `deepswe40-pi`, below), so suite `deepswe-pi-full` runs the rest:
 the other 73 tasks for most rows (`subsets/deep-swe-rest-73.txt`), more for the Inkling and Flint
 rows whose DeepSWE-40 runs were cancelled, and all 113 for new models. Per-row task lists come from
