@@ -92,6 +92,8 @@ Environment variables:
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_START_EXEC                shell command run in the agent's environment after it starts, before the
+                                      agent (a benchmark's profile sets it; HF_JOBS_START_EXEC_TIMEOUT, 900 s)
     HF_JOBS_RUN_ATTEMPTS              attempts for a Dockerfile RUN step that failed on a download (default 3)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
     HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
@@ -1181,6 +1183,15 @@ class HFJobsEnvironment(BaseEnvironment):
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
             self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
+        start_exec = os.environ.get("HF_JOBS_START_EXEC", "").strip()
+        if start_exec and self.environment_dir.resolve().name == "environment":
+            # A benchmark's own setup in the agent's environment, before the agent starts (DeepSWE:
+            # drop git history past the task's base commit). Not in a separate verifier environment.
+            res = await self.exec(start_exec, timeout_sec=int(os.environ.get("HF_JOBS_START_EXEC_TIMEOUT", "900")))
+            out = ((res.stdout or "") + (res.stderr or "")).strip()
+            if res.return_code != 0:
+                raise RuntimeError(f"HF_JOBS_START_EXEC failed ({res.return_code}): {out[-2000:]}")
+            self.logger.info(f"HF_JOBS_START_EXEC: {out[-800:]}")
         await self._preinstall_agent()
         await self._start_model_relay()
         await self._setup_network_control()

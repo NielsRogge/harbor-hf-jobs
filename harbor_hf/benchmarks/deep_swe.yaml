@@ -47,6 +47,24 @@ sandbox:
   # tests reach the localhost servers they start and test.sh can fetch what it needs, as on
   # Docker/Modal. Runs before 2026-12-10 graded with a confined verifier (see scoring).
   HF_JOBS_VERIFIER_NETWORK: public
+  # Drop git history past the task's base commit before the agent starts (2026-12-18). The task
+  # images ship the upstream .git with remote branches and tags newer than the base commit, and
+  # agents search them for the upstream implementation (scratchpad audit of the DeepSeek Pi runs:
+  # nothing found or copied, but an unmerged upstream branch was read as a reference). Keeps HEAD
+  # and its ancestors (the verifier's `git diff <base> HEAD` needs the base commit). Runs from
+  # 2026-12-18 ~15:00 UTC have it; earlier runs saw the full history. STRIP_GIT_HISTORY=0 at launch turns
+  # it off (expanded in the orchestrator).
+  HF_JOBS_START_EXEC: >-
+    if [ "${STRIP_GIT_HISTORY:-1}" = 0 ]; then echo "strip-git: off"; exit 0; fi;
+    cd /app 2>/dev/null && [ -d .git ] || { echo "strip-git: no /app/.git"; exit 0; };
+    git config --global --add safe.directory /app 2>/dev/null;
+    H=$(git rev-parse HEAD) || exit 1;
+    n0=$(git for-each-ref | wc -l); c0=$(git rev-list --all | wc -l);
+    for r in $(git remote); do git remote remove "$r"; done;
+    git for-each-ref --format='%(refname)' --no-merged "$H" | xargs -r -n1 git update-ref -d;
+    rm -f .git/FETCH_HEAD .git/ORIG_HEAD .git/MERGE_HEAD;
+    git reflog expire --expire=now --all && git gc --prune=now --quiet || exit 1;
+    echo "strip-git: refs $n0 -> $(git for-each-ref | wc -l), commits $c0 -> $(git rev-list --all | wc -l), HEAD $H"
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
   # The verifier runs with network (above), so an agent could leave code behind that fetches the
