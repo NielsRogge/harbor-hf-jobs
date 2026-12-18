@@ -25,6 +25,7 @@ Suites:
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
   tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
   ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  deepswe-pi-full  every other row on the rest of the 113 DeepSWE tasks (ROW_TASKS), Pi; new models on all 113
   deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
                  priority over the other suites
 """
@@ -108,6 +109,9 @@ ROWS: list[tuple[str, str, int]] = [
     ("dsf-q2kxl", f"{DSF} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     ("dsf-iq2xxs", f"{DSF} GGUF_QUANT=UD-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     ("dsf-iq1s", f"{DSF} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
+    # New models (user request 2026-12-18), not on the leaderboard yet: full DeepSWE only.
+    ("qwen4-piad-q8", "GGUF_REPO=harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
+    ("qwen4-exl3-16gb", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
     # API reference rows (no GPU).
     ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
     ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
@@ -140,6 +144,18 @@ SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
 # priority: while one of its jobs waits for GPUs of a kind, later non-priority jobs of that kind wait too.
 SUITES["deepswe-rest-pi"] = dict(SUITES["deepswe40-pi"], subset="deep-swe-rest-73.txt", priority=True,
                                  rows=[r for r in ROWS if r[0].startswith("dsf-")])
+# Full DeepSWE (113 tasks) with Pi for every row (user decision 2026-12-18: DeepSWE-40 saturates, e.g.
+# DeepSeek quants at 85-90%). Per-row task lists come from ROW_TASKS=<json {row: [tasks]}>: the tasks a row
+# has no DeepSWE-40 Pi trial for (the other 73 for most rows; more for the cancelled Inkling/Flint runs,
+# all 113 for new models). Jobs hold at most ~40 tasks each (JOB_TIMEOUT 24h). Score a row with
+# `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-*` (the last run wins per task).
+_NEW = ("qwen4-piad-q8", "qwen4-exl3-16gb")
+_LAST = ("inkling-", "flint-")  # cancelled for priority on 2026-12-18; run them after the others
+SUITES["deepswe-pi-full"] = dict(SUITES["deepswe40-pi"], row_tasks=True, max_part=40,
+                                 rows=[r for r in ROWS if r[0] in _NEW]
+                                 + [r for r in ROWS if r[0] not in _NEW and not r[0].startswith(("dsf-",) + _LAST)]
+                                 + [r for r in ROWS if r[0].startswith(_LAST)])
+SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -191,6 +207,9 @@ def build(suite: str, only: list[str]) -> None:
     rows = cfg.get("rows", ROWS)
     tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t]
     fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
+    row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
+    if row_tasks is not None:
+        rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
     if fix is not None:
         rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
     specs = []
@@ -202,7 +221,7 @@ def build(suite: str, only: list[str]) -> None:
             if only and key not in only:
                 continue
             for i in range(parts):
-                part = fix[key] if fix is not None else tasks[i::parts]
+                part = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
                            JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
