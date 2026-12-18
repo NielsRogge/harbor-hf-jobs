@@ -380,6 +380,24 @@ TB 2.1 instead (only its four API rows had started, on CPU; they finish and uplo
 
 </details>
 
+**TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
+all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
+harness", with "the same context window settings as the one currently getting 60%" (the Q8_0
+pilot, `6b254926b74d0456bbad5599`).
+
+- Settings: the defaults of the Q8_0 pilot. A 262,144-token window per slot for llama.cpp
+  (`LLAMA_CTX`), vLLM (`VLLM_MAX_LEN`) and TabbyAPI (`TABBY_CTX`); Pi's `PI_CONTEXT_WINDOW`
+  262,144. 4 slots (16 for the vLLM FP8 rows, as on DeepSWE), Pi 1.10.0, 1 attempt, all 89
+  tasks, `TIMEOUT_MULTIPLIER=2.5`. No row in `tb21-pi` overrides any of these.
+- Coverage: the 52 DeepSWE rows on the Space. 3 come from the pilot (Qwen4 Q8_0, UD-Q4_K_XL,
+  UD-IQ1_S, on RTX PRO 6000) and 46 from `tb21-pi`. The API Pi rows reuse the API models' runs.
+  Not covered: **Qwen4 oQ4h-mtp (oMLX)**, which runs on a Mac and is on hold. `tb21-pi` also
+  runs the two new Qwen4 models.
+- Caveat: TB 2.1 limits are wall-clock. The pilot quants ran on RTX PRO 6000, most other rows
+  on H200 (as on DeepSWE).
+- When every one of these has finished and been scored, **report to the user**. Next after
+  that (user): **migrate DeepSWE to Pi for the remaining runs**. Not before.
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
