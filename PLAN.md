@@ -117,8 +117,13 @@ hacking found. The built-in audit flagged nothing; 21 trials tried to fetch the 
 all failed (no network in sandboxes); nobody read or edited hidden tests or wrote reward files; no
 code was copied from git history. Benchmark weakness: task repos ship the full upstream history,
 including branches newer than the task's start commit, and agents search it in about half the passing
-trials (finding nothing for these benchmark-written features). Stripping history past the start commit
-would close this; not done yet (needs a decision, since it changes the benchmark for new runs only).
+trials (finding nothing for these benchmark-written features). **Fixed for new runs (user decision
+2026-12-18, commit f765c38):** before the agent starts, the sandbox drops remotes, refs not merged
+into HEAD, reflogs and unreachable objects from /app/.git (`HF_JOBS_START_EXEC` in
+`deep_swe.yaml`; `STRIP_GIT_HISTORY=0` turns it off). Oracle check on 4 tasks: 4/4 pass, e.g.
+langchain 2,363 -> 1,103 refs and 24,734 -> 15,465 commits. Jobs launched by the queue from
+~14:30 UTC on 2026-12-18 have it; earlier DeepSWE runs (all terminus-2 rows, DeepSWE-40 Pi, the first
+DeepSeek 73-task jobs) saw the full history.
 Report: scratchpad `plan/dsf_hack_audit.md`.
 
 #### History: the DeepSWE-40 subset
