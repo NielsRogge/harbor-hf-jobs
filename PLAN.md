@@ -392,6 +392,8 @@ quants of the same checkpoint.
      the weighted difference.
    - Flag comparisons whose interval includes zero.
    - This covers task sampling only; run-to-run variance stays unknown with one attempt.
+   - Script: `python -m harbor_hf.bootstrap --a BENCH=JOBS --b BENCH=JOBS [--weight BENCH=W]`
+     (`harbor_hf/bootstrap.py`). The TB 2.1 pilot's decision rule uses it too.
 3. **Coverage and version rules.**
    - Show graded counts, and rank officially only rows with complete, comparable grades.
    - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule.
