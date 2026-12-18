@@ -177,6 +177,9 @@ _TB21_SKIP = ("qwen4-q8", "qwen4-q4", "qwen4-iq1")
 SUITES["tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], priority=True,
                          rows=[(k, s, 1) for k, s, _ in ROWS if k not in _TB21_SKIP and not k.startswith("dsf-")]
                          + [(k, s, 1) for k, s, _ in ROWS if k.startswith("dsf-")])
+# Reruns of the DeepSeek Pi tasks left without a reward after deepswe40-pi + deepswe-rest-pi
+# (FIX_TASKS=<json {row: [tasks]}>); jobs are named deepswe-rest-pi-<row>-fix.
+SUITES["deepswe-rest-pi-fix"] = dict(SUITES["deepswe-rest-pi"], fix=True, fix_prefix="deepswe-rest-pi")
 # DeepSWE, all 113 tasks, terminus-2 (the index v1 harness) for the two new models.
 SUITES["deepswe-t2-new"] = dict(env="BENCHMARK=deep-swe N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=30h "
                                     "TRACES_REPO=OpenEvals/deep-swe-harbor-traces",
@@ -251,7 +254,7 @@ def build(suite: str, only: list[str]) -> None:
                 part = src if fix is not None or src is None else src[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), **({"TASKS": ",".join(part)} if part is not None else {}),
-                           JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
+                           JOB_NAME=(f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix" if fix is not None else
                                      f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
