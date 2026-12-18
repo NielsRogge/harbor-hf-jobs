@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Keep the GPU budget busy: launch queued leaderboard runs as H200 / RTX PRO 6000 GPUs free up.
+
+The budget (AGENTS.md) is at most 50 H200 and 15 RTX PRO 6000 GPUs across every running and
+scheduling job in the huggingface namespace, whichever session launched them. Every CYCLE seconds
+the controller counts GPUs (not jobs) and launches the next queued runs that fit under both caps.
+PLAN.md lists what is queued and why.
+
+  scripts/gpu_queue.py build SUITE [ROW ...]  # write queue/<suite>.json: one launch spec per job,
+                                              # captured from scripts/launch_job.sh (nothing runs)
+  scripts/gpu_queue.py list SUITE             # rows of a suite
+  scripts/gpu_queue.py status SUITE...        # launched / pending per queued job
+  scripts/gpu_queue.py run SUITE...           # controller loop (DRY_RUN=1: print, launch nothing)
+  scripts/gpu_queue.py submit SUITE...        # run the controller itself as a CPU job (72h)
+
+A spec is the exact `hf jobs run` that scripts/launch_job.sh would make (image, command, env,
+flavor, labels, exposed port), captured with a stand-in `hf` on PATH, so a queued run is launched
+just as by hand, from the committed GIT_REF. Each job carries the label queue=<suite>__<key>; the
+controller launches a key again only if its last job ended in ERROR or was cancelled (at most MAX_TRIES
+times); before each GPU launch it counts the namespace's GPUs again.
+Secrets: only HF_TOKEN goes to the launched jobs (DeepSWE and Terminal-Bench need no other).
+
+Suites:
+  deepswe40-pi   DeepSWE, 40-task subset (harbor_hf/benchmarks/subsets/deep-swe-40.txt), Pi,
+                 1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
+  tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
+  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  deepswe-pi-full  every other row on the rest of the 113 DeepSWE tasks (ROW_TASKS), Pi; new models on all 113
+  deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
+                 priority over the other suites
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+QUEUE_DIR = ROOT / "queue"
+SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
+NS = "huggingface"
+CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
+CYCLE = int(os.environ.get("CYCLE", 600))
+MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
+
+GSQ = "GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
+INK = "GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support"
+INK_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
+DSF = ("GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false "
+       "LLAMA_ARGS=--override-tensor|per_layer_token_embd.weight=CPU")
+DSF_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
+
+# key | settings (space-separated KEY=VALUE; "|" in a value stands for a space) | parts.
+# The leaderboard's rows (OpenEvals/local-llm-leaderboard, DeepSWE pass rate in the comment), in
+# leaderboard order, with the serving of their DeepSWE runs (as scripts/ple_quants.sh).
+# parts: jobs the tasks are split over (one GPU job each); API rows run on cpu-basic.
+ROWS: list[tuple[str, str, int]] = [
+    ("q38fn-q4", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q4_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),  # 60.2
+    ("q38fn-iq1", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-IQ1_S INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),   # 60.2
+    ("tcap-q8", "GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                         # 59.3
+    ("tcap-fp8", "VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200", 1),  # 57.5
+    ("q38fn-q2", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q2_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),  # 57.5
+    ("qwen4-exl3", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                 # 57.5
+    ("tcap-q4km", "GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                     # 55.8
+    ("quasar-q4xl", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                               # 54.0
+    ("gsq-iq3s", f"{GSQ} GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                     # 54.0
+    ("qwen4-q4", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                  # 53.1
+    ("gsq-q4ks", f"{GSQ} GGUF_QUANT=Q4_K_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                            # 53.1
+    ("gsq-q3kxl", f"{GSQ} GGUF_QUANT=Q3_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                          # 53.1
+    ("nvfp4", "VLLM_MODEL=nvidia/Qwen4-35B-NVFP4 INTERLEAVED_THINKING=false N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                     # 53.1
+    ("quasar-q4km", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                               # 52.2
+    ("gsq-iq3xxs", f"{GSQ} GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                 # 52.2
+    ("qwen4-q8", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                        # 51.3
+    ("gsq-q2kxl", f"{GSQ} GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                  # 51.3
+    ("swift-fp8", "VLLM_MODEL=ukisai/Swift-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200", 1),  # 50.4
+    ("qwen4-q2", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                  # 49.6
+    ("swift-q4", "GGUF_REPO=ukisai/Swift-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                # 49.6
+    ("gsq-iq2s", f"{GSQ} GGUF_QUANT=IQ2_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                     # 48.7
+    ("gsq-q3kxxs", f"{GSQ} GGUF_QUANT=Q3_K_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                        # 48.7
+    ("ablit-q4", "GGUF_REPO=SC117/Qwen4-35B-A3B-abliterated-UD-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                    # 46.9
+    ("gsq-q3k", f"{GSQ} GGUF_QUANT=Q3_K N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                               # 46.9
+    ("quasar-q8", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                    # 44.2
+    ("quasar-iq3s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 42.5
+    ("unbound-q4km", "GGUF_REPO=nokeepai/Qwen4-35B-A3B-Unbound-GGUF GGUF_SUBDIR=Q4_K_M GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),     # 41.6
+    ("ablit-q2", "GGUF_REPO=SC117/Qwen4-35B-A3B-abliterated-UD-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                    # 39.8
+    ("quasar-q2kxl", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                              # 33.6
+    ("quasar-iq2s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ2_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 31.0
+    ("inkling-q4", f"{INK} GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 30.1
+    ("inkling-q8", f"{INK} GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 25.7
+    ("inkling-q2", f"{INK} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 21.2
+    ("sa27-q8", "GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                       # 18.6
+    ("sa27-q4km", "GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                   # 18.6
+    ("qwen4-iq1", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                   # 17.7
+    ("flint-q8", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                           # 17.7
+    ("quasar-iq1s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 17.7
+    ("inkling-iq1", f"{INK} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),              # 15.0
+    ("flint-q4", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 12.4
+    ("flint-q2", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 12.4
+    ("flint-iq1m", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-IQ1_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 11.5
+    # DeepSeek-V4.1-Flash GGUFs (233-335 GB): slow, so split over 4 jobs.
+    ("dsf-q2kxl", f"{DSF} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
+    ("dsf-iq2xxs", f"{DSF} GGUF_QUANT=UD-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
+    ("dsf-iq1s", f"{DSF} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
+    # New models (user request 2026-12-18), not on the leaderboard yet: full DeepSWE only.
+    ("qwen4-piad-q8", "GGUF_REPO=harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
+    ("qwen4-exl3-16gb", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+    # API reference rows (no GPU).
+    ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
+    ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
+    ("api-inkling", "MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect N_CONCURRENT=16", 1),
+    ("api-dsf", "MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07 N_CONCURRENT=16", 1),
+]
+
+SUITES = {
+    "deepswe40-pi": dict(env="BENCHMARK=deep-swe AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h "
+                             "TRACES_REPO=OpenEvals/deep-swe-harbor-traces", subset="deep-swe-40.txt"),
+    "tb41-pi": dict(env="BENCHMARK=terminal-bench TB_REVISION=v4.1.0 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=1.0 "
+                        "JOB_TIMEOUT=24h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
+                    subset="terminal-bench-4.1-50.txt"),
+}
+# Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
+CTX_AB = [
+    ("q8-xhigh-262k", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 REASONING_EFFORT=xhigh "
+                      "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
+                      "LLAMA_CTX=262144 PI_CONTEXT_WINDOW=262144 JOB_FLAVOR=rtx-pro-6000", 1),
+    ("q8-xhigh-1m", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 REASONING_EFFORT=xhigh "
+                    "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
+                    "LLAMA_CTX=1048576 PI_CONTEXT_WINDOW=1048576 JOB_FLAVOR=rtx-pro-6000", 1),
+]
+# Re-runs of trials without a reward or that ended on an empty assistant turn (before the Pi fix):
+# FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
+# `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
+SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
+# The other 73 DeepSWE tasks with Pi for the DeepSeek quants, so they get a full 113-task Pi score
+# (DeepSWE-40 saturates near the top). Score with `deepswe40-pi-<row>-* deepswe-rest-pi-<row>-*`.
+# priority: while one of its jobs waits for GPUs of a kind, later non-priority jobs of that kind wait too.
+SUITES["deepswe-rest-pi"] = dict(SUITES["deepswe40-pi"], subset="deep-swe-rest-73.txt", priority=True,
+                                 rows=[r for r in ROWS if r[0].startswith("dsf-")])
+# Full DeepSWE (113 tasks) with Pi for every row (user decision 2026-12-18: DeepSWE-40 saturates, e.g.
+# DeepSeek quants at 85-90%). Per-row task lists come from ROW_TASKS=<json {row: [tasks]}>: the tasks a row
+# has no DeepSWE-40 Pi trial for (the other 73 for most rows; more for the cancelled Inkling/Flint runs,
+# all 113 for new models). Jobs hold at most ~40 tasks each (JOB_TIMEOUT 24h). Score a row with
+# `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-*` (the last run wins per task).
+_NEW = ("qwen4-piad-q8", "qwen4-exl3-16gb")
+_LAST = ("inkling-", "flint-")  # cancelled for priority on 2026-12-18; run them after the others
+SUITES["deepswe-pi-full"] = dict(SUITES["deepswe40-pi"], row_tasks=True, max_part=40,
+                                 rows=[r for r in ROWS if r[0] in _NEW]
+                                 + [r for r in ROWS if r[0] not in _NEW and not r[0].startswith(("dsf-",) + _LAST)]
+                                 + [r for r in ROWS if r[0].startswith(_LAST)])
+SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW])
+SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
+
+
+def _kv(s: str) -> dict[str, str]:
+    out = {}
+    for tok in s.split():
+        k, v = tok.split("=", 1)
+        out[k] = v.replace("|", " ")
+    return out
+
+
+def gpus(flavor: str | None) -> tuple[str | None, int]:
+    m = re.match(r"(h200|rtx-pro-6000)(?:x(\d+))?$", str(flavor or ""))
+    return (m.group(1), int(m.group(2) or 1)) if m else (None, 0)
+
+
+# ---------------------------------------------------------------- build (local, no jobs run)
+
+FAKE_HF = r"""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+if a[:2] != ["jobs", "run"]:
+    sys.exit(0)
+a = a[2:]; spec = {"env": {}, "labels": {}, "expose": []}; pos = []; i = 0
+while i < len(a):
+    x = a[i]
+    if x == "--detach": i += 1; continue
+    if x in ("--flavor", "--timeout", "--namespace"): spec[x[2:]] = a[i + 1]; i += 2; continue
+    if x == "--label": k, v = a[i + 1].split("=", 1); spec["labels"][k] = v; i += 2; continue
+    if x == "--expose": spec["expose"].append(int(a[i + 1])); i += 2; continue
+    if x == "--secrets-file":
+        spec["secrets"] = sorted(l.split("=", 1)[0] for l in open(a[i + 1]) if "=" in l); i += 2; continue
+    if x in ("-e", "--env"): k, v = a[i + 1].split("=", 1); spec["env"][k] = v; i += 2; continue
+    if x == "--env-file":
+        for l in open(a[i + 1]).read().splitlines():
+            if "=" in l and not l.startswith("#"):
+                k, v = l.split("=", 1); spec["env"][k] = v
+        i += 2; continue
+    pos = a[i:]; break
+spec["image"], spec["command"] = pos[0], pos[1:]
+with open(os.environ["GPU_QUEUE_CAPTURE"], "a") as f:
+    f.write(json.dumps(spec) + "\n")
+print("captured huggingface/000000000000000000000000")
+"""
+
+
+def build(suite: str, only: list[str]) -> None:
+    cfg = SUITES[suite]
+    rows = cfg.get("rows", ROWS)
+    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t]
+    fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
+    row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
+    if row_tasks is not None:
+        rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
+    if fix is not None:
+        rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
+    specs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "hf").write_text(FAKE_HF)
+        os.chmod(Path(tmp) / "hf", 0o755)
+        cap = Path(tmp) / "cap.jsonl"
+        for key, settings, parts in rows:
+            if only and key not in only:
+                continue
+            for i in range(parts):
+                part = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)[i::parts]
+                base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
+                env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
+                           JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
+                                     f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
+                           HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
+                           PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
+                assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]
+                cap.write_text("")
+                r = subprocess.run(["bash", "scripts/launch_job.sh"], cwd=ROOT, env=env,
+                                   capture_output=True, text=True)
+                lines = cap.read_text().splitlines()
+                if r.returncode or len(lines) != 1:
+                    sys.exit(f"{key}: launch_job.sh failed\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+                spec = json.loads(lines[0])
+                spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
+                spec["labels"]["queue"] = f"{suite}__{spec['key']}"
+                spec["priority"] = bool(cfg.get("priority"))
+                specs.append(spec)
+                print(spec["key"], spec.get("flavor"), len(part), "tasks")
+    QUEUE_DIR.mkdir(exist_ok=True)
+    out = QUEUE_DIR / f"{suite}.json"
+    old = json.loads(out.read_text()) if out.exists() and only else []
+    keep = [s for s in old if s["key"] not in {s2["key"] for s2 in specs}]
+    out.write_text(json.dumps(keep + specs, indent=1))
+    print("wrote", out, len(keep + specs), "specs")
+
+
+# ---------------------------------------------------------------- controller
+
+def _api():
+    from huggingface_hub import HfApi
+    return HfApi()
+
+
+def say(*a):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), *a, flush=True)
+
+
+def load(suites: list[str]) -> list[dict]:
+    if os.environ.get("QUEUE_B64"):  # in the controller job: specs without the code archive
+        allq = json.loads(zlib.decompress(base64.b64decode(os.environ["QUEUE_B64"])))
+        code = {k: v for k, v in os.environ.items() if k.startswith("CODE_B64_")}
+        out = [s for name in suites for s in allq[name]]
+        for s in out:
+            s["env"].update(code)
+        return out
+    return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
+
+
+def snapshot(api):
+    jobs = list(api.list_jobs(namespace=NS))
+    used = {"h200": 0, "rtx-pro-6000": 0}
+    by_queue: dict[str, list] = {}
+    for j in jobs:
+        q = (j.labels or {}).get("queue")
+        if q:
+            by_queue.setdefault(q, []).append(j)
+        if j.status.stage in ("RUNNING", "SCHEDULING"):
+            kind, n = gpus(j.flavor)
+            if kind:
+                used[kind] += n
+    return used, by_queue
+
+
+def state_of(spec, by_queue) -> str:
+    js = sorted(by_queue.get(spec["labels"]["queue"], []), key=lambda j: j.created_at)
+    if not js:
+        return "pending"
+    last = js[-1].status.stage
+    if last in ("RUNNING", "SCHEDULING"):
+        return "live"
+    if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
+        return "pending"  # relaunch
+    return last.lower()
+
+
+def launch(api, spec) -> str:
+    j = api.run_job(image=spec["image"], command=spec["command"], env=spec["env"],
+                    secrets={"HF_TOKEN": os.environ["HF_TOKEN"]}, flavor=spec.get("flavor"),
+                    timeout=spec.get("timeout", "24h"), labels=spec["labels"],
+                    expose=spec.get("expose") or None, namespace=NS)
+    return j.id
+
+
+def cycle(api, specs, dry=False) -> bool:
+    used, by_queue = snapshot(api)
+    states = {s["labels"]["queue"]: state_of(s, by_queue) for s in specs}
+    pending = [s for s in specs if states[s["labels"]["queue"]] == "pending"]
+    say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
+        f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
+        f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
+    reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
+    for s in pending:
+        kind, n = gpus(s.get("flavor"))
+        if kind in reserved and not s.get("priority"):
+            continue
+        if kind and used[kind] + n > CAPS[kind]:
+            if s.get("priority"):
+                reserved.add(kind)
+            continue  # a smaller job further down may still fit
+        if kind and not dry:
+            # Other sessions launch into the same caps: count again right before launching.
+            # (Their just-launched jobs can take a few seconds to show in the list.)
+            time.sleep(5)
+            fresh, _ = snapshot(api)
+            used[kind] = max(used[kind], fresh[kind])
+            if used[kind] + n > CAPS[kind]:
+                if s.get("priority"):
+                    reserved.add(kind)
+                continue
+        if dry:
+            say("DRY launch", s["labels"]["queue"], s.get("flavor"))
+        else:
+            say("launched", s["labels"]["queue"], s.get("flavor"), launch(api, s))
+        if kind:
+            used[kind] += n
+    return bool(pending) or any(v == "live" for v in states.values())
+
+
+def main() -> None:
+    cmd, args = sys.argv[1], sys.argv[2:]
+    if cmd == "build":
+        build(args[0], args[1:])
+    elif cmd == "list":
+        for k, s, p in SUITES[args[0]].get("rows", ROWS):
+            print(k, p, s)
+    elif cmd == "status":
+        api = _api()
+        _, by_queue = snapshot(api)
+        for s in load(args):
+            js = sorted(by_queue.get(s["labels"]["queue"], []), key=lambda j: j.created_at)
+            print(f"{s['labels']['queue']:40s} {state_of(s, by_queue):10s} {s.get('flavor'):16s} "
+                  + " ".join(f"{j.id}:{j.status.stage}" for j in js))
+    elif cmd == "run":
+        api = _api()
+        dry = bool(os.environ.get("DRY_RUN"))
+        specs = load(args)
+        while cycle(api, specs, dry) and not dry:
+            time.sleep(CYCLE)
+        say("queue done" if not dry else "dry run done")
+    elif cmd == "submit":
+        api = _api()
+        allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
+        # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
+        codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)
+                 for q in allq.values() for s in q}
+        assert len(codes) == 1, "specs built from different commits: rebuild them"
+        shared = json.loads(codes.pop())
+        for q in allq.values():
+            for s in q:
+                s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
+        packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
+        assert len(packed) < 120_000, len(packed)
+        code = base64.b64encode(Path(__file__).read_bytes()).decode()
+        j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
+                        command=["bash", "-c", "pip -q install huggingface_hub && echo $CODE_B64 | base64 -d > /q.py "
+                                 f"&& python -u /q.py run {' '.join(args)}"],
+                        env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
+                             "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
+                        secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
+                        labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)})
+        print("controller job", j.id)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

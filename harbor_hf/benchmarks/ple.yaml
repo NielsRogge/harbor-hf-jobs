@@ -6,19 +6,24 @@ source:
   repo: google/physical-engineerings-last-exam
   repo_type: dataset
   # Re-published 2026-11-25 as a single commit; e0c21fa (used for GLM-5.3-Flash) no longer exists.
-  revision: 9ca4de831267dd81750f958c6c6c58df6407104b
+  # Re-published again 2026-12-11 as cff3e54 (9ca4de8 no longer exists). Harbor task checksums vs the
+  # Dec 4 Qwen4 run (9ca4de8): 24 of 29 tasks identical; 5 world tasks differ (backfeed-energization-reply,
+  # permission-to-operate-memo, pre-application-capacity-response, solar-supplemental-review,
+  # solar-witness-test-package); their world images were rebuilt at cff3e54 on 2026-12-15.
+  revision: cff3e546812e6528c2671ee3a513136254361d78
   tasks_dir: tasks
 # Judge-graded tasks get a verifier allowlist for the judge's host when JUDGE_API_KEY is set.
 prepare: harbor_hf.benchmarks.ple:prepare
 sandbox:
   # All images live in the OpenEvals org (private, except the base mirror); Jobs still run and
-  # bill under HF_JOBS_NAMESPACE. The 12 world tasks (multi-stage Dockerfiles) run from images built by
-  # scripts/build_world_image.sh from revision e0c21fa; their tasks are byte-identical in 9ca4de8.
-  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/ple-world-{task}:e0c21fa"
+  # bill under HF_JOBS_NAMESPACE. The 12 world tasks (multi-stage Dockerfiles) run from images tagged
+  # cff3e54: the 5 changed tasks rebuilt there by scripts/build_world_image.sh (from the cr.hf.co base
+  # copies), the 7 unchanged ones copied digest-for-digest from their e0c21fa builds.
+  HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/ple-world-{task}:cff3e54"
   # The other 17 tasks (single-stage Dockerfiles) and the 12 tests/Dockerfile verifiers run from
   # images built by scripts/build_task_image.sh at the pinned revision; a task without one
   # replays its Dockerfile. "off" replays all.
-  HF_JOBS_REPLAY_IMAGE_TEMPLATE: "cr.hf.co/openevals/ple-{kind}-{task}:{revision7}"
+  HF_JOBS_REPLAY_IMAGE_TEMPLATE: "cr.hf.co/openevals/ple-{kind}-{task}:9ca4de8"  # built at 9ca4de8; those tasks are identical in cff3e54
   # Base images: the linux/amd64 digests the prebuilt task images were built on (Docker Hub,
   # 2026-12-07), copied unchanged to the public HF container repo OpenEvals/harbor-base-python
   # (scripts/mirror_base_images.sh), so sandboxes never pull from Docker Hub and a sandbox's
@@ -33,6 +38,10 @@ sandbox:
 agents:
   terminus-2: {}
   codex: {version: 0.162.1, reasoning_effort: high, web_search: disabled}
+harbor:
+  # TIMEOUT_MULTIPLIER scales the agent and verifier timeouts (self-hosted quants generate more
+  # slowly than the router's providers; see the deep-swe profile).
+  timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
 scoring:
   metric: mean
   subsets:

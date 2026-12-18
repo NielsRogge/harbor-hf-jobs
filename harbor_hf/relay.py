@@ -68,7 +68,10 @@ def _text(content):
             parts.append({"type": "text", "text": p.get("text", "")})
         elif t == "input_image":
             url = p.get("image_url") or (p.get("image") or {}).get("url")
-            if url:
+            if url and TEXT_ONLY:
+                STATS["images_dropped"] = STATS.get("images_dropped", 0) + 1
+                parts.append({"type": "text", "text": TEXT_ONLY_NOTE})
+            elif url:
                 parts.append({"type": "image_url", "image_url": {"url": url}})
                 has_image = True
         elif t == "refusal":
@@ -87,6 +90,11 @@ def _output_text(out):
         return out.get("content") if isinstance(out.get("content"), str) else json.dumps(out)
     return json.dumps(out)
 
+
+# HF_RELAY_TEXT_ONLY=1: for text-only models (e.g. Amazon-FMR/Ergo: the router refuses image input
+# for it on every provider), images codex attaches (view_image) are replaced by a short note.
+TEXT_ONLY = os.environ.get("HF_RELAY_TEXT_ONLY") == "1"
+TEXT_ONLY_NOTE = "[image not shown: this model accepts text input only]"
 
 ENC_PREFIX = "hfrelay-v1:"
 # HF_RELAY_REASONING_PASSBACK=0 drops the reasoning codex sends back (an A/B control that keeps
