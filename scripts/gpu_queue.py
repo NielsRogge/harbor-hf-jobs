@@ -115,7 +115,9 @@ ROWS: list[tuple[str, str, int]] = [
 
 SUITES = {
     "deepswe40-pi": dict(env="BENCHMARK=deep-swe AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h "
-                             "TRACES_REPO=OpenEvals/deep-swe-harbor-traces", subset="deep-swe-40.txt"),
+                             "TRACES_REPO=OpenEvals/deep-swe-harbor-traces", subset="deep-swe-40-v1.txt"),
+    # deepswe40-pi was launched with the first version of the subset (deep-swe-40-v1.txt, kept so
+    # its part splits stay the same); deep-swe-40.txt is the current one, see deepswe40-pi-add.
     "tb41-pi": dict(env="BENCHMARK=terminal-bench TB_REVISION=v4.1.0 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=1.0 "
                         "JOB_TIMEOUT=24h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
                     subset="terminal-bench-4.1-50.txt"),
@@ -133,6 +135,9 @@ CTX_AB = [
 # FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
 # `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
 SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
+# The 6 tasks the subset gained on 2026-12-18 (headroom for the strongest models), for rows whose
+# deepswe40-pi run started with the first version: FIX_TASKS={row: [those 6]}, jobs deepswe40-pi-<row>-add.
+SUITES["deepswe40-pi-add"] = dict(SUITES["deepswe40-pi"], fix=True, suffix="add")
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -198,7 +203,7 @@ def build(suite: str, only: list[str]) -> None:
                 part = fix[key] if fix is not None else tasks[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
-                           JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
+                           JOB_NAME=(f"deepswe40-pi-{key}-{cfg.get('suffix', 'fix')}" if fix is not None else
                                      f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))

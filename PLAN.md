@@ -103,6 +103,30 @@ than random on held-out models, so it was not used.
 The remaining gap to the full benchmark is mostly sampling noise: one run of 113 tasks has a
 standard error of about 4.7 points.
 
+**Revision (2026-12-18).** DeepSeek-V4.1-Flash (API) passed 38 of the first version's 40 tasks
+with either harness, so the subset could not show differences between strong models. One example:
+Pi's lead over terminus-2 on the full 113 tasks, 87 vs 81 passed, came from tasks outside it.
+
+The subset now swaps the 6 tasks that all 12 strongest runs pass (and that discriminate least)
+for 6 hard tasks:
+
+- the swapped-in tasks pass in 17-33% of the 12 strongest runs;
+- they have the highest discrimination among such tasks.
+
+| | First version (`deep-swe-40-v1.txt`) | Current (`deep-swe-40.txt`) |
+|---|---|---|
+| Correlation with the full 113 tasks, 48 runs | Pearson 0.980, Kendall 0.864 | Pearson 0.970, Kendall 0.863 |
+| DeepSeek API, terminus-2 / Pi | 95.0 / 95.0 | 82.5 / 90.0 |
+
+Runs started on the first version get the 6 new tasks from suite `deepswe40-pi-add` (jobs
+`deepswe40-pi-<row>-add`). Score a row as follows:
+
+```
+harbor_hf.scoring deepswe40-pi-<row>[-<part>...] deepswe40-pi-<row>-fix deepswe40-pi-<row>-add
+```
+
+Use the current 40 tasks only.
+
 **The runs:** suite `deepswe40-pi` in `scripts/gpu_queue.py`.
 
 - Every leaderboard row, with the same serving as its terminus-2 run.
