@@ -77,7 +77,7 @@ Environment variables:
                                       over sizing and HF_JOBS_FLAVOR, for agent and verifier sandboxes alike
     HF_JOBS_GPU_FLAVOR                force the flavor of tasks that need GPUs (default: the cheapest
                                       GPU flavor matching the task's gpus/gpu_types; H100 -> h200)
-    HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "60m")
+    HF_JOBS_IDLE_TIMEOUT              sandbox idle timeout (default "8h": a slow self-served model can take over an hour per reply)
     HF_JOBS_ALLOW_UNENFORCED_NETWORK  "1" to run no-network tasks without confinement
     HF_JOBS_IMAGE_TEMPLATE            prebuilt image for non-replayable Dockerfiles ({task}, {kind}:
                                       "task" for environment/, "verifier" for tests/)
@@ -92,6 +92,7 @@ Environment variables:
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_RUN_ATTEMPTS              attempts for a Dockerfile RUN step that failed on a download (default 3)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
     HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
                                       COPY/ADD ({task}, {task_lower}, {hash}; harbor_hf/dockerfile.py):
@@ -146,6 +147,13 @@ from huggingface_hub import Sandbox
 
 from harbor_hf import registry
 from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
+
+# Output of a Dockerfile RUN step that failed on a download rather than on the step itself.
+_TRANSIENT_FETCH = re.compile(
+    r"Failed to fetch|Mirror sync in progress|Hash Sum mismatch|unexpected size|"
+    r"Temporary failure resolving|Could not resolve|Could not connect|Connection (?:timed out|reset|refused)|"
+    r"Unable to connect|404\s+Not Found|503\s+Service Unavailable|Unable to fetch some archives|"
+    r"Some index files failed to download", re.I)
 
 # (name, vCPU, RAM GB), cheapest first. From `hf jobs hardware`.
 _CPU_FLAVORS = [
@@ -648,6 +656,43 @@ for i in 1 2; do $M/bin/uv tool install --python 3.12 "mini-swe-agent=={version}
 rm -rf /tmp/.uv-cache; chmod -R a+rX $M
 MSWEA_CONFIGURED=true mini-swe-agent --help >/dev/null && echo "mini-swe-agent {version} ok"
 """,
+    # Pi (pi.dev, @earendil-works/pi-coding-agent; 0.x: @mariozechner/) on a private Node in /opt/hf-pi-node, so the
+    # task's own Node (if any) is untouched. Launcher on PATH; harbor_hf/pi_agent.py runs it.
+    "pi": r"""set -e
+N=/opt/hf-pi-node; mkdir -p $N
+U=https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.gz
+if ls /lib/ld-musl-* >/dev/null 2>&1; then U=https://unofficial-builds.nodejs.org/download/release/v22.21.1/node-v22.21.1-linux-x64-musl.tar.gz; fi
+fetch() {
+  { command -v curl >/dev/null && curl -fsSL $U -o /tmp/node.tgz; } ||
+  { command -v wget >/dev/null && wget -qO /tmp/node.tgz $U; } ||
+  { command -v python3 >/dev/null && python3 -c "import urllib.request;urllib.request.urlretrieve('$U','/tmp/node.tgz')" 2>/dev/null; }
+}
+fetch || { if command -v apt-get >/dev/null; then apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null
+           elif command -v apk >/dev/null; then apk add --no-cache curl ca-certificates libstdc++ >/dev/null; fi; fetch; } \
+  || { echo "could not fetch $U (no working curl, wget or python3, and no package manager)"; exit 1; }
+tar -xzf /tmp/node.tgz -C $N --strip-components=1 && rm -f /tmp/node.tgz
+# Pi 1.x (built-in MCP) is published as @earendil-works/pi-coding-agent; 0.x as @mariozechner/.
+PKG=@earendil-works/pi-coding-agent; case "{version}" in 0.*) PKG=@mariozechner/pi-coding-agent;; esac
+for i in 1 2; do PATH=$N/bin:$PATH $N/bin/npm install -g --prefix $N --no-fund --no-audit --ignore-scripts $PKG@{version} \
+  >/tmp/.pi-install.log 2>&1 && break; [ $i = 2 ] && { tail -20 /tmp/.pi-install.log; exit 1; }; sleep 5; done
+# The model relay is a Python script started outside this shell's PATH: link a python3 at a fixed
+# path (the image's own, e.g. from conda; else a standalone uv-managed one).
+P=/opt/hf-pi-py; mkdir -p $P/bin
+if command -v python3 >/dev/null 2>&1; then
+  ln -sf "$(command -v python3)" $P/bin/python3
+else
+  U=https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-musl.tar.gz; fetch && mv /tmp/node.tgz /tmp/uv.tgz
+  tar -xzf /tmp/uv.tgz -C $P/bin --strip-components=1 && rm -f /tmp/uv.tgz
+  UV_PYTHON_INSTALL_DIR=$P/python UV_CACHE_DIR=/tmp/.uv-cache $P/bin/uv python install 3.12 >/tmp/.pi-py.log 2>&1 \
+    || { tail -5 /tmp/.pi-py.log; exit 1; }
+  ln -sf "$(UV_PYTHON_INSTALL_DIR=$P/python $P/bin/uv python find 3.12)" $P/bin/python3
+  rm -rf /tmp/.uv-cache; chmod -R a+rX $P; $P/bin/python3 --version
+fi
+JS=$(readlink -f $N/bin/pi)
+printf '#!/bin/sh\nexec %s/bin/node %s "$@"\n' "$N" "$JS" > /usr/local/bin/pi
+chmod 755 /usr/local/bin/pi; chmod -R a+rX $N; rm -rf /root/.npm
+PI_OFFLINE=1 pi --version
+""",
 }
 
 
@@ -766,6 +811,12 @@ def _raw_network_false(task_toml: Path) -> bool:
 
 
 _START_SLOTS: asyncio.Semaphore | None = None
+
+
+def _private_pull() -> bool:
+    """HF_JOBS_PRIVATE_PULL=1: sandboxes start from private cr.hf.co images directly (Jobs pull
+    them since 2026-12-08) instead of streaming their layers onto the public base."""
+    return os.environ.get("HF_JOBS_PRIVATE_PULL", "") == "1"
 
 
 def _start_slots() -> asyncio.Semaphore:
@@ -992,6 +1043,7 @@ class HFJobsEnvironment(BaseEnvironment):
         task_image = self.task_env_config.docker_image
         use_task_image = bool(task_image) and (not force_build or not self._dockerfile.exists())
         replay_image: str | None = None
+        direct_cfg: dict | None = None  # set when the sandbox starts from a private image itself
         if use_task_image:
             # Like Harbor's docker environment: run the task's prebuilt image, no build.
             instrs = [_Instr("FROM", task_image)]
@@ -1017,9 +1069,12 @@ class HFJobsEnvironment(BaseEnvironment):
                               .replace("{env}", env_name).replace("{kind}", kind))
             image = self._prebuilt
             if registry.is_private_hf_image(image):
-                # Jobs can't pull private cr.hf.co images: start from the public base and
-                # apply the build layers inside the sandbox (see harbor_hf/registry.py).
-                image = _final_base_image(instrs)
+                if _private_pull():
+                    direct_cfg = await asyncio.to_thread(registry.image_config, image)
+                else:
+                    # Without private pulls: start from the public base and apply the
+                    # build layers inside the sandbox (see harbor_hf/registry.py).
+                    image = _final_base_image(instrs)
         else:
             pre_from_args: dict[str, str] = {}
             for ins in instrs:
@@ -1031,13 +1086,23 @@ class HFJobsEnvironment(BaseEnvironment):
             if tmpl and tmpl != "off":
                 kind = "task" if self._build_context.resolve().name == "environment" else "verifier"
                 replay_image = tmpl.replace("{task}", self._task_name).replace("{kind}", kind)
-        if not use_task_image and not (self._prebuilt and not registry.is_private_hf_image(self._prebuilt)):
+                if _private_pull() and registry.is_private_hf_image(replay_image):
+                    try:
+                        direct_cfg = await asyncio.to_thread(registry.image_config, replay_image)
+                        image, replay_image = replay_image, None
+                    except urllib.error.HTTPError as e:
+                        if e.code not in (401, 403, 404):
+                            raise
+                        self.logger.warning(f"No prebuilt image {replay_image} (HTTP {e.code}): replaying the Dockerfile")
+                        replay_image = None
+        if direct_cfg is None and not use_task_image and not (
+                self._prebuilt and not registry.is_private_hf_image(self._prebuilt)):
             image = _map_base_image(image)
 
         flavor = self._flavor()
         namespace = os.environ.get("HF_JOBS_NAMESPACE")
         start_timeout = float(os.environ.get("HF_JOBS_START_TIMEOUT",
-                                             1800 if (self._prebuilt or use_task_image) else 600))
+                                             1800 if (self._prebuilt or use_task_image or direct_cfg) else 600))
         mirror_tpl = os.environ.get("HF_JOBS_TASK_IMAGE_TEMPLATE", "").strip()
         if use_task_image and mirror_tpl:
             mirror = _mirror_image(mirror_tpl, task_image, self._task_name)
@@ -1077,7 +1142,13 @@ class HFJobsEnvironment(BaseEnvironment):
         self._sandbox_is_root = (uid.stdout or "").strip() == "0"
         if replay_image and not await self._apply_prebuilt(replay_image, image, missing_ok=True):
             replay_image = None
-        if self._prebuilt and registry.is_private_hf_image(self._prebuilt):
+        if direct_cfg is not None:
+            # Started from the private image itself: only its exec defaults are left to set.
+            self._state.env.update(direct_cfg["env"])
+            self._state.workdir = direct_cfg["workdir"]
+            self._state.user = direct_cfg["user"]
+            self.logger.info(f"Private image {image} pulled directly (HF_JOBS_PRIVATE_PULL=1)")
+        elif self._prebuilt and registry.is_private_hf_image(self._prebuilt):
             await self._apply_prebuilt(self._prebuilt, image)
         elif use_task_image:
             # The image's own WORKDIR/USER/ENV: the sandbox server runs with them.
@@ -1169,7 +1240,7 @@ class HFJobsEnvironment(BaseEnvironment):
                     await asyncio.sleep(random.uniform(0, 3))
                     sbx = await asyncio.to_thread(
                         Sandbox.create, image=image, flavor=flavor, namespace=namespace,
-                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
+                        idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "8h"),
                         labels=labels, start_timeout=start_timeout)
                 self.logger.info(f"HF sandbox ready: {sbx.id}")
                 return sbx
@@ -1202,10 +1273,23 @@ class HFJobsEnvironment(BaseEnvironment):
         # environment_build_timeout_multiplier and cancels it (which kills the step). Capping
         # each RUN at the unscaled build_timeout_sec ignored the multiplier (hbv-calibration-1's
         # one R install step takes longer than its 1000 s).
-        res = await self._raw_exec(
-            command, cwd=self._state.workdir, env=build_env,
-            user=user or self._state.user, timeout_sec=None,
-        )
+        # A step that failed on a download (package mirror mid-sync, 404 from a stale index, DNS
+        # or connection error) is retried with a backoff: apt has no retries by default, and
+        # one flaky mirror otherwise fails the whole trial. Other failures are final, since
+        # rerunning an arbitrary step is not always safe.
+        attempts = max(int(os.environ.get("HF_JOBS_RUN_ATTEMPTS", "3")), 1)
+        for attempt in range(1, attempts + 1):
+            res = await self._raw_exec(
+                command, cwd=self._state.workdir, env=build_env,
+                user=user or self._state.user, timeout_sec=None,
+            )
+            out = f"{res.stdout or ''}\n{res.stderr or ''}"
+            if res.return_code == 0 or attempt == attempts or not _TRANSIENT_FETCH.search(out):
+                break
+            wait = 60 * 3 ** (attempt - 1) + random.uniform(0, 30)
+            self.logger.warning(f"RUN failed on a download (attempt {attempt}/{attempts}), "
+                                f"retrying in {wait:.0f}s: {out.strip()[-300:]}")
+            await asyncio.sleep(wait)
         if res.return_code != 0:
             raise DockerfileReplayError(
                 f"RUN failed ({res.return_code}): {command}\n{(res.stdout or '')[-2000:]}"
@@ -1351,11 +1435,14 @@ class HFJobsEnvironment(BaseEnvironment):
         sbx = self._require()
         passback = ("HF_RELAY_REASONING_PASSBACK=0 "
                     if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
+        if os.environ.get("HF_RELAY_TEXT_ONLY") == "1":
+            passback += "HF_RELAY_TEXT_ONLY=1 "
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
-        find_py = "PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 2>/dev/null); "
+        find_py = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 "
+                   "/opt/hf-pi-py/bin/python3 2>/dev/null | head -1); ")
         await asyncio.to_thread(
             sbx.run,
             f"chmod 600 {_RELAY_TOKEN_PATH}; {find_py}"

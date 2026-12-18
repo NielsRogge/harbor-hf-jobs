@@ -108,6 +108,142 @@ Goal (user): one repo that runs any Harbor benchmark on the Hub (PLE, LHTB, Term
   (orchestrator `6b0eea486c5d61fff1935c53`, run `ple-tencent-Hy4-flash-20261201-154103`); codex
   frame-extension-method (`6b0eea4c54072e8b7174d8e3`, run `ple-tencent-Hy4-flash-codex-20261201-154030`).
 
+## PLE quant runs with Pi 1.10 + MCP (launched 2026-12-17 ~12:55 UTC)
+
+Quants from the Local LLM Leaderboard (all self-served runs except NVFP4, in DeepSWE rank order),
+`scripts/ple_quants.sh`: AGENT=pi, Pi 1.10.0 (`@earendil-works/pi-coding-agent`) with the task's MCP
+servers through Pi's built-in MCP (exposure `direct`, `harbor_hf/pi_agent.py`), 1 attempt,
+TIMEOUT_MULTIPLIER 2.0, JOB_TIMEOUT 24h, dataset cff3e54, text only (no image input). llama.cpp /
+TabbyAPI runs are 2 jobs each (15 + 14 tasks, 4 slots); the two vLLM runs (ThinkingCap FP8, Swift FP8,
+reasoning xhigh) are one job each (16 at a time). 50 H200 (the cap) + 2 RTX PRO 6000 (EXL3).
+Traces: OpenEvals/ple-harbor-traces (private). Measured 3-6.5 h per job (see results).
+Score a split run: `python -m harbor_hf.scoring --benchmark ple <part 1 job name> <part 2 job name>`.
+
+Results so far (19:53 UTC; mean over all 29 tasks, errored trials count 0; wall time = longest job):
+
+| Model | Quant | Mean | Scored | Hardware, time |
+|---|---|---|---|---|
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | IQ3_XXS | 0.260 | 29/29 | 2x h200, 5.2 h |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 (vLLM) | FP8 | 0.240 | 27/29 (2 errors) | 1x h200, 3.3 h |
+| unsloth/Qwen4-35B-A3B-GGUF | Q8_0 | 0.233 | 29/29 | 2x h200, 5.5 h |
+| unsloth/Qwen3.8-Flash-Next-GGUF | UD-Q2_K_XL | 0.232 | 29/29 | 2x h200, 6.4 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | Q4_K_S | 0.227 | 29/29 | 2x h200, 4.7 h |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF | Q8_0 | 0.226 | 29/29 | 2x h200, 3.1 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | IQ3_S | 0.225 | 29/29 | 2x h200, 5.7 h |
+| ukisai/Swift-Qwen4-35B-A3B-FP8 (vLLM) | FP8 | 0.214 | 29/29 | 1x h200, 5.2 h |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | Q3_K_XL | 0.212 | 29/29 | 2x h200, 4.8 h |
+| QUASAR-QAT/Qwen4-35B-A3B-GGUF | Q4_K_M | 0.209 | 29/29 | 2x h200, 5.2 h |
+| unsloth/Qwen4-35B-A3B-GGUF | UD-Q4_K_XL | 0.206 | 29/29 | 2x h200, 4.9 h |
+
+Runs take 3-6.5 h per job, not the 9-10 h estimated. ThinkingCap FP8 errors (data-hall-mep-routing-offset,
+data-hall-device-takeoff) still to re-run; Qwen4 EXL3 part 2 had an eor-review-corrections verifier error.
+The spread (0.21-0.26) is within what one attempt per task can separate, so treat it as noisy.
+
+Sandbox idle timeout (from the DeepSWE session, 20:35 UTC): sandboxes were created with a 60 min idle
+timeout, so a reply from a slow self-served model that took over an hour got the sandbox reclaimed
+mid-trial ("HF sandbox unreachable ... endpoint is in error"): ~7 trials so far, on the data-hall tasks
+and emergency-spillway-check. The default is now 8h (626863f), for launches after 20:40; running jobs keep
+60m. 7 other trials failed the Pi preinstall (npm ETARGET on an @aws-sdk dependency, likely transient).
+Re-run all of these errored trials once the queue drains.
+
+Later changes: `ple_refill.sh` launches a split run as one 29-task job when only one H200 is free.
+`PLE_FLAVOR=rtx-pro-6000` moves runs to RTX PRO 6000, but those count against the 15-GPU RTX cap
+(AGENTS.md, PR #26): a 26-job RTX launch at ~16:45 broke it (38 total) and 24 jobs were cancelled within
+~15 min, keeping qwen4-q2 on 2 RTX; the rest went back to the H200 queue. At ~18:35 the total read 51/50
+after another session's DeepSWE job and an H200 task sandbox started just after a refill launch; the
+newest run (inkling-iq1) was cancelled and requeued.
+
+H200 cap incident (13:05-13:10 UTC): `hf jobs ps` without `--limit 0` lists only 100 jobs (mostly
+sandboxes), so the counts missed another session's 10 DeepSWE DeepSeek-V4.1-Flash UD-IQ2_XXS h200x2 jobs
+(20 H200, running since Dec 16/17). The launches above therefore put the total at 70, and a refill pass
+briefly launched 28 more H200 jobs (cancelled within ~2 min, before loading models). Fixed by cancelling
+the ten 2-job runs of the third batch (qwen4-q2, swift-q4, gsq-iq2s, gsq-q3kxxs, ablit-q4, gsq-q3k,
+quasar-q8, quasar-iq3s, unbound-q4km, ablit-q2): back to 50 (30 ours + 20 DeepSeek). Running now:
+the first 16 quants + swift-fp8. `scripts/ple_refill.sh` (now `--limit 0`) relaunches those ten and
+then the fourth batch (QUASAR Q2_K_XL/IQ2_S/IQ1_S, Inkling 2 Mini GGUFs, Qwen3.8-27B super-adapter,
+Qwen4 UD-IQ1_S, Flint v1.1) in rank order as H200s free up, from a queue file in the session
+scratchpad. AGENTS.md now says `--limit 0`.
+
+History: a first launch at ~11:30 used Pi 0.73.1 (`@mariozechner/`, May 2026), which has no MCP, so the
+12 world tasks had no apps tools; all 31 of its jobs were cancelled after ~1 h. Pi 1.10 smoke
+(ple-Qwen-Qwen4-35B-A3B-pi-20261217-123032-e2a20b, API Qwen4 via primeintellect): engineers-estimate-check
+0.326 with 25 mcp__apps__* calls (excel_v2, pdfs, word_v2, filesystem), lv-cable-sizing 0.0.
+Jobs (label part job):
+  q38fn-q4 1/2 huggingface/6b23d95e0b2303e8158f5507
+  q38fn-q4 2/2 huggingface/6b23d95fecc075d8acb934ff
+  q38fn-iq1 1/2 huggingface/6b23d960ecc075d8acb93505
+  q38fn-iq1 2/2 huggingface/6b23d961ecc075d8acb9350a
+  tcap-q8 1/2 huggingface/6b23d9630b2303e8158f5511
+  tcap-q8 2/2 huggingface/6b23d964ecc075d8acb93511
+  tcap-fp8 1/1 huggingface/6b23d965ecc075d8acb93518
+  q38fn-q2 1/2 huggingface/6b23d966ecc075d8acb9351b
+  q38fn-q2 2/2 huggingface/6b23d9670b2303e8158f551e
+  qwen4-exl3 1/2 huggingface/6b23d9690b2303e8158f5523
+  qwen4-exl3 2/2 huggingface/6b23d96aecc075d8acb93522
+  tcap-q4km 1/2 huggingface/6b23d96becc075d8acb93524
+  tcap-q4km 2/2 huggingface/6b23d96decc075d8acb93528
+  quasar-q4xl 1/2 huggingface/6b23d96e0b2303e8158f552f
+  quasar-q4xl 2/2 huggingface/6b23d96f0b2303e8158f5531
+  gsq-iq3s 1/2 huggingface/6b23d970ecc075d8acb93531
+  gsq-iq3s 2/2 huggingface/6b23d971ecc075d8acb93533
+  qwen4-q4 1/2 huggingface/6b23d973ecc075d8acb93538
+  qwen4-q4 2/2 huggingface/6b23d974ecc075d8acb9353a
+  gsq-q4ks 1/2 huggingface/6b23d9750b2303e8158f553b
+  gsq-q4ks 2/2 huggingface/6b23d976ecc075d8acb9353c
+  gsq-q3kxl 1/2 huggingface/6b23d9780b2303e8158f5540
+  gsq-q3kxl 2/2 huggingface/6b23d979ecc075d8acb93540
+  quasar-q4km 1/2 huggingface/6b23d97aecc075d8acb93547
+  quasar-q4km 2/2 huggingface/6b23d97becc075d8acb93549
+  gsq-iq3xxs 1/2 huggingface/6b23d97d0b2303e8158f5547
+  gsq-iq3xxs 2/2 huggingface/6b23d97e0b2303e8158f554f
+  qwen4-q8 1/2 huggingface/6b23d97fecc075d8acb93551
+  qwen4-q8 2/2 huggingface/6b23d9800b2303e8158f5559
+  gsq-q2kxl 1/2 huggingface/6b23d982ecc075d8acb93555
+  gsq-q2kxl 2/2 huggingface/6b23d983ecc075d8acb9355a
+  swift-fp8 1/1 huggingface/6b23d98f0b2303e8158f5573
+  qwen4-q2 1/2 huggingface/6b23d9910b2303e8158f557a
+  qwen4-q2 2/2 huggingface/6b23d993ecc075d8acb93573
+  swift-q4 1/2 huggingface/6b23d9950b2303e8158f5581
+  swift-q4 2/2 huggingface/6b23d996ecc075d8acb93577
+  gsq-iq2s 1/2 huggingface/6b23d9990b2303e8158f5588
+  gsq-iq2s 2/2 huggingface/6b23d99a0b2303e8158f558d
+  gsq-q3kxxs 1/2 huggingface/6b23d99d0b2303e8158f5593
+  gsq-q3kxxs 2/2 huggingface/6b23d99e0b2303e8158f5595
+  ablit-q4 1/2 huggingface/6b23d9a1ecc075d8acb93582
+  ablit-q4 2/2 huggingface/6b23d9a30b2303e8158f55a3
+  gsq-q3k 1/2 huggingface/6b23d9a60b2303e8158f55a6
+  gsq-q3k 2/2 huggingface/6b23d9a7ecc075d8acb93587
+  quasar-q8 1/2 huggingface/6b23d9aaecc075d8acb9358b
+  quasar-q8 2/2 huggingface/6b23d9abecc075d8acb93590
+  quasar-iq3s 1/2 huggingface/6b23d9aeecc075d8acb93594
+  quasar-iq3s 2/2 huggingface/6b23d9af0b2303e8158f55b0
+  unbound-q4km 1/2 huggingface/6b23d9b1ecc075d8acb93599
+  unbound-q4km 2/2 huggingface/6b23d9b3ecc075d8acb9359b
+  ablit-q2 1/2 huggingface/6b23d9b60b2303e8158f55bc
+  ablit-q2 2/2 huggingface/6b23d9b7ecc075d8acb935af
+
+## PLE dataset revision cff3e54 and world images (2026-12-15)
+
+The dataset was re-published on 2026-12-11 as a single commit `cff3e54` (9ca4de8 is gone); `ple.yaml`
+pins it. Harbor `dirhash` checksums vs the Dec 4 Qwen4 run (job 6b2116dbb9ed41260c17ed6e): 24/29
+tasks identical; 5 world tasks differ (backfeed-energization-reply, permission-to-operate-memo,
+pre-application-capacity-response, solar-supplemental-review, solar-witness-test-package).
+All 12 world images now have tag `:cff3e54` in `OpenEvals/ple-world-<task>` (private, additive):
+the 5 changed ones rebuilt with `scripts/build_world_image.sh` (70-85 min each on cpu-performance),
+the 7 unchanged ones copied from `:e0c21fa` with `hf containers copy --preserve-digests`. The
+single-stage task/verifier images stay at `:9ca4de8` (identical tasks). `build_world_image.sh` now
+swaps each external `FROM` for its digest-pinned copy in the public `OpenEvals/harbor-base-python`
+(HF_JOBS_BASE_IMAGES), so no build or sandbox pulls from Docker Hub (a build had hit its anonymous
+pull limit). The 4 images rebuilt before that change were built on Docker Hub's
+`python:3.13-slim-trixie` of 2026-12-15 rather than the pinned digest; sandboxes run them as built.
+
+Quant smoke (2026-12-15, job 6b211a8b382910e4f024b995, unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_XL via
+`scripts/serve_llama.sh` on h200, terminus-2, 2 tasks x 1, TIMEOUT_MULTIPLIER 1.0): engineers-estimate-check
+0.109 (53 min, 315k output tokens), lv-cable-sizing 0.339 (234 min, 701k output tokens); 0 errors,
+mean 0.224. API run 8c38e1 on the same tasks: 0.109/0.130/0.130 (40-76 min) and 0.289/0.325/0.0
+(122-168 min), so scores match and wall time is ~1.5x the API. llama-server ~130 output tok/s per
+request. Traces: OpenEvals/ple-harbor-traces runs/ple-unsloth-Qwen4-35B-A3B-GGUF-UD-Q4_K_XL-20261215-105515-ae1bf9.
+
 ## Prebuilt images and the move to OpenEvals (2026-12-07)
 
 **Prebuilt single-stage images (done).** The 17 single-stage tasks and the 12 tests/Dockerfile
@@ -143,6 +279,158 @@ graded with 0 errors, every image (incl. `ple-world-engineers-estimate-check:e0c
 (commit 846f322). OpenEvals is now on the Team plan.
 If anything wrote to the old `huggingface/*-harbor-traces` after the copy, re-sync it.
 
+**Private image pulls (2026-12-08).** Jobs can now pull private cr.hf.co images: a plain Job
+(6b180de0126924c4c850018a) and `Sandbox.create` with huggingface_hub 2.6.0 (6b180de46c8590431150f812)
+both started from `cr.hf.co/openevals/ple-world-engineers-estimate-check:e0c21fa` with no credentials
+passed (cold sandbox start 173 s for the 7 GB image, about the same as streaming). `HF_JOBS_PRIVATE_PULL=1`
+(c338add) starts sandboxes from the prebuilt world/task/verifier images directly; off by default,
+streaming stays the fallback. Same day the Hub's registry token endpoint started rejecting
+`service=container_registry` (HTTP 400, expects `https://cr.hf.co`), which broke layer streaming too;
+fixed in 49dc98a (service and realm read from the registry's 401 challenge). First direct-pull smoke
+(6b180ef86c8590431150ff39) failed on that 400 before any sandbox started; re-run 6b180fa8126924c4c8500d02 (GLM-5.3-Flash, fireworks-ai, terminus-2, 4 tasks) pulled all 4 images directly, 0 errors, mean 0.258. Setup: single-stage tasks 21-26 s (streaming: 25-26 s); world engineers-estimate-check 215 s (streaming: 164 s). Direct pulls are no faster: every sandbox still pulls the full image cold, so the flag stays opt-in (default off) until Jobs caches images; it is simpler, so switch once a cached/lazy pull lands (Corentin mentioned a Xet-backed lazy containerd snapshotter PoC).
+
+**`hf containers build --job` test (2026-12-11).** The `huggingface/hf-containers` hf CLI extension builds a
+Dockerfile with Kaniko in an HF Job and pushes to cr.hf.co (context = hf:// path, e.g. a bucket). Tested on the
+pinned revision 9ca4de8; contexts staged in the new private bucket `OpenEvals/ple-hfc-build-test` by a driver job
+(6b1c216acc12545d656146c6); test tags `hfc-*` (additive, unused by runs).
+- World engineers-estimate-check, our patched Dockerfile (same as build_world_image.sh), cpu-performance:
+  **OK in 38 min** (job 6b1c219483f78225c49ce1d3) -> `ple-world-engineers-estimate-check:hfc-test`, 13 layers,
+  5.93 GB compressed (our kaniko `--single-snapshot` image e0c21fa: 6 layers, 7.36 GB).
+- Same task, **original Dockerfile** (secret mounts, no /tmp patch), cpu-basic 20 min limit: got past every
+  `--mount=type=secret` step and the /app/tools installs, then hit the time limit (6b1c219483f78225c49ce1cc).
+  So this Kaniko likely needs neither of our two patches; unconfirmed until a full build finishes.
+- Single-stage lv-cable-sizing (original Dockerfile, cpu-upgrade): **failed** at `RUN ln -s /filesystem
+  /workspace` ("File exists", 6b1c2195cc12545d65614823): the extension's Kaniko unpacks the context at
+  /workspace inside the build's root filesystem, so Dockerfiles that create /workspace break. Our
+  build_task_image.sh mounts the context elsewhere (/data) and works. Reported as feedback; until fixed, keep
+  our scripts for single-stage images.
+- Not yet tested: a sandbox started from the hfc-test image (HF_JOBS_PRIVATE_PULL=1).
+
+## Ergo on Modal sandboxes (2026-12-07, branch claude/ple-ergo-modal)
+
+Goal (user): evaluate `Amazon-FMR/Ergo` on PLE (29 dev tasks x 3) with **Modal** sandboxes instead of
+HF Jobs sandboxes, to compare the two backends. The orchestrator still runs as an HF CPU Job; only
+the per-trial sandboxes move. Modal credentials (`MODAL_TOKEN_ID/SECRET`) are passed as job secrets;
+the HF token never enters Modal (the user asked to be consulted before storing it there).
+
+**How (`SANDBOX_BACKEND=modal`):**
+- `harbor_hf/modal_env.py` subclasses Harbor 0.20.0's `ModalEnvironment` (`harbor[modal]`, modal 1.7.0,
+  extra `.[modal]`). Modal builds each task's Dockerfile itself (multi-stage world tasks too) and caches
+  the images; per-phase network policies use Modal's outbound allowlist, switched at runtime. Additions:
+  drops the world Dockerfiles' optional `RUN --mount=type=secret` flags (copy outside the context);
+  `verifier_image = "task"` graders = task image + `tests/` at `/tests` (Harbor never uploads tests to a
+  separate grader); sandboxes tagged `hf.run`/`hf.kind`; **NET_CHECK** after every policy switch (HTTPS
+  to pypi.org, HTTP to example.com and to 1.1.1.1 must fail, else the trial fails).
+- `harbor_hf/modal_prebuild.py`: builds all images of a run before the trials (`PREBUILD` lines);
+  `MODAL_PREBUILD_ONLY=1` warms the cache and stops. Image builder `2025.06` (workspace default 2023.12
+  is refused by modal 1.7). One Modal App per run (named after the run) so Modal billing gives the
+  run's sandbox cost: `MODE=modal-cost RUN="<job>..." scripts/launch_job.sh` (`harbor_hf/modal_cost.py`).
+- **codex**: preinstalled with the HF backend's script; the model relay (`relay.py`) runs **on the
+  orchestrator**, one per trial, and the sandbox reaches it on 127.0.0.1:18444 through
+  `harbor_hf/relay_link.py`, which frames TCP over a long-lived Modal exec's stdin/stdout. The sandbox
+  stays offline in the agent phase and holds no token (Modal sandboxes are gVisor without Landlock and
+  the agent is root, so an in-sandbox relay could not protect the token). Long codex execs run detached
+  and are polled (`_detached_exec`).
+- `MODE=modal-selftest` (`harbor_hf/modal_selftest.py`): one sandbox, detached execs, policy switch,
+  relay `/v1/models` + a 5-token completion with the sandbox offline. All pass (job 6b170b8aee3e16bc21b084c4).
+- `harbor_hf/timings.py`: per-phase medians/p90 and errors of runs (backend comparison).
+- Launcher: code shipped as tar.xz (tar.gz passed the 128 KB per-argument limit); `JUDGE_API_KEY` taken
+  from the environment when set (user approved passing it as a job secret, 2026-12-07).
+
+**Bugs found on the way:** builder version refused; graders of `verifier_image = "task"` tasks lacked
+/tests (RewardFileNotFoundError); detached exec hung when a command ended with a heredoc terminator
+(Harbor's codex auth setup), fixed; a bare TCP connect to an IP still completes under no-network (no
+data passes: HTTP to the same IP is blocked) -- the NET_CHECK probe uses real requests.
+
+**Smoke tests** (Ergo; traces copied to OpenEvals/ple-harbor-traces, originals in huggingface/):
+terminus-2 run ple-Amazon-FMR-Ergo-modal-20261207-185147-c69fd8 (4 tasks, 30 turns, no judge key);
+judge runs ...-191458-aa8848, ...-192025-89a4b7; codex run ple-Amazon-FMR-Ergo-codex-modal-20261207-194220-fc0012
+(relace): engineers-estimate-check 0.304 (rubric judge reached from a Modal grader), frame-extension-method
+0.348; 28/62 requests, 96-99% of input tokens cached, ~$0.34/$0.63 per trial; reasoning attached to every
+assistant turn (passback accepted; whether Ergo's template uses it is unverified, see the parent session's probe).
+World image builds on Modal (first time; cached afterwards): 460-845 s for most, engineers-estimate-check
+614 s, backfeed-energization-reply 1415 s.
+
+**Result: terminus-2 (amazon-bedrock, 29 x 3, 150-turn cap, Modal sandboxes): 0.211** (world 0.281,
+other 0.163). Run `ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce` (orchestrator 6b1709d3ee3e16bc21b07d34,
+code 79561c2; prebuild 58/58 images in 1216 s) + re-runs of its 4 Modal ARG_MAX failures (fixed in 57e371a:
+commands > 60 KB run from a script file) in `ple-Amazon-FMR-Ergo-modal-20261207-205939-30c578`. Score:
+`python -m harbor_hf.scoring --benchmark ple ple-Amazon-FMR-Ergo-modal-20261207-193744-aeb6ce --extra
+<rerun>:cooling-water-flush-plan --extra <rerun>:emergency-spillway-check --extra <rerun>:mv-conveyance-study
+--extra <rerun>:seismic-diaphragm-shear`. Ergo has no image input on any provider (router 404 "No endpoints
+found that support image input"); the 4 drawing-heavy tasks (data-hall-*, division-26) score 0 on every attempt.
+
+**Result: codex 0.162.1 (relace, reasoning high, 29 x 3, 6 h, Modal sandboxes): 0.272**
+(world 0.271, other 0.273). Attempt 1 = pilot `ple-Amazon-FMR-Ergo-codex-modal-20261207-203010-ddc973` (P;
+orchestrator 6b17159aee3e16bc21b0b49b); attempts 2-3 = `ple-Amazon-FMR-Ergo-codex-modal-20261207-211234-11a205`
+(B; 6b171fabee3e16bc21b0ff1c, N_CONCURRENT=12); all with `HF_RELAY_TEXT_ONLY=1`. Two 429 trials re-run alone
+(clean): seismic-diaphragm-shear in `ple-Amazon-FMR-Ergo-codex-modal-20261208-003759-2ce5c2` (S) and the
+pilot's data-hall-mep-routing in `ple-Amazon-FMR-Ergo-codex-modal-20261207-225352-f577c2` (D). Score
+(the pilot is listed first so --drop applies to it; tasks take B as base, --extra appends P):
+`python -m harbor_hf.scoring --benchmark ple P B $(for t in <29 tasks>; do echo --extra P:$t; done)
+--drop B:seismic-diaphragm-shear=0.2806722689075631 --extra S:seismic-diaphragm-shear
+--drop P:data-hall-mep-routing=0.0 --extra D:data-hall-mep-routing`.
+division-26-specifications hits relace's rate limit even at 2 concurrent (its requests are huge): kept as
+scored (provider limit; 0.244, 0.269, 0.220), caveat. Cancelled: the first pilot (6b17117e..., trials died on
+the image 404) and the first 29 x 2 launch (429s at ~40 concurrent agents together with the pilot).
+Model cost ~$141 (pilot $36.77, attempts 2-3 $102.20, re-runs ~$2; 96% of input tokens cached; the relay
+replaced 8,435 images over 14,273 requests). terminus-2 model cost ~$128 (bedrock, 95% cached).
+**Deviations (report):** Ergo is text-only on every router provider, so images codex attaches (view_image)
+are replaced by a note ("[image not shown: this model accepts text input only]"); reasoning passback is
+accepted by relace but whether Ergo's template uses it is unverified; plus the relay deviations listed under
+"Codex setup and history".
+
+### HF Jobs vs Modal sandboxes
+
+HF baseline: the Kimi-K3.1-Pro runs of the same day on HF sandboxes (same code otherwise, prebuilt images,
+29 concurrent): terminus-2 `ple-moonshotai-Kimi-K3.1-Pro-20261207-191031-b3a8ee` (0 infra errors) and codex
+`ple-moonshotai-Kimi-K3.1-Pro-codex-20261207-201427-8be712`. Numbers from `python -m harbor_hf.timings <run>`.
+
+| Median (p90) | Modal terminus-2 | HF terminus-2 | Modal codex (att. 2-3) | HF codex |
+|---|---|---|---|---|
+| env setup, world tasks | 11 s (57) | 211 s (301) | 27 s (42) | 252 s (365) |
+| env setup, other tasks | 1 s (6) | 25 s (46) | 20 s (23) | 172 s (184) |
+| grader, world tasks | 45 s (62) | 261 s (326) | 43 s (60) | 260 s (326) |
+| grader, other tasks | 5 s (22) | 42 s (64) | 7 s (31) | 40 s (57) |
+
+codex setup includes the codex preinstall on both. Why Modal is faster: it runs the built image natively,
+while an HF sandbox starts from the base image and streams the prebuilt layers in (~7 GB for backfeed).
+First-time Modal image builds (once; cached for every later run): single-stage tasks seconds to ~1 min,
+world images 460-1415 s; a run's prebuild of 58 cached images takes seconds.
+
+- **Start failures / retries:** 0 Modal sandbox start failures in the ~350 sandboxes of the full runs (HF
+  Kimi run: 0 too). Modal-specific infra failures: 4 terminus-2 trials on Modal's 64 KB exec-argument limit
+  (fixed, re-run). The 429s were provider-side (relace), not Modal.
+- **Sandbox cost:** Modal billed ~$19.5 (terminus-2, 87 trials; billing lags 1-2 h, so slightly low), $1.7
+  (4 re-runs), $10.3 + $23.5 + $0.3 (codex). The same sandbox-hours on HF Jobs (cpu-basic $0.01/h,
+  cpu-upgrade $0.03/h, smallest flavor covering the task) would cost $0.67, $0.07, $0.37 + $0.85: Modal is
+  ~25-30x more (~$0.68 vs ~$0.023 per sandbox-hour). Either way small next to the model cost (~$270).
+- **Modal cost, corrected (2026-12-11):** the figures above cover only the reported runs (~$55). Modal's
+  billing report shows **$251 on 2026-12-07/08** for the whole workspace (the user then got a $100 overdue
+  invoice: credits used up). By App: `...-codex-modal-20261207-201041-a5d582` **$114** (the cancelled first
+  codex pilot: a flat $13.11/h from 20:10 to ~04:50 UTC, i.e. its sandboxes ran on for ~8.5 h after the
+  orchestrator was cancelled, until Modal's lifetime limit), `__harbor__` $74 (Dec 7 14:00-18:00 UTC, before
+  this project used Modal at 18:34; origin unknown), `harbor-hf-jobs-selftest` $14 (same leak pattern, $1.52/h),
+  `...-201833-c91f52` $6.5 (the cancelled first 29 x 2 launch), and the reported runs. So ~$120 was leaked
+  sandboxes. Fixed: run.py now stops all of a run's sandboxes when Harbor exits or the Job gets SIGTERM
+  (`harbor_hf/modal_cleanup.py`), and every Modal sandbox gets a lifetime (slowest task's build + agent +
+  verifier timeouts + 1 h; `MODAL_SANDBOX_TIMEOUT_SEC`) and a 30 min idle timeout
+  (`MODAL_SANDBOX_IDLE_TIMEOUT_SEC`). Query billing yourself from an HF Job with the Modal secrets
+  (`modal.billing.workspace_billing_report`, daily resolution, at most 31 days per call).
+- **CPU/memory:** Harbor's Modal env (AUTO policy) reserves exactly the task's cpus (request = limit: 2 or 4)
+  and requests the memory. HF picks the smallest flavor covering both: 2-cpu tasks get cpu-basic (2 vCPU/16 GB),
+  4-cpu tasks cpu-upgrade (8 vCPU/32 GB), so HF gives 4-cpu tasks twice the cores. (The previous session's
+  note that Modal bursts +16 cores applies only to the REQUEST policy, not the default.)
+- **Network policy:** Modal enforces no-network and the judge allowlist in its egress proxy, switched per
+  phase; NET_CHECK showed HTTPS, HTTP and HTTP-to-IP blocked in every agent phase (a bare TCP handshake to an
+  IP completes, no data passes). HF uses Landlock, which is port-based: world tasks there allow ~23 loopback
+  service ports that also reach external hosts on those ports; Modal needs no port list. Modal agents run
+  as root under gVisor without Landlock, so the codex relay moved to the orchestrator (token never in Modal).
+- **Limits found:** exec arguments <= 64 KB; world Dockerfiles' `RUN --mount=type=secret` must be dropped;
+  the image builder version must be set; Harbor 0.20.0's Modal env uses deprecated Modal network APIs
+  (warnings only).
+- **Scores are not a backend comparison** (Ergo on HF sandboxes was not run).
+
 ## Hub eval-results PRs for PLE (opened 2026-12-02)
 
 Opened with the paperswithcode skill `port-evals-to-hub` (spec `docs/ple-eval-results-spec.json`),
@@ -158,6 +446,7 @@ PR #7 merged). terminus-2 results carry a protocol note (user's decision).
 | https://huggingface.co/zai-org/GLM-5.3/discussions/40 | terminus-2 26.6 | 4 |
 | https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/87 | Codex 21.2, terminus-2 15.7 | 7, 10 |
 | https://huggingface.co/tencent/Hy4-flash/discussions/12 | terminus-2 17.2 | 8 |
+| https://huggingface.co/Amazon-FMR/Ergo/discussions/31 (2026-12-08, user request; Modal sandboxes, `.eval_results/ple.yaml`; ple-results.md row pushed to main ac40c13) | Codex 27.2, terminus-2 21.1 | |
 
 The Inkling-2-Mini/Small and GLM-5.3-Flash PRs first appended to the repo's existing results file,
 which the board does not preview; at the user's request their PR branches were changed to leave

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Launch a benchmark run (MODE=run, default; BENCHMARK=<profile name or YAML path>) or a
 # regrade (MODE=regrade RUN=<job>) inside an HF CPU Job, so nothing depends on a laptop.
-# The committed code at GIT_REF is shipped to the job as a base64 tar.gz in an env var
+# The committed code at GIT_REF is shipped to the job as a base64 tar.xz in an env var
 # (no GitHub access needed); sandboxes are separate HF Jobs created by harbor_hf.
 #
 # Usage: [harbor_hf.run env vars, see scripts/run_benchmark.sh] scripts/launch_job.sh
 #   MODE           run | regrade (needs RUN, see scripts/regrade_job.sh) | selftest
 #                  | lhtb-audit (scan the LHTB leaderboard for answer lookups, scripts/lhtb_audit.sh)
+#                  | modal-cost (Modal sandbox cost of RUN="<job>...", harbor_hf/modal_cost.py)
 #                  (MODE=lhtb still works: it means MODE=run BENCHMARK=lhtb)
 #   BENCHMARK      a profile in harbor_hf/benchmarks/: ple (default) | lhtb | terminal-bench,
 #                  or a YAML path (scripts/run_benchmark.sh -> python -m harbor_hf.run)
@@ -19,6 +20,7 @@
 #   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
 #                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
 #   HF_TOKEN       defaults to the locally saved HF token
+#   JUDGE_API_KEY  the judge's API key (passed as a job secret); else JUDGE_API_KEY_FILE:
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
@@ -90,14 +92,16 @@ case "$MODE" in
        fi ;;
   regrade) ENTRY=scripts/regrade_job.sh; : "${RUN:?MODE=regrade needs RUN=<job name>}" ;;
   selftest) ENTRY=scripts/selftest.sh ;;
+  modal-selftest) ENTRY=scripts/modal_selftest.sh; SANDBOX=modal ;;
+  modal-cost) ENTRY=scripts/modal_cost.sh; SANDBOX=modal; : "${RUN:?MODE=modal-cost needs RUN=<job name(s)>}" ;;
   lhtb-audit) ENTRY=scripts/lhtb_audit.sh ;;
-  *) echo "MODE must be run, regrade, selftest or lhtb-audit"; exit 1 ;;
+  *) echo "MODE must be run, regrade, selftest, lhtb-audit or modal-cost"; exit 1 ;;
 esac
 # In-sandbox agents (codex, claude-code, mini-swe-agent) with a self-hosted model: the task
 # sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
 # each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
 EXPOSE_ARGS=()
-if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent)$ ]]; then
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent|pi)$ ]]; then
   EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
 fi
 ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
@@ -105,15 +109,21 @@ ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR HF_JOBS_TASK_FLAVORS \
-         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
+         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION PI_VERSION PI_CONTEXT_WINDOW PI_MAX_TOKENS PI_RESERVE_TOKENS PI_KEEP_RECENT_TOKENS PI_EMPTY_NUDGES CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
-         HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS HF_JOBS_START_ATTEMPTS \
-         MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST LHTB_URL_FILTER SKIP_UNSUPPORTED \
-         HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE \
-         GGUF_REPO GGUF_QUANT GGUF_SUBDIR GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX LLAMA_PARALLEL LLAMA_SAMPLING \
-         LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM \
-         GGUF_DRAFT SGLANG_MODEL SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
-         SANDBOX E2B_SANDBOX_TIMEOUT_SEC; do
+         HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS \
+         HF_JOBS_START_ATTEMPTS MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST \
+         LHTB_URL_FILTER SKIP_UNSUPPORTED HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES \
+         HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE GGUF_REPO GGUF_QUANT GGUF_SUBDIR \
+         GGUF_NGRAM VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX \
+         LLAMA_PARALLEL LLAMA_SAMPLING LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH \
+         LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES \
+         DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS \
+         LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT SGLANG_MODEL \
+         SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE \
+         EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF SANDBOX \
+         E2B_SANDBOX_TIMEOUT_SEC HF_JOBS_PRIVATE_PULL MODAL_SANDBOX_TIMEOUT_SEC \
+         MODAL_SANDBOX_IDLE_TIMEOUT_SEC HF_RELAY_TEXT_ONLY MODAL_COST_SINCE HF_JOBS_RUN_ATTEMPTS HF_JOBS_IDLE_TIMEOUT; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -135,10 +145,14 @@ for v in ${PROVIDER_SECRETS[@]+"${PROVIDER_SECRETS[@]}"}; do
   printf '%s=%s\n' "$v" "${!v}" >> "$secrets_file"
 done
 JUDGE_KEY_FILE="${JUDGE_API_KEY_FILE:-$HOME/.config/harbor-hf-jobs/judge_api_key}"
-if [[ -s "$JUDGE_KEY_FILE" ]]; then
+if [[ -n "${JUDGE_API_KEY:-}" ]]; then
+  printf 'JUDGE_API_KEY=%s\n' "$JUDGE_API_KEY" >> "$secrets_file"
+  echo "Judge key: passing JUDGE_API_KEY from the environment as a job secret"
+elif [[ -s "$JUDGE_KEY_FILE" ]]; then
   printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
   echo "Judge key: passing $JUDGE_KEY_FILE as a job secret"
 fi
+
 
 read -r -d '' JOB_SCRIPT <<'EOF' || true
 set -euo pipefail

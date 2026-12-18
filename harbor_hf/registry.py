@@ -1,7 +1,8 @@
-"""Run a private cr.hf.co image in an HF sandbox, which can't pull it.
+"""Run a private cr.hf.co image in an HF sandbox without pulling it.
 
-HF Jobs pull public images (and Spaces) but take no registry credentials, so a sandbox
-can't start from a private `cr.hf.co/<ns>/<repo>:<tag>` image. Kaniko builds
+Until 2026-12-08 HF Jobs pulled only public images, so a sandbox couldn't start from a
+private `cr.hf.co/<ns>/<repo>:<tag>` image. Jobs can now pull them (HF_JOBS_PRIVATE_PULL=1
+in hf_jobs.py starts the sandbox from the image itself); this module is the fallback. Kaniko builds
 (scripts/build_world_image.sh, `--single-snapshot`) are the public base image's layers
 plus a few build layers, so instead:
 
@@ -19,7 +20,9 @@ No harbor imports: the probe (harbor_hf.probe_world) uses this too.
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from huggingface_hub import get_token, whoami
@@ -73,15 +76,26 @@ def is_private_hf_image(image: str) -> bool:
     return image.startswith("cr.hf.co/")
 
 
-def plan(image: str, base_image: str) -> dict:
-    """Everything the sandbox needs to materialize `image` on top of `base_image`."""
+def _auth_challenge(host: str) -> tuple[str, str]:
+    """Token realm and service from the registry's 401 challenge (the Hub changed the
+    service name on 2026-12-08, from "container_registry" to "https://cr.hf.co")."""
+    try:
+        urllib.request.urlopen(f"https://{host}/v2/", timeout=30)
+    except urllib.error.HTTPError as e:
+        params = dict(re.findall(r'(\w+)="([^"]*)"', e.headers.get("WWW-Authenticate", "")))
+        if "realm" in params:
+            return params["realm"], params.get("service", f"https://{host}")
+    return "https://huggingface.co/api/registry/token", f"https://{host}"
+
+
+def _image_meta(image: str) -> tuple[str, str, dict, dict]:
+    """Pull-only bearer token, blob base URL, platform manifest and config of a cr.hf.co image."""
     host, repo, tag = split_image(image)
     hf_token = get_token()
     user = whoami(token=hf_token)["name"]
+    realm, service = _auth_challenge(host)
     req = urllib.request.Request(
-        # The service named in cr.hf.co's challenge (it was "container_registry" until 2026-12).
-        f"https://huggingface.co/api/registry/token?service=https://{host}"
-        f"&scope=repository:{repo}:pull")
+        f"{realm}?service={urllib.parse.quote(service, safe='')}&scope=repository:{repo}:pull")
     import base64
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{hf_token}".encode()).decode())
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -90,6 +104,29 @@ def plan(image: str, base_image: str) -> dict:
     base_url = f"https://{host}/v2/{repo}"
     manifest = _platform_manifest(base_url, tag, bearer)
     config = _get(f"{base_url}/blobs/{manifest['config']['digest']}", bearer, accept=None)
+    return bearer, base_url, manifest, config
+
+
+def _exec_defaults(config: dict) -> dict:
+    cfg = config.get("config") or {}
+    return {
+        "env": dict(e.split("=", 1) for e in cfg.get("Env") or [] if "=" in e),
+        "workdir": cfg.get("WorkingDir") or "/",
+        "user": (cfg.get("User") or "").split(":")[0] or None,
+    }
+
+
+def image_config(image: str) -> dict:
+    """Env / WorkingDir / User of a private cr.hf.co image (raises HTTPError if it doesn't exist).
+
+    Used when the sandbox starts from the private image itself (HF_JOBS_PRIVATE_PULL=1).
+    """
+    return _exec_defaults(_image_meta(image)[3])
+
+
+def plan(image: str, base_image: str) -> dict:
+    """Everything the sandbox needs to materialize `image` on top of `base_image`."""
+    bearer, base_url, manifest, config = _image_meta(image)
     # Non-empty history entries map 1:1 to layers; kaniko marks its own (author "kaniko"),
     # everything before is the base image (no Docker Hub lookup: it rate-limits).
     hist = [h for h in config.get("history") or [] if not h.get("empty_layer")]
@@ -99,7 +136,6 @@ def plan(image: str, base_image: str) -> dict:
     else:
         base_layers = _docker_hub_layers(base_image)
         layers = [layer for layer in manifest["layers"] if layer["digest"] not in base_layers]
-    cfg = config.get("config") or {}
     return {
         "image": image,
         "base_image": base_image,
@@ -107,9 +143,7 @@ def plan(image: str, base_image: str) -> dict:
         "blob_url": f"{base_url}/blobs/",
         "layers": [{"digest": layer["digest"], "size": layer["size"],
                     "media_type": layer.get("mediaType", "")} for layer in layers],
-        "env": dict(e.split("=", 1) for e in cfg.get("Env") or [] if "=" in e),
-        "workdir": cfg.get("WorkingDir") or "/",
-        "user": (cfg.get("User") or "").split(":")[0] or None,
+        **_exec_defaults(config),
     }
 
 
