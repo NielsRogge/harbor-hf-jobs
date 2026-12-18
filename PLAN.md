@@ -28,7 +28,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b24d6ee0b2303e81590ca6a`, suites `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`). Every 10 min it counts
+  `6b24e3650b2303e81590dceb`, suites `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
