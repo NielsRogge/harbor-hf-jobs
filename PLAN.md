@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b2578211ba84414f283d9e4`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
-  `deepswe-t2-new`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b258fb41ba84414f2841cf6`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-t2-new`, `deepswe-rest-pi-fix`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -255,6 +255,18 @@ Q2_K_XL 4/4 jobs running, IQ2_XXS 1/4, IQ1_S 2/4. Later the same day the user ha
 H200s for the DeepSeek quants and the Mistral 5 Nano GGUFs (AtomicChat/NemoChonk-Nano-95B-A7B-GGUF and its
 Uncensored version) with Pi on all 113 tasks. Mistral 5 Nano was then skipped (user, 2026-12-18): its GGUFs need an unmerged llama.cpp PR,
 the README states a 2,048-token limit, and its chat template has no tool role.
+
+**DeepSeek Pi, all 113 tasks (scored 2026-12-18 ~19:50 UTC, `deepswe40-pi-dsf-<q>-1..4` +
+`deepswe-rest-pi-dsf-<q>-1..4`, last run wins):**
+
+| Quant | Pi, 113 tasks | terminus-2 (5x timeout) | Unscored, rerun in `deepswe-rest-pi-fix` |
+|---|---|---|---|
+| UD-Q2_K_XL | 92/113 (81.4%), 110 scored | 72/113 (63.7%) | koota-composite-trait-aspects, koota-query-predicates, pwntools-tube-multiplexing |
+| UD-IQ2_XXS | 84/113 (74.3%), 110 scored | 65/113 (57.5%) | obsidian-linter-scoped-ignore-markers, oxvg-structural-selector-preservation, pebble-durability-wait-apis |
+| UD-IQ1_S | still running (rest jobs 2 and 4) | 66/113 (58.4%) | |
+
+The rest-73 jobs launched before ~15:00 UTC ran without git-history stripping (the audit found no
+copying). Pi beats terminus-2 by ~17 points on both finished quants.
 
 **DeepSWE-40 Pi vs terminus-2 at 11:30 (34 finished rows, fix batch 1 folded in):** mean gap -2.9 pp,
 Spearman 0.35 / Kendall 0.26 across rows. Pi used far fewer output tokens (DeepSeek API 22.5x fewer,
