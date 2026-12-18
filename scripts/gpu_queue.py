@@ -188,6 +188,11 @@ SUITES["deepswe-t2-new"] = dict(env="BENCHMARK=deep-swe N_ATTEMPTS=1 TIMEOUT_MUL
 # tasks (ROW_TASKS={row: [tasks]}) spread over 4 jobs per model; score with
 # `harbor_hf.scoring deepswe-t2-new-<row> deepswe-t2-new-split-<row>-1..4`.
 SUITES["deepswe-t2-new-split"] = dict(SUITES["deepswe-t2-new"], row_tasks=True, max_part=28)
+# The new models on all 113 DeepSWE tasks with Pi, 4 jobs each (user, 2026-12-18 ~22:30 UTC: switched from
+# terminus-2, whose runs were cancelled, since DeepSWE moves to Pi). Same Pi settings as the DeepSeek
+# runs (deepswe40-pi env). ROW_TASKS={row: [all 113 tasks]}; jobs deepswe-pi-new-<row>-1..4.
+SUITES["deepswe-pi-new"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=True,
+                                rows=[r for r in ROWS if r[0] in _NEW])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
