@@ -47,6 +47,12 @@ ROWS = [
     ("dsf-iq1s", dict(DSF, GGUF_QUANT="UD-IQ1_S", JOB_FLAVOR="rtx-pro-6000x2"), 8),
     ("dsf-q2kxl", dict(DSF, GGUF_QUANT="UD-Q2_K_XL", JOB_FLAVOR="h200x2"), 8),
     ("dsf-iq2xxs", dict(DSF, GGUF_QUANT="UD-IQ2_XXS", JOB_FLAVOR="h200x2"), 8),
+    # Added 2026-12-18, lower priority than the full DeepSWE evals: launched only for flavors named in
+    # LOWPRI_OK (e.g. "h200,rtx-pro-6000"; else read from lowpri_ok.txt next to STATE), set once the DeepSWE queue has nothing waiting on that flavor.
+    ("pi-adapted-q8", dict(GGUF_REPO="harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF", GGUF_QUANT="Q8_0",
+                           N_CONCURRENT="4", JOB_FLAVOR="h200", LOWPRI="1"), 2),
+    ("qwen4-exl3-16gb", dict(EXL3_MODEL="Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB", N_CONCURRENT="4",
+                             JOB_FLAVOR="rtx-pro-6000", LOWPRI="1"), 2),
 ]
 
 
@@ -76,6 +82,8 @@ def main():
         sys.exit("TRACES_REPO must be in OpenEvals/")
     state = Path(os.environ["STATE"])
     done = {l.split()[0] for l in state.read_text().splitlines() if l.strip()} if state.exists() else set()
+    okf = state.with_name("lowpri_ok.txt")
+    lowpri_ok = os.environ.get("LOWPRI_OK") or (okf.read_text().strip() if okf.exists() else "")
     c = used()
     for key, settings, parts in ROWS:
         if only and key not in only:
@@ -85,11 +93,15 @@ def main():
             if pk in done:
                 continue
             kind, n = gpus(settings.get("JOB_FLAVOR"))
+            if settings.get("LOWPRI") and kind not in lowpri_ok.split(","):
+                print(f"EXTRA wait {pk}: low priority, {kind} not in LOWPRI_OK")
+                break
             if kind and c[kind] + n > CAPS[kind]:
                 print(f"EXTRA wait {pk}: {kind} {c[kind]}/{CAPS[kind]} in use, needs {n}")
                 break  # this row's later parts wait; other rows (another flavor) may still fit
             tasks = TASKS[i::parts]
-            env = dict(os.environ, **BASE, **settings, TASKS=",".join(tasks))
+            env = dict(os.environ, **BASE, **{k: v for k, v in settings.items() if k != "LOWPRI"},
+                       TASKS=",".join(tasks))
             print(f"EXTRA launch {pk} ({len(tasks)} tasks, {settings.get('JOB_FLAVOR', 'cpu-basic')})")
             if dry:
                 continue
