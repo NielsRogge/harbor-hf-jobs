@@ -23,7 +23,7 @@ Suites:
   deepswe40-pi   DeepSWE, 40-task subset (harbor_hf/benchmarks/subsets/deep-swe-40.txt), Pi,
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
   tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
-  ctx-ab-pi      Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ CTX_AB = [
                     "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
                     "LLAMA_CTX=1048576 PI_CONTEXT_WINDOW=1048576 JOB_FLAVOR=rtx-pro-6000", 1),
 ]
-SUITES["ctx-ab-pi"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
+SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
 def _kv(s: str) -> dict[str, str]:
