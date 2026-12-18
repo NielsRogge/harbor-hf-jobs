@@ -11,11 +11,11 @@ evidence behind it. Status as of 2026-12-18.
 
 | Benchmark | Tasks | Harness | Attempts | Score | Status |
 |---|---|---|---|---|---|
-| DeepSWE-40 (`BENCHMARK=deep-swe`) | 40 of 113 (`harbor_hf/benchmarks/subsets/deep-swe-40.txt`) | Pi | 1 | pass rate ×100 | running for every leaderboard row (suite `deepswe40-pi`) |
+| DeepSWE (`BENCHMARK=deep-swe`) | all 113 | terminus-2 (existing runs); Pi rerun undecided | 1 | pass rate ×100 | done for the leaderboard rows |
 | PLE (`BENCHMARK=ple`) | all 29 dev tasks | Pi | 1 | mean reward over tasks ×100 | done for 37 rows; on the Space as a column |
 | Terminal-Bench 2.1 (`BENCHMARK=terminal-bench-2-1`) | all 89 | Pi | 1 | pass rate ×100 | pilot on 2 quants (see below) |
 
-Every model runs with the same harness and settings per benchmark: Pi 1.10.0, a 262k context window, and
+Since 2026-12-18 the index uses full DeepSWE: the 40-task subset turned out a bit too easy. Every model runs with the same harness and settings per benchmark; PLE and TB 2.1 use Pi 1.10.0, a 262k context window, and
 `TIMEOUT_MULTIPLIER=2.5` for self-served models. Tokens per second and GPU-hours are reported in their own
 columns, so the index stays a measure of quality.
 
@@ -23,9 +23,9 @@ columns, so the index stays a measure of quality.
 
 | Version | Index = mean of | Status |
 |---|---|---|
-| v0 | DeepSWE-113 (terminus-2) + PLE (Pi), 50/50 | historical; not the default sort |
-| v1 | DeepSWE-40 (Pi) + PLE (Pi), 50/50 | beta, once it meets the acceptance criteria |
-| v2 | DeepSWE-40 + PLE + Terminal-Bench 2.1 (all Pi), a third each | if the TB 2.1 pilot supports it |
+| v1 (was v0) | DeepSWE-113 (terminus-2) + PLE (Pi), 50/50 | first version, in progress; beta once it meets the acceptance criteria |
+| v2 | DeepSWE-113 + PLE + Terminal-Bench 2.1, a third each | if the TB 2.1 pilot supports it |
+| (shelved) | DeepSWE-40 (Pi) + PLE (Pi) | dropped 2026-12-18: DeepSWE-40 is a bit too easy |
 
 Equal weights per benchmark are our own design choice, PLE included (decided 2026-12-18). The index
 averages raw scores, so DeepSWE's wider spread (std 16 vs 3.4) drives the ranking among quants and PLE
@@ -38,14 +38,13 @@ scores stay visible, and a weight-sensitivity check is published alongside (50/5
 36.85), the reverse of DeepSWE alone. A paired bootstrap over tasks (the same draws for both quants) puts
 Q8_0 minus UD-Q4_K_XL at −5.0 to +5.9 points (95%) for v0, and −11.5 to +8.0 for DeepSWE-113 alone. The
 top row also depends on the weights: Qwen4 ThinkingCap FP8 at 50/50, Qwen3.8-Flash-Next UD-Q4_K_XL at
-2/3 DeepSWE or DeepSWE alone. One DeepSWE-40 pass moves v1 by 1.25 points and v2 by 0.83.
+2/3 DeepSWE or DeepSWE alone. One DeepSWE-113 pass moves v1 by 0.44 points and v2 by 0.29.
 
 **Acceptance criteria before the index becomes the default sort** (from the review on PR #29; details in
 `PLAN.md`):
 
-1. **DeepSWE-40 within families.** Hold out whole families and redo the selection in each fold. Report
-   how often the 40 tasks keep each checkpoint's 113-task order of its quants, and check terminus-2 → Pi
-   transfer, including on one non-Qwen family.
+1. **DeepSWE harness.** All 113 tasks need no subset validation. If DeepSWE moves to Pi, check the
+   terminus-2 → Pi transfer on full runs, including one non-Qwen family.
 2. **Paired 95% bootstrap intervals for every score difference.** Flag pairs whose interval includes zero.
 3. **Coverage and version rules.**
    - Rank only rows with complete, comparable grades.
@@ -72,7 +71,11 @@ Self-served models sometimes end a turn with reasoning only: no text and no tool
 run there, unfinished. Since commit 4600cf6 it continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3)
 times. Runs from before the fix are rerun (suite `deepswe40-pi-fix`).
 
-## DeepSWE-40
+## DeepSWE-40 (shelved 2026-12-18)
+
+Not used in the index: it is a bit too easy, so the index uses all 113 tasks. Kept as a record and as a
+fast screen for new quants.
+
 
 `subsets/deep-swe-40.txt` was chosen from the 48 DeepSWE runs on the leaderboard (113 tasks each):
 

@@ -7,7 +7,8 @@ models that run on-device without an API (GGUF and MLX), published on the
 Local models are slow to serve, so the index uses benchmarks that are **quick to run when a
 new model or quant comes out**:
 
-- a **40-task subset of DeepSWE** instead of all 113 tasks;
+- **DeepSWE, all 113 tasks** (decided 2026-12-18: the 40-task subset is a bit too easy; see
+  phase 4);
 - **PLE**, all 29 tasks, 1 attempt per task;
 - probably **Terminal-Bench 2.1** (89 tasks), being piloted with Pi. It replaced the plan for
   Terminal-Bench 4.1, which local models nearly all fail (see phase 6).
@@ -102,7 +103,7 @@ added, but DeepSWE does most of the work of separating quants.
 - The index averages raw scores, so the benchmark with the wider spread drives the ranking
   (std 16.0 for DeepSWE vs 3.4 for PLE). Among quants of one model, PLE mostly settles close
   calls.
-- Its noise is small: about ±1 index point at half weight, against about ±4 for DeepSWE-40.
+- Its noise is small: about ±1 index point at half weight, against about ±2.5 for DeepSWE-113 (±4 for DeepSWE-40).
 
 Don't standardise the components before averaging. That would stretch PLE's narrow spread to
 DeepSWE's, and its noise would then decide close quant comparisons.
@@ -123,7 +124,7 @@ For each row that has both results, the index is the mean of the two benchmark s
 
 Equal weight per benchmark is our own design choice. (Artificial Analysis weights its 9
 evaluations unequally, 5-15% each, in four categories of 25%.) Rows missing a benchmark show no
-index. v0 stays historical: it does not become the default sort (see "Acceptance criteria" below).
+index. Since 2026-12-18 this formula is index v1 (phase 5); it becomes the default sort only once it meets the acceptance criteria below.
 
 At equal weights v0 reverses Qwen4 Q8_0 and UD-Q4_K_XL (37.30 vs 36.85; DeepSWE alone has
 UD-Q4_K_XL ahead). A paired bootstrap over tasks (same draws for both quants) puts Q8_0 minus
@@ -131,7 +132,11 @@ UD-Q4_K_XL at -5.0 to +5.9 (95%) for v0, and -11.5 to +8.0 for DeepSWE-113 alone
 can't order them. The top row also depends on the weights: Qwen4 ThinkingCap FP8 at 50/50,
 Qwen3.8-Flash-Next UD-Q4_K_XL at 2/3 DeepSWE or DeepSWE alone.
 
-### 4. Migrate DeepSWE to Pi on a 40-task subset (all quants)
+### 4. Migrate DeepSWE to Pi on a 40-task subset (all quants): on hold
+
+**Decision (user, 2026-12-18): the index uses full DeepSWE (all 113 tasks) for now**, because DeepSWE-40 is a bit too easy. The index uses the DeepSWE-113 terminus-2 results the leaderboard already has. Whether to rerun
+all 113 tasks with Pi is open: about 69 H200-hours per GGUF model, against about 24 for the
+subset. The subset and its runs below stay as a record and as a fast screen for new quants.
 
 **The subset** is in `harbor_hf/benchmarks/subsets/deep-swe-40.txt`. It was chosen from the 48
 DeepSWE runs on the leaderboard (113 tasks each):
@@ -178,12 +183,14 @@ Pi now continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3) times.
   Batch 1, queued 2026-12-18 06:48, covers the first 18 finished runs: 60 trials.
 - Runs launched after 03:50 UTC on 2026-12-18 have the fix.
 
-### 5. Index v1: DeepSWE-40 (Pi) + PLE (Pi)
+### 5. Index v1: DeepSWE-113 + PLE (Pi), 50/50
 
-Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. Keep the
-terminus-2 DeepSWE-113 column on the Space for reference, and publish the per-model change
-from v0 to v1. Released as a 50/50 **beta** once it meets the acceptance criteria below. One
-DeepSWE-40 pass moves v1 by 1.25 points.
+The v0 formula, now the first version of the index (decided 2026-12-18). DeepSWE stays on all
+113 tasks with terminus-2 until a Pi rerun of the full set is decided. Released as a 50/50
+**beta** once it meets the acceptance criteria below. One DeepSWE-113 pass moves v1 by 0.44
+points.
+
+(Before 2026-12-18, v1 was DeepSWE-40 with Pi + PLE. Shelved: DeepSWE-40 is a bit too easy.)
 
 ### 6. Terminal-Bench: 2.1 pilot with Pi; 4.1 supplementary
 
@@ -294,9 +301,9 @@ Suite `tb41-pi`, after the context-window question below is settled.
 
 </details>
 
-### 7. Index v2: DeepSWE-40 + PLE + TB 2.1 (all with Pi)
+### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
-One third each, if the pilot supports including TB 2.1. One DeepSWE-40 pass moves v2 by 0.83
+One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
 points.
 
 ## Acceptance criteria before the index becomes the default sort
@@ -304,12 +311,9 @@ points.
 From the review on PR #29 (2026-12-18). The test is how reliably the index separates nearby
 quants of the same checkpoint.
 
-1. **Validate DeepSWE-40 within model families.**
-   - Hold out whole families, and redo the task selection inside each training fold.
-   - Report how often the 40 tasks keep each checkpoint's 113-task order of its quants, with
-     ties reported separately.
-   - Check the transfer from terminus-2 to Pi on representative full Pi runs, including one
-     non-Qwen family.
+1. **DeepSWE harness.** With all 113 tasks, no subset validation is needed. If DeepSWE moves
+   to Pi, check the transfer from terminus-2 on representative full Pi runs, including one
+   non-Qwen family. (The within-family check of DeepSWE-40 is shelved with the subset.)
 2. **Paired 95% bootstrap intervals for score differences.**
    - Resample task ids within each benchmark, with the same draws for both rows, then recompute
      the weighted difference.
