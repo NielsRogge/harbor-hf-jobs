@@ -110,7 +110,9 @@ Score a row over all 113 tasks with
 - `Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB` (2.5 bpw): TabbyAPI on RTX PRO 6000, as the 24GB EXL3 row.
   Row `qwen4-exl3-16gb`.
 
-Both run all 113 DeepSWE tasks, and TB 4.1 in phase 6. They still need PLE runs (PLE session).
+Both run all 113 DeepSWE tasks, and TB 4.1 in phase 6. PLE runs (PLE session) are queued there at
+lower priority than full DeepSWE: message the PLE session (session_011AHARRBsZVMTgi6EYo2ieH) when this
+queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them.
 
 **Reward-hacking audit (2026-12-18), DeepSeek Pi traces:** 160 trials (139 passing) checked; no
 hacking found. The built-in audit flagged nothing; 21 trials tried to fetch the upstream project and
