@@ -128,6 +128,10 @@ CTX_AB = [
                     "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
                     "LLAMA_CTX=1048576 PI_CONTEXT_WINDOW=1048576 JOB_FLAVOR=rtx-pro-6000", 1),
 ]
+# Re-runs of trials without a reward or that ended on an empty assistant turn (before the Pi fix):
+# FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
+# `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
+SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -178,6 +182,9 @@ def build(suite: str, only: list[str]) -> None:
     cfg = SUITES[suite]
     rows = cfg.get("rows", ROWS)
     tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t]
+    fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
+    if fix is not None:
+        rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
     specs = []
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "hf").write_text(FAKE_HF)
@@ -187,10 +194,11 @@ def build(suite: str, only: list[str]) -> None:
             if only and key not in only:
                 continue
             for i in range(parts):
-                part = tasks[i::parts]
+                part = fix[key] if fix is not None else tasks[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
-                           JOB_NAME=f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else ""),
+                           JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
+                                     f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
                 assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]
