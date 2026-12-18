@@ -8,6 +8,9 @@
 # Dockerfile needs no replay. Agent time limits are mostly 15-30 min (two tasks over 1 h).
 name: terminal-bench-2-1
 title: Terminal-Bench 2.1
+# Internet for in-sandbox agents through a URL filter that refuses the benchmark's own sources
+# (terminal_bench_2_1.py; TB21_URL_FILTER=0 turns it off).
+prepare: harbor_hf.benchmarks.terminal_bench_2_1:prepare
 source:
   type: hf
   repo: harborframework/terminal-bench-2.1
