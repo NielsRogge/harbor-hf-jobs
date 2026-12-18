@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b258fb41ba84414f2841cf6`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
-  `deepswe-t2-new`, `deepswe-rest-pi-fix`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b25ad50b24e6835cb58bc6c`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-rest-pi-fix`, `deepswe-t2-new-split`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -391,6 +391,13 @@ Suite `tb41-pi` was queued on 2026-12-18 and removed at ~17:30 the same day, whe
 TB 2.1 instead (only its four API rows had started, on CPU; they finish and upload as usual).
 
 </details>
+
+**New Qwen4 models on DeepSWE-113 (terminus-2), split (user, 2026-12-18 ~21:45 UTC).** The single
+`deepswe-t2-new-<row>` jobs (4 slots each) would have finished around 2026-12-21/22. They were
+cancelled at ~21:50 with 4 (pi-adapted Q8_0) and 7 (EXL3 16GB) tasks scored. The remaining 109 and
+106 tasks run as `deepswe-t2-new-split-<row>-1..4`: pi-adapted Q8_0 on 4 H200s, EXL3 16GB on 4 RTX
+PRO 6000s (these start as TB 2.1 jobs free RTX). ETA ~2026-12-20. Score with
+`harbor_hf.scoring deepswe-t2-new-<row> deepswe-t2-new-split-<row>-1 ... -4`.
 
 **TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
 all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
