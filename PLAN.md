@@ -175,7 +175,8 @@ Score a row over all 113 tasks with
 
 Both run all 113 DeepSWE tasks, and TB 4.1 in phase 6. PLE runs (PLE session) are queued there at
 lower priority than full DeepSWE: message the PLE session (session_011AHARRBsZVMTgi6EYo2ieH) when this
-queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them.
+queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them. H200 hand-off sent 2026-12-18 ~17:20 UTC (no
+H200 jobs pending in the queue); RTX PRO 6000 still pending (TB 2.1 pilots, dsf-iq1s-4).
 
 **Reward-hacking audit (2026-12-18), DeepSeek Pi traces:** 160 trials (139 passing) checked; no
 hacking found. The built-in audit flagged nothing; 21 trials tried to fetch the upstream project and
