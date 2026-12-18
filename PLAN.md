@@ -262,7 +262,7 @@ the README states a 2,048-token limit, and its chat template has no tool role.
 | Quant | Pi, 113 tasks | terminus-2 (5x timeout) | Unscored, rerun in `deepswe-rest-pi-fix` |
 |---|---|---|---|
 | UD-Q2_K_XL | 92/113 (81.4%), 110 scored | 72/113 (63.7%) | koota-composite-trait-aspects, koota-query-predicates, pwntools-tube-multiplexing |
-| UD-IQ2_XXS | 84/113 (74.3%), 110 scored | 65/113 (57.5%) | obsidian-linter-scoped-ignore-markers, oxvg-structural-selector-preservation, pebble-durability-wait-apis |
+| UD-IQ2_XXS | **87/113 (77.0%)**, 113 scored (rerun passed all 3) | 65/113 (57.5%) | none left |
 | UD-IQ1_S | still running (rest jobs 2 and 4) | 66/113 (58.4%) | |
 
 The rest-73 jobs launched before ~15:00 UTC ran without git-history stripping (the audit found no
