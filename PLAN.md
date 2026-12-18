@@ -9,7 +9,8 @@ new model or quant comes out**:
 
 - a **40-task subset of DeepSWE** instead of all 113 tasks;
 - **PLE**, all 29 tasks, 1 attempt per task;
-- later, a subset of **Terminal-Bench 4.1**.
+- probably **Terminal-Bench 2.1** (89 tasks), being piloted with Pi. It replaced the plan for
+  Terminal-Bench 4.1, which local models nearly all fail (see phase 6).
 
 **Pi** ([pi.dev](https://pi.dev); native MCP and automatic context compaction) becomes the
 default harness, replacing legacy harnesses like terminus-2 and mini-swe-agent.
@@ -41,10 +42,13 @@ Using all of them is as important as not exceeding them.
 
   Sum the H200 and RTX GPUs over RUNNING + SCHEDULING jobs. If usage is under the caps and
   nothing is queued, queue the next phase below.
+- Cancelling a job frees its GPUs for the controller at its next pass. Count again right
+  before launching by hand. On 2026-12-18 two cancelled RTX runs were refilled within minutes,
+  and a hand launch then made RTX 16/15; one run moved to an H200 to fix it.
 
 ## Phases
 
-Status as of 2026-12-17 23:30 UTC.
+Status as of 2026-12-18 08:45 UTC.
 
 ### 1. PLE + Pi for every quant on the leaderboard (29 tasks, 1 attempt)
 
@@ -60,6 +64,38 @@ Still missing:
 
 Results: `OpenEvals/ple-harbor-traces`, scored with
 `python -m harbor_hf.scoring --benchmark ple <runs>`.
+
+**On the Space (2026-12-18):** a "PLE score" column next to the DeepSWE pass rate, read from
+the Space's `ple.json`. The page merges it into the `results.json` rows when it loads, so
+rebuilding `results.json` keeps it. Rerun `ple.json` when runs finish: 37 rows have a score,
+and the 4 Inkling 2 Mini GGUF rows show "running (n/29)" until 27 of 29 tasks are scored.
+
+**PLE barely separates quants of one model.** On 35 rows with both scores:
+
+| | Range | Std across rows | Noise of 1 run | Std / noise |
+|---|---|---|---|---|
+| DeepSWE (113, terminus-2) | 11.5-60.2 | 16.0 | 4.4 | 3.7 |
+| PLE (29, Pi, 1 attempt) | 13.6-26.0 | 3.4 | 2.1 | 1.6 |
+
+Across the Qwen4-35B-A3B quants alone, DeepSWE has a std of 11.3 against 3.2 for PLE. The two
+rank the rows with Spearman 0.78.
+
+Why the range is narrow:
+
+- **One model.** 30 of the 37 scored rows are quants or fine-tunes of Qwen4-35B-A3B. On the
+  dataset's Hub leaderboard, Qwen4-35B-A3B scores 24.8-27.7 with other harnesses, close to the
+  top of our range. That leaderboard spans 0.7-35.3 because it mixes older models (Llama-4
+  Maverick 0.7, gpt-oss-120b 3.8) with current ones.
+- **Partial credit.** The 14 rubric tasks give credit for a plausible memo even to a broken quant:
+  the best row scores 34 on them and Qwen4 UD-IQ1_S still scores 28.
+- **Floor.** On the 15 checks tasks, most runs score under 0.4 per task, and 2 tasks
+  (data-center-site-model, data-hall-mep-routing-offset) score 0 for every run.
+- **Harness.** On the Hub leaderboard, the same model moves 6-10 points between harnesses
+  (Inkling-2-Small 33.5 Codex vs 23.1 terminus-2), about the width of our Qwen4 quant range.
+
+So PLE measures a second skill (engineering) and will spread more as distinct families are
+added, but DeepSWE does most of the work of separating quants. Before index v0/v1, decide
+whether PLE gets equal weight.
 
 ### 2. Finish the DeepSeek-V4.1-Flash GGUF quants on DeepSWE + terminus-2 (113 tasks)
 
@@ -131,7 +167,50 @@ Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. K
 terminus-2 DeepSWE-113 column on the Space for reference, and publish the per-model change
 from v0 to v1.
 
-### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
+### 6. Terminal-Bench: 4.1 dropped, 2.1 pilot with Pi
+
+**TB 4.1 nearly floors for local models.** The `tb41-full-*` runs (mini-swe-agent, 1 attempt,
+53 tasks, updated through 2026-12-17) score 0-15.4%:
+
+- Only 9 of 53 tasks were solved by any config. 6 configs scored 0%, among them Qwen4 Q8_0,
+  Qwen4 UD-IQ1_S, NVFP4 and Inkling 2 Mini Q4_K_XL.
+- The order is noise: Qwen4 Q4 8.0%, Q2 3.2%, Q8 0%. The noise of one run is ±5-7 points.
+- 177 of 631 finished trials (28%) errored, mostly with ContextWindowExceeded.
+
+The good numbers in the 10-easy-task A/B (below) mostly show that the setup matters. On
+2026-12-18 the user had the two remaining mini-swe-agent TB 4.1 runs cancelled
+(`tb41-quasar-q2-k-xl-xhigh-1m-cpu`, `tb41-quasar-q4-k-m-xhigh-1m-cpu`). The `ctx-ab-pi2` runs
+keep going: they are the only Pi results on TB 4.1, and they answer the context question.
+
+**Terminal-Bench 2.1** (`harborframework/terminal-bench-2.1`, profile
+`harbor_hf/benchmarks/terminal_bench_2_1.yaml`, pinned commit 3e235df; a mirror of
+harbor-framework/terminal-bench-2-1 at 7131e43):
+
+- **Scores mid-range.** On its Hub leaderboard, local-sized models score 25-75%: Ornith 9B
+  43-47, Flint v1.1 64.5, Qwen3.8-27B 73, Jah-8.0 26B 71.6 with Pi. Frontier models reach 93%.
+- **Runs on HF sandboxes.** All 89 tasks: no docker-compose, no GPU, no separate verifier, and
+  every task names a prebuilt public image (so financial-document-processor's 2-stage Dockerfile
+  needs no replay).
+- **Cheap.** Agent limits are mostly 15-30 min: 48 tasks at 15, 17 at 30, 13 at 60, two over
+  1 h. That is at most about 42 agent-hours per model (DeepSWE-40: about 150).
+- **Caveat:** it is public and older, so newer models may have trained on it.
+
+**Pilot (launched 2026-12-18 08:25-08:40 UTC):** Pi 1.10.0, 262k, 1 attempt, all 89 tasks,
+`TIMEOUT_MULTIPLIER=2.5`, 4 slots, commit c76cceb on `claude/amazing-mccarthy-bfva4d`.
+Traces go to `OpenEvals/terminal-bench-harbor-traces`.
+
+| Run | Job | Flavor |
+|---|---|---|
+| `tb21-pilot-pi-qwen4-q8-0` (unsloth Qwen4-35B-A3B Q8_0) | `6b24ecb5ecc075d8acbb1af5` | rtx-pro-6000 |
+| `tb21-pilot-pi-qwen4-ud-iq1-s` (UD-IQ1_S) | `6b24eee30b2303e815911aa9` | h200 |
+
+**Decision rule:** adopt TB 2.1 if Q8_0 scores well off the floor (above 20%) and Q8_0 vs
+UD-IQ1_S differ by well over the noise of one run (about ±5 points at 89 tasks). Then add a
+suite `tb21-pi` for every leaderboard row in `gpu_queue.py`. A 40-task subset can be cut later,
+the same way as DeepSWE-40. Also check whether trials hit the time limit at 2.5x.
+
+<details><summary>Earlier TB 4.1 plan (superseded)</summary>
+
 
 **Proposed subset:** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
 TB 4.1 tasks that run on HF sandboxes, leaving out the 3 GPU tasks. It is the set used for the
@@ -141,7 +220,9 @@ Once the first batch is in, it may be cut down the same way as DeepSWE-40.
 
 Suite `tb41-pi`, after the context-window question below is settled.
 
-### 7. Index v2: DeepSWE-40 + PLE + TB 4.1 (all with Pi)
+</details>
+
+### 7. Index v2: DeepSWE-40 + PLE + TB 2.1 (all with Pi)
 
 The mean of the three, equal weights.
 
@@ -178,3 +259,8 @@ The mean of the three, equal weights.
 |---|---|
 | PLE runs and reruns (phase 1) | PLE session, branch `claude/glm-ple-eval-continue-nryyuc` |
 | Everything else in this plan (phases 2-7, `gpu_queue.py`, the leaderboard Space and dashboard) | branch `claude/lucid-pasteur-x925wq` |
+| PLE column on the Space, the PLE vs DeepSWE comparison, the TB 2.1 profile and pilot (phase 6) | branch `claude/amazing-mccarthy-bfva4d` (PR #29) |
+
+Note: `harbor_hf/benchmarks/deep_swe.yaml` on `claude/amazing-mccarthy-bfva4d` also has a
+`task_sets.index-40` list (stratified random, picked before `subsets/deep-swe-40.txt`). The runs
+use `deep-swe-40.txt`; `index-40` is superseded.
