@@ -99,6 +99,56 @@ scoring:
       - testem-bail-on-test-failure
       - testem-per-launcher-reports
       - updo-policy-alerting
+  # Fixed 40-task subset for the local-LLM leaderboard's intelligence index (TASKS=set:index-40,
+  # split over jobs with set:index-40:1/2 and :2/2; score with --task-set index-40). Chosen
+  # 2026-12-17 from the 48 terminus-2 configs with full runs in OpenEvals/deep-swe-harbor-traces:
+  # the 110 tasks with pass rate > 0 (minus effect-sse-httpapi-streaming and
+  # termenv-preserve-ansi-resets, never solved, and the flaky happy-dom-abort-pending-body-reads)
+  # sorted by pass rate into 4 bins, 10 drawn per bin with random.Random(20261217). On those
+  # runs it ranks the configs like the full 113 (Spearman 0.92, Pearson 0.97, mean |diff| 3.8
+  # points, max 10.5) at ~35% of the agent time (~24 H200-hours per GGUF model at 4 slots).
+  task_sets:
+    index-40:
+      - abs-module-cache-flags
+      - actionlint-action-pinning-lint
+      - aiomonitor-task-snapshots-diff
+      - bandit-structured-nosec-directives
+      - claude-code-by-agents-recursive-delegation
+      - csstree-shorthand-expansion-compression
+      - dateutil-rfc5545-timezone-interop
+      - eicrud-keyset-pagination-cursor
+      - go-critic-doc-link-checker
+      - go-genai-streamed-function-args
+      - go-git-worktree-merge-conflicts
+      - helm-array-merge-strategies
+      - httpx-deterministic-cookie-store
+      - httpx-multipart-response-parsing
+      - ink-grid-box-layout
+      - kombu-virtual-queue-dead-lettering
+      - koota-pair-relation-tracking
+      - koota-query-predicates
+      - mashumaro-flattened-dataclass-fields
+      - mnamer-daemon-watch-lifecycle
+      - numba-stencil-boundary-modes
+      - obsidian-linter-auto-table-of-contents
+      - ofetch-per-origin-circuit-breaker
+      - onedump-dump-encryption-pipeline
+      - oxvg-structural-selector-preservation
+      - participle-grammar-conflict-analysis
+      - prometheus-transactional-reload-status
+      - prometheus-typed-label-sorting
+      - python-statemachine-state-data-scoping
+      - scriggo-method-declarations
+      - sql-formatter-bigquery-pipe-formatting
+      - superjson-error-stack-serialization
+      - textual-kitty-key-phases
+      - tomlkit-toml-table-converters
+      - true-myth-iterable-collection-combinators
+      - vulture-persistent-analysis-cache
+      - wasmi-trap-coredumps
+      - yaegi-go-embed-directives
+      - yjs-map-conflict-detection
+      - ytt-jsonpath-query-api
 traces:
   repo: OpenEvals/deep-swe-harbor-traces   # private (held-out benchmark data)
   job_prefix: deepswe

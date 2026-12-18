@@ -24,6 +24,8 @@ Suites:
   deepswe40-pi   DeepSWE, 40-task subset (harbor_hf/benchmarks/subsets/deep-swe-40.txt), Pi,
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
   tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
+                 (removed from the queue 2026-12-18 in favour of TB 2.1)
+  tb21-pilot2-pi TB 2.1 pilot: Qwen4 UD-Q4_K_XL and UD-IQ1_S on all 89 tasks, Pi, priority
   ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
   deepswe-pi-full  every other row on the rest of the 113 DeepSWE tasks (ROW_TASKS), Pi; new models on all 113
   deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
@@ -156,6 +158,16 @@ SUITES["deepswe-pi-full"] = dict(SUITES["deepswe40-pi"], row_tasks=True, max_par
                                  + [r for r in ROWS if r[0] not in _NEW and not r[0].startswith(("dsf-",) + _LAST)]
                                  + [r for r in ROWS if r[0].startswith(_LAST)])
 SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW])
+# TB 2.1 pilot (PLAN.md phase 6, taken over from the intelligence-index session 2026-12-18): Qwen4 GGUFs
+# on all 89 tasks with Pi; Q8_0 runs as job 6b254926b74d0456bbad5599 (launched by hand). Priority: they got
+# the RTX PRO 6000 that was being held for them.
+TB21_PILOT = [
+    ("qwen4-ud-q4-k-xl", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+    ("qwen4-ud-iq1-s", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+]
+SUITES["tb21-pilot2-pi"] = dict(env="BENCHMARK=terminal-bench-2-1 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 "
+                                    "JOB_TIMEOUT=30h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
+                                subset=None, rows=TB21_PILOT, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -205,7 +217,8 @@ print("captured huggingface/000000000000000000000000")
 def build(suite: str, only: list[str]) -> None:
     cfg = SUITES[suite]
     rows = cfg.get("rows", ROWS)
-    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t]
+    # subset None: the profile's default tasks (all of them); TASKS is not set.
+    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t] if cfg.get("subset") else None
     fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
     row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
     if row_tasks is not None:
@@ -221,9 +234,10 @@ def build(suite: str, only: list[str]) -> None:
             if only and key not in only:
                 continue
             for i in range(parts):
-                part = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)[i::parts]
+                src = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)
+                part = src if fix is not None or src is None else src[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
-                env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
+                env = dict(base, **_kv(cfg["env"]), **_kv(settings), **({"TASKS": ",".join(part)} if part is not None else {}),
                            JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
                                      f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
@@ -240,7 +254,7 @@ def build(suite: str, only: list[str]) -> None:
                 spec["labels"]["queue"] = f"{suite}__{spec['key']}"
                 spec["priority"] = bool(cfg.get("priority"))
                 specs.append(spec)
-                print(spec["key"], spec.get("flavor"), len(part), "tasks")
+                print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)
     out = QUEUE_DIR / f"{suite}.json"
     old = json.loads(out.read_text()) if out.exists() and only else []
