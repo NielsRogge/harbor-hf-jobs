@@ -247,13 +247,30 @@ caffe-cifar-10 and adaptive-rejection-sampler):
 - The filter's self-check passed in the build-pmars sandbox: every denied probe was refused and
   pypi.org returned 200.
 - The two ubuntu:24.04 tasks errored with "Filter proxy did not start", which commit 512582a fixes.
-- To do: rerun the smoke on 512582a, and check in the build-pmars trace that `apt-get` works
-  through the proxy.
+- build-pmars fetched its source from deb.debian.org through the proxy (reward 0, a model failure).
+
+**Smoke rerun on 512582a** (`tb21-netsmoke2-pi-qwen4-q8-0`, job `6b24fb0eecc075d8acbb3a85`,
+COMPLETED): the proxy came up in both ubuntu:24.04 sandboxes and every denied probe was refused.
+
+- adaptive-rejection-sampler: 1.0. The agent installed R with `apt-get install r-base-core`.
+- caffe-cifar-10: 0.0, but 5 of 6 tests passed. The agent installed the build dependencies with
+  apt, cloned BVLC/caffe from GitHub, downloaded CIFAR-10 from cs.toronto.edu and trained 500
+  iterations. It failed only the check that the CMake cache says `CPU_ONLY:BOOL=ON`: it had
+  passed `-DCPU_ONLY=1`. That is a model failure, not a network one.
+- Neither trace shows a lookup of the benchmark's sources.
 
 **Second pilot (after the smoke passes).** Three quants of the same checkpoint, all with the
 same flavor, backend (llama.cpp), reasoning effort and time limits: Q8_0, UD-Q4_K_XL and
 UD-IQ1_S. The limits are wall-clock, so GPU speed can move scores. Pi 1.10.0, 262k, 1 attempt,
 all 89 tasks, `TIMEOUT_MULTIPLIER=2.5`. Traces go to `OpenEvals/terminal-bench-harbor-traces`.
+
+| Quant | Job name | Job id | Flavor | Status (2026-12-18 15:10 UTC) |
+|---|---|---|---|---|
+| Q8_0 | `tb21-pilot2-pi-qwen4-q8-0` | `6b254926b74d0456bbad5599` | rtx-pro-6000 | launched |
+| UD-Q4_K_XL | `tb21-pilot2-pi-qwen4-ud-q4-k-xl` | — | rtx-pro-6000 | waits for a free RTX PRO 6000 |
+| UD-IQ1_S | `tb21-pilot2-pi-qwen4-ud-iq1-s` | — | rtx-pro-6000 | waits for a free RTX PRO 6000 |
+
+All launched from commit ab20902. At launch the caps were full: RTX PRO 6000 15/15, H200 50/50.
 
 **Decision rule:** adopt TB 2.1 if:
 

@@ -165,7 +165,12 @@ Since commits 270eecd and 512582a:
   hosts, plus LHTB's list of mirrors and fetch proxies.
 - The proxy runs with the agent's Python on images that have none.
 
-**Next pilot:** three quants of the same checkpoint (Q8_0, UD-Q4_K_XL, UD-IQ1_S) on the same flavor,
+Smoke test on 512582a: adaptive-rejection-sampler passed after installing R with apt. caffe-cifar-10
+built Caffe from GitHub, downloaded CIFAR-10 and trained, then failed 1 of 6 tests (a CMake flag), a
+model failure. Neither trace looked up the benchmark's sources.
+
+**Second pilot:** Q8_0 launched on 2026-12-18 (job `6b254926b74d0456bbad5599`, rtx-pro-6000).
+UD-Q4_K_XL and UD-IQ1_S wait for free RTX PRO 6000 GPUs. Design: three quants of the same checkpoint (Q8_0, UD-Q4_K_XL, UD-IQ1_S) on the same flavor,
 backend, reasoning effort and time limits, since wall-clock limits let GPU speed move scores. TB 2.1 goes
 into the index if:
 
