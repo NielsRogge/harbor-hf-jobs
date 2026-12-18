@@ -184,6 +184,10 @@ SUITES["deepswe-rest-pi-fix"] = dict(SUITES["deepswe-rest-pi"], fix=True, fix_pr
 SUITES["deepswe-t2-new"] = dict(env="BENCHMARK=deep-swe N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=30h "
                                     "TRACES_REPO=OpenEvals/deep-swe-harbor-traces",
                                 subset=None, rows=[r for r in ROWS if r[0] in _NEW], priority=True)
+# deepswe-t2-new split (user, 2026-12-18 ~21:45 UTC): the single jobs were cancelled and their unfinished
+# tasks (ROW_TASKS={row: [tasks]}) spread over 4 jobs per model; score with
+# `harbor_hf.scoring deepswe-t2-new-<row> deepswe-t2-new-split-<row>-1..4`.
+SUITES["deepswe-t2-new-split"] = dict(SUITES["deepswe-t2-new"], row_tasks=True, max_part=28)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
