@@ -30,7 +30,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `CONTROLLER_ID`, suites in priority order `tb21-pilot2-pi` (priority), `deepswe-rest-pi`
+  `6b256a4e1ba84414f283b7d7`, suites in priority order `tb21-pilot2-pi` (priority), `deepswe-rest-pi`
   (priority), `ctx-ab-pi2`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
