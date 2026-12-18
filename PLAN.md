@@ -137,9 +137,9 @@ from v0 to v1.
 
 ### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
 
-**Proposed subset:** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
+**Subset (confirmed by the user 2026-12-18):** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
 TB 4.1 tasks that run on HF sandboxes, leaving out the 3 GPU tasks. It is the set used for the
-`tb41-full-*` and `tb41-1m-*` runs. To be confirmed by the user.
+`tb41-full-*` and `tb41-1m-*` runs.
 
 Once the first batch is in, it may be cut down the same way as DeepSWE-40.
 
