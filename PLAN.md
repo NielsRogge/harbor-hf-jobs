@@ -28,7 +28,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b24ad300b2303e8159091c6`, suites `ctx-ab-pi2` then `deepswe40-pi`). Every 10 min it counts
+  `6b24d6ee0b2303e81590ca6a`, suites `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
@@ -121,6 +121,8 @@ Pi now continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3) times.
 
 - DeepSWE-40 runs launched before the fix: when a run is done, rerun its trials that ended on an
   empty turn, plus its infra errors ("HF sandbox unreachable", about 1-2 per run), with the fix.
+- These re-runs are suite `deepswe40-pi-fix`, built from a `FIX_TASKS` JSON of row -> tasks.
+  Batch 1, queued 2026-12-18 06:48, covers the first 18 finished runs: 60 trials.
 - Runs launched after 03:50 UTC on 2026-12-18 have the fix.
 
 ### 5. Index v1: DeepSWE-40 (Pi) + PLE (Pi)
