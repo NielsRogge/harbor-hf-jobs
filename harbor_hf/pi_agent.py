@@ -28,6 +28,9 @@ from harbor.models.agent.context import AgentContext
 
 PROVIDER = "hfrelay"
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
+EMPTY_NUDGE = ("Your last reply was empty: no message and no tool call. The task is not finished unless "
+               "you have checked it. Continue working with the tools; when the task is done, reply with "
+               "a short summary of what you changed.")
 _LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 
 
@@ -48,7 +51,7 @@ class PreinstalledPi(Pi):
     def __init__(self, *args, model_id: str = "model", base_url: str = "", effort: str = "",
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
-                 mcp_exposure: str = "direct", images: bool = False, **kwargs):
+                 mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -59,6 +62,7 @@ class PreinstalledPi(Pi):
         self._keep_recent = int(keep_recent_tokens)
         self._mcp_exposure = mcp_exposure
         self._images = bool(images)
+        self._empty_nudges = int(empty_nudges)
 
     @override
     def get_version_command(self) -> str | None:
@@ -119,18 +123,50 @@ class PreinstalledPi(Pi):
             setup += f" && printf %s {shlex.quote(json.dumps(mcp))} > {AGENT_DIR}/mcp.json"
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
-        await self.exec_as_agent(
-            environment,
-            command=(
-                f"pi --print --mode json --session-dir {AGENT_DIR}/sessions "
-                f"--provider {PROVIDER} --model {shlex.quote(self._model_id)} {flags}"
-                f"{shlex.quote(instruction)} "
-                f"2>&1 </dev/null | grep --line-buffered -v '\"type\":\"message_update\"' "
-                f"| tee /logs/agent/{self._OUTPUT_FILENAME}"
-            ),
-            env={"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0",
-                 "PI_CODING_AGENT_DIR": AGENT_DIR},
-        )
+        # Pi's CLI has no "--": a message starting with "-" is read as an option and one starting
+        # with "@" as a file to attach. A leading newline keeps such an instruction a plain message.
+        if instruction.startswith(("-", "@")):
+            instruction = "\n" + instruction
+        env = {"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0",
+               "PI_CODING_AGENT_DIR": AGENT_DIR}
+
+        def pi(message: str, cont: bool) -> str:
+            return (f"pi --print --mode json --session-dir {AGENT_DIR}/sessions {'--continue ' if cont else ''}"
+                    f"--provider {PROVIDER} --model {shlex.quote(self._model_id)} {flags}"
+                    f"{shlex.quote(message)} "
+                    f"2>&1 </dev/null | grep --line-buffered -v '\"type\":\"message_update\"' "
+                    f"| tee {'-a ' if cont else ''}/logs/agent/{self._OUTPUT_FILENAME}")
+
+        await self.exec_as_agent(environment, command=pi(instruction, False), env=env)
+        # Pi ends the run at the first assistant turn without a tool call. A self-served model
+        # (llama.cpp / vLLM reasoning parsers) sometimes ends a turn with reasoning only: no text and
+        # no tool call, often a few turns in. terminus-2 and mini-swe-agent re-prompt on an empty
+        # reply; here the session is continued with a nudge, up to PI_EMPTY_NUDGES times.
+        for _ in range(self._empty_nudges):
+            if not await self._ended_empty(environment):
+                break
+            await self.exec_as_agent(environment, command=pi(EMPTY_NUDGE, True), env=env)
+
+    async def _ended_empty(self, environment: BaseEnvironment) -> bool:
+        """Whether the last assistant message in pi's output has no text and no tool call."""
+        try:
+            res = await environment.exec(command=f"tail -n 200 /logs/agent/{self._OUTPUT_FILENAME}")
+        except Exception:
+            return False
+        last = None
+        for line in (getattr(res, "stdout", "") or "").splitlines():
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            m = ev.get("message") or {}
+            if ev.get("type") == "message_end" and m.get("role") == "assistant":
+                last = m
+        if last is None or last.get("stopReason") in ("error", "aborted"):
+            return False
+        content = last.get("content") or []
+        calls = [c for c in content if isinstance(c, dict) and c.get("type") == "toolCall"]
+        return not calls and not _text(content).strip()
 
     @override
     def populate_context_post_run(self, context: AgentContext) -> None:

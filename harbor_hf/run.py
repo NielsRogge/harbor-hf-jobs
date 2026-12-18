@@ -52,7 +52,8 @@ Harnesses:
               conversation itself near PI_CONTEXT_WINDOW (default 262144; PI_RESERVE_TOKENS,
               PI_KEEP_RECENT_TOKENS). The task's MCP servers go to Pi's built-in MCP (Pi >= 1.0) with
               PI_MCP_EXPOSURE (default direct: declared like built-in tools, as codex gets them);
-              PI_IMAGES=1 declares image input. REASONING_EFFORT maps to --thinking (default: none sent;
+              PI_IMAGES=1 declares image input. A run that ends on an empty
+              assistant turn (reasoning only) is continued with a nudge, up to PI_EMPTY_NUDGES (3) times. REASONING_EFFORT maps to --thinking (default: none sent;
               a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit.
 """
 
@@ -444,7 +445,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "reserve_tokens": int(_env("PI_RESERVE_TOKENS", d.get("reserve_tokens", 16384))),
                   "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000))),
                   "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
-                  "images": _env("PI_IMAGES", "") == "1"}
+                  "images": _env("PI_IMAGES", "") == "1",
+                  "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3)))}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
