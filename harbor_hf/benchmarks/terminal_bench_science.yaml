@@ -26,6 +26,10 @@ sandbox:
   # or tests (separate verifier image). Build: scripts/build_tbs_image.sh <task> <env>.
   # Private images in the OpenEvals org (cr.hf.co wants it lowercase).
   HF_JOBS_IMAGE_TEMPLATE: "cr.hf.co/openevals/tbs-{task}-{env}:{revision}"
+  # Tasks whose reference solution runs out of CPU time on the flavor their cpus request picks:
+  # energy-routing's MILP (4 vCPU -> cpu-upgrade) misses the reference objective by 1% at its 5400 s
+  # limit, and baseline-free-localization's grader workers (2 vCPU -> cpu-basic) exceed their time limit.
+  HF_JOBS_TASK_FLAVORS: "energy-routing=cpu-performance,baseline-free-localization=cpu-xl"
 agents:
   # Artificial Analysis's setup (scripts/tbs_aa.sh): 1,000 steps, mini-swe-agent's default 30 s
   # per shell command, the tasks' own time limits, 3 attempts per task.
