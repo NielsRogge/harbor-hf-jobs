@@ -151,7 +151,8 @@ The mean of the three, equal weights.
 
 - **DeepSWE with Pi (API, 113 tasks, 262k window):** no conversation ever reached compaction.
   That is 0 compactions for both Qwen4 and DeepSeek. 262k is enough for DeepSWE.
-- **TB 4.1 A/B with mini-swe-agent (no compaction), Qwen4 Q8_0, about 30 tasks per arm:**
+- **TB 4.1 A/B with mini-swe-agent (no compaction), Qwen4 Q8_0, 10 tasks × 3 attempts per arm
+  (so only 10 distinct tasks; weak evidence):**
 
   | Arm | Score |
   |---|---|
@@ -164,6 +165,8 @@ The mean of the three, equal weights.
 
 **Plan:**
 
+- Note (2026-12-18): the 50-task set runs alphabetically, and its first ~14 tasks are hard. Pi with
+  the Qwen4 API also scores ~0 on them, so both arms at 0/14 so far says nothing yet.
 - Suite `ctx-ab-pi2` (with the empty-turn fix; the first try, `ctx-ab-pi`, was cancelled): Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
   each, 2 slots.
 - Measure peak context per trial and how often Pi compacts.
