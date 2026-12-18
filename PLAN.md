@@ -103,6 +103,10 @@ than random on held-out models, so it was not used.
 The remaining gap to the full benchmark is mostly sampling noise: one run of 113 tasks has a
 standard error of about 4.7 points.
 
+**Known limit.** The subset is tuned to separate local models, and it saturates near the top.
+DeepSeek-V4.1-Flash (API) passes 38/40 with both terminus-2 and Pi, while on the full 113 tasks it
+passes 81 vs 87. Swapping in harder tasks was considered and not done (user decision, 2026-12-18).
+
 **The runs:** suite `deepswe40-pi` in `scripts/gpu_queue.py`.
 
 - Every leaderboard row, with the same serving as its terminus-2 run.
