@@ -16,7 +16,8 @@ PLAN.md lists what is queued and why.
 A spec is the exact `hf jobs run` that scripts/launch_job.sh would make (image, command, env,
 flavor, labels, exposed port), captured with a stand-in `hf` on PATH, so a queued run is launched
 just as by hand, from the committed GIT_REF. Each job carries the label queue=<suite>__<key>; the
-controller launches a key again only if its last job ended in ERROR (at most MAX_TRIES times).
+controller launches a key again only if its last job ended in ERROR or was cancelled (at most MAX_TRIES
+times); before each GPU launch it counts the namespace's GPUs again.
 Secrets: only HF_TOKEN goes to the launched jobs (DeepSWE and Terminal-Bench need no other).
 
 Suites:
@@ -265,7 +266,7 @@ def state_of(spec, by_queue) -> str:
     last = js[-1].status.stage
     if last in ("RUNNING", "SCHEDULING"):
         return "live"
-    if last == "ERROR" and len(js) < MAX_TRIES:
+    if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
         return "pending"  # relaunch
     return last.lower()
 
@@ -289,6 +290,14 @@ def cycle(api, specs, dry=False) -> bool:
         kind, n = gpus(s.get("flavor"))
         if kind and used[kind] + n > CAPS[kind]:
             continue  # a smaller job further down may still fit
+        if kind and not dry:
+            # Other sessions launch into the same caps: count again right before launching.
+            # (Their just-launched jobs can take a few seconds to show in the list.)
+            time.sleep(5)
+            fresh, _ = snapshot(api)
+            used[kind] = max(used[kind], fresh[kind])
+            if used[kind] + n > CAPS[kind]:
+                continue
         if dry:
             say("DRY launch", s["labels"]["queue"], s.get("flavor"))
         else:
