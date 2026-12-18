@@ -25,6 +25,8 @@ Suites:
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
   tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
   ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
+                 priority over the other suites
 """
 
 from __future__ import annotations
@@ -133,6 +135,11 @@ CTX_AB = [
 # FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
 # `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
 SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
+# The other 73 DeepSWE tasks with Pi for the DeepSeek quants, so they get a full 113-task Pi score
+# (DeepSWE-40 saturates near the top). Score with `deepswe40-pi-<row>-* deepswe-rest-pi-<row>-*`.
+# priority: while one of its jobs waits for GPUs of a kind, later non-priority jobs of that kind wait too.
+SUITES["deepswe-rest-pi"] = dict(SUITES["deepswe40-pi"], subset="deep-swe-rest-73.txt", priority=True,
+                                 rows=[r for r in ROWS if r[0].startswith("dsf-")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -212,6 +219,7 @@ def build(suite: str, only: list[str]) -> None:
                 spec = json.loads(lines[0])
                 spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
                 spec["labels"]["queue"] = f"{suite}__{spec['key']}"
+                spec["priority"] = bool(cfg.get("priority"))
                 specs.append(spec)
                 print(spec["key"], spec.get("flavor"), len(part), "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)
@@ -286,9 +294,14 @@ def cycle(api, specs, dry=False) -> bool:
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
+    reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
     for s in pending:
         kind, n = gpus(s.get("flavor"))
+        if kind in reserved and not s.get("priority"):
+            continue
         if kind and used[kind] + n > CAPS[kind]:
+            if s.get("priority"):
+                reserved.add(kind)
             continue  # a smaller job further down may still fit
         if kind and not dry:
             # Other sessions launch into the same caps: count again right before launching.
@@ -297,6 +310,8 @@ def cycle(api, specs, dry=False) -> bool:
             fresh, _ = snapshot(api)
             used[kind] = max(used[kind], fresh[kind])
             if used[kind] + n > CAPS[kind]:
+                if s.get("priority"):
+                    reserved.add(kind)
                 continue
         if dry:
             say("DRY launch", s["labels"]["queue"], s.get("flavor"))
