@@ -28,7 +28,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b24e3650b2303e81590dceb`, suites `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`). Every 10 min it counts
+  `6b2511cd1ba84414f2830353`, suites `deepswe-rest-pi` (priority), `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`, `tb41-pi`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
@@ -134,6 +134,11 @@ Pi now continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3) times.
 Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. Keep the
 terminus-2 DeepSWE-113 column on the Space for reference, and publish the per-model change
 from v0 to v1.
+
+**DeepSeek quants on all 113 tasks with Pi (user request 2026-12-18):** DeepSWE-40 cannot separate the
+DeepSeek GGUFs (36/34/~33 of 40, vs the API's 35-38), so suite `deepswe-rest-pi` runs UD-Q2_K_XL,
+UD-IQ2_XXS and UD-IQ1_S on the other 73 tasks (`subsets/deep-swe-rest-73.txt`), 4 jobs each, with
+priority in the queue. The Flint DeepSWE-40 jobs were left to finish.
 
 ### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
 
