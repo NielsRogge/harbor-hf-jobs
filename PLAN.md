@@ -28,7 +28,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b2471390b2303e815905bdc`, suites `ctx-ab-pi` then `deepswe40-pi`). Every 10 min it counts
+  `6b24ad300b2303e8159091c6`, suites `ctx-ab-pi2` then `deepswe40-pi`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
@@ -111,6 +111,18 @@ standard error of about 4.7 points.
 - The API rows are re-run with Pi 1.10 on the subset as references.
 - Traces go to `OpenEvals/deep-swe-harbor-traces`.
 
+**Pi empty-turn fix (2026-12-18, commit 4600cf6).** Self-served models sometimes end a turn with
+reasoning only: no text and no tool call. Pi ended the run there, with the task unfinished:
+
+- DeepSWE: 5 of 29 trials for Qwen4 UD-Q4_K_XL and 3 of 39 for ThinkingCap FP8; 0 with the API;
+- TB 4.1: 4 of 13 trials for Q8_0 xhigh, after 3-14 turns.
+
+Pi now continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3) times.
+
+- DeepSWE-40 runs launched before the fix: when a run is done, rerun its trials that ended on an
+  empty turn, plus its infra errors ("HF sandbox unreachable", about 1-2 per run), with the fix.
+- Runs launched after 03:50 UTC on 2026-12-18 have the fix.
+
 ### 5. Index v1: DeepSWE-40 (Pi) + PLE (Pi)
 
 Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. Keep the
@@ -150,7 +162,7 @@ The mean of the three, equal weights.
 
 **Plan:**
 
-- Suite `ctx-ab-pi`: Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
+- Suite `ctx-ab-pi2` (with the empty-turn fix; the first try, `ctx-ab-pi`, was cancelled): Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
   each, 2 slots.
 - Measure peak context per trial and how often Pi compacts.
 - If 262k + compaction is within noise of 1M, use 262k for every quant: it needs a quarter of
