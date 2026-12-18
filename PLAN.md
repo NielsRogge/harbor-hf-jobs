@@ -28,7 +28,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b2511cd1ba84414f2830353`, suites `deepswe-rest-pi` (priority), `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`, `tb41-pi`). Every 10 min it counts
+  `6b251fa41ba84414f28319a7`, suites `deepswe-rest-pi` (priority), `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`, `tb41-pi`). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
@@ -138,7 +138,13 @@ from v0 to v1.
 **DeepSeek quants on all 113 tasks with Pi (user request 2026-12-18):** DeepSWE-40 cannot separate the
 DeepSeek GGUFs (36/34/~33 of 40, vs the API's 35-38), so suite `deepswe-rest-pi` runs UD-Q2_K_XL,
 UD-IQ2_XXS and UD-IQ1_S on the other 73 tasks (`subsets/deep-swe-rest-73.txt`), 4 jobs each, with
-priority in the queue. The Flint DeepSWE-40 jobs were left to finish.
+priority in the queue. Later the same day the user had the Inkling and Flint DeepSWE-40 jobs cancelled (partial results kept) to free
+H200s for the DeepSeek quants and the Mistral 5 Nano GGUFs (AtomicChat/NemoChonk-Nano-95B-A7B-GGUF and its
+Uncensored version) with Pi on all 113 tasks. Mistral 5 Nano is being probed first: its GGUFs need an unmerged
+llama.cpp PR, the README states a 2,048-token limit, and its chat template has no tool role.
+
+**DeepSWE-40 Pi vs terminus-2 at 11:30 (34 finished rows, fix batch 1 folded in):** mean gap -2.9 pp,
+Spearman 0.35 / Kendall 0.26 across rows. Fix batch 2 (48 trials, 13 rows) queued.
 
 ### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
 
