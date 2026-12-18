@@ -121,6 +121,7 @@ import tempfile
 import tomllib
 import urllib.error
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import override
@@ -794,6 +795,34 @@ def _url_port(url: str | None) -> int | None:
     return int(m.group(2)) if m.group(2) else (443 if url.startswith("https") else 80)
 
 
+class _ExecEvents:
+    """Frame NDJSON on LF only, preserving Unicode separators inside JSON strings."""
+
+    def __init__(self, response):
+        self.response = response
+
+    def iter_lines(self):
+        pending = bytearray()
+        for chunk in self.response.iter_bytes():
+            parts = chunk.split(b"\n")
+            pending.extend(parts[0])
+            for part in parts[1:]:
+                yield pending.removesuffix(b"\r").decode("utf-8")
+                pending = bytearray(part)
+        if pending:
+            yield pending.decode("utf-8")
+
+
+class _ExecSandbox(Sandbox):
+    # huggingface_hub 2.4.0 uses response.iter_lines() in _iter_events.
+    # httpx2 splits even on U+0085, U+2028 and U+2029. Only adapt /exec
+    # framing, leaving parsing, callbacks and exit handling to Sandbox.run.
+    @contextmanager
+    def _stream(self, method, resource, **kwargs):
+        with super()._stream(method, resource, **kwargs) as response:
+            yield _ExecEvents(response) if resource == "/exec" else response
+
+
 class HFJobsEnvironment(BaseEnvironment):
     @classmethod
     @override
@@ -1168,7 +1197,7 @@ class HFJobsEnvironment(BaseEnvironment):
                 async with _start_slots():
                     await asyncio.sleep(random.uniform(0, 3))
                     sbx = await asyncio.to_thread(
-                        Sandbox.create, image=image, flavor=flavor, namespace=namespace,
+                        _ExecSandbox.create, image=image, flavor=flavor, namespace=namespace,
                         idle_timeout=os.environ.get("HF_JOBS_IDLE_TIMEOUT", "60m"),
                         labels=labels, start_timeout=start_timeout)
                 self.logger.info(f"HF sandbox ready: {sbx.id}")
