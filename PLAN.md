@@ -30,12 +30,18 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b257544b24e6835cb5812e5`, suites in priority order `tb21-pilot2-pi` (priority), `deepswe-rest-pi`
-  (priority); `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b2578211ba84414f283d9e4`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-t2-new`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
   suite waits for GPUs of a kind, later jobs of that kind wait too.
+- **PLE paused (user, 2026-12-18 ~18:10 UTC): "cancel PLE runs for now in favor of DeepSWE and
+  Terminal Bench 2.1. Use all available hardware".** The 37 running PLE jobs (32 H200, 10 RTX PRO
+  6000, 2 CPU) and their 78 live sandboxes were cancelled (ids in the scratchpad
+  `ple_cancelled_1218.json`); the PLE session was told to stop launching until PLE resumes.
+  Freed GPUs go to `tb21-pi` (TB 2.1 + Pi for every leaderboard row, 48 jobs) and `deepswe-t2-new`
+  (DeepSWE-113, terminus-2, for the two new Qwen4 models).
 - The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` also launch within the same caps
   (to be moved into this queue; see "Who does what").
   The DeepSeek terminus-2 filler now only waits on UD-IQ1_S's last task.
@@ -175,8 +181,8 @@ Score a row over all 113 tasks with
 
 Both run all 113 DeepSWE tasks, and TB 4.1 in phase 6. PLE runs (PLE session) are queued there at
 lower priority than full DeepSWE: message the PLE session (session_011AHARRBsZVMTgi6EYo2ieH) when this
-queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them. H200 hand-off sent 2026-12-18 ~17:20 UTC (no
-H200 jobs pending in the queue); RTX PRO 6000 still pending (TB 2.1 pilots, dsf-iq1s-4).
+queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them. H200 hand-off sent 2026-12-18 ~17:20 UTC, then
+superseded at ~18:10 when the user paused PLE (see the compute rule).
 
 **Reward-hacking audit (2026-12-18), DeepSeek Pi traces:** 160 trials (139 passing) checked; no
 hacking found. The built-in audit flagged nothing; 21 trials tried to fetch the upstream project and
