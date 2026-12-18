@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b256a4e1ba84414f283b7d7`, suites in priority order `tb21-pilot2-pi` (priority), `deepswe-rest-pi`
-  (priority), `ctx-ab-pi2`). Every 10 min it counts
+  `6b257544b24e6835cb5812e5`, suites in priority order `tb21-pilot2-pi` (priority), `deepswe-rest-pi`
+  (priority); `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -428,6 +428,9 @@ quants of the same checkpoint.
   the Qwen4 API also scores ~0 on them, so both arms at 0/14 so far says nothing yet.
 - At 12:40: 262k 16/50 done, 0 passed; 1M 12/50, 1 passed. Splitting the arms over more GPUs is on hold
   while DeepSWE has priority.
+- **Cancelled 2026-12-18 ~18:00 UTC** (user: TB 2.1 gets priority) to free 2 RTX PRO 6000s for the TB 2.1
+  pilots; partial results at 12:40: 262k 16/50 done, 0 passed; 1M 12/50 done, 1 passed. Next: check peak
+  context and compactions in the TB 2.1 pilot traces; rerun the A/B on TB 2.1 only if that is unclear.
 - Suite `ctx-ab-pi2` (with the empty-turn fix; the first try, `ctx-ab-pi`, was cancelled): Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
   each, 2 slots.
 - Measure peak context per trial and how often Pi compacts.
