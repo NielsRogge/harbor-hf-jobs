@@ -26,7 +26,9 @@ Suites:
   tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
                  (removed from the queue 2026-12-18 in favour of TB 2.1)
   tb21-pilot2-pi TB 2.1 pilot: Qwen4 UD-Q4_K_XL and UD-IQ1_S on all 89 tasks, Pi, priority
-  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M (cancelled 2026-12-18)
+  tb21-pi        TB 2.1 with Pi, all 89 tasks, every leaderboard row except the pilot quants; priority
+  deepswe-t2-new DeepSWE all 113 tasks with terminus-2 for the two new models; priority
   deepswe-pi-full  every other row on the rest of the 113 DeepSWE tasks (ROW_TASKS), Pi; new models on all 113
   deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
                  priority over the other suites
@@ -168,6 +170,17 @@ TB21_PILOT = [
 SUITES["tb21-pilot2-pi"] = dict(env="BENCHMARK=terminal-bench-2-1 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 "
                                     "JOB_TIMEOUT=30h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
                                 subset=None, rows=TB21_PILOT, priority=True)
+# TB 2.1 with Pi for every leaderboard row (user, 2026-12-18: PLE cancelled for now, TB 2.1 and DeepSWE
+# get the GPUs). The three Qwen4 pilot quants (Q8_0, UD-Q4_K_XL, UD-IQ1_S) are covered by the pilot
+# jobs. One job per row: TB 2.1 is short (at most ~42 agent-hours per model).
+_TB21_SKIP = ("qwen4-q8", "qwen4-q4", "qwen4-iq1")
+SUITES["tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], priority=True,
+                         rows=[(k, s, 1) for k, s, _ in ROWS if k not in _TB21_SKIP and not k.startswith("dsf-")]
+                         + [(k, s, 1) for k, s, _ in ROWS if k.startswith("dsf-")])
+# DeepSWE, all 113 tasks, terminus-2 (the index v1 harness) for the two new models.
+SUITES["deepswe-t2-new"] = dict(env="BENCHMARK=deep-swe N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=30h "
+                                    "TRACES_REPO=OpenEvals/deep-swe-harbor-traces",
+                                subset=None, rows=[r for r in ROWS if r[0] in _NEW], priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
