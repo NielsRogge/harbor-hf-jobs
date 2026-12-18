@@ -1,7 +1,8 @@
 # Intelligence index for the local-LLM leaderboard
 
 The index for [OpenEvals/local-llm-leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard)
-measures **local models** (GGUF and MLX quants that run without an API), like Artificial Analysis's index.
+measures **local models** (GGUF and MLX quants that run without an API). Proposed name: "Local
+Agentic Intelligence Index", which makes the scope clearer (not decided).
 Local models are slow to serve, so it uses benchmarks that are quick to rerun when a new model or quant
 comes out. `PLAN.md` has the schedule, who runs what and the GPU caps; this doc records the design and the
 evidence behind it. Status as of 2026-12-18.
@@ -20,14 +21,34 @@ columns, so the index stays a measure of quality.
 
 ## Versions
 
-| Version | Index = mean of | Notes |
+| Version | Index = mean of | Status |
 |---|---|---|
-| v0 | DeepSWE-113 (terminus-2) + PLE (Pi) | the runs already on the leaderboard |
-| v1 | DeepSWE-40 (Pi) + PLE (Pi) | all Pi; keep the DeepSWE-113 column for reference and publish the change from v0 |
-| v2 | DeepSWE-40 + PLE + Terminal-Bench 2.1 (all Pi) | if the TB 2.1 pilot passes |
+| v0 | DeepSWE-113 (terminus-2) + PLE (Pi), 50/50 | historical; not the default sort |
+| v1 | DeepSWE-40 (Pi) + PLE (Pi), 50/50 | beta, once it meets the acceptance criteria |
+| v2 | DeepSWE-40 + PLE + Terminal-Bench 2.1 (all Pi), a third each | if the TB 2.1 pilot supports it |
 
-Equal weights per benchmark, as in Artificial Analysis's index; rows missing a benchmark show no index.
-**Open question:** whether PLE should get equal weight, since it barely separates quants (below).
+Equal weights per benchmark are our own design choice. Artificial Analysis weights its 9 evaluations
+unequally (5–15% each, in four categories of 25%). Rows missing a benchmark show no index. The component
+scores stay visible, and a weight-sensitivity check is published alongside (50/50, 2/3–1/3, DeepSWE alone).
+
+**Nearby quants can't be ordered from one run.** v0 puts Qwen4 Q8_0 ahead of UD-Q4_K_XL (37.30 vs
+36.85), the reverse of DeepSWE alone. A paired bootstrap over tasks (the same draws for both quants) puts
+Q8_0 minus UD-Q4_K_XL at −5.0 to +5.9 points (95%) for v0, and −11.5 to +8.0 for DeepSWE-113 alone. The
+top row also depends on the weights: Qwen4 ThinkingCap FP8 at 50/50, Qwen3.8-Flash-Next UD-Q4_K_XL at
+2/3 DeepSWE or DeepSWE alone. One DeepSWE-40 pass moves v1 by 1.25 points and v2 by 0.83.
+
+**Acceptance criteria before the index becomes the default sort** (from the review on PR #29; details in
+`PLAN.md`):
+
+1. **DeepSWE-40 within families.** Hold out whole families and redo the selection in each fold. Report
+   how often the 40 tasks keep each checkpoint's 113-task order of its quants, and check terminus-2 → Pi
+   transfer, including on one non-Qwen family.
+2. **Paired 95% bootstrap intervals for every score difference.** Flag pairs whose interval includes zero.
+3. **Coverage and version rules.**
+   - Rank only rows with complete, comparable grades.
+   - Keep infrastructure failures ungraded.
+   - Pin task, judge, harness, reasoning and timeout settings.
+   - Keep the PLE revisions apart.
 
 ## Harness: Pi
 
@@ -98,7 +119,7 @@ Per-task Pi times range from 10 to 145 min; the slowest are the checks and data-
 page merges it into the `results.json` rows when it loads, so rebuilding `results.json` keeps it. Rows with
 fewer than 27 of 29 tasks scored show "running (n/29)".
 
-## Terminal-Bench: 2.1 instead of 4.1
+## Terminal-Bench: 2.1 pilot; 4.1 supplementary
 
 **TB 4.1 nearly floors for local models.** The `tb41-full-*` runs (mini-swe-agent, 1 attempt, 53 tasks,
 updated through 2026-12-17) score 0–15.4%:
@@ -106,6 +127,10 @@ updated through 2026-12-17) score 0–15.4%:
 - Only 9 of 53 tasks were solved by any config. Six configs scored 0%, among them Qwen4 Q8_0 and NVFP4.
 - The order is noise: Qwen4 Q4 8.0%, Q2 3.2%, Q8 0%. The noise of one run is ±5–7 points.
 - 177 of 631 finished trials (28%) errored, mostly with ContextWindowExceeded.
+
+These runs went through the in-sandbox model relay, so they were offline too (below). The 4.1 tasks seem
+mostly built to work offline (in a sampled run 1 of 27 traces shows network errors), but TB 4.1 stays a
+supplementary column rather than dropped.
 
 The setup matters more than the model on 4.1: in a 10-easy-task A/B, Qwen4 Q8_0 went from 4/30 to 16/28
 with xhigh effort and a 1M context. The last mini-swe-agent TB 4.1 runs were cancelled on 2026-12-18. The
@@ -120,16 +145,33 @@ with xhigh effort and a 1M context. The last mini-swe-agent TB 4.1 runs were can
 - **Cheap.** Agent limits are mostly 15–30 min (48 tasks at 15, 17 at 30, 13 at 60, two over 1 h).
 - **Caveat:** it is public and older, so newer models may have trained on it.
 
-**Pilot (launched 2026-12-18):** Pi, 1 attempt, all 89 tasks, 4 slots, timeout ×2.5:
+**No internet for in-sandbox agents (found 2026-12-18).** Every TB 2.1 task allows internet, but Pi,
+codex and mini-swe-agent reach the model through a loopback relay. The sandbox then allowed only the
+relay's port. In the first pilot, Q8_0 scored 0 on 7 trials with no errors:
 
-| Run | Job | Flavor |
-|---|---|---|
-| `tb21-pilot-pi-qwen4-q8-0` (unsloth Qwen4-35B-A3B Q8_0) | `6b24ecb5ecc075d8acbb1af5` | rtx-pro-6000 |
-| `tb21-pilot-pi-qwen4-ud-iq1-s` (UD-IQ1_S) | `6b24eee30b2303e815911aa9` | h200 |
+- 5 of the 7 agents could install nothing: no `apt-get`, CRAN or pip;
+- the other 2 were plain model failures;
+- no trial hit a context or time limit, so a 1M window wouldn't have helped.
 
-TB 2.1 goes into the index if Q8_0 scores above 20% and the gap between Q8_0 and UD-IQ1_S is well over
-the noise of one run (about ±5 points). Then a `tb21-pi` suite runs every leaderboard row; a 40-task subset
-can be cut later, the same way as DeepSWE-40.
+Since commits 270eecd and 512582a:
+
+- The profile's prepare hook gives agents the web through the "filtered" proxy built for LHTB. It
+  carries HTTP(S) only, and the token stays in the relay.
+- The proxy refuses the benchmark's own sources: URLs with terminal-bench, tbench, harborframework,
+  harbor-framework, laude-institute or a task name on GitHub, the HF Hub, Docker Hub and similar
+  hosts, plus LHTB's list of mirrors and fetch proxies.
+- The proxy runs with the agent's Python on images that have none.
+
+**Next pilot:** three quants of the same checkpoint (Q8_0, UD-Q4_K_XL, UD-IQ1_S) on the same flavor,
+backend, reasoning effort and time limits, since wall-clock limits let GPU speed move scores. TB 2.1 goes
+into the index if:
+
+- Q8_0 scores above 20%;
+- the paired 95% bootstrap interval of Q8_0 minus UD-IQ1_S excludes zero;
+- it adds separation beyond DeepSWE and PLE per GPU-hour.
+
+Then a `tb21-pi` suite runs every leaderboard row; a 40-task subset can be cut later, the same way as
+DeepSWE-40.
 
 ## Left out
 
@@ -138,7 +180,7 @@ can be cut later, the same way as DeepSWE-40.
   trace audit.
 - **Terminal-Bench-Science:** local models score 0–14% at the 8 h limit, and GGUF jobs hit the 24 h job
   limit after 8–31 tasks.
-- **Terminal-Bench 4.1:** see above.
+- **Terminal-Bench 4.1:** a supplementary column, not part of the index (see above).
 
 ## Cost per model (measured on past runs)
 
