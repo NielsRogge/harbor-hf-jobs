@@ -140,8 +140,8 @@ DeepSeek GGUFs (36/34/~33 of 40, vs the API's 35-38), so suite `deepswe-rest-pi`
 UD-IQ2_XXS and UD-IQ1_S on the other 73 tasks (`subsets/deep-swe-rest-73.txt`), 4 jobs each, with
 priority in the queue. Later the same day the user had the Inkling and Flint DeepSWE-40 jobs cancelled (partial results kept) to free
 H200s for the DeepSeek quants and the Mistral 5 Nano GGUFs (AtomicChat/NemoChonk-Nano-95B-A7B-GGUF and its
-Uncensored version) with Pi on all 113 tasks. Mistral 5 Nano is being probed first: its GGUFs need an unmerged
-llama.cpp PR, the README states a 2,048-token limit, and its chat template has no tool role.
+Uncensored version) with Pi on all 113 tasks. Mistral 5 Nano was then skipped (user, 2026-12-18): its GGUFs need an unmerged llama.cpp PR,
+the README states a 2,048-token limit, and its chat template has no tool role.
 
 **DeepSWE-40 Pi vs terminus-2 at 11:30 (34 finished rows, fix batch 1 folded in):** mean gap -2.9 pp,
 Spearman 0.35 / Kendall 0.26 across rows. Fix batch 2 (48 trials, 13 rows) queued.
