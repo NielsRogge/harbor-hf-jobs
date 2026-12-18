@@ -94,8 +94,18 @@ Why the range is narrow:
   (Inkling-2-Small 33.5 Codex vs 23.1 terminus-2), about the width of our Qwen4 quant range.
 
 So PLE measures a second skill (engineering) and will spread more as distinct families are
-added, but DeepSWE does most of the work of separating quants. Before index v0/v1, decide
-whether PLE gets equal weight.
+added, but DeepSWE does most of the work of separating quants.
+
+**Decision (user, 2026-12-18): PLE keeps equal weight** (50/50 in v0/v1, a third in v2). Why:
+
+- It adds a second skill: Spearman 0.78 with DeepSWE, so it ranks rows differently.
+- The index averages raw scores, so the benchmark with the wider spread drives the ranking
+  (std 16.0 for DeepSWE vs 3.4 for PLE). Among quants of one model, PLE mostly settles close
+  calls.
+- Its noise is small: about ±1 index point at half weight, against about ±4 for DeepSWE-40.
+
+Don't standardise the components before averaging. That would stretch PLE's narrow spread to
+DeepSWE's, and its noise would then decide close quant comparisons.
 
 ### 2. Finish the DeepSeek-V4.1-Flash GGUF quants on DeepSWE + terminus-2 (113 tasks)
 

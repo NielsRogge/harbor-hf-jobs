@@ -27,7 +27,10 @@ columns, so the index stays a measure of quality.
 | v1 | DeepSWE-40 (Pi) + PLE (Pi), 50/50 | beta, once it meets the acceptance criteria |
 | v2 | DeepSWE-40 + PLE + Terminal-Bench 2.1 (all Pi), a third each | if the TB 2.1 pilot supports it |
 
-Equal weights per benchmark are our own design choice. Artificial Analysis weights its 9 evaluations
+Equal weights per benchmark are our own design choice, PLE included (decided 2026-12-18). The index
+averages raw scores, so DeepSWE's wider spread (std 16 vs 3.4) drives the ranking among quants and PLE
+mostly settles close calls. Components are not standardised before averaging, which would let PLE's
+noise decide close quant comparisons. Artificial Analysis weights its 9 evaluations
 unequally (5–15% each, in four categories of 25%). Rows missing a benchmark show no index. The component
 scores stay visible, and a weight-sensitivity check is published alongside (50/50, 2/3–1/3, DeepSWE alone).
 
