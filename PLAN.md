@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b25fd611ba84414f2853e0c`, suites in priority order `tb21-pilot2-pi`, `tb21-pi-fix`, `deepswe-rest-pi`,
-  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `new2-tb21-pi`, `new2-deepswe-pi`, `new2-tb41-pi`, `tb21-pi`
+  `6b26278db24e6835cb59ffb0`, suites in priority order `tb21-pilot2-pi`, `tb21-pi-fix`, `deepswe-rest-pi`,
+  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `deepswe-pi-new-fix`, `new2-tb21-pi`, `new2-deepswe-pi`, `new2-tb41-pi`, `tb21-pi`
   (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
@@ -437,6 +437,16 @@ relaunching all 89 tasks, its 5 unscored tasks (install-windows-3.11, path-traci
 torch-pipeline-parallelism, torch-tensor-parallelism, train-fasttext) rerun as `tb21-pi-dsf-q2kxl-fix`
 (suite `tb21-pi-fix`). Score with `harbor_hf.scoring --benchmark terminal-bench-2-1 tb21-pi-dsf-q2kxl
 tb21-pi-dsf-q2kxl-fix`.
+
+**New Qwen4 models, DeepSWE-113 with Pi (all 8 jobs done 2026-12-19 06:40 UTC):** pi-adapted Q8_0
+56/113 (49.6%, 107 scored); EXL3 16GB 63/113 (55.8%, 110 scored). Their 9 unscored tasks rerun in
+`deepswe-pi-new-fix`. Causes: the git-history strip failed on goreleaser-retry-publish-auditing and
+opa-rego-rule-profiling ("fatal: unable to read <sha>": those images lack objects, so `git gc` fails;
+fixed in commit d8b1fc2: refs are still removed, gc failure is logged, the trial continues), sandbox
+API 400s, and a verifier timeout. Muse Glimmer DeepSWE jobs launched before d8b1fc2 will hit the same
+two tasks; rerun them when those jobs end.
+
+**DeepSeek UD-Q2_K_XL TB 2.1 with the rerun:** 65/89 (73.0%), 86 scored.
 
 **TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
 all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
