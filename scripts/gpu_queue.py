@@ -215,6 +215,8 @@ _N2 = [r for r in ROWS if r[0] in _NEW2]
 SUITES["new2-tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], rows=_N2, priority=True)
 SUITES["new2-deepswe-pi"] = dict(SUITES["deepswe-pi-new"], rows=_N2)
 SUITES["new2-tb41-pi"] = dict(SUITES["tb41-pi"], rows=_N2, priority=True)
+# Reruns of TB 2.1 tasks left without a reward (FIX_TASKS={row: [tasks]}); jobs tb21-pi-<row>-fix.
+SUITES["tb21-pi-fix"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi")
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
