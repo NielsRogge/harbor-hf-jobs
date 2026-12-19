@@ -61,6 +61,10 @@ INK_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
 DSF = ("GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false "
        "LLAMA_ARGS=--override-tensor|per_layer_token_embd.weight=CPU")
 DSF_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
+MUSE = "GGUF_REPO=unsloth/Muse-Glimmer-1.5-30B-GGUF"
+MUSE_SAMPLING = "--temp 1.0 --top-p 0.95"
+NEMO = "GGUF_REPO=unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+NEMO_SAMPLING = "--temp 1.0 --top-p 1.0 --min-p 0.005"
 
 # key | settings (space-separated KEY=VALUE; "|" in a value stands for a space) | parts.
 # The leaderboard's rows (OpenEvals/local-llm-leaderboard, DeepSWE pass rate in the comment), in
@@ -116,6 +120,13 @@ ROWS: list[tuple[str, str, int]] = [
     # New models (user request 2026-12-18), not on the leaderboard yet: full DeepSWE only.
     ("qwen4-piad-q8", "GGUF_REPO=harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
     ("qwen4-exl3-16gb", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+    # New models (user request 2026-12-19): DeepSWE, TB 2.1 and TB 4.1 with Pi (suites new2-*). Sampling per
+    # the model cards: Muse Glimmer 1.5 temp 1.0 top-p 0.95; NemoChonk temp 1.0 top-p 1.0 min-p 0.005.
+    ("muse15-q8", f"{MUSE} GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15-q4", f"{MUSE} GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15-nvfp4", f"{MUSE} GGUF_QUANT=NVFP4 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("nemo-q8", f"{NEMO} GGUF_SUBDIR=UD-Q8_K_XL GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
+    ("nemo-q4", f"{NEMO} GGUF_SUBDIR=UD-Q4_K_XL GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
     # API reference rows (no GPU).
     ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
     ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
@@ -154,12 +165,13 @@ SUITES["deepswe-rest-pi"] = dict(SUITES["deepswe40-pi"], subset="deep-swe-rest-7
 # all 113 for new models). Jobs hold at most ~40 tasks each (JOB_TIMEOUT 24h). Score a row with
 # `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-*` (the last run wins per task).
 _NEW = ("qwen4-piad-q8", "qwen4-exl3-16gb")
+_NEW2 = ("muse15-q8", "muse15-q4", "muse15-nvfp4", "nemo-q8", "nemo-q4")
 _LAST = ("inkling-", "flint-")  # cancelled for priority on 2026-12-18; run them after the others
 SUITES["deepswe-pi-full"] = dict(SUITES["deepswe40-pi"], row_tasks=True, max_part=40,
                                  rows=[r for r in ROWS if r[0] in _NEW]
                                  + [r for r in ROWS if r[0] not in _NEW and not r[0].startswith(("dsf-",) + _LAST)]
                                  + [r for r in ROWS if r[0].startswith(_LAST)])
-SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW])
+SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW + _NEW2])
 # TB 2.1 pilot (PLAN.md phase 6, taken over from the intelligence-index session 2026-12-18): Qwen4 GGUFs
 # on all 89 tasks with Pi; Q8_0 runs as job 6b254926b74d0456bbad5599 (launched by hand). Priority: they got
 # the RTX PRO 6000 that was being held for them.
@@ -175,7 +187,7 @@ SUITES["tb21-pilot2-pi"] = dict(env="BENCHMARK=terminal-bench-2-1 AGENT=pi N_ATT
 # jobs. One job per row: TB 2.1 is short (at most ~42 agent-hours per model).
 _TB21_SKIP = ("qwen4-q8", "qwen4-q4", "qwen4-iq1")
 SUITES["tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], priority=True,
-                         rows=[(k, s, 1) for k, s, _ in ROWS if k not in _TB21_SKIP and not k.startswith("dsf-")]
+                         rows=[(k, s, 1) for k, s, _ in ROWS if k not in _TB21_SKIP + _NEW2 and not k.startswith("dsf-")]
                          + [(k, s, 1) for k, s, _ in ROWS if k.startswith("dsf-")])
 # Reruns of the DeepSeek Pi tasks left without a reward after deepswe40-pi + deepswe-rest-pi
 # (FIX_TASKS=<json {row: [tasks]}>); jobs are named deepswe-rest-pi-<row>-fix.
@@ -196,7 +208,13 @@ SUITES["deepswe-pi-new"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=T
 # TB 4.1 + Pi back as backfill (user, 2026-12-19 ~00:05 UTC: "add more TB 4.1 evals given we have available
 # H200s"): every row, one job each (DeepSeek too, like tb21-pi), not priority, so it only takes GPUs
 # that nothing else in the queue needs. Same settings as the 4 tb41-pi jobs still running.
-SUITES["tb41-pi"] = dict(SUITES["tb41-pi"], rows=[(k, s, 1) for k, s, _ in ROWS])
+SUITES["tb41-pi"] = dict(SUITES["tb41-pi"], rows=[(k, s, 1) for k, s, _ in ROWS if k not in _NEW2])
+# Muse Glimmer 1.5 and NemoChonk Nano Preview (unsloth GGUFs), user 2026-12-19: TB 2.1 first (shows quickly
+# whether they load and call tools), then DeepSWE (all 113, 4 jobs each) and TB 4.1, all Pi, priority.
+_N2 = [r for r in ROWS if r[0] in _NEW2]
+SUITES["new2-tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], rows=_N2, priority=True)
+SUITES["new2-deepswe-pi"] = dict(SUITES["deepswe-pi-new"], rows=_N2)
+SUITES["new2-tb41-pi"] = dict(SUITES["tb41-pi"], rows=_N2, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
