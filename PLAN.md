@@ -474,6 +474,9 @@ sandboxes (`terminal_bench_2_1.yaml` sandbox HF_JOBS_TASK_FLAVORS). Suite `tb21-
 (FIX_TASKS=<scratchpad>/plan/fix_tb21_3.json, jobs `tb21-pi2-<row>-fix`) reruns both for all 54 rows plus every
 row's other unscored tasks (161 tasks; the 10 rows short of 85/88 included); build_tb_json.py reads them last.
 
+**Muse Glimmer 1.5 Q8_0, DeepSWE-113 with Pi:** 83/113 (73.5%, CI 64.6-80.7), $1.10/task, 24.9 H200 h; on
+the Space (commit bd98b974). Muse UD-Q4_K_XL 73/113, NVFP4 74/113 (commit 81b4b151).
+
 **Confined verifier broke 12 TB 2.1 tasks (found 12:50 UTC, fixed in a47f616):** the cpu-xl move did not
 help torch-*: the verifier ran under the agent's Landlock rules, which block TCP to localhost, so gloo
 rendezvous hung. Across 56 runs these were never solved: break-filter-js-from-html, configure-git-webserver,
