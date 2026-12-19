@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b265859b24e6835cb5a8d51`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
-  `tb21-pi`, `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` and `tb41-pi-r2` (backfill; r2 = a second TB 4.1
+  `6b266ac71ba84414f286766d`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
+  `tb21-pi`, `tb21-pi-fix2`, `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` and `tb41-pi-r2` (backfill; r2 = a second TB 4.1
   attempt per row, added 10:12 so no allowed GPU idles; AGENTS.md now says to fill idle GPUs without asking); finished
   suites dropped from the controller 2026-12-19 09:45; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
@@ -463,6 +463,21 @@ ipython-session-bundle-replay, pebble-durability-wait-apis, pwntools-tube-multip
 **TB 2.1 install-windows-3.11 never ran:** the dot in its name made the Jobs API refuse the sandbox
 labels, so it is unscored (counts 0) in every TB 2.1 run so far. Fixed in 97ab1a1 (labels sanitized);
 runs launched after that attempt it. Comparisons across quants should drop it from both sides.
+
+**TB 2.1 and TB 4.1 boards on the Space (2026-12-19 10:45 UTC, Space commit 5b7e0c4b):** built by
+`scripts/build_tb_json.py tb21|tb41 OUT.json` and published by `scripts/space_tb_boards.py publish tb21.json
+tb41.json` (re-downloads HEAD, commits with parent_commit). Snapshots: rebuild and republish as runs finish.
+
+**TB 2.1 torch-* tasks never scored (found 11:40 UTC):** torch-pipeline-parallelism and
+torch-tensor-parallelism hit the 2250 s verifier limit on cpu-basic in every run. They now get cpu-xl
+sandboxes (`terminal_bench_2_1.yaml` sandbox HF_JOBS_TASK_FLAVORS). Suite `tb21-pi-fix2`
+(FIX_TASKS=<scratchpad>/plan/fix_tb21_3.json, jobs `tb21-pi2-<row>-fix`) reruns both for all 54 rows plus every
+row's other unscored tasks (161 tasks; the 10 rows short of 85/88 included); build_tb_json.py reads them last.
+
+**DeepSeek-V4.1-Flash min memory (11:25 UTC):** KV + compressed state at 262,144 tokens, one slot = 0.87 GB
+(llama.cpp b13119 memory breakdown, GGUF structure loaded on sparse files, CPU job 6b2668beb24e6835cb5acf89;
+compute buffer 1.5 GB). Min VRAM / unified: UD-IQ1_S 124.2 / 235.3 GB, UD-IQ2_XXS 167.0 / 302.8,
+UD-Q2_K_XL 201.3 / 337.2 (input = token_embd + per_layer_token_embd 111-136 GB kept in system memory).
 
 **DeepSeek UD-Q2_K_XL TB 2.1 with the rerun:** 65/89 (73.0%), 86 scored.
 
