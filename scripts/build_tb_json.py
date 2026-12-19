@@ -18,7 +18,7 @@ Terminal-Bench 2.1 (terminal-bench-2-1, 89 tasks at 3e235df, Pi 1.10.0, 1 attemp
   run that scored it wins (tb21-pi-<row>, then its -fix rerun). Under 85 of 88 scored, or with a run still
   going, a row has no score yet (tb21_score null; the page lists it as running).
 Terminal-Bench 4.1 (terminal-bench v4.1.0, the 50-task subset, Pi 1.10.0, 1x time limits): two attempts,
-  tb41-pi-<row> and tb41-pi-r2-<row>; per task the mean reward over its finished attempts (1 or 2), then
+  tb41-pv-<row> and tb41-pv2-<row>; per task the mean reward over its finished attempts (1 or 2), then
   the mean over the 50 tasks x100, unscored tasks counting 0. A row is published once its first attempt
   is done (>= 48/50 scored and not running); its score moves as the second attempt lands.
 Interval: <board>_ci_low/_ci_high, a 95% t-interval of the mean over the board's tasks
@@ -43,8 +43,10 @@ BOARDS = {
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
-                 suites=["tb41-pi", "new2-tb41-pi", "nemo-tb41-pi"],
-                 runs=lambda k: [f"tb41-pi-{k}"], r2=lambda k: f"tb41-pi-r2-{k}"),
+                 # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
+                 # graded with the confined one (localhost blocked) and are not used.
+                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi"],
+                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: f"tb41-pv2-{k}"),
 }
 # Row key prefix -> run-name prefix in the suites that don't use the plain one.
 SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-pi-", "nemo-tb21-pi": "nemo-tb21-pi-",

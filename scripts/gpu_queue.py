@@ -246,6 +246,12 @@ SUITES["tb21-pi-fix2"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi2"
 # (FIX_TASKS={row: [tasks]}), for every row incl. NemoChonk. Jobs tb21-pi3-<row>-fix, read last.
 SUITES["tb21-pi-fix3"] = dict(SUITES["tb21-pi-fix2"], fix_prefix="tb21-pi3",
                               rows=SUITES["tb21-pi-fix2"]["rows"] + _NEMO)
+# TB 4.1 again with the unconfined verifier (user, 2026-12-19 ~15:45 UTC: "Rerun the TB 4.1 first attempts with
+# the fixed verifier"). tb41-pi / tb41-pi-r2 ran with the confined verifier and were cancelled; their results
+# are not used. tb41-pv-<row> = attempt 1 (priority, after the TB 2.1 reruns), tb41-pv2-<row> = attempt 2
+# (backfill, RTX rows first; also Muse and NemoChonk, whose attempt 1 is new2-tb41-pi / nemo-tb41-pi).
+SUITES["tb41-pv"] = dict(SUITES["tb41-pi"], priority=True)
+SUITES["tb41-pv2"] = dict(SUITES["tb41-pi-r2"], priority=False, rows=SUITES["tb41-pi-r2"]["rows"] + _N2 + _NEMO)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
