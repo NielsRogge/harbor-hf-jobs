@@ -30,7 +30,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b25d4401ba84414f284db95`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `6b25fd611ba84414f2853e0c`, suites in priority order `tb21-pilot2-pi`, `tb21-pi-fix`, `deepswe-rest-pi`,
   `deepswe-rest-pi-fix`, `deepswe-pi-new`, `new2-tb21-pi`, `new2-deepswe-pi`, `new2-tb41-pi`, `tb21-pi`
   (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
@@ -426,6 +426,17 @@ AtomicChat NemoChonk GGUFs needed a newer llama.cpp, so `new2-tb21-pi` goes firs
 Muse Glimmer 1.5 Q8_0 passed it (00:40 UTC: loads on b13119 with 4x262k slots, first 2 TB 2.1 tasks
 solved, no tool-call errors), so its three quants' DeepSWE and TB 4.1 jobs were queued at ~00:50.
 NemoChonk's wait for its own TB 2.1 jobs to load.
+**NemoChonk fails on b13119 (03:40 UTC):** all 6 tries of `new2-tb21-pi-nemo-q8/-q4` (02:03-03:17) ended
+with `unknown model architecture: 'nemochonk'`. Removed from the queue; DeepSWE and TB 4.1 for it not
+queued. Needs the newer llama.cpp (master 28c8a81, build in private `OpenEvals/llama-cpp-nemochonk-build`)
+and a replacement chat template (the AtomicChat GGUF's template rejected tool results). Asked the user.
+
+**TB 2.1 rerun for DeepSeek UD-Q2_K_XL:** `tb21-pi-dsf-q2kxl` reached 88/89 (84 scored, mean 0.750) and
+uploaded its traces, then ended in ERROR (a 429 from the Hub during uploads). Instead of the queue
+relaunching all 89 tasks, its 5 unscored tasks (install-windows-3.11, path-tracing-reverse,
+torch-pipeline-parallelism, torch-tensor-parallelism, train-fasttext) rerun as `tb21-pi-dsf-q2kxl-fix`
+(suite `tb21-pi-fix`). Score with `harbor_hf.scoring --benchmark terminal-bench-2-1 tb21-pi-dsf-q2kxl
+tb21-pi-dsf-q2kxl-fix`.
 
 **TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
 all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
