@@ -52,7 +52,7 @@ QUEUE_DIR = ROOT / "queue"
 SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
 NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
-CYCLE = int(os.environ.get("CYCLE", 600))
+CYCLE = int(os.environ.get("CYCLE", 180))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
 MARGIN = int(os.environ.get("MARGIN", 4))  # GPUs under a cap below which a launch counts the namespace again
 
