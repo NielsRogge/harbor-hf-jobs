@@ -30,7 +30,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b26c899b24e6835cb5b34fd`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
+  `6b27051a1ba84414f286f01d`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
   `tb21-pi-fix2`, `tb21-pi-fix3` (`tb21-pi` itself finished and was dropped 12:55: the packed queue got too big), `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` and `tb41-pi-r2` (backfill; r2 = a second TB 4.1
   attempt per row, added 10:12 so no allowed GPU idles; AGENTS.md now says to fill idle GPUs without asking); finished
   suites dropped from the controller 2026-12-19 09:45; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
@@ -532,7 +532,13 @@ duplicates) or the Mac-only oQ4h-mtp (on hold).
   DeepSWE run used Pi 0.93 (n=10), terminus-2 0.80 (n=44); within Qwen4 only 0.42 (n=33). Weak
   terminus-2 rows (Flint, Inkling, super-adapter: DeepSWE 12-30%) score 42-57 on TB 2.1 with Pi, which
   points at the harness rather than the model.
-- Reported to the user; next (user's plan): migrate DeepSWE to Pi for the remaining runs, after their go.
+- Reported to the user, who approved the next step (~22:15 UTC): **DeepSWE moves to Pi.** Suite
+  `deepswe-pi-mig`: the 44 rows whose DeepSWE score is terminus-2 get every DeepSWE task they have no Pi
+  reward for yet (3,760 tasks; ROW_TASKS=<scratchpad>/plan/row_tasks_mig.json), <=29 tasks per job, 137 jobs
+  (115 H200, 18 RTX, 4 CPU). Queue order: nemo-deepswe-pi, new2/nemo-tb41-pi, tb41-pv, deepswe-pi-mig,
+  tb41-pv2 (TB 4.1 second attempts last). Score a row with `deepswe40-pi-<row> deepswe40-pi-<row>-fix
+  deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-*`. Before the Pi scores replace terminus-2 on the board,
+  check the transfer (acceptance criterion 1), including a non-Qwen family.
 
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
