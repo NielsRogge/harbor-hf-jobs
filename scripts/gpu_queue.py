@@ -443,7 +443,7 @@ def main() -> None:
                         env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
-                        labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)})
+                        labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)[:100]})
         print("controller job", j.id)
     else:
         sys.exit(__doc__)
