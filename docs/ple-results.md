@@ -31,7 +31,25 @@ between turns. Those scores were lower and are superseded: Inkling-2-Small 27.8,
 15.2 (fireworks-ai; a together control without reasoning scored 15.3), Inkling-2-Mini 21.2
 (primeintellect).
 
+## Pi 1.10 (single attempt)
+
+A second protocol, used for the [Local LLM Leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard):
+the [Pi](https://pi.dev) 1.10.0 coding agent (built-in MCP client) (world tasks reached
+through their MCP servers), **1 attempt** per task, **2× the task time limits** (data-hall tasks up to
+12 hours), dataset revision `cff3e54`. Same sandboxes, verifiers and Claude Opus 5.5 judge as above.
+Not comparable one-to-one with the 3-attempt Codex and terminus-2 scores.
+
+| Model | Pi 1.10 | Provider | Dates |
+|---|---|---|---|
+| [deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) | 33.6 | inferact-vllm | 2026-12-18/19 |
+
+DeepSeek-V4.1-Flash-1214: 29/29 tasks graded (world tasks 30.3, others 36.0). Both data-hall MEP
+routing tasks scored 0 (`data-hall-mep-routing-offset` hit the 12-hour limit). The run was stopped
+at 27/29 tasks to free capacity and the last two tasks were resumed in a second run.
+
 ## Protocol
+
+The protocol below is for the Codex and terminus-2 table.
 
 - **Tasks:** all 29 dev tasks, 3 attempts each. Dataset revision `9ca4de8` (release 0.4.7), except
   GLM-5.3-Flash with terminus-2, which ran on `e0c21fa` before the dataset was re-published; the two
