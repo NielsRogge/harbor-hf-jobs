@@ -30,9 +30,9 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b26278db24e6835cb59ffb0`, suites in priority order `tb21-pilot2-pi`, `tb21-pi-fix`, `deepswe-rest-pi`,
-  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `deepswe-pi-new-fix`, `new2-tb21-pi`, `new2-deepswe-pi`, `new2-tb41-pi`, `tb21-pi`
-  (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b265693b24e6835cb5a8794`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
+  `tb21-pi`, `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` (backfill); finished
+  suites dropped from the controller 2026-12-19 09:45; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -445,6 +445,23 @@ opa-rego-rule-profiling ("fatal: unable to read <sha>": those images lack object
 fixed in commit d8b1fc2: refs are still removed, gc failure is logged, the trial continues), sandbox
 API 400s, and a verifier timeout. Muse Glimmer DeepSWE jobs launched before d8b1fc2 will hit the same
 two tasks; rerun them when those jobs end.
+
+**NemoChonk on the newer llama.cpp (user said yes, 2026-12-19 ~09:40 UTC):** `serve_llama.sh` takes
+`LLAMA_BUILD_REPO`/`LLAMA_BUILD_FILE` (llama-server + libs from a tgz, here master 28c8a81 for sm80/90/120
+in private `OpenEvals/llama-cpp-nemochonk-build`) and `LLAMA_CHAT_TEMPLATE`
+(`harbor_hf/templates/nemochonk_tools.jinja`, reasoning effort high as on the model card). Own suites
+`nemo-tb21-pi`, `nemo-deepswe-pi` (4 jobs per quant, 113 tasks), `nemo-tb41-pi`. Checked 10:05: both quants
+load (build 13464) and solve TB 2.1 tasks with tool calls.
+
+**Muse Glimmer 1.5, DeepSWE-113 with Pi (12 jobs done 09:37):** Q8_0 0.739, UD-Q4_K_XL 0.651, NVFP4
+0.664 (mean over 113; 111/109/110 scored). Unscored tasks (goreleaser/opa from the strip bug, plus
+ipython-session-bundle-replay, pebble-durability-wait-apis, pwntools-tube-multiplexing) rerun in
+`new2-deepswe-pi-fix`. New Qwen4 models with their reruns: pi-adapted Q8_0 0.518, EXL3 16GB 0.580
+(112/113 scored each).
+
+**TB 2.1 install-windows-3.11 never ran:** the dot in its name made the Jobs API refuse the sandbox
+labels, so it is unscored (counts 0) in every TB 2.1 run so far. Fixed in 97ab1a1 (labels sanitized);
+runs launched after that attempt it. Comparisons across quants should drop it from both sides.
 
 **DeepSeek UD-Q2_K_XL TB 2.1 with the rerun:** 65/89 (73.0%), 86 scored.
 
