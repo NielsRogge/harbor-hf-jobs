@@ -18,6 +18,10 @@ source:
   revision: "${TB21_REVISION:-3e235dff6880252a587fa479c09bcb1e16edf2eb}"   # DATASET_REVISION also overrides
   tasks_dir: tasks
 sandbox:
+  # The verifier runs unconfined (from 2026-12-19 12:50 UTC), as on Docker: torch-pipeline-parallelism and
+  # torch-tensor-parallelism start a gloo process group on localhost, which the confined verifier's
+  # Landlock rules block, so their tests hung until the verifier timeout in every earlier run.
+  HF_JOBS_VERIFIER_NETWORK: public
   # torch-pipeline-parallelism and torch-tensor-parallelism: their test suites (CPU torch) exceed the
   # 2250 s verifier limit on cpu-basic, so every run before 2026-12-19 11:40 UTC left them unscored.
   HF_JOBS_TASK_FLAVORS: "torch-pipeline-parallelism=cpu-xl,torch-tensor-parallelism=cpu-xl"

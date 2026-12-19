@@ -241,6 +241,11 @@ SUITES["tb41-pi-r2"] = dict(SUITES["tb41-pi"], priority=False,
 # Jobs tb21-pi2-<row>-fix (a new prefix so earlier tb21-pi-<row>-fix results are kept).
 SUITES["tb21-pi-fix2"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi2",
                               rows=SUITES["tb21-pi"]["rows"] + TB21_PILOT + [r for r in ROWS if r[0] == "qwen4-q8"] + _N2)
+# TB 2.1 reruns with the unconfined verifier (2026-12-19 12:50 UTC, HF_JOBS_VERIFIER_NETWORK=public in
+# terminal_bench_2_1.yaml): the tasks no run had ever solved, most of whose tests reach servers on localhost
+# (FIX_TASKS={row: [tasks]}), for every row incl. NemoChonk. Jobs tb21-pi3-<row>-fix, read last.
+SUITES["tb21-pi-fix3"] = dict(SUITES["tb21-pi-fix2"], fix_prefix="tb21-pi3",
+                              rows=SUITES["tb21-pi-fix2"]["rows"] + _NEMO)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

@@ -15,6 +15,9 @@ agents:
   codex: {reasoning_effort: high}
   mini-swe-agent: {version: 2.4.6, max_turns: 500}   # Artificial Analysis's TB 4.1 setup
 sandbox:
+  # Verifier unconfined (from 2026-12-19 12:50 UTC), as on Docker: tests that start localhost servers or
+  # process groups (gloo) hang or fail under the confined verifier's Landlock rules.
+  HF_JOBS_VERIFIER_NETWORK: public
   # Multi-stage / RUN-heredoc Dockerfiles (data-anonymization, mp-checkpoint-consolidation,
   # risk-scorer-replay, vpp-loss-divergence; the first and last also for tests/) run from
   # private images built by scripts/build_terminal_bench_image.sh ({kind}: task | verifier).
