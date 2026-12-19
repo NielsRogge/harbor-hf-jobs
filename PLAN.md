@@ -30,8 +30,9 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b25cb99b24e6835cb591351`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
-  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `tb21-pi` (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b25cf55b24e6835cb591d2c`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `new2-tb21-pi`, `tb21-pi` (all priority), then `tb41-pi`
+  (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -413,6 +414,16 @@ cancelled ~22:40 (little progress). The new models now run all 113 tasks with Pi
 `TIMEOUT_MULTIPLIER=2.5`, git history stripped). pi-adapted Q8_0 on 4 H200s, EXL3 16GB on 4 RTX PRO
 6000s; launched from 23:38 UTC, ETA ~2026-12-20. They get no index v1 (terminus-2) DeepSWE score.
 
+**Muse Glimmer 1.5 30B and NemoChonk Nano 95B-A7B Preview (user, 2026-12-19 ~00:20 UTC):** "both require
+evals on DeepSWE, TB 2.1 and TB 4.1 with Pi". Unsloth GGUFs, uploaded 2026-12-18:
+`unsloth/Muse-Glimmer-1.5-30B-GGUF` (Q8_0, UD-Q4_K_XL, NVFP4; BF16 left out) and
+`unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF` (UD-Q8_K_XL, UD-Q4_K_XL). Rows `muse15-q8`, `muse15-q4`,
+`muse15-nvfp4` (RTX PRO 6000, Blackwell FP4), `nemo-q8`, `nemo-q4`; llama.cpp b13119, 262k defaults,
+default reasoning effort, sampling from the model cards. Muse Glimmer 1.0 was excluded and the
+AtomicChat NemoChonk GGUFs needed a newer llama.cpp, so `new2-tb21-pi` goes first (launched from
+00:30 UTC) to check loading and tool calls; `new2-deepswe-pi` (4 jobs per row, all 113 tasks) and
+`new2-tb41-pi` are built and get submitted once that check passes.
+
 **TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
 all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
 harness", with "the same context window settings as the one currently getting 60%" (the Q8_0
@@ -502,7 +513,8 @@ quants of the same checkpoint.
   a newer llama.cpp than our image, the built-in template rejects tool results (a replacement works),
   and in a probe IQ2_M often looped even on simple prompts. A build is in private
   `OpenEvals/llama-cpp-nemochonk-build` if revisited.
-- Muse Glimmer (excluded), oMLX (on hold).
+- Muse Glimmer 1.0 (excluded), oMLX (on hold). Muse Glimmer 1.5 and the unsloth NemoChonk Preview GGUFs
+  are in the queue (2026-12-19).
 
 ## Who does what
 
