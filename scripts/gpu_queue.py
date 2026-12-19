@@ -23,8 +23,8 @@ Secrets: only HF_TOKEN goes to the launched jobs (DeepSWE and Terminal-Bench nee
 Suites:
   deepswe40-pi   DeepSWE, 40-task subset (harbor_hf/benchmarks/subsets/deep-swe-40.txt), Pi,
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
-  tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
-                 (removed from the queue 2026-12-18 in favour of TB 2.1)
+  tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi (removed from the queue
+                 2026-12-18 in favour of TB 2.1; back as non-priority backfill from 2026-12-19)
   tb21-pilot2-pi TB 2.1 pilot: Qwen4 UD-Q4_K_XL and UD-IQ1_S on all 89 tasks, Pi, priority
   ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M (cancelled 2026-12-18)
   tb21-pi        TB 2.1 with Pi, all 89 tasks, every leaderboard row except the pilot quants; priority
@@ -193,6 +193,10 @@ SUITES["deepswe-t2-new-split"] = dict(SUITES["deepswe-t2-new"], row_tasks=True, 
 # runs (deepswe40-pi env). ROW_TASKS={row: [all 113 tasks]}; jobs deepswe-pi-new-<row>-1..4.
 SUITES["deepswe-pi-new"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=True,
                                 rows=[r for r in ROWS if r[0] in _NEW])
+# TB 4.1 + Pi back as backfill (user, 2026-12-19 ~00:05 UTC: "add more TB 4.1 evals given we have available
+# H200s"): every row, one job each (DeepSeek too, like tb21-pi), not priority, so it only takes GPUs
+# that nothing else in the queue needs. Same settings as the 4 tb41-pi jobs still running.
+SUITES["tb41-pi"] = dict(SUITES["tb41-pi"], rows=[(k, s, 1) for k, s, _ in ROWS])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
