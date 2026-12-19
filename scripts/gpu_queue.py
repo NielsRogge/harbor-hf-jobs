@@ -483,9 +483,10 @@ def main() -> None:
                 s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
         packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
         assert len(packed) < 120_000, len(packed)
-        code = base64.b64encode(Path(__file__).read_bytes()).decode()
+        code = base64.b64encode(zlib.compress(Path(__file__).read_bytes(), 9)).decode()  # env size limit
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
-                        command=["bash", "-c", "pip -q install huggingface_hub && echo $CODE_B64 | base64 -d > /q.py "
+                        command=["bash", "-c", "pip -q install huggingface_hub && python -c \"import base64,os,zlib;"
+                                 "open('/q.py','wb').write(zlib.decompress(base64.b64decode(os.environ['CODE_B64'])))\" "
                                  f"&& python -u /q.py run {' '.join(args)}"],
                         env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
