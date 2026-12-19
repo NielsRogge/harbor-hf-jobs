@@ -73,7 +73,7 @@ DRAW = r"""
       const line = (text) => { add('div', '').appendChild(document.createElement('span')).textContent = text; };
       add('strong', d.model);
       line(`${b === 'tb21' ? 'Terminal-Bench 2.1' : 'Terminal-Bench 4.1'} score ${f1(d[b + '_score'])}, 95% interval ${f0(d[b + '_ci_low'])}–${f0(d[b + '_ci_high'])}`);
-      line(`${d[b + '_scored']} of ${d[b + '_total']} tasks scored` + (b === 'tb41' ? (d.tb41_attempts > 1 ? `, ${d.tb41_scored_r2} with 2 attempts` : ', 1 attempt') + (d.tb41_r2_running ? ' (second attempt running)' : '') : ''));
+      line(`${d[b + '_scored']} of ${d[b + '_total']} tasks scored` + (b === 'tb41' ? (d.tb41_attempts > 1 ? `, ${d.tb41_scored_r2} with 2 attempts` : ', 1 attempt') + (d.tb41_r2_running ? ' (second attempt running)' : '') : '') + (d[b + '_status'] === 'rerunning' ? ' (some tasks being re-graded)' : ''));
       if (d.deepswe && d.deepswe.pass_rate != null) line(`DeepSWE pass rate ${f1(d.deepswe.pass_rate)}% (${d.deepswe.passed}/${d.deepswe.total}, ${d.deepswe.harness === 'Pi' ? 'Pi' : 'terminus-2'})`);
       if (d.deepswe && d.deepswe.ple_score != null) line(`PLE score ${f1(d.deepswe.ple_score)}`);
       line(d.serving + (d.file_gb ? `, ${f1(d.file_gb)} GB` : ''));

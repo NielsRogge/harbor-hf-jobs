@@ -230,14 +230,17 @@ def build(board, running):
                             scored1.add(full(t))
         xs = [sum(per_task[t]) / len(per_task[t]) if t in per_task else 0.0 for t in ids]
         live = [x for x in runs if x in running]
-        ok = len(scored1) >= cfg["min_scored"] and not live
+        # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
+        # re-graded as the rerun lands; a base run still going holds the row back.
+        base_live = [x for x in live if not x.endswith("-fix")]
+        ok = len(scored1) >= cfg["min_scored"] and not base_live
         r.update({f"{p}_score": None, f"{p}_scored": len(per_task), f"{p}_total": cfg["total"], f"{p}_runs": runs + ([r2] if r2 else [])})
         if board == "tb41":
             r2n = sum(1 for t in per_task if len(per_task[t]) > 1)
             r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=len(scored1), tb41_scored_r2=r2n,
                      tb41_r2_running=bool(r2 and r2 in running))
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
-        r[f"{p}_status"] = "done" if ok else "running" if live else "incomplete"
+        r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"
         if ok:
             m, lo, hi = tinterval(xs)
             r.update({f"{p}_score": round(100 * m, 1), f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1)})
@@ -248,7 +251,8 @@ def build(board, running):
         build_txt = (f"Terminal-Bench 2.1 (harborframework/terminal-bench-2.1 @ 3e235df), Pi 1.10.0 harness, 1 attempt per task, "
                      f"262,144-token context, 2.5x time limits. install-windows-3.11 is left out for every row (it could not start "
                      f"before 2026-12-19 10:00 UTC: a sandbox label bug), so the score is the mean reward over the other 88 tasks x100, "
-                     f"tasks without a reward counting 0. Per task the last run that scored it wins (tb21-pi-<row>, then its -fix rerun). "
+                     f"tasks without a reward counting 0. Per task the last run that scored it wins (tb21-pi-<row>, then its -fix reruns; tb21_status rerunning while a "
+                     f"rerun of some tasks is still going, the score moving as it lands). "
                      f"Under {cfg['min_scored']} of 88 tasks scored, or with a run still going, a row has no score yet (tb21_score null; "
                      f"tb21_status running while a run is going, incomplete once finished short of {cfg['min_scored']}).")
     else:
