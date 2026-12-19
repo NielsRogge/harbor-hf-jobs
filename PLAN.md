@@ -30,9 +30,9 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b25cf55b24e6835cb591d2c`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
-  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `new2-tb21-pi`, `tb21-pi` (all priority), then `tb41-pi`
-  (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b25d4401ba84414f284db95`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `new2-tb21-pi`, `new2-deepswe-pi`, `new2-tb41-pi`, `tb21-pi`
+  (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -423,6 +423,9 @@ default reasoning effort, sampling from the model cards. Muse Glimmer 1.0 was ex
 AtomicChat NemoChonk GGUFs needed a newer llama.cpp, so `new2-tb21-pi` goes first (launched from
 00:30 UTC) to check loading and tool calls; `new2-deepswe-pi` (4 jobs per row, all 113 tasks) and
 `new2-tb41-pi` are built and get submitted once that check passes.
+Muse Glimmer 1.5 Q8_0 passed it (00:40 UTC: loads on b13119 with 4x262k slots, first 2 TB 2.1 tasks
+solved, no tool-call errors), so its three quants' DeepSWE and TB 4.1 jobs were queued at ~00:50.
+NemoChonk's wait for its own TB 2.1 jobs to load.
 
 **TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
 all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
