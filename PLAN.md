@@ -30,7 +30,7 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b267c3c1ba84414f2869889`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
+  `6b26ab82b24e6835cb5b1ea0`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
   `tb21-pi-fix2`, `tb21-pi-fix3` (`tb21-pi` itself finished and was dropped 12:55: the packed queue got too big), `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` and `tb41-pi-r2` (backfill; r2 = a second TB 4.1
   attempt per row, added 10:12 so no allowed GPU idles; AGENTS.md now says to fill idle GPUs without asking); finished
   suites dropped from the controller 2026-12-19 09:45; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
@@ -473,6 +473,13 @@ torch-tensor-parallelism hit the 2250 s verifier limit on cpu-basic in every run
 sandboxes (`terminal_bench_2_1.yaml` sandbox HF_JOBS_TASK_FLAVORS). Suite `tb21-pi-fix2`
 (FIX_TASKS=<scratchpad>/plan/fix_tb21_3.json, jobs `tb21-pi2-<row>-fix`) reruns both for all 54 rows plus every
 row's other unscored tasks (161 tasks; the 10 rows short of 85/88 included); build_tb_json.py reads them last.
+
+**TB 4.1 rerun with the fixed verifier (user, 2026-12-19 ~15:45 UTC):** all 53 tb41-pi / tb41-pi-r2 /
+new2-tb41-pi jobs (confined verifier) and their 213 live sandboxes cancelled at 16:05 (ids in
+<scratchpad>/tb41_cancelled_1219.json); their results are not used. New suites `tb41-pv` (attempt 1,
+priority, jobs tb41-pv-<row>) and `tb41-pv2` (attempt 2, backfill, also Muse/NemoChonk); Muse attempt 1
+relaunches as new2-tb41-pi-<row>. The TB 4.1 board reads tb41-pv + tb41-pv2. Controller order: TB 2.1 reruns,
+then NemoChonk/Muse TB 4.1, then tb41-pv, then tb41-pv2.
 
 **Muse Glimmer 1.5 Q8_0, DeepSWE-113 with Pi:** 83/113 (73.5%, CI 64.6-80.7), $1.10/task, 24.9 H200 h; on
 the Space (commit bd98b974). Muse UD-Q4_K_XL 73/113, NVFP4 74/113 (commit 81b4b151).
