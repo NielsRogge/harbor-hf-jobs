@@ -262,9 +262,9 @@ the README states a 2,048-token limit, and its chat template has no tool role.
 
 | Quant | Pi, 113 tasks | terminus-2 (5x timeout) | Unscored, rerun in `deepswe-rest-pi-fix` |
 |---|---|---|---|
-| UD-Q2_K_XL | 92/113 (81.4%), 110 scored | 72/113 (63.7%) | koota-composite-trait-aspects, koota-query-predicates, pwntools-tube-multiplexing |
+| UD-Q2_K_XL | **93/113 (82.3%)**, 111 scored; the rerun passed koota-query-predicates | 72/113 (63.7%) | koota-composite-trait-aspects and pwntools-tube-multiplexing hit the 75-min verifier timeout twice (counted as failures) |
 | UD-IQ2_XXS | **87/113 (77.0%)**, 113 scored (rerun passed all 3) | 65/113 (57.5%) | none left |
-| UD-IQ1_S | still running (rest jobs 2 and 4) | 66/113 (58.4%) | |
+| UD-IQ1_S | **83/113 (73.5%)**, 112 scored | 66/113 (58.4%) | kombu-virtual-queue-dead-lettering (counted as a failure) |
 
 The rest-73 jobs launched before ~15:00 UTC ran without git-history stripping (the audit found no
 copying). Pi beats terminus-2 by ~17 points on both finished quants.
