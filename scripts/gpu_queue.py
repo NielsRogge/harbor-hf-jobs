@@ -230,6 +230,12 @@ SUITES["nemo-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_NEMO)
 SUITES["nemo-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_NEMO)
 SUITES["nemo-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_NEMO)
 SUITES["new2-deepswe-pi-fix"] = dict(SUITES["new2-deepswe-pi"], fix=True, fix_prefix="new2-deepswe-pi", row_tasks=False)
+# Second TB 4.1 attempt for every row, lowest-priority backfill so no allowed GPU idles (user, 2026-12-19
+# 10:15: "use all allowed compute at all times"). RTX rows first. Score a row with tb41-pi-<row> +
+# tb41-pi-r2-<row> (2 attempts per task).
+_T41 = SUITES["tb41-pi"]["rows"]
+SUITES["tb41-pi-r2"] = dict(SUITES["tb41-pi"], priority=False,
+                            rows=sorted(_T41, key=lambda r: "rtx-pro-6000" not in r[1]))
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

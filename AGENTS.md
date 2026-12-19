@@ -32,6 +32,14 @@ HF Jobs (orchestrator and sandboxes) and Inference Providers run and bill under 
 `huggingface` namespace: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`. Running a
 job is not publishing; its outputs still go to OpenEvals.
 
+### Use all allowed compute, always
+
+Keep every GPU the caps below allow busy at all times (user, 2026-12-19). When GPUs of either kind sit
+idle and nothing queued fits, queue more useful evals on them right away (extra attempts on a benchmark,
+missing benchmark/quant pairs, backfill suites in `scripts/gpu_queue.py`) and report what you added.
+Don't ask the user whether to fill idle GPUs. Still ask before changing the benchmark mix, the index
+definition or anything the user paused (e.g. PLE), and never exceed a cap.
+
 ### H200 cap: at most 50 H200 GPUs until Thursday 2026-12-17
 
 The H200s on HF Jobs are shared with Inference Endpoints customers, and on 2026-12-15 the
