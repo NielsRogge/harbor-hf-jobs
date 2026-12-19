@@ -1245,8 +1245,10 @@ class HFJobsEnvironment(BaseEnvironment):
             # digest-pinned reference exceeds its 100-character limit (HTTP 400).
             "name": f"harbor-{self._task_name}"[:63],
             "harbor-session": self.session_id[:63],
-            "harbor-env": self.environment_name[:63].replace("/", "_"),
+            "harbor-env": self.environment_name[:63],
         }
+        # Jobs labels allow only [A-Za-z0-9_-]: task names like install-windows-3.11 would be refused.
+        labels = {k: re.sub(r"[^A-Za-z0-9_-]", "_", v) for k, v in labels.items()}
         for attempt in range(1, attempts + 1):
             self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace} "
                              f"(attempt {attempt}/{attempts})")
