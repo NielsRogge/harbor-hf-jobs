@@ -20,6 +20,10 @@
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
 #   LLAMA_ARGS      extra llama-server flags
 #   LLAMA_SERVER    llama-server binary (default /app/llama-server, as in the llama.cpp images)
+#   LLAMA_BUILD_REPO, LLAMA_BUILD_FILE  a newer llama.cpp build instead of the image's: a .tgz of build/bin
+#                   (llama-server and its .so files) in that HF repo, e.g. OpenEvals/llama-cpp-nemochonk-build
+#                   for architectures the pinned image lacks
+#   LLAMA_CHAT_TEMPLATE  a chat template file (path in this repo) instead of the GGUF's own
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${GGUF_REPO:?Set GGUF_REPO}" "${GGUF_QUANT:?Set GGUF_QUANT}"
@@ -44,6 +48,16 @@ fi
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 "$LLAMA_SERVER" --version 2>&1 | tail -2 || true
 
+if [[ -n "${LLAMA_BUILD_REPO:-}" ]]; then
+  hf download "$LLAMA_BUILD_REPO" "$LLAMA_BUILD_FILE" --local-dir /tmp/llama-build >/dev/null
+  mkdir -p /opt/llama-build && tar xzf "/tmp/llama-build/$LLAMA_BUILD_FILE" -C /opt/llama-build
+  LLAMA_SERVER=/opt/llama-build/bin/llama-server
+  export LD_LIBRARY_PATH="/opt/llama-build/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  echo "llama.cpp build from $LLAMA_BUILD_REPO/$LLAMA_BUILD_FILE"
+  "$LLAMA_SERVER" --version 2>&1 | tail -2 || true
+fi
+TEMPLATE_ARGS=()
+[[ -n "${LLAMA_CHAT_TEMPLATE:-}" ]] && TEMPLATE_ARGS=(--chat-template-file "$REPO_ROOT/$LLAMA_CHAT_TEMPLATE") && echo "Chat template: $LLAMA_CHAT_TEMPLATE"
 echo "Downloading $GGUF_REPO ($GGUF_QUANT)"
 t0=$(date +%s)
 SEARCH_DIR="$MODEL_DIR"
@@ -80,7 +94,7 @@ ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # shellcheck disable=SC2086
 "$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
-  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
+  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} ${TEMPLATE_ARGS[@]+"${TEMPLATE_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
   >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT

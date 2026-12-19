@@ -63,7 +63,11 @@ DSF = ("GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=fal
 DSF_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
 MUSE = "GGUF_REPO=unsloth/Muse-Glimmer-1.5-30B-GGUF"
 MUSE_SAMPLING = "--temp 1.0 --top-p 0.95"
-NEMO = "GGUF_REPO=unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+# NemoChonk needs a newer llama.cpp than the image (b13119: "unknown model architecture: 'nemochonk'"):
+# llama.cpp master 28c8a81 built for sm80/90/120, and a chat template that accepts tool results (the
+# AtomicChat GGUF's own returned HTTP 400 on them); reasoning effort defaults to high, as in the model card.
+NEMO = ("GGUF_REPO=unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-nemochonk-build "
+        "LLAMA_BUILD_FILE=llama-server-nemochonk-sm80-90-120.tgz LLAMA_CHAT_TEMPLATE=harbor_hf/templates/nemochonk_tools.jinja")
 NEMO_SAMPLING = "--temp 1.0 --top-p 1.0 --min-p 0.005"
 
 # key | settings (space-separated KEY=VALUE; "|" in a value stands for a space) | parts.
@@ -211,7 +215,8 @@ SUITES["deepswe-pi-new"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=T
 SUITES["tb41-pi"] = dict(SUITES["tb41-pi"], rows=[(k, s, 1) for k, s, _ in ROWS if k not in _NEW2])
 # Muse Glimmer 1.5 and NemoChonk Nano Preview (unsloth GGUFs), user 2026-12-19: TB 2.1 first (shows quickly
 # whether they load and call tools), then DeepSWE (all 113, 4 jobs each) and TB 4.1, all Pi, priority.
-_N2 = [r for r in ROWS if r[0] in _NEW2]
+_N2 = [r for r in ROWS if r[0] in _NEW2 and r[0].startswith("muse15")]
+_NEMO = [r for r in ROWS if r[0].startswith("nemo-")]
 SUITES["new2-tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], rows=_N2, priority=True)
 SUITES["new2-deepswe-pi"] = dict(SUITES["deepswe-pi-new"], rows=_N2)
 SUITES["new2-tb41-pi"] = dict(SUITES["tb41-pi"], rows=_N2, priority=True)
@@ -219,6 +224,11 @@ SUITES["new2-tb41-pi"] = dict(SUITES["tb41-pi"], rows=_N2, priority=True)
 SUITES["tb21-pi-fix"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi")
 # Reruns of the new models' DeepSWE Pi tasks without a reward; jobs deepswe-pi-new-<row>-fix.
 SUITES["deepswe-pi-new-fix"] = dict(SUITES["deepswe-pi-new"], fix=True, fix_prefix="deepswe-pi-new", row_tasks=False)
+# NemoChonk on the newer llama.cpp build (user, 2026-12-19 ~09:40 UTC). Own suites: new2-tb21-pi's nemo
+# rows used up their tries on b13119. TB 2.1 first; DeepSWE and TB 4.1 once it loads and calls tools.
+SUITES["nemo-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_NEMO)
+SUITES["nemo-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_NEMO)
+SUITES["nemo-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_NEMO)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
