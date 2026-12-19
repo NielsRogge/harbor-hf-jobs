@@ -253,6 +253,14 @@ SUITES["tb21-pi-fix3"] = dict(SUITES["tb21-pi-fix2"], fix_prefix="tb21-pi3",
 # (backfill, RTX rows first; also Muse and NemoChonk, whose attempt 1 is new2-tb41-pi / nemo-tb41-pi).
 SUITES["tb41-pv"] = dict(SUITES["tb41-pi"], priority=True)
 SUITES["tb41-pv2"] = dict(SUITES["tb41-pi-r2"], priority=False, rows=SUITES["tb41-pi-r2"]["rows"] + _N2 + _NEMO)
+# DeepSWE moves to Pi (user, 2026-12-19 ~22:15 UTC, after the TB 2.1 report): every row whose DeepSWE score is
+# terminus-2 gets the DeepSWE tasks it has no Pi reward for yet (ROW_TASKS={row: [tasks]}: the 113 minus those
+# scored in deepswe40-pi-<row>[-fix] / deepswe-pi-full-<row>-*), same Pi settings as deepswe40-pi, <=29 tasks
+# per job. Score a row with `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-*`.
+# Queued after tb41-pv and before tb41-pv2.
+SUITES["deepswe-pi-mig"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=False,
+                                rows=[r for r in SUITES["deepswe-pi-full"]["rows"] if r[0] not in _NEW + _NEW2
+                                      and r[0] not in ("api-qwen4", "api-dsf")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
