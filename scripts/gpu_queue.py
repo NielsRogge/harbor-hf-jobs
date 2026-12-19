@@ -54,7 +54,7 @@ NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
 CYCLE = int(os.environ.get("CYCLE", 180))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
-MARGIN = int(os.environ.get("MARGIN", 4))  # GPUs under a cap below which a launch counts the namespace again
+MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again
 
 GSQ = "GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
 INK = "GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support"
