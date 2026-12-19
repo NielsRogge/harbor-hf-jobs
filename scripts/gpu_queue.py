@@ -54,6 +54,7 @@ NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
 CYCLE = int(os.environ.get("CYCLE", 600))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
+MARGIN = int(os.environ.get("MARGIN", 4))  # GPUs under a cap below which a launch counts the namespace again
 
 GSQ = "GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
 INK = "GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support"
@@ -420,9 +421,10 @@ def cycle(api, specs, dry=False) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry:
-            # Other sessions launch into the same caps: count again right before launching.
-            # (Their just-launched jobs can take a few seconds to show in the list.)
+        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
+            # Near a cap: other sessions launch into the same caps, so count again right before launching
+            # (their just-launched jobs can take a few seconds to show in the list). Far from it, launch
+            # straight away: a namespace listing takes ~1 min, which held refills to one job a minute.
             time.sleep(5)
             fresh, _ = snapshot(api)
             used[kind] = max(used[kind], fresh[kind])
