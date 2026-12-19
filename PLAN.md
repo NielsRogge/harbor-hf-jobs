@@ -30,8 +30,8 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b25c3731ba84414f284b3f0`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
-  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `tb21-pi`, all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
+  `6b25cb99b24e6835cb591351`, suites in priority order `tb21-pilot2-pi`, `deepswe-rest-pi`,
+  `deepswe-rest-pi-fix`, `deepswe-pi-new`, `tb21-pi` (all priority), then `tb41-pi` (backfill), all priority; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
   label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
   (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
@@ -300,6 +300,13 @@ The good numbers in the 10-easy-task A/B (below) mostly show that the setup matt
 2026-12-18 the user had the two remaining mini-swe-agent TB 4.1 runs cancelled
 (`tb41-quasar-q2-k-xl-xhigh-1m-cpu`, `tb41-quasar-q4-k-m-xhigh-1m-cpu`). The `ctx-ab-pi2` runs
 keep going: they are the only Pi results on TB 4.1, and they answer the context question.
+
+**TB 4.1 + Pi back as backfill (user, 2026-12-19 ~00:05 UTC):** "add more TB 4.1 evals given we have
+available H200s, or TB 2.1 evals if we are still missing some quants". No quant lacks TB 2.1 (oMLX
+aside), so `tb41-pi` is back in the queue for every row (one job each, 50 tasks, Pi, 262k,
+`TIMEOUT_MULTIPLIER=1.0`, the settings of the 4 jobs that kept running), not priority: it only uses
+GPUs nothing else needs. The 4 API rows finished on 2026-12-18. Supplementary column, not in the
+index.
 
 **Terminal-Bench 2.1** (`harborframework/terminal-bench-2.1`, profile
 `harbor_hf/benchmarks/terminal_bench_2_1.yaml`, pinned commit 3e235df; a mirror of
