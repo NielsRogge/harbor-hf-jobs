@@ -236,6 +236,11 @@ SUITES["new2-deepswe-pi-fix"] = dict(SUITES["new2-deepswe-pi"], fix=True, fix_pr
 _T41 = SUITES["tb41-pi"]["rows"]
 SUITES["tb41-pi-r2"] = dict(SUITES["tb41-pi"], priority=False,
                             rows=sorted(_T41, key=lambda r: "rtx-pro-6000" not in r[1]))
+# TB 2.1 reruns, 2026-12-19 11:40 UTC (FIX_TASKS): the two torch-* tasks for every row (their verifier
+# needs cpu-xl, see terminal_bench_2_1.yaml) plus the other unscored tasks of the rows short of 85/88.
+# Jobs tb21-pi2-<row>-fix (a new prefix so earlier tb21-pi-<row>-fix results are kept).
+SUITES["tb21-pi-fix2"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi2",
+                              rows=SUITES["tb21-pi"]["rows"] + TB21_PILOT + [r for r in ROWS if r[0] == "qwen4-q8"] + _N2)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

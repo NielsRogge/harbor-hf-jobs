@@ -17,6 +17,10 @@ source:
   repo_type: dataset
   revision: "${TB21_REVISION:-3e235dff6880252a587fa479c09bcb1e16edf2eb}"   # DATASET_REVISION also overrides
   tasks_dir: tasks
+sandbox:
+  # torch-pipeline-parallelism and torch-tensor-parallelism: their test suites (CPU torch) exceed the
+  # 2250 s verifier limit on cpu-basic, so every run before 2026-12-19 11:40 UTC left them unscored.
+  HF_JOBS_TASK_FLAVORS: "torch-pipeline-parallelism=cpu-xl,torch-tensor-parallelism=cpu-xl"
 agents:
   terminus-2: {}
   pi: {}

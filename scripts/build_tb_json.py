@@ -204,6 +204,8 @@ def build(board, running):
         runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
         if first.startswith("tb21-pilot2-") or first.startswith("new2-") or first.startswith("nemo-"):
             runs = [first]
+        if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
+            runs += [f"tb21-pi2-{c}-fix" for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
