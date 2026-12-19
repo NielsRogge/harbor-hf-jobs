@@ -1484,3 +1484,13 @@ commit, so the next session (local or cloud) can pick up from here.
 - 2026-12-05: Inkling-2-Mini control without reasoning (0.212, deepinfra; runs 7cd9ef + 771813) published to
   OpenEvals/ple-harbor-results (commit ffa327c) and added to blog PR huggingface/blog#3647 (commit 366d52f).
   Stray blog branch `nielsr/agent-evals-on-the-hub` still exists: deleting it was blocked in-session; the user deletes it.
+
+## PLE Pi 1.10: DeepSeek-V4.1-Flash-1214 (API, inferact-vllm), 2026-12-18/19
+
+33.6 (29/29 tasks, 1 attempt, 2x time limits, revision cff3e54). Runs
+`ple-deepseek-ai-DeepSeek-V4.1-Flash-1214-pi-20261218-073825-23738b` (27 tasks, cancelled when PLE was
+paused) + `ple-deepseek-ai-DeepSeek-V4.1-Flash-1214-pi-20261219-105143-0f41ff` (RESUME_FROM, the two
+data-hall MEP routing tasks, both 0; the offset one hit the 12 h limit). Reproduce:
+`python -m harbor_hf.scoring --benchmark ple <run1> <run2>`. Added as `.eval_results/ple.yaml` to
+deepseek-ai/DeepSeek-V4.1-Flash-1214 PR #7 (refs/pr/7), source permalink to `docs/ple-results.md` at cef5ad9.
+All other PLE work stays paused (DeepSWE / TB 2.1 / TB 4.1 have priority).
