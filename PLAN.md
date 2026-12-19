@@ -520,6 +520,20 @@ pilot, `6b254926b74d0456bbad5599`).
 - When every one of these has finished and been scored, **report to the user**. Next after
   that (user): **migrate DeepSWE to Pi for the remaining runs**. Not before.
 
+**GOAL CHECK reached (2026-12-19 ~22:00 UTC).** Every DeepSWE-evaluated quant has a finished TB 2.1 + Pi
+run with both reruns (56 rows, all >= 87/88 scored; board republished, Space commit 0fbfd835). The DeepSWE
+rows without their own TB 2.1 row are variants of a row that has one (5x-timeout and second-harness
+duplicates) or the Mac-only oQ4h-mtp (on hold).
+- Pilot rule: Qwen4 Q8_0 62.5 (> 20%); Q8_0 minus UD-IQ1_S +13.5 (95% +3.4 to +24.7, paired bootstrap):
+  both pass. Close pairs stay unresolved: Q8_0 vs UD-Q4_K_XL +0.0 (-10.1 to +10.1), DeepSeek Q2_K_XL vs
+  IQ1_S +3.4 (-2.2 to +9.0), Muse Q8_0 vs UD-Q4_K_XL +6.7 (-2.2 to +15.7). GPU-hours per unit of
+  separation: not computed yet.
+- Rank correlation with DeepSWE pass rate over 54 matched rows: Spearman 0.83 (Pearson 0.90); rows whose
+  DeepSWE run used Pi 0.93 (n=10), terminus-2 0.80 (n=44); within Qwen4 only 0.42 (n=33). Weak
+  terminus-2 rows (Flint, Inkling, super-adapter: DeepSWE 12-30%) score 42-57 on TB 2.1 with Pi, which
+  points at the harness rather than the model.
+- Reported to the user; next (user's plan): migrate DeepSWE to Pi for the remaining runs, after their go.
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
