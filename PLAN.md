@@ -556,6 +556,14 @@ tb41-1m-api-dsf-1 (6b27aae5b24e6835cb5be842) and -2 (6b27aae6b24e6835cb5be844), 
 Baseline at the default settings (262k window, 32,768 max output): tb41-pv-api-dsf 18/49 scored (36.7%),
 tb41-pv2-api-dsf 23/49 (46.9%). A separate row on the TB 4.1 board, not a replacement.
 
+**TB 4.1 first attempts, 2026-12-20 15:45 UTC:** 11/51 done, the rest at ~30-48 of 50 after ~22 h; the long
+tail is trials running to the 8 h agent timeout (AgentTimeoutError, scored as 0). Infra failures leave tasks
+unscored: "HF sandbox unreachable ... Sandbox API error (400): Your endpoint is in error" (sandbox died
+mid-trial; repeats on sglang-qwen-burst, sound-change-cascade, interleaved-vigenere, retro-console-soc,
+rs-archive-clone, formal-crypto, vllm-deepseek-streaming, gsea-proteomics) and an occasional 503. Rows with
+<48 scored would be "incomplete" on the board: once tb41-pv drains, rerun each row's unscored tasks as a fix
+suite (tb41-pv-<row>-fix), and check whether those tasks need a bigger sandbox flavor (HF_JOBS_TASK_FLAVORS).
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
