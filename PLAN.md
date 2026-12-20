@@ -544,6 +544,10 @@ duplicates) or the Mac-only oQ4h-mtp (on hold).
   (49/113, 43.4%) vs 32.7 (37/113): +10.7 with Pi. Fits the TB 2.1 pattern (non-Qwen rows held back by
   terminus-2).
 
+**NemoChonk Nano 95B-A7B, DeepSWE-113 with Pi (2026-12-20 06:45 UTC):** UD-Q8_K_XL 60/113 (53.1%, 111
+scored; nemo-deepswe-pi-nemo-q8-1..4). UD-Q4_K_XL: 3 of 4 jobs done, the last at 25/29. Both go on the
+Space together once it finishes. TB 2.1: UD-Q8_K_XL 78.4, UD-Q4_K_XL 72.7.
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
