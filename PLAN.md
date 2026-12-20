@@ -545,8 +545,8 @@ duplicates) or the Mac-only oQ4h-mtp (on hold).
   terminus-2).
 
 **NemoChonk Nano 95B-A7B, DeepSWE-113 with Pi (2026-12-20 06:45 UTC):** UD-Q8_K_XL 60/113 (53.1%, 111
-scored; nemo-deepswe-pi-nemo-q8-1..4). UD-Q4_K_XL: 3 of 4 jobs done, the last at 25/29. Both go on the
-Space together once it finishes. TB 2.1: UD-Q8_K_XL 78.4, UD-Q4_K_XL 72.7.
+scored; nemo-deepswe-pi-nemo-q8-1..4). UD-Q4_K_XL 67/113 (59.3%, 109 scored; nemo-deepswe-pi-nemo-q4-1..4, done
+09:30 UTC). Both rows being added to the Space. TB 2.1: UD-Q8_K_XL 78.4, UD-Q4_K_XL 72.7.
 
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
