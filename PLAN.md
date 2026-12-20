@@ -672,3 +672,8 @@ probes), but don't launch GPU jobs, edit the Space or edit this plan on their ow
 
 **Space edits:** re-download `index.html` and `results.json` from the Space HEAD right before every
 upload and commit with `parent_commit` (the DeepSeek methods note was lost twice to stale copies).
+
+**Pi DeepSWE rows on the board (2026-12-20 ~17:35 UTC, Space e0c44aa1; index refreshed ecb2fee9).** Added next to
+their terminus-2 rows (final, /113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q4_K_XL 60.2 -> 54.9, Qwen4 FP8 API
+xhigh 54.0 -> 54.9, ThinkingCap FP8 57.5 -> 51.3, EXL3 4.04 bpw 57.5 -> 54.0, ThinkingCap Q4_K_M 55.8 -> 49.6,
+ThinkingCap Q8_0 59.3 -> 51.3, Inkling 2 Mini FP4 API 32.7 -> 43.4. Index: 19 final rows, 37 provisional, 56 ranked.
