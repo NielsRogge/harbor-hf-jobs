@@ -686,3 +686,8 @@ intervals, final vs provisional, testing parameters, per-benchmark cards (DeepSW
 the main page is now only the compute wording plus links to the traces datasets (OpenEvals/deep-swe-harbor-traces,
 OpenEvals/terminal-bench-harbor-traces; both stay private). Sources: <scratchpad>/meth/{body.html,patch_v01.py,
 publish_v01.py}; edit body.html and re-run publish_v01.py to change the methodology page.
+
+**Space nav and request page (user, 2026-12-20, Space 0a5eb311).** Nav: Methodology · Request new models ·
+Traces (OpenEvals datasets matching harbor-traces) · GitHub. Methodology credits the Artificial Analysis
+Intelligence Index as the inspiration. request.html: a form (repo, format GGUF/MLX/EXL3/FP8-NVFP4/AWQ-GPTQ/other,
+quants, notes) that opens a pre-filled discussion on the Space; requests are triaged from the Space's discussions.
