@@ -731,3 +731,13 @@ The six affected rows show as incomplete on the TB 4.1 board until their reruns 
 on older code can hit the same crash: scan each finished llama.cpp TB 4.1 run (scratchpad srv_err_tasks.py),
 add its server-error tasks to server_error_trials.json and to tb41-srv-fix. Possible follow-up: a NemoChonk TB 4.1
 row at reasoning_effort=max (closer to AA's setting): ask the user first.
+
+**NemoChonk TB 4.1 at Max effort + AI/ML API (user, 2026-12-20 ~20:20 UTC).** Queued rows nemo-q4-max and
+nemo-q8-max (template harbor_hf/templates/nemochonk_tools_max.jinja: effort defaults to max; otherwise the nemo
+rows' settings), suites nemo-tb41-max (priority, attempt 1) and nemo-tb41-max2 (backfill, attempt 2); board label
+"(llama.cpp, max)". Controller now 6b2839261ba84414f287f392 (new2-tb41-pi nemo-tb41-pi tb41-srv-fix nemo-tb41-max
+tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2), all suites built at dc1168c.
+AI/ML API (OpenAI-compatible, https://api.aimlapi.com/v1; key in AIMLAPI_API_KEY in the untracked .env, never
+committed): serves AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF Q4_K_M as aimlapi/muse-glimmer-1.5-30b-uncensored
+(262,144 ctx, 32,768 max output). Test call on 2026-12-20 returned 403 "You've run out of funds" (err_insufficent_credits),
+so no benchmark job yet. Running it needs the relay (harbor_hf/relay.py) to take a non-HF upstream host and key.
