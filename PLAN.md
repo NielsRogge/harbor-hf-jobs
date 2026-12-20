@@ -740,4 +740,4 @@ tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2), all suites built at dc1168c.
 AI/ML API (OpenAI-compatible, https://api.aimlapi.com/v1; key in AIMLAPI_API_KEY in the untracked .env, never
 committed): serves AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF Q4_K_M as aimlapi/muse-glimmer-1.5-30b-uncensored
 (262,144 ctx, 32,768 max output). Test call on 2026-12-20 returned 403 "You've run out of funds" (err_insufficent_credits),
-so no benchmark job yet. Running it needs the relay (harbor_hf/relay.py) to take a non-HF upstream host and key.
+so no benchmark job. User 2026-12-20: skip this model for now. Running it later needs the relay (harbor_hf/relay.py) to take a non-HF upstream host and key.
