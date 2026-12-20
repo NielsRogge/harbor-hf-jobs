@@ -45,8 +45,9 @@ BOARDS = {
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
-                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi"],
-                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: f"tb41-pv2-{k}"),
+                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "tb41-1m"],
+                 # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
+                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else f"tb41-pv2-{k}"),
 }
 # Row key prefix -> run-name prefix in the suites that don't use the plain one.
 SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-pi-", "nemo-tb21-pi": "nemo-tb21-pi-",
@@ -81,6 +82,7 @@ SPECIAL = {
     "api-qwen4-xhigh": dict(label="Qwen4 FP8", org="Qwen", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="Qwen/Qwen4-35B-A3B", precision="FP8"),
     "api-inkling": dict(label="Inkling 2 Mini FP4", org="thinkingmachines", family="Inkling 2 Mini", base_model="Inkling 2 Mini", repo="thinkingmachines/Inkling-2-Mini", precision="FP4"),
     "api-dsf": dict(label="DeepSeek-V4.1-Flash FP8", org="deepseek-ai", family="DeepSeek-V4.1-Flash", base_model="DeepSeek-V4.1-Flash", repo="deepseek-ai/DeepSeek-V4.1-Flash-1214", precision="FP8"),
+    "api-dsf-1m": dict(label="DeepSeek-V4.1-Flash FP8 1M ctx, 250k out", org="deepseek-ai", family="DeepSeek-V4.1-Flash", base_model="DeepSeek-V4.1-Flash", repo="deepseek-ai/DeepSeek-V4.1-Flash-1214", precision="FP8"),
 }
 # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't the board name
 # plus nothing: Pi rows where the DeepSWE board has the quant with Pi (same harness and time limits).
@@ -89,7 +91,10 @@ DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q
 DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "muse15-q4": "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, default, Pi)",
                 "muse15-nvfp4": "Muse Glimmer 1.5 NVFP4 (llama.cpp, default, Pi)"}
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
-EXTRA = {"tb21-pilot2-pi": [("qwen4-q8-0", "tb21-pilot2-pi-qwen4-q8-0", {"key": "qwen4-q8-0", "flavor": "rtx-pro-6000",
+EXTRA = {"tb41-1m": [("api-dsf-1m", "tb41-1m-api-dsf-1", {"key": "api-dsf-1m", "flavor": "cpu-basic",
+         "env": {"MODEL_ID": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "PROVIDER": "inferact-vllm", "N_CONCURRENT": "16",
+                 "JOB_NAME": "tb41-1m-api-dsf-1"}})],
+         "tb21-pilot2-pi": [("qwen4-q8-0", "tb21-pilot2-pi-qwen4-q8-0", {"key": "qwen4-q8-0", "flavor": "rtx-pro-6000",
          "env": {"GGUF_REPO": "unsloth/Qwen4-35B-A3B-GGUF", "GGUF_QUANT": "Q8_0", "N_CONCURRENT": "4"}})]}
 # Row keys of the Qwen4 pilot suite (tb21-pilot2-pi-<key>) -> board row key.
 PILOT_KEYS = {"qwen4-q8-0": "qwen4-q8", "qwen4-ud-q4-k-xl": "qwen4-q4", "qwen4-ud-iq1-s": "qwen4-iq1"}
