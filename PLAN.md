@@ -548,6 +548,14 @@ duplicates) or the Mac-only oQ4h-mtp (on hold).
 scored; nemo-deepswe-pi-nemo-q8-1..4). UD-Q4_K_XL 67/113 (59.3%, 109 scored; nemo-deepswe-pi-nemo-q4-1..4, done
 09:30 UTC). Both rows being added to the Space. TB 2.1: UD-Q8_K_XL 78.4, UD-Q4_K_XL 72.7.
 
+**DeepSeek V4.1 Flash API on TB 4.1 at vendor-like settings (user, 2026-12-20 ~10:30 UTC).** Pi with a
+1,048,576-token window (PI_CONTEXT_WINDOW), 250,000 max output tokens per response (PI_MAX_TOKENS;
+PI_RESERVE_TOKENS=262144 so a full response fits before compaction), otherwise as tb41-pv-api-dsf (inferact-vllm,
+1M context / 943k max output, 16 concurrent, 1x limits, 50-task subset). Two attempts on CPU:
+tb41-1m-api-dsf-1 (6b27aae5b24e6835cb5be842) and -2 (6b27aae6b24e6835cb5be844), launched by hand at 10:27.
+Baseline at the default settings (262k window, 32,768 max output): tb41-pv-api-dsf 18/49 scored (36.7%),
+tb41-pv2-api-dsf 23/49 (46.9%). A separate row on the TB 4.1 board, not a replacement.
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
