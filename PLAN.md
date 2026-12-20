@@ -703,3 +703,4 @@ relaunched by the controller; tb41-pv2 waiting behind them. DeepSWE Pi migration
 board + Qwen3.8-Flash-Next UD-IQ1_S + UD-Q2_K_XL nearly), 8 rows live. Qwen3.8-Flash-Next UD-IQ1_S Pi: 108/113
 scored, 0.4815 over scored = 52/113 = 46.0% (terminus-2 60.2): needs a fix rerun of its 5 unscored tasks; batch
 those into a deepswe-pi-mig-fix suite once more rows finish.
+18:40 check: TB 4.1 board republished with 13 scored rows (QUASAR Q2_K_XL, Unbound, Inkling Q2/IQ1, Flint Q8/IQ1_M, Swift FP8 new; all 0-4% except Muse Q8 22, DeepSeek API 43). Qwen3.8-Flash-Next IQ1_S DeepSWE Pi unscored tasks are sandbox deaths ("Your endpoint is in error") on kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis, scriggo-method-declarations plus one agent timeout; kombu-*/pebble-* fail this way across many rows, so give them HF_JOBS_TASK_FLAVORS=...=cpu-xl in the deepswe-pi-mig-fix suite.
