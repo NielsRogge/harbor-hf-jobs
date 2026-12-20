@@ -281,7 +281,9 @@ def build(board, running):
                      "reward counting 0. A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
                      "finished; before that tb41_score is null and tb41_status running, or incomplete for a finished first attempt "
                      "under 48); its score moves as the second attempt lands (tb41_scored_r2 tasks have both). Earlier TB 4.1 runs "
-                     "with other harnesses (terminus-2, mini-swe-agent) are not on this board.")
+                     "with other harnesses (terminus-2, mini-swe-agent) are not on this board. Trials whose session ended on a model-server "
+                     "error (llama-server crashed, a 502 from the job) are not counted: they are listed in "
+                     "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt.")
     meta = [
         {"label": "build", "value": build_txt + f" From the results/<run>.json files in {REPO}. Built by scripts/build_tb_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": f"{p}_ci_low/{p}_ci_high: 95% t-interval of the mean over the {cfg['total']} tasks (mean ± t(0.975, {cfg['total'] - 1}) × sd/√{cfg['total']} of the per-task rewards, unscored = 0), ×100."},

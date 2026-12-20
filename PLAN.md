@@ -704,3 +704,30 @@ board + Qwen3.8-Flash-Next UD-IQ1_S + UD-Q2_K_XL nearly), 8 rows live. Qwen3.8-F
 scored, 0.4815 over scored = 52/113 = 46.0% (terminus-2 60.2): needs a fix rerun of its 5 unscored tasks; batch
 those into a deepswe-pi-mig-fix suite once more rows finish.
 18:40 check: TB 4.1 board republished with 13 scored rows (QUASAR Q2_K_XL, Unbound, Inkling Q2/IQ1, Flint Q8/IQ1_M, Swift FP8 new; all 0-4% except Muse Q8 22, DeepSeek API 43). Qwen3.8-Flash-Next IQ1_S DeepSWE Pi unscored tasks are sandbox deaths ("Your endpoint is in error") on kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis, scriggo-method-declarations plus one agent timeout; kombu-*/pebble-* fail this way across many rows, so give them HF_JOBS_TASK_FLAVORS=...=cpu-xl in the deepswe-pi-mig-fix suite.
+
+**NemoChonk TB 4.1 investigation and model-server crashes (user, 2026-12-20 ~19:00 UTC).** The user asked why
+NemoChonk Nano Preview scored 2.0 on TB 4.1 while Mistral's model card reports 32.8. Two causes:
+1. *Our run was broken.* llama-server segfaulted about 16 trials into nemo-tb41-pi-nemo-q4 (job 6b26ccb7); every
+   later trial got an instant `500 Internal Server Error`, Pi stopped after its retries, and the verifier scored 0.
+   34 of 50 trials never reached the model (median 4 turns, 0 completion tokens). The same thing (crash or
+   `502 Could not connect to the workload`) hit 5 more llama.cpp rows: Inkling 2 Mini UD-IQ1_S 42/50, UD-Q4_K_XL
+   29/49, UD-Q2_K_XL 28/47, Flint v1.1 UD-IQ1_M 38/50, Muse Glimmer 1.5 Q8_0 9/50: 180 trials in all.
+   Scans of every TB 2.1 Pi run (167 runs: 4 relay-refused trials, in -fix runs) and every DeepSWE Pi run (108
+   runs: none) found nothing comparable, so the v0.1 index is unaffected. API, vLLM and TabbyAPI rows are clean
+   (TabbyAPI EXL3 rows end ~1/3 of trials on "finish_reason: repetition", which is the model, not the server).
+2. *Different settings from the model card.* 32.8 is the Artificial Analysis Intelligence Index v5.0.2 at Max
+   reasoning effort, with the full MXFP4 weights on Mistral's vLLM fork (MTP, mistral tool/reasoning parsers), AA's
+   own harness and the full TB 4.1 task set; the AA Coding Agent Index lists 25.8 with Mistral Vibe (Max). Ours:
+   UD-Q4_K_XL GGUF on a custom llama.cpp build, reasoning effort High (the chat template default), Pi, our 50-task
+   subset, 1x time limits. So even a clean run should be expected below 32.8.
+Fixes (commits cd7e13d, 03aba05): scripts/serve_llama.sh restarts llama-server after a crash (once it has been
+healthy, up to LLAMA_MAX_RESTARTS=20, logs LLAMA_SERVER_RESTART); harbor_hf/pi_agent.py raises ModelServerError
+when a Pi session ends on a 5xx/connection error, so such trials count as errored and are rerun, never scored 0;
+build_tb_json.py skips the trials in harbor_hf/benchmarks/server_error_trials.json and reads tb41-srv-<row>-fix
+after a row's first attempt. New suite tb41-srv-fix (priority, 6 jobs, 180 tasks, FIX_TASKS=<scratchpad>/
+tb41_srv_fix.json). All controller suites rebuilt at 03aba05 and resubmitted: controller 6b2835501ba84414f287f154
+(new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-pv deepswe-pi-mig tb41-pv2); old controller 6b27051a cancelled.
+The six affected rows show as incomplete on the TB 4.1 board until their reruns land. TB 4.1 jobs still running
+on older code can hit the same crash: scan each finished llama.cpp TB 4.1 run (scratchpad srv_err_tasks.py),
+add its server-error tasks to server_error_trials.json and to tb41-srv-fix. Possible follow-up: a NemoChonk TB 4.1
+row at reasoning_effort=max (closer to AA's setting): ask the user first.
