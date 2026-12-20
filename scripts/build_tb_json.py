@@ -84,7 +84,10 @@ SPECIAL = {
 }
 # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't the board name
 # plus nothing: Pi rows where the DeepSWE board has the quant with Pi (same harness and time limits).
-DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s"}
+DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "nemo-q8", "nemo-q4"}
+# DeepSWE rows named differently from the TB row (the board names Muse "Muse Glimmer 1.5", without "-30B").
+DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "muse15-q4": "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, default, Pi)",
+                "muse15-nvfp4": "Muse Glimmer 1.5 NVFP4 (llama.cpp, default, Pi)"}
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
 EXTRA = {"tb21-pilot2-pi": [("qwen4-q8-0", "tb21-pilot2-pi-qwen4-q8-0", {"key": "qwen4-q8-0", "flavor": "rtx-pro-6000",
          "env": {"GGUF_REPO": "unsloth/Qwen4-35B-A3B-GGUF", "GGUF_QUANT": "Q8_0", "N_CONCURRENT": "4"}})]}
@@ -156,7 +159,7 @@ def describe(key, e):
          "reasoning_effort": effort, "precision": sp.get("precision") or precision(quant or ""),
          "serving": serving(engine, flavor, env), "repo": sp.get("repo") or (env.get("VLLM_MODEL") or repo)}
     assert all(r[k] for k in ("org", "family", "base_model", "precision", "repo")), (key, r)
-    r["deepswe_model"] = r["model"][:-1] + ", Pi)" if key in DEEPSWE_PI else r["model"]
+    r["deepswe_model"] = DEEPSWE_NAME.get(key) or (r["model"][:-1] + ", Pi)" if key in DEEPSWE_PI else r["model"])
     return r
 
 
