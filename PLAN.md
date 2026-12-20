@@ -741,3 +741,10 @@ AI/ML API (OpenAI-compatible, https://api.aimlapi.com/v1; key in AIMLAPI_API_KEY
 committed): serves AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF Q4_K_M as aimlapi/muse-glimmer-1.5-30b-uncensored
 (262,144 ctx, 32,768 max output). Test call on 2026-12-20 returned 403 "You've run out of funds" (err_insufficent_credits),
 so no benchmark job. User 2026-12-20: skip this model for now. Running it later needs the relay (harbor_hf/relay.py) to take a non-HF upstream host and key.
+
+**Check 2026-12-20 21:40 UTC.** Controller 6b2839261 healthy, H200 50/50, RTX 15/15. tb41-srv-fix: inkling-q4 and
+inkling-q2 running, 4 waiting for H200; nemo-tb41-max/-max2 waiting. TB 4.1 first attempts: 25 of 51 tb41-pv
+rows finished (no new llama.cpp ones since the crash scan), 35 rows live. DeepSWE Pi migration: 12 of 44 rows
+done. New Pi DeepSWE scores (/113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q2_K_XL 57.5 -> 58.4 (66/113, only 109
+scored: needs a fix rerun), Qwen4 GSQ-RCO Q4_K_S 53.1 -> 57.5 (65/113, 111 scored), Qwen4 QUASAR Q4_K_XL 54.0 -> 50.4
+(57/113, 112 scored). Not yet on the Space: add with the next batch (merge_results_pimig.py pattern + index refresh).
