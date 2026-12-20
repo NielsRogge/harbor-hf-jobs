@@ -564,6 +564,12 @@ rs-archive-clone, formal-crypto, vllm-deepseek-streaming, gsea-proteomics) and a
 <48 scored would be "incomplete" on the board: once tb41-pv drains, rerun each row's unscored tasks as a fix
 suite (tb41-pv-<row>-fix), and check whether those tasks need a bigger sandbox flavor (HF_JOBS_TASK_FLAVORS).
 
+**Current goal (user, 2026-12-20 ~16:00 UTC):** every quant we already have gets complete Pi evals on all
+three: DeepSWE-113 (deepswe-pi-mig for the terminus-2 rows), TB 2.1 (done) and TB 4.1 (first attempt
+tb41-pv / new2- / nemo-tb41-pi, plus fix reruns of unscored tasks). Gap-filling quants (middle rungs, Q8 for
+Qwen3.8-Flash-Next, low rungs for Muse/NemoChonk) come later. Report when all three are complete. Not covered:
+Qwen4 oQ4h-mtp (oMLX, Mac only, on hold).
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
