@@ -208,6 +208,13 @@ def build(board, running):
         ids = [t for t in prof.task_ids() if t not in cfg.get("exclude", [])]
     assert len(ids) == cfg["total"], (board, len(ids))
     full, have = mapper(ids), present_runs()
+    # Trials whose Pi session ended on a model-server error (llama-server crashed, a 5xx/502 from the job):
+    # not the model's answer, so they don't count; tb41-srv-<row>-fix reruns those tasks (2026-12-20).
+    bad = json.loads((ROOT / "harbor_hf/benchmarks/server_error_trials.json").read_text())
+    if not getattr(scoring, "_srv_filtered", False):
+        _load = scoring.load
+        scoring.load = lambda repo, job: {t: r for t, r in _load(repo, job).items() if t not in bad.get(job, [])}
+        scoring._srv_filtered = True
     rows = []
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
@@ -216,6 +223,8 @@ def build(board, running):
             runs = [first]
         if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
             runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
+        if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
+            runs += [f"tb41-srv-{c}-fix" for c in dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])]
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
@@ -229,13 +238,14 @@ def build(board, running):
                 if full(t) and rw:
                     per_task[full(t)] = [sum(rw) / len(rw)]
             scored1 = set(per_task)
-        else:        # mean over the finished attempts of each task
-            for i, run in enumerate(runs + [r2]):
-                for t, rw in scoring.load(REPO, run).items():
-                    if full(t) and rw:
-                        per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
-                        if i < len(runs):
-                            scored1.add(full(t))
+        else:        # mean over the finished attempts of each task (attempt 1: last run that scored it wins)
+            for t, (_, rw) in scoring.combine(REPO, runs, [], [], [], []).items():
+                if full(t) and rw:
+                    per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
+                    scored1.add(full(t))
+            for t, rw in scoring.load(REPO, r2).items():
+                if full(t) and rw:
+                    per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
         xs = [sum(per_task[t]) / len(per_task[t]) if t in per_task else 0.0 for t in ids]
         live = [x for x in runs if x in running]
         # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks

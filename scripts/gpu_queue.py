@@ -261,6 +261,12 @@ SUITES["tb41-pv2"] = dict(SUITES["tb41-pi-r2"], priority=False, rows=SUITES["tb4
 SUITES["deepswe-pi-mig"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=False,
                                 rows=[r for r in SUITES["deepswe-pi-full"]["rows"] if r[0] not in _NEW + _NEW2
                                       and r[0] not in ("api-qwen4", "api-dsf")])
+# TB 4.1 tasks whose trial ended on a model-server error (llama-server segfault / 502 from the job), 2026-12-20:
+# rerun with the restart supervisor (scripts/serve_llama.sh) and ModelServerError (harbor_hf/pi_agent.py).
+# FIX_TASKS={row: [tasks]} from harbor_hf/benchmarks/server_error_trials.json; jobs tb41-srv-<row>-fix,
+# read after the row's first attempt by scripts/build_tb_json.py.
+SUITES["tb41-srv-fix"] = dict(SUITES["tb41-pv"], fix=True, fix_prefix="tb41-srv", priority=True,
+                              rows=SUITES["tb41-pv"]["rows"] + _N2 + _NEMO)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
