@@ -696,3 +696,10 @@ Space fcd691c7: bigger header title, Traces nav link removed (private datasets),
 Space 8aaa1245: methodology no longer links the private traces datasets (says they are on the Hub, private to avoid contamination and respect dataset licenses), first-mention links (GGUF, EXL3, quants, llama.cpp, TabbyAPI, vLLM, Harbor, PLE, TB 4.1, stats terms, GPUs), why TB 2.1 drops install-windows-3.11, and the 50 TB 4.1 tasks (66 minus 11 compose, 2 over sandbox limits, 3 GPU).
 Space c0d244d4: Artificial-Analysis-style overview row (Intelligence, Time per task, Cost per task; top 12 runs with a final index, each sorted by its own measure). Clicking a card jumps to its group: #g-intel (index + memory), #g-time (time + index vs time), #g-cost (cost + index vs cost), then #g-tokens. Source: <scratchpad>/meth/ov.{css,html,js} via patch_v01.py (dsV07).
 Overview cards reverted at the user's request (Space f809c881 = index.html of 890c19b7); dsV07 removed from patch_v01.py.
+
+**Status 2026-12-20 ~18:35 UTC.** Controller 6b27051a running, namespace at the caps (H200 50/50, RTX 13-15/15).
+TB 4.1 first attempts (tb41-pv): 9 of 51 rows done, ~40 live (long: AgentTimeoutError at 8 h), errored jobs
+relaunched by the controller; tb41-pv2 waiting behind them. DeepSWE Pi migration: 9 of 44 rows done (the 7 on the
+board + Qwen3.8-Flash-Next UD-IQ1_S + UD-Q2_K_XL nearly), 8 rows live. Qwen3.8-Flash-Next UD-IQ1_S Pi: 108/113
+scored, 0.4815 over scored = 52/113 = 46.0% (terminus-2 60.2): needs a fix rerun of its 5 unscored tasks; batch
+those into a deepswe-pi-mig-fix suite once more rows finish.
