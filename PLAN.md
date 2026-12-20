@@ -9,9 +9,19 @@ new model or quant comes out**:
 
 - **DeepSWE, all 113 tasks** (decided 2026-12-18: the 40-task subset is a bit too easy; see
   phase 4);
-- **PLE**, all 29 tasks, 1 attempt per task;
-- probably **Terminal-Bench 2.1** (89 tasks), being piloted with Pi. It replaced the plan for
-  Terminal-Bench 4.1, which local models nearly all fail (see phase 6).
+- **Terminal-Bench 2.1**, 89 tasks (88 scored: install-windows-3.11 is left out), 1 attempt per task.
+  It passed its pilot (phase 6) and replaced the plan for Terminal-Bench 4.1, which local models nearly
+  all fail.
+
+**Index v1 (user, 2026-12-20): 50% DeepSWE-113 + 50% TB 2.1, both with Pi.** Index = (DeepSWE pass rate +
+TB 2.1 score) / 2, each 0-100, tasks without a reward counting 0. PLE is dropped from v1 (paused since
+2026-12-18; not expected to matter for v1). Later TB 4.1 may be added or replace TB 2.1 (TB 4.1 runs with
+the fixed verifier are in progress, phase 6). This replaces the earlier v1 (DeepSWE terminus-2 + PLE,
+phase 5) and the planned v2 (phase 7). A row gets an official index once both its DeepSWE and TB 2.1
+scores are Pi runs with >= 110/113 and >= 85/88 tasks scored; until the DeepSWE Pi migration finishes,
+rows whose DeepSWE score is still terminus-2 are shown as provisional (the harness moves scores: Inkling
++10.7 with Pi, the Qwen4 rows so far -1 to -8). Preview computed 2026-12-20 ~16:40 UTC (see
+"Index v1 preview" below).
 
 **Pi** ([pi.dev](https://pi.dev); native MCP and automatic context compaction) becomes the
 default harness, replacing legacy harnesses like terminus-2 and mini-swe-agent.
@@ -569,6 +579,41 @@ three: DeepSWE-113 (deepswe-pi-mig for the terminus-2 rows), TB 2.1 (done) and T
 tb41-pv / new2- / nemo-tb41-pi, plus fix reruns of unscored tasks). Gap-filling quants (middle rungs, Q8 for
 Qwen3.8-Flash-Next, low rungs for Muse/NemoChonk) come later. Report when all three are complete. Not covered:
 Qwen4 oQ4h-mtp (oMLX, Mac only, on hold).
+
+### Index v1 preview (2026-12-20 ~16:40 UTC)
+
+50% DeepSWE-113 + 50% TB 2.1, both Pi. "Pi (new)": DeepSWE Pi score from the migration runs (row complete,
+>= 110/113 scored); "terminus-2": Pi DeepSWE not finished yet, provisional. Top 20 of 56:
+
+| # | Index | DeepSWE | TB 2.1 | DeepSWE harness | Model |
+|---|---|---|---|---|---|
+| 1 | 83.4 | 77.0 | 89.8 | Pi | DeepSeek-V4.1-Flash FP8 (API) |
+| 2 | 82.7 | 82.3 | 83.0 | Pi | DeepSeek-V4.1-Flash UD-Q2_K_XL |
+| 3 | 79.4 | 77.0 | 81.8 | Pi | DeepSeek-V4.1-Flash UD-IQ2_XXS |
+| 4 | 77.1 | 73.5 | 80.7 | Pi | Muse Glimmer 1.5 Q8_0 |
+| 5 | 76.5 | 73.5 | 79.5 | Pi | DeepSeek-V4.1-Flash UD-IQ1_S |
+| 6 | 70.2 | 65.5 | 75.0 | Pi | Muse Glimmer 1.5 NVFP4 |
+| 7 | 69.2 | 64.6 | 73.9 | Pi | Muse Glimmer 1.5 UD-Q4_K_XL |
+| 8 | 66.0 | 59.3 | 72.7 | Pi | NemoChonk Nano 95B-A7B UD-Q4_K_XL |
+| 9 | 65.9 | 55.8 | 76.1 | Pi (new) | Qwen3.8-Flash-Next UD-Q4_K_XL |
+| 10 | 65.8 | 53.1 | 78.4 | Pi | NemoChonk Nano 95B-A7B UD-Q8_K_XL |
+| 11 | 64.5 | 57.5 | 71.6 | terminus-2 | Qwen3.8-Flash-Next UD-Q2_K_XL |
+| 12 | 62.9 | 53.1 | 72.7 | terminus-2 | Qwen4 NVFP4 (vLLM) |
+| 13 | 62.5 | 60.2 | 64.8 | terminus-2 | Qwen3.8-Flash-Next UD-IQ1_S |
+| 14 | 60.9 | 55.8 | 65.9 | terminus-2 | Qwen4 ThinkingCap Q4_K_M |
+| 15 | 60.6 | 53.1 | 68.2 | Pi (new) | Qwen4 FP8 (API, xhigh) |
+| 16 | 60.5 | 54.0 | 67.0 | terminus-2 | Qwen4 QUASAR Q4_K_XL |
+| 17 | 60.5 | 50.4 | 70.5 | Pi (new) | Qwen4 ThinkingCap FP8 (vLLM, xhigh) |
+| 18 | 60.2 | 52.2 | 68.2 | terminus-2 | Qwen4 QUASAR Q4_K_M |
+| 19 | 60.0 | 54.0 | 65.9 | terminus-2 | Qwen4 GSQ-RCO IQ3_S |
+| 20 | 59.3 | 50.4 | 68.2 | terminus-2 | Qwen4 Swift FP8 (vLLM, xhigh) |
+
+GSQ-RCO: IQ3_S #19; Q3_K_XL #21 (58.4), Q3_K #26, IQ3_XXS #27, Q4_K_S #30, Q2_K_XL #33, IQ2_S #39, Q3_K_XXS
+#41. Neighbouring rows 1-3 points apart are within each other's 95% intervals (one attempt per task).
+Early transfer evidence: the Qwen rows that already finished DeepSWE with Pi score lower than with
+terminus-2 (Qwen3.8-Flash-Next UD-Q4_K_XL 60.2 -> 55.8, ThinkingCap FP8 57.5 -> 50.4, EXL3 4.04 bpw 57.5
+-> 49.6, ThinkingCap Q8_0 59.3 -> 51.3), while Inkling FP4 API went up (32.7 -> 43.4). Script:
+<scratchpad>/index_v1.py.
 
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
