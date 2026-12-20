@@ -16,14 +16,22 @@ PLAN.md lists what is queued and why.
 A spec is the exact `hf jobs run` that scripts/launch_job.sh would make (image, command, env,
 flavor, labels, exposed port), captured with a stand-in `hf` on PATH, so a queued run is launched
 just as by hand, from the committed GIT_REF. Each job carries the label queue=<suite>__<key>; the
-controller launches a key again only if its last job ended in ERROR (at most MAX_TRIES times).
+controller launches a key again only if its last job ended in ERROR or was cancelled (at most MAX_TRIES
+times); before each GPU launch it counts the namespace's GPUs again.
 Secrets: only HF_TOKEN goes to the launched jobs (DeepSWE and Terminal-Bench need no other).
 
 Suites:
   deepswe40-pi   DeepSWE, 40-task subset (harbor_hf/benchmarks/subsets/deep-swe-40.txt), Pi,
                  1 attempt, same serving as each row's DeepSWE (terminus-2) run on the leaderboard
-  tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi
-  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M
+  tb41-pi        Terminal-Bench 4.1, 50 HF-runnable tasks (subsets/terminal-bench-4.1-50.txt), Pi (removed from the queue
+                 2026-12-18 in favour of TB 2.1; back as non-priority backfill from 2026-12-19)
+  tb21-pilot2-pi TB 2.1 pilot: Qwen4 UD-Q4_K_XL and UD-IQ1_S on all 89 tasks, Pi, priority
+  ctx-ab-pi2     Pi context-window A/B on Terminal-Bench 4.1: Qwen4 Q8_0 xhigh at 262k vs 1M (cancelled 2026-12-18)
+  tb21-pi        TB 2.1 with Pi, all 89 tasks, every leaderboard row except the pilot quants; priority
+  deepswe-t2-new DeepSWE all 113 tasks with terminus-2 for the two new models; priority
+  deepswe-pi-full  every other row on the rest of the 113 DeepSWE tasks (ROW_TASKS), Pi; new models on all 113
+  deepswe-rest-pi  the other 73 DeepSWE tasks (subsets/deep-swe-rest-73.txt), Pi, DeepSeek quants only;
+                 priority over the other suites
 """
 
 from __future__ import annotations
@@ -44,8 +52,9 @@ QUEUE_DIR = ROOT / "queue"
 SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
 NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
-CYCLE = int(os.environ.get("CYCLE", 600))
+CYCLE = int(os.environ.get("CYCLE", 180))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
+MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again
 
 GSQ = "GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
 INK = "GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support"
@@ -53,6 +62,14 @@ INK_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
 DSF = ("GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false "
        "LLAMA_ARGS=--override-tensor|per_layer_token_embd.weight=CPU")
 DSF_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
+MUSE = "GGUF_REPO=unsloth/Muse-Glimmer-1.5-30B-GGUF"
+MUSE_SAMPLING = "--temp 1.0 --top-p 0.95"
+# NemoChonk needs a newer llama.cpp than the image (b13119: "unknown model architecture: 'nemochonk'"):
+# llama.cpp master 28c8a81 built for sm80/90/120, and a chat template that accepts tool results (the
+# AtomicChat GGUF's own returned HTTP 400 on them); reasoning effort defaults to high, as in the model card.
+NEMO = ("GGUF_REPO=unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-nemochonk-build "
+        "LLAMA_BUILD_FILE=llama-server-nemochonk-sm80-90-120.tgz LLAMA_CHAT_TEMPLATE=harbor_hf/templates/nemochonk_tools.jinja")
+NEMO_SAMPLING = "--temp 1.0 --top-p 1.0 --min-p 0.005"
 
 # key | settings (space-separated KEY=VALUE; "|" in a value stands for a space) | parts.
 # The leaderboard's rows (OpenEvals/local-llm-leaderboard, DeepSWE pass rate in the comment), in
@@ -105,6 +122,16 @@ ROWS: list[tuple[str, str, int]] = [
     ("dsf-q2kxl", f"{DSF} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     ("dsf-iq2xxs", f"{DSF} GGUF_QUANT=UD-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
     ("dsf-iq1s", f"{DSF} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
+    # New models (user request 2026-12-18), not on the leaderboard yet: full DeepSWE only.
+    ("qwen4-piad-q8", "GGUF_REPO=harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
+    ("qwen4-exl3-16gb", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+    # New models (user request 2026-12-19): DeepSWE, TB 2.1 and TB 4.1 with Pi (suites new2-*). Sampling per
+    # the model cards: Muse Glimmer 1.5 temp 1.0 top-p 0.95; NemoChonk temp 1.0 top-p 1.0 min-p 0.005.
+    ("muse15-q8", f"{MUSE} GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15-q4", f"{MUSE} GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15-nvfp4", f"{MUSE} GGUF_QUANT=NVFP4 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("nemo-q8", f"{NEMO} GGUF_SUBDIR=UD-Q8_K_XL GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
+    ("nemo-q4", f"{NEMO} GGUF_SUBDIR=UD-Q4_K_XL GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
     # API reference rows (no GPU).
     ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
     ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
@@ -132,6 +159,108 @@ CTX_AB = [
 # FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
 # `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
 SUITES["deepswe40-pi-fix"] = dict(SUITES["deepswe40-pi"], fix=True)
+# The other 73 DeepSWE tasks with Pi for the DeepSeek quants, so they get a full 113-task Pi score
+# (DeepSWE-40 saturates near the top). Score with `deepswe40-pi-<row>-* deepswe-rest-pi-<row>-*`.
+# priority: while one of its jobs waits for GPUs of a kind, later non-priority jobs of that kind wait too.
+SUITES["deepswe-rest-pi"] = dict(SUITES["deepswe40-pi"], subset="deep-swe-rest-73.txt", priority=True,
+                                 rows=[r for r in ROWS if r[0].startswith("dsf-")])
+# Full DeepSWE (113 tasks) with Pi for every row (user decision 2026-12-18: DeepSWE-40 saturates, e.g.
+# DeepSeek quants at 85-90%). Per-row task lists come from ROW_TASKS=<json {row: [tasks]}>: the tasks a row
+# has no DeepSWE-40 Pi trial for (the other 73 for most rows; more for the cancelled Inkling/Flint runs,
+# all 113 for new models). Jobs hold at most ~40 tasks each (JOB_TIMEOUT 24h). Score a row with
+# `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-*` (the last run wins per task).
+_NEW = ("qwen4-piad-q8", "qwen4-exl3-16gb")
+_NEW2 = ("muse15-q8", "muse15-q4", "muse15-nvfp4", "nemo-q8", "nemo-q4")
+_LAST = ("inkling-", "flint-")  # cancelled for priority on 2026-12-18; run them after the others
+SUITES["deepswe-pi-full"] = dict(SUITES["deepswe40-pi"], row_tasks=True, max_part=40,
+                                 rows=[r for r in ROWS if r[0] in _NEW]
+                                 + [r for r in ROWS if r[0] not in _NEW and not r[0].startswith(("dsf-",) + _LAST)]
+                                 + [r for r in ROWS if r[0].startswith(_LAST)])
+SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r[0] not in _NEW + _NEW2])
+# TB 2.1 pilot (PLAN.md phase 6, taken over from the intelligence-index session 2026-12-18): Qwen4 GGUFs
+# on all 89 tasks with Pi; Q8_0 runs as job 6b254926b74d0456bbad5599 (launched by hand). Priority: they got
+# the RTX PRO 6000 that was being held for them.
+TB21_PILOT = [
+    ("qwen4-ud-q4-k-xl", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+    ("qwen4-ud-iq1-s", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+]
+SUITES["tb21-pilot2-pi"] = dict(env="BENCHMARK=terminal-bench-2-1 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 "
+                                    "JOB_TIMEOUT=30h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
+                                subset=None, rows=TB21_PILOT, priority=True)
+# TB 2.1 with Pi for every leaderboard row (user, 2026-12-18: PLE cancelled for now, TB 2.1 and DeepSWE
+# get the GPUs). The three Qwen4 pilot quants (Q8_0, UD-Q4_K_XL, UD-IQ1_S) are covered by the pilot
+# jobs. One job per row: TB 2.1 is short (at most ~42 agent-hours per model).
+_TB21_SKIP = ("qwen4-q8", "qwen4-q4", "qwen4-iq1")
+SUITES["tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], priority=True,
+                         rows=[(k, s, 1) for k, s, _ in ROWS if k not in _TB21_SKIP + _NEW2 and not k.startswith("dsf-")]
+                         + [(k, s, 1) for k, s, _ in ROWS if k.startswith("dsf-")])
+# Reruns of the DeepSeek Pi tasks left without a reward after deepswe40-pi + deepswe-rest-pi
+# (FIX_TASKS=<json {row: [tasks]}>); jobs are named deepswe-rest-pi-<row>-fix.
+SUITES["deepswe-rest-pi-fix"] = dict(SUITES["deepswe-rest-pi"], fix=True, fix_prefix="deepswe-rest-pi")
+# DeepSWE, all 113 tasks, terminus-2 (the index v1 harness) for the two new models.
+SUITES["deepswe-t2-new"] = dict(env="BENCHMARK=deep-swe N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=30h "
+                                    "TRACES_REPO=OpenEvals/deep-swe-harbor-traces",
+                                subset=None, rows=[r for r in ROWS if r[0] in _NEW], priority=True)
+# deepswe-t2-new split (user, 2026-12-18 ~21:45 UTC): the single jobs were cancelled and their unfinished
+# tasks (ROW_TASKS={row: [tasks]}) spread over 4 jobs per model; score with
+# `harbor_hf.scoring deepswe-t2-new-<row> deepswe-t2-new-split-<row>-1..4`.
+SUITES["deepswe-t2-new-split"] = dict(SUITES["deepswe-t2-new"], row_tasks=True, max_part=28)
+# The new models on all 113 DeepSWE tasks with Pi, 4 jobs each (user, 2026-12-18 ~22:30 UTC: switched from
+# terminus-2, whose runs were cancelled, since DeepSWE moves to Pi). Same Pi settings as the DeepSeek
+# runs (deepswe40-pi env). ROW_TASKS={row: [all 113 tasks]}; jobs deepswe-pi-new-<row>-1..4.
+SUITES["deepswe-pi-new"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=True,
+                                rows=[r for r in ROWS if r[0] in _NEW])
+# TB 4.1 + Pi back as backfill (user, 2026-12-19 ~00:05 UTC: "add more TB 4.1 evals given we have available
+# H200s"): every row, one job each (DeepSeek too, like tb21-pi), not priority, so it only takes GPUs
+# that nothing else in the queue needs. Same settings as the 4 tb41-pi jobs still running.
+SUITES["tb41-pi"] = dict(SUITES["tb41-pi"], rows=[(k, s, 1) for k, s, _ in ROWS if k not in _NEW2])
+# Muse Glimmer 1.5 and NemoChonk Nano Preview (unsloth GGUFs), user 2026-12-19: TB 2.1 first (shows quickly
+# whether they load and call tools), then DeepSWE (all 113, 4 jobs each) and TB 4.1, all Pi, priority.
+_N2 = [r for r in ROWS if r[0] in _NEW2 and r[0].startswith("muse15")]
+_NEMO = [r for r in ROWS if r[0].startswith("nemo-")]
+SUITES["new2-tb21-pi"] = dict(SUITES["tb21-pilot2-pi"], rows=_N2, priority=True)
+SUITES["new2-deepswe-pi"] = dict(SUITES["deepswe-pi-new"], rows=_N2)
+SUITES["new2-tb41-pi"] = dict(SUITES["tb41-pi"], rows=_N2, priority=True)
+# Reruns of TB 2.1 tasks left without a reward (FIX_TASKS={row: [tasks]}); jobs tb21-pi-<row>-fix.
+SUITES["tb21-pi-fix"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi")
+# Reruns of the new models' DeepSWE Pi tasks without a reward; jobs deepswe-pi-new-<row>-fix.
+SUITES["deepswe-pi-new-fix"] = dict(SUITES["deepswe-pi-new"], fix=True, fix_prefix="deepswe-pi-new", row_tasks=False)
+# NemoChonk on the newer llama.cpp build (user, 2026-12-19 ~09:40 UTC). Own suites: new2-tb21-pi's nemo
+# rows used up their tries on b13119. TB 2.1 first; DeepSWE and TB 4.1 once it loads and calls tools.
+SUITES["nemo-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_NEMO)
+SUITES["nemo-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_NEMO)
+SUITES["nemo-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_NEMO)
+SUITES["new2-deepswe-pi-fix"] = dict(SUITES["new2-deepswe-pi"], fix=True, fix_prefix="new2-deepswe-pi", row_tasks=False)
+# Second TB 4.1 attempt for every row, lowest-priority backfill so no allowed GPU idles (user, 2026-12-19
+# 10:15: "use all allowed compute at all times"). RTX rows first. Score a row with tb41-pi-<row> +
+# tb41-pi-r2-<row> (2 attempts per task).
+_T41 = SUITES["tb41-pi"]["rows"]
+SUITES["tb41-pi-r2"] = dict(SUITES["tb41-pi"], priority=False,
+                            rows=sorted(_T41, key=lambda r: "rtx-pro-6000" not in r[1]))
+# TB 2.1 reruns, 2026-12-19 11:40 UTC (FIX_TASKS): the two torch-* tasks for every row (their verifier
+# needs cpu-xl, see terminal_bench_2_1.yaml) plus the other unscored tasks of the rows short of 85/88.
+# Jobs tb21-pi2-<row>-fix (a new prefix so earlier tb21-pi-<row>-fix results are kept).
+SUITES["tb21-pi-fix2"] = dict(SUITES["tb21-pi"], fix=True, fix_prefix="tb21-pi2",
+                              rows=SUITES["tb21-pi"]["rows"] + TB21_PILOT + [r for r in ROWS if r[0] == "qwen4-q8"] + _N2)
+# TB 2.1 reruns with the unconfined verifier (2026-12-19 12:50 UTC, HF_JOBS_VERIFIER_NETWORK=public in
+# terminal_bench_2_1.yaml): the tasks no run had ever solved, most of whose tests reach servers on localhost
+# (FIX_TASKS={row: [tasks]}), for every row incl. NemoChonk. Jobs tb21-pi3-<row>-fix, read last.
+SUITES["tb21-pi-fix3"] = dict(SUITES["tb21-pi-fix2"], fix_prefix="tb21-pi3",
+                              rows=SUITES["tb21-pi-fix2"]["rows"] + _NEMO)
+# TB 4.1 again with the unconfined verifier (user, 2026-12-19 ~15:45 UTC: "Rerun the TB 4.1 first attempts with
+# the fixed verifier"). tb41-pi / tb41-pi-r2 ran with the confined verifier and were cancelled; their results
+# are not used. tb41-pv-<row> = attempt 1 (priority, after the TB 2.1 reruns), tb41-pv2-<row> = attempt 2
+# (backfill, RTX rows first; also Muse and NemoChonk, whose attempt 1 is new2-tb41-pi / nemo-tb41-pi).
+SUITES["tb41-pv"] = dict(SUITES["tb41-pi"], priority=True)
+SUITES["tb41-pv2"] = dict(SUITES["tb41-pi-r2"], priority=False, rows=SUITES["tb41-pi-r2"]["rows"] + _N2 + _NEMO)
+# DeepSWE moves to Pi (user, 2026-12-19 ~22:15 UTC, after the TB 2.1 report): every row whose DeepSWE score is
+# terminus-2 gets the DeepSWE tasks it has no Pi reward for yet (ROW_TASKS={row: [tasks]}: the 113 minus those
+# scored in deepswe40-pi-<row>[-fix] / deepswe-pi-full-<row>-*), same Pi settings as deepswe40-pi, <=29 tasks
+# per job. Score a row with `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-*`.
+# Queued after tb41-pv and before tb41-pv2.
+SUITES["deepswe-pi-mig"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=False,
+                                rows=[r for r in SUITES["deepswe-pi-full"]["rows"] if r[0] not in _NEW + _NEW2
+                                      and r[0] not in ("api-qwen4", "api-dsf")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -181,8 +310,12 @@ print("captured huggingface/000000000000000000000000")
 def build(suite: str, only: list[str]) -> None:
     cfg = SUITES[suite]
     rows = cfg.get("rows", ROWS)
-    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t]
+    # subset None: the profile's default tasks (all of them); TASKS is not set.
+    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t] if cfg.get("subset") else None
     fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
+    row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
+    if row_tasks is not None:
+        rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
     if fix is not None:
         rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
     specs = []
@@ -194,10 +327,11 @@ def build(suite: str, only: list[str]) -> None:
             if only and key not in only:
                 continue
             for i in range(parts):
-                part = fix[key] if fix is not None else tasks[i::parts]
+                src = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)
+                part = src if fix is not None or src is None else src[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
-                env = dict(base, **_kv(cfg["env"]), **_kv(settings), TASKS=",".join(part),
-                           JOB_NAME=(f"deepswe40-pi-{key}-fix" if fix is not None else
+                env = dict(base, **_kv(cfg["env"]), **_kv(settings), **({"TASKS": ",".join(part)} if part is not None else {}),
+                           JOB_NAME=(f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix" if fix is not None else
                                      f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
@@ -211,8 +345,9 @@ def build(suite: str, only: list[str]) -> None:
                 spec = json.loads(lines[0])
                 spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
                 spec["labels"]["queue"] = f"{suite}__{spec['key']}"
+                spec["priority"] = bool(cfg.get("priority"))
                 specs.append(spec)
-                print(spec["key"], spec.get("flavor"), len(part), "tasks")
+                print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)
     out = QUEUE_DIR / f"{suite}.json"
     old = json.loads(out.read_text()) if out.exists() and only else []
@@ -265,7 +400,7 @@ def state_of(spec, by_queue) -> str:
     last = js[-1].status.stage
     if last in ("RUNNING", "SCHEDULING"):
         return "live"
-    if last == "ERROR" and len(js) < MAX_TRIES:
+    if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
         return "pending"  # relaunch
     return last.lower()
 
@@ -285,10 +420,26 @@ def cycle(api, specs, dry=False) -> bool:
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
+    reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
     for s in pending:
         kind, n = gpus(s.get("flavor"))
+        if kind in reserved and not s.get("priority"):
+            continue
         if kind and used[kind] + n > CAPS[kind]:
+            if s.get("priority"):
+                reserved.add(kind)
             continue  # a smaller job further down may still fit
+        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
+            # Near a cap: other sessions launch into the same caps, so count again right before launching
+            # (their just-launched jobs can take a few seconds to show in the list). Far from it, launch
+            # straight away: a namespace listing takes ~1 min, which held refills to one job a minute.
+            time.sleep(5)
+            fresh, _ = snapshot(api)
+            used[kind] = max(used[kind], fresh[kind])
+            if used[kind] + n > CAPS[kind]:
+                if s.get("priority"):
+                    reserved.add(kind)
+                continue
         if dry:
             say("DRY launch", s["labels"]["queue"], s.get("flavor"))
         else:
@@ -332,14 +483,15 @@ def main() -> None:
                 s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
         packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
         assert len(packed) < 120_000, len(packed)
-        code = base64.b64encode(Path(__file__).read_bytes()).decode()
+        code = base64.b64encode(zlib.compress(Path(__file__).read_bytes(), 9)).decode()  # env size limit
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
-                        command=["bash", "-c", "pip -q install huggingface_hub && echo $CODE_B64 | base64 -d > /q.py "
+                        command=["bash", "-c", "pip -q install huggingface_hub && python -c \"import base64,os,zlib;"
+                                 "open('/q.py','wb').write(zlib.decompress(base64.b64decode(os.environ['CODE_B64'])))\" "
                                  f"&& python -u /q.py run {' '.join(args)}"],
                         env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
-                        labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)})
+                        labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)[:100]})
         print("controller job", j.id)
     else:
         sys.exit(__doc__)

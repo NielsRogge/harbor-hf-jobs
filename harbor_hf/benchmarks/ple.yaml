@@ -49,6 +49,23 @@ scoring:
             fill-compaction-acceptance, fire-solve-convergence, footing-settlement-verification,
             les-mesh-resolution, permission-to-operate-memo, pre-application-capacity-response,
             shoring-design-verification, solar-supplemental-review, solar-witness-test-package]
+  # Judge-free subset for the local-LLM leaderboard's intelligence index (TASKS=set:no-judge,
+  # score with --task-set no-judge): the 12 tasks graded by `checks` alone (no Claude judge),
+  # minus the three drawing-heavy data-hall tasks (data-hall-device-takeoff, data-hall-mep-routing,
+  # data-hall-mep-routing-offset: ~0 for every model, and they reward image input). On 16
+  # model/harness configs (2026-12-17) it ranks them like all 29 tasks (Spearman 0.93) with a
+  # wider spread (4.5-35.3 vs 15.2-35.3); 0.87 without data-center-site-model, so it leans on it.
+  task_sets:
+    no-judge:
+      - cooling-water-flush-plan
+      - data-center-site-model
+      - division-26-specifications
+      - frame-extension-method
+      - heat-rejection-life-cycle-cost
+      - mv-conveyance-study
+      - roof-deck-design
+      - seismic-diaphragm-shear
+      - wind-diaphragm-shear
 traces:
   repo: OpenEvals/ple-harbor-traces
   job_prefix: ple

@@ -134,6 +134,7 @@ def main(argv: list[str] | None = None) -> None:
                     help="scan passing trials' traces for outside fetches (default: profile scoring.audit)")
     ap.add_argument("--exclude-set", action="append", default=[],
                     help="also exclude a named list from the profile's scoring.exclude_sets")
+    ap.add_argument("--task-set", help="score only this list from the profile's scoring.task_sets")
     a = ap.parse_args(argv)
     profile = benchmark.load(a.benchmark)
     repo = a.repo or profile.fmt(profile.traces.get("repo"))
@@ -149,6 +150,13 @@ def main(argv: list[str] | None = None) -> None:
     if excluded:
         print(f"Excluded: {', '.join(sorted(excluded))}")
     tasks = [t for t in ids if t not in excluded]
+    if a.task_set:
+        keep = set(profile.task_set(a.task_set))
+        if missing := keep - set(ids):
+            raise SystemExit(f"Task set {a.task_set!r} names tasks the profile lacks: {sorted(missing)}")
+        tasks = [t for t in tasks if t in keep]
+        chosen = {t: v for t, v in chosen.items() if t in keep}
+        print(f"Task set {a.task_set}: {len(tasks)} tasks")
     print(report(profile, tasks, chosen))
     if a.audit if a.audit is not None else profile.scoring.get("audit", False):
         print()

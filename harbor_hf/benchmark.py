@@ -32,6 +32,8 @@ where traces go. harbor_hf.run and harbor_hf.scoring read it; the sandbox backen
                                   # solved: count of tasks whose reward >= threshold
       threshold: 0.95
       subsets: {}                 # name -> list of task ids or a regex, reported separately
+      task_sets: {}               # name -> fixed list of task ids: TASKS=set:NAME[:I/N] runs it
+                                  # (part I of N), `harbor_hf.scoring --task-set NAME` scores it
     traces:
       repo: OpenEvals/ple-harbor-traces
       job_prefix: ple
@@ -134,6 +136,20 @@ class Profile:
 
     def default(self, key: str, fallback: Any = None) -> Any:
         return self.defaults.get(key, fallback)
+
+    def task_set(self, spec: str) -> list[str]:
+        """Resolve `set:NAME` or `set:NAME:I/N` (part I of N, every N-th task from I) to task ids."""
+        name, _, part = spec.removeprefix("set:").partition(":")
+        sets = self.scoring.get("task_sets") or {}
+        if name not in sets:
+            raise SystemExit(f"Unknown task set {name!r}; the profile has {sorted(sets)}")
+        ids = list(sets[name])
+        if part:
+            i, n = (int(x) for x in part.split("/"))
+            if not 1 <= i <= n:
+                raise SystemExit(f"Bad task-set part {part!r}: want I/N with 1 <= I <= N")
+            ids = ids[i - 1::n]
+        return ids
 
 
 _REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")

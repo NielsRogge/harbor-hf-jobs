@@ -1,0 +1,46 @@
+# Terminal-Bench 2.1 (harborframework/terminal-bench-2.1): 89 tasks, a private mirror of
+# github.com/harbor-framework/terminal-bench-2-1 at 7131e43. The Hub repo has no tags, so the
+# revision is pinned to a commit. A separate repo from Terminal-Bench 3.x/4.x (terminal_bench.yaml).
+# Local-sized models score roughly 25-75% on its Hub leaderboard (4.1: 0-15% for our quants), so
+# it can separate quants; piloted with Pi as a candidate for the local-LLM leaderboard index.
+# All 89 tasks run in one sandbox each (no docker-compose, no GPU) and name a prebuilt public
+# image (docker_image in task.toml), so even financial-document-processor's multi-stage
+# Dockerfile needs no replay. Agent time limits are mostly 15-30 min (two tasks over 1 h).
+name: terminal-bench-2-1
+title: Terminal-Bench 2.1
+# Internet for in-sandbox agents through a URL filter that refuses the benchmark's own sources
+# (terminal_bench_2_1.py; TB21_URL_FILTER=0 turns it off).
+prepare: harbor_hf.benchmarks.terminal_bench_2_1:prepare
+source:
+  type: hf
+  repo: harborframework/terminal-bench-2.1
+  repo_type: dataset
+  revision: "${TB21_REVISION:-3e235dff6880252a587fa479c09bcb1e16edf2eb}"   # DATASET_REVISION also overrides
+  tasks_dir: tasks
+sandbox:
+  # The verifier runs unconfined (from 2026-12-19 12:50 UTC), as on Docker: torch-pipeline-parallelism and
+  # torch-tensor-parallelism start a gloo process group on localhost, which the confined verifier's
+  # Landlock rules block, so their tests hung until the verifier timeout in every earlier run.
+  HF_JOBS_VERIFIER_NETWORK: public
+  # torch-pipeline-parallelism and torch-tensor-parallelism: their test suites (CPU torch) exceed the
+  # 2250 s verifier limit on cpu-basic, so every run before 2026-12-19 11:40 UTC left them unscored.
+  HF_JOBS_TASK_FLAVORS: "torch-pipeline-parallelism=cpu-xl,torch-tensor-parallelism=cpu-xl"
+agents:
+  terminus-2: {}
+  pi: {}
+  mini-swe-agent: {version: 2.4.6, max_turns: 500}
+harbor:
+  # TIMEOUT_MULTIPLIER scales the agent and verifier timeouts: 2.5 for llama.cpp quants, as deep-swe.
+  timeout_multiplier: "${TIMEOUT_MULTIPLIER:-1.0}"
+  environment_build_timeout_multiplier: "${BUILD_TIMEOUT_MULTIPLIER:-3}"
+scoring:
+  metric: mean
+traces:
+  repo: OpenEvals/terminal-bench-harbor-traces
+  job_prefix: "tb21-{revision7}"
+  card: harbor_hf/dataset_card_terminal_bench.md
+defaults:
+  tasks: all
+  skip_unsupported: true
+  n_attempts: 1
+  n_concurrent: 4

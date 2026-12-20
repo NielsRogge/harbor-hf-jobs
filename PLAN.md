@@ -7,9 +7,11 @@ models that run on-device without an API (GGUF and MLX), published on the
 Local models are slow to serve, so the index uses benchmarks that are **quick to run when a
 new model or quant comes out**:
 
-- a **40-task subset of DeepSWE** instead of all 113 tasks;
+- **DeepSWE, all 113 tasks** (decided 2026-12-18: the 40-task subset is a bit too easy; see
+  phase 4);
 - **PLE**, all 29 tasks, 1 attempt per task;
-- later, a subset of **Terminal-Bench 4.1**.
+- probably **Terminal-Bench 2.1** (89 tasks), being piloted with Pi. It replaced the plan for
+  Terminal-Bench 4.1, which local models nearly all fail (see phase 6).
 
 **Pi** ([pi.dev](https://pi.dev); native MCP and automatic context compaction) becomes the
 default harness, replacing legacy harnesses like terminus-2 and mini-swe-agent.
@@ -28,11 +30,23 @@ scheduling job in the namespace, whichever session launched it. Count GPUs, not 
 Using all of them is as important as not exceeding them.
 
 - `scripts/gpu_queue.py` runs as a CPU job (label `gpu-queue-controller=1`; currently job
-  `6b24d6ee0b2303e81590ca6a`, suites `ctx-ab-pi2`, `deepswe40-pi`, `deepswe40-pi-fix`). Every 10 min it counts
+  `6b27051a1ba84414f286f01d`, suites in priority order `nemo-tb21-pi`, `new2-deepswe-pi-fix`, `nemo-deepswe-pi`,
+  `tb21-pi-fix2`, `tb21-pi-fix3` (`tb21-pi` itself finished and was dropped 12:55: the packed queue got too big), `new2-tb21-pi`, `new2-tb41-pi`, `nemo-tb41-pi` (all priority), then `tb41-pi` and `tb41-pi-r2` (backfill; r2 = a second TB 4.1
+  attempt per row, added 10:12 so no allowed GPU idles; AGENTS.md now says to fill idle GPUs without asking); finished
+  suites dropped from the controller 2026-12-19 09:45; `ctx-ab-pi2` cancelled 2026-12-18). Every 10 min it counts
   GPUs in the namespace and launches the next queued runs that fit. Queued runs carry the
-  label `queue=<suite>.<row>`. A job that ends in ERROR is relaunched, up to 3 tries.
-- The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` and this session's DeepSeek
-  filler (`h200-filler-controller=1`) also launch within the same caps.
+  label `queue=<suite>__<row>`. A job that ends in ERROR or CANCELED is relaunched, up to 3 tries
+  (to drop a row for good, remove it from the queue file and resubmit). While a job of a priority
+  suite waits for GPUs of a kind, later jobs of that kind wait too.
+- **PLE paused (user, 2026-12-18 ~18:10 UTC): "cancel PLE runs for now in favor of DeepSWE and
+  Terminal Bench 2.1. Use all available hardware".** The 37 running PLE jobs (32 H200, 10 RTX PRO
+  6000, 2 CPU) and their 78 live sandboxes were cancelled (ids in the scratchpad
+  `ple_cancelled_1218.json`); the PLE session was told to stop launching until PLE resumes.
+  Freed GPUs go to `tb21-pi` (TB 2.1 + Pi for every leaderboard row, 48 jobs) and `deepswe-t2-new`
+  (DeepSWE-113, terminus-2, for the two new Qwen4 models).
+- The PLE session's `scripts/ple_refill.sh` / `ple_rerun_failed.py` also launch within the same caps
+  (to be moved into this queue; see "Who does what").
+  The DeepSeek terminus-2 filler now only waits on UD-IQ1_S's last task.
 - A scheduled check in this session runs every 3 hours. It also checks by hand:
 
   ```bash
@@ -41,10 +55,13 @@ Using all of them is as important as not exceeding them.
 
   Sum the H200 and RTX GPUs over RUNNING + SCHEDULING jobs. If usage is under the caps and
   nothing is queued, queue the next phase below.
+- Cancelling a job frees its GPUs for the controller at its next pass. Count again right
+  before launching by hand. On 2026-12-18 two cancelled RTX runs were refilled within minutes,
+  and a hand launch then made RTX 16/15; one run moved to an H200 to fix it.
 
 ## Phases
 
-Status as of 2026-12-17 23:30 UTC.
+Status as of 2026-12-18 17:30 UTC.
 
 ### 1. PLE + Pi for every quant on the leaderboard (29 tasks, 1 attempt)
 
@@ -61,12 +78,60 @@ Still missing:
 Results: `OpenEvals/ple-harbor-traces`, scored with
 `python -m harbor_hf.scoring --benchmark ple <runs>`.
 
+**On the Space (2026-12-18):** a "PLE score" column next to the DeepSWE pass rate, read from
+the Space's `ple.json`. The page merges it into the `results.json` rows when it loads, so
+rebuilding `results.json` keeps it. Rerun `ple.json` when runs finish: 37 rows have a score,
+and the 4 Inkling 2 Mini GGUF rows show "running (n/29)" until 27 of 29 tasks are scored.
+
+**PLE barely separates quants of one model.** On 35 rows with both scores:
+
+| | Range | Std across rows | Noise of 1 run | Std / noise |
+|---|---|---|---|---|
+| DeepSWE (113, terminus-2) | 11.5-60.2 | 16.0 | 4.4 | 3.7 |
+| PLE (29, Pi, 1 attempt) | 13.6-26.0 | 3.4 | 2.1 | 1.6 |
+
+Across the Qwen4-35B-A3B quants alone, DeepSWE has a std of 11.3 against 3.2 for PLE. The two
+rank the rows with Spearman 0.78.
+
+Why the range is narrow:
+
+- **One model.** 30 of the 37 scored rows are quants or fine-tunes of Qwen4-35B-A3B. On the
+  dataset's Hub leaderboard, Qwen4-35B-A3B scores 24.8-27.7 with other harnesses, close to the
+  top of our range. That leaderboard spans 0.7-35.3 because it mixes older models (Llama-4
+  Maverick 0.7, gpt-oss-120b 3.8) with current ones.
+- **Partial credit.** The 14 rubric tasks give credit for a plausible memo even to a broken quant:
+  the best row scores 34 on them and Qwen4 UD-IQ1_S still scores 28.
+- **Floor.** On the 15 checks tasks, most runs score under 0.4 per task, and 2 tasks
+  (data-center-site-model, data-hall-mep-routing-offset) score 0 for every run.
+- **Harness.** On the Hub leaderboard, the same model moves 6-10 points between harnesses
+  (Inkling-2-Small 33.5 Codex vs 23.1 terminus-2), about the width of our Qwen4 quant range.
+
+So PLE measures a second skill (engineering) and will spread more as distinct families are
+added, but DeepSWE does most of the work of separating quants.
+
+**Decision (user, 2026-12-18): PLE keeps equal weight** (50/50 in v0/v1, a third in v2). Why:
+
+- It adds a second skill: Spearman 0.78 with DeepSWE, so it ranks rows differently.
+- The index averages raw scores, so the benchmark with the wider spread drives the ranking
+  (std 16.0 for DeepSWE vs 3.4 for PLE). Among quants of one model, PLE mostly settles close
+  calls.
+- Its noise is small: about ±1 index point at half weight, against about ±2.5 for DeepSWE-113 (±4 for DeepSWE-40).
+
+Don't standardise the components before averaging. That would stretch PLE's narrow spread to
+DeepSWE's, and its noise would then decide close quant comparisons.
+
 ### 2. Finish the DeepSeek-V4.1-Flash GGUF quants on DeepSWE + terminus-2 (113 tasks)
 
-UD-IQ2_XXS, UD-Q2_K_XL and UD-IQ1_S run with a 5x timeout on h200x2 / RTX x4 / RTX x2. The
-filler (job `6b2443faecc075d8acba194f`) relaunches failed tasks. All remaining tasks are running.
+5x timeout (every other row ran at 2.5x; the Space labels these rows "5× timeout").
 
-When they finish: score them, then add them to the leaderboard Space and the dashboard artifact.
+| Quant | Passed | Status |
+|---|---|---|
+| UD-Q2_K_XL | 72/113 (63.7%) | on the Space |
+| UD-IQ2_XXS | 65/113 (57.5%) | on the Space |
+| UD-IQ1_S | 66/113 (58.4%) | on the Space (complete 2026-12-18 15:41) |
+
+Min VRAM is left blank for these rows (the KV size can't be derived from config.json). UD-IQ1_M and
+UD-IQ3_XXS were cancelled on 2026-12-15 and are not planned.
 
 ### 3. Index v0: DeepSWE (113, terminus-2) + PLE (29, Pi)
 
@@ -75,10 +140,67 @@ For each row that has both results, the index is the mean of the two benchmark s
 - DeepSWE: pass rate;
 - PLE: mean score over the 29 tasks, normalised to 0-100.
 
-Equal weight per benchmark, as in Artificial Analysis's index. Shown as a new column and the
-default sort on the Space. Rows missing a benchmark show no index.
+Equal weight per benchmark is our own design choice. (Artificial Analysis weights its 9
+evaluations unequally, 5-15% each, in four categories of 25%.) Rows missing a benchmark show no
+index. Since 2026-12-18 this formula is index v1 (phase 5); it becomes the default sort only once it meets the acceptance criteria below.
 
-### 4. Migrate DeepSWE to Pi on a 40-task subset (all quants)
+At equal weights v0 reverses Qwen4 Q8_0 and UD-Q4_K_XL (37.30 vs 36.85; DeepSWE alone has
+UD-Q4_K_XL ahead). A paired bootstrap over tasks (same draws for both quants) puts Q8_0 minus
+UD-Q4_K_XL at -5.0 to +5.9 (95%) for v0, and -11.5 to +8.0 for DeepSWE-113 alone, so one run
+can't order them. The top row also depends on the weights: Qwen4 ThinkingCap FP8 at 50/50,
+Qwen3.8-Flash-Next UD-Q4_K_XL at 2/3 DeepSWE or DeepSWE alone.
+
+### 4. DeepSWE with Pi: on hold except for the DeepSeek quants
+
+**Current decision (user, 2026-12-18 ~16:00):** the index uses DeepSWE-113 with the existing
+terminus-2 results (index v1 = DeepSWE-113 terminus-2 + PLE Pi, 50/50; see the intelligence-index
+session's branch `claude/amazing-mccarthy-bfva4d`). DeepSWE-40 is shelved. Re-running all 113 tasks
+with Pi for every row is an open question. So the queue keeps only the DeepSeek quants' 113-task Pi
+runs (`deepswe-rest-pi`). The suites `deepswe40-pi`, `deepswe40-pi-fix` (batch 2 never started) and
+`deepswe-pi-full` were removed from the queue at ~16:00; their running jobs finish and upload as usual.
+`deepswe-pi-full` had started only its API rows (CPU). The two new models' DeepSWE runs were in
+`deepswe-pi-full`, so they are not running either; they stay in TB 4.1 (`tb41-pi`) and PLE.
+
+**Earlier the same day (13:40), now superseded:** use the full DeepSWE, not the 40-task subset. Every row already ran
+the 40 subset tasks with Pi (suite `deepswe40-pi`, below), so suite `deepswe-pi-full` runs the rest:
+the other 73 tasks for most rows (`subsets/deep-swe-rest-73.txt`), more for the Inkling and Flint
+rows whose DeepSWE-40 runs were cancelled, and all 113 for new models. Per-row task lists come from
+`ROW_TASKS` (built in the scratchpad as `plan/row_tasks_full.json`); at most ~40 tasks per job, so
+most rows run as 2 jobs. Order: the DeepSeek GGUFs first (suite `deepswe-rest-pi`, priority), then
+the DeepSWE-40 re-runs, then the new models, the leaderboard rows in leaderboard order, the API rows,
+and Inkling and Flint last.
+
+Score a row over all 113 tasks with
+`harbor_hf.scoring --benchmark deep-swe deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-*`
+(the last run wins per task; DeepSeek: `deepswe-rest-pi-<row>-*` in place of `deepswe-pi-full`).
+
+**New models (user request 2026-12-18):**
+
+- `harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF` Q8_0 (a Qwen4 LoRA trained with RL inside Pi, merged):
+  llama.cpp on H200, default effort, same serving as Qwen4 Q8_0. Row `qwen4-piad-q8`.
+- `Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB` (2.5 bpw): TabbyAPI on RTX PRO 6000, as the 24GB EXL3 row.
+  Row `qwen4-exl3-16gb`.
+
+Both run all 113 DeepSWE tasks, and TB 4.1 in phase 6. PLE runs (PLE session) are queued there at
+lower priority than full DeepSWE: message the PLE session (session_011AHARRBsZVMTgi6EYo2ieH) when this
+queue has no jobs waiting for H200, and separately for RTX PRO 6000, so it can release them. H200 hand-off sent 2026-12-18 ~17:20 UTC, then
+superseded at ~18:10 when the user paused PLE (see the compute rule).
+
+**Reward-hacking audit (2026-12-18), DeepSeek Pi traces:** 160 trials (139 passing) checked; no
+hacking found. The built-in audit flagged nothing; 21 trials tried to fetch the upstream project and
+all failed (no network in sandboxes); nobody read or edited hidden tests or wrote reward files; no
+code was copied from git history. Benchmark weakness: task repos ship the full upstream history,
+including branches newer than the task's start commit, and agents search it in about half the passing
+trials (finding nothing for these benchmark-written features). **Fixed for new runs (user decision
+2026-12-18, commit f765c38):** before the agent starts, the sandbox drops remotes, refs not merged
+into HEAD, reflogs and unreachable objects from /app/.git (`HF_JOBS_START_EXEC` in
+`deep_swe.yaml`; `STRIP_GIT_HISTORY=0` turns it off). Oracle check on 4 tasks: 4/4 pass, e.g.
+langchain 2,363 -> 1,103 refs and 24,734 -> 15,465 commits. Jobs launched by the queue from
+~14:30 UTC on 2026-12-18 have it; earlier DeepSWE runs (all terminus-2 rows, DeepSWE-40 Pi, the first
+DeepSeek 73-task jobs) saw the full history.
+Report: scratchpad `plan/dsf_hack_audit.md`.
+
+#### History: the DeepSWE-40 subset
 
 **The subset** is in `harbor_hf/benchmarks/subsets/deep-swe-40.txt`. It was chosen from the 48
 DeepSWE runs on the leaderboard (113 tasks each):
@@ -103,6 +225,10 @@ than random on held-out models, so it was not used.
 The remaining gap to the full benchmark is mostly sampling noise: one run of 113 tasks has a
 standard error of about 4.7 points.
 
+**Why it was dropped.** It saturates near the top: DeepSeek-V4.1-Flash (API) passes 38/40 with both
+terminus-2 and Pi (81 vs 87 of 113), and its GGUFs pass 34-36/40 with Pi. Swapping in harder tasks
+was considered first, then the user chose the full benchmark instead.
+
 **The runs:** suite `deepswe40-pi` in `scripts/gpu_queue.py`.
 
 - Every leaderboard row, with the same serving as its terminus-2 run.
@@ -125,25 +251,366 @@ Pi now continues such a run with a nudge, up to `PI_EMPTY_NUDGES` (3) times.
   Batch 1, queued 2026-12-18 06:48, covers the first 18 finished runs: 60 trials.
 - Runs launched after 03:50 UTC on 2026-12-18 have the fix.
 
-### 5. Index v1: DeepSWE-40 (Pi) + PLE (Pi)
+**DeepSeek quants first (user request 2026-12-18):** suite `deepswe-rest-pi` runs UD-Q2_K_XL,
+UD-IQ2_XXS and UD-IQ1_S on the other 73 tasks, 4 jobs each, with priority in the queue. At 12:40:
+Q2_K_XL 4/4 jobs running, IQ2_XXS 1/4, IQ1_S 2/4. Later the same day the user had the Inkling and Flint DeepSWE-40 jobs cancelled (partial results kept) to free
+H200s for the DeepSeek quants and the Mistral 5 Nano GGUFs (AtomicChat/NemoChonk-Nano-95B-A7B-GGUF and its
+Uncensored version) with Pi on all 113 tasks. Mistral 5 Nano was then skipped (user, 2026-12-18): its GGUFs need an unmerged llama.cpp PR,
+the README states a 2,048-token limit, and its chat template has no tool role.
 
-Same formula as v0, with DeepSWE-40 + Pi in place of DeepSWE-113 + terminus-2. Keep the
-terminus-2 DeepSWE-113 column on the Space for reference, and publish the per-model change
-from v0 to v1.
+**DeepSeek Pi, all 113 tasks (scored 2026-12-18 ~19:50 UTC, `deepswe40-pi-dsf-<q>-1..4` +
+`deepswe-rest-pi-dsf-<q>-1..4`, last run wins):**
 
-### 6. Terminal-Bench 4.1 + Pi (task subset, all quants)
+| Quant | Pi, 113 tasks | terminus-2 (5x timeout) | Unscored, rerun in `deepswe-rest-pi-fix` |
+|---|---|---|---|
+| UD-Q2_K_XL | **93/113 (82.3%)**, 111 scored; the rerun passed koota-query-predicates | 72/113 (63.7%) | koota-composite-trait-aspects and pwntools-tube-multiplexing hit the 75-min verifier timeout twice (counted as failures) |
+| UD-IQ2_XXS | **87/113 (77.0%)**, 113 scored (rerun passed all 3) | 65/113 (57.5%) | none left |
+| UD-IQ1_S | **83/113 (73.5%)**, 112 scored | 66/113 (58.4%) | kombu-virtual-queue-dead-lettering (counted as a failure) |
 
-**Proposed subset:** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
+The rest-73 jobs launched before ~15:00 UTC ran without git-history stripping (the audit found no
+copying). Pi beats terminus-2 by ~17 points on both finished quants.
+
+**DeepSWE-40 Pi vs terminus-2 at 11:30 (34 finished rows, fix batch 1 folded in):** mean gap -2.9 pp,
+Spearman 0.35 / Kendall 0.26 across rows. Pi used far fewer output tokens (DeepSeek API 22.5x fewer,
+Qwen4 API and GGUFs 4-6x). Fix batch 2 (48 trials, 13 rows) queued. Report: scratchpad
+`plan/deepswe40_cmp_1130.md`. The full-113 runs will show whether the weak rank agreement holds.
+
+### 5. Index v1: DeepSWE-113 + PLE (Pi), 50/50
+
+The v0 formula, now the first version of the index (decided 2026-12-18). DeepSWE stays on all
+113 tasks with terminus-2 until a Pi rerun of the full set is decided. Released as a 50/50
+**beta** once it meets the acceptance criteria below. One DeepSWE-113 pass moves v1 by 0.44
+points.
+
+(Before 2026-12-18, v1 was DeepSWE-40 with Pi + PLE. Shelved: DeepSWE-40 is a bit too easy.)
+
+### 6. Terminal-Bench: 2.1 pilot with Pi; 4.1 supplementary
+
+**TB 4.1 nearly floors for local models.** The `tb41-full-*` runs (mini-swe-agent, 1 attempt,
+53 tasks, updated through 2026-12-17) score 0-15.4%:
+
+- Only 9 of 53 tasks were solved by any config. 6 configs scored 0%, among them Qwen4 Q8_0,
+  Qwen4 UD-IQ1_S, NVFP4 and Inkling 2 Mini Q4_K_XL.
+- The order is noise: Qwen4 Q4 8.0%, Q2 3.2%, Q8 0%. The noise of one run is ±5-7 points.
+- 177 of 631 finished trials (28%) errored, mostly with ContextWindowExceeded.
+
+These runs went through the in-sandbox model relay, so they were offline too (see "No internet
+for in-sandbox agents" below). In a sampled run only 1 of 27 traces shows network errors, so the
+4.1 tasks seem mostly built to work offline. TB 4.1 stays a supplementary column, not dropped.
+
+The good numbers in the 10-easy-task A/B (below) mostly show that the setup matters. On
+2026-12-18 the user had the two remaining mini-swe-agent TB 4.1 runs cancelled
+(`tb41-quasar-q2-k-xl-xhigh-1m-cpu`, `tb41-quasar-q4-k-m-xhigh-1m-cpu`). The `ctx-ab-pi2` runs
+keep going: they are the only Pi results on TB 4.1, and they answer the context question.
+
+**TB 4.1 + Pi back as backfill (user, 2026-12-19 ~00:05 UTC):** "add more TB 4.1 evals given we have
+available H200s, or TB 2.1 evals if we are still missing some quants". No quant lacks TB 2.1 (oMLX
+aside), so `tb41-pi` is back in the queue for every row (one job each, 50 tasks, Pi, 262k,
+`TIMEOUT_MULTIPLIER=1.0`, the settings of the 4 jobs that kept running), not priority: it only uses
+GPUs nothing else needs. The 4 API rows finished on 2026-12-18. Supplementary column, not in the
+index.
+
+**Terminal-Bench 2.1** (`harborframework/terminal-bench-2.1`, profile
+`harbor_hf/benchmarks/terminal_bench_2_1.yaml`, pinned commit 3e235df; a mirror of
+harbor-framework/terminal-bench-2-1 at 7131e43):
+
+- **Scores mid-range.** On its Hub leaderboard, local-sized models score 25-75%: Ornith 9B
+  43-47, Flint v1.1 64.5, Qwen3.8-27B 73, Jah-8.0 26B 71.6 with Pi. Frontier models reach 93%.
+- **Runs on HF sandboxes.** All 89 tasks: no docker-compose, no GPU, no separate verifier, and
+  every task names a prebuilt public image (so financial-document-processor's 2-stage Dockerfile
+  needs no replay).
+- **Cheap.** Agent limits are mostly 15-30 min: 48 tasks at 15, 17 at 30, 13 at 60, two over
+  1 h. That is at most about 42 agent-hours per model (DeepSWE-40: about 150).
+- **Caveat:** it is public and older, so newer models may have trained on it.
+
+**First pilot (2026-12-18 08:25-08:40 UTC, cancelled at 09:30).** Q8_0 on an RTX PRO 6000 and
+UD-IQ1_S on an H200; Pi 1.10.0, 262k, 1 attempt, all 89 tasks, `TIMEOUT_MULTIPLIER=2.5`. Q8_0
+scored 0 on its first 7 trials, with no errors. Every agent ended on its own, so neither the
+context window nor the time limit caused it.
+
+**No internet for in-sandbox agents.** Every TB 2.1 task sets `allow_internet = true`. But Pi,
+codex and mini-swe-agent reach the model through the loopback relay, and `hf_jobs.py` then
+confines the sandbox to the relay's port, whatever the task allows. In 5 of those 7 trials the
+agent could not install anything it needed: no `apt-get` (build-pmars), no CRAN (R for
+adaptive-rejection-sampler), no pip (numpy for bn-fit-modify). The other 2 were plain model
+failures.
+
+**Fix (commits 270eecd, 512582a):**
+
+- `harbor_hf/benchmarks/terminal_bench_2_1.py` (the profile's prepare hook) sets
+  `HF_JOBS_URL_DENYLIST`, so public tasks run in the "filtered" network mode built for LHTB. The
+  web goes through a loopback proxy (HTTP and HTTPS only), and the token stays in the relay.
+- The proxy refuses the benchmark's own sources: URLs on GitHub, the HF Hub, Docker Hub and
+  other code hosts that contain terminal-bench, tbench, harborframework, harbor-framework,
+  laude-institute or a task name; plus tbench.ai, and the mirrors, code-search engines and fetch
+  proxies on LHTB's list. `TB21_URL_FILTER=0` turns it off.
+- Bare images (ubuntu:24.04) have no python3, so the proxy didn't start. It now uses the agent's
+  preinstalled Python, like the relay does.
+
+**Smoke test** (`tb21-netsmoke-pi-qwen4-q8-0`, job `6b24f86aecc075d8acbb356f`, Q8_0; build-pmars,
+caffe-cifar-10 and adaptive-rejection-sampler):
+
+- The filter's self-check passed in the build-pmars sandbox: every denied probe was refused and
+  pypi.org returned 200.
+- The two ubuntu:24.04 tasks errored with "Filter proxy did not start", which commit 512582a fixes.
+- build-pmars fetched its source from deb.debian.org through the proxy (reward 0, a model failure).
+
+**Smoke rerun on 512582a** (`tb21-netsmoke2-pi-qwen4-q8-0`, job `6b24fb0eecc075d8acbb3a85`,
+COMPLETED): the proxy came up in both ubuntu:24.04 sandboxes and every denied probe was refused.
+
+- adaptive-rejection-sampler: 1.0. The agent installed R with `apt-get install r-base-core`.
+- caffe-cifar-10: 0.0, but 5 of 6 tests passed. The agent installed the build dependencies with
+  apt, cloned BVLC/caffe from GitHub, downloaded CIFAR-10 from cs.toronto.edu and trained 500
+  iterations. It failed only the check that the CMake cache says `CPU_ONLY:BOOL=ON`: it had
+  passed `-DCPU_ONLY=1`. That is a model failure, not a network one.
+- Neither trace shows a lookup of the benchmark's sources.
+
+**Second pilot (after the smoke passes).** Three quants of the same checkpoint, all with the
+same flavor, backend (llama.cpp), reasoning effort and time limits: Q8_0, UD-Q4_K_XL and
+UD-IQ1_S. The limits are wall-clock, so GPU speed can move scores. Pi 1.10.0, 262k, 1 attempt,
+all 89 tasks, `TIMEOUT_MULTIPLIER=2.5`. Traces go to `OpenEvals/terminal-bench-harbor-traces`.
+
+| Quant | Job name | Job id | Flavor | Status (2026-12-18 15:10 UTC) |
+|---|---|---|---|---|
+| Q8_0 | `tb21-pilot2-pi-qwen4-q8-0` | `6b254926b74d0456bbad5599` | rtx-pro-6000 | launched |
+| UD-Q4_K_XL | `tb21-pilot2-pi-qwen4-ud-q4-k-xl` | — | rtx-pro-6000 | waits for a free RTX PRO 6000 |
+| UD-IQ1_S | `tb21-pilot2-pi-qwen4-ud-iq1-s` | — | rtx-pro-6000 | waits for a free RTX PRO 6000 |
+
+All launched from commit ab20902. At launch the caps were full: RTX PRO 6000 15/15, H200 50/50.
+
+**Decision rule:** adopt TB 2.1 if:
+
+- Q8_0 scores well off the floor (above 20%);
+- the paired 95% bootstrap interval of Q8_0 minus UD-IQ1_S excludes zero;
+- it adds separation beyond DeepSWE and PLE per GPU-hour.
+
+Then add a suite `tb21-pi` for every leaderboard row in `gpu_queue.py`. A 40-task subset can be
+cut later, the same way as DeepSWE-40. Also check whether trials hit the time limit at 2.5x.
+
+<details><summary>Earlier TB 4.1 plan (superseded)</summary>
+
+
+**Subset (confirmed by the user 2026-12-18):** `harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt`. These are the 50
 TB 4.1 tasks that run on HF sandboxes, leaving out the 3 GPU tasks. It is the set used for the
-`tb41-full-*` and `tb41-1m-*` runs. To be confirmed by the user.
+`tb41-full-*` and `tb41-1m-*` runs.
 
 Once the first batch is in, it may be cut down the same way as DeepSWE-40.
 
-Suite `tb41-pi`, after the context-window question below is settled.
+Suite `tb41-pi` was queued on 2026-12-18 and removed at ~17:30 the same day, when the user confirmed
+TB 2.1 instead (only its four API rows had started, on CPU; they finish and upload as usual).
 
-### 7. Index v2: DeepSWE-40 + PLE + TB 4.1 (all with Pi)
+</details>
 
-The mean of the three, equal weights.
+**New Qwen4 models on DeepSWE-113 (terminus-2), split (user, 2026-12-18 ~21:45 UTC).** The single
+`deepswe-t2-new-<row>` jobs (4 slots each) would have finished around 2026-12-21/22. They were
+cancelled at ~21:50 with 4 (pi-adapted Q8_0) and 7 (EXL3 16GB) tasks scored. The remaining 109 and
+106 tasks run as `deepswe-t2-new-split-<row>-1..4`: pi-adapted Q8_0 on 4 H200s, EXL3 16GB on 4 RTX
+PRO 6000s (these start as TB 2.1 jobs free RTX). ETA ~2026-12-20. Score with
+`harbor_hf.scoring deepswe-t2-new-<row> deepswe-t2-new-split-<row>-1 ... -4`.
+
+**Switched to Pi (user, 2026-12-18 ~22:30 UTC).** DeepSWE moves to Pi, so a terminus-2 run of the
+new models would only be a stopgap. The `deepswe-t2-new-split` jobs and their 28 sandboxes were
+cancelled ~22:40 (little progress). The new models now run all 113 tasks with Pi as
+`deepswe-pi-new-<row>-1..4` (same settings as the DeepSeek Pi runs: Pi 1.10.0, 262k,
+`TIMEOUT_MULTIPLIER=2.5`, git history stripped). pi-adapted Q8_0 on 4 H200s, EXL3 16GB on 4 RTX PRO
+6000s; launched from 23:38 UTC, ETA ~2026-12-20. They get no index v1 (terminus-2) DeepSWE score.
+
+**Muse Glimmer 1.5 30B and NemoChonk Nano 95B-A7B Preview (user, 2026-12-19 ~00:20 UTC):** "both require
+evals on DeepSWE, TB 2.1 and TB 4.1 with Pi". Unsloth GGUFs, uploaded 2026-12-18:
+`unsloth/Muse-Glimmer-1.5-30B-GGUF` (Q8_0, UD-Q4_K_XL, NVFP4; BF16 left out) and
+`unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF` (UD-Q8_K_XL, UD-Q4_K_XL). Rows `muse15-q8`, `muse15-q4`,
+`muse15-nvfp4` (RTX PRO 6000, Blackwell FP4), `nemo-q8`, `nemo-q4`; llama.cpp b13119, 262k defaults,
+default reasoning effort, sampling from the model cards. Muse Glimmer 1.0 was excluded and the
+AtomicChat NemoChonk GGUFs needed a newer llama.cpp, so `new2-tb21-pi` goes first (launched from
+00:30 UTC) to check loading and tool calls; `new2-deepswe-pi` (4 jobs per row, all 113 tasks) and
+`new2-tb41-pi` are built and get submitted once that check passes.
+Muse Glimmer 1.5 Q8_0 passed it (00:40 UTC: loads on b13119 with 4x262k slots, first 2 TB 2.1 tasks
+solved, no tool-call errors), so its three quants' DeepSWE and TB 4.1 jobs were queued at ~00:50.
+NemoChonk's wait for its own TB 2.1 jobs to load.
+**NemoChonk fails on b13119 (03:40 UTC):** all 6 tries of `new2-tb21-pi-nemo-q8/-q4` (02:03-03:17) ended
+with `unknown model architecture: 'nemochonk'`. Removed from the queue; DeepSWE and TB 4.1 for it not
+queued. Needs the newer llama.cpp (master 28c8a81, build in private `OpenEvals/llama-cpp-nemochonk-build`)
+and a replacement chat template (the AtomicChat GGUF's template rejected tool results). Asked the user.
+
+**TB 2.1 rerun for DeepSeek UD-Q2_K_XL:** `tb21-pi-dsf-q2kxl` reached 88/89 (84 scored, mean 0.750) and
+uploaded its traces, then ended in ERROR (a 429 from the Hub during uploads). Instead of the queue
+relaunching all 89 tasks, its 5 unscored tasks (install-windows-3.11, path-tracing-reverse,
+torch-pipeline-parallelism, torch-tensor-parallelism, train-fasttext) rerun as `tb21-pi-dsf-q2kxl-fix`
+(suite `tb21-pi-fix`). Score with `harbor_hf.scoring --benchmark terminal-bench-2-1 tb21-pi-dsf-q2kxl
+tb21-pi-dsf-q2kxl-fix`.
+
+**New Qwen4 models, DeepSWE-113 with Pi (all 8 jobs done 2026-12-19 06:40 UTC):** pi-adapted Q8_0
+56/113 (49.6%, 107 scored); EXL3 16GB 63/113 (55.8%, 110 scored). Their 9 unscored tasks rerun in
+`deepswe-pi-new-fix`. Causes: the git-history strip failed on goreleaser-retry-publish-auditing and
+opa-rego-rule-profiling ("fatal: unable to read <sha>": those images lack objects, so `git gc` fails;
+fixed in commit d8b1fc2: refs are still removed, gc failure is logged, the trial continues), sandbox
+API 400s, and a verifier timeout. Muse Glimmer DeepSWE jobs launched before d8b1fc2 will hit the same
+two tasks; rerun them when those jobs end.
+
+**NemoChonk on the newer llama.cpp (user said yes, 2026-12-19 ~09:40 UTC):** `serve_llama.sh` takes
+`LLAMA_BUILD_REPO`/`LLAMA_BUILD_FILE` (llama-server + libs from a tgz, here master 28c8a81 for sm80/90/120
+in private `OpenEvals/llama-cpp-nemochonk-build`) and `LLAMA_CHAT_TEMPLATE`
+(`harbor_hf/templates/nemochonk_tools.jinja`, reasoning effort high as on the model card). Own suites
+`nemo-tb21-pi`, `nemo-deepswe-pi` (4 jobs per quant, 113 tasks), `nemo-tb41-pi`. Checked 10:05: both quants
+load (build 13464) and solve TB 2.1 tasks with tool calls.
+
+**Muse Glimmer 1.5, DeepSWE-113 with Pi (12 jobs done 09:37):** Q8_0 0.739, UD-Q4_K_XL 0.651, NVFP4
+0.664 (mean over 113; 111/109/110 scored). Unscored tasks (goreleaser/opa from the strip bug, plus
+ipython-session-bundle-replay, pebble-durability-wait-apis, pwntools-tube-multiplexing) rerun in
+`new2-deepswe-pi-fix`. New Qwen4 models with their reruns: pi-adapted Q8_0 0.518, EXL3 16GB 0.580
+(112/113 scored each).
+
+**TB 2.1 install-windows-3.11 never ran:** the dot in its name made the Jobs API refuse the sandbox
+labels, so it is unscored (counts 0) in every TB 2.1 run so far. Fixed in 97ab1a1 (labels sanitized);
+runs launched after that attempt it. Comparisons across quants should drop it from both sides.
+
+**TB 2.1 and TB 4.1 boards on the Space (2026-12-19 10:45 UTC, Space commit 5b7e0c4b):** built by
+`scripts/build_tb_json.py tb21|tb41 OUT.json` and published by `scripts/space_tb_boards.py publish tb21.json
+tb41.json` (re-downloads HEAD, commits with parent_commit). Snapshots: rebuild and republish as runs finish.
+
+**TB 2.1 torch-* tasks never scored (found 11:40 UTC):** torch-pipeline-parallelism and
+torch-tensor-parallelism hit the 2250 s verifier limit on cpu-basic in every run. They now get cpu-xl
+sandboxes (`terminal_bench_2_1.yaml` sandbox HF_JOBS_TASK_FLAVORS). Suite `tb21-pi-fix2`
+(FIX_TASKS=<scratchpad>/plan/fix_tb21_3.json, jobs `tb21-pi2-<row>-fix`) reruns both for all 54 rows plus every
+row's other unscored tasks (161 tasks; the 10 rows short of 85/88 included); build_tb_json.py reads them last.
+
+**TB 4.1 rerun with the fixed verifier (user, 2026-12-19 ~15:45 UTC):** all 53 tb41-pi / tb41-pi-r2 /
+new2-tb41-pi jobs (confined verifier) and their 213 live sandboxes cancelled at 16:05 (ids in
+<scratchpad>/tb41_cancelled_1219.json); their results are not used. New suites `tb41-pv` (attempt 1,
+priority, jobs tb41-pv-<row>) and `tb41-pv2` (attempt 2, backfill, also Muse/NemoChonk); Muse attempt 1
+relaunches as new2-tb41-pi-<row>. The TB 4.1 board reads tb41-pv + tb41-pv2. Controller order: TB 2.1 reruns,
+then NemoChonk/Muse TB 4.1, then tb41-pv, then tb41-pv2.
+
+**Muse Glimmer 1.5 Q8_0, DeepSWE-113 with Pi:** 83/113 (73.5%, CI 64.6-80.7), $1.10/task, 24.9 H200 h; on
+the Space (commit bd98b974). Muse UD-Q4_K_XL 73/113, NVFP4 74/113 (commit 81b4b151).
+
+**Confined verifier broke 12 TB 2.1 tasks (found 12:50 UTC, fixed in a47f616):** the cpu-xl move did not
+help torch-*: the verifier ran under the agent's Landlock rules, which block TCP to localhost, so gloo
+rendezvous hung. Across 56 runs these were never solved: break-filter-js-from-html, configure-git-webserver,
+git-multibranch, headless-terminal, hf-model-inference, kv-store-grpc, mailman, nginx-request-logging,
+qemu-alpine-ssh, qemu-startup, reshard-c4-data, torch-pipeline-parallelism (+ torch-tensor-parallelism never
+scored); most have tests that reach servers on localhost. TB 2.1 and TB 4.1 now use
+HF_JOBS_VERIFIER_NETWORK=public (as DeepSWE; the agent stays confined). Suite `tb21-pi-fix3`
+(FIX_TASKS=<scratchpad>/plan/fix_tb21_4.json, jobs `tb21-pi3-<row>-fix`) reruns those 13 tasks for all 56 rows;
+build_tb_json.py reads tb21-pi2 then tb21-pi3 reruns last. TB 4.1 first attempts ran confined; r2 attempts
+launched after 12:55 run unconfined (to settle with the user).
+
+**DeepSeek-V4.1-Flash min memory (11:25 UTC):** KV + compressed state at 262,144 tokens, one slot = 0.87 GB
+(llama.cpp b13119 memory breakdown, GGUF structure loaded on sparse files, CPU job 6b2668beb24e6835cb5acf89;
+compute buffer 1.5 GB). Min VRAM / unified: UD-IQ1_S 124.2 / 235.3 GB, UD-IQ2_XXS 167.0 / 302.8,
+UD-Q2_K_XL 201.3 / 337.2 (input = token_embd + per_layer_token_embd 111-136 GB kept in system memory).
+
+**DeepSeek UD-Q2_K_XL TB 2.1 with the rerun:** 65/89 (73.0%), 86 scored.
+
+**TB 2.1 for every DeepSWE-evaluated quant (user, 2026-12-18 ~18:30 UTC).** "Come back to me when
+all quants we have already evaluated on DeepSWE also have an eval on Terminal Bench 2.1 with Pi as
+harness", with "the same context window settings as the one currently getting 60%" (the Q8_0
+pilot, `6b254926b74d0456bbad5599`).
+
+- Settings: the defaults of the Q8_0 pilot. A 262,144-token window per slot for llama.cpp
+  (`LLAMA_CTX`), vLLM (`VLLM_MAX_LEN`) and TabbyAPI (`TABBY_CTX`); Pi's `PI_CONTEXT_WINDOW`
+  262,144. 4 slots (16 for the vLLM FP8 rows, as on DeepSWE), Pi 1.10.0, 1 attempt, all 89
+  tasks, `TIMEOUT_MULTIPLIER=2.5`. No row in `tb21-pi` overrides any of these.
+- Coverage: the 52 DeepSWE rows on the Space. 3 come from the pilot (Qwen4 Q8_0, UD-Q4_K_XL,
+  UD-IQ1_S, on RTX PRO 6000) and 46 from `tb21-pi`. The API Pi rows reuse the API models' runs.
+  Not covered: **Qwen4 oQ4h-mtp (oMLX)**, which runs on a Mac and is on hold. `tb21-pi` also
+  runs the two new Qwen4 models.
+- Caveat: TB 2.1 limits are wall-clock. The pilot quants ran on RTX PRO 6000, most other rows
+  on H200 (as on DeepSWE).
+- When every one of these has finished and been scored, **report to the user**. Next after
+  that (user): **migrate DeepSWE to Pi for the remaining runs**. Not before.
+
+**GOAL CHECK reached (2026-12-19 ~22:00 UTC).** Every DeepSWE-evaluated quant has a finished TB 2.1 + Pi
+run with both reruns (56 rows, all >= 87/88 scored; board republished, Space commit 0fbfd835). The DeepSWE
+rows without their own TB 2.1 row are variants of a row that has one (5x-timeout and second-harness
+duplicates) or the Mac-only oQ4h-mtp (on hold).
+- Pilot rule: Qwen4 Q8_0 62.5 (> 20%); Q8_0 minus UD-IQ1_S +13.5 (95% +3.4 to +24.7, paired bootstrap):
+  both pass. Close pairs stay unresolved: Q8_0 vs UD-Q4_K_XL +0.0 (-10.1 to +10.1), DeepSeek Q2_K_XL vs
+  IQ1_S +3.4 (-2.2 to +9.0), Muse Q8_0 vs UD-Q4_K_XL +6.7 (-2.2 to +15.7). GPU-hours per unit of
+  separation: not computed yet.
+- Rank correlation with DeepSWE pass rate over 54 matched rows: Spearman 0.83 (Pearson 0.90); rows whose
+  DeepSWE run used Pi 0.93 (n=10), terminus-2 0.80 (n=44); within Qwen4 only 0.42 (n=33). Weak
+  terminus-2 rows (Flint, Inkling, super-adapter: DeepSWE 12-30%) score 42-57 on TB 2.1 with Pi, which
+  points at the harness rather than the model.
+- Reported to the user, who approved the next step (~22:15 UTC): **DeepSWE moves to Pi.** Suite
+  `deepswe-pi-mig`: the 44 rows whose DeepSWE score is terminus-2 get every DeepSWE task they have no Pi
+  reward for yet (3,760 tasks; ROW_TASKS=<scratchpad>/plan/row_tasks_mig.json), <=29 tasks per job, 137 jobs
+  (115 H200, 18 RTX, 4 CPU). Queue order: nemo-deepswe-pi, new2/nemo-tb41-pi, tb41-pv, deepswe-pi-mig,
+  tb41-pv2 (TB 4.1 second attempts last). Score a row with `deepswe40-pi-<row> deepswe40-pi-<row>-fix
+  deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-*`. Before the Pi scores replace terminus-2 on the board,
+  check the transfer (acceptance criterion 1), including a non-Qwen family.
+- First migrated rows (2026-12-20 03:45 UTC), DeepSWE-113 with Pi vs terminus-2: Qwen4 FP8 API xhigh
+  0.554 over 112 scored (62/113) vs 54.0 (61/113): unchanged; Inkling 2 Mini FP4 API 0.4375 over 112
+  (49/113, 43.4%) vs 32.7 (37/113): +10.7 with Pi. Fits the TB 2.1 pattern (non-Qwen rows held back by
+  terminus-2).
+
+**NemoChonk Nano 95B-A7B, DeepSWE-113 with Pi (2026-12-20 06:45 UTC):** UD-Q8_K_XL 60/113 (53.1%, 111
+scored; nemo-deepswe-pi-nemo-q8-1..4). UD-Q4_K_XL 67/113 (59.3%, 109 scored; nemo-deepswe-pi-nemo-q4-1..4, done
+09:30 UTC). Both rows being added to the Space. TB 2.1: UD-Q8_K_XL 78.4, UD-Q4_K_XL 72.7.
+
+**DeepSeek V4.1 Flash API on TB 4.1 at vendor-like settings (user, 2026-12-20 ~10:30 UTC).** Pi with a
+1,048,576-token window (PI_CONTEXT_WINDOW), 250,000 max output tokens per response (PI_MAX_TOKENS;
+PI_RESERVE_TOKENS=262144 so a full response fits before compaction), otherwise as tb41-pv-api-dsf (inferact-vllm,
+1M context / 943k max output, 16 concurrent, 1x limits, 50-task subset). Two attempts on CPU:
+tb41-1m-api-dsf-1 (6b27aae5b24e6835cb5be842) and -2 (6b27aae6b24e6835cb5be844), launched by hand at 10:27.
+Baseline at the default settings (262k window, 32,768 max output): tb41-pv-api-dsf 18/49 scored (36.7%),
+tb41-pv2-api-dsf 23/49 (46.9%). A separate row on the TB 4.1 board, not a replacement.
+
+**TB 4.1 first attempts, 2026-12-20 15:45 UTC:** 11/51 done, the rest at ~30-48 of 50 after ~22 h; the long
+tail is trials running to the 8 h agent timeout (AgentTimeoutError, scored as 0). Infra failures leave tasks
+unscored: "HF sandbox unreachable ... Sandbox API error (400): Your endpoint is in error" (sandbox died
+mid-trial; repeats on sglang-qwen-burst, sound-change-cascade, interleaved-vigenere, retro-console-soc,
+rs-archive-clone, formal-crypto, vllm-deepseek-streaming, gsea-proteomics) and an occasional 503. Rows with
+<48 scored would be "incomplete" on the board: once tb41-pv drains, rerun each row's unscored tasks as a fix
+suite (tb41-pv-<row>-fix), and check whether those tasks need a bigger sandbox flavor (HF_JOBS_TASK_FLAVORS).
+
+**Current goal (user, 2026-12-20 ~16:00 UTC):** every quant we already have gets complete Pi evals on all
+three: DeepSWE-113 (deepswe-pi-mig for the terminus-2 rows), TB 2.1 (done) and TB 4.1 (first attempt
+tb41-pv / new2- / nemo-tb41-pi, plus fix reruns of unscored tasks). Gap-filling quants (middle rungs, Q8 for
+Qwen3.8-Flash-Next, low rungs for Muse/NemoChonk) come later. Report when all three are complete. Not covered:
+Qwen4 oQ4h-mtp (oMLX, Mac only, on hold).
+
+**Index v1 preview on the Space (2026-12-20 ~17:30 UTC, Space commit d5d9dc1b).** 50% DeepSWE-113 + 50%
+TB 2.1, both Pi (definition: PR #33). Ranked only where the Space's DeepSWE row is Pi (>= 110/113) and TB 2.1
+has >= 85/88 scored: 12 rows. The other 44 are in a collapsed "Provisional runs" list with their provisional
+index (terminus-2 DeepSWE, or a Pi migration score not yet on the DeepSWE board). Data: index.json on the
+Space; interval = sqrt(a^2+b^2)/2 of the two 95% intervals. Before this the page's index was DeepSWE alone.
+**All rows ranked (user, 2026-12-20 ~17:30 UTC, Space commit 4dcd7f66).** Every quant with a DeepSWE
+score and TB 2.1 >= 85/88 is now ranked (56 rows), using its current DeepSWE score: Pi on the board, else a Pi
+migration score (>= 110/113), else terminus-2. Rows not yet Pi on the board stay flagged provisional
+("prov." in the table, listed under the chart) and their index will change when their Pi run lands. Page
+change: <scratchpad>/patch_index_v1b.py (applied by publish_index_v1.py). Re-run as Pi DeepSWE rows land: `cd /home/user/harbor-hf-jobs && <scratchpad>/hvenv/bin/python
+<scratchpad>/build_index_json.py && <scratchpad>/monvenv/bin/python <scratchpad>/publish_index_v1.py`.
+
+### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
+
+One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
+points.
+
+## Acceptance criteria before the index becomes the default sort
+
+From the review on PR #29 (2026-12-18). The test is how reliably the index separates nearby
+quants of the same checkpoint.
+
+1. **DeepSWE harness.** With all 113 tasks, no subset validation is needed. If DeepSWE moves
+   to Pi, check the transfer from terminus-2 on representative full Pi runs, including one
+   non-Qwen family. (The within-family check of DeepSWE-40 is shelved with the subset.)
+2. **Paired 95% bootstrap intervals for score differences.**
+   - Resample task ids within each benchmark, with the same draws for both rows, then recompute
+     the weighted difference.
+   - Flag comparisons whose interval includes zero.
+   - This covers task sampling only; run-to-run variance stays unknown with one attempt.
+   - Script: `python -m harbor_hf.bootstrap --a BENCH=JOBS --b BENCH=JOBS [--weight BENCH=W]`
+     (`harbor_hf/bootstrap.py`). The TB 2.1 pilot's decision rule uses it too.
+3. **Coverage and version rules.**
+   - Show graded counts, and rank officially only rows with complete, comparable grades.
+   - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule.
+   - Pin task, judge, harness, reasoning and timeout settings.
+   - Keep the PLE revisions apart until the 17 changed judge tasks have comparable grades.
+4. **Show the parts.** Keep the component scores visible, and publish a weight-sensitivity
+   check (50/50, 2/3-1/3, DeepSWE alone).
+5. **Name.** Proposed: "Local Agentic Intelligence Index", which makes the scope clearer. To be
+   decided by the user.
 
 ## Open question: does a 262k context window suffice, or do quants need 1M?
 
@@ -151,7 +618,8 @@ The mean of the three, equal weights.
 
 - **DeepSWE with Pi (API, 113 tasks, 262k window):** no conversation ever reached compaction.
   That is 0 compactions for both Qwen4 and DeepSeek. 262k is enough for DeepSWE.
-- **TB 4.1 A/B with mini-swe-agent (no compaction), Qwen4 Q8_0, about 30 tasks per arm:**
+- **TB 4.1 A/B with mini-swe-agent (no compaction), Qwen4 Q8_0, 10 tasks × 3 attempts per arm
+  (so only 10 distinct tasks; weak evidence):**
 
   | Arm | Score |
   |---|---|
@@ -164,6 +632,13 @@ The mean of the three, equal weights.
 
 **Plan:**
 
+- Note (2026-12-18): the 50-task set runs alphabetically, and its first ~14 tasks are hard. Pi with
+  the Qwen4 API also scores ~0 on them, so both arms at 0/14 so far says nothing yet.
+- At 12:40: 262k 16/50 done, 0 passed; 1M 12/50, 1 passed. Splitting the arms over more GPUs is on hold
+  while DeepSWE has priority.
+- **Cancelled 2026-12-18 ~18:00 UTC** (user: TB 2.1 gets priority) to free 2 RTX PRO 6000s for the TB 2.1
+  pilots; partial results at 12:40: 262k 16/50 done, 0 passed; 1M 12/50 done, 1 passed. Next: check peak
+  context and compactions in the TB 2.1 pilot traces; rerun the A/B on TB 2.1 only if that is unclear.
 - Suite `ctx-ab-pi2` (with the empty-turn fix; the first try, `ctx-ab-pi`, was cancelled): Pi on the 50 TB 4.1 tasks, Qwen4 Q8_0 xhigh, 262k vs 1M, 1 RTX PRO 6000
   each, 2 slots.
 - Measure peak context per trial and how often Pi compacts.
@@ -172,9 +647,60 @@ The mean of the three, equal weights.
 - Otherwise run TB with 1M where the GPU fits it.
 - PLE: check peak context and compactions in its Pi traces the same way.
 
+## Skipped
+
+- Mistral 5 Nano GGUFs (AtomicChat/NemoChonk-Nano-95B-A7B-GGUF and -Uncensored), 2026-12-18: they need
+  a newer llama.cpp than our image, the built-in template rejects tool results (a replacement works),
+  and in a probe IQ2_M often looped even on simple prompts. A build is in private
+  `OpenEvals/llama-cpp-nemochonk-build` if revisited.
+- Muse Glimmer 1.0 (excluded), oMLX (on hold). Muse Glimmer 1.5 and the unsloth NemoChonk Preview GGUFs
+  are in the queue (2026-12-19).
+
 ## Who does what
 
-| Area | Session |
+**One orchestrator (user decision, 2026-12-18 ~17:30):** this branch (`claude/lucid-pasteur-x925wq`)
+and its session own PLAN.md, `gpu_queue.py` and every GPU launch, scoring and the index, and the
+leaderboard Space. The intelligence-index session (`claude/amazing-mccarthy-bfva4d`, PR #29) handed
+over and stopped; its branch is merged here. Other sessions may still run one-off work (audits,
+probes), but don't launch GPU jobs, edit the Space or edit this plan on their own.
+
+| Area | Owner |
 |---|---|
-| PLE runs and reruns (phase 1) | PLE session, branch `claude/glm-ple-eval-continue-nryyuc` |
-| Everything else in this plan (phases 2-7, `gpu_queue.py`, the leaderboard Space and dashboard) | branch `claude/lucid-pasteur-x925wq` |
+| Everything in this plan: queue, scoring, index, Space, PLAN.md | this branch's session |
+| PLE runs and reruns (phase 1) | the PLE session (branch `claude/glm-ple-eval-continue-nryyuc`) for now; to move into `gpu_queue.py` |
+| PLE column data on the Space (`ple.json`) | rebuilt by the "DeepSWE and PLE Leaderboard plots" session's script (Space commit ca8910c4) |
+
+**Space edits:** re-download `index.html` and `results.json` from the Space HEAD right before every
+upload and commit with `parent_commit` (the DeepSeek methods note was lost twice to stale copies).
+
+**Pi DeepSWE rows on the board (2026-12-20 ~17:35 UTC, Space e0c44aa1; index refreshed ecb2fee9).** Added next to
+their terminus-2 rows (final, /113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q4_K_XL 60.2 -> 54.9, Qwen4 FP8 API
+xhigh 54.0 -> 54.9, ThinkingCap FP8 57.5 -> 51.3, EXL3 4.04 bpw 57.5 -> 54.0, ThinkingCap Q4_K_M 55.8 -> 49.6,
+ThinkingCap Q8_0 59.3 -> 51.3, Inkling 2 Mini FP4 API 32.7 -> 43.4. Index: 19 final rows, 37 provisional, 56 ranked.
+
+**Index renamed v0.1 (preview); methodology page (user, 2026-12-20 ~18:00 UTC, Space 9126dbab).** The index is
+"v0.1 preview" everywhere on the Space. New methodology.html (nav link "Methodology"), modelled on Artificial
+Analysis' intelligence-benchmarking page: composition table, principles, formula, coverage/failure rules, 95%
+intervals, final vs provisional, testing parameters, per-benchmark cards (DeepSWE, TB 2.1), additional evals
+(TB 4.1, PLE), serving/hardware, cost/time/tokens/memory, traces and data, version history. The top line of
+the main page is now only the compute wording plus links to the traces datasets (OpenEvals/deep-swe-harbor-traces,
+OpenEvals/terminal-bench-harbor-traces; both stay private). Sources: <scratchpad>/meth/{body.html,patch_v01.py,
+publish_v01.py}; edit body.html and re-run publish_v01.py to change the methodology page.
+
+**Space nav and request page (user, 2026-12-20, Space 0a5eb311).** Nav: Methodology · Request new models ·
+Traces (OpenEvals datasets matching harbor-traces) · GitHub. Methodology credits the Artificial Analysis
+Intelligence Index as the inspiration. request.html: a form (repo, format GGUF/MLX/EXL3/FP8-NVFP4/AWQ-GPTQ/other,
+quants, notes) that opens a pre-filled discussion on the Space; requests are triaged from the Space's discussions.
+Header cleanup (Space cb31fce1): title "Local LLM Leaderboard" in the header bar (no OpenEvals crumb), no model-link list, no traces sentence (nav Traces link), nav "Request".
+Space fcd691c7: bigger header title, Traces nav link removed (private datasets), chart order index|time, memory, index-vs-time, cost, index-vs-cost, tokens, index-vs-tokens; Pi is the default harness: run names drop ", Pi" and terminus-2 runs get ", terminus-2" (renamed in the page at load; data files unchanged).
+Space 8aaa1245: methodology no longer links the private traces datasets (says they are on the Hub, private to avoid contamination and respect dataset licenses), first-mention links (GGUF, EXL3, quants, llama.cpp, TabbyAPI, vLLM, Harbor, PLE, TB 4.1, stats terms, GPUs), why TB 2.1 drops install-windows-3.11, and the 50 TB 4.1 tasks (66 minus 11 compose, 2 over sandbox limits, 3 GPU).
+Space c0d244d4: Artificial-Analysis-style overview row (Intelligence, Time per task, Cost per task; top 12 runs with a final index, each sorted by its own measure). Clicking a card jumps to its group: #g-intel (index + memory), #g-time (time + index vs time), #g-cost (cost + index vs cost), then #g-tokens. Source: <scratchpad>/meth/ov.{css,html,js} via patch_v01.py (dsV07).
+Overview cards reverted at the user's request (Space f809c881 = index.html of 890c19b7); dsV07 removed from patch_v01.py.
+
+**Status 2026-12-20 ~18:35 UTC.** Controller 6b27051a running, namespace at the caps (H200 50/50, RTX 13-15/15).
+TB 4.1 first attempts (tb41-pv): 9 of 51 rows done, ~40 live (long: AgentTimeoutError at 8 h), errored jobs
+relaunched by the controller; tb41-pv2 waiting behind them. DeepSWE Pi migration: 9 of 44 rows done (the 7 on the
+board + Qwen3.8-Flash-Next UD-IQ1_S + UD-Q2_K_XL nearly), 8 rows live. Qwen3.8-Flash-Next UD-IQ1_S Pi: 108/113
+scored, 0.4815 over scored = 52/113 = 46.0% (terminus-2 60.2): needs a fix rerun of its 5 unscored tasks; batch
+those into a deepswe-pi-mig-fix suite once more rows finish.
+18:40 check: TB 4.1 board republished with 13 scored rows (QUASAR Q2_K_XL, Unbound, Inkling Q2/IQ1, Flint Q8/IQ1_M, Swift FP8 new; all 0-4% except Muse Q8 22, DeepSeek API 43). Qwen3.8-Flash-Next IQ1_S DeepSWE Pi unscored tasks are sandbox deaths ("Your endpoint is in error") on kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis, scriggo-method-declarations plus one agent timeout; kombu-*/pebble-* fail this way across many rows, so give them HF_JOBS_TASK_FLAVORS=...=cpu-xl in the deepswe-pi-mig-fix suite.

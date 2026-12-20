@@ -290,6 +290,12 @@ the network, or an agent-phase request that got an answer. Scoring runs it for D
 the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothing was flagged;
 the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
 
+**Index subset.** The local-LLM leaderboard's intelligence index runs DeepSWE on the 40 tasks in
+`harbor_hf/benchmarks/subsets/deep-swe-40.txt` (suite `deepswe40-pi` in `scripts/gpu_queue.py`; how
+they were chosen is in `docs/intelligence_index.md`). It tracks the full 113 tasks at about a third
+of the agent time. The profile's `scoring.task_sets.index-40` (`TASKS=set:index-40[:I/N]`,
+`harbor_hf.scoring --task-set index-40`) is an earlier stratified-random 40 and is superseded.
+
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
 only) of which tasks this backend grades correctly.
 

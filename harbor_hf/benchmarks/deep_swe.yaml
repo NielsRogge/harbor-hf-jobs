@@ -47,6 +47,26 @@ sandbox:
   # tests reach the localhost servers they start and test.sh can fetch what it needs, as on
   # Docker/Modal. Runs before 2026-12-10 graded with a confined verifier (see scoring).
   HF_JOBS_VERIFIER_NETWORK: public
+  # Drop git history past the task's base commit before the agent starts (2026-12-18). The task
+  # images ship the upstream .git with remote branches and tags newer than the base commit, and
+  # agents search them for the upstream implementation (scratchpad audit of the DeepSeek Pi runs:
+  # nothing found or copied, but an unmerged upstream branch was read as a reference). Keeps HEAD
+  # and its ancestors (the verifier's `git diff <base> HEAD` needs the base commit). Runs from
+  # 2026-12-18 ~15:00 UTC have it; earlier runs saw the full history. STRIP_GIT_HISTORY=0 at launch turns
+  # it off (expanded in the orchestrator). Some images have objects missing from their history
+  # (goreleaser-retry-publish-auditing, opa-rego-rule-profiling: "fatal: unable to read <sha>"), so gc
+  # fails there; the refs are still removed and the trial goes on (2026-12-19; before, it errored).
+  HF_JOBS_START_EXEC: >-
+    if [ "${STRIP_GIT_HISTORY:-1}" = 0 ]; then echo "strip-git: off"; exit 0; fi;
+    cd /app 2>/dev/null && [ -d .git ] || { echo "strip-git: no /app/.git"; exit 0; };
+    git config --global --add safe.directory /app 2>/dev/null;
+    H=$(git rev-parse HEAD) || exit 1;
+    n0=$(git for-each-ref | wc -l); c0=$(git rev-list --all | wc -l);
+    for r in $(git remote); do git remote remove "$r"; done;
+    git for-each-ref --format='%(refname)' --no-merged "$H" | xargs -r -n1 git update-ref -d;
+    rm -f .git/FETCH_HEAD .git/ORIG_HEAD .git/MERGE_HEAD;
+    g=ok; { git reflog expire --expire=now --all && git gc --prune=now --quiet; } 2>/tmp/strip-git.err || g="gc failed ($(tail -c 200 /tmp/strip-git.err | tr '\n' ' ')), unreferenced objects kept";
+    echo "strip-git: refs $n0 -> $(git for-each-ref | wc -l), commits $c0 -> $(git rev-list --all 2>/dev/null | wc -l), HEAD $H, $g"
 scoring:
   metric: mean   # rewards are 0/1, so this is the pass rate
   # The verifier runs with network (above), so an agent could leave code behind that fetches the
@@ -81,6 +101,56 @@ scoring:
       - testem-bail-on-test-failure
       - testem-per-launcher-reports
       - updo-policy-alerting
+  # Fixed 40-task subset for the local-LLM leaderboard's intelligence index (TASKS=set:index-40,
+  # split over jobs with set:index-40:1/2 and :2/2; score with --task-set index-40). Chosen
+  # 2026-12-17 from the 48 terminus-2 configs with full runs in OpenEvals/deep-swe-harbor-traces:
+  # the 110 tasks with pass rate > 0 (minus effect-sse-httpapi-streaming and
+  # termenv-preserve-ansi-resets, never solved, and the flaky happy-dom-abort-pending-body-reads)
+  # sorted by pass rate into 4 bins, 10 drawn per bin with random.Random(20261217). On those
+  # runs it ranks the configs like the full 113 (Spearman 0.92, Pearson 0.97, mean |diff| 3.8
+  # points, max 10.5) at ~35% of the agent time (~24 H200-hours per GGUF model at 4 slots).
+  task_sets:
+    index-40:
+      - abs-module-cache-flags
+      - actionlint-action-pinning-lint
+      - aiomonitor-task-snapshots-diff
+      - bandit-structured-nosec-directives
+      - claude-code-by-agents-recursive-delegation
+      - csstree-shorthand-expansion-compression
+      - dateutil-rfc5545-timezone-interop
+      - eicrud-keyset-pagination-cursor
+      - go-critic-doc-link-checker
+      - go-genai-streamed-function-args
+      - go-git-worktree-merge-conflicts
+      - helm-array-merge-strategies
+      - httpx-deterministic-cookie-store
+      - httpx-multipart-response-parsing
+      - ink-grid-box-layout
+      - kombu-virtual-queue-dead-lettering
+      - koota-pair-relation-tracking
+      - koota-query-predicates
+      - mashumaro-flattened-dataclass-fields
+      - mnamer-daemon-watch-lifecycle
+      - numba-stencil-boundary-modes
+      - obsidian-linter-auto-table-of-contents
+      - ofetch-per-origin-circuit-breaker
+      - onedump-dump-encryption-pipeline
+      - oxvg-structural-selector-preservation
+      - participle-grammar-conflict-analysis
+      - prometheus-transactional-reload-status
+      - prometheus-typed-label-sorting
+      - python-statemachine-state-data-scoping
+      - scriggo-method-declarations
+      - sql-formatter-bigquery-pipe-formatting
+      - superjson-error-stack-serialization
+      - textual-kitty-key-phases
+      - tomlkit-toml-table-converters
+      - true-myth-iterable-collection-combinators
+      - vulture-persistent-analysis-cache
+      - wasmi-trap-coredumps
+      - yaegi-go-embed-directives
+      - yjs-map-conflict-detection
+      - ytt-jsonpath-query-api
 traces:
   repo: OpenEvals/deep-swe-harbor-traces   # private (held-out benchmark data)
   job_prefix: deepswe

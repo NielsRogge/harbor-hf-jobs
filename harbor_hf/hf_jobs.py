@@ -92,6 +92,8 @@ Environment variables:
     HF_JOBS_START_TIMEOUT             seconds to wait for a sandbox to start (default 600;
                                       1800 for prebuilt images, which can be large)
     HF_JOBS_START_ATTEMPTS            sandbox start attempts (default 4; image pulls can 429)
+    HF_JOBS_START_EXEC                shell command run in the agent's environment after it starts, before the
+                                      agent (a benchmark's profile sets it; HF_JOBS_START_EXEC_TIMEOUT, 900 s)
     HF_JOBS_RUN_ATTEMPTS              attempts for a Dockerfile RUN step that failed on a download (default 3)
     HF_JOBS_MAX_PARALLEL_STARTS       concurrent sandbox starts per process (default 6)
     HF_JOBS_PREFIX_IMAGE_TEMPLATE     prebuilt image of a replayed Dockerfile's steps before its first
@@ -582,6 +584,10 @@ def _mitm_certs(hosts: list[str]) -> tuple[bytes, bytes, bytes]:
 # adds auth + X-HF-Bill-To, pins the model id, and serves the Responses API on top of the
 # router's Chat Completions (harbor_hf/relay.py). The agent gets a dummy key.
 _RELAY_PORT = 18444
+# The relay and the loopback proxies are Python scripts. Bare task images (e.g. ubuntu:24.04 in
+# Terminal-Bench 2.1) have no python3: fall back to the preinstalled agent's Python.
+_FIND_PY = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 "
+            "/opt/hf-pi-py/bin/python3 2>/dev/null | head -1); ")
 _RELAY_PATH = "/opt/.hf-jobs-relay.py"
 _RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
 _RELAY_SCRIPT = (Path(__file__).parent / "relay.py").read_text()  # stdlib only
@@ -1210,6 +1216,15 @@ class HFJobsEnvironment(BaseEnvironment):
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
             self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
+        start_exec = os.environ.get("HF_JOBS_START_EXEC", "").strip()
+        if start_exec and self.environment_dir.resolve().name == "environment":
+            # A benchmark's own setup in the agent's environment, before the agent starts (DeepSWE:
+            # drop git history past the task's base commit). Not in a separate verifier environment.
+            res = await self.exec(start_exec, timeout_sec=int(os.environ.get("HF_JOBS_START_EXEC_TIMEOUT", "900")))
+            out = ((res.stdout or "") + (res.stderr or "")).strip()
+            if res.return_code != 0:
+                raise RuntimeError(f"HF_JOBS_START_EXEC failed ({res.return_code}): {out[-2000:]}")
+            self.logger.info(f"HF_JOBS_START_EXEC: {out[-800:]}")
         await self._preinstall_agent()
         await self._start_model_relay()
         await self._setup_network_control()
@@ -1259,8 +1274,10 @@ class HFJobsEnvironment(BaseEnvironment):
             # digest-pinned reference exceeds its 100-character limit (HTTP 400).
             "name": f"harbor-{self._task_name}"[:63],
             "harbor-session": self.session_id[:63],
-            "harbor-env": self.environment_name[:63].replace("/", "_"),
+            "harbor-env": self.environment_name[:63],
         }
+        # Jobs labels allow only [A-Za-z0-9_-]: task names like install-windows-3.11 would be refused.
+        labels = {k: re.sub(r"[^A-Za-z0-9_-]", "_", v) for k, v in labels.items()}
         for attempt in range(1, attempts + 1):
             self.logger.info(f"Creating HF sandbox image={image} flavor={flavor} ns={namespace} "
                              f"(attempt {attempt}/{attempts})")
@@ -1470,8 +1487,7 @@ class HFJobsEnvironment(BaseEnvironment):
         await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
-        find_py = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bin/python3 "
-                   "/opt/hf-pi-py/bin/python3 2>/dev/null | head -1); ")
+        find_py = _FIND_PY
         await asyncio.to_thread(
             sbx.run,
             f"chmod 600 {_RELAY_TOKEN_PATH}; {find_py}"
@@ -1587,11 +1603,11 @@ class HFJobsEnvironment(BaseEnvironment):
             raise RuntimeError(f"Filter CA install failed: {(res.stderr or '')[-300:]}")
         # Started before confinement, so the proxy itself can reach the web.
         await asyncio.to_thread(
-            sbx.run, f"exec python3 {_FILTER_DIR}/proxy.py {_FILTER_PORT} {_FILTER_DIR}/config.json",
+            sbx.run, f"{_FIND_PY}exec $PY {_FILTER_DIR}/proxy.py {_FILTER_PORT} {_FILTER_DIR}/config.json",
             shell=True, cwd="/", background=True,
         )
         wait = await self._raw_exec(
-            "for i in $(seq 1 50); do python3 -c \"import socket;socket.create_connection("
+            f"{_FIND_PY}for i in $(seq 1 50); do $PY -c \"import socket;socket.create_connection("
             f"('127.0.0.1',{_FILTER_PORT}),timeout=1)\" 2>/dev/null && exit 0; sleep 0.2; done; exit 1",
             cwd="/", user="root", timeout_sec=30,
         )
@@ -1627,7 +1643,7 @@ class HFJobsEnvironment(BaseEnvironment):
         env = {k: v for k, v in self._state.env.items()
                if k.lower().endswith("_proxy") or k == "SSL_CERT_FILE"}
         res = await self._raw_exec(
-            f"python3 {_FILTER_DIR}/check.py " + " ".join(shlex.quote(u) for u in probes),
+            f"{_FIND_PY}$PY {_FILTER_DIR}/check.py " + " ".join(shlex.quote(u) for u in probes),
             cwd="/", env=env, user="root", timeout_sec=180)
         # Drop the check.py script and the probes' log lines: the log is readable from the agent's
         # shell, and the probes spelled out the whole deny list (an agent used it as a map).
@@ -1661,11 +1677,11 @@ class HFJobsEnvironment(BaseEnvironment):
         hosts = ",".join(self._allowed_hosts)
         # Started before confinement, so the proxy itself can reach the allowed hosts.
         await asyncio.to_thread(
-            sbx.run, f"exec python3 {_PROXY_PATH} {_PROXY_PORT} {shlex.quote(hosts)}",
+            sbx.run, f"{_FIND_PY}exec $PY {_PROXY_PATH} {_PROXY_PORT} {shlex.quote(hosts)}",
             shell=True, cwd="/", background=True,
         )
         wait = await self._raw_exec(
-            "for i in $(seq 1 50); do python3 -c \"import socket;socket.create_connection("
+            f"{_FIND_PY}for i in $(seq 1 50); do $PY -c \"import socket;socket.create_connection("
             f"('127.0.0.1',{_PROXY_PORT}),timeout=1)\" 2>/dev/null && exit 0; sleep 0.2; done; exit 1",
             cwd="/", user="root", timeout_sec=30,
         )
