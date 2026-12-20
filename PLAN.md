@@ -19,8 +19,10 @@ TB 2.1 score) / 2, each 0-100, tasks without a reward counting 0. PLE is dropped
 the fixed verifier are in progress, phase 6). This replaces the earlier v1 (DeepSWE terminus-2 + PLE,
 phase 5) and the planned v2 (phase 7). A row gets an official index once both its DeepSWE and TB 2.1
 scores are Pi runs with >= 110/113 and >= 85/88 tasks scored; until the DeepSWE Pi migration finishes,
-rows whose DeepSWE score is still terminus-2 are shown as provisional (the harness moves scores: Inkling
-+10.7 with Pi, the Qwen4 rows so far -1 to -8). Preview computed 2026-12-20 ~16:40 UTC (see
+rows whose DeepSWE score is not yet Pi are ranked with their current DeepSWE score (a Pi migration score if
+>= 110/113 tasks are scored, else terminus-2) and flagged provisional: their index will change when the Pi run
+lands (the harness moves scores: Inkling +10.7 with Pi, the Qwen4 rows so far -1 to -8). (User, 2026-12-20:
+rank every quant with a DeepSWE score now.) Preview computed 2026-12-20 ~16:40 UTC (see
 "Index v1 preview" below).
 
 **Pi** ([pi.dev](https://pi.dev); native MCP and automatic context compaction) becomes the
