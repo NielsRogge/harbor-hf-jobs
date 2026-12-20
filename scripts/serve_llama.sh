@@ -92,12 +92,33 @@ echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s)
 
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
-# shellcheck disable=SC2086
-"$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
-  -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} ${TEMPLATE_ARGS[@]+"${TEMPLATE_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
-  >"$LOG" 2>&1 &
+# llama-server runs under a small supervisor: if it dies once it has been healthy (a segfault ended
+# nemo-tb41-pi-nemo-q4 16 trials in, and every later trial got an instant 500), it is restarted, up
+# to LLAMA_MAX_RESTARTS times (default 20). Trials that hit the gap fail as ModelServerError
+# (harbor_hf/pi_agent.py) rather than scoring 0. A crash before the first healthy start is fatal.
+CHILD_PID_FILE=/tmp/llama-server.pid
+supervise_server() {
+  local restarts=0 rc
+  while :; do
+    # shellcheck disable=SC2086
+    "$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
+      -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} ${TEMPLATE_ARGS[@]+"${TEMPLATE_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
+      >>"$LOG" 2>&1 &
+    echo $! >"$CHILD_PID_FILE"
+    wait $! && rc=0 || rc=$?
+    [[ -f /tmp/llama-server.healthy ]] || return "$rc"
+    restarts=$((restarts + 1))
+    echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc at $(date -u +%FT%TZ)"
+    echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc" >>"$LOG"
+    [[ "$restarts" -le "${LLAMA_MAX_RESTARTS:-20}" ]] || { echo "llama-server: too many restarts"; return "$rc"; }
+    sleep 5
+  done
+}
+rm -f /tmp/llama-server.healthy
+: >"$LOG"
+supervise_server &
 SERVER_PID=$!
-trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+trap 'kill "$SERVER_PID" 2>/dev/null || true; kill "$(cat "$CHILD_PID_FILE" 2>/dev/null)" 2>/dev/null || true' EXIT
 
 echo "Waiting for llama-server (pid $SERVER_PID, $PARALLEL x $CTX ctx)"
 for _ in $(seq 1 360); do
@@ -106,6 +127,7 @@ for _ in $(seq 1 360); do
   sleep 5
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
+touch /tmp/llama-server.healthy
 grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
@@ -148,6 +170,7 @@ else
   bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
 fi
 echo "--- llama-server log (tail) ---"
+grep -c "LLAMA_SERVER_RESTART" "$LOG" | sed 's/^/llama-server restarts: /' || true
 grep -iE "error|fail|out of memory" "$LOG" | tail -20 || true
 grep -iE "cuda graph|draft acceptance|spec" "$LOG" | sort | uniq -c | sort -rn | head -10 || true
 tail -5 "$LOG"
