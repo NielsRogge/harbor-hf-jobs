@@ -691,3 +691,4 @@ publish_v01.py}; edit body.html and re-run publish_v01.py to change the methodol
 Traces (OpenEvals datasets matching harbor-traces) · GitHub. Methodology credits the Artificial Analysis
 Intelligence Index as the inspiration. request.html: a form (repo, format GGUF/MLX/EXL3/FP8-NVFP4/AWQ-GPTQ/other,
 quants, notes) that opens a pre-filled discussion on the Space; requests are triaged from the Space's discussions.
+Header cleanup (Space cb31fce1): title "Local LLM Leaderboard" in the header bar (no OpenEvals crumb), no model-link list, no traces sentence (nav Traces link), nav "Request".
