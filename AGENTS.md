@@ -1,5 +1,20 @@
 # Agent instructions for harbor-hf-jobs
 
+## What this project works on
+
+This project serves two Spaces in the OpenEvals org:
+
+- **[OpenEvals/local-llm-leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard)**:
+  a leaderboard like Artificial Analysis, but for local models. The evals run here feed it.
+- **[OpenEvals/eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jobs-monitor)**:
+  all evals run on HF Jobs, and this Space is how we monitor them. Use it to check what is
+  running, queued or failed.
+
+**Keep the GPUs busy.** At all times, all of our GPU budget should be in use: the full
+**50 H200s** and **15 RTX PRO 6000s** (see the caps under "Compute and billing"). These are
+both a ceiling and a target: never go above them, but when the monitor (or
+`hf jobs ps --namespace huggingface`) shows GPUs idle, queue more eval runs to fill them.
+
 ## Where things are published: the OpenEvals org
 
 Everything this project publishes to the Hub goes to the **`OpenEvals`** org, never to
