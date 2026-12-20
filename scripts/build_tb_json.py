@@ -45,13 +45,14 @@ BOARDS = {
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
-                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "tb41-1m"],
+                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "tb41-1m"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
-                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else f"tb41-pv2-{k}"),
+                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
+                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
 }
 # Row key prefix -> run-name prefix in the suites that don't use the plain one.
 SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-pi-", "nemo-tb21-pi": "nemo-tb21-pi-",
-                "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-"}
+                "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-", "nemo-tb41-max": "nemo-tb41-max-"}
 
 # Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
 FAMILIES = {
@@ -158,7 +159,7 @@ def describe(key, e):
         engine, quant = "llama.cpp", env.get("GGUF_QUANT")
     name, org, family, base, repo = FAMILIES.get(fam_key, (None,) * 5)
     label = sp.get("label") or f"{name} {quant}"
-    effort = (env.get("REASONING_EFFORT") or "default")
+    effort = (env.get("REASONING_EFFORT") or ("max" if "_max.jinja" in env.get("LLAMA_CHAT_TEMPLATE", "") else "default"))
     r = {"model": f"{label} ({engine}, {effort})", "org": sp.get("org", org), "family": sp.get("family", family),
          "base_model": sp.get("base_model", base), "quant": quant, "engine": engine, "harness": "Pi",
          "reasoning_effort": effort, "precision": sp.get("precision") or precision(quant or ""),

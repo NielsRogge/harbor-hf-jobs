@@ -267,6 +267,11 @@ SUITES["deepswe-pi-mig"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=T
 # read after the row's first attempt by scripts/build_tb_json.py.
 SUITES["tb41-srv-fix"] = dict(SUITES["tb41-pv"], fix=True, fix_prefix="tb41-srv", priority=True,
                               rows=SUITES["tb41-pv"]["rows"] + _N2 + _NEMO)
+# NemoChonk TB 4.1 at Max reasoning effort (user, 2026-12-20: closer to Artificial Analysis' 32.8, which is at Max).
+# Same as the nemo rows but the chat template defaults to effort max. Jobs nemo-tb41-max-<row>; 2 attempts each.
+_NEMO_MAX = [(k + "-max", s.replace("nemochonk_tools.jinja", "nemochonk_tools_max.jinja"), p) for k, s, p in _NEMO]
+SUITES["nemo-tb41-max"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=True)
+SUITES["nemo-tb41-max2"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=False)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
