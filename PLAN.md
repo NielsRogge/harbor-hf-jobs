@@ -677,3 +677,12 @@ upload and commit with `parent_commit` (the DeepSeek methods note was lost twice
 their terminus-2 rows (final, /113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q4_K_XL 60.2 -> 54.9, Qwen4 FP8 API
 xhigh 54.0 -> 54.9, ThinkingCap FP8 57.5 -> 51.3, EXL3 4.04 bpw 57.5 -> 54.0, ThinkingCap Q4_K_M 55.8 -> 49.6,
 ThinkingCap Q8_0 59.3 -> 51.3, Inkling 2 Mini FP4 API 32.7 -> 43.4. Index: 19 final rows, 37 provisional, 56 ranked.
+
+**Index renamed v0.1 (preview); methodology page (user, 2026-12-20 ~18:00 UTC, Space 9126dbab).** The index is
+"v0.1 preview" everywhere on the Space. New methodology.html (nav link "Methodology"), modelled on Artificial
+Analysis' intelligence-benchmarking page: composition table, principles, formula, coverage/failure rules, 95%
+intervals, final vs provisional, testing parameters, per-benchmark cards (DeepSWE, TB 2.1), additional evals
+(TB 4.1, PLE), serving/hardware, cost/time/tokens/memory, traces and data, version history. The top line of
+the main page is now only the compute wording plus links to the traces datasets (OpenEvals/deep-swe-harbor-traces,
+OpenEvals/terminal-bench-harbor-traces; both stay private). Sources: <scratchpad>/meth/{body.html,patch_v01.py,
+publish_v01.py}; edit body.html and re-run publish_v01.py to change the methodology page.
