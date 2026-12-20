@@ -570,6 +570,14 @@ tb41-pv / new2- / nemo-tb41-pi, plus fix reruns of unscored tasks). Gap-filling 
 Qwen3.8-Flash-Next, low rungs for Muse/NemoChonk) come later. Report when all three are complete. Not covered:
 Qwen4 oQ4h-mtp (oMLX, Mac only, on hold).
 
+**Index v1 preview on the Space (2026-12-20 ~17:30 UTC, Space commit d5d9dc1b).** 50% DeepSWE-113 + 50%
+TB 2.1, both Pi (definition: PR #33). Ranked only where the Space's DeepSWE row is Pi (>= 110/113) and TB 2.1
+has >= 85/88 scored: 12 rows. The other 44 are in a collapsed "Provisional runs" list with their provisional
+index (terminus-2 DeepSWE, or a Pi migration score not yet on the DeepSWE board). Data: index.json on the
+Space; interval = sqrt(a^2+b^2)/2 of the two 95% intervals. Before this the page's index was DeepSWE alone.
+Re-run as Pi DeepSWE rows land: `cd /home/user/harbor-hf-jobs && <scratchpad>/hvenv/bin/python
+<scratchpad>/build_index_json.py && <scratchpad>/monvenv/bin/python <scratchpad>/publish_index_v1.py`.
+
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
