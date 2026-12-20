@@ -692,3 +692,4 @@ Traces (OpenEvals datasets matching harbor-traces) · GitHub. Methodology credit
 Intelligence Index as the inspiration. request.html: a form (repo, format GGUF/MLX/EXL3/FP8-NVFP4/AWQ-GPTQ/other,
 quants, notes) that opens a pre-filled discussion on the Space; requests are triaged from the Space's discussions.
 Header cleanup (Space cb31fce1): title "Local LLM Leaderboard" in the header bar (no OpenEvals crumb), no model-link list, no traces sentence (nav Traces link), nav "Request".
+Space fcd691c7: bigger header title, Traces nav link removed (private datasets), chart order index|time, memory, index-vs-time, cost, index-vs-cost, tokens, index-vs-tokens; Pi is the default harness: run names drop ", Pi" and terminus-2 runs get ", terminus-2" (renamed in the page at load; data files unchanged).
