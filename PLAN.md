@@ -539,6 +539,10 @@ duplicates) or the Mac-only oQ4h-mtp (on hold).
   tb41-pv2 (TB 4.1 second attempts last). Score a row with `deepswe40-pi-<row> deepswe40-pi-<row>-fix
   deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-*`. Before the Pi scores replace terminus-2 on the board,
   check the transfer (acceptance criterion 1), including a non-Qwen family.
+- First migrated rows (2026-12-20 03:45 UTC), DeepSWE-113 with Pi vs terminus-2: Qwen4 FP8 API xhigh
+  0.554 over 112 scored (62/113) vs 54.0 (61/113): unchanged; Inkling 2 Mini FP4 API 0.4375 over 112
+  (49/113, 43.4%) vs 32.7 (37/113): +10.7 with Pi. Fits the TB 2.1 pattern (non-Qwen rows held back by
+  terminus-2).
 
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
 
