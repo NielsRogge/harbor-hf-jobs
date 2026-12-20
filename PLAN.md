@@ -575,7 +575,11 @@ TB 2.1, both Pi (definition: PR #33). Ranked only where the Space's DeepSWE row 
 has >= 85/88 scored: 12 rows. The other 44 are in a collapsed "Provisional runs" list with their provisional
 index (terminus-2 DeepSWE, or a Pi migration score not yet on the DeepSWE board). Data: index.json on the
 Space; interval = sqrt(a^2+b^2)/2 of the two 95% intervals. Before this the page's index was DeepSWE alone.
-Re-run as Pi DeepSWE rows land: `cd /home/user/harbor-hf-jobs && <scratchpad>/hvenv/bin/python
+**All rows ranked (user, 2026-12-20 ~17:30 UTC, Space commit 4dcd7f66).** Every quant with a DeepSWE
+score and TB 2.1 >= 85/88 is now ranked (56 rows), using its current DeepSWE score: Pi on the board, else a Pi
+migration score (>= 110/113), else terminus-2. Rows not yet Pi on the board stay flagged provisional
+("prov." in the table, listed under the chart) and their index will change when their Pi run lands. Page
+change: <scratchpad>/patch_index_v1b.py (applied by publish_index_v1.py). Re-run as Pi DeepSWE rows land: `cd /home/user/harbor-hf-jobs && <scratchpad>/hvenv/bin/python
 <scratchpad>/build_index_json.py && <scratchpad>/monvenv/bin/python <scratchpad>/publish_index_v1.py`.
 
 ### 7. Index v2: DeepSWE-113 + PLE + TB 2.1
