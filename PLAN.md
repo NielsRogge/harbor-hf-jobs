@@ -13,7 +13,7 @@ new model or quant comes out**:
   It passed its pilot (phase 6) and replaced the plan for Terminal-Bench 4.1, which local models nearly
   all fail.
 
-**Index v1 (user, 2026-12-20): 50% DeepSWE-113 + 50% TB 2.1, both with Pi.** Index = (DeepSWE pass rate +
+**Index v0.1 preview (user, 2026-12-20; first called v1): 50% DeepSWE-113 + 50% TB 2.1, both with Pi.** Index = (DeepSWE pass rate +
 TB 2.1 score) / 2, each 0-100, tasks without a reward counting 0. PLE is dropped from v1 (paused since
 2026-12-18; not expected to matter for v1). Later TB 4.1 may be added or replace TB 2.1 (TB 4.1 runs with
 the fixed verifier are in progress, phase 6). This replaces the earlier v1 (DeepSWE terminus-2 + PLE,
