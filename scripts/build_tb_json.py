@@ -233,7 +233,8 @@ def build(board, running):
     bad = json.loads((ROOT / "harbor_hf/benchmarks/server_error_trials.json").read_text())
     if not getattr(scoring, "_srv_filtered", False):
         _load = scoring.load
-        scoring.load = lambda repo, job: {t: r for t, r in _load(repo, job).items() if t not in bad.get(job, [])}
+        scoring.load = lambda repo, job: {t: r for t, r in _load(repo, job).items()
+                                          if t not in bad.get(re.sub(r"-seg\d+$", "", job), [])}
         scoring._srv_filtered = True
     rows = []
     for key, first, e in queue_rows(cfg):
@@ -255,6 +256,14 @@ def build(board, running):
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
+        # 2026-12-21: jobs that hit the 24h limit were relaunched from scratch under the same run name, and the
+        # relaunch's live sync replaced results/<run>.json. Each earlier job's last snapshot was restored from the
+        # dataset history as results/<run>-seg<k>.json (scripts/tb41_segments.py); read them before the run itself.
+        def with_segs(x):
+            ks = sorted(int(m.group(1)) for h in have if (m := re.fullmatch(re.escape(x) + r"-seg(\d+)", h)))
+            return [f"{x}-seg{k}" for k in ks] + [x]
+        runs = [y for x in runs for y in with_segs(x)]
+        r2runs = with_segs(r2) if r2 else []
         if not runs:
             r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued"})
             rows.append(r)
@@ -270,16 +279,16 @@ def build(board, running):
                 if full(t) and rw:
                     per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
                     scored1.add(full(t))
-            for t, rw in scoring.load(REPO, r2).items():
+            for t, (_, rw) in scoring.combine(REPO, r2runs, [], [], [], []).items():
                 if full(t) and rw:
                     per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
         xs = [sum(per_task[t]) / len(per_task[t]) if t in per_task else 0.0 for t in ids]
         live = [x for x in runs if x in running]
         # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
         # re-graded as the rerun lands; a base run still going holds the row back.
-        base_live = [x for x in live if not x.endswith("-fix")]
+        base_live = [x for x in live if not re.search(r"-fix(-\d+)?$", x)]
         ok = len(scored1) >= cfg["min_scored"] and not base_live
-        r.update({f"{p}_score": None, f"{p}_scored": len(per_task), f"{p}_total": cfg["total"], f"{p}_runs": runs + ([r2] if r2 else [])})
+        r.update({f"{p}_score": None, f"{p}_scored": len(per_task), f"{p}_total": cfg["total"], f"{p}_runs": runs + r2runs})
         if board == "tb41":
             r2n = sum(1 for t in per_task if len(per_task[t]) > 1)
             r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=len(scored1), tb41_scored_r2=r2n,
