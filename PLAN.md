@@ -819,3 +819,8 @@ Pi, scored): Qwen4 QUASAR Q8_0 44.2 -> 55.8 (63, 110); Qwen4 Unbound Q4_K_M 41.6
 UD-Q4_K_XL 46.9 -> 52.2 (59, only 109 scored: fix rerun with q38fn-iq1, q38fn-q2, gsq-iq3s).
 Note: srv_err_tasks.py writes <scratchpad>/srv_err.json for the dirs it is given only; the full list is the
 committed harbor_hf/benchmarks/server_error_trials.json (copy it back after a scan).
+pimig6 on the Space (a1df8dba results.json + notes, c319220f index.json; 86 rows): Qwen4 QUASAR Q8_0 Pi 55.8 (63/113,
+110 scored; rank 23 -> 22), Unbound Q4_K_M Pi 38.1 (43, 112; 37 -> 40). Index 36 final, 20 provisional, top 10
+unchanged. QUASAR IQ3_S (provisional) now uses its Pi-migration score 52.2 (59, 110 scored; terminus-2 42.5): rank 38
+-> 34. Fixed <scratchpad>/build_index_json.py to pass migration runs in the documented order (it used listing order,
+alphabetical); rebuilt index identical to the published one (only QUASAR IQ3_S is on a migration score now).
