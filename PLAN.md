@@ -793,3 +793,8 @@ pimig4 on the Space (b5c3ee3e results.json + notes, 2eef1bd6 index.json; 81 rows
 unchanged. Note: Qwen4 Swift Q4_K_XL (provisional) dropped 26 -> 35 because build_index_json.py already takes its
 partial Pi migration score (49/113 over 111 scored; deepswe-pi-mig-swift-q4-1 still running): rows pass the >=110
 threshold before every part is done. It settles when the row finishes.
+
+**2026-12-21 08:15 UTC.** tb41-srv-fix__muse15-q8 done: Muse Glimmer 1.5 Q8_0 TB 4.1 22.0 -> 28.0 (50/50 scored, its 9
+crash-hit tasks rerun); TB 4.1 board republished (Space cfa73605, 10 scored rows). Other 5 srv-fix jobs and both
+NemoChonk Max jobs still running. tb41-pv 18/51 jobs done, 33 live; tb41-pv2 6 done, 7 live, 43 pending;
+deepswe-pi-mig 69/137 jobs done (swift-q4 finished: next Pi-row batch). H200 50/50, RTX 15/15.
