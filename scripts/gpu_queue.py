@@ -272,6 +272,15 @@ SUITES["tb41-srv-fix"] = dict(SUITES["tb41-pv"], fix=True, fix_prefix="tb41-srv"
 _NEMO_MAX = [(k + "-max", s.replace("nemochonk_tools.jinja", "nemochonk_tools_max.jinja"), p) for k, s, p in _NEMO]
 SUITES["nemo-tb41-max"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=True)
 SUITES["nemo-tb41-max2"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=False)
+# DeepSWE Pi migration rows with fewer than 110 of 113 tasks scored (2026-12-21): their unscored tasks
+# (FIX_TASKS={row: [tasks]}), jobs deepswe-pi-migfix-<row>-fix, read last: `deepswe40-pi-<row> deepswe40-pi-<row>-fix
+# deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-* deepswe-pi-migfix-<row>-fix`.
+SUITES["deepswe-pi-mig-fix"] = dict(SUITES["deepswe-pi-mig"], fix=True, fix_prefix="deepswe-pi-migfix",
+                                    row_tasks=False, priority=True)
+# TB 4.1 first attempts killed by the 24h job limit (2026-12-21: Qwen3.8-Flash-Next Q4/IQ1/Q2_K_XL, Muse Q4,
+# NemoChonk Q8): their tasks without a reward in results/<run>.json, rerun as tb41-res-<row>-fix[-<n>]
+# (FIX_TASKS={row: [tasks]}, <=12 tasks per job), read after the first attempt by scripts/build_tb_json.py.
+SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res", max_part=12)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -327,8 +336,8 @@ def build(suite: str, only: list[str]) -> None:
     row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
     if row_tasks is not None:
         rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
-    if fix is not None:
-        rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
+    if fix is not None:  # max_part: split a long rerun list over several jobs (-fix-<n>)
+        rows = [(k, s, -(-len(fix[k]) // cfg["max_part"]) if cfg.get("max_part") else 1) for k, s, _ in rows if fix.get(k)]
     specs = []
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "hf").write_text(FAKE_HF)
@@ -339,11 +348,11 @@ def build(suite: str, only: list[str]) -> None:
                 continue
             for i in range(parts):
                 src = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)
-                part = src if fix is not None or src is None else src[i::parts]
+                part = src if src is None or parts == 1 else src[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), **({"TASKS": ",".join(part)} if part is not None else {}),
                            JOB_NAME=(f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix" if fix is not None else
-                                     f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
+                                     f"{suite}-{key}") + (f"-{i + 1}" if parts > 1 else ""),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
                 assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]

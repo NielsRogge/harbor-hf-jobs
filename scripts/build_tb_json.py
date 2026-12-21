@@ -225,7 +225,11 @@ def build(board, running):
         if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
             runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
         if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
-            runs += [f"tb41-srv-{c}-fix" for c in dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])]
+            cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
+            runs += [f"tb41-srv-{c}-fix" for c in cs]
+            # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
+            # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
+            runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
@@ -284,7 +288,8 @@ def build(board, running):
                      "under 48); its score moves as the second attempt lands (tb41_scored_r2 tasks have both). Earlier TB 4.1 runs "
                      "with other harnesses (terminus-2, mini-swe-agent) are not on this board. Trials whose session ended on a model-server "
                      "error (llama-server crashed, a 502 from the job) are not counted: they are listed in "
-                     "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt.")
+                     "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt. "
+                     "First attempts killed by the 24h job limit have their unscored tasks rerun as tb41-res-<row>-fix[-<n>].")
     meta = [
         {"label": "build", "value": build_txt + f" From the results/<run>.json files in {REPO}. Built by scripts/build_tb_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": f"{p}_ci_low/{p}_ci_high: 95% t-interval of the mean over the {cfg['total']} tasks (mean ± t(0.975, {cfg['total'] - 1}) × sd/√{cfg['total']} of the per-task rewards, unscored = 0), ×100."},
