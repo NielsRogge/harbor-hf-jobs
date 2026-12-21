@@ -286,6 +286,22 @@ SUITES["deepswe-pi-mig-fix"] = dict(SUITES["deepswe-pi-mig"], fix=True, fix_pref
 # NemoChonk Q8): their tasks without a reward in results/<run>.json, rerun as tb41-res-<row>-fix[-<n>]
 # (FIX_TASKS={row: [tasks]}, <=12 tasks per job), read after the first attempt by scripts/build_tb_json.py.
 SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res", max_part=12)
+# TB 4.1 tasks a row's first attempt left unscored (mostly sandbox deaths, "HF sandbox unreachable ... Your
+# endpoint is in error"), user 2026-12-21: FIX_TASKS={row: [tasks]}, jobs tb41-pv-<row>-fix, read after the
+# first attempt by scripts/build_tb_json.py. Same sandbox flavors as the first attempt.
+SUITES["tb41-pv-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-pv")
+# Magnitude's Muse Glimmer 1.5 QAD quants (user, 2026-12-21): TB 2.1, DeepSWE (all 113, 4 jobs each; ROW_TASKS)
+# and TB 4.1 (attempt 1 here, attempt 2 in tb41-pv2), all Pi, priority. Jobs mag-<suite>-<row>[-<n>].
+_MAG = [
+# Magnitude's QAD quants of Muse Glimmer 1.5 (user, 2026-12-21: "they claim 88.5% / 92.5% top-1 match"):
+# same llama.cpp image and sampling as the unsloth Muse rows; 8.6 / 11.3 GB, so one RTX PRO 6000 each.
+    ("muse15mag-iq3xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15mag-iq2xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+]  # not in ROWS, so the suites built from ROWS leave them out
+SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
+SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
+SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
+SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
