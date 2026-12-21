@@ -782,3 +782,9 @@ use (verified on gsq-iq3xxs: 64/113 in the documented order, 62 alphabetical). P
 GSQ-RCO Q3_K_XXS 48.7 -> 45.1 (51); Qwen4 NVFP4 53.1 -> 52.2 (59); QUASAR Q4_K_M 52.2 -> 49.6 (56); Swift FP8 50.4 ->
 50.4 (57). Index: 28 final, 28 provisional, top 10 unchanged; NVFP4 rank 17 -> 13, IQ3_XXS 21 -> 18, QUASAR Q4_K_M
 28 -> 22, Swift FP8 20 -> 21, Q3_K_XXS 41 -> 41. Always score with the explicit documented run order.
+
+**Check 2026-12-21 06:40 UTC.** H200 50/50, RTX 15/15, controller healthy, no jobs in ERROR. Still no TB 4.1
+first attempt finished since 20:00 (8 h agent timeouts make them long); crash reruns and NemoChonk Max running.
+DeepSWE Pi migration: 23 of 44 rows done. New (documented run order, /113, terminus-2 -> Pi, scored): Qwen4 Q8_0
+51.3 -> 59.3 (67, 111); GSQ-RCO Q2_K_XL 51.3 -> 54.0 (61, 111); GSQ-RCO Q3_K 46.9 -> 46.0 (52, 110). Helper adding them
+to the Space (pimig4) + index refresh.
