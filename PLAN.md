@@ -861,3 +861,9 @@ to the queue" (Magnitude claims 88.5% / 92.5% top-1 match vs BF16 for its 2-bit 
 - Controller 6b29802d1ba84414f2895a10 at 49c7bfe: `new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-res-fix tb41-pv-fix
   mag-tb21-pi mag-deepswe-pi mag-tb41-pi nemo-tb41-max deepswe-pi-mig-fix tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2`
   (key drops and RTX overflow edits re-applied).
+
+20:10 (2026-12-21), user: Flint v1.1 "will score 0 (or near 0) on TB 4.1 ... feel free to replace it". Flint is off TB 4.1
+(1917a38): its 4 pending second attempts (tb41-pv2) are dropped and nothing relaunches its reruns. Left to finish: the
+3-task sandbox-death reruns of Flint Q4/Q2 (so their single attempt gets scored) and the IQ1_M server-error rerun, which
+reaches the 24h limit within the hour and is not relaunched. Board: Flint rows keep their one attempt (Q8_0 2.0).
+Flint's DeepSWE Pi migration is unchanged. Controller swapped (suites unchanged).
