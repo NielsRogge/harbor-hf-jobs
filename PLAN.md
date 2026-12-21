@@ -798,3 +798,7 @@ threshold before every part is done. It settles when the row finishes.
 crash-hit tasks rerun); TB 4.1 board republished (Space cfa73605, 10 scored rows). Other 5 srv-fix jobs and both
 NemoChonk Max jobs still running. tb41-pv 18/51 jobs done, 33 live; tb41-pv2 6 done, 7 live, 43 pending;
 deepswe-pi-mig 69/137 jobs done (swift-q4 finished: next Pi-row batch). H200 50/50, RTX 15/15.
+
+**Check 2026-12-21 09:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs, no TB 4.1 job finished since 08:15. DeepSWE Pi
+rows done, not yet on the Space (next batch): Qwen4 UD-Q2_K_XL Pi 56/113 = 49.6 (112 scored), Qwen4 Swift Q4_K_XL Pi
+49/113 = 43.4 (112 scored).
