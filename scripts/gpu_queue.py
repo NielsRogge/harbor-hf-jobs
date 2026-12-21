@@ -275,8 +275,13 @@ SUITES["nemo-tb41-max2"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority
 # DeepSWE Pi migration rows with fewer than 110 of 113 tasks scored (2026-12-21): their unscored tasks
 # (FIX_TASKS={row: [tasks]}), jobs deepswe-pi-migfix-<row>-fix, read last: `deepswe40-pi-<row> deepswe40-pi-<row>-fix
 # deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-* deepswe-pi-migfix-<row>-fix`.
+# kombu-*/pebble-* sandboxes die on cpu-basic ("Your endpoint is in error") across many rows: cpu-xl here.
 SUITES["deepswe-pi-mig-fix"] = dict(SUITES["deepswe-pi-mig"], fix=True, fix_prefix="deepswe-pi-migfix",
-                                    row_tasks=False, priority=True)
+                                    row_tasks=False, priority=True,
+                                    env=SUITES["deepswe-pi-mig"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                        f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                "kombu-virtual-queue-dead-lettering",
+                                                                "pebble-durability-wait-apis")))
 # TB 4.1 first attempts killed by the 24h job limit (2026-12-21: Qwen3.8-Flash-Next Q4/IQ1/Q2_K_XL, Muse Q4,
 # NemoChonk Q8): their tasks without a reward in results/<run>.json, rerun as tb41-res-<row>-fix[-<n>]
 # (FIX_TASKS={row: [tasks]}, <=12 tasks per job), read after the first attempt by scripts/build_tb_json.py.
