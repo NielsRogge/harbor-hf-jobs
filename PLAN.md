@@ -824,3 +824,23 @@ pimig6 on the Space (a1df8dba results.json + notes, c319220f index.json; 86 rows
 unchanged. QUASAR IQ3_S (provisional) now uses its Pi-migration score 52.2 (59, 110 scored; terminus-2 42.5): rank 38
 -> 34. Fixed <scratchpad>/build_index_json.py to pass migration runs in the documented order (it used listing order,
 alphabetical); rebuilt index identical to the published one (only QUASAR IQ3_S is on a migration score now).
+
+19:00 check (2026-12-21): **24h job limit.** Five TB 4.1 first attempts hit the 24h HF Jobs limit (some twice), and
+the controller relaunched them from scratch under the same run name, which would overwrite the partial
+results: Qwen3.8-Flash-Next Q4 (40 scored), IQ1_S (43), Q2_K_XL (30), Muse Q4 (45), NemoChonk Q8 (17 in 24h:
+very slow). Cancelled the relaunches; their unscored tasks rerun as `tb41-res-<row>-fix[-<n>]` (suite
+tb41-res-fix, <=12 tasks a job, FIX_TASKS=$S/tb41_res_fix.json), read after the first attempt by
+build_tb_json.py. Their keys were removed from queue/tb41-pv.json, new2-tb41-pi.json and nemo-tb41-pi.json
+after the build so nothing relaunches them (redo this after any rebuild). Crash scan of the finished runs: one
+sandbox death (uefi-bootkit, rerun), no model-server errors.
+DeepSWE migration fix suite `deepswe-pi-mig-fix` (FIX_TASKS=$S/dsw_mig_fix.json): ablit-q4 109, gsq-iq3s 108,
+q38fn-iq1 108, q38fn-q2 109 -> jobs deepswe-pi-migfix-<row>-fix, kombu/pebble sandboxes on cpu-xl. Score order is
+now `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-* deepswe-pi-migfix-<row>-fix`
+(build_index_json.py updated). QUASAR IQ3_S migration complete (111 scored), goes on the board with the next batch.
+**RTX overflow:** no RTX job was pending (all 80 pending are H200) and 2 RTX GPUs sat idle, so the pending Qwen4-35B-A3B
+jobs (tb41-pv2 qwen4-q4/q8/q2/iq1/piad-q8, deepswe-pi-mig qwen4-iq1-3) were set to flavor rtx-pro-6000 in the queue
+files (same GGUF and llama.cpp settings; redo after any rebuild). Controller 6b2976edb24e6835cb5e109b, suites
+`new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-res-fix nemo-tb41-max deepswe-pi-mig-fix tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2` at b6fb6c1.
+TB 4.1 board republished (Space d62abe22): Muse NVFP4 32.0 (2 attempts), QUASAR IQ3_S 2.0, GSQ Q3_K_XXS 5.0, EXL3 2.61 3.0.
+Next: tb41-pv-fix for rows whose first attempt has <48 scored (sandbox deaths: Qwen4 FP8 API default/xhigh, NVFP4,
+Inkling API, GSQ Q2_K_XL, Flint Q4/Q2, ThinkingCap FP8, Swift Q4).
