@@ -807,3 +807,7 @@ rows done, not yet on the Space (next batch): Qwen4 UD-Q2_K_XL Pi 56/113 = 49.6 
 (first attempts launched ~20:00-23:00 on 12-20 should finish this afternoon/evening). DeepSWE Pi migration: 25 of 44
 rows done. New: Qwen4 GSQ-RCO IQ2_S 48.7 -> 47.8 (54/113, 111 scored). Helper publishing pimig5: qwen4-q2, swift-q4,
 gsq-iq2s.
+pimig5 on the Space (facf4e5b results.json + notes, b3d70b8f index.json; 84 rows): Qwen4 UD-Q2_K_XL Pi 49.6 (56,
+rank 26 -> 27), Swift Q4_K_XL 43.4 (49, 35 -> 36), GSQ-RCO IQ2_S 47.8 (54, 39 -> 40). Index 34 final, 22 provisional,
+top 10 unchanged. QUASAR Q8_0 (provisional) moved to its partial Pi-migration DeepSWE score 54.9 (terminus-2 44.2;
+deepswe-pi-mig-quasar-q8-1/-3 done, -2 running): rank 36 -> 23.
