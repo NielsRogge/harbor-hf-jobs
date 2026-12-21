@@ -788,3 +788,8 @@ first attempt finished since 20:00 (8 h agent timeouts make them long); crash re
 DeepSWE Pi migration: 23 of 44 rows done. New (documented run order, /113, terminus-2 -> Pi, scored): Qwen4 Q8_0
 51.3 -> 59.3 (67, 111); GSQ-RCO Q2_K_XL 51.3 -> 54.0 (61, 111); GSQ-RCO Q3_K 46.9 -> 46.0 (52, 110). Helper adding them
 to the Space (pimig4) + index refresh.
+pimig4 on the Space (b5c3ee3e results.json + notes, 2eef1bd6 index.json; 81 rows): Qwen4 Q8_0 Pi 59.3 (67, rank 32 ->
+16), GSQ-RCO Q2_K_XL 54.0 (61, 33 -> 29), GSQ-RCO Q3_K 46.0 (52, 28 -> 30). Index 31 final, 25 provisional, top 10
+unchanged. Note: Qwen4 Swift Q4_K_XL (provisional) dropped 26 -> 35 because build_index_json.py already takes its
+partial Pi migration score (49/113 over 111 scored; deepswe-pi-mig-swift-q4-1 still running): rows pass the >=110
+threshold before every part is done. It settles when the row finishes.
