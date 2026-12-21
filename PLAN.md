@@ -766,3 +766,9 @@ notes, 5a649636 index.json; 73 rows). Index: 23 final, 33 provisional; top 10 un
 moved three rows to their Pi-migration DeepSWE scores (still provisional): Qwen4 NVFP4 53.1 -> 47.8, QUASAR Q4_K_M
 52.2 -> 47.8, GSQ-RCO IQ3_XXS 52.2 -> 54.9 (next batch of Pi board rows). Helper files: <scratchpad>/pimig2_*,
 merge_results_pimig2.py, patch_index_pimig2.py, publish_pimig2.py. Always rescore right before publishing.
+
+**Check 2026-12-21 03:40 UTC.** H200 50/50, RTX 15/15, controller healthy; no TB 4.1 job finished since 00:40 (all
+first attempts left are long; crash reruns and NemoChonk Max running). DeepSWE Pi migration: 20 of 44 rows done.
+New (/113, terminus-2 -> Pi, scored): GSQ-RCO IQ3_XXS 52.2 -> 54.9 (62, 111); GSQ-RCO Q3_K_XXS 48.7 -> 46.9 (53, 110);
+Qwen4 NVFP4 (vLLM) 53.1 -> 47.8 (54, 111); QUASAR Q4_K_M 52.2 -> 47.8 (54, 110); Swift FP8 (vLLM, xhigh) 50.4 -> 47.8
+(54, 110). Helper agent adding these five as Pi rows on the Space (pimig3) and refreshing the index.
