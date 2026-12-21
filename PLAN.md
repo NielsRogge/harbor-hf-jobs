@@ -875,3 +875,19 @@ byte-identical to unsloth's and Magnitude's. Same sampling/image as the unsloth 
 mag-* suites (TB 2.1 mag-tb21-pi-<row>, DeepSWE mag-deepswe-pi-<row>-1..4, TB 4.1 mag-tb41-pi-<row> + tb41-pv2-<row>);
 ROW_TASKS=$S/row_tasks_mag.json now has all 8 Muse rows. Space request #1 (Magnitude) is the muse15mag rows.
 Controller 6b2998dbb24e6835cb5e4757 at 362144a (same suites; key drops and RTX overflow re-applied).
+
+21:40 check (2026-12-21): **24h relaunch overwrites, fixed and recovered.** The gpu_queue controller relaunched every
+TB 4.1 job that hit the 24h limit from scratch under the same run name; each relaunch's live sync replaced
+results/<run>.json, so ~40 runs had lost earlier jobs' trials (two or three 24h jobs each for most first attempts).
+- c677a38: a key with any 'Job timeout' in its history is never relaunched (state 'timeout').
+- Cancelled 22 running relaunches (they redid already-scored tasks) and the 3rd tries of gsq-iq2s / quasar-q8.
+- scripts/tb41_segments.py found each earlier job's last snapshot in the dataset history (title "<run>: N trial(s)
+  finished", N drops at a new job); 62 snapshots restored as results/<run>-seg<k>.json in
+  OpenEvals/terminal-bench-harbor-traces (private) and read before the run by build_tb_json.py (attempt 1 and 2,
+  same server-error exclusions).
+- tb41-res-fix now covers 21 rows (182 tasks still unscored across all segments), 26 jobs, <=12 tasks each.
+- The queue-file key drops are no longer needed (the timeout rule replaces them) and they had hidden 5 rows from the
+  board; dropped. Rebuild/submit: <scratchpad>/rebuild_submit.sh <old controller id>.
+TB 4.1 board republished: 34 scored rows (was 13), e.g. ThinkingCap FP8 12.0, GSQ Q2_K_XL 10.0, Qwen3.8-Flash-Next IQ1_S
+10.0, Qwen4 Q8_0 9.0, GSQ IQ2_S 8.0, Muse UD-Q4_K_XL 28.0. Controller 6b29a0841ba84414f2898bd9 at f99a33a.
+Magnitude/AtomicChat Muse TB 2.1 jobs launched on RTX; GGUFs found, llama-server starting.
