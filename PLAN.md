@@ -844,3 +844,20 @@ files (same GGUF and llama.cpp settings; redo after any rebuild). Controller 6b2
 TB 4.1 board republished (Space d62abe22): Muse NVFP4 32.0 (2 attempts), QUASAR IQ3_S 2.0, GSQ Q3_K_XXS 5.0, EXL3 2.61 3.0.
 Next: tb41-pv-fix for rows whose first attempt has <48 scored (sandbox deaths: Qwen4 FP8 API default/xhigh, NVFP4,
 Inkling API, GSQ Q2_K_XL, Flint Q4/Q2, ThinkingCap FP8, Swift Q4).
+
+19:45 (2026-12-21), user: "build the TB 4.1 rerun suite for sandbox deaths now" and "add magnitudedev/Muse-Glimmer-1.5-30B-GGUF
+to the queue" (Magnitude claims 88.5% / 92.5% top-1 match vs BF16 for its 2-bit / 3-bit QAD quants).
+- **tb41-pv-fix** (FIX_TASKS=$S/tb41_pv_fix.json): the tasks first attempts left unscored, mostly sandbox deaths
+  ("HF sandbox unreachable"), a few verifier/agent timeouts and missing reward files, two never run: api-qwen4 4,
+  api-qwen4-xhigh 4, nvfp4 4, api-inkling 4, gsq-q2kxl 3, flint-q4 3, flint-q2 3, tcap-fp8 5, swift-q4 6 (36 trials,
+  9 jobs). Jobs tb41-pv-<row>-fix, read after the first attempt by build_tb_json.py. Same sandbox flavors as before
+  (deaths are spread over 21 tasks; retro-console-soc 4x, sglang-qwen-burst/coq-block-bound 3x): if they die again,
+  give the repeat offenders cpu-xl.
+- **Magnitude Muse Glimmer 1.5 QAD**: rows muse15mag-iq3xxs (11.3 GB) and muse15mag-iq2xxs (8.6 GB), GGUF_REPO
+  magnitudedev/Muse-Glimmer-1.5-30B-GGUF, same llama.cpp image and sampling (temp 1.0, top-p 0.95) as the unsloth Muse
+  rows, N_CONCURRENT 4, one RTX PRO 6000 each. Suites mag-tb21-pi (TB 2.1), mag-deepswe-pi (all 113 DeepSWE tasks, 4 jobs
+  each, ROW_TASKS=$S/row_tasks_mag.json), mag-tb41-pi (TB 4.1 attempt 1), tb41-pv2 (attempt 2), all Pi, priority except
+  tb41-pv2. DeepSWE score: `mag-deepswe-pi-<row>-1..4`. The rows are kept out of ROWS so ROWS-based suites skip them.
+- Controller 6b29802d1ba84414f2895a10 at 49c7bfe: `new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-res-fix tb41-pv-fix
+  mag-tb21-pi mag-deepswe-pi mag-tb41-pi nemo-tb41-max deepswe-pi-mig-fix tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2`
+  (key drops and RTX overflow edits re-applied).
