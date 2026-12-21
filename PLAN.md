@@ -756,3 +756,13 @@ done. New (/113, terminus-2 -> Pi): Qwen4 GSQ-RCO IQ3_S 54.0 -> 49.6 (56/113, on
 GSQ-RCO Q3_K_XL 53.1 -> 55.8 (63/113, 111 scored), Qwen4 UD-Q4_K_XL 53.1 -> 54.0 (61/113, 111 scored). A helper
 agent is adding the Pi rows gsq-q4ks, quasar-q4xl, gsq-q3kxl, qwen4-q4 to the Space board and refreshing the index.
 Fix-rerun candidates so far (<110 scored): q38fn-iq1 (108), q38fn-q2 (109), gsq-iq3s (108).
+
+**Correction 2026-12-21 ~01:00 UTC (rescored at current results files; earlier reads were stale: runs' results
+JSONs were still being rewritten).** DeepSWE Pi, /113, terminus-2 -> Pi: GSQ-RCO Q4_K_S 53.1 -> 55.8 (63, 111
+scored); GSQ-RCO Q3_K_XL 53.1 -> 57.5 (65, 111); QUASAR Q4_K_XL 54.0 -> 53.1 (60, 112); Qwen4 UD-Q4_K_XL 53.1 -> 54.9
+(62, 111); Qwen3.8-Flash-Next UD-Q2_K_XL 57.5 -> 55.8 (63, 109 scored, fix rerun); GSQ-RCO IQ3_S 54.0 -> 50.4 (57,
+108 scored, fix rerun). The four with >=111 scored are on the Space (commits 1fdbc15e results.json + index.html
+notes, 5a649636 index.json; 73 rows). Index: 23 final, 33 provisional; top 10 unchanged. The index refresh also
+moved three rows to their Pi-migration DeepSWE scores (still provisional): Qwen4 NVFP4 53.1 -> 47.8, QUASAR Q4_K_M
+52.2 -> 47.8, GSQ-RCO IQ3_XXS 52.2 -> 54.9 (next batch of Pi board rows). Helper files: <scratchpad>/pimig2_*,
+merge_results_pimig2.py, patch_index_pimig2.py, publish_pimig2.py. Always rescore right before publishing.
