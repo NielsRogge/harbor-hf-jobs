@@ -72,10 +72,18 @@ FAMILIES = {
     "muse15": ("Muse-Glimmer-1.5-30B", "unsloth", "Muse-Glimmer-1.5-30B", "Muse-Glimmer-1.5-30B", "unsloth/Muse-Glimmer-1.5-30B-GGUF"),
     # Magnitude's QAD quants (IQ3_XXS, IQ2_XXS) of Muse Glimmer 1.5, user 2026-12-21.
     "muse15mag": ("Muse-Glimmer-1.5-30B Magnitude QAD", "magnitudedev", "Muse-Glimmer-1.5-30B", "Muse-Glimmer-1.5-30B", "magnitudedev/Muse-Glimmer-1.5-30B-GGUF"),
+    "muse15ac": ("Muse-Glimmer-1.5-30B Uncensored", "AtomicChat", "Muse-Glimmer-1.5-30B Uncensored", "Muse-Glimmer-1.5-30B", "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF"),
     "nemo": ("NemoChonk-Nano-95B-A7B", "unsloth", "NemoChonk-Nano-95B-A7B", "NemoChonk-Nano-95B-A7B", "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"),
 }
 # Rows whose weights or naming don't follow FAMILIES: key -> overrides (label, org, family, repo, ...).
 SPECIAL = {
+    # AtomicChat Muse Uncensored: GGUF_QUANT is the file infix (Uncensored-...); show the quant name.
+    "muse15ac-q8": dict(quant="Q8_0"),
+    "muse15ac-q4km": dict(quant="Q4_K_M"),
+    "muse15ac-iq3xxs": dict(quant="IQ3_XXS"),
+    "muse15ac-iq2xxs": dict(quant="IQ2_XXS"),
+    "muse15ac-iq3srco": dict(quant="IQ3_S_RCO"),
+    "muse15ac-iq2xxsrm": dict(quant="IQ2_XXS_RM"),
     "nvfp4": dict(label="Qwen4 NVFP4", org="nvidia", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="nvidia/Qwen4-35B-NVFP4", precision="FP4"),
     "tcap-fp8": dict(repo="bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8"),
     "swift-fp8": dict(repo="ukisai/Swift-Qwen4-35B-A3B-FP8"),
@@ -94,6 +102,12 @@ DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q
 # DeepSWE rows named differently from the TB row (the board names Muse "Muse Glimmer 1.5", without "-30B").
 DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "muse15-q4": "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, default, Pi)",
                 "muse15-nvfp4": "Muse Glimmer 1.5 NVFP4 (llama.cpp, default, Pi)",
+                "muse15ac-q8": "Muse Glimmer 1.5 Uncensored Q8_0 (llama.cpp, default, Pi)",
+                "muse15ac-q4km": "Muse Glimmer 1.5 Uncensored Q4_K_M (llama.cpp, default, Pi)",
+                "muse15ac-iq3xxs": "Muse Glimmer 1.5 Uncensored IQ3_XXS (llama.cpp, default, Pi)",
+                "muse15ac-iq2xxs": "Muse Glimmer 1.5 Uncensored IQ2_XXS (llama.cpp, default, Pi)",
+                "muse15ac-iq3srco": "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, default, Pi)",
+                "muse15ac-iq2xxsrm": "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, default, Pi)",
                 "muse15mag-iq3xxs": "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, default, Pi)",
                 "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)"}
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
@@ -161,7 +175,7 @@ def describe(key, e):
     elif env.get("EXL3_MODEL"):
         engine, quant = "TabbyAPI", "EXL3"
     else:
-        engine, quant = "llama.cpp", env.get("GGUF_QUANT")
+        engine, quant = "llama.cpp", sp.get("quant") or env.get("GGUF_QUANT")
     name, org, family, base, repo = FAMILIES.get(fam_key, (None,) * 5)
     label = sp.get("label") or f"{name} {quant}"
     effort = (env.get("REASONING_EFFORT") or ("max" if "_max.jinja" in env.get("LLAMA_CHAT_TEMPLATE", "") else "default"))

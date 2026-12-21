@@ -298,6 +298,19 @@ _MAG = [
     ("muse15mag-iq3xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
     ("muse15mag-iq2xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
 ]  # not in ROWS, so the suites built from ROWS leave them out
+# AtomicChat's Muse Glimmer 1.5 Uncensored GGUFs (Space request #2; user, 2026-12-21: "queue those 6 AtomicChat
+# quants"): Q8_0, Q4_K_M, IQ3_XXS, IQ2_XXS and the RCO IQ3_S / IQ2_XXS_RM. GGUF_QUANT is the file infix after
+# "Muse-Glimmer-1.5-30B-" (plain "Q8_0" would also match the repo's dflash-*-Q8_0.gguf drafter). Same chat template
+# (identical to unsloth's and Magnitude's), sampling and llama.cpp image as the unsloth Muse rows; one RTX PRO 6000 each.
+_AC = [
+    ("muse15ac-q8", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q8_0 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-q4km", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq3xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq2xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq3srco", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-10650M-IQ3_S_RCO N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq2xxsrm", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-8700M-IQ2_XXS_RM N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+]  # not in ROWS either
+_MAG = _MAG + _AC  # same suites (mag-*): jobs mag-<suite>-muse15ac-<quant>[-<n>]
 SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
