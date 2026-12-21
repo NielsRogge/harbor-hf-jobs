@@ -458,6 +458,11 @@ def state_of(spec, by_queue) -> str:
     last = js[-1].status.stage
     if last in ("RUNNING", "SCHEDULING"):
         return "live"
+    # A job killed by the job time limit is not relaunched: a relaunch reruns every task under the same run
+    # name and its live sync overwrites the partial results/<run>.json (2026-12-21). Rerun the unscored tasks
+    # with a fix suite instead (e.g. tb41-res-fix).
+    if last == "ERROR" and "timeout" in str(getattr(js[-1].status, "message", "") or "").lower():
+        return "timeout"
     if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
         return "pending"  # relaunch
     return last.lower()
