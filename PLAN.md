@@ -748,3 +748,11 @@ rows finished (no new llama.cpp ones since the crash scan), 35 rows live. DeepSW
 done. New Pi DeepSWE scores (/113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q2_K_XL 57.5 -> 58.4 (66/113, only 109
 scored: needs a fix rerun), Qwen4 GSQ-RCO Q4_K_S 53.1 -> 57.5 (65/113, 111 scored), Qwen4 QUASAR Q4_K_XL 54.0 -> 50.4
 (57/113, 112 scored). Not yet on the Space: add with the next batch (merge_results_pimig.py pattern + index refresh).
+
+**Check 2026-12-21 00:40 UTC.** Controller 6b2839261 healthy, H200 50/50, RTX 15/15 all evening. All 6 tb41-srv-fix
+jobs and both nemo-tb41-max jobs are running. No llama.cpp TB 4.1 first attempt finished since the crash scan
+(nothing new to scan). tb41-pv2__gsq-q3kxxs hit ERROR and waits for relaunch. DeepSWE Pi migration: 15 of 44 rows
+done. New (/113, terminus-2 -> Pi): Qwen4 GSQ-RCO IQ3_S 54.0 -> 49.6 (56/113, only 108 scored: fix rerun),
+GSQ-RCO Q3_K_XL 53.1 -> 55.8 (63/113, 111 scored), Qwen4 UD-Q4_K_XL 53.1 -> 54.0 (61/113, 111 scored). A helper
+agent is adding the Pi rows gsq-q4ks, quasar-q4xl, gsq-q3kxl, qwen4-q4 to the Space board and refreshing the index.
+Fix-rerun candidates so far (<110 scored): q38fn-iq1 (108), q38fn-q2 (109), gsq-iq3s (108).
