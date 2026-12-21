@@ -811,3 +811,11 @@ pimig5 on the Space (facf4e5b results.json + notes, b3d70b8f index.json; 84 rows
 rank 26 -> 27), Swift Q4_K_XL 43.4 (49, 35 -> 36), GSQ-RCO IQ2_S 47.8 (54, 39 -> 40). Index 34 final, 22 provisional,
 top 10 unchanged. QUASAR Q8_0 (provisional) moved to its partial Pi-migration DeepSWE score 54.9 (terminus-2 44.2;
 deepswe-pi-mig-quasar-q8-1/-3 done, -2 running): rank 36 -> 23.
+
+**Check 2026-12-21 15:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs. TB 4.1: tb41-pv-qwen4-q4 done (no server-error
+trials; 48/50 scored, 2 sandbox deaths glycan-ms2-elucidation, vf2-speedup-networkx): Qwen4 UD-Q4_K_XL 10.0, the best
+Qwen4 GGUF so far; board republished (11 rows). DeepSWE Pi migration: 28 of 44 rows done. New (/113, terminus-2 ->
+Pi, scored): Qwen4 QUASAR Q8_0 44.2 -> 55.8 (63, 110); Qwen4 Unbound Q4_K_M 41.6 -> 38.1 (43, 112); Qwen4 Abliterated
+UD-Q4_K_XL 46.9 -> 52.2 (59, only 109 scored: fix rerun with q38fn-iq1, q38fn-q2, gsq-iq3s).
+Note: srv_err_tasks.py writes <scratchpad>/srv_err.json for the dirs it is given only; the full list is the
+committed harbor_hf/benchmarks/server_error_trials.json (copy it back after a scan).
