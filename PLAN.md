@@ -867,3 +867,11 @@ to the queue" (Magnitude claims 88.5% / 92.5% top-1 match vs BF16 for its 2-bit 
 3-task sandbox-death reruns of Flint Q4/Q2 (so their single attempt gets scored) and the IQ1_M server-error rerun, which
 reaches the 24h limit within the hour and is not relaunched. Board: Flint rows keep their one attempt (Q8_0 2.0).
 Flint's DeepSWE Pi migration is unchanged. Controller swapped (suites unchanged).
+
+20:30 (2026-12-21), user: "queue those 6 AtomicChat quants" (Space request #2, AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF):
+rows muse15ac-q8 / q4km / iq3xxs / iq2xxs / iq3srco (RCO-10650M-IQ3_S_RCO) / iq2xxsrm (RCO-8700M-IQ2_XXS_RM), GGUF_QUANT =
+the file infix "Uncensored-<quant>" (a plain Q8_0 would also match the repo's dflash drafter). Embedded chat template is
+byte-identical to unsloth's and Magnitude's. Same sampling/image as the unsloth Muse rows, one RTX PRO 6000 each, in the
+mag-* suites (TB 2.1 mag-tb21-pi-<row>, DeepSWE mag-deepswe-pi-<row>-1..4, TB 4.1 mag-tb41-pi-<row> + tb41-pv2-<row>);
+ROW_TASKS=$S/row_tasks_mag.json now has all 8 Muse rows. Space request #1 (Magnitude) is the muse15mag rows.
+Controller 6b2998dbb24e6835cb5e4757 at 362144a (same suites; key drops and RTX overflow re-applied).
