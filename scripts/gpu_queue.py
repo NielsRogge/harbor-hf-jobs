@@ -302,6 +302,10 @@ SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
 SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
+# Flint v1.1 off TB 4.1 (user, 2026-12-21: "will score 0 (or near 0) on TB 4.1 ... feel free to replace it"):
+# no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
+for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
+    SUITES[_s] = dict(SUITES[_s], rows=[r for r in SUITES[_s]["rows"] if not r[0].startswith("flint-")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
