@@ -802,3 +802,8 @@ deepswe-pi-mig 69/137 jobs done (swift-q4 finished: next Pi-row batch). H200 50/
 **Check 2026-12-21 09:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs, no TB 4.1 job finished since 08:15. DeepSWE Pi
 rows done, not yet on the Space (next batch): Qwen4 UD-Q2_K_XL Pi 56/113 = 49.6 (112 scored), Qwen4 Swift Q4_K_XL Pi
 49/113 = 43.4 (112 scored).
+
+**Check 2026-12-21 12:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs; still no TB 4.1 job finished since 08:15
+(first attempts launched ~20:00-23:00 on 12-20 should finish this afternoon/evening). DeepSWE Pi migration: 25 of 44
+rows done. New: Qwen4 GSQ-RCO IQ2_S 48.7 -> 47.8 (54/113, 111 scored). Helper publishing pimig5: qwen4-q2, swift-q4,
+gsq-iq2s.
