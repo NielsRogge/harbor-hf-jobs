@@ -772,3 +772,13 @@ first attempts left are long; crash reruns and NemoChonk Max running). DeepSWE P
 New (/113, terminus-2 -> Pi, scored): GSQ-RCO IQ3_XXS 52.2 -> 54.9 (62, 111); GSQ-RCO Q3_K_XXS 48.7 -> 46.9 (53, 110);
 Qwen4 NVFP4 (vLLM) 53.1 -> 47.8 (54, 111); QUASAR Q4_K_M 52.2 -> 47.8 (54, 110); Swift FP8 (vLLM, xhigh) 50.4 -> 47.8
 (54, 110). Helper agent adding these five as Pi rows on the Space (pimig3) and refreshing the index.
+
+**Correction 2026-12-21 ~04:00 UTC: run order, not stale files.** The score differences at 21:40/00:40/03:40 came
+from passing runs to harbor_hf.scoring in alphabetical order (deepswe-pi-mig-* before deepswe40-pi-*): "last run
+that scored a task wins", so for tasks scored in both, the older deepswe40-pi result won. The documented order
+(deepswe40-pi-<row> [-fix], deepswe-pi-full-*, deepswe-pi-mig-* last) is the correct one and is what the Space rows
+use (verified on gsq-iq3xxs: 64/113 in the documented order, 62 alphabetical). Published Pi rows (pimig3, Space
+37ed458c results.json + notes, 46513993 index.json; 78 rows), /113, terminus-2 -> Pi: GSQ-RCO IQ3_XXS 52.2 -> 56.6 (64);
+GSQ-RCO Q3_K_XXS 48.7 -> 45.1 (51); Qwen4 NVFP4 53.1 -> 52.2 (59); QUASAR Q4_K_M 52.2 -> 49.6 (56); Swift FP8 50.4 ->
+50.4 (57). Index: 28 final, 28 provisional, top 10 unchanged; NVFP4 rank 17 -> 13, IQ3_XXS 21 -> 18, QUASAR Q4_K_M
+28 -> 22, Swift FP8 20 -> 21, Q3_K_XXS 41 -> 41. Always score with the explicit documented run order.
