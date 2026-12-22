@@ -486,6 +486,7 @@ def cycle(api, specs, dry=False) -> bool:
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
+    rechecked = set()  # GPU kinds counted again this cycle: one recount per kind, then count our own launches
     for s in pending:
         kind, n = gpus(s.get("flavor"))
         if kind in reserved and not s.get("priority"):
@@ -494,13 +495,16 @@ def cycle(api, specs, dry=False) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
+        if kind and not dry and kind not in rechecked and used[kind] + n > CAPS[kind] - MARGIN:
             # Near a cap: other sessions launch into the same caps, so count again right before launching
             # (their just-launched jobs can take a few seconds to show in the list). Far from it, launch
             # straight away: a namespace listing takes ~1 min, which held refills to one job a minute.
+            # Once per kind and cycle: a listing takes ~2 min, and recounting before every launch held the last
+            # few GPUs idle for 10-15 min after several jobs ended together (2026-12-22).
             time.sleep(5)
             fresh, _ = snapshot(api)
             used[kind] = max(used[kind], fresh[kind])
+            rechecked.add(kind)
             if used[kind] + n > CAPS[kind]:
                 if s.get("priority"):
                     reserved.add(kind)
