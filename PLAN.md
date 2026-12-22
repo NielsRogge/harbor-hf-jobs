@@ -891,3 +891,14 @@ results/<run>.json, so ~40 runs had lost earlier jobs' trials (two or three 24h 
 TB 4.1 board republished: 34 scored rows (was 13), e.g. ThinkingCap FP8 12.0, GSQ Q2_K_XL 10.0, Qwen3.8-Flash-Next IQ1_S
 10.0, Qwen4 Q8_0 9.0, GSQ IQ2_S 8.0, Muse UD-Q4_K_XL 28.0. Controller 6b29a0841ba84414f2898bd9 at f99a33a.
 Magnitude/AtomicChat Muse TB 2.1 jobs launched on RTX; GGUFs found, llama-server starting.
+
+**Check 2026-12-22 00:38 UTC.** H200 48-50/50, RTX 15/15. Controller swapped to 6b29c82f1ba84414f289c380 (built at 73aa8ba):
+tb41-res-fix now also covers the NemoChonk Max rows. New 24h timeouts added to tb41_res_fix.json: inkling-q2 (9 tasks, from
+tb41-srv-inkling-q2-fix) and nemo-q4-max (34 tasks; Max effort is slow, 16 scored in 24h). TB 4.1 board republished
+(Space 544fb865): 41 scored rows (was 34). New: DeepSeek UD-IQ2_XXS 34.0 (1 attempt), Muse NVFP4 30.0 (2 attempts).
+DeepSWE pimig7 on the Space (1097c027 results, 7b266926 index; 91 rows; index 41 official / 15 provisional), terminus-2 ->
+Pi /113: QUASAR IQ3_S 48->59, Abliterated UD-Q4_K_XL 53->61, GSQ-RCO IQ3_S 61->59, Q38FN UD-IQ1_S 68->54,
+Q38FN UD-Q2_K_XL 65->66 (migfix reruns brought all four fix rows to >=111 scored). DeepSWE migration: 34 rows complete;
+left: inkling x4, flint x4, quasar-iq1s, qwen4-iq1 (running/pending). Muse Magnitude/AtomicChat TB 2.1 (partial, ~35-43/89):
+mag IQ3_XXS 79%, mag IQ2_XXS 76%, ac Q8_0 81%, ac Q4_K_M 83%, ac IQ3_XXS 79%, ac IQ3_S_RCO 77%, ac IQ2_XXS_RM 83%;
+ac IQ2_XXS only 1/19 (mostly agent timeouts, no server errors; check traces when done).
