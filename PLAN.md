@@ -949,3 +949,9 @@ Magnitude logos/colours.
 **2026-12-22 10:40 UTC (user: only 46 H200 in use).** Confirmed 46/50 at ~10:20 (all ours): several jobs ended together and
 the controller recounted the namespace (~2 min) before every launch near the cap, so refills took 10-15 min. Fixed (6112859):
 one recount per GPU kind and cycle. Controller 6b2a51bfb24e6835cb5f551f: 48 -> 50 in one step at 10:37.
+
+**Check 2026-12-22 12:38 UTC.** H200 50/50, RTX 15/15. PR #35 merged (c5deb3f); branch fast-forwarded to main. No new
+timeouts. TB 4.1 board republished (Space f81c508a): 51 scored rows (NemoChonk UD-Q8_K_XL 18.0). DeepSWE: quasar-iq1s 111,
+flint-q8 112 -> pimig9 helper, with the first new Muse row muse15mag-iq3xxs (Magnitude QAD IQ3_XXS: 70/113, 112 scored).
+flint-q2 108 scored -> added to dsw_mig_fix.json (5 tasks); controller rebuilt: 6b2a6fe51ba84414f28a9451. Still running:
+inkling x4, flint-iq1m. AtomicChat IQ2_XXS TB 2.1 ~10% (87/88 scored).
