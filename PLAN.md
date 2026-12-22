@@ -587,6 +587,47 @@ change: <scratchpad>/patch_index_v1b.py (applied by publish_index_v1.py). Re-run
 One third each, if the pilot supports including TB 2.1. One DeepSWE-113 pass moves v2 by 0.29
 points.
 
+### 8. Index v0.2: three attempts per task for the top quants (queued 2026-12-22)
+
+**Why.** TB 4.1 has two attempts per task, and on its three highest-scoring rows (DeepSeek API, DeepSeek API 1M,
+Muse NVFP4) 20-26% of tasks flipped between pass and fail across attempts. The same model's score moved 9-11 points
+between attempts twice out of three. Scaled to the index, one attempt carries about ±2-3 index points of run-to-run
+noise, more than many gaps between neighbouring quants (e.g. Muse UD-Q4_K_XL 69.25 vs Magnitude IQ3_XXS 69.0).
+Local AI evaluation experts the user asked also named more repeats as the most important improvement.
+
+**What repeats do and don't fix.**
+- They cut run-to-run noise: 3 attempts reduce it by about 40%.
+- The 95% intervals on the board barely shrink (TB 4.1: about ±14 with 1 attempt, ±11-13 with 2), because they
+  mostly reflect which tasks are in the benchmark. Tightening those would need more tasks, not more attempts.
+- So the index reports each quant's **mean over the attempts**, and comparisons use **paired differences** (the
+  same tasks for both quants, `harbor_hf/bootstrap.py`), whose intervals repeats do tighten.
+
+**Scope (user, 2026-12-22).** Attempts 2 and 3 on DeepSWE-113 and TB 2.1 (both Pi) for the index top 20 of
+2026-12-22 16:30 UTC plus the 4 rows within 1 index point of #20:
+
+| # | Rows |
+|---|---|
+| 1-10 | api-dsf, dsf-q2kxl, dsf-iq2xxs, muse15-q8, dsf-iq1s, muse15-nvfp4, muse15-q4, muse15mag-iq3xxs, nemo-q4, nemo-q8 |
+| 11-20 | q38fn-q4, q38fn-q2, nvfp4, api-qwen4-xhigh, muse15mag-iq2xxs, tcap-fp8, qwen4-q8, gsq-q3kxl, qwen4-exl3, gsq-iq3xxs |
+| within 1 point of #20 | quasar-q4xl, ablit-q2, quasar-q8, swift-fp8 |
+
+- AtomicChat Muse rows that land in the top 20 once their DeepSWE runs finish get added the same way.
+- Suites `rep2-deepswe-pi`, `rep3-deepswe-pi` (all 113 tasks, ≤29 per job: jobs `rep<n>-deepswe-pi-<row>-1..4`;
+  ROW_TASKS = `<scratchpad>/row_tasks_rep.json`) and `rep2-tb21-pi`, `rep3-tb21-pi` (jobs `rep<n>-tb21-pi-<row>`).
+  Same settings and GPU as each row's first Pi attempt. Queued last in the controller, so they fill GPUs the
+  current-goal suites leave free and don't delay them.
+- 24 rows × 2 attempts = 192 DeepSWE jobs + 48 TB 2.1 jobs. Rough cost: $10-15k per attempt for all rows → about
+  $6-7k here; about 2-3 days of the full GPU budget once TB 4.1 drains (around Dec 25).
+
+**Scoring.** No board reads the `rep*` runs until the index averages attempts. Then:
+1. Per benchmark and attempt, score each task as now (last run that scored it wins within the attempt; attempt 1 =
+   the runs the board uses today).
+2. Per task, average over the attempts that scored it; the benchmark score is the mean over tasks.
+3. Index = 50% DeepSWE + 50% TB 2.1 as before. Rows with 1 attempt stay on the board, marked "1 attempt"; rank
+   comparisons between 3-attempt and 1-attempt rows are flagged.
+4. Publish paired differences for neighbouring rows (same base model first) with their bootstrap intervals.
+5. Timeouts and unscored tasks in an attempt get rerun like attempt 1 (fix suites), keyed by attempt.
+
 ## Acceptance criteria before the index becomes the default sort
 
 From the review on PR #29 (2026-12-18). The test is how reliably the index separates nearby
@@ -971,3 +1012,10 @@ inkling-q2, inkling-iq1, flint-q2 migfix; 6 AtomicChat Muse rows' DeepSWE (2 not
 pimig10 on the Space (979c525f results + notes, d83ea684 tb21.json relinked, eb0e510a stray file removed, 82bd8ddd index; 59
 ranked): Flint UD-IQ1_M terminus-2 13 -> Pi 13/113; Inkling Q4 34 -> 44; Inkling Q8 29 -> 48; Magnitude IQ2_XXS Pi 60/113
 (8.6 GB, min VRAM 13.0 GB) -> index 61.20, #15. space_tb_boards.py uploads under the file's own name: build to .../tb21.json.
+
+**2026-12-22 16:30 UTC.** User: queue attempts 2 and 3 for the top 20 and close rows (phase 8); skip TB 4.1 reruns for
+AtomicChat IQ2_XXS (it loops; aa9741b also gives the other 7 new Muse rows timeout reruns). The rebuild cancelled
+controller 6b2a9ad6 but the submit failed ("request entity too large", 275 KB with the 240 rep specs); for ~15 min no
+controller ran (running jobs unaffected). Fix f8cf574: submit sends only pending and running specs. Controller
+6b2aa7d0b24e6835cb5fc461 (specs at 29c0cad; 327 specs incl. 240 rep). ablit-q2's DeepSWE Pi migration is complete
+(112 scored) but not on the board yet: next publish batch (pimig11).
