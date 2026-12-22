@@ -967,3 +967,7 @@ DeepSWE and TB 4.1 attempt 1 stay on RTX). Controller 6b2a9ad61ba84414f28ac4eb (
 board republished (Space 4f7cfa2a). NemoChonk Max: Q4 40/50, Q8 31/50 scored. DeepSWE complete: flint-iq1m 112,
 inkling-q4 113, inkling-q8 110, muse15mag-iq2xxs 112 (60 resolved) -> pimig10 helper (+ tb21 relink, index). Left:
 inkling-q2, inkling-iq1, flint-q2 migfix; 6 AtomicChat Muse rows' DeepSWE (2 not started).
+
+pimig10 on the Space (979c525f results + notes, d83ea684 tb21.json relinked, eb0e510a stray file removed, 82bd8ddd index; 59
+ranked): Flint UD-IQ1_M terminus-2 13 -> Pi 13/113; Inkling Q4 34 -> 44; Inkling Q8 29 -> 48; Magnitude IQ2_XXS Pi 60/113
+(8.6 GB, min VRAM 13.0 GB) -> index 61.20, #15. space_tb_boards.py uploads under the file's own name: build to .../tb21.json.
