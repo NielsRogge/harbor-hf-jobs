@@ -920,3 +920,10 @@ loops rather than finishing (not a server or tool-call problem). Mag DeepSWE sta
 
 **2026-12-22 ~07:00 UTC (user: add the Muse TB 2.1 scores now).** TB 2.1 board republished (Space bc65604f) with the 8
 Magnitude/AtomicChat Muse rows (3 still running, listed under the chart until finished). Not in the index yet (no DeepSWE score).
+
+**2026-12-22 ~08:00 UTC (user: expert feedback; add memory scatter + family grouping).** Space 401ccd76: the existing
+index-vs-memory chart now colours dots by base model (Colour by chip: Base model / Publisher) with a Pareto line per base model;
+All runs table has a 'Group by base model' toggle (header row per model: run count, best index); the Model filter chips
+come from the data (Muse Glimmer 1.5 and NemoChonk were missing). Patch: scripts/space_group_by_base.py. Still open from
+the feedback (user to decide): repeats (~$130-190 per extra DeepSWE pass per quant on H200), greying out checkpoints
+updated since the eval (needs GGUF revision recording; serve_llama.sh does not pin one).
