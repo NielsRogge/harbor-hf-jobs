@@ -960,3 +960,10 @@ pimig9 on the Space (f4c5cd74 results + notes; 48961d53 tb21.json link; fd30148f
 provisional): QUASAR IQ1_S terminus-2 20 -> Pi 28/113; Flint Q8_0 20 -> 18 (40-task run cancelled at 38, traces used);
 Magnitude QAD IQ3_XXS Pi 70/113 (112 scored), 11.3 GB, min VRAM 15.6 GB, $0.43/task on RTX PRO 6000 -> index 69.00, #8.
 Note: tb21.json must be rebuilt after a Muse row's DeepSWE row is on the board (build_tb_json blanks missing links).
+
+**Check 2026-12-22 15:38 UTC.** H200 48-50/50, RTX 15/15. H200 queue nearly drained (5 jobs) while ~28 waited for RTX: tb41-pv2
+(attempt 2) of the 8 Magnitude/AtomicChat Muse rows and of qwen4-q2/iq1/piad-q8 moved to H200 (rebuild_submit.sh; their
+DeepSWE and TB 4.1 attempt 1 stay on RTX). Controller 6b2a9ad61ba84414f28ac4eb (50/50 at 15:46). No new timeouts. TB 4.1
+board republished (Space 4f7cfa2a). NemoChonk Max: Q4 40/50, Q8 31/50 scored. DeepSWE complete: flint-iq1m 112,
+inkling-q4 113, inkling-q8 110, muse15mag-iq2xxs 112 (60 resolved) -> pimig10 helper (+ tb21 relink, index). Left:
+inkling-q2, inkling-iq1, flint-q2 migfix; 6 AtomicChat Muse rows' DeepSWE (2 not started).
