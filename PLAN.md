@@ -1019,3 +1019,13 @@ controller 6b2a9ad6 but the submit failed ("request entity too large", 275 KB wi
 controller ran (running jobs unaffected). Fix f8cf574: submit sends only pending and running specs. Controller
 6b2aa7d0b24e6835cb5fc461 (specs at 29c0cad; 327 specs incl. 240 rep). ablit-q2's DeepSWE Pi migration is complete
 (112 scored) but not on the board yet: next publish batch (pimig11).
+
+**Check 2026-12-22 18:38 UTC.** H200 49-50/50, RTX 14-15/15. No new TB 4.1 timeouts; TB 4.1 board republished (Space
+2df0e375, 55 rows). Three API rep DeepSWE jobs failed 3x after finishing every trial: the final sync hit the Hub's commit
+rate limit (429), then retries refused to overwrite the archive the first try uploaded; results are complete. Fix a589680:
+run.py retries the final sync and upload with backoff. pimig11 (Space a73ab1fa results, 37676d9b tb21, ce2e948d index):
+ablit-q2 terminus-2 45 -> Pi 65/113 (index 60.00, #24); flint-q2 14 -> 14; inkling-q2 24 -> 29; new Pi-only rows AtomicChat
+Uncensored Q8_0 75/113 (index 69.55, #7) and Q4_K_M 68/113 (68.75, #10), both added to phase 8 (3cf3994). Controller
+6b2ac7d7b24e6835cb5ffe60 (specs at 3cf3994). Left on DeepSWE: inkling-iq1 (105 scored, 3 jobs running), 4 AtomicChat rows.
+User: All runs table gets Context (Pi 262k, terminus-2 197k summarize threshold; self-served 262,144 per request), TB 2.1
+and TB 4.1 columns (TB 4.1 = per-task mean over finished attempts), Space cadb76cb (scripts/space_table_ctx_tb.py).
