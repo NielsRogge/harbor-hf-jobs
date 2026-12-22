@@ -285,7 +285,8 @@ SUITES["deepswe-pi-mig-fix"] = dict(SUITES["deepswe-pi-mig"], fix=True, fix_pref
 # TB 4.1 first attempts killed by the 24h job limit (2026-12-21: Qwen3.8-Flash-Next Q4/IQ1/Q2_K_XL, Muse Q4,
 # NemoChonk Q8): their tasks without a reward in results/<run>.json, rerun as tb41-res-<row>-fix[-<n>]
 # (FIX_TASKS={row: [tasks]}, <=12 tasks per job), read after the first attempt by scripts/build_tb_json.py.
-SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res", max_part=12)
+SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res",
+                             rows=SUITES["tb41-srv-fix"]["rows"] + _NEMO_MAX, max_part=12)  # + NemoChonk Max (2026-12-22)
 # TB 4.1 tasks a row's first attempt left unscored (mostly sandbox deaths, "HF sandbox unreachable ... Your
 # endpoint is in error"), user 2026-12-21: FIX_TASKS={row: [tasks]}, jobs tb41-pv-<row>-fix, read after the
 # first attempt by scripts/build_tb_json.py. Same sandbox flavors as the first attempt.
