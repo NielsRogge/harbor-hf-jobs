@@ -570,6 +570,10 @@ def main() -> None:
     elif cmd == "submit":
         api = _api()
         allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
+        # Jobs refuse a request over ~256 KiB (2026-12-22: "request entity too large" at 275 KB), so send only the
+        # specs still to launch or running: finished, timed-out and given-up keys are never launched again anyway.
+        _, by_queue = snapshot(api)
+        allq = {name: [s for s in q if state_of(s, by_queue) in ("pending", "live")] for name, q in allq.items()}
         # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
         codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)
                  for q in allq.values() for s in q}
@@ -580,6 +584,7 @@ def main() -> None:
                 s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
         packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
         assert len(packed) < 120_000, len(packed)
+        print("specs to send:", {name: len(q) for name, q in allq.items()})
         code = base64.b64encode(zlib.compress(Path(__file__).read_bytes(), 9)).decode()  # env size limit
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
                         command=["bash", "-c", "pip -q install huggingface_hub && python -c \"import base64,os,zlib;"
