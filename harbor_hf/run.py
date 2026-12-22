@@ -635,12 +635,19 @@ def main(argv: list[str] | None = None) -> int:
             live.wait(timeout=60)
         except subprocess.TimeoutExpired:
             live.kill()
-        # Final sync (remaining trials + summary), then the full run archive.
+        # Final sync (remaining trials + summary), then the full run archive. Each step is retried with backoff:
+        # the Hub rate-limits commits (429) when many jobs finish at once, and one failed commit used to fail the
+        # job after every trial had finished, so the queue relaunched it (2026-12-22).
         for cmd in (py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo),
                     py("harbor_hf.upload", "--job-dir", str(jobs_dir / name), "--repo", traces_repo,
                        "--replace-traces")):
-            if subprocess.run(cmd).returncode != 0:
-                status = 1
+            for attempt in range(6):
+                if subprocess.run(cmd).returncode == 0:
+                    break
+                if attempt == 5:
+                    status = 1
+                else:
+                    time.sleep(60 * 2 ** attempt)  # 1, 2, 4, 8, 16 min
     return status
 
 
