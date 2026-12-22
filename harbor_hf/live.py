@@ -69,6 +69,13 @@ def summarize(job: Path) -> dict:
     for t in tasks.values():
         t["mean"] = round(statistics.mean(t["rewards"]), 4) if t["rewards"] else None
     rewards = [r for t in tasks.values() for r in t["rewards"]]
+    # The exact weights served (scripts/gguf_revision.py, written by scripts/serve_llama.sh), if any.
+    model_revision = None
+    if os.environ.get("MODEL_REVISION_FILE"):
+        try:
+            model_revision = json.loads(Path(os.environ["MODEL_REVISION_FILE"]).read_text())
+        except (OSError, ValueError):
+            pass
     return {
         "job": job.name,
         "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -77,6 +84,7 @@ def summarize(job: Path) -> dict:
         "n_errored": sum(len(t["errors"]) for t in tasks.values()),
         "mean_reward": round(statistics.mean(rewards), 4) if rewards else None,
         "tasks": dict(sorted(tasks.items())),
+        **({"model_revision": model_revision} if model_revision else {}),
     }
 
 

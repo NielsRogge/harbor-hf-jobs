@@ -58,16 +58,20 @@ if [[ -n "${LLAMA_BUILD_REPO:-}" ]]; then
 fi
 TEMPLATE_ARGS=()
 [[ -n "${LLAMA_CHAT_TEMPLATE:-}" ]] && TEMPLATE_ARGS=(--chat-template-file "$REPO_ROOT/$LLAMA_CHAT_TEMPLATE") && echo "Chat template: $LLAMA_CHAT_TEMPLATE"
-echo "Downloading $GGUF_REPO ($GGUF_QUANT)"
+# Pin the weights: every download below is at one commit of GGUF_REPO (GGUF_REVISION, default: its head now),
+# recorded with each file's sha256 in results/<job>.json ("model_revision", via harbor_hf.live).
+GGUF_REVISION="${GGUF_REVISION:-$(python3 "$REPO_ROOT/scripts/gguf_revision.py" resolve "$GGUF_REPO" || true)}"
+REV_ARGS=(); [[ -n "$GGUF_REVISION" ]] && REV_ARGS=(--revision "$GGUF_REVISION")
+echo "Downloading $GGUF_REPO ($GGUF_QUANT) at ${GGUF_REVISION:-default branch}"
 t0=$(date +%s)
 SEARCH_DIR="$MODEL_DIR"
 if [[ -n "${GGUF_SUBDIR:-}" ]]; then
-  hf download "$GGUF_REPO" --include "$GGUF_SUBDIR/*-$GGUF_QUANT*" \
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" --include "$GGUF_SUBDIR/*-$GGUF_QUANT*" \
     --local-dir "$MODEL_DIR" >/dev/null
   SEARCH_DIR="$MODEL_DIR/$GGUF_SUBDIR"
   for f in "$SEARCH_DIR"/*.gguf_file; do [[ -e "$f" ]] && mv "$f" "${f%.gguf_file}.gguf"; done
 else
-  hf download "$GGUF_REPO" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" "*.$GGUF_QUANT.gguf" \
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" "*.$GGUF_QUANT.gguf" \
     --local-dir "$MODEL_DIR" >/dev/null
 fi
 # The first shard of a split GGUF (llama.cpp loads the rest), or the single file.
@@ -75,20 +79,22 @@ MODEL_FILE="$(find "$SEARCH_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of
   ! -name 'mmproj*' ! -path '*/MTP/*' | sort | head -1)"
 [[ -n "$MODEL_FILE" ]] || { echo "No GGUF for $GGUF_QUANT in $GGUF_REPO"; exit 1; }
 if [[ -n "${GGUF_NGRAM:-}" ]]; then
-  hf download "$GGUF_REPO" "$GGUF_NGRAM" --local-dir "$MODEL_DIR" >/dev/null
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_NGRAM" --local-dir "$MODEL_DIR" >/dev/null
   n="${MODEL_FILE##*-of-}"; n="${n%.gguf}"
   ln -sf "$MODEL_DIR/$GGUF_NGRAM" "${MODEL_FILE%-00001-of-*}-$n-of-$n.gguf"
   echo "Linked $GGUF_NGRAM as shard $n of $n"
 fi
 DRAFT_ARGS=()
 if [[ -n "${GGUF_DRAFT:-}" ]]; then
-  hf download "$GGUF_REPO" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
   DRAFT="$MODEL_DIR/$GGUF_DRAFT"
   [[ "$DRAFT" == *.gguf_file ]] && { mv "$DRAFT" "${DRAFT%_file}"; DRAFT="${DRAFT%_file}"; }
   DRAFT_ARGS=(-md "$DRAFT")
   echo "Draft model: $DRAFT"
 fi
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
+export MODEL_REVISION_FILE=/tmp/model_revision.json
+python3 "$REPO_ROOT/scripts/gguf_revision.py" record "$GGUF_REPO" "$GGUF_REVISION" "$MODEL_DIR" "$MODEL_REVISION_FILE" || true
 
 ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
