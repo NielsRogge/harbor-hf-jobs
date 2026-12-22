@@ -331,7 +331,8 @@ for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
 _REP = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "muse15-nvfp4", "muse15-q4", "muse15mag-iq3xxs",
         "nemo-q4", "nemo-q8", "q38fn-q4", "q38fn-q2", "nvfp4", "api-qwen4-xhigh", "muse15mag-iq2xxs", "tcap-fp8",
         "qwen4-q8", "gsq-q3kxl", "qwen4-exl3", "gsq-iq3xxs",
-        "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8"]  # within 1 point of #20
+        "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8",  # within 1 point of #20
+        "muse15ac-q8", "muse15ac-q4km"]  # AtomicChat rows in the top 20 once scored (2026-12-22 19:00, ~69.5 / ~68.7)
 
 
 def _row_settings(key, suites):
