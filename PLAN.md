@@ -917,3 +917,6 @@ finished ac Q8_0 71.9, ac IQ3_XXS 71.6, ac IQ3_S_RCO 76.1; nearly done mag IQ3_X
 mag IQ2_XXS 70.6 (86), ac IQ2_XXS_RM 69.4 (85); ac IQ2_XXS 13.0 (55/89). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
 ac IQ2_XXS traces: ~3x more assistant turns per trial than IQ2_XXS_RM (1388 vs 496 over 15 trials) and agent timeouts; it
 loops rather than finishing (not a server or tool-call problem). Mag DeepSWE started (muse15mag-iq3xxs-1 done).
+
+**2026-12-22 ~07:00 UTC (user: add the Muse TB 2.1 scores now).** TB 2.1 board republished (Space bc65604f) with the 8
+Magnitude/AtomicChat Muse rows (3 still running, listed under the chart until finished). Not in the index yet (no DeepSWE score).
