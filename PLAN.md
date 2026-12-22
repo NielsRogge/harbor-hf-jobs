@@ -902,3 +902,10 @@ Q38FN UD-Q2_K_XL 65->66 (migfix reruns brought all four fix rows to >=111 scored
 left: inkling x4, flint x4, quasar-iq1s, qwen4-iq1 (running/pending). Muse Magnitude/AtomicChat TB 2.1 (partial, ~35-43/89):
 mag IQ3_XXS 79%, mag IQ2_XXS 76%, ac Q8_0 81%, ac Q4_K_M 83%, ac IQ3_XXS 79%, ac IQ3_S_RCO 77%, ac IQ2_XXS_RM 83%;
 ac IQ2_XXS only 1/19 (mostly agent timeouts, no server errors; check traces when done).
+
+**Check 2026-12-22 03:38 UTC.** H200 49-50/50, RTX 15/15. Controller swapped to 6b29f21e1ba84414f289f40e. New 24h timeouts
+added to tb41_res_fix.json: dsf-q2kxl 3, nemo-q4 14 (tb41-srv-nemo-q4-fix), inkling-iq1 23 (tb41-srv-inkling-iq1-fix),
+nemo-q8-max 38 (Max effort: 12 scored in 24h). tb41-pv2-gsq-q3k also timed out (attempt 2; kept as partial). TB 4.1 board
+republished (Space e68f0a56): 45 scored rows; Muse NVFP4 settles at 28.0 with both attempts. Muse Magnitude/AtomicChat
+TB 2.1 (partial, 63-80/89): mag IQ3_XXS 76.9, mag IQ2_XXS 74.6, ac Q8_0 76.4, ac Q4_K_M 79.4, ac IQ3_XXS 73.1,
+ac IQ3_S_RCO 76.0, ac IQ2_XXS_RM 73.0, ac IQ2_XXS 8.6 (36/89; agent timeouts). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
