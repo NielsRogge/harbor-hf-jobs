@@ -940,3 +940,8 @@ Boards republished (Space 957398b6): TB 4.1 50 scored rows (DeepSeek UD-Q2_K_XL 
 69.3, ac IQ2_XXS_RM 68.2 (ac IQ2_XXS still running, 69/88). NemoChonk Max still running (Q4 29/50, Q8 18/50). DeepSWE
 migration: qwen4-iq1 111, sa27-q4km 113, flint-q4 112 scored -> pimig8 helper; quasar-iq1s 108 with part 3 running;
 inkling x4, flint q2/iq1m/q8 running. PR #35 opened (branch -> main).
+
+pimig8 on the Space (babf0db9 results + notes, e26d1b3e index; 94 rows; index 44 official / 12 provisional), terminus-2 -> Pi
+/113: Qwen4 UD-IQ1_S 20->33, Qwen3.8-27B super-adapter Q4_K_M 21->34, Flint UD-Q4_K_XL 14->25. Flint's deepswe40-pi job was
+cancelled at 29/40 (no archive): its cost/time come from traces (GPU-hours a lower bound). Space cf8f7862: Atomic Chat and
+Magnitude logos/colours.
