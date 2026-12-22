@@ -955,3 +955,8 @@ timeouts. TB 4.1 board republished (Space f81c508a): 51 scored rows (NemoChonk U
 flint-q8 112 -> pimig9 helper, with the first new Muse row muse15mag-iq3xxs (Magnitude QAD IQ3_XXS: 70/113, 112 scored).
 flint-q2 108 scored -> added to dsw_mig_fix.json (5 tasks); controller rebuilt: 6b2a6fe51ba84414f28a9451. Still running:
 inkling x4, flint-iq1m. AtomicChat IQ2_XXS TB 2.1 ~10% (87/88 scored).
+
+pimig9 on the Space (f4c5cd74 results + notes; 48961d53 tb21.json link; fd30148f index; 97 rows; index 47 official / 10
+provisional): QUASAR IQ1_S terminus-2 20 -> Pi 28/113; Flint Q8_0 20 -> 18 (40-task run cancelled at 38, traces used);
+Magnitude QAD IQ3_XXS Pi 70/113 (112 scored), 11.3 GB, min VRAM 15.6 GB, $0.43/task on RTX PRO 6000 -> index 69.00, #8.
+Note: tb21.json must be rebuilt after a Muse row's DeepSWE row is on the board (build_tb_json blanks missing links).
