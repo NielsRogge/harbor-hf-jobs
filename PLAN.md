@@ -927,3 +927,9 @@ All runs table has a 'Group by base model' toggle (header row per model: run cou
 come from the data (Muse Glimmer 1.5 and NemoChonk were missing). Patch: scripts/space_group_by_base.py. Still open from
 the feedback (user to decide): repeats (~$130-190 per extra DeepSWE pass per quant on H200), greying out checkpoints
 updated since the eval (needs GGUF revision recording; serve_llama.sh does not pin one).
+
+**2026-12-22 09:10 UTC.** GGUF revision recording (user): serve_llama.sh pins downloads to the repo commit at launch and
+writes model_revision (repo, revision, per-file sha256/last_commit) into results/<job>.json (5f71d79). Controller rebuilt at
+that code: 6b2a3d731ba84414f28a5625 (all pending specs). Verify on the first job it launches: 'MODEL_REVISION' line in its
+log and model_revision in results/<job>.json. Not yet covered: TabbyAPI/EXL3 and vLLM runs. Space e7438fbb: colour by base
+model also on the time, cost and token scatters (scripts/space_group_by_base2.py).
