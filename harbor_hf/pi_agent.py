@@ -17,6 +17,7 @@ Use with: agents[].import_path = harbor_hf.pi_agent:PreinstalledPi
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from datetime import datetime, timezone
 from typing import override
@@ -146,6 +147,39 @@ class PreinstalledPi(Pi):
             if not await self._ended_empty(environment):
                 break
             await self.exec_as_agent(environment, command=pi(EMPTY_NUDGE, True), env=env)
+        # A session that ended on a model-server error (llama-server crashed or restarting, a 5xx
+        # from the relay) is not the model's answer: fail the trial so it counts as errored and
+        # gets rerun, instead of being scored 0.
+        err = await self._ended_server_error(environment)
+        if err:
+            raise RuntimeError(f"ModelServerError: pi session ended on a model-server error: {err}")
+
+    async def _last_assistant(self, environment: BaseEnvironment) -> dict | None:
+        try:
+            res = await environment.exec(command=f"tail -n 200 /logs/agent/{self._OUTPUT_FILENAME}")
+        except Exception:
+            return None
+        last = None
+        for line in (getattr(res, "stdout", "") or "").splitlines():
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            m = ev.get("message") or {}
+            if ev.get("type") == "message_end" and m.get("role") == "assistant":
+                last = m
+        return last
+
+    async def _ended_server_error(self, environment: BaseEnvironment) -> str | None:
+        """The error message if pi's last assistant turn is a model-server error (5xx or connection)."""
+        last = await self._last_assistant(environment)
+        if not last or last.get("stopReason") != "error":
+            return None
+        msg = str(last.get("errorMessage") or "")
+        if re.search(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
+                     r"ECONNRESET|socket hang up|fetch failed|Connection error", msg, re.I):
+            return msg[:300]
+        return None
 
     async def _ended_empty(self, environment: BaseEnvironment) -> bool:
         """Whether the last assistant message in pi's output has no text and no tool call."""

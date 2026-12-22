@@ -261,6 +261,65 @@ SUITES["tb41-pv2"] = dict(SUITES["tb41-pi-r2"], priority=False, rows=SUITES["tb4
 SUITES["deepswe-pi-mig"] = dict(SUITES["deepswe40-pi"], subset=None, row_tasks=True, max_part=29, priority=False,
                                 rows=[r for r in SUITES["deepswe-pi-full"]["rows"] if r[0] not in _NEW + _NEW2
                                       and r[0] not in ("api-qwen4", "api-dsf")])
+# TB 4.1 tasks whose trial ended on a model-server error (llama-server segfault / 502 from the job), 2026-12-20:
+# rerun with the restart supervisor (scripts/serve_llama.sh) and ModelServerError (harbor_hf/pi_agent.py).
+# FIX_TASKS={row: [tasks]} from harbor_hf/benchmarks/server_error_trials.json; jobs tb41-srv-<row>-fix,
+# read after the row's first attempt by scripts/build_tb_json.py.
+SUITES["tb41-srv-fix"] = dict(SUITES["tb41-pv"], fix=True, fix_prefix="tb41-srv", priority=True,
+                              rows=SUITES["tb41-pv"]["rows"] + _N2 + _NEMO)
+# NemoChonk TB 4.1 at Max reasoning effort (user, 2026-12-20: closer to Artificial Analysis' 32.8, which is at Max).
+# Same as the nemo rows but the chat template defaults to effort max. Jobs nemo-tb41-max-<row>; 2 attempts each.
+_NEMO_MAX = [(k + "-max", s.replace("nemochonk_tools.jinja", "nemochonk_tools_max.jinja"), p) for k, s, p in _NEMO]
+SUITES["nemo-tb41-max"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=True)
+SUITES["nemo-tb41-max2"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=False)
+# DeepSWE Pi migration rows with fewer than 110 of 113 tasks scored (2026-12-21): their unscored tasks
+# (FIX_TASKS={row: [tasks]}), jobs deepswe-pi-migfix-<row>-fix, read last: `deepswe40-pi-<row> deepswe40-pi-<row>-fix
+# deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-* deepswe-pi-migfix-<row>-fix`.
+# kombu-*/pebble-* sandboxes die on cpu-basic ("Your endpoint is in error") across many rows: cpu-xl here.
+SUITES["deepswe-pi-mig-fix"] = dict(SUITES["deepswe-pi-mig"], fix=True, fix_prefix="deepswe-pi-migfix",
+                                    row_tasks=False, priority=True,
+                                    env=SUITES["deepswe-pi-mig"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                        f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                "kombu-virtual-queue-dead-lettering",
+                                                                "pebble-durability-wait-apis")))
+# TB 4.1 first attempts killed by the 24h job limit (2026-12-21: Qwen3.8-Flash-Next Q4/IQ1/Q2_K_XL, Muse Q4,
+# NemoChonk Q8): their tasks without a reward in results/<run>.json, rerun as tb41-res-<row>-fix[-<n>]
+# (FIX_TASKS={row: [tasks]}, <=12 tasks per job), read after the first attempt by scripts/build_tb_json.py.
+SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res",
+                             rows=SUITES["tb41-srv-fix"]["rows"] + _NEMO_MAX, max_part=12)  # + NemoChonk Max (2026-12-22)
+# TB 4.1 tasks a row's first attempt left unscored (mostly sandbox deaths, "HF sandbox unreachable ... Your
+# endpoint is in error"), user 2026-12-21: FIX_TASKS={row: [tasks]}, jobs tb41-pv-<row>-fix, read after the
+# first attempt by scripts/build_tb_json.py. Same sandbox flavors as the first attempt.
+SUITES["tb41-pv-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-pv")
+# Magnitude's Muse Glimmer 1.5 QAD quants (user, 2026-12-21): TB 2.1, DeepSWE (all 113, 4 jobs each; ROW_TASKS)
+# and TB 4.1 (attempt 1 here, attempt 2 in tb41-pv2), all Pi, priority. Jobs mag-<suite>-<row>[-<n>].
+_MAG = [
+# Magnitude's QAD quants of Muse Glimmer 1.5 (user, 2026-12-21: "they claim 88.5% / 92.5% top-1 match"):
+# same llama.cpp image and sampling as the unsloth Muse rows; 8.6 / 11.3 GB, so one RTX PRO 6000 each.
+    ("muse15mag-iq3xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15mag-iq2xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+]  # not in ROWS, so the suites built from ROWS leave them out
+# AtomicChat's Muse Glimmer 1.5 Uncensored GGUFs (Space request #2; user, 2026-12-21: "queue those 6 AtomicChat
+# quants"): Q8_0, Q4_K_M, IQ3_XXS, IQ2_XXS and the RCO IQ3_S / IQ2_XXS_RM. GGUF_QUANT is the file infix after
+# "Muse-Glimmer-1.5-30B-" (plain "Q8_0" would also match the repo's dflash-*-Q8_0.gguf drafter). Same chat template
+# (identical to unsloth's and Magnitude's), sampling and llama.cpp image as the unsloth Muse rows; one RTX PRO 6000 each.
+_AC = [
+    ("muse15ac-q8", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q8_0 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-q4km", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq3xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq2xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq3srco", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-10650M-IQ3_S_RCO N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15ac-iq2xxsrm", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-8700M-IQ2_XXS_RM N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+]  # not in ROWS either
+_MAG = _MAG + _AC  # same suites (mag-*): jobs mag-<suite>-muse15ac-<quant>[-<n>]
+SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
+SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
+SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
+SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
+# Flint v1.1 off TB 4.1 (user, 2026-12-21: "will score 0 (or near 0) on TB 4.1 ... feel free to replace it"):
+# no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
+for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
+    SUITES[_s] = dict(SUITES[_s], rows=[r for r in SUITES[_s]["rows"] if not r[0].startswith("flint-")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -316,8 +375,8 @@ def build(suite: str, only: list[str]) -> None:
     row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
     if row_tasks is not None:
         rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
-    if fix is not None:
-        rows = [(k, s, 1) for k, s, _ in rows if fix.get(k)]
+    if fix is not None:  # max_part: split a long rerun list over several jobs (-fix-<n>)
+        rows = [(k, s, -(-len(fix[k]) // cfg["max_part"]) if cfg.get("max_part") else 1) for k, s, _ in rows if fix.get(k)]
     specs = []
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "hf").write_text(FAKE_HF)
@@ -328,11 +387,11 @@ def build(suite: str, only: list[str]) -> None:
                 continue
             for i in range(parts):
                 src = fix[key] if fix is not None else (row_tasks[key] if row_tasks is not None else tasks)
-                part = src if fix is not None or src is None else src[i::parts]
+                part = src if src is None or parts == 1 else src[i::parts]
                 base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
                 env = dict(base, **_kv(cfg["env"]), **_kv(settings), **({"TASKS": ",".join(part)} if part is not None else {}),
                            JOB_NAME=(f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix" if fix is not None else
-                                     f"{suite}-{key}" + (f"-{i + 1}" if parts > 1 else "")),
+                                     f"{suite}-{key}") + (f"-{i + 1}" if parts > 1 else ""),
                            HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=NS,
                            PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
                 assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]
@@ -400,6 +459,12 @@ def state_of(spec, by_queue) -> str:
     last = js[-1].status.stage
     if last in ("RUNNING", "SCHEDULING"):
         return "live"
+    # A job killed by the job time limit is not relaunched: a relaunch reruns every task under the same run
+    # name and its live sync overwrites the partial results/<run>.json (2026-12-21). Rerun the unscored tasks
+    # with a fix suite instead (e.g. tb41-res-fix).
+    # Any timeout in the key's history ends it (a later cancelled relaunch must not be relaunched either).
+    if any(j.status.stage == "ERROR" and "timeout" in str(getattr(j.status, "message", "") or "").lower() for j in js):
+        return "timeout"
     if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
         return "pending"  # relaunch
     return last.lower()
@@ -421,6 +486,7 @@ def cycle(api, specs, dry=False) -> bool:
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
+    rechecked = set()  # GPU kinds counted again this cycle: one recount per kind, then count our own launches
     for s in pending:
         kind, n = gpus(s.get("flavor"))
         if kind in reserved and not s.get("priority"):
@@ -429,13 +495,16 @@ def cycle(api, specs, dry=False) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
+        if kind and not dry and kind not in rechecked and used[kind] + n > CAPS[kind] - MARGIN:
             # Near a cap: other sessions launch into the same caps, so count again right before launching
             # (their just-launched jobs can take a few seconds to show in the list). Far from it, launch
             # straight away: a namespace listing takes ~1 min, which held refills to one job a minute.
+            # Once per kind and cycle: a listing takes ~2 min, and recounting before every launch held the last
+            # few GPUs idle for 10-15 min after several jobs ended together (2026-12-22).
             time.sleep(5)
             fresh, _ = snapshot(api)
             used[kind] = max(used[kind], fresh[kind])
+            rechecked.add(kind)
             if used[kind] + n > CAPS[kind]:
                 if s.get("priority"):
                     reserved.add(kind)

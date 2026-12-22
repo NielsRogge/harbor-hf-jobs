@@ -704,3 +704,248 @@ board + Qwen3.8-Flash-Next UD-IQ1_S + UD-Q2_K_XL nearly), 8 rows live. Qwen3.8-F
 scored, 0.4815 over scored = 52/113 = 46.0% (terminus-2 60.2): needs a fix rerun of its 5 unscored tasks; batch
 those into a deepswe-pi-mig-fix suite once more rows finish.
 18:40 check: TB 4.1 board republished with 13 scored rows (QUASAR Q2_K_XL, Unbound, Inkling Q2/IQ1, Flint Q8/IQ1_M, Swift FP8 new; all 0-4% except Muse Q8 22, DeepSeek API 43). Qwen3.8-Flash-Next IQ1_S DeepSWE Pi unscored tasks are sandbox deaths ("Your endpoint is in error") on kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis, scriggo-method-declarations plus one agent timeout; kombu-*/pebble-* fail this way across many rows, so give them HF_JOBS_TASK_FLAVORS=...=cpu-xl in the deepswe-pi-mig-fix suite.
+
+**NemoChonk TB 4.1 investigation and model-server crashes (user, 2026-12-20 ~19:00 UTC).** The user asked why
+NemoChonk Nano Preview scored 2.0 on TB 4.1 while Mistral's model card reports 32.8. Two causes:
+1. *Our run was broken.* llama-server segfaulted about 16 trials into nemo-tb41-pi-nemo-q4 (job 6b26ccb7); every
+   later trial got an instant `500 Internal Server Error`, Pi stopped after its retries, and the verifier scored 0.
+   34 of 50 trials never reached the model (median 4 turns, 0 completion tokens). The same thing (crash or
+   `502 Could not connect to the workload`) hit 5 more llama.cpp rows: Inkling 2 Mini UD-IQ1_S 42/50, UD-Q4_K_XL
+   29/49, UD-Q2_K_XL 28/47, Flint v1.1 UD-IQ1_M 38/50, Muse Glimmer 1.5 Q8_0 9/50: 180 trials in all.
+   Scans of every TB 2.1 Pi run (167 runs: 4 relay-refused trials, in -fix runs) and every DeepSWE Pi run (108
+   runs: none) found nothing comparable, so the v0.1 index is unaffected. API, vLLM and TabbyAPI rows are clean
+   (TabbyAPI EXL3 rows end ~1/3 of trials on "finish_reason: repetition", which is the model, not the server).
+2. *Different settings from the model card.* 32.8 is the Artificial Analysis Intelligence Index v5.0.2 at Max
+   reasoning effort, with the full MXFP4 weights on Mistral's vLLM fork (MTP, mistral tool/reasoning parsers), AA's
+   own harness and the full TB 4.1 task set; the AA Coding Agent Index lists 25.8 with Mistral Vibe (Max). Ours:
+   UD-Q4_K_XL GGUF on a custom llama.cpp build, reasoning effort High (the chat template default), Pi, our 50-task
+   subset, 1x time limits. So even a clean run should be expected below 32.8.
+Fixes (commits cd7e13d, 03aba05): scripts/serve_llama.sh restarts llama-server after a crash (once it has been
+healthy, up to LLAMA_MAX_RESTARTS=20, logs LLAMA_SERVER_RESTART); harbor_hf/pi_agent.py raises ModelServerError
+when a Pi session ends on a 5xx/connection error, so such trials count as errored and are rerun, never scored 0;
+build_tb_json.py skips the trials in harbor_hf/benchmarks/server_error_trials.json and reads tb41-srv-<row>-fix
+after a row's first attempt. New suite tb41-srv-fix (priority, 6 jobs, 180 tasks, FIX_TASKS=<scratchpad>/
+tb41_srv_fix.json). All controller suites rebuilt at 03aba05 and resubmitted: controller 6b2835501ba84414f287f154
+(new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-pv deepswe-pi-mig tb41-pv2); old controller 6b27051a cancelled.
+The six affected rows show as incomplete on the TB 4.1 board until their reruns land. TB 4.1 jobs still running
+on older code can hit the same crash: scan each finished llama.cpp TB 4.1 run (scratchpad srv_err_tasks.py),
+add its server-error tasks to server_error_trials.json and to tb41-srv-fix. Possible follow-up: a NemoChonk TB 4.1
+row at reasoning_effort=max (closer to AA's setting): ask the user first.
+
+**NemoChonk TB 4.1 at Max effort + AI/ML API (user, 2026-12-20 ~20:20 UTC).** Queued rows nemo-q4-max and
+nemo-q8-max (template harbor_hf/templates/nemochonk_tools_max.jinja: effort defaults to max; otherwise the nemo
+rows' settings), suites nemo-tb41-max (priority, attempt 1) and nemo-tb41-max2 (backfill, attempt 2); board label
+"(llama.cpp, max)". Controller now 6b2839261ba84414f287f392 (new2-tb41-pi nemo-tb41-pi tb41-srv-fix nemo-tb41-max
+tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2), all suites built at dc1168c.
+AI/ML API (OpenAI-compatible, https://api.aimlapi.com/v1; key in AIMLAPI_API_KEY in the untracked .env, never
+committed): serves AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF Q4_K_M as aimlapi/muse-glimmer-1.5-30b-uncensored
+(262,144 ctx, 32,768 max output). Test call on 2026-12-20 returned 403 "You've run out of funds" (err_insufficent_credits),
+so no benchmark job. User 2026-12-20: skip this model for now. Running it later needs the relay (harbor_hf/relay.py) to take a non-HF upstream host and key.
+
+**Check 2026-12-20 21:40 UTC.** Controller 6b2839261 healthy, H200 50/50, RTX 15/15. tb41-srv-fix: inkling-q4 and
+inkling-q2 running, 4 waiting for H200; nemo-tb41-max/-max2 waiting. TB 4.1 first attempts: 25 of 51 tb41-pv
+rows finished (no new llama.cpp ones since the crash scan), 35 rows live. DeepSWE Pi migration: 12 of 44 rows
+done. New Pi DeepSWE scores (/113, terminus-2 -> Pi): Qwen3.8-Flash-Next UD-Q2_K_XL 57.5 -> 58.4 (66/113, only 109
+scored: needs a fix rerun), Qwen4 GSQ-RCO Q4_K_S 53.1 -> 57.5 (65/113, 111 scored), Qwen4 QUASAR Q4_K_XL 54.0 -> 50.4
+(57/113, 112 scored). Not yet on the Space: add with the next batch (merge_results_pimig.py pattern + index refresh).
+
+**Check 2026-12-21 00:40 UTC.** Controller 6b2839261 healthy, H200 50/50, RTX 15/15 all evening. All 6 tb41-srv-fix
+jobs and both nemo-tb41-max jobs are running. No llama.cpp TB 4.1 first attempt finished since the crash scan
+(nothing new to scan). tb41-pv2__gsq-q3kxxs hit ERROR and waits for relaunch. DeepSWE Pi migration: 15 of 44 rows
+done. New (/113, terminus-2 -> Pi): Qwen4 GSQ-RCO IQ3_S 54.0 -> 49.6 (56/113, only 108 scored: fix rerun),
+GSQ-RCO Q3_K_XL 53.1 -> 55.8 (63/113, 111 scored), Qwen4 UD-Q4_K_XL 53.1 -> 54.0 (61/113, 111 scored). A helper
+agent is adding the Pi rows gsq-q4ks, quasar-q4xl, gsq-q3kxl, qwen4-q4 to the Space board and refreshing the index.
+Fix-rerun candidates so far (<110 scored): q38fn-iq1 (108), q38fn-q2 (109), gsq-iq3s (108).
+
+**Correction 2026-12-21 ~01:00 UTC (rescored at current results files; earlier reads were stale: runs' results
+JSONs were still being rewritten).** DeepSWE Pi, /113, terminus-2 -> Pi: GSQ-RCO Q4_K_S 53.1 -> 55.8 (63, 111
+scored); GSQ-RCO Q3_K_XL 53.1 -> 57.5 (65, 111); QUASAR Q4_K_XL 54.0 -> 53.1 (60, 112); Qwen4 UD-Q4_K_XL 53.1 -> 54.9
+(62, 111); Qwen3.8-Flash-Next UD-Q2_K_XL 57.5 -> 55.8 (63, 109 scored, fix rerun); GSQ-RCO IQ3_S 54.0 -> 50.4 (57,
+108 scored, fix rerun). The four with >=111 scored are on the Space (commits 1fdbc15e results.json + index.html
+notes, 5a649636 index.json; 73 rows). Index: 23 final, 33 provisional; top 10 unchanged. The index refresh also
+moved three rows to their Pi-migration DeepSWE scores (still provisional): Qwen4 NVFP4 53.1 -> 47.8, QUASAR Q4_K_M
+52.2 -> 47.8, GSQ-RCO IQ3_XXS 52.2 -> 54.9 (next batch of Pi board rows). Helper files: <scratchpad>/pimig2_*,
+merge_results_pimig2.py, patch_index_pimig2.py, publish_pimig2.py. Always rescore right before publishing.
+
+**Check 2026-12-21 03:40 UTC.** H200 50/50, RTX 15/15, controller healthy; no TB 4.1 job finished since 00:40 (all
+first attempts left are long; crash reruns and NemoChonk Max running). DeepSWE Pi migration: 20 of 44 rows done.
+New (/113, terminus-2 -> Pi, scored): GSQ-RCO IQ3_XXS 52.2 -> 54.9 (62, 111); GSQ-RCO Q3_K_XXS 48.7 -> 46.9 (53, 110);
+Qwen4 NVFP4 (vLLM) 53.1 -> 47.8 (54, 111); QUASAR Q4_K_M 52.2 -> 47.8 (54, 110); Swift FP8 (vLLM, xhigh) 50.4 -> 47.8
+(54, 110). Helper agent adding these five as Pi rows on the Space (pimig3) and refreshing the index.
+
+**Correction 2026-12-21 ~04:00 UTC: run order, not stale files.** The score differences at 21:40/00:40/03:40 came
+from passing runs to harbor_hf.scoring in alphabetical order (deepswe-pi-mig-* before deepswe40-pi-*): "last run
+that scored a task wins", so for tasks scored in both, the older deepswe40-pi result won. The documented order
+(deepswe40-pi-<row> [-fix], deepswe-pi-full-*, deepswe-pi-mig-* last) is the correct one and is what the Space rows
+use (verified on gsq-iq3xxs: 64/113 in the documented order, 62 alphabetical). Published Pi rows (pimig3, Space
+37ed458c results.json + notes, 46513993 index.json; 78 rows), /113, terminus-2 -> Pi: GSQ-RCO IQ3_XXS 52.2 -> 56.6 (64);
+GSQ-RCO Q3_K_XXS 48.7 -> 45.1 (51); Qwen4 NVFP4 53.1 -> 52.2 (59); QUASAR Q4_K_M 52.2 -> 49.6 (56); Swift FP8 50.4 ->
+50.4 (57). Index: 28 final, 28 provisional, top 10 unchanged; NVFP4 rank 17 -> 13, IQ3_XXS 21 -> 18, QUASAR Q4_K_M
+28 -> 22, Swift FP8 20 -> 21, Q3_K_XXS 41 -> 41. Always score with the explicit documented run order.
+
+**Check 2026-12-21 06:40 UTC.** H200 50/50, RTX 15/15, controller healthy, no jobs in ERROR. Still no TB 4.1
+first attempt finished since 20:00 (8 h agent timeouts make them long); crash reruns and NemoChonk Max running.
+DeepSWE Pi migration: 23 of 44 rows done. New (documented run order, /113, terminus-2 -> Pi, scored): Qwen4 Q8_0
+51.3 -> 59.3 (67, 111); GSQ-RCO Q2_K_XL 51.3 -> 54.0 (61, 111); GSQ-RCO Q3_K 46.9 -> 46.0 (52, 110). Helper adding them
+to the Space (pimig4) + index refresh.
+pimig4 on the Space (b5c3ee3e results.json + notes, 2eef1bd6 index.json; 81 rows): Qwen4 Q8_0 Pi 59.3 (67, rank 32 ->
+16), GSQ-RCO Q2_K_XL 54.0 (61, 33 -> 29), GSQ-RCO Q3_K 46.0 (52, 28 -> 30). Index 31 final, 25 provisional, top 10
+unchanged. Note: Qwen4 Swift Q4_K_XL (provisional) dropped 26 -> 35 because build_index_json.py already takes its
+partial Pi migration score (49/113 over 111 scored; deepswe-pi-mig-swift-q4-1 still running): rows pass the >=110
+threshold before every part is done. It settles when the row finishes.
+
+**2026-12-21 08:15 UTC.** tb41-srv-fix__muse15-q8 done: Muse Glimmer 1.5 Q8_0 TB 4.1 22.0 -> 28.0 (50/50 scored, its 9
+crash-hit tasks rerun); TB 4.1 board republished (Space cfa73605, 10 scored rows). Other 5 srv-fix jobs and both
+NemoChonk Max jobs still running. tb41-pv 18/51 jobs done, 33 live; tb41-pv2 6 done, 7 live, 43 pending;
+deepswe-pi-mig 69/137 jobs done (swift-q4 finished: next Pi-row batch). H200 50/50, RTX 15/15.
+
+**Check 2026-12-21 09:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs, no TB 4.1 job finished since 08:15. DeepSWE Pi
+rows done, not yet on the Space (next batch): Qwen4 UD-Q2_K_XL Pi 56/113 = 49.6 (112 scored), Qwen4 Swift Q4_K_XL Pi
+49/113 = 43.4 (112 scored).
+
+**Check 2026-12-21 12:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs; still no TB 4.1 job finished since 08:15
+(first attempts launched ~20:00-23:00 on 12-20 should finish this afternoon/evening). DeepSWE Pi migration: 25 of 44
+rows done. New: Qwen4 GSQ-RCO IQ2_S 48.7 -> 47.8 (54/113, 111 scored). Helper publishing pimig5: qwen4-q2, swift-q4,
+gsq-iq2s.
+pimig5 on the Space (facf4e5b results.json + notes, b3d70b8f index.json; 84 rows): Qwen4 UD-Q2_K_XL Pi 49.6 (56,
+rank 26 -> 27), Swift Q4_K_XL 43.4 (49, 35 -> 36), GSQ-RCO IQ2_S 47.8 (54, 39 -> 40). Index 34 final, 22 provisional,
+top 10 unchanged. QUASAR Q8_0 (provisional) moved to its partial Pi-migration DeepSWE score 54.9 (terminus-2 44.2;
+deepswe-pi-mig-quasar-q8-1/-3 done, -2 running): rank 36 -> 23.
+
+**Check 2026-12-21 15:40 UTC.** H200 50/50, RTX 15/15, no ERROR jobs. TB 4.1: tb41-pv-qwen4-q4 done (no server-error
+trials; 48/50 scored, 2 sandbox deaths glycan-ms2-elucidation, vf2-speedup-networkx): Qwen4 UD-Q4_K_XL 10.0, the best
+Qwen4 GGUF so far; board republished (11 rows). DeepSWE Pi migration: 28 of 44 rows done. New (/113, terminus-2 ->
+Pi, scored): Qwen4 QUASAR Q8_0 44.2 -> 55.8 (63, 110); Qwen4 Unbound Q4_K_M 41.6 -> 38.1 (43, 112); Qwen4 Abliterated
+UD-Q4_K_XL 46.9 -> 52.2 (59, only 109 scored: fix rerun with q38fn-iq1, q38fn-q2, gsq-iq3s).
+Note: srv_err_tasks.py writes <scratchpad>/srv_err.json for the dirs it is given only; the full list is the
+committed harbor_hf/benchmarks/server_error_trials.json (copy it back after a scan).
+pimig6 on the Space (a1df8dba results.json + notes, c319220f index.json; 86 rows): Qwen4 QUASAR Q8_0 Pi 55.8 (63/113,
+110 scored; rank 23 -> 22), Unbound Q4_K_M Pi 38.1 (43, 112; 37 -> 40). Index 36 final, 20 provisional, top 10
+unchanged. QUASAR IQ3_S (provisional) now uses its Pi-migration score 52.2 (59, 110 scored; terminus-2 42.5): rank 38
+-> 34. Fixed <scratchpad>/build_index_json.py to pass migration runs in the documented order (it used listing order,
+alphabetical); rebuilt index identical to the published one (only QUASAR IQ3_S is on a migration score now).
+
+19:00 check (2026-12-21): **24h job limit.** Five TB 4.1 first attempts hit the 24h HF Jobs limit (some twice), and
+the controller relaunched them from scratch under the same run name, which would overwrite the partial
+results: Qwen3.8-Flash-Next Q4 (40 scored), IQ1_S (43), Q2_K_XL (30), Muse Q4 (45), NemoChonk Q8 (17 in 24h:
+very slow). Cancelled the relaunches; their unscored tasks rerun as `tb41-res-<row>-fix[-<n>]` (suite
+tb41-res-fix, <=12 tasks a job, FIX_TASKS=$S/tb41_res_fix.json), read after the first attempt by
+build_tb_json.py. Their keys were removed from queue/tb41-pv.json, new2-tb41-pi.json and nemo-tb41-pi.json
+after the build so nothing relaunches them (redo this after any rebuild). Crash scan of the finished runs: one
+sandbox death (uefi-bootkit, rerun), no model-server errors.
+DeepSWE migration fix suite `deepswe-pi-mig-fix` (FIX_TASKS=$S/dsw_mig_fix.json): ablit-q4 109, gsq-iq3s 108,
+q38fn-iq1 108, q38fn-q2 109 -> jobs deepswe-pi-migfix-<row>-fix, kombu/pebble sandboxes on cpu-xl. Score order is
+now `deepswe40-pi-<row> deepswe40-pi-<row>-fix deepswe-pi-full-<row>-* deepswe-pi-mig-<row>-* deepswe-pi-migfix-<row>-fix`
+(build_index_json.py updated). QUASAR IQ3_S migration complete (111 scored), goes on the board with the next batch.
+**RTX overflow:** no RTX job was pending (all 80 pending are H200) and 2 RTX GPUs sat idle, so the pending Qwen4-35B-A3B
+jobs (tb41-pv2 qwen4-q4/q8/q2/iq1/piad-q8, deepswe-pi-mig qwen4-iq1-3) were set to flavor rtx-pro-6000 in the queue
+files (same GGUF and llama.cpp settings; redo after any rebuild). Controller 6b2976edb24e6835cb5e109b, suites
+`new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-res-fix nemo-tb41-max deepswe-pi-mig-fix tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2` at b6fb6c1.
+TB 4.1 board republished (Space d62abe22): Muse NVFP4 32.0 (2 attempts), QUASAR IQ3_S 2.0, GSQ Q3_K_XXS 5.0, EXL3 2.61 3.0.
+Next: tb41-pv-fix for rows whose first attempt has <48 scored (sandbox deaths: Qwen4 FP8 API default/xhigh, NVFP4,
+Inkling API, GSQ Q2_K_XL, Flint Q4/Q2, ThinkingCap FP8, Swift Q4).
+
+19:45 (2026-12-21), user: "build the TB 4.1 rerun suite for sandbox deaths now" and "add magnitudedev/Muse-Glimmer-1.5-30B-GGUF
+to the queue" (Magnitude claims 88.5% / 92.5% top-1 match vs BF16 for its 2-bit / 3-bit QAD quants).
+- **tb41-pv-fix** (FIX_TASKS=$S/tb41_pv_fix.json): the tasks first attempts left unscored, mostly sandbox deaths
+  ("HF sandbox unreachable"), a few verifier/agent timeouts and missing reward files, two never run: api-qwen4 4,
+  api-qwen4-xhigh 4, nvfp4 4, api-inkling 4, gsq-q2kxl 3, flint-q4 3, flint-q2 3, tcap-fp8 5, swift-q4 6 (36 trials,
+  9 jobs). Jobs tb41-pv-<row>-fix, read after the first attempt by build_tb_json.py. Same sandbox flavors as before
+  (deaths are spread over 21 tasks; retro-console-soc 4x, sglang-qwen-burst/coq-block-bound 3x): if they die again,
+  give the repeat offenders cpu-xl.
+- **Magnitude Muse Glimmer 1.5 QAD**: rows muse15mag-iq3xxs (11.3 GB) and muse15mag-iq2xxs (8.6 GB), GGUF_REPO
+  magnitudedev/Muse-Glimmer-1.5-30B-GGUF, same llama.cpp image and sampling (temp 1.0, top-p 0.95) as the unsloth Muse
+  rows, N_CONCURRENT 4, one RTX PRO 6000 each. Suites mag-tb21-pi (TB 2.1), mag-deepswe-pi (all 113 DeepSWE tasks, 4 jobs
+  each, ROW_TASKS=$S/row_tasks_mag.json), mag-tb41-pi (TB 4.1 attempt 1), tb41-pv2 (attempt 2), all Pi, priority except
+  tb41-pv2. DeepSWE score: `mag-deepswe-pi-<row>-1..4`. The rows are kept out of ROWS so ROWS-based suites skip them.
+- Controller 6b29802d1ba84414f2895a10 at 49c7bfe: `new2-tb41-pi nemo-tb41-pi tb41-srv-fix tb41-res-fix tb41-pv-fix
+  mag-tb21-pi mag-deepswe-pi mag-tb41-pi nemo-tb41-max deepswe-pi-mig-fix tb41-pv deepswe-pi-mig tb41-pv2 nemo-tb41-max2`
+  (key drops and RTX overflow edits re-applied).
+
+20:10 (2026-12-21), user: Flint v1.1 "will score 0 (or near 0) on TB 4.1 ... feel free to replace it". Flint is off TB 4.1
+(1917a38): its 4 pending second attempts (tb41-pv2) are dropped and nothing relaunches its reruns. Left to finish: the
+3-task sandbox-death reruns of Flint Q4/Q2 (so their single attempt gets scored) and the IQ1_M server-error rerun, which
+reaches the 24h limit within the hour and is not relaunched. Board: Flint rows keep their one attempt (Q8_0 2.0).
+Flint's DeepSWE Pi migration is unchanged. Controller swapped (suites unchanged).
+
+20:30 (2026-12-21), user: "queue those 6 AtomicChat quants" (Space request #2, AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF):
+rows muse15ac-q8 / q4km / iq3xxs / iq2xxs / iq3srco (RCO-10650M-IQ3_S_RCO) / iq2xxsrm (RCO-8700M-IQ2_XXS_RM), GGUF_QUANT =
+the file infix "Uncensored-<quant>" (a plain Q8_0 would also match the repo's dflash drafter). Embedded chat template is
+byte-identical to unsloth's and Magnitude's. Same sampling/image as the unsloth Muse rows, one RTX PRO 6000 each, in the
+mag-* suites (TB 2.1 mag-tb21-pi-<row>, DeepSWE mag-deepswe-pi-<row>-1..4, TB 4.1 mag-tb41-pi-<row> + tb41-pv2-<row>);
+ROW_TASKS=$S/row_tasks_mag.json now has all 8 Muse rows. Space request #1 (Magnitude) is the muse15mag rows.
+Controller 6b2998dbb24e6835cb5e4757 at 362144a (same suites; key drops and RTX overflow re-applied).
+
+21:40 check (2026-12-21): **24h relaunch overwrites, fixed and recovered.** The gpu_queue controller relaunched every
+TB 4.1 job that hit the 24h limit from scratch under the same run name; each relaunch's live sync replaced
+results/<run>.json, so ~40 runs had lost earlier jobs' trials (two or three 24h jobs each for most first attempts).
+- c677a38: a key with any 'Job timeout' in its history is never relaunched (state 'timeout').
+- Cancelled 22 running relaunches (they redid already-scored tasks) and the 3rd tries of gsq-iq2s / quasar-q8.
+- scripts/tb41_segments.py found each earlier job's last snapshot in the dataset history (title "<run>: N trial(s)
+  finished", N drops at a new job); 62 snapshots restored as results/<run>-seg<k>.json in
+  OpenEvals/terminal-bench-harbor-traces (private) and read before the run by build_tb_json.py (attempt 1 and 2,
+  same server-error exclusions).
+- tb41-res-fix now covers 21 rows (182 tasks still unscored across all segments), 26 jobs, <=12 tasks each.
+- The queue-file key drops are no longer needed (the timeout rule replaces them) and they had hidden 5 rows from the
+  board; dropped. Rebuild/submit: <scratchpad>/rebuild_submit.sh <old controller id>.
+TB 4.1 board republished: 34 scored rows (was 13), e.g. ThinkingCap FP8 12.0, GSQ Q2_K_XL 10.0, Qwen3.8-Flash-Next IQ1_S
+10.0, Qwen4 Q8_0 9.0, GSQ IQ2_S 8.0, Muse UD-Q4_K_XL 28.0. Controller 6b29a0841ba84414f2898bd9 at f99a33a.
+Magnitude/AtomicChat Muse TB 2.1 jobs launched on RTX; GGUFs found, llama-server starting.
+
+**Check 2026-12-22 00:38 UTC.** H200 48-50/50, RTX 15/15. Controller swapped to 6b29c82f1ba84414f289c380 (built at 73aa8ba):
+tb41-res-fix now also covers the NemoChonk Max rows. New 24h timeouts added to tb41_res_fix.json: inkling-q2 (9 tasks, from
+tb41-srv-inkling-q2-fix) and nemo-q4-max (34 tasks; Max effort is slow, 16 scored in 24h). TB 4.1 board republished
+(Space 544fb865): 41 scored rows (was 34). New: DeepSeek UD-IQ2_XXS 34.0 (1 attempt), Muse NVFP4 30.0 (2 attempts).
+DeepSWE pimig7 on the Space (1097c027 results, 7b266926 index; 91 rows; index 41 official / 15 provisional), terminus-2 ->
+Pi /113: QUASAR IQ3_S 48->59, Abliterated UD-Q4_K_XL 53->61, GSQ-RCO IQ3_S 61->59, Q38FN UD-IQ1_S 68->54,
+Q38FN UD-Q2_K_XL 65->66 (migfix reruns brought all four fix rows to >=111 scored). DeepSWE migration: 34 rows complete;
+left: inkling x4, flint x4, quasar-iq1s, qwen4-iq1 (running/pending). Muse Magnitude/AtomicChat TB 2.1 (partial, ~35-43/89):
+mag IQ3_XXS 79%, mag IQ2_XXS 76%, ac Q8_0 81%, ac Q4_K_M 83%, ac IQ3_XXS 79%, ac IQ3_S_RCO 77%, ac IQ2_XXS_RM 83%;
+ac IQ2_XXS only 1/19 (mostly agent timeouts, no server errors; check traces when done).
+
+**Check 2026-12-22 03:38 UTC.** H200 49-50/50, RTX 15/15. Controller swapped to 6b29f21e1ba84414f289f40e. New 24h timeouts
+added to tb41_res_fix.json: dsf-q2kxl 3, nemo-q4 14 (tb41-srv-nemo-q4-fix), inkling-iq1 23 (tb41-srv-inkling-iq1-fix),
+nemo-q8-max 38 (Max effort: 12 scored in 24h). tb41-pv2-gsq-q3k also timed out (attempt 2; kept as partial). TB 4.1 board
+republished (Space e68f0a56): 45 scored rows; Muse NVFP4 settles at 28.0 with both attempts. Muse Magnitude/AtomicChat
+TB 2.1 (partial, 63-80/89): mag IQ3_XXS 76.9, mag IQ2_XXS 74.6, ac Q8_0 76.4, ac Q4_K_M 79.4, ac IQ3_XXS 73.1,
+ac IQ3_S_RCO 76.0, ac IQ2_XXS_RM 73.0, ac IQ2_XXS 8.6 (36/89; agent timeouts). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
+
+**Check 2026-12-22 06:38 UTC.** H200 48-49/50, RTX 15/15, controller 6b29f21e alive (launching the tb41-res reruns of
+nemo-q8-max etc.). New timeout: tb41-pv2-dsf-iq1s (attempt 2, partial; no first-attempt gaps, no rebuild). TB 4.1 board
+republished (Space 0dfc57cf): 47 scored rows; DeepSeek UD-IQ2_XXS 36.0. Muse TB 2.1 (Pi, mean over scored trials):
+finished ac Q8_0 71.9, ac IQ3_XXS 71.6, ac IQ3_S_RCO 76.1; nearly done mag IQ3_XXS 76.4 (89/89), ac Q4_K_M 77.3 (88),
+mag IQ2_XXS 70.6 (86), ac IQ2_XXS_RM 69.4 (85); ac IQ2_XXS 13.0 (55/89). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
+ac IQ2_XXS traces: ~3x more assistant turns per trial than IQ2_XXS_RM (1388 vs 496 over 15 trials) and agent timeouts; it
+loops rather than finishing (not a server or tool-call problem). Mag DeepSWE started (muse15mag-iq3xxs-1 done).
+
+**2026-12-22 ~07:00 UTC (user: add the Muse TB 2.1 scores now).** TB 2.1 board republished (Space bc65604f) with the 8
+Magnitude/AtomicChat Muse rows (3 still running, listed under the chart until finished). Not in the index yet (no DeepSWE score).
+
+**2026-12-22 ~08:00 UTC (user: expert feedback; add memory scatter + family grouping).** Space 401ccd76: the existing
+index-vs-memory chart now colours dots by base model (Colour by chip: Base model / Publisher) with a Pareto line per base model;
+All runs table has a 'Group by base model' toggle (header row per model: run count, best index); the Model filter chips
+come from the data (Muse Glimmer 1.5 and NemoChonk were missing). Patch: scripts/space_group_by_base.py. Still open from
+the feedback (user to decide): repeats (~$130-190 per extra DeepSWE pass per quant on H200), greying out checkpoints
+updated since the eval (needs GGUF revision recording; serve_llama.sh does not pin one).
+
+**2026-12-22 09:10 UTC.** GGUF revision recording (user): serve_llama.sh pins downloads to the repo commit at launch and
+writes model_revision (repo, revision, per-file sha256/last_commit) into results/<job>.json (5f71d79). Controller rebuilt at
+that code: 6b2a3d731ba84414f28a5625 (all pending specs). Verify on the first job it launches: 'MODEL_REVISION' line in its
+log and model_revision in results/<job>.json. Not yet covered: TabbyAPI/EXL3 and vLLM runs. Space e7438fbb: colour by base
+model also on the time, cost and token scatters (scripts/space_group_by_base2.py).
+
+**Check 2026-12-22 09:38 UTC.** H200 48-50/50, RTX 14-15/15, controller 6b2a3d73 alive. GGUF revision recording verified on
+its first launches (mag-deepswe-pi-muse15ac-q8-3, tb41-pv2-tcap-q8: MODEL_REVISION with pinned commit). No new timeouts.
+Boards republished (Space 957398b6): TB 4.1 50 scored rows (DeepSeek UD-Q2_K_XL 38.0, first attempt); TB 2.1 adds mag IQ2_XXS
+69.3, ac IQ2_XXS_RM 68.2 (ac IQ2_XXS still running, 69/88). NemoChonk Max still running (Q4 29/50, Q8 18/50). DeepSWE
+migration: qwen4-iq1 111, sa27-q4km 113, flint-q4 112 scored -> pimig8 helper; quasar-iq1s 108 with part 3 running;
+inkling x4, flint q2/iq1m/q8 running. PR #35 opened (branch -> main).
+
+pimig8 on the Space (babf0db9 results + notes, e26d1b3e index; 94 rows; index 44 official / 12 provisional), terminus-2 -> Pi
+/113: Qwen4 UD-IQ1_S 20->33, Qwen3.8-27B super-adapter Q4_K_M 21->34, Flint UD-Q4_K_XL 14->25. Flint's deepswe40-pi job was
+cancelled at 29/40 (no archive): its cost/time come from traces (GPU-hours a lower bound). Space cf8f7862: Atomic Chat and
+Magnitude logos/colours.
+
+**2026-12-22 10:40 UTC (user: only 46 H200 in use).** Confirmed 46/50 at ~10:20 (all ours): several jobs ended together and
+the controller recounted the namespace (~2 min) before every launch near the cap, so refills took 10-15 min. Fixed (6112859):
+one recount per GPU kind and cycle. Controller 6b2a51bfb24e6835cb5f551f: 48 -> 50 in one step at 10:37.
