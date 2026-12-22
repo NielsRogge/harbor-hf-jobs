@@ -933,3 +933,10 @@ writes model_revision (repo, revision, per-file sha256/last_commit) into results
 that code: 6b2a3d731ba84414f28a5625 (all pending specs). Verify on the first job it launches: 'MODEL_REVISION' line in its
 log and model_revision in results/<job>.json. Not yet covered: TabbyAPI/EXL3 and vLLM runs. Space e7438fbb: colour by base
 model also on the time, cost and token scatters (scripts/space_group_by_base2.py).
+
+**Check 2026-12-22 09:38 UTC.** H200 48-50/50, RTX 14-15/15, controller 6b2a3d73 alive. GGUF revision recording verified on
+its first launches (mag-deepswe-pi-muse15ac-q8-3, tb41-pv2-tcap-q8: MODEL_REVISION with pinned commit). No new timeouts.
+Boards republished (Space 957398b6): TB 4.1 50 scored rows (DeepSeek UD-Q2_K_XL 38.0, first attempt); TB 2.1 adds mag IQ2_XXS
+69.3, ac IQ2_XXS_RM 68.2 (ac IQ2_XXS still running, 69/88). NemoChonk Max still running (Q4 29/50, Q8 18/50). DeepSWE
+migration: qwen4-iq1 111, sa27-q4km 113, flint-q4 112 scored -> pimig8 helper; quasar-iq1s 108 with part 3 running;
+inkling x4, flint q2/iq1m/q8 running. PR #35 opened (branch -> main).
