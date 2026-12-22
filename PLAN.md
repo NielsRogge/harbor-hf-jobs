@@ -945,3 +945,7 @@ pimig8 on the Space (babf0db9 results + notes, e26d1b3e index; 94 rows; index 44
 /113: Qwen4 UD-IQ1_S 20->33, Qwen3.8-27B super-adapter Q4_K_M 21->34, Flint UD-Q4_K_XL 14->25. Flint's deepswe40-pi job was
 cancelled at 29/40 (no archive): its cost/time come from traces (GPU-hours a lower bound). Space cf8f7862: Atomic Chat and
 Magnitude logos/colours.
+
+**2026-12-22 10:40 UTC (user: only 46 H200 in use).** Confirmed 46/50 at ~10:20 (all ours): several jobs ended together and
+the controller recounted the namespace (~2 min) before every launch near the cap, so refills took 10-15 min. Fixed (6112859):
+one recount per GPU kind and cycle. Controller 6b2a51bfb24e6835cb5f551f: 48 -> 50 in one step at 10:37.
