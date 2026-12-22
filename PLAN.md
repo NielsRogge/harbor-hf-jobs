@@ -909,3 +909,11 @@ nemo-q8-max 38 (Max effort: 12 scored in 24h). tb41-pv2-gsq-q3k also timed out (
 republished (Space e68f0a56): 45 scored rows; Muse NVFP4 settles at 28.0 with both attempts. Muse Magnitude/AtomicChat
 TB 2.1 (partial, 63-80/89): mag IQ3_XXS 76.9, mag IQ2_XXS 74.6, ac Q8_0 76.4, ac Q4_K_M 79.4, ac IQ3_XXS 73.1,
 ac IQ3_S_RCO 76.0, ac IQ2_XXS_RM 73.0, ac IQ2_XXS 8.6 (36/89; agent timeouts). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
+
+**Check 2026-12-22 06:38 UTC.** H200 48-49/50, RTX 15/15, controller 6b29f21e alive (launching the tb41-res reruns of
+nemo-q8-max etc.). New timeout: tb41-pv2-dsf-iq1s (attempt 2, partial; no first-attempt gaps, no rebuild). TB 4.1 board
+republished (Space 0dfc57cf): 47 scored rows; DeepSeek UD-IQ2_XXS 36.0. Muse TB 2.1 (Pi, mean over scored trials):
+finished ac Q8_0 71.9, ac IQ3_XXS 71.6, ac IQ3_S_RCO 76.1; nearly done mag IQ3_XXS 76.4 (89/89), ac Q4_K_M 77.3 (88),
+mag IQ2_XXS 70.6 (86), ac IQ2_XXS_RM 69.4 (85); ac IQ2_XXS 13.0 (55/89). Unsloth: Q8_0 80.7, NVFP4 75.0, UD-Q4_K_XL 73.9.
+ac IQ2_XXS traces: ~3x more assistant turns per trial than IQ2_XXS_RM (1388 vs 496 over 15 trials) and agent timeouts; it
+loops rather than finishing (not a server or tool-call problem). Mag DeepSWE started (muse15mag-iq3xxs-1 done).
