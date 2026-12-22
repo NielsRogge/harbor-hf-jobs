@@ -1029,3 +1029,10 @@ Uncensored Q8_0 75/113 (index 69.55, #7) and Q4_K_M 68/113 (68.75, #10), both ad
 6b2ac7d7b24e6835cb5ffe60 (specs at 3cf3994). Left on DeepSWE: inkling-iq1 (105 scored, 3 jobs running), 4 AtomicChat rows.
 User: All runs table gets Context (Pi 262k, terminus-2 197k summarize threshold; self-served 262,144 per request), TB 2.1
 and TB 4.1 columns (TB 4.1 = per-task mean over finished attempts), Space cadb76cb (scripts/space_table_ctx_tb.py).
+
+**Check 2026-12-22 21:38 UTC.** H200 50/50, RTX 15/15, controller 6b2ac7d7. No new timeouts or errors. DeepSWE Pi
+migration complete for every existing quant: inkling-iq1 111/113 scored (publish with the 4 remaining AtomicChat Muse rows
+in pimig12 once their mag-deepswe-pi jobs finish). First GPU extra attempt launched (rep2-deepswe-pi muse15-q8-1, 21:23).
+20:35: TB 4.1 board republished (Space 0cce8c34, 57 rows); new 24h timeouts tb41-pv2 qwen4-q4 / qwen4-q8 (9 and 2 tasks
+without a 2nd attempt; averaged over attempt 1, as earlier 2nd-attempt timeouts) and tb41-pv q38fn-q2 (attempt 1 already
+complete via reruns). NemoChonk Max: Q4 20.0 (48/50) vs High 9.0; Q8 38/50 scored, reruns running.
