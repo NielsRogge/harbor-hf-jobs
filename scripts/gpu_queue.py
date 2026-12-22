@@ -323,6 +323,31 @@ SUITES["tb41-res-fix"] = dict(SUITES["tb41-res-fix"], rows=SUITES["tb41-res-fix"
 # no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
 for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
     SUITES[_s] = dict(SUITES[_s], rows=[r for r in SUITES[_s]["rows"] if not r[0].startswith("flint-")])
+# Extra attempts (user, 2026-12-22): attempts 2 and 3 on DeepSWE-113 and TB 2.1 for the index top 20 (index.json of
+# 2026-12-22 16:30 UTC) plus the rows within 1 index point of #20, so the index can average 3 attempts per task and
+# compare close quants on the same tasks. Same settings as each row's first Pi attempt. Jobs rep<n>-deepswe-pi-<row>-<k>
+# (ROW_TASKS={row: all 113 tasks}, <=29 per job) and rep<n>-tb21-pi-<row>; no board reads them until the index averages
+# attempts. Queued last: they fill GPUs the current-goal suites leave free.
+_REP = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "muse15-nvfp4", "muse15-q4", "muse15mag-iq3xxs",
+        "nemo-q4", "nemo-q8", "q38fn-q4", "q38fn-q2", "nvfp4", "api-qwen4-xhigh", "muse15mag-iq2xxs", "tcap-fp8",
+        "qwen4-q8", "gsq-q3kxl", "qwen4-exl3", "gsq-iq3xxs",
+        "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8"]  # within 1 point of #20
+
+
+def _row_settings(key, suites):
+    for s in suites:
+        for r in SUITES[s].get("rows", []):
+            if r[0] == key:
+                return r[1]
+    raise KeyError(key)
+
+
+for _n in (2, 3):
+    SUITES[f"rep{_n}-deepswe-pi"] = dict(SUITES["deepswe-pi-mig"], priority=False, rows=[
+        (k, _row_settings(k, ("deepswe-pi-mig", "new2-deepswe-pi", "nemo-deepswe-pi", "mag-deepswe-pi", "deepswe-rest-pi",
+                              "deepswe40-pi", "deepswe-pi-full")), 1) for k in _REP])
+    SUITES[f"rep{_n}-tb21-pi"] = dict(SUITES["tb21-pi"], priority=False, rows=[
+        (k, _row_settings(k, ("tb21-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi", "tb21-pi-fix2")), 1) for k in _REP])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
