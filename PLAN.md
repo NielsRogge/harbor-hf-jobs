@@ -1054,3 +1054,8 @@ pimig12 on the Space (d26182e1 results + notes, 40a4572d tb21, 9281ede3 index; 1
 scored, index ~61.8 -> phase 8, 6e09686), iq2xxs 0/113 (112 scored; loops) -> pimig13 helper. Phase 8: 23 rep jobs done, 10
 running. TB 4.1 board republished (Space bf3861fe, 58 rows); NemoChonk Q4 Max 21.0 (48/50, attempt 2 running) vs High 8.0;
 Q8 Max 46/50 (pv-fix rerun + attempt 2 running) vs High 19.0. Controller 6b2b449a1ba84414f28bdab1 (specs at 6e09686).
+pimig13 on the Space (7650c3d9 results + notes, aed4f344 tb21, c6d1f2e7 index; 111 DeepSWE rows, index 61 official + 3
+provisional): muse15ac-iq3xxs Pi 60/113 (index 61.80, #17); muse15ac-iq2xxs Pi 0/113 (5.10, last): DeepSWE traces show 15/29
+trials end on llama.cpp "does not match the expected peg-native format" and 10/29 loop one tool call hundreds of times (439
+steps/trial vs 89 for IQ2_XXS_RM); noted on the page as broken in our llama.cpp setup. Every existing quant now has a Pi
+DeepSWE score; the index is complete for all quants with TB 2.1.
