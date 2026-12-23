@@ -1145,3 +1145,11 @@ overwrote were restored as results/tb41-pv2-sa27-{q4km,q8}-seg1.json (dataset co
 -> 6b2bde54 (crashed: extracted only gpu_queue.py, which now reads deferred_low.json; fixed c65478e) -> 6b2be02fb24e6835cb61bd3d.
 Freed GPUs went to the n3 DeepSeek GSQ jobs. When a first attempt finishes under 5% (TB 4.1 r1_mean, or a DeepSWE/TB 2.1 row
 with later attempts queued), add it to deferred_low.json, commit, rebuild.
+~13:45: Meta's official NVFP4 (meta-models/Muse-Glimmer-1.5-30B-NVFP4, user after launch feedback) queued with priority:
+suites metanv-deepswe-pi (4 jobs, ROW_TASKS = all 113 tasks for row muse15meta-nvfp4) and metanv-tb21-pi, Pi, vLLM from
+vllm-project/vllm PR #75696 head ae66c5e (Muse support, muse_glimmer tool/reasoning parsers; not upstream yet) on the
+nightly-5abeebdb image and kernels, one RTX PRO 6000 each, 4 at a time. To make room, muse15ac-iq3xxs left the extra
+attempts (_REP): its 10 pending rep2/rep3 jobs are dropped. Controller 6b2bc94f was replaced by 6b2bd32b1ba84414f28c8c7c,
+built from 6b2bc94f's own pending specs (same queue labels, so nothing relaunches; code archive moved to ab130dd, which
+only adds queue entries and serve_vllm.sh fetching a VLLM_GIT_REF that is on no branch) with metanv-* first.
+Not done yet: the Space has no row for muse15meta-nvfp4 (add it to the DeepSWE and TB 2.1 collection once it scores).
