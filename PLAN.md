@@ -1111,3 +1111,8 @@ run without the fix unless rebuilt after merging #46: asked the user.
 ablit-q2, quasar-iq3s, quasar-q2kxl, quasar-q8, unbound-q4km; not rerun). No new errors. Board republished (Space 4ba76dd2):
 8 Magnitude/AtomicChat Muse rows at 24-48/50; NemoChonk Q8 High now 18.0 (attempt 2 at 18 tasks). n3: 17 live, 48 pending.
 Phase 8: 39 completed, 5 live, 233 pending. Waiting on the user re merging PR #46 (peg fix) and rebuilding pending specs.
+12:58: PR #46 merged into this branch (1f7aa46, by the user via the other session). Pi now continues after "peg-native
+format" errors (PI_UNPARSED_RETRIES=5; not yet seen in a real job). Do NOT add peg-deepswe-pi / peg-tb21-pi to our controller
+(the other session's controller 6b2bbb2a runs them). When they finish, DeepSWE board collection must read
+peg-deepswe-pi-<row>-fix last, replacing those tasks' earlier trials (harbor_hf/benchmarks/unparsed_reply_trials.json).
+Our pending rep2/rep3/n3 specs predate the fix; rebuilding them still awaits the user's answer.
