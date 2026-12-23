@@ -358,7 +358,7 @@ SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
 SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
 # Timeout reruns (tb41-res-<row>-fix) for the Magnitude/AtomicChat Muse rows too, except AtomicChat IQ2_XXS: it loops until
 # the agent time limit (TB 2.1 10%), so reruns would only spend GPU time (user, 2026-12-22: skip its TB 4.1 reruns).
-SUITES["tb41-res-fix"] = dict(SUITES["tb41-res-fix"], rows=SUITES["tb41-res-fix"]["rows"] + [r for r in _MAG if r[0] != "muse15ac-iq2xxs"])
+SUITES["tb41-res-fix"] = dict(SUITES["tb41-res-fix"], rows=SUITES["tb41-res-fix"]["rows"] + _MAG)  # muse15ac-iq2xxs: its unscored tasks too, deferred (2026-12-23)
 # Flint v1.1 off TB 4.1 (user, 2026-12-21: "will score 0 (or near 0) on TB 4.1 ... feel free to replace it"):
 # no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
 for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
@@ -445,6 +445,14 @@ print("captured huggingface/000000000000000000000000")
 """
 
 
+# Rows under 5% on a benchmark's first attempt: their remaining jobs on it go to the end of the queue (user, 2026-12-23).
+DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_text())
+
+
+def _bench(cfg: dict) -> str | None:
+    return "tb41" if str(cfg.get("subset") or "").startswith("terminal-bench-4.1") else None
+
+
 def build(suite: str, only: list[str]) -> None:
     cfg = SUITES[suite]
     rows = cfg.get("rows", ROWS)
@@ -484,6 +492,7 @@ def build(suite: str, only: list[str]) -> None:
                 spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
                 spec["labels"]["queue"] = f"{suite}__{spec['key']}"
                 spec["priority"] = bool(cfg.get("priority"))
+                spec["defer"] = key in DEFERRED.get(_bench(cfg), {})
                 specs.append(spec)
                 print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)
@@ -557,6 +566,11 @@ def state_of(spec, by_queue) -> str:
     # Any timeout in the key's history ends it (a later cancelled relaunch must not be relaunched either).
     if any(j.status.stage == "ERROR" and "timeout" in str(getattr(j.status, "message", "") or "").lower() for j in js):
         return "timeout"
+    if last == "CANCELED" and spec.get("defer"):
+        # Deferred row (DEFERRED) whose job we cancelled to free GPUs (2026-12-23): a relaunch would rerun every task
+        # and overwrite the partial results, so it ends here; a first attempt's unscored tasks rerun as a deferred
+        # tb41-res-<row>-fix, a later attempt's unfinished tasks keep the earlier attempts only (as after a timeout).
+        return "canceled"
     if last in ("ERROR", "CANCELED") and len(js) < MAX_TRIES:  # cancelled: e.g. to get back under a cap
         return "pending"  # relaunch
     return last.lower()
@@ -578,9 +592,14 @@ def cycle(api, specs, dry=False) -> bool:
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
+    # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for.
+    pending = [s for s in pending if not s.get("defer")] + [s for s in pending if s.get("defer")]
+    waiting = {gpus(s.get("flavor"))[0] for s in pending if not s.get("defer")}
     for s in pending:
         kind, n = gpus(s.get("flavor"))
         if kind in reserved and not s.get("priority"):
+            continue
+        if s.get("defer") and kind in waiting:
             continue
         if kind and used[kind] + n > CAPS[kind]:
             if s.get("priority"):

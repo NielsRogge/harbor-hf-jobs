@@ -285,6 +285,8 @@ def build(board, running):
                 if full(t) and rw:
                     per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
         xs = [sum(per_task[t]) / len(per_task[t]) if t in per_task else 0.0 for t in ids]
+        # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
+        r[f"{p}_r1_mean"] = round(100 * sum(per_task[t][0] for t in scored1) / len(scored1), 1) if scored1 else None
         live = [x for x in runs if x in running]
         # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
         # re-graded as the rerun lands; a base run still going holds the row back.
