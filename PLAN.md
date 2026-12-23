@@ -1225,3 +1225,7 @@ failed or unparsed tool calls, server errors, a broken task setup); cancel runs 
 and fix or report it, so GPUs only run models that work. Slot use at 21:55: 141/216 = 65% (sandbox waits, stragglers).
 LFM3 0/12 on TB 2.1 checked: traces are coherent (reasoning, valid tool calls, finished answers): real weakness, not a bug.
 TB 4.1 first-attempt timeouts added to tb41_res_fix.json: muse15ac-iq3srco 3, muse15ac-q4km 13, muse15mag-iq2xxs 14 tasks.
+22:35: queue swapped: our suites rebuilt (LFM3 at 8, FINE_ROWS splits, tb41-res-fix gaps) into dry-run source controller
+6b2c4b69b24e6835cb625c76 (<scratchpad>/submit_dry.py), consolidated controller 6b2c3ce7 cancelled, new consolidated controller
+6b2c4c86b24e6835cb625f68 from `consolidate_queue.py recover 6b2be735 6b2c4b69 6b2c399f` (522 specs; READY, sources retired).
+The user approved the other session running Loyal-Puli-30B (21:45).
