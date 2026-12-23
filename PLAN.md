@@ -1164,3 +1164,8 @@ part 2). Only other controller now: the "Index versus memory plot" session's 6b2
 Deferral status (corrects the 15:00 note): of the 78 deferred specs only 3 were still pending (tb41-res-fix muse15ac-iq2xxs
 1..3); the rest had completed (37), timed out at 24h (31) or were cancelled by us (7), so the low rows' remaining TB 4.1 work
 was mostly already done or partial. Space: add a muse15meta-nvfp4 row to the DeepSWE and TB 2.1 boards once it scores.
+Check 15:38 (fired during the controller swap): H200 49/50, RTX 14-15/15. TB 4.1 jobs: 81 completed, 21 live, 3 pending
+(deferred iq2xxs gap fill), 71 timeout, 7 canceled; no new errors; new 24h timeouts are tb41-pv2 second attempts (dsf-q2kxl,
+muse15-q4, inkling-q2/q4/q8, quasar-iq2s), not rerun. No new row under 5% (Magnitude/AtomicChat Muse first attempts at
+5.6-21.6 over 32-46 tasks; IQ2_XXS_RM 5.6 and Magnitude IQ2_XXS 6.2 are close: recheck next time). Board republished.
+metanv: 2 live, 3 pending. n3: 5 completed, 15 live, 45 pending. Phase 8: 40 completed, 18 live, 209 pending.
