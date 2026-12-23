@@ -342,3 +342,5 @@ OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key)
 
 PLE's access terms forbid redistributing the benchmark data, and traces contain task prompts
 and file contents, so `harbor_hf.upload` only writes to private datasets and refuses public ones.
+
+For a handoff between live GPU queues, see [Consolidating HF Jobs GPU queues](docs/QUEUE_HANDOFF.md).

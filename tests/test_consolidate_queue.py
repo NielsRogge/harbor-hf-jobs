@@ -70,3 +70,20 @@ class TestHandoff(unittest.TestCase):
                 patch.object(q, "active_counts", return_value={"h200": 49}), patch.object(q, "launch") as launch:
             q.cycle(None, specs)
             launch.assert_called_once_with(None, specs[2])
+
+    def test_competing_controller_blocks_launch(self):
+        specs = c.merge([source("a")])[0]["suite"]
+        with patch.dict(os.environ, QUEUE_B64="set", HF_JOB_ID="current"), \
+                patch.object(q, "controllers", return_value={"current", "second"}), \
+                patch.object(q, "snapshot", return_value=({"h200": 49, "rtx-pro-6000": 15}, {})), \
+                patch.object(q, "launch") as launch:
+            self.assertTrue(q.cycle(None, specs))
+            launch.assert_not_called()
+
+    def test_timeout_and_returned_slot(self):
+        s = {"labels": {"queue": "k"}}
+        jobs = [Obj(id=str(i), created_at=i, status=Obj(stage="CANCELED", message="")) for i in range(3)]
+        with patch.object(q, "YIELDED", {"0"}):
+            self.assertEqual(q.state_of(s, {"k": jobs}), "pending")
+            jobs[1].status = Obj(stage="ERROR", message="Job timeout exceeded")
+            self.assertEqual(q.state_of(s, {"k": jobs}), "timeout")
