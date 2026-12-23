@@ -25,7 +25,8 @@ if [[ -n "${VLLM_GIT_REPO:-}" ]]; then
   git clone -q "$VLLM_GIT_REPO" /opt/vllm-src
   [[ -n "${VLLM_GIT_REF:-}" ]] && git -C /opt/vllm-src checkout -q "$VLLM_GIT_REF"
   echo "vLLM from $VLLM_GIT_REPO @ $(git -C /opt/vllm-src rev-parse HEAD)"
-  ( cd /opt/vllm-src && pip install -q 'setuptools>=78.1.1,<81.0.0' 'setuptools-rust>=1.9.0,<1.14' &&
+  # PIP_BREAK_SYSTEM_PACKAGES: some vLLM images are Ubuntu 24.04 with the system Python (PEP 668)
+  ( cd /opt/vllm-src && export PIP_BREAK_SYSTEM_PACKAGES=1 && pip install -q 'setuptools>=78.1.1,<81.0.0' 'setuptools-rust>=1.9.0,<1.14' &&
     VLLM_USE_PRECOMPILED=1 ${VLLM_PRECOMPILED_COMMIT:+VLLM_PRECOMPILED_WHEEL_COMMIT=$VLLM_PRECOMPILED_COMMIT} \
       pip install -q -e . --no-build-isolation )
   echo "vLLM installed in $(( $(date +%s) - t0 ))s"
