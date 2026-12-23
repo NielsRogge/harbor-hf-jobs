@@ -174,8 +174,8 @@ echo "Running harbor-hf-jobs @ $GIT_REF"
 PKG="$CODE_DIR"; [[ "${SANDBOX:-hf-jobs}" != hf-jobs ]] && PKG="$CODE_DIR[providers]"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
-if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" ]]; then
-  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang.
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" || -n "${FERMION_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang / fermion.
   export HARBOR_VENV=/opt/harbor-venv
   uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$PKG"
 else
