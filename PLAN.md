@@ -1093,3 +1093,7 @@ min = the limit), vs 13/31 Q8 High, 14/30 Q4 High, 13/32 Q4 Max. 3 of the 5 task
 atrx-vep-crispr: 875 turns, 919k tokens). The first runs killed by the 24h job limit have no archives (12-19 tasks per row
 unchecked). Attempt 2 is 5-16 tasks in. Our TB 4.1 scores for slow-serving rows are partly a serving-speed measure; this
 also bears on the gap to Artificial Analysis' 32.8 (vLLM MXFP4 with MTP). Proposed to the user: TB 4.1 at Max for nemo-mxfp4.
+User approved (~11:15): TB 4.1 at Max for NemoChonk MXFP4 on vLLM, suite n3nemo-tb41-pi (fc9ff66), job
+n3nemo-tb41-pi-nemo-mxfp4-max, one attempt, H200, 24h. When it finishes: add it to the TB 4.1 board (build_tb_json.py) and
+compare with the llama.cpp Max rows and Artificial Analysis' 32.8 (timeouts, tokens/min). nemo-mxfp4 on vLLM verified:
+n3nemo-tb21-pi trials make real tool calls, 11/12 TB 2.1 tasks solved so far. Controller 6b2baaddb24e6835cb616cd2.
