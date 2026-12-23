@@ -494,6 +494,12 @@ def build(suite: str, only: list[str]) -> None:
     row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
     if row_tasks is not None:
         rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
+        # FINE_ROWS={suite: [row, ...]}: rows with no job launched yet, split into jobs of at most FINE_PART (15) tasks
+        # so a job's last stragglers hold a GPU for less time (user, 2026-12-23 22:00). Only for rows not started: the
+        # parts' task sets change with the count.
+        fine = json.loads(Path(os.environ["FINE_ROWS"]).read_text()).get(suite, []) if os.environ.get("FINE_ROWS") else []
+        rows = [(k, s, max(p, -(-len(row_tasks[k]) // int(os.environ.get("FINE_PART", 15)))) if k in fine else p)
+                for k, s, p in rows]
     if fix is not None:  # max_part: split a long rerun list over several jobs (-fix-<n>)
         rows = [(k, s, -(-len(fix[k]) // cfg["max_part"]) if cfg.get("max_part") else 1) for k, s, _ in rows if fix.get(k)]
     specs = []
