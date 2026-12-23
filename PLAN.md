@@ -1153,3 +1153,14 @@ attempts (_REP): its 10 pending rep2/rep3 jobs are dropped. Controller 6b2bc94f 
 built from 6b2bc94f's own pending specs (same queue labels, so nothing relaunches; code archive moved to ab130dd, which
 only adds queue entries and serve_vllm.sh fetching a VLLM_GIT_REF that is on no branch) with metanv-* first.
 Not done yet: the Space has no row for muse15meta-nvfp4 (add it to the DeepSWE and TB 2.1 collection once it scores).
+
+**2026-12-23 15:38 UTC: one controller for our queue (user).** A third session (branch claude/muse-meta-nvfp4-queue) had
+replaced 6b2bc94f with its own controller 6b2bd32b at 13:56 (our suites + metanv-*, specs at ab130dd: Pi fix, no deferral);
+it, not 6b2bc94f, relaunched the six deferred tb41-pv2 keys at 14:41, and it ran alongside our 6b2be02f. User: merge it and
+keep one controller. Merged (799c676: metanv-deepswe-pi / metanv-tb21-pi for Meta's Muse Glimmer 1.5 NVFP4 on vLLM PR #75696,
+priority, first in the submit list, ROW_TASKS <scratchpad>/row_tasks_metanv.json; muse15ac-iq3xxs off _REP), cancelled
+6b2bd32b, rebuilt everything at 799c676 and replaced 6b2be02f with 6b2bea7cb24e6835cb61cebd (first launch: metanv DeepSWE
+part 2). Only other controller now: the "Index versus memory plot" session's 6b2be735 (peg-* and ac2-* suites).
+Deferral status (corrects the 15:00 note): of the 78 deferred specs only 3 were still pending (tb41-res-fix muse15ac-iq2xxs
+1..3); the rest had completed (37), timed out at 24h (31) or were cancelled by us (7), so the low rows' remaining TB 4.1 work
+was mostly already done or partial. Space: add a muse15meta-nvfp4 row to the DeepSWE and TB 2.1 boards once it scores.
