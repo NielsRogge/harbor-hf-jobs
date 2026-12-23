@@ -1128,3 +1128,11 @@ which. Another session also runs suites ac2-deepswe-pi / ac2-tb21-pi (AtomicChat
 muse15ac-gsqiq2xxss, branch claude/muse-atomicchat-gsq-rco @dad20e7) on its own controller: keep them out of ours; it says
 build_tb_json.py does not list ac2-tb21-pi yet. Space index.html: AtomicChat IQ2_XXS is drawn as a "broken quant"
 (const BROKEN), so re-download index.html before editing it.
+~13:45: Meta's official NVFP4 (meta-models/Muse-Glimmer-1.5-30B-NVFP4, user after launch feedback) queued with priority:
+suites metanv-deepswe-pi (4 jobs, ROW_TASKS = all 113 tasks for row muse15meta-nvfp4) and metanv-tb21-pi, Pi, vLLM from
+vllm-project/vllm PR #75696 head ae66c5e (Muse support, muse_glimmer tool/reasoning parsers; not upstream yet) on the
+nightly-5abeebdb image and kernels, one RTX PRO 6000 each, 4 at a time. To make room, muse15ac-iq3xxs left the extra
+attempts (_REP): its 10 pending rep2/rep3 jobs are dropped. Controller 6b2bc94f was replaced by 6b2bd32b1ba84414f28c8c7c,
+built from 6b2bc94f's own pending specs (same queue labels, so nothing relaunches; code archive moved to ab130dd, which
+only adds queue entries and serve_vllm.sh fetching a VLLM_GIT_REF that is on no branch) with metanv-* first.
+Not done yet: the Space has no row for muse15meta-nvfp4 (add it to the DeepSWE and TB 2.1 collection once it scores).
