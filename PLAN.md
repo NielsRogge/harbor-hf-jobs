@@ -1045,3 +1045,6 @@ scored) and iq2xxs (1 job each) still running. pimig12 helper: inkling-iq1, muse
 republished (Space dceba342, 57 rows). NemoChonk Q8 Max stuck at 46/50 after its reruns: 2 sandbox deaths + 1 model-server
 error -> tb41-pv-nemo-q8-max-fix (a2317be, tb41-pv-fix now covers _NEMO_MAX); retro-console-soc hit the 8h agent limit
 (counts as a fail). Controller 6b2b1bf81ba84414f28b994f (specs at a2317be).
+pimig12 on the Space (d26182e1 results + notes, 40a4572d tb21, 9281ede3 index; 109 DeepSWE rows): inkling-iq1 terminus-2
+17 -> Pi 24/113 (index 34.45, #58, official); muse15ac-iq3srco Pi 65/113 (66.80, #11); muse15ac-iq2xxsrm Pi 50/113 (56.20,
+#43). iq3srco-1 uses its third try only (traces filtered by job window, viz/collect_pigpu_tr2.py). Left: muse15ac-iq3xxs, -iq2xxs.
