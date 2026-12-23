@@ -313,6 +313,35 @@ _AC = [
     ("muse15ac-iq2xxsrm", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-8700M-IQ2_XXS_RM N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
 ]  # not in ROWS either
 _MAG = _MAG + _AC  # same suites (mag-*): jobs mag-<suite>-muse15ac-<quant>[-<n>]
+# Model requests from the Space (user, 2026-12-23: "queue those four on DeepSWE and TB 2.1", plus the two ISTA-DASLab
+# repos): DeepSWE (all 113, 4 jobs each; ROW_TASKS) and TB 2.1, Pi, not priority (TB 4.1 goes first), queued ahead of
+# the phase-8 extra attempts. No TB 4.1. Jobs n3-<suite>-<row>[-<n>].
+_DSF_GSQ = ("GGUF_REPO=ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF INTERLEAVED_THINKING=false "
+            "GGUF_PLE=DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf")  # Engram tables: one shared file, read lazily via --ple
+# NemoChonk in Mistral's own MXFP4 checkpoint (Space request #27; Artificial Analysis' setup), on the model's vLLM fork
+# with vLLM's precompiled kernels, as its card says for Hopper. Sampling and tools as the card; effort high (the
+# card's default, as the llama.cpp NemoChonk rows), sent by Pi per request.
+_NEMO_VLLM_ARGS = ("--tokenizer-mode mistral --config-format mistral --load-format mistral --reasoning-parser mistral "
+                   '--speculative-config {"method":"mtp","num_speculative_tokens":3} '
+                   '--override-generation-config {"temperature":1.0,"top_p":1.0,"min_p":0.005}')
+_N3 = [
+    ("muse15-q5km", f"{MUSE} GGUF_QUANT=UD-Q5_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15-q5kxl", f"{MUSE} GGUF_QUANT=UD-Q5_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+    ("muse15np-lfq5km", f"GGUF_REPO=netprojects/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=LayerFit-Q5_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
+] + [
+    (f"muse15gsq-{q.lower().replace('_', '')}", f"GGUF_REPO=ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF GGUF_QUANT=GSQ-RCO-{q} N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1)
+    for q in ("IQ3_S", "IQ3_XXS", "IQ2_S", "IQ2_XS")
+] + [
+    (f"dsfgsq-{q.lower().replace('_', '')}", f"{_DSF_GSQ} GGUF_QUANT=GSQ-RCO-{q} N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4)
+    for q in ("IQ2_XXS", "IQ1_M", "IQ1_S")
+] + [
+    ("nemo-mxfp4", "VLLM_MODEL=mistralai/NemoChonk-Nano-95B-A7B-Preview VLLM_IMAGE=vllm/vllm-openai:nightly-c389fd6fa035d0f650b1ceb9e653d3a9dcbd1247 "
+                   "VLLM_GIT_REPO=https://github.com/mistral/Mistral5-NemoChonk-Preview.git VLLM_GIT_REF=16916ca8d880553d3fa46e40715654c1b6d2f2c3 "
+                   "VLLM_PRECOMPILED_COMMIT=5443de9e975463966b139b7d0432f074b3f0cfc2 VLLM_TOOL_PARSER=mistral REASONING_EFFORT=high "
+                   f"VLLM_ARGS={_NEMO_VLLM_ARGS.replace(' ', '|')} N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
+]
+SUITES["n3-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_N3, priority=False)
+SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=False)
 SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)

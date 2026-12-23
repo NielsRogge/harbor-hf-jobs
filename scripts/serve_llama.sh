@@ -15,6 +15,8 @@
 #   GGUF_DRAFT      a file of the repo to load as the speculative draft model (-md), e.g.
 #                   dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf in unsloth/DeepSeek-V4.1-Flash-1214-GGUF; pick the
 #                   speculation type in LLAMA_ARGS (e.g. --spec-type draft-dspark --spec-draft-n-max 3)
+#   GGUF_PLE        a file of the repo to pass as --ple (extra shard read lazily from disk), e.g. the shared
+#                   DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf in ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -91,6 +93,11 @@ if [[ -n "${GGUF_DRAFT:-}" ]]; then
   [[ "$DRAFT" == *.gguf_file ]] && { mv "$DRAFT" "${DRAFT%_file}"; DRAFT="${DRAFT%_file}"; }
   DRAFT_ARGS=(-md "$DRAFT")
   echo "Draft model: $DRAFT"
+fi
+if [[ -n "${GGUF_PLE:-}" ]]; then
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_PLE" --local-dir "$MODEL_DIR" >/dev/null
+  DRAFT_ARGS+=(--ple "$MODEL_DIR/$GGUF_PLE")
+  echo "PLE file: $GGUF_PLE"
 fi
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
 export MODEL_REVISION_FILE=/tmp/model_revision.json
