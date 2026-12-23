@@ -645,8 +645,7 @@ quants of the same checkpoint.
      (`harbor_hf/bootstrap.py`). The TB 2.1 pilot's decision rule uses it too.
 3. **Coverage and version rules.**
    - Show graded counts, and rank officially only rows with complete, comparable grades.
-   - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule
-     (`docs/infra_failures_grading.md`, `harbor_hf/grading.py`).
+   - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule.
    - Pin task, judge, harness, reasoning and timeout settings.
    - Keep the PLE revisions apart until the 17 changed judge tasks have comparable grades.
 4. **Show the parts.** Keep the component scores visible, and publish a weight-sensitivity
@@ -1195,3 +1194,14 @@ vpp-loss-divergence, wdm-design added to tb41_res_fix.json -> tb41-res-muse15mag
 muse15mag-iq2xxs, muse15mag-iq3xxs, nemo-q4, nemo-q8 (not rerun). No new errors. TB 4.1 board republished. Muse first attempts:
 Uncensored Q4_K_M 21.6 (37/50), Q8_0 17.0 (47), IQ3_XXS 15.6 (45), Magnitude IQ3_XXS 13.0 (46, done), IQ3_S_RCO 10.6 (47).
 metanv: 1 completed, 2 live, 2 pending. n3: 11 completed, 12 live, 42 pending. Phase 8: 41 completed, 23 live, 203 pending.
+
+**2026-12-23 ~19:30-21:20: LFM3-1.7B and Neutrino-2 (user request, priority).** Suites lfm3-tb21-pi / lfm3-deepswe-pi
+(ROW_TASKS <scratchpad>/row_tasks_lfm3.json, all 113), first in the controller's list. Rows: lfm3-q80, lfm3-q4km, lfm3-qadq40,
+lfm3-bf16 (H200) and lfm3-nvfp4 (RTX PRO 6000) from LiquidAI/LFM3-1.7B-GGUF on llama.cpp b13119, each with the
+LiquidAI/LFM3-1.7B-DFlash2-GGUF Q8_0 drafter (GGUF_DRAFT_REPO, --spec-type draft-dflash2 --spec-draft-n-max 15) and the card's
+sampling (temp 0.1, top-k 50, repeat penalty 1.1); neutrino2 = FermionResearch/Neutrino-2 on `fermion serve`
+(fermion-research 0.3.16, scripts/serve_fermion.sh, vLLM nightly image, RTX PRO 6000, 131K ctx, effort high, stuck detector
+off, max-new-ceiling 32768). Licences: LFM 1.0 (commercial use above US$10M revenue not licensed; this is evaluation) and
+Fermion Community 1.1 (evaluation by any organisation for 30 days, publishing benchmark results allowed; publications must name
+Neutrino-2 and Fermion Research). Smoke tests on l40sx1 never got hardware and were cancelled; the first real jobs are the test.
+Controller 6b2c3953b24e6835cb623e99 (21:12), first launch lfm3-tb21-pi__lfm3-nvfp4 at 21:21.
