@@ -416,12 +416,13 @@ SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, prior
 # LiquidAI/LFM3-1.7B-GGUF on the pinned llama.cpp image (b13119 has lfm3 and DFlash2), every quant with the
 # LiquidAI/LFM3-1.7B-DFlash2-GGUF drafter (Q8_0; speculative decoding, same output distribution, as the card's
 # llama-server command) and the card's sampling (temperature 0.1, top-k 50, repeat penalty 1.1). NVFP4 on RTX PRO 6000
-# (FP4 tensor cores; needs b12088+), the rest on H200. Jobs lfm3-<suite>-<row>[-<n>].
+# (FP4 tensor cores; needs b12088+), the rest on H200. 8 tasks at a time (user, 21:50: trials end fast and the GPU
+# sat idle waiting on sandboxes at 4). Jobs lfm3-<suite>-<row>[-<n>].
 _LFM3_SAMPLING = "--temp 0.1 --top-k 50 --repeat-penalty 1.1"
 _LFM3_DRAFT = ("GGUF_DRAFT_REPO=LiquidAI/LFM3-1.7B-DFlash2-GGUF GGUF_DRAFT=LFM3-1.7B-DFlash2-Q8_0.gguf "
                "LLAMA_ARGS=--spec-type|draft-dflash2|--spec-draft-n-max|15|-fa|on")
 _LFM3 = [(f"lfm3-{q.lower().replace('_', '').replace('-', '')}",
-          f"GGUF_REPO=LiquidAI/LFM3-1.7B-GGUF GGUF_QUANT={q} {_LFM3_DRAFT} N_CONCURRENT=4 JOB_FLAVOR={fl} "
+          f"GGUF_REPO=LiquidAI/LFM3-1.7B-GGUF GGUF_QUANT={q} {_LFM3_DRAFT} N_CONCURRENT=8 JOB_FLAVOR={fl} "
           f"LLAMA_SAMPLING={_LFM3_SAMPLING.replace(' ', '|')}", 1)
          for q, fl in (("Q8_0", "h200"), ("Q4_K_M", "h200"), ("QAD-Q4_0", "h200"), ("BF16", "h200"), ("NVFP4", "rtx-pro-6000"))]
 # FermionResearch/Neutrino-2 (Inkling-2-Mini compressed to 4.8 GB, Fermion's own weight format) on `fermion serve` from
