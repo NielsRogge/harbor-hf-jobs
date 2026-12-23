@@ -445,6 +445,11 @@ SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
+# AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
+# (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
+_AC2 = [("muse15ac-gsqiq2xxss", _AC[0][1].replace("Uncensored-Q8_0", "Uncensored-GSQ-RCO-7950M-IQ2_XXS_S"), 1)]
+SUITES["ac2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_AC2)
+SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
