@@ -1063,3 +1063,13 @@ DeepSWE score; the index is complete for all quants with TB 2.1.
 **Check 2026-12-23 06:38 UTC.** H200 50/50, RTX 14-15/15 (15 live by our status). No new timeouts or errors. Phase 8: 30 rep
 jobs done, 10 running, 237 pending. TB 4.1 board republished (Space 8e9371e3): 8 Muse mag/ac rows at 19-41/50 scored;
 NemoChonk Q8 Max 46/50 (pv-fix rerun and attempt 2 running), Q4 Max 21.0 (attempt 2 running). Controller 6b2b449a unchanged.
+
+**2026-12-23 ~07:30 UTC: Space model requests queued (user: "queue those four on DeepSWE and TB 2.1", plus the two
+ISTA-DASLab repos).** Suites n3-tb21-pi and n3-deepswe-pi (a441d8f, 00112b1), DeepSWE-113 + TB 2.1 only, Pi, not
+priority; submitted after the TB 4.1 suites and before the phase-8 rep suites. 11 rows: unsloth Muse UD-Q5_K_M and
+UD-Q5_K_XL (#7, #11), netprojects Muse LayerFit-Q5_K_M (#29), ISTA GSQ-RCO Muse IQ3_S / IQ3_XXS / IQ2_S / IQ2_XS (#3; RTX),
+ISTA GSQ-RCO DeepSeek-V4.1-Flash IQ2_XXS / IQ1_M / IQ1_S (h200x2; Engram file via the new GGUF_PLE -> --ple, checked in
+llama.cpp b13119), and NemoChonk native MXFP4 (#27) on vLLM from the model's fork (VLLM_GIT_REPO, precompiled kernels;
+mistral tokenizer/config/load format, mistral reasoning and tool parsers, MTP 3, effort high, card sampling; H200).
+NemoChonk MXFP4 and the ISTA DeepSeek rows use new serving paths: watch their first jobs. LoyalAI/Loyal-Puli-30B not
+queued (its license bars integration with Claude Code in automated workflows; see chat). Controller 6b2b834e1ba84414f28c2e5a.
