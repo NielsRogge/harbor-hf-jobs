@@ -244,6 +244,8 @@ def build(board, running):
             runs = [first]
         if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
             runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
+            # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
+            runs += [f"peg-tb21-pi-{key}-fix"]
         if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
             cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
             runs += [f"tb41-srv-{c}-fix" for c in cs]
