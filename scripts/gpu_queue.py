@@ -290,7 +290,8 @@ SUITES["tb41-res-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-res",
 # TB 4.1 tasks a row's first attempt left unscored (mostly sandbox deaths, "HF sandbox unreachable ... Your
 # endpoint is in error"), user 2026-12-21: FIX_TASKS={row: [tasks]}, jobs tb41-pv-<row>-fix, read after the
 # first attempt by scripts/build_tb_json.py. Same sandbox flavors as the first attempt.
-SUITES["tb41-pv-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-pv")
+SUITES["tb41-pv-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-pv",
+                             rows=SUITES["tb41-srv-fix"]["rows"] + _NEMO_MAX)  # 2026-12-23: nemo-q8-max sandbox deaths
 # Magnitude's Muse Glimmer 1.5 QAD quants (user, 2026-12-21): TB 2.1, DeepSWE (all 113, 4 jobs each; ROW_TASKS)
 # and TB 4.1 (attempt 1 here, attempt 2 in tb41-pv2), all Pi, priority. Jobs mag-<suite>-<row>[-<n>].
 _MAG = [
