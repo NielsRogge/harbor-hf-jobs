@@ -1116,3 +1116,8 @@ format" errors (PI_UNPARSED_RETRIES=5; not yet seen in a real job). Do NOT add p
 (the other session's controller 6b2bbb2a runs them). When they finish, DeepSWE board collection must read
 peg-deepswe-pi-<row>-fix last, replacing those tasks' earlier trials (harbor_hf/benchmarks/unparsed_reply_trials.json).
 Our pending rep2/rep3/n3 specs predate the fix; rebuilding them still awaits the user's answer.
+13:20: user approved rebuilding with the PR #46 fix. Specs rebuilt at c4b6b02 (all pending/new launches use the Pi fix).
+The submit then failed with "request entity too large" (code archive 206 KB + specs 30 KB + a separate 20 KB copy of
+gpu_queue.py hit Jobs' ~256 KiB limit) after the old controller was cancelled; fixed in 89b3d50 (the controller extracts
+scripts/gpu_queue.py from the specs' code archive) and resubmitted ~10 min later: controller 6b2bc94fb24e6835cb619abf,
+launching normally (H200 49/50, RTX 15/15).
