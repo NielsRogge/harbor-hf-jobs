@@ -373,8 +373,8 @@ _REP = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "muse15-n
         "qwen4-q8", "gsq-q3kxl", "qwen4-exl3", "gsq-iq3xxs",
         "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8",  # within 1 point of #20
         "muse15ac-q8", "muse15ac-q4km",  # AtomicChat rows in the top 20 once scored (2026-12-22 19:00, ~69.5 / ~68.7)
-        "muse15ac-iq3srco",  # 2026-12-23 00:45, ~66.8
-        "muse15ac-iq3xxs"]  # 2026-12-23 03:50, ~61.8
+        "muse15ac-iq3srco"]  # 2026-12-23 00:45, ~66.8
+# muse15ac-iq3xxs (2026-12-23 03:50, ~61.8) was here; dropped 2026-12-23 (user) to make room for Meta's NVFP4 (metanv-*).
 
 
 def _row_settings(key, suites):
@@ -399,6 +399,19 @@ for _n in (2, 3):
 SUITES["peg-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG + _N2, fix=True, fix_prefix="peg-deepswe-pi",
                                 row_tasks=False, priority=True)
 SUITES["peg-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG + _N2, fix=True, fix_prefix="peg-tb21-pi", priority=True)
+# Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 (user, 2026-12-23, after launch feedback: "Unsloth's NVFP4 GGUF
+# isn't Meta's QAD checkpoint"): ModelOpt NVFP4 on vLLM with Muse support from vllm-project/vllm PR #75696 (not upstream
+# yet; muse_glimmer tool and reasoning parsers), Dec 21 nightly image and kernels, one RTX PRO 6000 (Blackwell: native
+# FP4) per job, 4 at a time, sampling from the checkpoint's generation_config (temperature 1.0, top-p 0.95, top-k 64).
+# DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority. Jobs metanv-<suite>-muse15meta-nvfp4[-<n>].
+_VLLM_NIGHTLY = "5abeebdb5b181f4c625f00d58ae0cabb58c179d0"
+_METANV = [("muse15meta-nvfp4",
+            f"VLLM_MODEL=meta-models/Muse-Glimmer-1.5-30B-NVFP4 VLLM_IMAGE=vllm/vllm-openai:nightly-{_VLLM_NIGHTLY} "
+            "VLLM_GIT_REPO=https://github.com/vllm-project/vllm.git VLLM_GIT_REF=ae66c5ee7d040930988c1c7800337533844d34e1 "
+            f"VLLM_PRECOMPILED_COMMIT={_VLLM_NIGHTLY} VLLM_TOOL_PARSER=muse_glimmer "
+            "VLLM_ARGS=--reasoning-parser|muse_glimmer|--trust-remote-code N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
+SUITES["metanv-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_METANV, priority=True)
+SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

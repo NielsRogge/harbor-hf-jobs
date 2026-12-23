@@ -13,7 +13,8 @@
 #                     id): NemoChonk's fork reads the checkpoint's safetensors headers from a local path only
 #   VLLM_GIT_REPO     install vLLM from this git repo before serving (a model's own fork, e.g.
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
-#                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build)
+#                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
+#                     on no branch (a pull request's head commit) is fetched by name
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${VLLM_MODEL:?Set VLLM_MODEL}"
@@ -25,7 +26,9 @@ if [[ -n "${VLLM_GIT_REPO:-}" ]]; then
   t0=$(date +%s)
   command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq git >/dev/null; }
   git clone -q "$VLLM_GIT_REPO" /opt/vllm-src
-  [[ -n "${VLLM_GIT_REF:-}" ]] && git -C /opt/vllm-src checkout -q "$VLLM_GIT_REF"
+  # A commit that's on no branch (e.g. a pull request's head) isn't in the clone: fetch it by name.
+  [[ -n "${VLLM_GIT_REF:-}" ]] && { git -C /opt/vllm-src checkout -q "$VLLM_GIT_REF" 2>/dev/null ||
+    { git -C /opt/vllm-src fetch -q origin "$VLLM_GIT_REF" && git -C /opt/vllm-src checkout -q FETCH_HEAD; }; }
   echo "vLLM from $VLLM_GIT_REPO @ $(git -C /opt/vllm-src rev-parse HEAD)"
   # PIP_BREAK_SYSTEM_PACKAGES: some vLLM images are Ubuntu 24.04 with the system Python (PEP 668)
   ( cd /opt/vllm-src && export PIP_BREAK_SYSTEM_PACKAGES=1 && pip install -q 'setuptools>=78.1.1,<81.0.0' 'setuptools-rust>=1.9.0,<1.14' &&
