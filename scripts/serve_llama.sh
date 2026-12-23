@@ -186,5 +186,8 @@ echo "--- llama-server log (tail) ---"
 grep -c "LLAMA_SERVER_RESTART" "$LOG" | sed 's/^/llama-server restarts: /' || true
 grep -iE "error|fail|out of memory" "$LOG" | tail -20 || true
 grep -iE "cuda graph|draft acceptance|spec" "$LOG" | sort | uniq -c | sort -rn | head -10 || true
+# Replies llama-server could not parse as the model's chat format, with what it logged about them (the raw reply, if any).
+echo "llama-server unparsed replies: $(grep -cE "does not match the expected|[Ff]ailed to parse" "$LOG" || true)"
+grep -E -B2 -A8 "does not match the expected|[Ff]ailed to parse" "$LOG" | cut -c1-1500 | tail -200 || true
 tail -5 "$LOG"
 exit "$status"

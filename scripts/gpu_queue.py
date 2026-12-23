@@ -391,6 +391,14 @@ for _n in (2, 3):
                               "deepswe40-pi", "deepswe-pi-full")), 1) for k in _REP])
     SUITES[f"rep{_n}-tb21-pi"] = dict(SUITES["tb21-pi"], priority=False, rows=[
         (k, _row_settings(k, ("tb21-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi", "tb21-pi-fix2")), 1) for k in _REP])
+# Muse Glimmer 1.5 trials that Pi ended on a reply llama-server could not parse ("does not match the expected
+# peg-native format"), rerun with the harbor_hf/pi_agent.py fix that continues them (user, 2026-12-23): every such trial
+# the boards counted, passed or not, except AtomicChat IQ2_XXS (it fails without the error too). Tasks per row in
+# harbor_hf/benchmarks/unparsed_reply_trials.json (FIX_TASKS = its "deepswe" / "tb21" part). Jobs peg-deepswe-pi-<row>-fix
+# and peg-tb21-pi-<row>-fix: read last, they replace the row's earlier trial of the same task.
+SUITES["peg-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG + _N2, fix=True, fix_prefix="peg-deepswe-pi",
+                                row_tasks=False, priority=True)
+SUITES["peg-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG + _N2, fix=True, fix_prefix="peg-tb21-pi", priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -523,8 +531,21 @@ def snapshot(api):
     return used, by_queue
 
 
+def live_gpus(api) -> dict[str, int]:
+    """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
+    used = {k: 0 for k in CAPS}
+    for j in api.list_jobs(namespace=NS, status=["RUNNING", "SCHEDULING"]):
+        kind, n = gpus(j.flavor)
+        if kind:
+            used[kind] += n
+    return used
+
+
+YIELDED: set[str] = set()  # jobs this controller cancelled right after launch to stay under a cap: not tries
+
+
 def state_of(spec, by_queue) -> str:
-    js = sorted(by_queue.get(spec["labels"]["queue"], []), key=lambda j: j.created_at)
+    js = sorted((j for j in by_queue.get(spec["labels"]["queue"], []) if j.id not in YIELDED), key=lambda j: j.created_at)
     if not js:
         return "pending"
     last = js[-1].status.stage
@@ -557,7 +578,6 @@ def cycle(api, specs, dry=False) -> bool:
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
-    rechecked = set()  # GPU kinds counted again this cycle: one recount per kind, then count our own launches
     for s in pending:
         kind, n = gpus(s.get("flavor"))
         if kind in reserved and not s.get("priority"):
@@ -566,16 +586,9 @@ def cycle(api, specs, dry=False) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry and kind not in rechecked and used[kind] + n > CAPS[kind] - MARGIN:
-            # Near a cap: other sessions launch into the same caps, so count again right before launching
-            # (their just-launched jobs can take a few seconds to show in the list). Far from it, launch
-            # straight away: a namespace listing takes ~1 min, which held refills to one job a minute.
-            # Once per kind and cycle: a listing takes ~2 min, and recounting before every launch held the last
-            # few GPUs idle for 10-15 min after several jobs ended together (2026-12-22).
-            time.sleep(5)
-            fresh, _ = snapshot(api)
-            used[kind] = max(used[kind], fresh[kind])
-            rechecked.add(kind)
+        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
+            # Near a cap: other controllers and sessions launch into the same caps, so count again right before launching.
+            used[kind] = live_gpus(api)[kind]
             if used[kind] + n > CAPS[kind]:
                 if s.get("priority"):
                     reserved.add(kind)
@@ -583,7 +596,18 @@ def cycle(api, specs, dry=False) -> bool:
         if dry:
             say("DRY launch", s["labels"]["queue"], s.get("flavor"))
         else:
-            say("launched", s["labels"]["queue"], s.get("flavor"), launch(api, s))
+            jid = launch(api, s)
+            say("launched", s["labels"]["queue"], s.get("flavor"), jid)
+            if kind and used[kind] + n > CAPS[kind] - MARGIN:
+                # Someone else may have launched in the same seconds: never stay over a cap, give our GPUs back.
+                time.sleep(5)
+                now = live_gpus(api)[kind]
+                if now > CAPS[kind]:
+                    api.cancel_job(job_id=jid, namespace=NS)
+                    YIELDED.add(jid)
+                    say("over the cap, cancelled our launch", kind, f"{now}/{CAPS[kind]}", jid)
+                    reserved.add(kind)
+                    continue
         if kind:
             used[kind] += n
     return bool(pending) or any(v == "live" for v in states.values())
