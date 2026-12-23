@@ -1048,3 +1048,9 @@ error -> tb41-pv-nemo-q8-max-fix (a2317be, tb41-pv-fix now covers _NEMO_MAX); re
 pimig12 on the Space (d26182e1 results + notes, 40a4572d tb21, 9281ede3 index; 109 DeepSWE rows): inkling-iq1 terminus-2
 17 -> Pi 24/113 (index 34.45, #58, official); muse15ac-iq3srco Pi 65/113 (66.80, #11); muse15ac-iq2xxsrm Pi 50/113 (56.20,
 #43). iq3srco-1 uses its third try only (traces filtered by job window, viz/collect_pigpu_tr2.py). Left: muse15ac-iq3xxs, -iq2xxs.
+
+**Check 2026-12-23 03:38 UTC.** H200 50/50, RTX 14-15/15. No new timeouts. mag-deepswe-pi muse15ac-iq3xxs-3 used its 3 tries
+(third launched 22:33, before the 9724352 archive fix; results complete). AtomicChat DeepSWE complete: iq3xxs 60/113 (113
+scored, index ~61.8 -> phase 8, 6e09686), iq2xxs 0/113 (112 scored; loops) -> pimig13 helper. Phase 8: 23 rep jobs done, 10
+running. TB 4.1 board republished (Space bf3861fe, 58 rows); NemoChonk Q4 Max 21.0 (48/50, attempt 2 running) vs High 8.0;
+Q8 Max 46/50 (pv-fix rerun + attempt 2 running) vs High 19.0. Controller 6b2b449a1ba84414f28bdab1 (specs at 6e09686).
