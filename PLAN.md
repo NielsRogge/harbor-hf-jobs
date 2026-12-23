@@ -1097,3 +1097,11 @@ User approved (~11:15): TB 4.1 at Max for NemoChonk MXFP4 on vLLM, suite n3nemo-
 n3nemo-tb41-pi-nemo-mxfp4-max, one attempt, H200, 24h. When it finishes: add it to the TB 4.1 board (build_tb_json.py) and
 compare with the llama.cpp Max rows and Artificial Analysis' 32.8 (timeouts, tokens/min). nemo-mxfp4 on vLLM verified:
 n3nemo-tb21-pi trials make real tool calls, 11/12 TB 2.1 tasks solved so far. Controller 6b2baaddb24e6835cb616cd2.
+
+**2026-12-23 12:17 UTC: second controller from another session** (session "Index versus memory plot reset button", user-requested):
+HF job 6b2bbb2ab24e6835cb618896, suites peg-deepswe-pi + peg-tb21-pi, 11 jobs (10 RTX, 1 H200), same caps, recounts before
+each launch. They rerun Muse 1.5 trials that Pi ended on llama-server's "does not match the expected peg-native format"
+(1-12 counted DeepSWE trials on 8 Muse rows besides AtomicChat IQ2_XXS), with the Pi fix (continue the session) in PR #46
+(claude/pi-parser-error-retry, 66c7b72, based on this branch). Results: peg-deepswe-pi-<row>-fix / peg-tb21-pi-<row>-fix,
+meant to replace those tasks' trials (list: harbor_hf/benchmarks/unparsed_reply_trials.json). Our pending rep2/rep3/n3 specs
+run without the fix unless rebuilt after merging #46: asked the user.
