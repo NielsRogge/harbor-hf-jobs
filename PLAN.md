@@ -1082,3 +1082,14 @@ VLLM_DOWNLOAD=1 (62f97dc) and its own suites n3nemo-tb21-pi / n3nemo-deepswe-pi 
 tasks): fork install 42s, download 30s, weights + MTP load and KV cache fine (~4 min to healthy); its trials hit a 404 from
 the jobs proxy because the smoke launch left out the exposed port (the controller passes it), so tool calls are not yet
 verified: check the first n3nemo jobs. Controller 6b2b9cfcb24e6835cb615e3c.
+
+**2026-12-23 ~11:00 UTC: why NemoChonk Q8 Max (10.0) scores below Q8 High (19.0) on TB 4.1** (user asked; scripts in
+<scratchpad>/nemomax). Attempt 1 only, per task as the board counts it: Q8 High 9/49 solved, Q8 Max 5/48, Q4 High 5/49,
+Q4 Max 10/48. Q8: 5 tasks only High solved, 1 only Max (exact McNemar p=0.22); Q4 the other way, 1 vs 6 (p=0.12): neither gap
+is statistically solid. Mechanism: Max generates more (median 581k output tokens per trial on Q8 Max vs 393k Q8 High) at
+the same ~30 tok/s per slot (llama.cpp, 4 slots per H200: 1.7-2.1k output tokens per agent-minute on every row), so it hits
+the 8h agent limit more: 22 of 36 counted trials with archives on Q8 Max ended in AgentTimeoutError (median agent time 480
+min = the limit), vs 13/31 Q8 High, 14/30 Q4 High, 13/32 Q4 Max. 3 of the 5 tasks Q8 Max lost were timeouts mid-work (e.g.
+atrx-vep-crispr: 875 turns, 919k tokens). The first runs killed by the 24h job limit have no archives (12-19 tasks per row
+unchecked). Attempt 2 is 5-16 tasks in. Our TB 4.1 scores for slow-serving rows are partly a serving-speed measure; this
+also bears on the gap to Artificial Analysis' 32.8 (vLLM MXFP4 with MTP). Proposed to the user: TB 4.1 at Max for nemo-mxfp4.
