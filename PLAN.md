@@ -1205,3 +1205,15 @@ off, max-new-ceiling 32768). Licences: LFM 1.0 (commercial use above US$10M reve
 Fermion Community 1.1 (evaluation by any organisation for 30 days, publishing benchmark results allowed; publications must name
 Neutrino-2 and Fermion Research). Smoke tests on l40sx1 never got hardware and were cancelled; the first real jobs are the test.
 Controller 6b2c3953b24e6835cb623e99 (21:12), first launch lfm3-tb21-pi__lfm3-nvfp4 at 21:21.
+
+**Check 2026-12-23 21:38 UTC.** Our controller 6b2c3953 was CANCELLED ~21:28 by another session, which started a
+"consolidated" controller 6b2c3ce71ba84414f28d1808 (queue-suites=consolidated; SOURCES = our 6b2c3953, the peg/ac2 controller
+6b2be735 and an ora-puli controller 6b2c399f). It carries all our pending specs (lfm3 first) plus ora-puli-tb21-pi /
+ora-puli-deepswe-pi = VLLM_MODEL=LoyalAI/Loyal-Puli-30B, which the user said is NOT to be run (licence). Asked the user; until
+they answer: no rebuild_submit.sh (it would add a second controller over the same specs). Real GPU use 50/50 H200, 15/15 RTX
+(its log sometimes prints RTX 16-21/15; the job list shows 15, plus a non-queue farm-look job at times).
+New serving paths work: lfm3-nvfp4 (DFlash2 drafts, trials scoring) and neutrino2 (fermion serve healthy, BF16, 131K, Pi started).
+Pending (blocked on the controller question): muse15ac-iq2xxsrm first attempt now 4.88% after 41 tasks -> qualifies for deferral
+of its TB 4.1 attempts; first-attempt 24h timeouts mag-tb41-pi muse15ac-q4km, muse15ac-q8, muse15mag-iq2xxs need their unscored
+tasks in tb41_res_fix.json + rebuild. Other new timeouts (second attempts, not rerun): nemo-q4-max, nemo-q8-max, pv2 muse15ac-iq3srco,
+-iq3xxs, -q4km. low/scan.py fixed for PROGRESS lines without a mean.
