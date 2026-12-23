@@ -1185,3 +1185,12 @@ settings; the GGUF repo's weights are unchanged since 12-18; (3) attempt-2 trial
 assistant turns, 68 vs 73 tool results, no error turns, no empty trials); (4) on the 38 tasks both reached, attempt 1
 solved 2 (shadow-relay, wal-recovery-ordering); 0/38 at a ~5% rate has probability ~0.13. Same pattern for qwen4-q2
 (2 vs 1 of 39) and muse15ac-iq2xxsrm (2 vs 0 of 30).
+
+**Check 2026-12-23 18:38 UTC.** H200 47 -> 50/50 (3 jobs ended at 18:40 and the controller refilled them within seconds; user
+had seen 47), RTX 15/15. One controller for our queue (6b2bf008) plus the other session's 6b2be735. Low-row scan: no running
+job under 5% after 25+ tasks (IQ2_XXS_RM first attempt at exactly 5.0 after 40, Magnitude IQ2_XXS 5.7 after 35: watch).
+New 24h timeouts: mag-tb41-pi muse15mag-iq3xxs (FIRST attempt, 46/50 scored: 4 tasks rs-archive-clone, uefi-bootkit,
+vpp-loss-divergence, wdm-design added to tb41_res_fix.json -> tb41-res-muse15mag-iq3xxs-fix, rebuilt), and second attempts
+muse15mag-iq2xxs, muse15mag-iq3xxs, nemo-q4, nemo-q8 (not rerun). No new errors. TB 4.1 board republished. Muse first attempts:
+Uncensored Q4_K_M 21.6 (37/50), Q8_0 17.0 (47), IQ3_XXS 15.6 (45), Magnitude IQ3_XXS 13.0 (46, done), IQ3_S_RCO 10.6 (47).
+metanv: 1 completed, 2 live, 2 pending. n3: 11 completed, 12 live, 42 pending. Phase 8: 41 completed, 23 live, 203 pending.
