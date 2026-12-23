@@ -1217,3 +1217,11 @@ Pending (blocked on the controller question): muse15ac-iq2xxsrm first attempt no
 of its TB 4.1 attempts; first-attempt 24h timeouts mag-tb41-pi muse15ac-q4km, muse15ac-q8, muse15mag-iq2xxs need their unscored
 tasks in tb41_res_fix.json + rebuild. Other new timeouts (second attempts, not rerun): nemo-q4-max, nemo-q8-max, pv2 muse15ac-iq3srco,
 -iq3xxs, -q4km. low/scan.py fixed for PROGRESS lines without a mean.
+
+**2026-12-23 ~22:00 (user).** (1) LFM3 rows at N_CONCURRENT=8 (fee9e2f). (2) DeepSWE rows not yet started split into jobs
+of <=15 tasks (FINE_ROWS=<scratchpad>/fine_rows.json, FINE_PART 15; 47 rows: lfm3 x5, n3 x8, rep2 x9, rep3 x25) to shorten
+each job's straggler tail. (3) STANDING RULE: at each check, inspect the traces of runs scoring 0 or very low (empty replies,
+failed or unparsed tool calls, server errors, a broken task setup); cancel runs whose eval is broken (a bug, not the model)
+and fix or report it, so GPUs only run models that work. Slot use at 21:55: 141/216 = 65% (sandbox waits, stragglers).
+LFM3 0/12 on TB 2.1 checked: traces are coherent (reasoning, valid tool calls, finished answers): real weakness, not a bug.
+TB 4.1 first-attempt timeouts added to tb41_res_fix.json: muse15ac-iq3srco 3, muse15ac-q4km 13, muse15mag-iq2xxs 14 tasks.
