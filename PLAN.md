@@ -1059,3 +1059,7 @@ provisional): muse15ac-iq3xxs Pi 60/113 (index 61.80, #17); muse15ac-iq2xxs Pi 0
 trials end on llama.cpp "does not match the expected peg-native format" and 10/29 loop one tool call hundreds of times (439
 steps/trial vs 89 for IQ2_XXS_RM); noted on the page as broken in our llama.cpp setup. Every existing quant now has a Pi
 DeepSWE score; the index is complete for all quants with TB 2.1.
+
+**Check 2026-12-23 06:38 UTC.** H200 50/50, RTX 14-15/15 (15 live by our status). No new timeouts or errors. Phase 8: 30 rep
+jobs done, 10 running, 237 pending. TB 4.1 board republished (Space 8e9371e3): 8 Muse mag/ac rows at 19-41/50 scored;
+NemoChonk Q8 Max 46/50 (pv-fix rerun and attempt 2 running), Q4 Max 21.0 (attempt 2 running). Controller 6b2b449a unchanged.
