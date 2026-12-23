@@ -149,6 +149,7 @@ from harbor_hf.image_files import fetch_image_paths, is_image_ref
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
+from harbor_hf.model_auth import relay_token
 from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
 
 # Output of a Dockerfile RUN step that failed on a download rather than on the step itself.
@@ -1476,15 +1477,13 @@ class HFJobsEnvironment(BaseEnvironment):
         if not self._relay:
             return
         host, model, bill = (self._relay + ["", ""])[:3]
-        from huggingface_hub import get_token
-
         sbx = self._require()
         passback = ("HF_RELAY_REASONING_PASSBACK=0 "
                     if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
         if os.environ.get("HF_RELAY_TEXT_ONLY") == "1":
             passback += "HF_RELAY_TEXT_ONLY=1 "
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
-        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
+        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, relay_token(host))
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
         find_py = _FIND_PY

@@ -34,6 +34,8 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/audit.py` | Scan passing trials' traces for fetching the solution from outside (run by scoring when the profile sets `scoring.audit`) |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
 | `scripts/serve_llama.sh` | With `GGUF_REPO`/`GGUF_QUANT`: serve a GGUF quant with llama-server in the (GPU) run job, then run the benchmark against it (`MODEL_BASE_URL`) |
+| `scripts/serve_omlx.sh` | On an Apple Silicon Mac, with `OMLX_REPO`: serve an MLX quant with oMLX, then run the benchmark against it (sandboxes stay on HF Jobs) |
+| `scripts/model_gateway.py` | The authenticated port a tunnel to that Mac points at, for in-sandbox agents (Pi) |
 | `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `run_ple.sh`, `run_lhtb.sh` and `run_terminal_bench.sh` set `BENCHMARK` and call it |
 | `harbor_hf/image_files.py` | Pulls files out of public registry images for `COPY --from=<image>` (no Docker) |
 | `harbor_hf/compat.py` | Lists which tasks of a dataset the backend can run, and why not the others |
@@ -328,6 +330,16 @@ per request. `LLAMA_BENCH=1` runs `scripts/bench_llama.py` instead of a benchmar
 generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts already cached (compare with the
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
+
+To evaluate an MLX quant, run `scripts/serve_omlx.sh` on an Apple Silicon Mac (setup and settings are in
+its header). terminus-2 needs nothing else. Pi runs in the sandboxes, so it needs an HTTPS tunnel to the
+Mac: point one at `http://127.0.0.1:8100` and pass its hostname. The sandboxes authenticate with a key made
+for the run; the HF token is sent only to `router.huggingface.co` and `*.hf.jobs`.
+
+```bash
+OMLX_REPO=Jundot/Qwen4-35B-A3B-oQ4h-mtp AGENT=pi MODEL_RELAY_UPSTREAM=<tunnel hostname> \
+  BENCHMARK=terminal-bench-2-1 N_CONCURRENT=4 TIMEOUT_MULTIPLIER=2.5 scripts/serve_omlx.sh
+```
 
 ## Dataset layout
 

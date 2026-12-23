@@ -237,13 +237,13 @@ print("tcp:1.1.1.1:443", ip())
 
     async def _start_model_relay(self) -> None:
         """relay.py on the orchestrator (one per trial) + the in-sandbox end of the tunnel."""
-        from huggingface_hub import get_token
+        from harbor_hf.model_auth import relay_token
 
         host, model, bill = (os.environ["HF_JOBS_MODEL_RELAY"].split("|") + ["", ""])[:3]
         port = _free_port()
         fd, tok = tempfile.mkstemp(prefix=".hf-relay-")
         with os.fdopen(fd, "w") as f:
-            f.write(get_token() or "")
+            f.write(relay_token(host))
         stats_dir = self.trial_paths.agent_dir
         stats_dir.mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "HF_RELAY_STATS": str(stats_dir / "relay-stats.json")}
