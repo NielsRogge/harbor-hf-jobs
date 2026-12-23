@@ -329,6 +329,20 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Ties between leaderboard rows
+
+Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within
+its base model, on the same tasks and averaged over repeat attempts. It needs `index.json` and the private
+per-task rewards behind it:
+
+```bash
+python scripts/build_index_json.py index.json --outcomes outcomes.json
+python -m harbor_hf.ties index.json outcomes.json ties.json
+python scripts/space_ties.py publish ties.json   # live leaderboard: adds the "Which gaps are real?" section
+```
+
+`python -m harbor_hf.bootstrap` compares any two rows by their run names; `/` separates repeat attempts.
+
 ## Dataset layout
 
 | Path | Written |
