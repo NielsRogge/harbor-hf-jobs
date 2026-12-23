@@ -348,6 +348,10 @@ _N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
 SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
 SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
+# TB 4.1 at Max effort on NemoChonk MXFP4 / vLLM (user, 2026-12-23 ~11:15): Artificial Analysis' setup (32.8), to see how much
+# of our llama.cpp rows' gap is serving speed under the 8h agent limit. One attempt, same 50 tasks; job n3nemo-tb41-pi-nemo-mxfp4-max.
+SUITES["n3nemo-tb41-pi"] = dict(SUITES["new2-tb41-pi"], priority=False,
+                                rows=[(k + "-max", s.replace("REASONING_EFFORT=high", "REASONING_EFFORT=max"), 1) for k, s, _ in _N3NEMO])
 SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
