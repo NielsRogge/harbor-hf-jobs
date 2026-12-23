@@ -1105,3 +1105,9 @@ each launch. They rerun Muse 1.5 trials that Pi ended on llama-server's "does no
 (claude/pi-parser-error-retry, 66c7b72, based on this branch). Results: peg-deepswe-pi-<row>-fix / peg-tb21-pi-<row>-fix,
 meant to replace those tasks' trials (list: harbor_hf/benchmarks/unparsed_reply_trials.json). Our pending rep2/rep3/n3 specs
 run without the fix unless rebuilt after merging #46: asked the user.
+
+**Check 2026-12-23 12:38 UTC.** H200 49/50, RTX 15/15 (main controller 6b2baadd; the second, peg-reruns controller 6b2bbb2a:
+1 live, 10 pending, sees the same totals). TB 4.1: 81 jobs completed, 34 live, 65 timeout (5 new, all tb41-pv2 second attempts:
+ablit-q2, quasar-iq3s, quasar-q2kxl, quasar-q8, unbound-q4km; not rerun). No new errors. Board republished (Space 4ba76dd2):
+8 Magnitude/AtomicChat Muse rows at 24-48/50; NemoChonk Q8 High now 18.0 (attempt 2 at 18 tasks). n3: 17 live, 48 pending.
+Phase 8: 39 completed, 5 live, 233 pending. Waiting on the user re merging PR #46 (peg fix) and rebuilding pending specs.
