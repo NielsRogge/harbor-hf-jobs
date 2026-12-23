@@ -652,12 +652,14 @@ def main() -> None:
         packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
         assert len(packed) < 120_000, len(packed)
         print("specs to send:", {name: len(q) for name, q in allq.items()})
-        code = base64.b64encode(zlib.compress(Path(__file__).read_bytes(), 9)).decode()  # env size limit
+        # The controller runs scripts/gpu_queue.py from the specs' own code archive (same GIT_REF), not a second
+        # copy: with both, the request reached Jobs' ~256 KiB limit (2026-12-23).
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
-                        command=["bash", "-c", "pip -q install huggingface_hub && python -c \"import base64,os,zlib;"
-                                 "open('/q.py','wb').write(zlib.decompress(base64.b64decode(os.environ['CODE_B64'])))\" "
-                                 f"&& python -u /q.py run {' '.join(args)}"],
-                        env={**shared, "CODE_B64": code, "QUEUE_B64": packed,
+                        command=["bash", "-c", "pip -q install huggingface_hub && mkdir -p /code && "
+                                 "for i in $(seq 0 99); do v=CODE_B64_$i; [ -n \"${!v:-}\" ] || break; printf '%s' \"${!v}\"; done"
+                                 " | base64 -d | tar -xJ -C /code scripts/gpu_queue.py "
+                                 f"&& python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
+                        env={**shared, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                         labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)[:100]})
