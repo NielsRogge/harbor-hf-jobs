@@ -1,0 +1,106 @@
+"""Which trials count: model failures score 0, infrastructure failures are ungraded.
+
+The rule is applied to the cause of a trial's end, never to its outcome:
+
+  graded         the verifier returned a reward: that reward counts, whatever happened before it
+                 (a trial that ran into its agent time limit is still verified).
+  model failure  no reward, and the trial ended on a limit the model itself ran into: its agent time
+                 limit, or its context / output limit (MODEL_FAILURES). Counts 0.
+  ungraded       no reward for any other reason (sandbox died or never started, model server or
+                 provider error, verifier crashed or timed out, reward file missing), or no trial at all
+                 (job killed). Leaves the denominator and is reported as missing coverage.
+
+Trials that were graded although the model server had crashed are listed by hand in
+benchmarks/server_error_trials.json ({run: [tasks]}); they are ungraded too.
+
+Input is the per-task entry of a run's results/<run>.json, written by harbor_hf.live:
+{"rewards": [...], "errors": [{"trial", "error": exception type, "message"}]}.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import statistics
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+# Exception types that are the model's doing. Anything not listed is treated as infrastructure, so a new
+# kind of crash can cost coverage but never lowers a score.
+MODEL_FAILURES = frozenset({
+    "AgentTimeoutError",
+    "ContextLengthExceededError", "ContextWindowExceededError",
+    "OutputLengthExceededError", "OutputTokenExceededError",
+})
+SERVER_ERROR_TRIALS = Path(__file__).with_name("benchmarks") / "server_error_trials.json"
+
+
+def rewards(entry: dict) -> list[float]:
+    """A task's countable rewards in one run: the verifier's, plus a 0 per model failure without one."""
+    return ([r for r in entry.get("rewards") or [] if r is not None]
+            + [0.0 for e in entry.get("errors") or [] if e.get("error") in MODEL_FAILURES])
+
+
+def infra_errors(entry: dict) -> list[str]:
+    """The exception types of a task's trials in one run that ended ungraded."""
+    return [e.get("error") or "no reward" for e in entry.get("errors") or [] if e.get("error") not in MODEL_FAILURES]
+
+
+@lru_cache(maxsize=1)
+def server_error_trials() -> dict[str, frozenset[str]]:
+    return {run: frozenset(tasks) for run, tasks in json.loads(SERVER_ERROR_TRIALS.read_text()).items()}
+
+
+def drop_server_errors(run: str, tasks: dict[str, dict]) -> dict[str, dict]:
+    """The run's entries with the hand-listed model-server crashes turned into ungraded errors
+    (`<run>-seg<k>` files are earlier snapshots of <run>, see scripts/tb41_segments.py)."""
+    bad = server_error_trials().get(re.sub(r"-seg\d+$", "", run), frozenset())
+    return {t: {"rewards": [], "errors": [{"error": "ModelServerError"}]} if t in bad else e for t, e in tasks.items()}
+
+
+def t975(df: int) -> float:
+    """97.5% quantile of Student's t (Cornish-Fisher expansion; within 0.001 of the tables for df >= 10)."""
+    z = 1.959964
+    return (z + (z**3 + z) / (4 * df) + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * df**2)
+            + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * df**3))
+
+
+@dataclass
+class Row:
+    """One leaderboard row on one benchmark."""
+    ids: list[str]
+    per_task: dict[str, list[float]]                       # task -> mean reward of each attempt that graded it
+    infra: dict[str, list[str]] = field(default_factory=dict)  # ungraded task -> what its trials ended on
+    agent_timeouts: int = 0    # graded tasks with an attempt that counts 0 without a verifier's reward
+
+    @property
+    def graded(self) -> int:
+        return len(self.per_task)
+
+    def means(self) -> list[float]:
+        return [statistics.mean(self.per_task[t]) for t in self.ids if t in self.per_task]
+
+    def interval(self) -> tuple[float, float, float] | None:
+        """Mean over the graded tasks and its 95% t-interval, clipped to 0-1; None under two graded tasks."""
+        xs = self.means()
+        if len(xs) < 2:
+            return None
+        m, h = statistics.mean(xs), t975(len(xs) - 1) * statistics.stdev(xs) / math.sqrt(len(xs))
+        return m, max(0.0, m - h), min(1.0, m + h)
+
+    @property
+    def score(self) -> float | None:
+        xs = self.means()
+        return 100 * statistics.mean(xs) if xs else None
+
+    @property
+    def zero_filled_score(self) -> float:
+        """The score under the rule used until 2026-12-23: ungraded tasks counted as 0."""
+        return 100 * sum(self.means()) / len(self.ids)
+
+    def fields(self) -> dict[str, int]:
+        """Coverage for the leaderboard JSONs. unscored = infra_errors + tasks that never got a finished trial."""
+        return {"graded_tasks": self.graded, "unscored_tasks": len(self.ids) - self.graded,
+                "infra_errors": len(self.infra), "agent_timeouts": self.agent_timeouts}

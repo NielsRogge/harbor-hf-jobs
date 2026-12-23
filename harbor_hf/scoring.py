@@ -11,10 +11,11 @@ infrastructure-killed trial that was still graded, when its re-run replaces it).
 matched to the benchmark's task ids by prefix (Harbor truncates long trial names).
 
 The metric comes from the profile's `scoring` section:
-  mean    mean over tasks of the per-task mean reward (PLE); tasks without rewards count as
-          missing, not zero, and are reported
-  solved  number of tasks whose (mean) reward is >= threshold, plus the mean reward with
-          unscored tasks counted as 0 (LHTB-style)
+  mean    mean over tasks of the per-task mean reward (PLE)
+  solved  number of tasks whose (mean) reward is >= threshold, plus the mean reward (LHTB-style)
+Both are over the graded tasks, with the graded count next to them. harbor_hf.grading says what counts:
+a trial without a reward scores 0 if the model ran into its time, context or output limit, and is ungraded
+(missing, not zero) if the infrastructure failed.
 Subsets (profile `scoring.subsets`: name -> task list or regex) are reported separately; tasks in
 `scoring.exclude` (ones the backend can't run faithfully) are left out of every count.
 Prints a markdown table. With the profile's `scoring.audit: true` (or `--audit`), the passing
@@ -28,16 +29,52 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import statistics
+from functools import lru_cache
 
 from huggingface_hub import hf_hub_download
 
-from harbor_hf import benchmark
+from harbor_hf import benchmark, grading
+
+
+@lru_cache(maxsize=None)  # downloaded once per process
+def load_tasks(repo: str, job: str) -> dict[str, dict]:
+    """The run's per-task entries, known model-server crashes marked as errors."""
+    path = hf_hub_download(repo, f"results/{job}.json", repo_type="dataset", force_download=True)
+    with open(path) as f:
+        return grading.drop_server_errors(job, json.load(f)["tasks"])
 
 
 def load(repo: str, job: str) -> dict[str, list[float]]:
-    path = hf_hub_download(repo, f"results/{job}.json", repo_type="dataset", force_download=True)
-    return {t: [r for r in v.get("rewards", []) if r is not None]
-            for t, v in json.load(open(path))["tasks"].items()}
+    """The run's countable rewards per task (harbor_hf.grading); an ungraded task has none."""
+    return {t: grading.rewards(v) for t, v in load_tasks(repo, job).items()}
+
+
+def grade_row(repo: str, attempts: list[list[str]], ids: list[str]) -> grading.Row:
+    """One leaderboard row from its runs: `attempts` lists each attempt's runs in reading order. Within an
+    attempt the last run that graded a task wins (`combine`); a task's score is the mean over the attempts
+    that graded it. Result keys that match no task in `ids`, or several, are ignored."""
+    def full(name: str) -> str | None:
+        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
+        return m[0] if len(m) == 1 else None
+
+    per_task: dict[str, list[float]] = {}
+    infra: dict[str, list[str]] = {}
+    timed_out: set[str] = set()
+    for runs in attempts:
+        chosen: dict[str, tuple[list[float], bool]] = {}
+        for run in runs:
+            for name, entry in load_tasks(repo, run).items():
+                if (t := full(name)) is None:
+                    continue
+                infra.setdefault(t, []).extend(grading.infra_errors(entry))
+                if r := grading.rewards(entry):
+                    chosen[t] = (r, len(r) > sum(x is not None for x in entry.get("rewards") or []))
+        for t, (r, ungraded_timeout) in chosen.items():
+            per_task.setdefault(t, []).append(statistics.mean(r))
+            if ungraded_timeout:
+                timed_out.add(t)
+    return grading.Row(ids, per_task, {t: e for t, e in infra.items() if e and t not in per_task}, len(timed_out))
 
 
 def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra: list[str],
@@ -104,11 +141,11 @@ def report(profile: benchmark.Profile, ids: list[str], chosen: dict[str, tuple[s
 
     def summarise(label: str, sel: list[str]) -> str:
         scored = [means[t] for t in sel if means[t] is not None]
-        if metric == "solved":
-            solved = sum(1 for t in sel if (means[t] or 0) >= thr)
-            mean0 = sum(means[t] or 0 for t in sel) / max(len(sel), 1)
-            return f"{label}: solved (>= {thr}) {solved}/{len(sel)}; mean reward {mean0:.4f} (unscored = 0)"
         m = sum(scored) / len(scored) if scored else float("nan")
+        if metric == "solved":
+            solved = sum(1 for x in scored if x >= thr)
+            return (f"{label}: solved (>= {thr}) {solved} of {len(scored)} graded; mean reward {m:.4f}; "
+                    f"{len(scored)}/{len(sel)} tasks graded")
         return f"{label}: {len(scored)}/{len(sel)} tasks scored; mean over tasks = {m:.4f}"
 
     out = ["\n".join(lines), "", summarise("all", tasks)]
@@ -177,10 +214,9 @@ def audit_report(repo: str, tasks: list[str], chosen: dict[str, tuple[str, list[
     out = [audit.report(used)]
     flagged = {task_of(t.task) for t in used if t.flags}
     if flagged:
-        means = {t: (sum(r) / len(r) if r else 0.0) for t, (_, r) in chosen.items() if t in tasks}
-        adj = sum(0.0 if t in flagged else means.get(t, 0.0) for t in tasks) / max(len(tasks), 1)
-        out.append(f"If the {len(flagged)} flagged tasks are invalid: mean over tasks = {adj:.4f} "
-                   f"(unscored = 0)")
+        means = {t: sum(r) / len(r) for t, (_, r) in chosen.items() if r and t in tasks}
+        adj = sum(0.0 if t in flagged else m for t, m in means.items()) / max(len(means), 1)
+        out.append(f"If the {len(flagged)} flagged tasks are invalid: mean over graded tasks = {adj:.4f}")
     return "\n".join(out)
 
 

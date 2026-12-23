@@ -97,6 +97,7 @@ BENCHMARK=ple AGENT=codex MODEL_ID=... PROVIDER=... TASKS=all N_ATTEMPTS=3 scrip
 
 # Score one or more runs (re-runs of infrastructure failures via --extra JOB:task)
 python -m harbor_hf.scoring --benchmark ple <JOB_NAME> [--extra <RERUN_JOB>:<task>]
+# What counts as a model failure and what stays ungraded: docs/infra_failures_grading.md
 
 # Follow it without downloading anything
 scripts/status.sh <JOB_NAME>

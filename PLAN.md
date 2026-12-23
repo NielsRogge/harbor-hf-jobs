@@ -645,7 +645,8 @@ quants of the same checkpoint.
      (`harbor_hf/bootstrap.py`). The TB 2.1 pilot's decision rule uses it too.
 3. **Coverage and version rules.**
    - Show graded counts, and rank officially only rows with complete, comparable grades.
-   - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule.
+   - Keep infrastructure failures ungraded; agent timeouts follow the documented scoring rule
+     (`docs/infra_failures_grading.md`, `harbor_hf/grading.py`).
    - Pin task, judge, harness, reasoning and timeout settings.
    - Keep the PLE revisions apart until the 17 changed judge tasks have comparable grades.
 4. **Show the parts.** Keep the component scores visible, and publish a weight-sensitivity
