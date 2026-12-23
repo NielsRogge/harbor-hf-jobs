@@ -1073,3 +1073,12 @@ llama.cpp b13119), and NemoChonk native MXFP4 (#27) on vLLM from the model's for
 mistral tokenizer/config/load format, mistral reasoning and tool parsers, MTP 3, effort high, card sampling; H200).
 NemoChonk MXFP4 and the ISTA DeepSeek rows use new serving paths: watch their first jobs. LoyalAI/Loyal-Puli-30B not
 queued (its license bars integration with Claude Code in automated workflows; see chat). Controller 6b2b834e1ba84414f28c2e5a.
+
+**Check 2026-12-23 09:38 UTC.** H200 49-50/50, RTX 15/15. New timeouts: tb41-pv2 q38fn-iq1 and tcap-q8 (second attempts;
+not rerun). TB 4.1 board republished (Space 265030be): NemoChonk Q8 Max now 48/50 at 10.0 (High 19.0), Q4 Max 21.0 (High
+8.0), both second attempts still running; 8 Muse mag/ac rows at 23-45/50. Phase 8: 35 rep jobs done, 8 running.
+nemo-mxfp4 failed its first 5 tries: the fork reads the checkpoint's safetensors headers from a local path only ->
+VLLM_DOWNLOAD=1 (62f97dc) and its own suites n3nemo-tb21-pi / n3nemo-deepswe-pi (fresh tries). Smoke job 6b2b9844 (3 TB 2.1
+tasks): fork install 42s, download 30s, weights + MTP load and KV cache fine (~4 min to healthy); its trials hit a 404 from
+the jobs proxy because the smoke launch left out the exposed port (the controller passes it), so tool calls are not yet
+verified: check the first n3nemo jobs. Controller 6b2b9cfcb24e6835cb615e3c.
