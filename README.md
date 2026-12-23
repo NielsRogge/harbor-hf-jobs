@@ -329,6 +329,23 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Leaderboard index
+
+`scripts/build_index_json.py` rebuilds the Space's `index.json` from the two private traces datasets
+(DeepSWE-113 and Terminal-Bench 2.1, both with Pi) from a fresh clone. It needs an `HF_TOKEN` that can read
+OpenEvals' private datasets, and it publishes nothing. Its docstring has the scoring rules.
+
+```bash
+pip install huggingface_hub==2.4.0 pyyaml
+# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/gpu_queue.py)
+python3 scripts/build_index_json.py index.json
+# First attempts only, as the index was published up to 2026-12-23, checked against the live file.
+# --as-of reads the traces as they were at the time of that publish.
+python3 scripts/build_index_json.py index.json --max-attempts 1 --as-of 2026-12-23T03:45:00Z --compare-space
+# Tests, no network needed
+python3 -m unittest tests.test_build_index_json
+```
+
 ## Dataset layout
 
 | Path | Written |

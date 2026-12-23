@@ -1,0 +1,145 @@
+"""The index builder on synthetic results files, and its formula against published values logged in PLAN.md."""
+import json
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts import build_index_json as bi
+from scripts import build_tb_json as tb
+
+DS = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (bi.SUBSETS / f).read_text().split()]
+TB = [f"task-{i:02d}" for i in range(88)]
+
+
+class Fixture:
+    def __init__(self, tmp):
+        self.dirs = {"ds": Path(tmp) / "ds", "tb": Path(tmp) / "tb"}
+        for d in self.dirs.values():
+            d.mkdir()
+
+    def run(self, bench, name, solved, tasks):
+        """A run that scored `tasks` (1 for those in `solved`)."""
+        (self.dirs[bench] / f"{name}.json").write_text(json.dumps(
+            {"tasks": {t: {"rewards": [1.0 if t in solved else 0.0]} for t in tasks}}))
+
+    def build(self, n=3):
+        data, outcomes = bi.build(bi.Results("ds", local=self.dirs["ds"]), bi.Results("tb", local=self.dirs["tb"]), TB, n)
+        return {r["key"]: r for r in data["rows"]}, outcomes, data
+
+
+class BuildIndexTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.f = Fixture(tmp.name)
+
+    def test_published_values(self):
+        # (DeepSWE tasks solved, TB 2.1 score, index) as logged in PLAN.md for the pimig9-13 publishes.
+        # PLAN.md gives the TB 2.1 score of the second and third rows; the others are the k/88 that fits.
+        for solved, tb_solved, index in [(70, 67, 69.00), (60, 61, 61.20), (50, 60, 56.20), (65, 55, 60.00),
+                                         (75, 64, 69.55), (68, 68, 68.75), (24, 42, 34.45), (65, 67, 66.80),
+                                         (60, 62, 61.80), (0, 9, 5.10)]:
+            r = {**bi.bench_fields("deepswe", [{t: float(i < solved) for i, t in enumerate(DS)}], DS, [[]], 110, True),
+                 **bi.bench_fields("tb21", [{t: float(i < tb_solved) for i, t in enumerate(TB)}], TB, [[]], 85, False)}
+            self.assertEqual(bi.index_fields(r)["index_v1"], index)
+
+    def test_published_deepswe_interval(self):
+        # PLAN.md: Muse Glimmer 1.5 Q8_0, 83/113, 73.5%, CI 64.6-80.7
+        r = bi.bench_fields("deepswe", [{t: float(i < 83) for i, t in enumerate(DS)}], DS, [[]], 110, True)
+        self.assertEqual((r["deepswe_score"], r["deepswe_ci_low"], r["deepswe_ci_high"]), (73.5, 64.6, 80.7))
+
+    def test_run_order_not_alphabetical(self):
+        # The migration run is newer than deepswe40-pi, although it sorts before it.
+        self.f.run("ds", "deepswe40-pi-qwen4-q4", set(), DS[:40])
+        self.f.run("ds", "deepswe-pi-mig-qwen4-q4-1", set(DS[:40]), DS)
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-ud-q4-k-xl", set(), TB)
+        rows, _, _ = self.f.build()
+        self.assertEqual(rows["qwen4-q4"]["deepswe_score"], round(100 * 40 / 113, 1))
+
+    def test_repeats_are_averaged_per_task(self):
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(), DS)
+        # attempt 2 in parts, and attempt 3 with one part only: tasks it lacks keep the mean of the first two
+        self.f.run("ds", "rep2-deepswe-pi-qwen4-q8-1", set(DS), DS[:60])
+        self.f.run("ds", "rep2-deepswe-pi-qwen4-q8-2", set(DS), DS[60:])
+        self.f.run("ds", "rep3-deepswe-pi-qwen4-q8-1", set(DS), DS[:29])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB[:44]), TB)
+        self.f.run("tb", "rep2-tb21-pi-qwen4-q8", set(TB), TB)
+        rows, outcomes, _ = self.f.build()
+        r = rows["qwen4-q8"]
+        self.assertEqual(r["deepswe_score"], round(100 * (29 * 2 / 3 + 84 / 2) / 113, 1))
+        self.assertEqual(r["tb21_score"], 75.0)
+        self.assertEqual((r["deepswe_attempts"], r["tb21_attempts"], r["index_attempts"]), (2, 2, 2))
+        self.assertEqual(r["deepswe_attempt_scored"], [113, 113, 29])
+        self.assertEqual(r["deepswe_attempt_scores"], [0.0, 100.0, None])
+        self.assertEqual(outcomes[r["model"]]["deep-swe"][DS[0]], [0.0, 1.0, 1.0])
+        first, _, _ = self.f.build(1)
+        self.assertEqual((first["qwen4-q8"]["deepswe_score"], first["qwen4-q8"]["index_v1"]), (0.0, 25.0))
+
+    def test_unscored_counts_zero_and_minimum(self):
+        for key, n in (("qwen4-q8", 110), ("tcap-q8", 109)):
+            self.f.run("ds", f"deepswe40-pi-{key}", set(DS), DS[:n])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB), TB[:85])
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB), TB)
+        # a repeat does not lift a row over the first attempt's minimum
+        self.f.run("ds", "rep2-deepswe-pi-tcap-q8-1", set(DS), DS)
+        rows, _, _ = self.f.build()
+        self.assertEqual((rows["qwen4-q8"]["deepswe_score"], rows["qwen4-q8"]["tb21_score"]), (97.3, 96.6))
+        self.assertEqual(rows["qwen4-q8"]["index_status"], "official")
+        self.assertIsNone(rows["tcap-q8"]["index_v1"])
+        self.assertEqual(rows["tcap-q8"]["index_status"], "incomplete")
+
+    def test_row_keys_do_not_leak(self):
+        # muse15ac-iq2xxs vs -iq2xxsrm, qwen4-exl3 vs -exl3-16gb
+        have = {"mag-deepswe-pi-muse15ac-iq2xxsrm-1", "mag-deepswe-pi-muse15ac-iq2xxs-2", "mag-deepswe-pi-muse15ac-iq2xxs-10",
+                "deepswe-pi-new-qwen4-exl3-16gb-1", "deepswe40-pi-qwen4-exl3", "peg-deepswe-pi-muse15ac-iq2xxs-fix"}
+        self.assertEqual(bi.deepswe_runs("muse15ac-iq2xxs", 1, have),
+                         ["mag-deepswe-pi-muse15ac-iq2xxs-2", "mag-deepswe-pi-muse15ac-iq2xxs-10", "peg-deepswe-pi-muse15ac-iq2xxs-fix"])
+        self.assertEqual(bi.deepswe_runs("qwen4-exl3", 1, have), ["deepswe40-pi-qwen4-exl3"])
+
+    def test_every_repeated_row_is_on_the_board(self):
+        from scripts import gpu_queue
+        keys = {k for k, _, _ in tb.queue_rows(tb.BOARDS["tb21"])}
+        self.assertEqual(set(gpu_queue._REP) - keys, set())
+
+    def test_every_deepswe_pi_suite_is_read(self):
+        # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
+        from scripts import gpu_queue
+        for name, cfg in gpu_queue.SUITES.items():
+            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"]:
+                continue
+            run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
+            attempt = int(name[3]) if name.startswith("rep") else 1
+            self.assertEqual(bi.deepswe_runs("ROW", attempt, {run}), [run], name)
+
+    def test_reads_the_dataset_at_a_past_commit(self):
+        day = lambda d: datetime(2026, 12, d, tzinfo=timezone.utc)
+        api = mock.Mock()
+        api.list_repo_commits.return_value = [SimpleNamespace(commit_id=c, created_at=day(d)) for c, d in (("new", 23), ("mid", 22), ("old", 20))]
+        api.list_repo_files.return_value = ["README.md", "results/a.json", "traces/b.json"]
+        self.f.run("ds", "a", {"t"}, ["t"])
+        (self.f.dirs["ds"].parent / "snap").mkdir()
+        self.f.dirs["ds"].rename(self.f.dirs["ds"].parent / "snap" / "results")
+        with mock.patch("huggingface_hub.HfApi", return_value=api), \
+                mock.patch("huggingface_hub.snapshot_download", return_value=str(self.f.dirs["ds"].parent / "snap")) as dl:
+            r = bi.Results("repo", as_of=day(22))
+            r.fetch({"a"})
+        self.assertEqual((r.revision, r.have, r.rewards("a")), ("mid", {"a"}, {"t": [1.0]}))
+        self.assertEqual((dl.call_args.kwargs["revision"], dl.call_args.kwargs["allow_patterns"]), ("mid", ["results/a.json"]))
+
+    def test_compare(self):
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS), DS)
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB), TB)
+        _, _, data = self.f.build()
+        name = data["rows"][0]["model"]
+        self.assertEqual(bi.compare(data, {"rows": [{"model": name, "index_v1": 100.0}]}), [])
+        self.assertEqual(len(bi.compare(data, {"rows": [{"model": name, "index_v1": 99.95}]})), 1)
+        self.assertEqual(len(bi.compare(data, {"rows": [{"model": "other", "index_v1": 1.0}]})), 2)
+        with self.assertRaises(SystemExit):
+            bi.compare(data, {"rows": [{"model": name}]})
+
+
+if __name__ == "__main__":
+    unittest.main()
