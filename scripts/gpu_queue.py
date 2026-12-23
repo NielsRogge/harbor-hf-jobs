@@ -334,7 +334,8 @@ _REP = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "muse15-n
         "qwen4-q8", "gsq-q3kxl", "qwen4-exl3", "gsq-iq3xxs",
         "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8",  # within 1 point of #20
         "muse15ac-q8", "muse15ac-q4km",  # AtomicChat rows in the top 20 once scored (2026-12-22 19:00, ~69.5 / ~68.7)
-        "muse15ac-iq3srco"]  # 2026-12-23 00:45, ~66.8
+        "muse15ac-iq3srco",  # 2026-12-23 00:45, ~66.8
+        "muse15ac-iq3xxs"]  # 2026-12-23 03:50, ~61.8
 
 
 def _row_settings(key, suites):
