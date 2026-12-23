@@ -329,6 +329,15 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Dataset layout
+
+| Path | Written |
+|---|---|
+| `traces/<job>/<trial>.jsonl` | as each trial finishes (Session Trace format, reward in the header) |
+| `results/<job>.json` | after each finished trial: per-task rewards, means, errors |
+| `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
+| `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
+
 ## Ties between leaderboard rows
 
 Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within
@@ -342,15 +351,6 @@ python scripts/space_ties.py publish ties.json   # live leaderboard: adds the "W
 ```
 
 `python -m harbor_hf.bootstrap` compares any two rows by their run names; `/` separates repeat attempts.
-
-## Dataset layout
-
-| Path | Written |
-|---|---|
-| `traces/<job>/<trial>.jsonl` | as each trial finishes (Session Trace format, reward in the header) |
-| `results/<job>.json` | after each finished trial: per-task rewards, means, errors |
-| `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
-| `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
 
 ## Traces
 
