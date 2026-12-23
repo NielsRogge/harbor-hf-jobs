@@ -1036,3 +1036,12 @@ in pimig12 once their mag-deepswe-pi jobs finish). First GPU extra attempt launc
 20:35: TB 4.1 board republished (Space 0cce8c34, 57 rows); new 24h timeouts tb41-pv2 qwen4-q4 / qwen4-q8 (9 and 2 tasks
 without a 2nd attempt; averaged over attempt 1, as earlier 2nd-attempt timeouts) and tb41-pv q38fn-q2 (attempt 1 already
 complete via reruns). NemoChonk Max: Q4 20.0 (48/50) vs High 9.0; Q8 38/50 scored, reruns running.
+
+**Check 2026-12-23 00:38 UTC.** H200 50/50, RTX 15/15. No new timeouts. mag-deepswe-pi muse15ac-iq3srco-1 used its 3 tries:
+try 1 uploaded its archive then hit a Hub 429; tries 2-3 reran all 29 tasks and failed on "Refusing to overwrite" the
+archive (results complete). Fix 9724352: upload.py adds a relaunch's archive under a timestamped name. AtomicChat DeepSWE:
+iq3srco 65/113 (111 scored, index ~66.8 -> added to phase 8, f7c0e9f), iq2xxsrm 50/113 (112 scored, ~56.2); iq3xxs (102
+scored) and iq2xxs (1 job each) still running. pimig12 helper: inkling-iq1, muse15ac-iq3srco, muse15ac-iq2xxsrm. TB 4.1 board
+republished (Space dceba342, 57 rows). NemoChonk Q8 Max stuck at 46/50 after its reruns: 2 sandbox deaths + 1 model-server
+error -> tb41-pv-nemo-q8-max-fix (a2317be, tb41-pv-fix now covers _NEMO_MAX); retro-console-soc hit the 8h agent limit
+(counts as a fail). Controller 6b2b1bf81ba84414f28b994f (specs at a2317be).
