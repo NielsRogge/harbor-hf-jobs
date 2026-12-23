@@ -1121,3 +1121,10 @@ The submit then failed with "request entity too large" (code archive 206 KB + sp
 gpu_queue.py hit Jobs' ~256 KiB limit) after the old controller was cancelled; fixed in 89b3d50 (the controller extracts
 scripts/gpu_queue.py from the specs' code archive) and resubmitted ~10 min later: controller 6b2bc94fb24e6835cb619abf,
 launching normally (H200 49/50, RTX 15/15).
+Pre-fix vs post-fix (PR #46): every job launched by controllers up to 6b2baadd (i.e. before 2026-12-23 13:16 UTC) ran
+WITHOUT the Pi parser fix: all rep2/rep3 jobs completed or live at 13:16 (39 completed + 5 live), the n3 jobs live at 13:16
+(17), and all TB 4.1 jobs. Jobs launched by 6b2bc94f (specs at c4b6b02) have it. GIT_REF in each results/<run>.json tells
+which. Another session also runs suites ac2-deepswe-pi / ac2-tb21-pi (AtomicChat Muse GSQ-RCO IQ2_XXS_S, row key
+muse15ac-gsqiq2xxss, branch claude/muse-atomicchat-gsq-rco @dad20e7) on its own controller: keep them out of ours; it says
+build_tb_json.py does not list ac2-tb21-pi yet. Space index.html: AtomicChat IQ2_XXS is drawn as a "broken quant"
+(const BROKEN), so re-download index.html before editing it.
