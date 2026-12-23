@@ -447,7 +447,9 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "keep_recent_tokens": int(_env("PI_KEEP_RECENT_TOKENS", d.get("keep_recent_tokens", 20000))),
                   "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
                   "images": _env("PI_IMAGES", "") == "1",
-                  "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3)))}
+                  "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3))),
+                  "temperature": float(t) if (t := _env("PI_TEMPERATURE", d.get("temperature", ""))) else None,
+                  "top_p": float(p) if (p := _env("PI_TOP_P", d.get("top_p", ""))) else None}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"

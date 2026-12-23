@@ -52,7 +52,8 @@ class PreinstalledPi(Pi):
     def __init__(self, *args, model_id: str = "model", base_url: str = "", effort: str = "",
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
-                 mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3, **kwargs):
+                 mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3,
+                 temperature: float | None = None, top_p: float | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -64,6 +65,15 @@ class PreinstalledPi(Pi):
         self._mcp_exposure = mcp_exposure
         self._images = bool(images)
         self._empty_nudges = int(empty_nudges)
+        # Pi's models.json schema carries `samplingParams: Record<string, unknown>` per model;
+        # buildBaseOptions merges them into every request (dist/bundle/chunks/chunk-AXIIZGTV.js:
+        # `{...model.samplingParams, ...options?.samplingParams}`), so sampling set here reaches
+        # the provider without touching Pi itself.
+        self._sampling_params: dict = {}
+        if temperature is not None:
+            self._sampling_params["temperature"] = float(temperature)
+        if top_p is not None:
+            self._sampling_params["top_p"] = float(top_p)
 
     @override
     def get_version_command(self) -> str | None:
@@ -78,6 +88,8 @@ class PreinstalledPi(Pi):
     def _config(self) -> tuple[dict, dict, str | None]:
         model: dict = {"id": self._model_id, "reasoning": True, "contextWindow": self._context_window,
                        "maxTokens": self._max_tokens, "input": ["text", "image"] if self._images else ["text"]}
+        if self._sampling_params:
+            model["samplingParams"] = dict(self._sampling_params)
         compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
         thinking = None
         effort = self._effort.lower()
