@@ -1169,3 +1169,11 @@ Check 15:38 (fired during the controller swap): H200 49/50, RTX 14-15/15. TB 4.1
 muse15-q4, inkling-q2/q4/q8, quasar-iq2s), not rerun. No new row under 5% (Magnitude/AtomicChat Muse first attempts at
 5.6-21.6 over 32-46 tasks; IQ2_XXS_RM 5.6 and Magnitude IQ2_XXS 6.2 are close: recheck next time). Board republished.
 metanv: 2 live, 3 pending. n3: 5 completed, 15 live, 45 pending. Phase 8: 40 completed, 18 live, 209 pending.
+
+**2026-12-23 16:10 UTC: deferral rule widened (user).** The user flagged qwen4-piad-q8 and muse15ac-iq2xxsrm, whose TB 4.1
+second attempts were at 0 (first attempts 8.2% and 5.6%, so the first-attempt rule missed them). Rule now: a row is also
+deferred when a RUNNING attempt sits under 5% after 25+ scored tasks (job log PROGRESS mean; <scratchpad>/low/scan.py lists
+them). Scan found a third: qwen4-q2 (second attempt 2.6% after 39; first 6.0%). Added all three to deferred_low.json
+(65173d3, b92d429), rebuilt, controller 6b2bea7c -> 6b2bf0081ba84414f28cb530, then cancelled their tb41-pv2 jobs (piad 0/39,
+iq2xxsrm 0/30, q2 1/39); they ended (not relaunched); freed H200s went to n3 dsfgsq-iq1s and rep2 tcap-fp8. Their finished
+second-attempt tasks count; the rest keep attempt 1. muse15ac-iq2xxsrm's first attempt (5.6% at 36/50) keeps running.
