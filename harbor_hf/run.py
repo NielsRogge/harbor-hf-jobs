@@ -74,6 +74,7 @@ import urllib.request
 from pathlib import Path
 
 from harbor_hf import benchmark
+from harbor_hf.model_auth import relay_token
 
 ROUTER = "https://router.huggingface.co/v1"
 RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
@@ -380,6 +381,10 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         if not relay_host:
             raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
                              "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
+        try:
+            relay_token(relay_host)  # fail now, not in every trial's sandbox
+        except RuntimeError as e:
+            raise SystemExit(str(e)) from None
     if a.agent == "codex":
         if a.sandbox != "hf-jobs":
             raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
