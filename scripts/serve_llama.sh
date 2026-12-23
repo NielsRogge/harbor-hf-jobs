@@ -15,6 +15,8 @@
 #   GGUF_DRAFT      a file of the repo to load as the speculative draft model (-md), e.g.
 #                   dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf in unsloth/DeepSeek-V4.1-Flash-1214-GGUF; pick the
 #                   speculation type in LLAMA_ARGS (e.g. --spec-type draft-dspark --spec-draft-n-max 3)
+#   GGUF_DRAFT_REPO the Hub repo GGUF_DRAFT is in, when not GGUF_REPO (taken at its head), e.g.
+#                   LiquidAI/LFM3-1.7B-DFlash2-GGUF (with --spec-type draft-dflash2 in LLAMA_ARGS)
 #   GGUF_PLE        a file of the repo to pass as --ple (extra shard read lazily from disk), e.g. the shared
 #                   DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf in ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
 #   LLAMA_CTX       context per parallel slot (default 262144)
@@ -88,8 +90,13 @@ if [[ -n "${GGUF_NGRAM:-}" ]]; then
 fi
 DRAFT_ARGS=()
 if [[ -n "${GGUF_DRAFT:-}" ]]; then
-  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
-  DRAFT="$MODEL_DIR/$GGUF_DRAFT"
+  if [[ -n "${GGUF_DRAFT_REPO:-}" && "$GGUF_DRAFT_REPO" != "$GGUF_REPO" ]]; then
+    hf download "$GGUF_DRAFT_REPO" "$GGUF_DRAFT" --local-dir "$MODEL_DIR/draft" >/dev/null
+    DRAFT="$MODEL_DIR/draft/$GGUF_DRAFT"
+  else
+    hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_DRAFT" --local-dir "$MODEL_DIR" >/dev/null
+    DRAFT="$MODEL_DIR/$GGUF_DRAFT"
+  fi
   [[ "$DRAFT" == *.gguf_file ]] && { mv "$DRAFT" "${DRAFT%_file}"; DRAFT="${DRAFT%_file}"; }
   DRAFT_ARGS=(-md "$DRAFT")
   echo "Draft model: $DRAFT"
