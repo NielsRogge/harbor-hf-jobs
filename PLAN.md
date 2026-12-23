@@ -1128,3 +1128,20 @@ which. Another session also runs suites ac2-deepswe-pi / ac2-tb21-pi (AtomicChat
 muse15ac-gsqiq2xxss, branch claude/muse-atomicchat-gsq-rco @dad20e7) on its own controller: keep them out of ours; it says
 build_tb_json.py does not list ac2-tb21-pi yet. Space index.html: AtomicChat IQ2_XXS is drawn as a "broken quant"
 (const BROKEN), so re-download index.html before editing it.
+
+**2026-12-23 ~15:00 UTC: defer low rows (user).** "Any model that scores lower than 5% on a given benchmark should get its
+second and third attempts pushed to the end of the queue" (example: AtomicChat Uncensored IQ2_XXS, 0 after 26/50 TB 4.1).
+Rule: attempt-1 mean over the tasks it scored < 5% (build_tb_json.py <board>_r1_mean). harbor_hf/benchmarks/deferred_low.json
+lists them per benchmark; gpu_queue specs of those rows on that benchmark get defer=True and launch only when no other spec
+waits for the same GPU kind (c6c4a34). Applies now to 30 TB 4.1 rows (Qwen4 QUASAR/GSQ/Swift/ThinkingCap/Unbound/NVFP4/EXL3/
+FP8 API/IQ1, Qwen3.8 super-adapter, Qwen3.8-Flash-Next Q4, Inkling 2 Mini x5, Flint x4, muse15ac-iq2xxs); no DeepSWE or TB 2.1
+row with pending attempts is under 5% (rep rows are the top 20; n3 first attempts are at 78-95% on TB 2.1).
+Cancelled our 7 running jobs of those rows: mag-tb41-pi-muse15ac-iq2xxs (first attempt, 0/25; its 25 unscored tasks are a
+deferred tb41-res-muse15ac-iq2xxs-fix-1..3) and the tb41-pv2 second attempts of muse15ac-iq2xxs, qwen4-iq1, inkling-iq1,
+quasar-iq1s, sa27-q4km, sa27-q8 (16-22h in; their finished tasks count; the rest keep attempt 1 only, as after a timeout).
+A cancelled deferred spec ends (state "canceled") instead of rerunning every task. The old controller relaunched the six
+second attempts once (14:41) before its cancel took effect; cancelled again, and the sa27-q4km/q8 results the relaunch
+overwrote were restored as results/tb41-pv2-sa27-{q4km,q8}-seg1.json (dataset commit 47d5c59a). Controller swaps: 6b2bc94f
+-> 6b2bde54 (crashed: extracted only gpu_queue.py, which now reads deferred_low.json; fixed c65478e) -> 6b2be02fb24e6835cb61bd3d.
+Freed GPUs went to the n3 DeepSeek GSQ jobs. When a first attempt finishes under 5% (TB 4.1 r1_mean, or a DeepSWE/TB 2.1 row
+with later attempts queued), add it to deferred_low.json, commit, rebuild.
