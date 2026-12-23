@@ -1177,3 +1177,11 @@ them). Scan found a third: qwen4-q2 (second attempt 2.6% after 39; first 6.0%). 
 (65173d3, b92d429), rebuilt, controller 6b2bea7c -> 6b2bf0081ba84414f28cb530, then cancelled their tb41-pv2 jobs (piad 0/39,
 iq2xxsrm 0/30, q2 1/39); they ended (not relaunched); freed H200s went to n3 dsfgsq-iq1s and rep2 tcap-fp8. Their finished
 second-attempt tasks count; the rest keep attempt 1. muse15ac-iq2xxsrm's first attempt (5.6% at 36/50) keeps running.
+16:40: user asked whether qwen4-piad-q8 8.2% -> 0/39 on its second attempt points to a bug. No: (1) over the 62 TB 4.1 rows
+with both attempts, on common tasks attempt 1 averages 9.2% and attempt 2 9.7% (<scratchpad>/low/r1r2.py, r1r2.txt), with
+drops and rises of similar size (QUASAR Q8 2.4 -> 12.2, Flash-Next Q4 4.5 -> 15.9); (2) piad's two jobs differ only in
+GIT_REF (bee525b -> 29c0cad: server-error trials now raise instead of scoring 0; GGUF revision pinning), same flavor and
+settings; the GGUF repo's weights are unchanged since 12-18; (3) attempt-2 trials behave like attempt 1 (median 64 vs 68
+assistant turns, 68 vs 73 tool results, no error turns, no empty trials); (4) on the 38 tasks both reached, attempt 1
+solved 2 (shadow-relay, wal-recovery-ordering); 0/38 at a ~5% rate has probability ~0.13. Same pattern for qwen4-q2
+(2 vs 1 of 39) and muse15ac-iq2xxsrm (2 vs 0 of 30).
