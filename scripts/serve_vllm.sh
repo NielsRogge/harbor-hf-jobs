@@ -9,6 +9,8 @@
 #   VLLM_MAX_LEN      context length (default 262144)
 #   VLLM_MAX_SEQS     concurrent sequences (default N_CONCURRENT, else 16)
 #   VLLM_ARGS         extra `vllm serve` flags (default: the Qwen4 reasoning parser and trust-remote-code)
+#   VLLM_DOWNLOAD=1   download VLLM_MODEL to a local folder first and serve that path (served under the repo
+#                     id): NemoChonk's fork reads the checkpoint's safetensors headers from a local path only
 #   VLLM_GIT_REPO     install vLLM from this git repo before serving (a model's own fork, e.g.
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
 #                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build)
@@ -50,13 +52,20 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
   ARGS="$ARGS --enable-auto-tool-choice --tool-call-parser ${VLLM_TOOL_PARSER:-qwen4}"
 fi
 ALIAS="$VLLM_MODEL"
+SERVE_PATH="$VLLM_MODEL"
+if [[ "${VLLM_DOWNLOAD:-}" == 1 ]]; then
+  t0=$(date +%s); SERVE_PATH="/models/${VLLM_MODEL//\//--}"
+  python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], local_dir=sys.argv[2])" \
+    "$VLLM_MODEL" "$SERVE_PATH" >/dev/null
+  echo "Downloaded $VLLM_MODEL to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
+fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
 # shellcheck disable=SC2086
-vllm serve "$VLLM_MODEL" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
+vllm serve "$SERVE_PATH" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
   --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
   --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
 SERVER_PID=$!

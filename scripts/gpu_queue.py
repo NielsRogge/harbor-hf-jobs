@@ -336,12 +336,18 @@ _N3 = [
     for q in ("IQ2_XXS", "IQ1_M", "IQ1_S")
 ] + [
     ("nemo-mxfp4", "VLLM_MODEL=mistralai/NemoChonk-Nano-95B-A7B-Preview VLLM_IMAGE=vllm/vllm-openai:nightly-c389fd6fa035d0f650b1ceb9e653d3a9dcbd1247 "
-                   "VLLM_GIT_REPO=https://github.com/mistral/Mistral5-NemoChonk-Preview.git VLLM_GIT_REF=16916ca8d880553d3fa46e40715654c1b6d2f2c3 "
+                   "VLLM_DOWNLOAD=1 VLLM_GIT_REPO=https://github.com/mistral/Mistral5-NemoChonk-Preview.git VLLM_GIT_REF=16916ca8d880553d3fa46e40715654c1b6d2f2c3 "
                    "VLLM_PRECOMPILED_COMMIT=5443de9e975463966b139b7d0432f074b3f0cfc2 VLLM_TOOL_PARSER=mistral REASONING_EFFORT=high "
                    f"VLLM_ARGS={_NEMO_VLLM_ARGS.replace(' ', '|')} N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
 ]
 SUITES["n3-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_N3, priority=False)
 SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=False)
+# NemoChonk MXFP4's first jobs (n3-*-nemo-mxfp4) used up their tries on the fork reading the checkpoint from a local path
+# only (VLLM_DOWNLOAD=1 since): its own suites, jobs n3nemo-<suite>-nemo-mxfp4[-<n>].
+_N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
+SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
+SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
+SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
 SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
