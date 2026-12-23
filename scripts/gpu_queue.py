@@ -676,7 +676,7 @@ def main() -> None:
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
                         command=["bash", "-c", "pip -q install huggingface_hub && mkdir -p /code && "
                                  "for i in $(seq 0 99); do v=CODE_B64_$i; [ -n \"${!v:-}\" ] || break; printf '%s' \"${!v}\"; done"
-                                 " | base64 -d | tar -xJ -C /code scripts/gpu_queue.py "
+                                 " | base64 -d | tar -xJ -C /code "
                                  f"&& python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
                         env={**shared, "QUEUE_B64": packed,
                              "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
