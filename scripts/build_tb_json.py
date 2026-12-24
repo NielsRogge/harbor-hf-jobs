@@ -34,6 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from harbor_hf.run_index import RunIndex  # noqa: E402
 from harbor_hf import benchmark, grading, models, scoring  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
@@ -207,11 +208,13 @@ def build(board, running):
     cfg, p = BOARDS[board], board
     prof = benchmark.load(cfg["benchmark"])
     if cfg.get("subset"):
-        ids = [l.strip() for l in open(ROOT / "harbor_hf/benchmarks/subsets" / cfg["subset"]) if l.strip()]
+        subset = ROOT / "harbor_hf/benchmarks/subsets" / cfg["subset"]
+        ids = [line.strip() for line in subset.read_text().splitlines() if line.strip()]
     else:
         ids = [t for t in prof.task_ids() if t not in cfg.get("exclude", [])]
     assert len(ids) == cfg["total"], (board, len(ids))
     have = present_runs()
+    index = RunIndex(have)
     rows, changes = [], []
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
@@ -222,11 +225,8 @@ def build(board, running):
         # 2026-12-21: jobs that hit the 24h limit were relaunched from scratch under the same run name, and the
         # relaunch's live sync replaced results/<run>.json. Each earlier job's last snapshot was restored from the
         # dataset history as results/<run>-seg<k>.json (scripts/tb41_segments.py); read them before the run itself.
-        def with_segs(x):
-            ks = sorted(int(m.group(1)) for h in have if (m := re.fullmatch(re.escape(x) + r"-seg(\d+)", h)))
-            return [f"{x}-seg{k}" for k in ks] + [x]
-        runs = [y for x in runs for y in with_segs(x)]
-        r2runs = with_segs(r2) if r2 else []
+        runs = [y for x in runs for y in index.with_segments(x)]
+        r2runs = index.with_segments(r2) if r2 else []
         # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
         r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
         if not runs:

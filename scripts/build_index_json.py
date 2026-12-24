@@ -38,7 +38,6 @@ import argparse
 import datetime
 import json
 import math
-import re
 import statistics
 import sys
 from pathlib import Path
@@ -46,6 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harbor_hf import grading  # noqa: E402
+from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts import build_tb_json as tb  # noqa: E402
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
@@ -68,26 +68,16 @@ DEEPSWE_ATTEMPT1 = [
 ]
 
 
-def expand(patterns: list[str], key: str, have: set[str]) -> list[str]:
-    """The runs in `have` that match the patterns, in pattern order, parts in numeric order."""
-    out = []
-    for p in patterns:
-        rx = re.compile(re.escape(p.replace("{k}", key)).replace(re.escape("[n]"), r"(?:-(\d+))?"))
-        hits = [(int(m.group(1) or 0) if rx.groups else 0, x) for x in have if (m := rx.fullmatch(x))]
-        out += [x for _, x in sorted(hits)]
-    return out
-
-
-def deepswe_runs(key: str, attempt: int, have: set[str]) -> list[str]:
+def deepswe_runs(key: str, attempt: int, runs: RunIndex) -> list[str]:
     if attempt == 1:
-        return expand(DEEPSWE_ATTEMPT1, key, have)
-    return expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key, have)
+        return runs.expand(DEEPSWE_ATTEMPT1, key)
+    return runs.expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key)
 
 
-def tb21_runs(key: str, first: str, attempt: int, have: set[str]) -> list[str]:
+def tb21_runs(key: str, first: str, attempt: int, runs: RunIndex) -> list[str]:
     if attempt == 1:
-        return [x for x in tb.first_attempt_runs("tb21", key, first) if x in have]
-    return expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key, have)
+        return [x for x in tb.first_attempt_runs("tb21", key, first) if x in runs.names]
+    return runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key)
 
 
 # ---------------------------------------------------------------- reading the traces datasets
@@ -226,8 +216,9 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     assert len(set(ds_ids)) == 113 and len(set(tb21_ids)) == 88, (len(ds_ids), len(tb21_ids))
     bad = json.loads((ROOT / "harbor_hf/benchmarks/server_error_trials.json").read_text())
     ns = range(1, max_attempts + 1)
-    plan = [(key, tb.describe(key, e), [deepswe_runs(key, n, deepswe.have) for n in ns],
-             [tb21_runs(key, first, n, tb21.have) for n in ns])
+    ds_runs, tb_runs = RunIndex(deepswe.have), RunIndex(tb21.have)
+    plan = [(key, tb.describe(key, e), [deepswe_runs(key, n, ds_runs) for n in ns],
+             [tb21_runs(key, first, n, tb_runs) for n in ns])
             for key, first, e in tb.queue_rows(tb.BOARDS["tb21"])]
     deepswe.fetch({x for _, _, d, _ in plan for rs in d for x in rs})
     tb21.fetch({x for _, _, _, t in plan for rs in t for x in rs})
