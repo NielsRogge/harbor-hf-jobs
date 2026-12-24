@@ -429,8 +429,10 @@ _LFM3 = [(f"lfm3-{q.lower().replace('_', '').replace('-', '')}",
 # the fermion-research package (scripts/serve_fermion.sh), RTX PRO 6000, its full 131K context, effort high.
 _NEUTRINO = [("neutrino2", "FERMION_MODEL=neutrino-2 FERMION_REPO=FermionResearch/Neutrino-2 REASONING_EFFORT=high "
                            "PI_CONTEXT_WINDOW=131072 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
-SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3 + _NEUTRINO, priority=True)
-SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3 + _NEUTRINO, priority=True)
+# Neutrino-2 off the queue (2026-12-24 00:45): 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (fermion serve sent
+# no bytes for 5 min at effort high, 4 requests per GPU): a broken eval, not the model's level. Re-add once fixed.
+SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
+SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
