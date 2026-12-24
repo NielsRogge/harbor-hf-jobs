@@ -44,6 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from harbor_hf.task_ids import TaskIds  # noqa: E402
 from harbor_hf import grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts import build_tb_json as tb  # noqa: E402
@@ -124,16 +125,13 @@ class Results:
 def grade(results: Results, attempts: list[list[str]], ids: list[str], bad: dict[str, list[str]]) -> list[dict[str, float]]:
     """Per attempt, {task id: reward} over the tasks it scored, by the rule of --unscored zero: only a verifier's
     reward scores a task. The default rule is grading.grade_runs."""
-    def full(name: str) -> str | None:  # Harbor truncates long trial names; None: a task that is left out
-        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
-        return m[0] if len(m) == 1 else None
-
+    tasks = TaskIds(ids)
     out = []
     for runs in attempts:
         got: dict[str, float] = {}
         for run in runs:
             for name, rw in results.rewards(run).items():
-                t = full(name)
+                t = tasks.resolve(name)
                 if t and rw and name not in bad.get(run, []):
                     got[t] = sum(rw) / len(rw)
         out.append(got)
@@ -158,8 +156,8 @@ def grade_counted(results: Results, attempts: list[list[str]], ids: list[str], n
     """grading.grade_runs of the row: the scores of every attempt, and the row over the counted() ones only, so that
     the coverage describes the attempts that are in the score."""
     entries = [[grading.drop_server_errors(x, results.tasks(x)) for x in runs] for runs in attempts]
-    scores = grading.grade_runs(entries, ids).attempts
-    return scores, grading.grade_runs([e for i, e in enumerate(entries) if i == 0 or len(scores[i]) >= need], ids)
+    row = grading.grade_runs(entries, ids, min_repeat=need)
+    return row.attempts, row
 
 
 def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float, float]:
@@ -167,10 +165,7 @@ def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float
     else a t-interval of the per-task means (as on the TB boards)."""
     n, m = len(xs), sum(xs) / len(xs)
     if wilson and not repeats:
-        z = 1.959964
-        d, c = 1 + z * z / n, m + z * z / (2 * n)
-        h = z * math.sqrt(m * (1 - m) / n + z * z / (4 * n * n))
-        return m, (c - h) / d, (c + h) / d
+        return m, *grading.wilson(m, n)
     h = grading.t975(n - 1) * statistics.stdev(xs) / n ** 0.5
     return m, max(0.0, m - h), min(1.0, m + h)
 
@@ -180,7 +175,7 @@ def bench_fields(p: str, attempts: list[dict[str, float]], ids: list[str], runs:
     """The benchmark's fields of a row. `row` (the default rule) is the grading of the counted attempts: the scores
     are over the tasks it graded. Without it they are over all tasks, one without a reward counting 0."""
     used = counted(attempts, need)
-    tasks = per_task(used)
+    tasks = row.per_task if row else per_task(used)
     xs = [sum(tasks[t]) / len(tasks[t]) if t in tasks else 0.0 for t in ids if t in tasks or not row]
     passed = round(sum(xs), 2)  # a sum of task means, so fractional with repeats
     if len(xs) < 2:   # an interval needs two values; such a row is far below the ranking minimum
@@ -240,8 +235,8 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         r["status"] = "official" if ok else "incomplete"
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"])
         rows.append(r)
-        outcomes[r["model"]] = {"deep-swe": per_task(counted(d, MIN_DEEPSWE)),
-                               "terminal-bench-2-1": per_task(counted(t, MIN_TB21))}
+        outcomes[r["model"]] = {"deep-swe": d_row.per_task if d_row else per_task(counted(d, MIN_DEEPSWE)),
+                               "terminal-bench-2-1": t_row.per_task if t_row else per_task(counted(t, MIN_TB21))}
     unranked = [r for r in rows if r["index"] is None]
     rows = sorted((r for r in rows if r["index"] is not None), key=lambda r: (-r["index"], r["model"]))
     for i, r in enumerate(rows, 1):

@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from harbor_hf.task_ids import TaskIds
+
 # Exception types that are the model's doing. Anything not listed is treated as infrastructure, so a new
 # kind of crash can cost coverage but never lowers a score.
 MODEL_FAILURES = frozenset({
@@ -114,28 +116,34 @@ class Row:
                 "infra_errors": len(self.infra), "agent_timeouts": self.agent_timeouts}
 
 
-def grade_runs(attempts: list[list[dict[str, dict]]], ids: list[str]) -> Row:
+def grade_runs(attempts: list[list[dict[str, dict]]], ids: list[str], *, min_repeat: int = 0) -> Row:
     """One leaderboard row from the per-task entries of its runs: `attempts` holds each attempt's runs in reading
     order (drop_server_errors applied). Within an attempt the last run that graded a task wins; a task's score is
-    the mean over the attempts that graded it. Result keys that match no task in `ids`, or several, are ignored."""
-    def full(name: str) -> str | None:  # Harbor truncates long trial names
-        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
-        return m[0] if len(m) == 1 else None
+    the mean over the attempts that graded it. Result keys that match no task in `ids`, or several, are ignored.
+    Row.attempts reports all attempts. Only the first and repeats grading at least min_repeat tasks
+    contribute to the score and coverage."""
+    tasks = TaskIds(ids)
 
     per_task: dict[str, list[float]] = {}
     infra: dict[str, list[str]] = {}
     timed_out: set[str] = set()
     out: list[dict[str, float]] = []
     for runs in attempts:
+        errors: dict[str, list[str]] = {}
         chosen: dict[str, tuple[list[float], bool]] = {}
         for run in runs:
             for name, entry in run.items():
-                if (t := full(name)) is None:
+                if (t := tasks.resolve(name)) is None:
                     continue
-                infra.setdefault(t, []).extend(infra_errors(entry))
+                if failures := infra_errors(entry):
+                    errors.setdefault(t, []).extend(failures)
                 if r := rewards(entry):
                     chosen[t] = (r, len(r) > sum(x is not None for x in entry.get("rewards") or []))
         out.append({t: statistics.mean(r) for t, (r, _) in chosen.items()})
+        if len(out) > 1 and len(chosen) < min_repeat:
+            continue
+        for t, failures in errors.items():
+            infra.setdefault(t, []).extend(failures)
         timed_out |= {t for t, (_, ungraded_timeout) in chosen.items() if ungraded_timeout}
         for t, x in out[-1].items():
             per_task.setdefault(t, []).append(x)

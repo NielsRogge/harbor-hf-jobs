@@ -74,6 +74,7 @@ import urllib.request
 from pathlib import Path
 
 from harbor_hf import benchmark
+from harbor_hf.task_ids import TaskIds
 
 ROUTER = "https://router.huggingface.co/v1"
 RELAY_BASE_URL = "http://127.0.0.1:18444/v1"
@@ -318,10 +319,11 @@ def rewards_by_task(results: list[dict], ids: list[str]) -> dict[str, int]:
     matches several ids is skipped with a warning, so those tasks run again rather than being
     wrongly counted as done.
     """
+    tasks = TaskIds(ids)
     counts = dict.fromkeys(ids, 0)
     for res in results:
         for key, v in (res.get("tasks") or {}).items():
-            m = [t for t in ids if t == key] or [t for t in ids if t.startswith(key)]
+            m = tasks.matches(key)
             if len(m) > 1:
                 print(f"RESUME warning: result key {key!r} in {res.get('job')} matches "
                       f"{len(m)} tasks ({', '.join(m)}); not counted")
