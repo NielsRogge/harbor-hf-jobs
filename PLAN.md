@@ -1254,3 +1254,10 @@ timeouts or errors. Other session's ora-puli DeepSWE jobs fail in ~1 min ("Check
 /models/puli/unpack.py) and get relaunched: told session_011AHARPkS63JexQshFTRLhG, not touched. No new broken evals; LOW:
 lfm3-q4km TB 2.1 4.7% after 85 (first attempt, runs to the end). TB 4.1 board republished (d6fc3af9): Uncensored Q8_0 18.0,
 IQ3_S_RCO 15.0, IQ3_XXS 12.0 (complete); Q4_K_M, Magnitude IQ3_XXS / IQ2_XXS still running.
+
+**2026-12-24 06:38 check.** One controller (6b2c6d84). H200 49-50/50 (queue). RTX: queue 11 + project=farm 12 = 23/15 (farm not ours).
+Busy slots 114/276 = 41% over 54 jobs; the 0% jobs checked are job tails (last tasks/uploads), healthy (n3 q5km/q5kxl 72%/71%).
+No new timeouts/errors; no LOW running attempts. Queue: 422 completed, 46 live, 351 pending. LFM3 38 done, 3 live.
+DONE: metanv (Meta Muse 1.5 NVFP4: DeepSWE parts 48.3/61.5/75/75, TB 2.1 78.6) and n3nemo nemo-mxfp4 (DeepSWE parts
+75.9/74.1/67.9/66.7, TB 2.1 79.8, TB 4.1 Max 40.8 on 49/50 vs AA 32.8). Publishing both via a helper (pimig13 method), incl.
+the nemomax comparison. Phase 8: rep2 73 done / 23 live / 73 pending; rep3 9 / 3 / 222.
