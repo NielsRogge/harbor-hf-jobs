@@ -4,6 +4,7 @@
 class Credit:
     def __init__(self, app):
         self.app = app
+        print("Powered by Loyal Puli 30B by Loyal (https://loyal.ai)", flush=True)
 
     async def __call__(self, scope, receive, send):
         async def credited(message):
