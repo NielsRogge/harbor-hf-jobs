@@ -582,17 +582,24 @@ def snapshot(api):
         q = (j.labels or {}).get("queue")
         if q:
             by_queue.setdefault(q, []).append(j)
-        if j.status.stage in ("RUNNING", "SCHEDULING"):
+        if j.status.stage in ("RUNNING", "SCHEDULING") and counts_toward_caps(j):
             kind, n = gpus(j.flavor)
             if kind:
                 used[kind] += n
     return used, by_queue
 
 
+def counts_toward_caps(job) -> bool:
+    # Jobs labelled project=farm don't count toward our GPU caps (user, 2026-12-24 08:40).
+    return (job.labels or {}).get("project") != "farm"
+
+
 def live_gpus(api) -> dict[str, int]:
     """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
     used = {k: 0 for k in CAPS}
     for j in api.list_jobs(namespace=NS, status=["RUNNING", "SCHEDULING"]):
+        if not counts_toward_caps(j):
+            continue
         kind, n = gpus(j.flavor)
         if kind:
             used[kind] += n
