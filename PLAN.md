@@ -1308,3 +1308,9 @@ board row shows the partial score (unscored tasks count 0) with a note. Trace in
 #67, NVFP4 3.40 #68, Q4_K_M 2.25 #69; Q8_0 TB 2.1 84/88 (<85) -> suite lfm3-tb21-pi-fix (4 tasks, 1 H200, de07556).
 Controller swapped to 6b2ce2bcb24e6835cb637844 (dry source 6b2ce1931ba84414f28e2fd9; farm exclusion kept). Space index.html:
 Liquid AI logo + colour (c955409b), Mistral AI and Jundot logos/colours/names (31305dcb; they rendered as blank images).
+~09:25 handoff from the archived "Index versus memory plot" session: its ac2-* suites (commit dad20e7) taken over here
+(3fba3c8). ac2-tb21-pi-muse15ac-gsqiq2xxss (job 6b2c1c6c): all 88 trials finished (87 scored, mean 54.0) by 08:09, results
+file final, 86 trace files (two uploads hit 504s); job still RUNNING (llama-server in_flight=1, final upload retries). If
+still running at the 09:38 check, cancel it and publish the row. Space conventions to keep: BROKEN list near dsFrontier
+(AtomicChat IQ2_XXS drawn hollow, off the frontier); "Last updated" badge reads "updated" = "YYYY-MM-DD HH:MM UTC" from
+index/tb21/tb41.json; eval-jobs-monitor Runs table sorts by ETA.
