@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Minimum memory of the vLLM rows of the Local LLM Leaderboard (OpenEvals/local-llm-leaderboard): the `vllm_mem` field
+the page's "Minimum memory" hover card reads for a vLLM row (index.html dsMemParts).
+
+    python3 scripts/vllm_memory.py RESULTS.json OUT.json   # set vllm_mem on results.json's vLLM rows (nothing else changes)
+    python3 scripts/vllm_memory.py --check                 # recount the byte totals below from the Hub's safetensors headers
+
+build_tb_json.describe() sets the field on tb21.json / tb41.json rows; index.json rows take it from their results.json row.
+It is a field of its own, not min_vram_gb / min_unified_gb: the memory charts, the "Fits in" filters and the table's memory
+columns stay GGUF and EXL3 only, as before.
+
+Worked out as the GGUF rows' figures (the scratchpad's viz/build_rows.py): for one request at 262,144 tokens,
+  weights   the checkpoint's safetensors as vLLM loads them (file sizes on the Hub at the revision the runs used, which was
+            main; the weights didn't change between the runs), vision encoder included (vLLM loads it, the runs didn't turn
+            it off); the MTP head only where the run speculated with it (NemoChonk), otherwise vLLM skips it;
+  tables    Qwen4's per-layer n-gram table: vLLM keeps it in pinned system RAM ("weight_device=cpu, pinned=True" in the run
+            logs), so it counts toward unified memory only, as llama.cpp's input tables do. Token embeddings are on the GPU;
+  KV        the same KV cache and state per base model as its GGUF rows (build_rows.py KV_GB / index.html KV_SPLIT); vLLM's
+            cache dtype is the model's bf16 (kv_cache_dtype=auto), as llama.cpp's f16, except NemoChonk: its params.json sets
+            fp8_kv_cache and fp8_indexer (vLLM log: kv_cache_dtype=fp8_ds_mla), so its KV and indexer keys take half;
+  working   1.5 GB, as for llama.cpp. vLLM itself reserves --gpu-memory-utilization 0.92 of the GPU and fills it with KV
+            cache for many requests: these figures are the least memory to load the model and run one request, not that.
+Sizes in GB (1e9 bytes). The page rounds each part to 0.1 GB and adds them up, so its totals match vram_gb / unified_gb.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+GB = 1e9
+OVERHEAD_GB = 1.5
+AT = 262144
+
+# Bytes per checkpoint, from the safetensors headers at `rev` (--check recounts them): every *.safetensors file, the token
+# embedding, the n-gram table and the MTP head.
+CHECKPOINTS = {
+    "bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8": dict(
+        rev="4aba5d78d4b4a770c707a12ba125f4205a9b261b", base="Qwen4-35B-A3B",
+        files=60_165_540_338, embed=1_017_118_720, ngram=20_480_459_010, mtp=912_139_776),
+    "ukisai/Swift-Qwen4-35B-A3B-FP8": dict(
+        rev="b26b57950f05e9163fd106080b3f1fe1cb29b83a", base="Qwen4-35B-A3B",
+        files=60_165_729_194, embed=1_017_118_720, ngram=20_480_459_010, mtp=912_139_776),
+    "nvidia/Qwen4-35B-NVFP4": dict(
+        rev="00b1f612ea8c24739c2fc38d010d92ce54349e22", base="Qwen4-35B-A3B",
+        files=46_877_949_588, embed=1_017_118_720, ngram=20_480_459_012, mtp=1_717_249_536),
+    "meta-models/Muse-Glimmer-1.5-30B-NVFP4": dict(
+        rev="10be8b0abc62ea899ac715f7d9ad29517b203604", base="Muse Glimmer 1.5",
+        files=17_401_429_896, embed=756_467_716, ngram=0, mtp=0),
+    # Mistral format (consolidated-*.safetensors, --load-format mistral): tok_embeddings, mtp_* tensors.
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview": dict(
+        rev="001e8a39c5a0559a4da5683056bcc5547f0a2a18", base="NemoChonk-Nano-95B-A7B",
+        files=63_290_582_542, embed=1_610_612_736, ngram=0, mtp=1_878_470_656),
+}
+
+# KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
+KV = {
+    "Qwen4-35B-A3B": {"lin": 5.6, "fix": 0.1},
+    "Muse Glimmer 1.5": {"lin": 3.5, "fix": 0.1},
+    # GGUF (f16): 2.67 = 8 attention layers x 1 KV head x 256 x K,V (2.15 GB) + indexer keys 8 x 128 (0.54 GB); fp8 halves both.
+    "NemoChonk-Nano-95B-A7B": {"lin": 1.34, "fix": 0.03},
+}
+# The MTP layer's own KV cache when the run speculates with it (NemoChonk params.json "mtp": 1 layer, bf16 KV as its
+# fp8_kv_cache is false, fp8 indexer): 1 x 256 x 2 x 2 B + 128 B = 1,152 B/token, 0.30 GB at 262k.
+MTP_KV = {"NemoChonk-Nano-95B-A7B": {"lin": 0.30, "fix": 0.0}}
+
+# results.json's vLLM rows have no repo field (but NemoChonk's): their checkpoint by (org, family, quant).
+REPO_BY_ROW = {
+    ("bottlecapai", "ThinkingCap", "FP8"): "bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8",
+    ("ukisai", "Swift", "FP8"): "ukisai/Swift-Qwen4-35B-A3B-FP8",
+    ("nvidia", "Qwen4-35B-A3B", "NVFP4"): "nvidia/Qwen4-35B-NVFP4",
+}
+
+
+def uses_mtp(vllm_args: str | None) -> bool:
+    return bool(re.search(r'"method"\s*:\s*"mtp"', vllm_args or ""))
+
+
+def tenth(x: float) -> int:
+    """x in tenths of a GB, rounded half up as JavaScript's Math.round (the page's rounding)."""
+    return math.floor(x * 10 + 0.5)
+
+
+def memory(repo: str, mtp: bool | None = None) -> dict | None:
+    """The vllm_mem field for a run of `repo`; mtp: whether it speculated with the MTP head (default: NemoChonk's runs did)."""
+    c = CHECKPOINTS.get(repo)
+    if not c:
+        return None
+    mtp = (c["base"] in MTP_KV) if mtp is None else mtp
+    embed, ngram, mtp_w = c["embed"] / GB, c["ngram"] / GB, (c["mtp"] / GB if mtp else 0.0)
+    weights = (c["files"] - c["embed"] - c["ngram"] - c["mtp"]) / GB
+    kv, mkv = KV[c["base"]], (MTP_KV.get(c["base"]) if mtp else None)
+    m = {"repo": repo, "revision": c["rev"], "weights_gb": round(weights, 2), "embed_gb": round(embed, 2),
+         "ngram_gb": round(ngram, 2), "mtp_gb": round(mtp_w, 2), "kv": dict(kv, at=AT), "mtp_kv": dict(mkv, at=AT) if mkv else None,
+         "kv_dtype": "fp8" if c["base"] == "NemoChonk-Nano-95B-A7B" else "bf16", "work_gb": OVERHEAD_GB}
+    v = sum(tenth(x) for x in (m["weights_gb"], m["embed_gb"], m["mtp_gb"], kv["lin"] + kv["fix"], OVERHEAD_GB)) \
+        + (tenth(mkv["lin"] + mkv["fix"]) if mkv else 0)
+    m["vram_gb"] = v / 10
+    m["unified_gb"] = (v + tenth(m["ngram_gb"])) / 10
+    return m
+
+
+def row_repo(r: dict) -> str | None:
+    return r.get("repo") or REPO_BY_ROW.get((r.get("org"), r.get("family"), r.get("quant")))
+
+
+def apply(rows: list[dict]) -> list[str]:
+    """Set vllm_mem on the vLLM rows; returns the rows' names that have no checkpoint figures yet."""
+    missing = []
+    for r in rows:
+        if r.get("engine") != "vLLM":
+            continue
+        m = memory(row_repo(r) or "")
+        if m:
+            r["vllm_mem"] = m
+        else:
+            missing.append(r.get("model"))
+    return missing
+
+
+def check():
+    """Recount CHECKPOINTS from the Hub's safetensors headers."""
+    import struct
+    from huggingface_hub import HfApi, HfFileSystem
+    api, fs, ok = HfApi(), HfFileSystem(), True
+    for repo, c in CHECKPOINTS.items():
+        files = {s.rfilename: s.size for s in api.model_info(repo, revision=c["rev"], files_metadata=True).siblings
+                 if s.rfilename.endswith(".safetensors")}
+        n = {"files": sum(files.values()), "embed": 0, "ngram": 0, "mtp": 0}
+        for f in files:
+            with fs.open(f"{repo}@{c['rev']}/{f}", "rb", block_size=1 << 20) as fh:
+                h = json.loads(fh.read(struct.unpack("<Q", fh.read(8))[0]))
+            for t, ti in h.items():
+                if t == "__metadata__":
+                    continue
+                size = ti["data_offsets"][1] - ti["data_offsets"][0]
+                if re.match(r"mtp[._]", t):
+                    n["mtp"] += size
+                elif "ngram_embedding" in t or "ngram_heads" in t:
+                    n["ngram"] += size
+                elif re.search(r"(^|\.)embed_tokens\.|^tok_embeddings\.", t):
+                    n["embed"] += size
+        same = all(n[k] == c[k] for k in n)
+        ok &= same
+        print(("ok  " if same else "DIFF"), repo, {k: (c[k], n[k]) for k in n if n[k] != c[k]} or "")
+    return ok
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        sys.exit(0 if check() else 1)
+    src, out = sys.argv[1:3]
+    data = json.loads(Path(src).read_text())
+    missing = apply(data["rows"])
+    Path(out).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    for r in data["rows"]:
+        if r.get("vllm_mem"):
+            m = r["vllm_mem"]
+            print(f"{m['vram_gb']:5.1f} GB VRAM  {m['unified_gb']:5.1f} GB unified  {r['model']}")
+    if missing:
+        print("no figures (add the checkpoint to CHECKPOINTS):", ", ".join(missing))
