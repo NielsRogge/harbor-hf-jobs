@@ -142,14 +142,14 @@ def _base_env(dockerfile: Path) -> dict[str, str]:
 
 def dockerfile_env(dockerfile: Path) -> dict[str, str]:
     """The environment a container of this (single-stage) Dockerfile starts with."""
-    from harbor_hf.hf_jobs import _substitute
+    from harbor_hf.dockerfile_replay import substitute
 
     env = _base_env(dockerfile)
     for line in _logical_lines(dockerfile.read_text()):
         tokens = line.split(None, 1)
         if len(tokens) == 2 and tokens[0].upper() == "ENV":
             for k, v in _env_pairs(tokens[1]):
-                env[k] = _substitute(v, env)
+                env[k] = substitute(v, env)
     return env
 
 
@@ -157,7 +157,7 @@ def _export_path(dockerfile: Path) -> int:
     """Prefix shell-form RUN steps after an ``ENV PATH`` with ``export PATH=...;``."""
     import shlex
 
-    from harbor_hf.hf_jobs import _substitute
+    from harbor_hf.dockerfile_replay import substitute
 
     lines, env, n = _logical_lines(dockerfile.read_text()), None, 0
     for i, line in enumerate(lines):
@@ -169,7 +169,7 @@ def _export_path(dockerfile: Path) -> int:
             for k, v in _env_pairs(tokens[1]):
                 if env is None:
                     env = _base_env(dockerfile)
-                env[k] = _substitute(v, env)
+                env[k] = substitute(v, env)
         elif op == "RUN" and env and "PATH" in env and not tokens[1].lstrip().startswith(("[", "<<", "--")):
             lines[i] = f"RUN export PATH={shlex.quote(env['PATH'])}; {tokens[1]}"
             n += 1

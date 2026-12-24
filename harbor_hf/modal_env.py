@@ -207,15 +207,15 @@ print("tcp:1.1.1.1:443", ip())
 
     async def _preinstall_agent(self) -> None:
         """HF_JOBS_AGENT_PREINSTALL=<agent>@<version>: the HF backend's install script, as root."""
-        from harbor_hf.hf_jobs import _PREINSTALL
+        from harbor_hf.agent_install import install_script
 
-        agent, _, version = os.environ["HF_JOBS_AGENT_PREINSTALL"].partition("@")
-        res = await self._sdk_exec(_PREINSTALL[agent].replace("{version}", version), cwd="/",
+        spec = os.environ["HF_JOBS_AGENT_PREINSTALL"]
+        res = await self._sdk_exec(install_script(spec), cwd="/",
                                    timeout_sec=1200)
         if res.return_code != 0:
-            raise RuntimeError(f"Preinstalling {agent}@{version} failed: "
+            raise RuntimeError(f"Preinstalling {spec} failed: "
                                f"{(res.stdout or '')[-1500:]}{(res.stderr or '')[-1500:]}")
-        self.logger.info(f"Preinstalled {agent}@{version}: {(res.stdout or '').strip()[-200:]}")
+        self.logger.info(f"Preinstalled {spec}: {(res.stdout or '').strip()[-200:]}")
 
     async def _start_model_relay(self) -> None:
         """relay.py on the orchestrator (one per trial) + the in-sandbox end of the tunnel."""
