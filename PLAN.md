@@ -1354,3 +1354,9 @@ built at HEAD (rows) and then given the code archive + GIT_REF of 68a0bd2 (212 K
 <scratchpad>/code_old.b64 / code_old.ref, swapped in by a short script before submit_dry. Lasting fix needed: drop
 publishing-only scripts (space_*.py, grade_results_json.py, harbor_hf/ties.py, ...) from launch_job.sh's archive, or
 send fewer specs. Helper adding memory figures/breakdown for vLLM rows (NemoChonk MXFP4 etc.), user request ~10:40.
+~11:12 controller 6b2cfdf3b24e6835cb63c2df (sources 6b2be735 / our dry 6b2cfcc0b24e6835cb63c0b3 / 6b2c399f): adds
+glm-tb21-pi glm-deepswe-pi req-tb21-pi req-deepswe-pi (priority; builds OpenEvals/llama-cpp-glm54-build and
+OpenEvals/llama-cpp-gigachat4-build uploaded by CPU jobs). GLM-5.4 had no GPU probe: its first jobs are the probe (watch
+the logs). Submitting a dry source now needs ALLOW_DRY_SOURCE=1 with the worktree's gpu_queue.py submit checks patched
+(PR 50 refuses submit while a controller runs) plus the 68a0bd2 code archive (request size). vLLM rows got memory
+breakdowns (Space 4e7a0861; field vllm_mem; PR #58 keeps it across build_tb_json rebuilds, not merged yet).
