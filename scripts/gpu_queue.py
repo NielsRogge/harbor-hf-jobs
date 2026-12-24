@@ -679,7 +679,12 @@ def main() -> None:
                 s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
         packed = base64.b64encode(zlib.compress(json.dumps(allq).encode(), 9)).decode()
         assert len(packed) < 120_000, len(packed)
-        print("specs to send:", {name: len(q) for name, q in allq.items()})
+        env = {**shared, "QUEUE_B64": packed,
+               "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)}
+        print("specs to send:", {name: len(q) for name, q in allq.items()},
+              f"request ~{len(json.dumps(env)) // 1024} KiB (archive {sum(map(len, shared.values()))}, queue {len(packed)} chars)")
+        if len(json.dumps(env)) > 255_000:  # the command, labels and secret come on top; Jobs refuses > ~256 KiB
+            sys.exit("Request too large for HF Jobs: submit fewer suites, or trim scripts/job_archive.txt")
         # The controller runs scripts/gpu_queue.py from the specs' own code archive (same GIT_REF), not a second
         # copy: with both, the request reached Jobs' ~256 KiB limit (2026-12-23).
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
@@ -687,8 +692,7 @@ def main() -> None:
                                  "for i in $(seq 0 99); do v=CODE_B64_$i; [ -n \"${!v:-}\" ] || break; printf '%s' \"${!v}\"; done"
                                  " | base64 -d | tar -xJ -C /code "
                                  f"&& python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
-                        env={**shared, "QUEUE_B64": packed,
-                             "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)},
+                        env=env,
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                         labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)[:100]})
         print("controller job", j.id)
