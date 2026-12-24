@@ -1425,3 +1425,10 @@ log shows thinkingLevel xhigh. Swift FP8 / API xhigh reruns: user "We can do tho
 queued (NAL s.11 in every revision incl. the first, a3a0fa4d; its Apache LICENSE covers Meta's base model only).
 Loyal-Puli-30B (1.0) was also under NAL since 2026-12-22 when we ran it (my licence check missed it); user: keep its
 traces, don't publish.
+17:30 (2026-12-24): user asked to review codex refactor PRs #67-#69: all correct, merged into main (#67 offline CI,
+#69 hf_jobs split into hf_exec/hf_network/hf_flavors/dockerfile_replay/agent_install, #68 suite catalog moved to
+scripts/queue_suites.py + spec building to scripts/queue_build.py; gpu_queue.py is controller-only; _REP is now
+REPEAT_ROWS). main merged into the work branch via PR #77 (dc92294): 114 tests pass; specs of 12 suites identical apart
+from GIT_REF/archive; archive 177,920 chars. New suites/rows now go in scripts/queue_suites.py. The submit checks for the
+ALLOW_DRY_SOURCE worktree patch are unchanged in scripts/gpu_queue.py. The next queue rebuild ships the split hf_jobs code
+to every new job: watch the first launches for sandbox errors.
