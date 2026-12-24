@@ -29,7 +29,7 @@ class Fixture:
 
     def build(self, n=3):
         data, outcomes = bi.build(bi.Results("ds", local=self.dirs["ds"]), bi.Results("tb", local=self.dirs["tb"]), TB, n)
-        return {r["key"]: r for r in data["rows"]}, outcomes, data
+        return {r["key"]: r for r in data["rows"] + data["unranked"]}, outcomes, data
 
 
 class BuildIndexTest(unittest.TestCase):
@@ -46,12 +46,12 @@ class BuildIndexTest(unittest.TestCase):
                                          (60, 62, 61.80), (0, 9, 5.10)]:
             r = {**bi.bench_fields("deepswe", [{t: float(i < solved) for i, t in enumerate(DS)}], DS, [[]], 110, True),
                  **bi.bench_fields("tb21", [{t: float(i < tb_solved) for i, t in enumerate(TB)}], TB, [[]], 85, False)}
-            self.assertEqual(bi.index_fields(r)["index_v1"], index)
+            self.assertEqual(bi.index_fields(r)["index"], index)
 
     def test_published_deepswe_interval(self):
         # PLAN.md: Muse Glimmer 1.5 Q8_0, 83/113, 73.5%, CI 64.6-80.7
         r = bi.bench_fields("deepswe", [{t: float(i < 83) for i, t in enumerate(DS)}], DS, [[]], 110, True)
-        self.assertEqual((r["deepswe_score"], r["deepswe_ci_low"], r["deepswe_ci_high"]), (73.5, 64.6, 80.7))
+        self.assertEqual((r["deepswe"], r["deepswe_ci_low"], r["deepswe_ci_high"]), (73.5, 64.6, 80.7))
 
     def test_run_order_not_alphabetical(self):
         # The migration run is newer than deepswe40-pi, although it sorts before it.
@@ -59,7 +59,7 @@ class BuildIndexTest(unittest.TestCase):
         self.f.run("ds", "deepswe-pi-mig-qwen4-q4-1", set(DS[:40]), DS)
         self.f.run("tb", "tb21-pilot2-pi-qwen4-ud-q4-k-xl", set(), TB)
         rows, _, _ = self.f.build()
-        self.assertEqual(rows["qwen4-q4"]["deepswe_score"], round(100 * 40 / 113, 1))
+        self.assertEqual(rows["qwen4-q4"]["deepswe"], round(100 * 40 / 113, 1))
 
     def test_repeats_are_averaged_per_task(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(), DS)
@@ -71,14 +71,14 @@ class BuildIndexTest(unittest.TestCase):
         self.f.run("tb", "rep2-tb21-pi-qwen4-q8", set(TB), TB)
         rows, outcomes, _ = self.f.build()
         r = rows["qwen4-q8"]
-        self.assertEqual(r["deepswe_score"], 50.0)
-        self.assertEqual(r["tb21_score"], 75.0)
+        self.assertEqual(r["deepswe"], 50.0)
+        self.assertEqual(r["tb21"], 75.0)
         self.assertEqual((r["deepswe_attempts"], r["tb21_attempts"], r["index_attempts"]), (2, 2, 2))
         self.assertEqual(r["deepswe_attempt_scored"], [113, 113, 29])
         self.assertEqual(r["deepswe_attempt_scores"], [0.0, 100.0, None])
         self.assertEqual(outcomes[r["model"]]["deep-swe"][DS[0]], [0.0, 1.0])
         first, _, _ = self.f.build(1)
-        self.assertEqual((first["qwen4-q8"]["deepswe_score"], first["qwen4-q8"]["index_v1"]), (0.0, 25.0))
+        self.assertEqual((first["qwen4-q8"]["deepswe"], first["qwen4-q8"]["index"]), (0.0, 25.0))
 
     def test_unscored_counts_zero_and_minimum(self):
         for key, n in (("qwen4-q8", 110), ("tcap-q8", 109)):
@@ -88,10 +88,10 @@ class BuildIndexTest(unittest.TestCase):
         # a repeat does not lift a row over the first attempt's minimum
         self.f.run("ds", "rep2-deepswe-pi-tcap-q8-1", set(DS), DS)
         rows, _, _ = self.f.build()
-        self.assertEqual((rows["qwen4-q8"]["deepswe_score"], rows["qwen4-q8"]["tb21_score"]), (97.3, 96.6))
-        self.assertEqual(rows["qwen4-q8"]["index_status"], "official")
-        self.assertIsNone(rows["tcap-q8"]["index_v1"])
-        self.assertEqual(rows["tcap-q8"]["index_status"], "incomplete")
+        self.assertEqual((rows["qwen4-q8"]["deepswe"], rows["qwen4-q8"]["tb21"]), (97.3, 96.6))
+        self.assertEqual(rows["qwen4-q8"]["status"], "official")
+        self.assertIsNone(rows["tcap-q8"]["index"])
+        self.assertEqual(rows["tcap-q8"]["status"], "incomplete")
 
     def test_row_keys_do_not_leak(self):
         # muse15ac-iq2xxs vs -iq2xxsrm, qwen4-exl3 vs -exl3-16gb
@@ -136,23 +136,40 @@ class BuildIndexTest(unittest.TestCase):
         api = mock.Mock()
         api.get_paths_info.return_value = [SimpleNamespace(last_commit=SimpleNamespace(date=when))]
         out = self.f.dirs["ds"].parent / "index.json"
-        out.write_text(json.dumps({"rows": [{"model": "x", "index_v1": 1.0}]}))
-        ours = {"rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index_v1": 1.0, "index_rank": 1, "deepswe_score": 1.0,
-                          "tb21_score": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
+        out.write_text(json.dumps({"rows": [{"model": "x", "index": 1.0}]}))
+        ours = {"unranked": [], "rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index": 1.0, "rank": 1, "deepswe": 1.0,
+                          "tb21": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
         with mock.patch("huggingface_hub.HfApi", return_value=api), mock.patch("huggingface_hub.hf_hub_download", return_value=str(out)), \
                 mock.patch.object(bi.tb.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
                 mock.patch.object(bi, "build", return_value=(ours, {})), redirect_stdout(io.StringIO()):
             self.assertEqual(bi.main([str(out.with_name("o.json")), "--compare-space"]), 0)
         self.assertEqual([c.args for c in results.call_args_list], [(bi.DEEPSWE_REPO, when), (bi.TB_REPO, when)])
 
+    def test_fields_the_page_reads(self):
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS[:50]), DS)
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB[:44]), TB)
+        _, _, data = self.f.build()
+        self.assertEqual([r["key"] for r in data["rows"]], ["qwen4-q8"])  # the page would draw a null index
+        r = data["rows"][0]
+        published = {"model", "deepswe_model", "status", "index", "index_ci_low", "index_ci_high", "deepswe", "deepswe_ci_low",
+                     "deepswe_ci_high", "deepswe_harness", "deepswe_passed", "deepswe_scored", "deepswe_total", "tb21",
+                     "tb21_ci_low", "tb21_ci_high", "tb21_scored", "tb21_total", "rank"}  # of the live file, 2026-12-24
+        self.assertEqual(published - set(r), set())
+        self.assertEqual((r["rank"], r["status"], r["deepswe_passed"]), (1, "official", 50))
+        self.assertEqual(r["deepswe_model"], "Qwen4 Q8_0 (llama.cpp, default, Pi)")
+
     def test_compare(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS), DS)
         self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB), TB)
         _, _, data = self.f.build()
         name = data["rows"][0]["model"]
-        self.assertEqual(bi.compare(data, {"rows": [{"model": name, "index_v1": 100.0}]}), [])
-        self.assertEqual(len(bi.compare(data, {"rows": [{"model": name, "index_v1": 99.95}]})), 1)
-        self.assertEqual(len(bi.compare(data, {"rows": [{"model": "other", "index_v1": 1.0}]})), 2)
+        self.assertEqual(bi.compare(data, {"rows": [{"model": name, "index": 100.0}]}), [])
+        self.assertEqual(len(bi.compare(data, {"rows": [{"model": name, "index": 99.95}]})), 1)
+        self.assertEqual(len(bi.compare(data, {"rows": [{"model": "other", "index": 1.0}]})), 2)
+        self.assertEqual(bi.compare(data, {"rows": [{"model": name, "index": 99.99}]}), [])  # rounding
+        self.assertEqual(len(bi.compare(data, {"rows": [{"model": name, "index": 100.0, "deepswe_ci_low": 90.0}]})), 1)
+        unranked = data["unranked"][0]["model"]
+        self.assertIn("unranked here", bi.compare(data, {"rows": [{"model": name, "index": 100.0}, {"model": unranked, "index": 5.0}]})[0])
         with self.assertRaises(SystemExit):
             bi.compare(data, {"rows": [{"model": name}]})
 

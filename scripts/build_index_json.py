@@ -21,8 +21,11 @@ Score of a row, per benchmark:
      attempt 1 on the same tasks over 16 partial repeats on 2026-12-24, about 0 over 21 full ones).
   3. The benchmark's score is the mean over all its tasks x100, tasks no attempt scored counting 0, to 1 decimal.
 Index = (DeepSWE + TB 2.1) / 2, of the two rounded scores (as published: 61.9 and 76.1 give 69.00).
-A row is ranked (index_status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
-TB 2.1 tasks scored; otherwise index_v1 is null and index_status says incomplete.
+A row is ranked (in `rows`, status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
+TB 2.1 tasks scored. The others are in `unranked` (status incomplete, index null), which the page doesn't read.
+
+Field names are the ones the page reads (index, status, rank, deepswe, deepswe_passed, tb21, ...). The page lays a row
+over its DeepSWE board row (deepswe_model), so a new field here must not reuse a results.json name (base_model does: same value).
 """
 
 from __future__ import annotations
@@ -173,7 +176,8 @@ def bench_fields(p: str, attempts: list[dict[str, float]], ids: list[str], runs:
     tasks = per_task(used)
     xs = [sum(tasks[t]) / len(tasks[t]) if t in tasks else 0.0 for t in ids]
     m, lo, hi = interval(xs, len(used) > 1, wilson)
-    return {f"{p}_score": round(100 * m, 1), f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1),
+    passed = round(sum(xs), 2)  # a sum of task means, so fractional with repeats
+    return {p: round(100 * m, 1), f"{p}_passed": int(passed) if passed == int(passed) else passed, f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1),
             f"{p}_scored": len(attempts[0]), f"{p}_total": len(ids),
             # attempts with enough tasks scored to count as a full pass
             f"{p}_attempts": sum(len(a) >= need for a in attempts),
@@ -185,11 +189,11 @@ def bench_fields(p: str, attempts: list[dict[str, float]], ids: list[str], runs:
 def index_fields(r: dict) -> dict:
     """The index of a row from its two (rounded) benchmark scores, and its interval: sqrt(a^2 + b^2) / 2 of the
     two half-widths, per side."""
-    d, t = r["deepswe_score"], r["tb21_score"]
+    d, t = r["deepswe"], r["tb21"]
     idx = (d + t) / 2
     lo = math.hypot(d - r["deepswe_ci_low"], t - r["tb21_ci_low"]) / 2
     hi = math.hypot(r["deepswe_ci_high"] - d, r["tb21_ci_high"] - t) / 2
-    return {"index_v1": round(idx, 2), "index_ci_low": round(idx - lo, 1), "index_ci_high": round(idx + hi, 1)}
+    return {"index": round(idx, 2), "index_ci_low": round(idx - lo, 1), "index_ci_high": round(idx + hi, 1)}
 
 
 def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: int = MAX_ATTEMPTS) -> tuple[dict, dict]:
@@ -206,18 +210,21 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     rows, outcomes = [], {}
     for key, r, d_runs, t_runs in plan:
         d, t = grade(deepswe, d_runs, ds_ids, bad), grade(tb21, t_runs, tb21_ids, bad)
-        r = {"key": key, **r, **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True),
+        name = r["deepswe_model"]  # the DeepSWE board has a terminus-2 row too for most quants; this is the Pi one
+        r = {"key": key, "model": r["model"], "base_model": r["base_model"],
+             "deepswe_model": name if name.endswith(", Pi)") else name[:-1] + ", Pi)", "deepswe_harness": "Pi", **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True),
              **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False)}
         ok = r["deepswe_scored"] >= MIN_DEEPSWE and r["tb21_scored"] >= MIN_TB21
-        r.update(index_fields(r) if ok else {"index_v1": None, "index_ci_low": None, "index_ci_high": None})
-        r["index_status"] = "official" if ok else "incomplete"
+        r.update(index_fields(r) if ok else {"index": None, "index_ci_low": None, "index_ci_high": None})
+        r["status"] = "official" if ok else "incomplete"
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"])
         rows.append(r)
         outcomes[r["model"]] = {"deep-swe": per_task(counted(d, MIN_DEEPSWE)),
                                "terminal-bench-2-1": per_task(counted(t, MIN_TB21))}
-    rows.sort(key=lambda r: (r["index_v1"] is None, -(r["index_v1"] or 0), r["model"]))
+    unranked = [r for r in rows if r["index"] is None]
+    rows = sorted((r for r in rows if r["index"] is not None), key=lambda r: (-r["index"], r["model"]))
     for i, r in enumerate(rows, 1):
-        r["index_rank"] = i if r["index_v1"] is not None else None
+        r["rank"] = i
     meta = [
         {"label": "build", "value": f"Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, up to {max_attempts} attempt(s) "
          "per task, a repeat counting once it has the minimum of tasks scored: a task's score is its mean over the attempts that scored it, a benchmark's the mean over all its tasks x100, "
@@ -229,36 +236,36 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         {"label": "source", "value": f"{deepswe.repo}@{deepswe.revision}, {tb21.repo}@{tb21.revision}"},
         {"label": "updated", "value": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
     ]
-    return {"rows": rows, "meta": meta}, outcomes
+    return {"rows": rows, "unranked": unranked, "meta": meta}, outcomes
 
 
 # ---------------------------------------------------------------- comparing with a published index
 
 
-def compare(ours: dict, published, tol: float = 0.005) -> list[str]:
-    """Differences in index_v1 (and in every *_score both have) between our rows and a published index.json's,
-    matched by model name or by the DeepSWE board's name for the row."""
+def compare(ours: dict, published) -> list[str]:
+    """Differences between our ranked rows and a published index.json's, in every score and interval both have.
+    A 0.01 gap in the index is rounding: provisional rows were averaged before rounding their DeepSWE score."""
     theirs = published["rows"] if isinstance(published, dict) else published
-    ranked = [r for r in theirs if r.get("index_v1") is not None]
-    if not ranked:
-        raise SystemExit("the published file has no row with an index_v1: is it an index.json?")
-    by_name: dict[str, dict] = {}
-    for r in ours["rows"]:
-        for n in (r["deepswe_model"], r["model"]):
-            by_name.setdefault(n, r)
-    out, seen = [], set()
-    for p in ranked:
-        r = by_name.get(p["model"])
+    if not any(r.get("index") is not None for r in theirs):
+        raise SystemExit("the published file has no row with an index: is it an index.json?")
+    by_name = {r["model"]: r for r in ours["rows"]}
+    waiting = {r["model"]: r for r in ours["unranked"]}
+    out = []
+    for p in theirs:
+        name = p["model"]
+        r = by_name.pop(name, None)
         if r is None:
-            out.append(f"{p['model']}: published {p['index_v1']}, no such row here")
+            w = waiting.get(name)
+            out.append(f"{name}: published {p['index']}, " + (
+                f"unranked here: DeepSWE {w['deepswe']} ({w['deepswe_scored']}/113 scored), TB 2.1 {w['tb21']} "
+                f"({w['tb21_scored']}/88 scored)" if w else "no such row here"))
             continue
-        seen.add(r["key"])
-        for f in ["index_v1"] + [f for f in ("deepswe_score", "tb21_score") if p.get(f) is not None]:
-            if r[f] is None or abs(r[f] - p[f]) > tol:
-                out.append(f"{p['model']}: {f} published {p[f]}, here {r[f]}")
-    out += [f"{r['model']}: {r['index_v1']} here, not in the published index"
-            for r in ours["rows"] if r["index_v1"] is not None and r["key"] not in seen]
-    return out
+        gaps = [f"{f} published {p[f]}, here {r[f]}" for f in
+                [b + x for b in ("index", "deepswe", "tb21") for x in ("", "_ci_low", "_ci_high")]
+                if p.get(f) is not None and abs(r[f] - p[f]) > (0.015 if f == "index" else 0.005)]
+        if gaps:
+            out.append(f"{name}: " + "; ".join(gaps))
+    return out + [f"{r['model']}: {r['index']} here, not in the published index" for r in by_name.values()]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -293,9 +300,9 @@ def main(argv: list[str] | None = None) -> int:
     Path(a.out).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     if a.outcomes:
         Path(a.outcomes).write_text(json.dumps(outcomes, indent=1, ensure_ascii=False) + "\n")
-    for r in data["rows"]:
-        head = f"{r['index_rank']:3d} {r['index_v1']:6.2f}" if r["index_v1"] is not None else "  -      -"
-        print(f"{head}  DeepSWE {r['deepswe_score']:5.1f} {r['deepswe_attempt_scored']}  TB 2.1 {r['tb21_score']:5.1f} "
+    for r in data["rows"] + data["unranked"]:
+        head = f"{r['rank']:3d} {r['index']:6.2f}" if r["index"] is not None else "  -      -"
+        print(f"{head}  DeepSWE {r['deepswe']:5.1f} {r['deepswe_attempt_scored']}  TB 2.1 {r['tb21']:5.1f} "
               f"{r['tb21_attempt_scored']}  {r['model']}")
     if published is not None:
         diffs = compare(data, published)
