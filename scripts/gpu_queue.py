@@ -346,6 +346,11 @@ SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=Fal
 # only (VLLM_DOWNLOAD=1 since): its own suites, jobs n3nemo-<suite>-nemo-mxfp4[-<n>].
 _N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
+# Space model requests other than ThinkingCap NVFP4 and GigaChat4 are not worth running (user, 2026-12-24 ~10:00):
+# off the queue, running jobs cancelled. muse15-q5km stays (finished, published).
+_N3_DROPPED = {"muse15-q5kxl", "muse15np-lfq5km", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
+               "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s"}
+SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in SUITES["n3-tb21-pi"]["rows"] if r[0] not in _N3_DROPPED]
 SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
 SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
 # TB 4.1 at Max effort on NemoChonk MXFP4 / vLLM (user, 2026-12-23 ~11:15): Artificial Analysis' setup (32.8), to see how much
@@ -442,6 +447,17 @@ _NEUTRINO = [("neutrino2", "FERMION_MODEL=neutrino-2 FERMION_REPO=FermionResearc
 # no bytes for 5 min at effort high, 4 requests per GPU): a broken eval, not the model's level. Re-add once fixed.
 SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
 SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
+# AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (user, 2026-12-24 ~09:40: "queue ... (1-bit version) ... at the top of
+# the queue"; released 2026-12-23; GLM-5.4 License, Z.AI). 185 GB in 5 parts. Needs llama.cpp with GLM Loop support
+# (PR #35707, not in b13119): AtomicChat's tested commit AtomicBot-ai/llama.cpp 2f8813f, built into private
+# OpenEvals/llama-cpp-glm54-build. Embedded chat template (--jinja), generation_config sampling (temperature 1.0,
+# top-p 0.95). MLA cache ~25 GB per 262k slot, so 4 slots on h200x4. DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1,
+# Pi, priority, submitted first. Jobs glm-<suite>-glm54ac-iq1m[-<n>].
+_GLM = [("glm54ac-iq1m", "GGUF_REPO=AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF GGUF_QUANT=GSQ-RCO-IQ1_M "
+         "LLAMA_BUILD_REPO=OpenEvals/llama-cpp-glm54-build LLAMA_BUILD_FILE=llama-server-glm54-2f8813f-sm80-90-120.tgz "
+         "N_CONCURRENT=4 JOB_FLAVOR=h200x4 LLAMA_SAMPLING=--temp|1.0|--top-p|0.95", 1)]
+SUITES["glm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_GLM, priority=True)
+SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
@@ -454,6 +470,11 @@ _PULI = [("puli30b", f"VLLM_MODEL=LoyalAI/Loyal-Puli-30B VLLM_IMAGE=vllm/vllm-op
           "PI_CONTEXT_WINDOW=131072 VLLM_MAX_LEN=131072 N_CONCURRENT=4 JOB_FLAVOR=h200", 1)]
 SUITES["puli-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI, priority=True)
 SUITES["puli-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI, priority=True)
+# AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
+# (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
+_AC2 = [("muse15ac-gsqiq2xxss", _AC[0][1].replace("Uncensored-Q8_0", "Uncensored-GSQ-RCO-7950M-IQ2_XXS_S"), 1)]
+SUITES["ac2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_AC2)
+SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
