@@ -63,7 +63,7 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_repeats_are_averaged_per_task(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(), DS)
-        # attempt 2 in parts, and attempt 3 with one part only: tasks it lacks keep the mean of the first two
+        # attempt 2 in parts, and attempt 3 with one part only: not counted until it is complete
         self.f.run("ds", "rep2-deepswe-pi-qwen4-q8-1", set(DS), DS[:60])
         self.f.run("ds", "rep2-deepswe-pi-qwen4-q8-2", set(DS), DS[60:])
         self.f.run("ds", "rep3-deepswe-pi-qwen4-q8-1", set(DS), DS[:29])
@@ -71,12 +71,12 @@ class BuildIndexTest(unittest.TestCase):
         self.f.run("tb", "rep2-tb21-pi-qwen4-q8", set(TB), TB)
         rows, outcomes, _ = self.f.build()
         r = rows["qwen4-q8"]
-        self.assertEqual(r["deepswe_score"], round(100 * (29 * 2 / 3 + 84 / 2) / 113, 1))
+        self.assertEqual(r["deepswe_score"], 50.0)
         self.assertEqual(r["tb21_score"], 75.0)
         self.assertEqual((r["deepswe_attempts"], r["tb21_attempts"], r["index_attempts"]), (2, 2, 2))
         self.assertEqual(r["deepswe_attempt_scored"], [113, 113, 29])
         self.assertEqual(r["deepswe_attempt_scores"], [0.0, 100.0, None])
-        self.assertEqual(outcomes[r["model"]]["deep-swe"][DS[0]], [0.0, 1.0, 1.0])
+        self.assertEqual(outcomes[r["model"]]["deep-swe"][DS[0]], [0.0, 1.0])
         first, _, _ = self.f.build(1)
         self.assertEqual((first["qwen4-q8"]["deepswe_score"], first["qwen4-q8"]["index_v1"]), (0.0, 25.0))
 

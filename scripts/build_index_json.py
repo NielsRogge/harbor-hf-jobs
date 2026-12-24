@@ -16,7 +16,9 @@ Score of a row, per benchmark:
   1. Attempt 1 is the runs the boards use (deepswe_runs / build_tb_json.first_attempt_runs, in that order);
      attempt n >= 2 is rep<n>-deepswe-pi-<row>-<k> / rep<n>-tb21-pi-<row>, then its -fix reruns. Within an
      attempt the last run that scored a task wins.
-  2. A task's score is its mean over the attempts that scored it.
+  2. A task's score is its mean over the attempts that scored it. A repeat counts only once it has the first
+     attempt's minimum of tasks scored (below): an unfinished one is skewed towards passes (3 to 5 points above
+     attempt 1 on the same tasks over 16 partial repeats on 2026-12-24, about 0 over 21 full ones).
   3. The benchmark's score is the mean over all its tasks x100, tasks no attempt scored counting 0, to 1 decimal.
 Index = (DeepSWE + TB 2.1) / 2, of the two rounded scores (as published: 61.9 and 76.1 give 69.00).
 A row is ranked (index_status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
@@ -147,6 +149,11 @@ def per_task(attempts: list[dict[str, float]]) -> dict[str, list[float]]:
     return out
 
 
+def counted(attempts: list[dict[str, float]], need: int) -> list[dict[str, float]]:
+    """The first attempt, and each repeat with at least `need` tasks scored."""
+    return attempts[:1] + [a for a in attempts[1:] if len(a) >= need]
+
+
 def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float, float]:
     """Mean and 95% interval over the tasks: Wilson for DeepSWE's 0/1 scores of one attempt (as on its board),
     else a t-interval of the per-task means (as on the TB boards)."""
@@ -162,12 +169,13 @@ def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float
 
 def bench_fields(p: str, attempts: list[dict[str, float]], ids: list[str], runs: list[list[str]], need: int,
                  wilson: bool) -> dict:
-    tasks = per_task(attempts)
+    used = counted(attempts, need)
+    tasks = per_task(used)
     xs = [sum(tasks[t]) / len(tasks[t]) if t in tasks else 0.0 for t in ids]
-    m, lo, hi = interval(xs, any(attempts[1:]), wilson)
+    m, lo, hi = interval(xs, len(used) > 1, wilson)
     return {f"{p}_score": round(100 * m, 1), f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1),
             f"{p}_scored": len(attempts[0]), f"{p}_total": len(ids),
-            # attempts with enough tasks scored to count as a full pass; a partial one still enters the task means
+            # attempts with enough tasks scored to count as a full pass
             f"{p}_attempts": sum(len(a) >= need for a in attempts),
             f"{p}_attempt_scored": [len(a) for a in attempts],
             f"{p}_attempt_scores": [round(100 * sum(a.values()) / len(ids), 1) if len(a) >= need else None for a in attempts],
@@ -205,13 +213,14 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         r["index_status"] = "official" if ok else "incomplete"
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"])
         rows.append(r)
-        outcomes[r["model"]] = {"deep-swe": per_task(d), "terminal-bench-2-1": per_task(t)}
+        outcomes[r["model"]] = {"deep-swe": per_task(counted(d, MIN_DEEPSWE)),
+                               "terminal-bench-2-1": per_task(counted(t, MIN_TB21))}
     rows.sort(key=lambda r: (r["index_v1"] is None, -(r["index_v1"] or 0), r["model"]))
     for i, r in enumerate(rows, 1):
         r["index_rank"] = i if r["index_v1"] is not None else None
     meta = [
         {"label": "build", "value": f"Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, up to {max_attempts} attempt(s) "
-         "per task: a task's score is its mean over the attempts that scored it, a benchmark's the mean over all its tasks x100, "
+         "per task, a repeat counting once it has the minimum of tasks scored: a task's score is its mean over the attempts that scored it, a benchmark's the mean over all its tasks x100, "
          "tasks without a reward counting 0. index_attempts is the number of full attempts on both benchmarks. "
          f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt. "
          "Built by scripts/build_index_json.py in harbor-hf-jobs."},
