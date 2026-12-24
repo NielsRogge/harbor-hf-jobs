@@ -359,6 +359,11 @@ SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
 # Timeout reruns (tb41-res-<row>-fix) for the Magnitude/AtomicChat Muse rows too, except AtomicChat IQ2_XXS: it loops until
 # the agent time limit (TB 2.1 10%), so reruns would only spend GPU time (user, 2026-12-22: skip its TB 4.1 reruns).
 SUITES["tb41-res-fix"] = dict(SUITES["tb41-res-fix"], rows=SUITES["tb41-res-fix"]["rows"] + _MAG)  # muse15ac-iq2xxs: its unscored tasks too, deferred (2026-12-23)
+# User 2026-12-24 07:30: the unfinished tasks of the TB 4.1 second attempts cancelled by the low-row deferral (2026-12-23)
+# rerun at the end of the queue (rows are in deferred_low.json, so their specs are deferred). FIX_TASKS={row: [tasks]}
+# (<scratchpad>/tb41_pv2_rest.json), jobs tb41-pv2-<row>-fix[-<n>], read as attempt 2 by scripts/build_tb_json.py.
+# AtomicChat IQ2_XXS excluded (user: drop its gap fill).
+SUITES["tb41-pv2-rest"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb41-pv2", max_part=12)
 # Flint v1.1 off TB 4.1 (user, 2026-12-21: "will score 0 (or near 0) on TB 4.1 ... feel free to replace it"):
 # no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
 for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):

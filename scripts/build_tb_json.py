@@ -277,6 +277,8 @@ def build(board, running):
             return [f"{x}-seg{k}" for k in ks] + [x]
         runs = [y for x in runs for y in with_segs(x)]
         r2runs = with_segs(r2) if r2 else []
+        # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
+        r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
         if not runs:
             r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued"})
             rows.append(r)
