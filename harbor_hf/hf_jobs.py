@@ -149,7 +149,9 @@ from harbor_hf.image_files import fetch_image_paths, is_image_ref
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
-from harbor_hf.dockerfile import _Instr, _parse_dockerfile, prefix_image, replayable, split_prefix
+from harbor_hf.dockerfile import (
+    _Instr, _parse_dockerfile, build_context, prefix_image, replayable, split_prefix, task_image_context,
+)
 
 # Output of a Dockerfile RUN step that failed on a download rather than on the step itself.
 _TRANSIENT_FETCH = re.compile(
@@ -973,30 +975,9 @@ class HFJobsEnvironment(BaseEnvironment):
             dynamic_network_policy=True,
         )
 
-    @staticmethod
-    def _task_image_context(environment_dir: Path) -> Path | None:
-        """For a `verifier_image = "task"` grader: the task's environment/ to build from.
-
-        Harbor hands the verifier environment the task's tests/ dir. When that has no
-        Dockerfile and the task declares `verifier_image = "task"`, the grader image is
-        the task's own image plus tests/ at /tests (as the PLE kit builds it:
-        `FROM <task image>` + `COPY . /tests`).
-        """
-        if (environment_dir / "Dockerfile").exists():
-            return None
-        task_dir = environment_dir.parent
-        env_dir = task_dir / "environment"
-        try:
-            meta = tomllib.loads((task_dir / "task.toml").read_text()).get("metadata", {})
-        except (OSError, tomllib.TOMLDecodeError):
-            return None
-        if meta.get("verifier_image") == "task" and (env_dir / "Dockerfile").exists():
-            return env_dir
-        return None
-
     @property
     def _build_context(self) -> Path:
-        return self._task_image_context(self.environment_dir) or self.environment_dir
+        return build_context(self.environment_dir)
 
     @property
     def _dockerfile(self) -> Path:
@@ -1004,7 +985,7 @@ class HFJobsEnvironment(BaseEnvironment):
 
     @override
     def _validate_definition(self):
-        if self._task_image_context(self.environment_dir) is not None:
+        if task_image_context(self.environment_dir) is not None:
             return
         require_agent_environment_definition(
             self.environment_dir, docker_image=self.task_env_config.docker_image
@@ -1212,7 +1193,7 @@ class HFJobsEnvironment(BaseEnvironment):
                 await self._replay(instrs[replay_from:])
             else:
                 await self._replay(instrs[instrs.index(froms[0]) + 1 :])
-        if self._task_image_context(self.environment_dir) is not None:
+        if task_image_context(self.environment_dir) is not None:
             # Grader image = task image + tests/ (COPY . /tests).
             await self.upload_dir(self.environment_dir, "/tests")
             self.logger.info("Task-image grader: task image ready, tests/ copied to /tests")
