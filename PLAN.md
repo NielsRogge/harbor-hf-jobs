@@ -1244,3 +1244,13 @@ New timeouts: mag-tb41-pi muse15ac-iq2xxsrm (first TB 4.1 attempt, a deferred <5
 DeepSWE results.json 190360b6, tb21.json fb27a801, index.json cad583fe. E.g. AtomicChat IQ2_XXS_RM index 56.2 -> 61.45
 (#44 -> #20), Uncensored Q4_K_M 68.75 -> 70.05, Unsloth NVFP4 70.25 -> 70.7. Cost/GPU-hours columns still exclude the reruns.
 index.html notes don't mention the reruns yet.
+
+**2026-12-24 03:38 check.** One controller (6b2c6d84). H200 49-50/50 (all queue). RTX: queue 15 + project=farm 17 = 32/15;
+the controller only launches RTX when the namespace total is <=15, the farm bursts push it over (not ours, not touched).
+Busy slots 116/328 = 35% over 62 jobs: 24 LFM3 DeepSWE jobs on H200 average 13% (8 slots each, trials sit in the verifier /
+sandbox phase, Harbor logs "maximum time in concurrency queue reached"; the 1.7B model finishes its turns fast). LFM3 has no
+pending specs left (16 done, 25 live), so this ends as they finish. Queue: 379 completed, 50 live, 390 pending; no new
+timeouts or errors. Other session's ora-puli DeepSWE jobs fail in ~1 min ("Checksum failed for README.md" in
+/models/puli/unpack.py) and get relaunched: told session_011AHARPkS63JexQshFTRLhG, not touched. No new broken evals; LOW:
+lfm3-q4km TB 2.1 4.7% after 85 (first attempt, runs to the end). TB 4.1 board republished (d6fc3af9): Uncensored Q8_0 18.0,
+IQ3_S_RCO 15.0, IQ3_XXS 12.0 (complete); Q4_K_M, Magnitude IQ3_XXS / IQ2_XXS still running.
