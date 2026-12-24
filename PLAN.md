@@ -1432,3 +1432,8 @@ REPEAT_ROWS). main merged into the work branch via PR #77 (dc92294): 114 tests p
 from GIT_REF/archive; archive 177,920 chars. New suites/rows now go in scripts/queue_suites.py. The submit checks for the
 ALLOW_DRY_SOURCE worktree patch are unchanged in scripts/gpu_queue.py. The next queue rebuild ships the split hf_jobs code
 to every new job: watch the first launches for sandbox errors.
+17:29 (2026-12-24): another session swapped the controller at the user's request: NEW CONTROLLER 6b2d55fbb24e6835cb64cfba
+(sources 6b2be735 / 6b2d4e63 / 6b2c399f / 6b2d55f0b24e6835cb64cf85). The last source holds puli15-tb21-pi__puli15 (Loyal
+Puli 1.5, TB 2.1, 1 H200), from PR #78 (open, not merged by this session). That session says the user confirmed Loyal AI
+gave permission; this session has asked the user to confirm. Until confirmed here: keep that source on controller swaps
+(don't drop another session's queued work) but don't read puli15 traces, score or publish them; leave PR #78 to that session.
