@@ -1479,3 +1479,9 @@ replaces nanb43-bf16 on TB 2.1 + DeepSWE; GGUF quants' DeepSWE paused (TB 2.1 st
 (DeepSWE q8 x4, bf16 x4, q4km x4; TB 2.1 bf16). bf16v jobs launched 20:32. Corrected llama.cpp speed test (fa on/off, KV
 q8_0 vs f16, llama-bench, server log) job 6b2d8132b24e6835cb6547ed (h200, 90 min, label project=nanbbench; files
 $S/nbench). GigaChat4 DeepSWE 0/35: diagnosed weak model (2 trials replayed: hidden tests fail on real gaps), eval works.
+21:24 (2026-12-24): Nanbeige speed test (job 6b2d8132, Q8_0, one H200): flash attention over a quantized KV cache is the
+bottleneck (4 requests at 100k: q8_0 KV 9.6 tok/s per request, f16 KV 42.8; 32k: 26 vs 83; fa off no better). User
+approved: PR #81 gives nanb43-q8 / nanb43-q4km f16 KV, 131072 ctx per slot (Q4_K_M 3 slots on RTX) and resumes their
+DeepSWE runs (nanb-deepswe-pi: bf16v + q8 + q4km; ROW_TASKS row_tasks_nanb.json maps all three to 113 tasks). Their
+running TB 2.1 jobs keep quantized KV at 262k. NEW CONTROLLER 6b2d8d57b24e6835cb6576b4 (sources 6b2be735 / our dry
+6b2d8d2ab24e6835cb6575c3 / 6b2c399f / puli15 6b2d55f0).
