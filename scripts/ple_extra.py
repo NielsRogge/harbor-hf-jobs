@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PLE + Pi for the Local LLM Leaderboard rows not covered by scripts/ple_quants.sh (PLAN.md step 1):
 NVFP4, the API reference rows and the three DeepSeek-V4.1-Flash GGUFs. Serving settings follow
-their DeepSWE runs (scripts/gpu_queue.py ROWS).
+their DeepSWE runs (scripts/queue_suites.py ROWS).
 
 Each row is split into `parts` jobs (one GPU job each; API rows run on cpu-basic). One pass
 launches every not-yet-launched part that fits under both caps in AGENTS.md (H200 <= 50,

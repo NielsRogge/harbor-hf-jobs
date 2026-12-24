@@ -292,14 +292,14 @@ the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothin
 the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
 
 **Index subset.** The local-LLM leaderboard's intelligence index runs DeepSWE on the 40 tasks in
-`harbor_hf/benchmarks/subsets/deep-swe-40.txt` (suite `deepswe40-pi` in `scripts/gpu_queue.py`; how
+`harbor_hf/benchmarks/subsets/deep-swe-40.txt` (suite `deepswe40-pi` in `scripts/queue_suites.py`; how
 they were chosen is in `docs/intelligence_index.md`). It tracks the full 113 tasks at about a third
 of the agent time. The profile's `scoring.task_sets.index-40` (`TASKS=set:index-40[:I/N]`,
 `harbor_hf.scoring --task-set index-40`) is an earlier stratified-random 40 and is superseded.
 
 **Adding a model to the leaderboard.** Its rows go in `harbor_hf/models.yaml` (one per quant: repo, serving
 settings, GPU, leaderboard names); the file's header explains the fields. Then name their keys in a suite in
-`scripts/gpu_queue.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
+`scripts/queue_suites.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
 labels are built from it, and that is how the queue knows what has already run.
 
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
@@ -343,7 +343,7 @@ OpenEvals' private datasets, and it publishes nothing. Its docstring has the sco
 
 ```bash
 pip install huggingface_hub==2.4.0 pyyaml
-# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/gpu_queue.py)
+# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/queue_suites.py)
 python3 scripts/build_index_json.py index.json
 # First attempts only and ungraded tasks as 0, as the index was published up to 2026-12-24, checked against the
 # live file. Reads the traces as they were when that file was published (--as-of picks another time).

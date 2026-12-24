@@ -1,0 +1,123 @@
+"""Build local queue specs by capturing launch_job.sh with a stand-in hf executable."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from math import ceil
+from pathlib import Path
+
+from scripts.queue_suites import ROWS, SUITES, parse_settings
+
+ROOT = Path(__file__).resolve().parents[1]
+SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
+
+FAKE_HF = r"""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+if a[:2] != ["jobs", "run"]:
+    sys.exit(0)
+a = a[2:]; spec = {"env": {}, "labels": {}, "expose": []}; pos = []; i = 0
+while i < len(a):
+    x = a[i]
+    if x == "--detach": i += 1; continue
+    if x in ("--flavor", "--timeout", "--namespace"): spec[x[2:]] = a[i + 1]; i += 2; continue
+    if x == "--label": k, v = a[i + 1].split("=", 1); spec["labels"][k] = v; i += 2; continue
+    if x == "--expose": spec["expose"].append(int(a[i + 1])); i += 2; continue
+    if x == "--secrets-file":
+        spec["secrets"] = sorted(l.split("=", 1)[0] for l in open(a[i + 1]) if "=" in l); i += 2; continue
+    if x in ("-e", "--env"): k, v = a[i + 1].split("=", 1); spec["env"][k] = v; i += 2; continue
+    if x == "--env-file":
+        for l in open(a[i + 1]).read().splitlines():
+            if "=" in l and not l.startswith("#"):
+                k, v = l.split("=", 1); spec["env"][k] = v
+        i += 2; continue
+    pos = a[i:]; break
+spec["image"], spec["command"] = pos[0], pos[1:]
+with open(os.environ["GPU_QUEUE_CAPTURE"], "a") as f:
+    f.write(json.dumps(spec) + "\n")
+print("captured huggingface/000000000000000000000000")
+"""
+
+
+# Rows under 5% on a benchmark's first attempt: their remaining jobs on it go to the end of the queue (user, 2026-12-23).
+DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_text())
+
+
+def _bench(cfg: dict) -> str | None:
+    return "tb41" if str(cfg.get("subset") or "").startswith("terminal-bench-4.1") else None
+
+
+def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fine=(), fine_part=15):
+    """Yield the model, settings, queue key suffix, job name and tasks in launch order."""
+    for key, settings, parts in cfg.get("rows", ROWS):
+        if only and key not in only:
+            continue
+        selected = tasks
+        name = f"{suite}-{key}"
+        if row_tasks is not None:
+            selected = row_tasks.get(key)
+            if not selected:
+                continue
+            parts = max(parts, ceil(len(selected) / cfg["max_part"]))
+            # Only change the split of rows with no job launched yet.
+            if key in fine:
+                parts = max(parts, ceil(len(selected) / fine_part))
+        if fix is not None:
+            selected = fix.get(key)
+            if not selected:
+                continue
+            parts = ceil(len(selected) / cfg["max_part"]) if cfg.get("max_part") else 1
+            name = f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix"
+        for i in range(parts):
+            suffix = f"-{i + 1}" if parts > 1 else ""
+            part = selected if selected is None or parts == 1 else selected[i::parts]
+            yield key, settings, key + suffix, name + suffix, part
+
+
+def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
+    cfg = SUITES[suite]
+    # subset None: the profile's default tasks (all of them); TASKS is not set.
+    tasks = [t for t in (SUBSETS / cfg["subset"]).read_text().split() if t] if cfg.get("subset") else None
+    fix = json.loads(Path(os.environ["FIX_TASKS"]).read_text()) if cfg.get("fix") else None
+    row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
+    fine = []
+    if row_tasks is not None and os.environ.get("FINE_ROWS"):
+        fine = json.loads(Path(os.environ["FINE_ROWS"]).read_text()).get(suite, [])
+    plan = plan_parts(suite, cfg, only=only, tasks=tasks, row_tasks=row_tasks, fix=fix,
+                      fine=fine, fine_part=int(os.environ.get("FINE_PART", 15)) if fine else 15)
+    suite_env = parse_settings(cfg["env"])
+    specs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "hf").write_text(FAKE_HF)
+        os.chmod(Path(tmp) / "hf", 0o755)
+        cap = Path(tmp) / "cap.jsonl"
+        for key, settings, spec_key, job_name, part in plan:
+            base = {k: os.environ[k] for k in ("HOME", "HF_HOME", "HF_TOKEN") if k in os.environ}
+            env = dict(base, **suite_env, **parse_settings(settings),
+                       **({"TASKS": ",".join(part)} if part is not None else {}),
+                       JOB_NAME=job_name,
+                       HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=namespace,
+                       PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
+            assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]
+            cap.write_text("")
+            r = subprocess.run(["bash", "scripts/launch_job.sh"], cwd=ROOT, env=env,
+                               capture_output=True, text=True)
+            lines = cap.read_text().splitlines()
+            if r.returncode or len(lines) != 1:
+                sys.exit(f"{key}: launch_job.sh failed\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+            spec = json.loads(lines[0])
+            spec["key"] = spec_key
+            spec["labels"]["queue"] = f"{suite}__{spec['key']}"
+            spec["priority"] = bool(cfg.get("priority"))
+            spec["defer"] = key in DEFERRED.get(_bench(cfg), {})
+            specs.append(spec)
+            print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
+    queue_dir.mkdir(exist_ok=True)
+    out = queue_dir / f"{suite}.json"
+    old = json.loads(out.read_text()) if out.exists() and only else []
+    replaced = {spec["key"] for spec in specs}
+    keep = [s for s in old if s["key"] not in replaced]
+    out.write_text(json.dumps(keep + specs, indent=1))
+    print("wrote", out, len(keep + specs), "specs")

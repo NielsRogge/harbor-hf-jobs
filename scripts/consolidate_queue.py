@@ -14,9 +14,8 @@ import zlib
 
 import gpu_queue as q
 
-# What the standby needs to run: this script, gpu_queue.py and the files gpu_queue.py reads when it is imported.
-FILES = ("scripts/gpu_queue.py", "scripts/consolidate_queue.py", "harbor_hf/__init__.py", "harbor_hf/models.py",
-         "harbor_hf/models.yaml", "harbor_hf/benchmarks/deferred_low.json")
+# The standby consumes prepared specs, so it needs no suite definitions or model files.
+FILES = ("scripts/gpu_queue.py", "scripts/consolidate_queue.py")
 # Writes them, with the same layout, to the current directory.
 BOOTSTRAP = ("import base64,json,os,zlib,pathlib; "
              "[(p.parent.mkdir(parents=True, exist_ok=True), p.write_text(t)) for p, t in ((pathlib.Path(k), v) for k, v in "
