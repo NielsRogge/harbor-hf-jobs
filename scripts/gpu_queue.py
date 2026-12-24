@@ -458,6 +458,20 @@ _GLM = [("glm54ac-iq1m", "GGUF_REPO=AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF G
          "N_CONCURRENT=4 JOB_FLAVOR=h200x4 LLAMA_SAMPLING=--temp|1.0|--top-p|0.95", 1)]
 SUITES["glm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_GLM, priority=True)
 SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=True)
+# The two Space model requests worth running (user, 2026-12-24 ~10:00): ThinkingCap's NVFP4 build on vLLM (W4A16
+# compressed-tensors, tested by bottlecapai on RTX PRO 6000; effort and thinking as tcap-fp8) and GigaChat4 37B-A4B
+# (arch gigachat4: GatedDeltaNet + DSA, llama.cpp PR #32767 head b7d68b6e built into OpenEvals/llama-cpp-gigachat4-build;
+# the card's server flags: q8_0 KV cache, --reasoning-format deepseek; reasoning on is the template's default;
+# temperature 1.0, top_p 0.95 as the card's evals; MTP drafting left off). Noncommercial licence (evals only).
+_GIGA = ("GGUF_REPO=ai-sage/GigaChat4-37B-A4B-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-gigachat4-build "
+         "LLAMA_BUILD_FILE=llama-server-gigachat4-b7d68b6-sm80-90-120.tgz LLAMA_SAMPLING=--temp|1.0|--top-p|0.95 "
+         "LLAMA_ARGS=-ctk|q8_0|-ctv|q8_0|--reasoning-format|deepseek N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000")
+_REQ = [("tcap-nvfp4", "VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true "
+                       "N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+        ("giga4-q8", f"{_GIGA} GGUF_QUANT=Q8_0", 1),
+        ("giga4-q4km", f"{_GIGA} GGUF_QUANT=Q4_K_M", 1)]
+SUITES["req-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_REQ, priority=True)
+SUITES["req-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_REQ, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
