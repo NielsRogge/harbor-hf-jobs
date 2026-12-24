@@ -310,7 +310,8 @@ SUITES["nemotpl-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=models.rows(
 # runs are paused until a faster llama.cpp setup is found (their TB 2.1 runs stay).
 _NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16v")
 SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
-SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v"), priority=True)
+# 2026-12-24 ~21:05 (user): the Q8_0 and Q4_K_M DeepSWE runs resume with an f16 KV cache (models.yaml); Q6_K stays last.
+SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"), priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
