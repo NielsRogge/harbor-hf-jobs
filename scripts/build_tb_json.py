@@ -14,34 +14,36 @@ carry everything the page needs (org, family, quant, engine, precision, serving,
 
 Terminal-Bench 2.1 (terminal-bench-2-1, 89 tasks at 3e235df, Pi 1.10.0, 1 attempt, 2.5x time limits):
   install-windows-3.11 is left out (it could not start before 2026-12-19 10:00 UTC: a sandbox label bug),
-  so the score is the mean reward over the other 88 tasks x100, unscored tasks counting 0. Per task the last
+  so the score is the mean reward over the graded ones of the other 88 tasks x100. Per task the last
   run that scored it wins (tb21-pi-<row>, then its -fix rerun). Under 85 of 88 scored, or with a run still
   going, a row has no score yet (tb21_score null; the page lists it as running).
 Terminal-Bench 4.1 (terminal-bench v4.1.0, the 50-task subset, Pi 1.10.0, 1x time limits): two attempts,
   tb41-pv-<row> and tb41-pv2-<row>; per task the mean reward over its finished attempts (1 or 2), then
-  the mean over the 50 tasks x100, unscored tasks counting 0. A row is published once its first attempt
+  the mean over the graded tasks x100. A row is published once its first attempt
   is done (>= 48/50 scored and not running); its score moves as the second attempt lands.
-Interval: <board>_ci_low/_ci_high, a 95% t-interval of the mean over the board's tasks
-  (mean +/- t(0.975, n-1) * sd / sqrt(n) of the per-task rewards, unscored = 0), x100.
+What counts (harbor_hf.grading): a trial without a reward scores 0 if the model ran out of time, context or
+  output; any other missing reward is an infrastructure failure, left out of the mean and shown as coverage:
+  <board>_graded_tasks (= <board>_scored), _unscored_tasks, _infra_errors, _agent_timeouts.
+Interval: <board>_ci_low/_ci_high, a 95% t-interval of the mean over the row's n graded tasks
+  (mean +/- t(0.975, n-1) * sd / sqrt(n) of the per-task rewards), x100.
 
 Without --no-jobs, lists the HF Jobs of namespace huggingface (read only, ~2 min) to tell running runs.
 """
-import argparse, datetime, json, os, re, statistics, sys
+import argparse, datetime, json, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from harbor_hf import benchmark, scoring  # noqa: E402
+from harbor_hf import benchmark, grading, scoring  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
 SPACE = "OpenEvals/local-llm-leaderboard"
-T975 = {87: 1.9876, 49: 2.0096}   # t(0.975, n-1) for n = 88, 50
 
 BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
-                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi"],
+                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -57,7 +59,10 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-", "nemo-tb41-max": "nemo-tb41-max-",
                 "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
-                "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-"}
+                "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
+                "n3-tb21-pi": "n3-tb21-pi-"}
+# Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
+SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
 
 # Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
 FAMILIES = {
@@ -83,6 +88,8 @@ FAMILIES = {
     # AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (GLM Loop llama.cpp build), user 2026-12-24.
     "glm54ac": ("GLM-5.4 Uncensored", "AtomicChat", "GLM-5.4 Uncensored", "GLM-5.4", "AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF"),
 }
+COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
+          "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
 # Rows whose weights or naming don't follow FAMILIES: key -> overrides (label, org, family, repo, ...).
 SPECIAL = {
     # AtomicChat Muse Uncensored: GGUF_QUANT is the file infix (Uncensored-...); show the quant name.
@@ -92,6 +99,8 @@ SPECIAL = {
     "muse15ac-iq2xxs": dict(quant="IQ2_XXS"),
     "muse15ac-iq3srco": dict(quant="IQ3_S_RCO"),
     "muse15ac-iq2xxsrm": dict(quant="IQ2_XXS_RM"),
+    # Its GSQ-RCO-7950M-IQ2_XXS_S file (suite ac2-*, 2026-12-23).
+    "muse15ac-gsqiq2xxss": dict(quant="GSQ-RCO IQ2_XXS_S"),
     # Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 on vLLM (PR #75696), 2026-12-23.
     "muse15meta-nvfp4": dict(label="Muse-Glimmer-1.5-30B NVFP4", org="meta-models", family="Muse-Glimmer-1.5-30B",
                              base_model="Muse-Glimmer-1.5-30B", repo="meta-models/Muse-Glimmer-1.5-30B-NVFP4", quant="NVFP4"),
@@ -125,6 +134,8 @@ DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "
                 "muse15ac-iq2xxs": "Muse Glimmer 1.5 Uncensored IQ2_XXS (llama.cpp, default, Pi)",
                 "muse15ac-iq3srco": "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, default, Pi)",
                 "muse15ac-iq2xxsrm": "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, default, Pi)",
+                "muse15ac-gsqiq2xxss": "Muse Glimmer 1.5 Uncensored GSQ-RCO IQ2_XXS_S (llama.cpp, default, Pi)",
+                "muse15-q5km": "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, default, Pi)",
                 "muse15mag-iq3xxs": "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, default, Pi)",
                 "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)",
                 "muse15meta-nvfp4": "Muse Glimmer 1.5 NVFP4 (vLLM, default, Pi)",
@@ -167,20 +178,60 @@ def serving(engine, flavor, env):
     return {"primeintellect": "PrimeIntellect via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
 
+def suite_entries(suite):
+    """The suite's queue entries: queue/<suite>.json where it was built, else (a fresh clone: queue/ is not
+    committed) the same rows from gpu_queue.SUITES. Fix suites only rerun rows of the other suites."""
+    f = ROOT / "queue" / f"{suite}.json"
+    if f.exists():
+        return json.load(open(f))
+    from scripts import gpu_queue
+    cfg = gpu_queue.SUITES.get(suite)
+    if cfg is None or cfg.get("fix"):
+        return []
+    out = []
+    for key, settings, _ in cfg.get("rows", gpu_queue.ROWS):
+        env = gpu_queue._kv(settings)
+        out.append({"key": key, "env": env, "flavor": env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")})
+    return out
+
+
 def queue_rows(cfg):
     """(row key, first run name, queue entry) for every row of the board's suites, in queue order."""
     out, seen = [], set()
     for suite in cfg["suites"]:
-        f = ROOT / "queue" / f"{suite}.json"
-        entries = (json.load(open(f)) if f.exists() else []) + [e for _, _, e in EXTRA.get(suite, [])]
-        for e in entries:
+        for e in suite_entries(suite) + [e for _, _, e in EXTRA.get(suite, [])]:
             key = PILOT_KEYS.get(e["key"], e["key"])
-            if key in seen:
+            if key in seen or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
                 continue
             seen.add(key)
             name = e["env"].get("JOB_NAME") or SUITE_PREFIX.get(suite, suite + "-") + e["key"]
             out.append((key, name.removesuffix("-fix"), e))
     return out
+
+
+def first_attempt_runs(board, key, first):
+    """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
+    wins). Not every name exists for every row."""
+    runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-")):
+        runs = [first]
+        # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
+        if "tb21" in first:
+            runs += [f"{first}-fix"]
+    if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
+        runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
+        # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
+        runs += [f"peg-tb21-pi-{key}-fix"]
+    if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
+        cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
+        runs += [f"tb41-srv-{c}-fix" for c in cs]
+        # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
+        # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
+        runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
+        # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
+        # (gpu_queue suite tb41-pv-fix).
+        runs += [f"tb41-pv-{c}-fix" for c in cs]
+    return runs
 
 
 def describe(key, e):
@@ -225,19 +276,6 @@ def present_runs():
             if f.startswith("results/") and f.endswith(".json")}
 
 
-def mapper(ids):
-    def full(name):
-        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
-        return m[0] if len(m) == 1 else None
-    return full
-
-
-def tinterval(xs):
-    n, m = len(xs), sum(xs) / len(xs)
-    h = T975[n - 1] * statistics.stdev(xs) / n ** 0.5
-    return m, max(0.0, m - h), min(1.0, m + h)
-
-
 def build(board, running):
     cfg, p = BOARDS[board], board
     prof = benchmark.load(cfg["benchmark"])
@@ -246,37 +284,11 @@ def build(board, running):
     else:
         ids = [t for t in prof.task_ids() if t not in cfg.get("exclude", [])]
     assert len(ids) == cfg["total"], (board, len(ids))
-    full, have = mapper(ids), present_runs()
-    # Trials whose Pi session ended on a model-server error (llama-server crashed, a 5xx/502 from the job):
-    # not the model's answer, so they don't count; tb41-srv-<row>-fix reruns those tasks (2026-12-20).
-    bad = json.loads((ROOT / "harbor_hf/benchmarks/server_error_trials.json").read_text())
-    if not getattr(scoring, "_srv_filtered", False):
-        _load = scoring.load
-        scoring.load = lambda repo, job: {t: r for t, r in _load(repo, job).items()
-                                          if t not in bad.get(re.sub(r"-seg\d+$", "", job), [])}
-        scoring._srv_filtered = True
-    rows = []
+    have = present_runs()
+    rows, changes = [], []
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
-        runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
-        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-")):
-            runs = [first]
-            # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
-            if "tb21" in first:
-                runs += [f"{first}-fix"]
-        if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
-            runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
-            # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
-            runs += [f"peg-tb21-pi-{key}-fix"]
-        if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
-            cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
-            runs += [f"tb41-srv-{c}-fix" for c in cs]
-            # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
-            # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
-            runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
-            # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
-            # (gpu_queue suite tb41-pv-fix).
-            runs += [f"tb41-pv-{c}-fix" for c in cs]
+        runs = first_attempt_runs(board, key, first)
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
@@ -291,41 +303,34 @@ def build(board, running):
         # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
         r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
         if not runs:
-            r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued"})
+            r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued",
+                      **{f"{p}_{k}": v for k, v in grading.Row(ids, {}).fields().items()}})
             rows.append(r)
             continue
-        per_task, scored1 = {}, set()
-        if not r2:   # last run that scored a task wins (scoring.combine)
-            for t, (_, rw) in scoring.combine(REPO, runs, [], [], [], []).items():
-                if full(t) and rw:
-                    per_task[full(t)] = [sum(rw) / len(rw)]
-            scored1 = set(per_task)
-        else:        # mean over the finished attempts of each task (attempt 1: last run that scored it wins)
-            for t, (_, rw) in scoring.combine(REPO, runs, [], [], [], []).items():
-                if full(t) and rw:
-                    per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
-                    scored1.add(full(t))
-            for t, (_, rw) in scoring.combine(REPO, r2runs, [], [], [], []).items():
-                if full(t) and rw:
-                    per_task.setdefault(full(t), []).append(sum(rw) / len(rw))
-        xs = [sum(per_task[t]) / len(per_task[t]) if t in per_task else 0.0 for t in ids]
+        # attempt 1: last run that graded a task wins; with a second attempt, the mean over the attempts that graded it
+        g1 = scoring.grade_row(REPO, [runs], ids)
+        g = scoring.grade_row(REPO, [runs, r2runs], ids) if r2 else g1
         # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
-        r[f"{p}_r1_mean"] = round(100 * sum(per_task[t][0] for t in scored1) / len(scored1), 1) if scored1 else None
+        r[f"{p}_r1_mean"] = round(g1.score, 1) if g1.graded else None
         live = [x for x in runs if x in running]
         # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
         # re-graded as the rerun lands; a base run still going holds the row back.
         base_live = [x for x in live if not re.search(r"-fix(-\d+)?$", x)]
-        ok = len(scored1) >= cfg["min_scored"] and not base_live
-        r.update({f"{p}_score": None, f"{p}_scored": len(per_task), f"{p}_total": cfg["total"], f"{p}_runs": runs + r2runs})
+        ok = g1.graded >= cfg["min_scored"] and not base_live
+        r.update({f"{p}_score": None, f"{p}_scored": g.graded, f"{p}_total": cfg["total"], f"{p}_runs": runs + r2runs,
+                  **{f"{p}_{k}": v for k, v in g.fields().items()}})
         if board == "tb41":
-            r2n = sum(1 for t in per_task if len(per_task[t]) > 1)
-            r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=len(scored1), tb41_scored_r2=r2n,
+            r2n = sum(1 for rw in g.per_task.values() if len(rw) > 1)
+            r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=g1.graded, tb41_scored_r2=r2n,
                      tb41_r2_running=bool(r2 and r2 in running))
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
         r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"
         if ok:
-            m, lo, hi = tinterval(xs)
+            m, lo, hi = g.interval()
             r.update({f"{p}_score": round(100 * m, 1), f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1)})
+            old = round(g.zero_filled_score, 1)
+            if old != r[f"{p}_score"]:
+                changes.append((r["model"], old, r[f"{p}_score"], g))
         rows.append(r)
     rows.sort(key=lambda r: (r[f"{p}_score"] is None, -(r[f"{p}_score"] or 0), -r[f"{p}_scored"]))
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -333,7 +338,7 @@ def build(board, running):
         build_txt = (f"Terminal-Bench 2.1 (harborframework/terminal-bench-2.1 @ 3e235df), Pi 1.10.0 harness, 1 attempt per task, "
                      f"262,144-token context, 2.5x time limits. install-windows-3.11 is left out for every row (it could not start "
                      f"before 2026-12-19 10:00 UTC: a sandbox label bug), so the score is the mean reward over the other 88 tasks x100, "
-                     f"tasks without a reward counting 0. Per task the last run that scored it wins (tb21-pi-<row>, then its -fix reruns; tb21_status rerunning while a "
+                     f"each row over its graded tasks ({p}_graded_tasks). {COUNTS} Per task the last run that scored it wins (tb21-pi-<row>, then its -fix reruns; tb21_status rerunning while a "
                      f"rerun of some tasks is still going, the score moving as it lands). "
                      f"Under {cfg['min_scored']} of 88 tasks scored, or with a run still going, a row has no score yet (tb21_score null; "
                      f"tb21_status running while a run is going, incomplete once finished short of {cfg['min_scored']}).")
@@ -341,8 +346,8 @@ def build(board, running):
         build_txt = ("Terminal-Bench 4.1 (harborframework/terminal-bench v4.1.0), a fixed 50-task subset "
                      "(harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt), Pi 1.10.0 harness, 262,144-token context, 1x time "
                      "limits. Up to two attempts per task (tb41-pi-<row> and tb41-pi-r2-<row>): per task the mean reward over its "
-                     "finished attempts (1 or 2; tb41_attempts says which), then the mean over the 50 tasks x100, tasks without a "
-                     "reward counting 0. A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
+                     "finished attempts (1 or 2; tb41_attempts says which), then the mean over the row's graded tasks x100 "
+                     f"(tb41_graded_tasks of 50). {COUNTS} A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
                      "finished; before that tb41_score is null and tb41_status running, or incomplete for a finished first attempt "
                      "under 48); its score moves as the second attempt lands (tb41_scored_r2 tasks have both). Earlier TB 4.1 runs "
                      "with other harnesses (terminus-2, mini-swe-agent) are not on this board. Trials whose session ended on a model-server "
@@ -352,11 +357,12 @@ def build(board, running):
                      "a first attempt left unscored (sandbox deaths) as tb41-pv-<row>-fix.")
     meta = [
         {"label": "build", "value": build_txt + f" From the results/<run>.json files in {REPO}. Built by scripts/build_tb_json.py in harbor-hf-jobs."},
-        {"label": "interval", "value": f"{p}_ci_low/{p}_ci_high: 95% t-interval of the mean over the {cfg['total']} tasks (mean ± t(0.975, {cfg['total'] - 1}) × sd/√{cfg['total']} of the per-task rewards, unscored = 0), ×100."},
+        {"label": "interval", "value": f"{p}_ci_low/{p}_ci_high: 95% t-interval of the mean over the row's n graded tasks (mean ± t(0.975, n-1) × sd/√n of the per-task rewards), ×100."},
+        {"label": "coverage", "value": f"{p}_graded_tasks of {p}_total tasks have a grade; {p}_unscored_tasks have none, {p}_infra_errors of them after an infrastructure failure (the rest never finished a trial); {p}_agent_timeouts graded tasks count 0 because the model hit its time, context or output limit before a verifier could grade it."},
         {"label": "rows", "value": "model: the board's name for the quant (every run is Pi); deepswe_model: the DeepSWE board's row (results.json) of the same quant, its Pi run where there is one; org, family, base_model, quant, engine, precision, serving and repo make each row self-contained."},
         {"label": "updated", "value": now},
     ]
-    return {"rows": rows, "meta": meta}
+    return {"rows": rows, "meta": meta}, changes
 
 
 def check_links(data):
@@ -378,7 +384,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-jobs", action="store_true", help="don't list HF Jobs (every run counts as finished)")
     a = ap.parse_args()
     running = set() if a.no_jobs else running_jobs()
-    data = build(a.board, running)
+    data, changes = build(a.board, running)
     check_links(data)
     with open(a.out, "w") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
@@ -388,3 +394,7 @@ if __name__ == "__main__":
         s = f"{r[p + '_score']:5.1f} [{r[p + '_ci_low']:4.1f}, {r[p + '_ci_high']:4.1f}]" if r[p + "_score"] is not None else f"  {r[p + '_status']}".ljust(19)
         extra = f"  att {r['tb41_attempts']} r1 {r['tb41_scored_r1']} r2 {r['tb41_scored_r2']}" if p == "tb41" and "tb41_attempts" in r else ""
         print(f"{s}  {r[p + '_scored']:2d}/{r[p + '_total']}{extra}  {r['model']}  <- {r['deepswe_model'] or '-'}")
+    if changes:
+        print(f"\n{len(changes)} scores differ from counting ungraded tasks as 0 (the rule until 2026-12-23):")
+        for model, old, new, g in sorted(changes, key=lambda c: c[1] - c[2]):
+            print(f"{old:5.1f} -> {new:5.1f}  {g.graded}/{len(g.ids)}  {model}  {g.infra or 'no finished trial'}")
