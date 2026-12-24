@@ -1437,3 +1437,7 @@ to every new job: watch the first launches for sandbox errors.
 Puli 1.5, TB 2.1, 1 H200), from PR #78 (open, not merged by this session). That session says the user confirmed Loyal AI
 gave permission; this session has asked the user to confirm. Until confirmed here: keep that source on controller swaps
 (don't drop another session's queued work) but don't read puli15 traces, score or publish them; leave PR #78 to that session.
+17:40 (2026-12-24): user confirmed in this session that Loyal AI (the licensor) gave permission to run and publish Loyal
+Puli 1.5 with this pipeline ("Yes they did"). puli15 is now a normal row: low-score rules apply, publish when done with
+the licence's credit "Powered by Loyal Puli 1.5 by Loyal" (s.10); org LoyalAI needs logo/colour/name. PR #78 stays with
+the session that opened it. Scheduled-check prompt updated (controller 6b2d55fb, four sources, puli15, PR #77 layout).
