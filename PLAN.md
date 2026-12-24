@@ -1237,3 +1237,10 @@ requests per GPU. LFM3 traces checked on TB 2.1 and DeepSWE: works (valid tools,
 Consolidated controller now 6b2c6d841ba84414f28d7751 (sources 6b2be735, our dry 6b2c6cb6, 6b2c399f; 500 specs).
 RTX at 43/15 at 00:40: ~31 GPUs are non-queue jobs labelled project=farm (not ours); our RTX use 12. Busy slots 135/260 = 52%.
 New timeouts: mag-tb41-pi muse15ac-iq2xxsrm (first TB 4.1 attempt, a deferred <5% row: no gap rerun added) and -iq3srco (gaps queued).
+
+**01:30.** Other session flagged 3 Neutrino-2 DeepSWE jobs launched by the old controller just before the swap: cancelled
+(6b2c6c26, 6b2c6c6d..74fd, 6b2c6c6d..74ff). Peg reruns finished; folded into the boards (helper, scripts in <scratchpad>/peg):
+54 DeepSWE + 8 TB 2.1 task trials replaced by their peg-*-fix reruns (30 + 5 fail->pass), 8 Muse rows. Space commits:
+DeepSWE results.json 190360b6, tb21.json fb27a801, index.json cad583fe. E.g. AtomicChat IQ2_XXS_RM index 56.2 -> 61.45
+(#44 -> #20), Uncensored Q4_K_M 68.75 -> 70.05, Unsloth NVFP4 70.25 -> 70.7. Cost/GPU-hours columns still exclude the reruns.
+index.html notes don't mention the reruns yet.
