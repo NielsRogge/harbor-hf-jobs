@@ -58,7 +58,7 @@ def summarize(job: Path, *, finished: dict[str, dict] | None = None) -> dict:
                 # Graded all the same (e.g. AgentTimeoutError, or the agent CLI exited on an API error): the
                 # reward counts, the exception is kept so such trials can be found without the archives.
                 tasks[task].setdefault("graded_errors", []).append(
-                    {"trial": trial.name, "error": exc, "reward": reward})
+                    {"trial": name, "error": exc, "reward": reward})
         else:
             info = res.get("exception_info") or {}
             tasks[task]["errors"].append({
