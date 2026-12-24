@@ -78,6 +78,17 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
   graders can be prebuilt too. On a base without `python3` (e.g. `ubuntu`), the orchestrator
   downloads the layers and uploads them to the sandbox instead.
 
+## Tests
+
+GitHub Actions runs the unit suite on pull requests and pushes to `main`. To reproduce it locally with [uv](https://docs.astral.sh/uv/), run
+
+```bash
+uv sync --locked --python 3.12
+HF_HUB_OFFLINE=1 uv run --no-sync python -m unittest discover -s tests
+```
+
+The tests use local fixtures and mocks. They require no Hub token or GPU.
+
 ## Run
 
 Token (`HF_TOKEN`) needs: read access to public gated repos (and PLE access), Inference
