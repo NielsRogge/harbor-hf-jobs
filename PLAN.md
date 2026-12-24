@@ -1323,3 +1323,10 @@ AtomicBot-ai/llama.cpp 2f8813f into private OpenEvals/llama-cpp-glm54-build, wit
 (<scratchpad>/glm54/probe). The probe job (a100x4, uncapped flavor) was held for the user's approval; the controller swap
 adding the glm suites waits for the build to exist. netprojects Muse LayerFit-Q5_K_M: Space request #29, queued with the
 user's 12-23 "queue those four" (n3 suites).
+~10:15 helper: published muse15ac-gsqiq2xxss (AtomicChat Muse Uncensored GSQ-RCO IQ2_XXS_S) and muse15-q5km (unsloth Muse
+1.5 UD-Q5_K_M, request #7). DeepSWE 40/113 = 35.4 ($0.62/task, 25.6 RTX-h) and 79/113 = 69.9 ($0.44/task, 18.2 RTX-h), both
+113/113 scored; TB 2.1 53.4 (87/88) and 78.4 (88/88); index 44.40 (#55) and 74.15 (#7) of 72. Min. VRAM 12.6 / 23.2 GB.
+build_tb_json.py: suites ac2-tb21-pi + n3-tb21-pi (SUITE_ROWS: only n3 rows already published, now muse15-q5km; add
+others there as they are published), queue/ac2-tb21-pi.json (gpu_queue build; the job itself ran at dad20e7). Space:
+bc07f687 (results + notes), 2330d29f (tb21; also LFM3 Q8_0 fix landed -> 11.4, GLM queued row), 538fa241 (index; LFM3 Q8_0
+now in it too). Scripts <scratchpad>/acq.
