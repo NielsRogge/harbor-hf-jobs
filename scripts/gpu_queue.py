@@ -359,6 +359,11 @@ SUITES["tb41-pv2"]["rows"] = SUITES["tb41-pv2"]["rows"] + _MAG
 # Timeout reruns (tb41-res-<row>-fix) for the Magnitude/AtomicChat Muse rows too, except AtomicChat IQ2_XXS: it loops until
 # the agent time limit (TB 2.1 10%), so reruns would only spend GPU time (user, 2026-12-22: skip its TB 4.1 reruns).
 SUITES["tb41-res-fix"] = dict(SUITES["tb41-res-fix"], rows=SUITES["tb41-res-fix"]["rows"] + _MAG)  # muse15ac-iq2xxs: its unscored tasks too, deferred (2026-12-23)
+# User 2026-12-24 07:30: the unfinished tasks of the TB 4.1 second attempts cancelled by the low-row deferral (2026-12-23)
+# rerun at the end of the queue (rows are in deferred_low.json, so their specs are deferred). FIX_TASKS={row: [tasks]}
+# (<scratchpad>/tb41_pv2_rest.json), jobs tb41-pv2-<row>-fix[-<n>], read as attempt 2 by scripts/build_tb_json.py.
+# AtomicChat IQ2_XXS excluded (user: drop its gap fill).
+SUITES["tb41-pv2-rest"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb41-pv2", max_part=12)
 # Flint v1.1 off TB 4.1 (user, 2026-12-21: "will score 0 (or near 0) on TB 4.1 ... feel free to replace it"):
 # no second attempts or reruns; its finished first attempts stay on the board. DeepSWE is unchanged.
 for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
@@ -412,24 +417,34 @@ _METANV = [("muse15meta-nvfp4",
             "VLLM_ARGS=--reasoning-parser|muse_glimmer|--trust-remote-code N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
 SUITES["metanv-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_METANV, priority=True)
 SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, priority=True)
+# 2026-12-24 07:20: its 4 DeepSWE parts came from two controllers built with different splits, so 23 tasks never ran
+# (+2 errored). FIX_TASKS={row: [tasks]} (<scratchpad>/mn/metanv_missing_tasks.json); jobs metanv-deepswe-pi-<row>-fix-<n>.
+SUITES["metanv-deepswe-pi-fix"] = dict(SUITES["metanv-deepswe-pi"], fix=True, fix_prefix="metanv-deepswe-pi",
+                                       row_tasks=False, max_part=13)
 # User request 2026-12-23 ~19:00, priority, DeepSWE (all 113, 4 jobs; ROW_TASKS) + TB 2.1, Pi.
 # LiquidAI/LFM3-1.7B-GGUF on the pinned llama.cpp image (b13119 has lfm3 and DFlash2), every quant with the
 # LiquidAI/LFM3-1.7B-DFlash2-GGUF drafter (Q8_0; speculative decoding, same output distribution, as the card's
 # llama-server command) and the card's sampling (temperature 0.1, top-k 50, repeat penalty 1.1). NVFP4 on RTX PRO 6000
-# (FP4 tensor cores; needs b12088+), the rest on H200. Jobs lfm3-<suite>-<row>[-<n>].
+# (FP4 tensor cores; needs b12088+), the rest on H200. 8 tasks at a time (user, 21:50: trials end fast and the GPU
+# sat idle waiting on sandboxes at 4). Jobs lfm3-<suite>-<row>[-<n>].
 _LFM3_SAMPLING = "--temp 0.1 --top-k 50 --repeat-penalty 1.1"
 _LFM3_DRAFT = ("GGUF_DRAFT_REPO=LiquidAI/LFM3-1.7B-DFlash2-GGUF GGUF_DRAFT=LFM3-1.7B-DFlash2-Q8_0.gguf "
                "LLAMA_ARGS=--spec-type|draft-dflash2|--spec-draft-n-max|15|-fa|on")
 _LFM3 = [(f"lfm3-{q.lower().replace('_', '').replace('-', '')}",
-          f"GGUF_REPO=LiquidAI/LFM3-1.7B-GGUF GGUF_QUANT={q} {_LFM3_DRAFT} N_CONCURRENT=4 JOB_FLAVOR={fl} "
+          f"GGUF_REPO=LiquidAI/LFM3-1.7B-GGUF GGUF_QUANT={q} {_LFM3_DRAFT} N_CONCURRENT=8 JOB_FLAVOR={fl} "
           f"LLAMA_SAMPLING={_LFM3_SAMPLING.replace(' ', '|')}", 1)
          for q, fl in (("Q8_0", "h200"), ("Q4_K_M", "h200"), ("QAD-Q4_0", "h200"), ("BF16", "h200"), ("NVFP4", "rtx-pro-6000"))]
 # FermionResearch/Neutrino-2 (Inkling-2-Mini compressed to 4.8 GB, Fermion's own weight format) on `fermion serve` from
 # the fermion-research package (scripts/serve_fermion.sh), RTX PRO 6000, its full 131K context, effort high.
 _NEUTRINO = [("neutrino2", "FERMION_MODEL=neutrino-2 FERMION_REPO=FermionResearch/Neutrino-2 REASONING_EFFORT=high "
                            "PI_CONTEXT_WINDOW=131072 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
-SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3 + _NEUTRINO, priority=True)
-SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3 + _NEUTRINO, priority=True)
+# Neutrino-2 off the queue (2026-12-24 00:45): 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (fermion serve sent
+# no bytes for 5 min at effort high, 4 requests per GPU): a broken eval, not the model's level. Re-add once fixed.
+SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
+SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
+# 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
+# (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
+SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
@@ -493,6 +508,12 @@ def build(suite: str, only: list[str]) -> None:
     row_tasks = json.loads(Path(os.environ["ROW_TASKS"]).read_text()) if cfg.get("row_tasks") else None
     if row_tasks is not None:
         rows = [(k, s, max(p, -(-len(row_tasks[k]) // cfg["max_part"]))) for k, s, p in rows if row_tasks.get(k)]
+        # FINE_ROWS={suite: [row, ...]}: rows with no job launched yet, split into jobs of at most FINE_PART (15) tasks
+        # so a job's last stragglers hold a GPU for less time (user, 2026-12-23 22:00). Only for rows not started: the
+        # parts' task sets change with the count.
+        fine = json.loads(Path(os.environ["FINE_ROWS"]).read_text()).get(suite, []) if os.environ.get("FINE_ROWS") else []
+        rows = [(k, s, max(p, -(-len(row_tasks[k]) // int(os.environ.get("FINE_PART", 15)))) if k in fine else p)
+                for k, s, p in rows]
     if fix is not None:  # max_part: split a long rerun list over several jobs (-fix-<n>)
         rows = [(k, s, -(-len(fix[k]) // cfg["max_part"]) if cfg.get("max_part") else 1) for k, s, _ in rows if fix.get(k)]
     specs = []
@@ -564,17 +585,24 @@ def snapshot(api):
         q = (j.labels or {}).get("queue")
         if q:
             by_queue.setdefault(q, []).append(j)
-        if j.status.stage in ("RUNNING", "SCHEDULING"):
+        if j.status.stage in ("RUNNING", "SCHEDULING") and counts_toward_caps(j):
             kind, n = gpus(j.flavor)
             if kind:
                 used[kind] += n
     return used, by_queue
 
 
+def counts_toward_caps(job) -> bool:
+    # Jobs labelled project=farm don't count toward our GPU caps (user, 2026-12-24 08:40).
+    return (job.labels or {}).get("project") != "farm"
+
+
 def live_gpus(api) -> dict[str, int]:
     """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
     used = {k: 0 for k in CAPS}
     for j in api.list_jobs(namespace=NS, status=["RUNNING", "SCHEDULING"]):
+        if not counts_toward_caps(j):
+            continue
         kind, n = gpus(j.flavor)
         if kind:
             used[kind] += n
