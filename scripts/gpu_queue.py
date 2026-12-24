@@ -346,6 +346,11 @@ SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=Fal
 # only (VLLM_DOWNLOAD=1 since): its own suites, jobs n3nemo-<suite>-nemo-mxfp4[-<n>].
 _N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
+# Space model requests other than ThinkingCap NVFP4 and GigaChat4 are not worth running (user, 2026-12-24 ~10:00):
+# off the queue, running jobs cancelled. muse15-q5km stays (finished, published).
+_N3_DROPPED = {"muse15-q5kxl", "muse15np-lfq5km", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
+               "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s"}
+SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in SUITES["n3-tb21-pi"]["rows"] if r[0] not in _N3_DROPPED]
 SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
 SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
 # TB 4.1 at Max effort on NemoChonk MXFP4 / vLLM (user, 2026-12-23 ~11:15): Artificial Analysis' setup (32.8), to see how much
