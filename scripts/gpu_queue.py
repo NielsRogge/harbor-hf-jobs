@@ -321,6 +321,11 @@ SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=Tr
 _REQ = models.rows("tcap-nvfp4", "giga4-q8", "giga4-q4km")
 SUITES["req-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_REQ, priority=True)
 SUITES["req-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_REQ, priority=True)
+# ThinkingCap at real xhigh (user, 2026-12-24): Pi sent high for xhigh until PR #66, so their earlier runs are high. DeepSWE
+# (all 113, 4 jobs each; ROW_TASKS) and TB 2.1. Build only from a commit with that fix. Jobs xh-<suite>-<row>[-<n>].
+_XH = models.rows("tcap-nvfp4-xhigh", "tcap-fp8-xhigh")
+SUITES["xh-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_XH, priority=True)
+SUITES["xh-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_XH, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
