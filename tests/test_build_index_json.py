@@ -135,9 +135,9 @@ class BuildIndexTest(unittest.TestCase):
         # muse15ac-iq2xxs vs -iq2xxsrm, qwen4-exl3 vs -exl3-16gb
         have = {"mag-deepswe-pi-muse15ac-iq2xxsrm-1", "mag-deepswe-pi-muse15ac-iq2xxs-2", "mag-deepswe-pi-muse15ac-iq2xxs-10",
                 "deepswe-pi-new-qwen4-exl3-16gb-1", "deepswe40-pi-qwen4-exl3", "peg-deepswe-pi-muse15ac-iq2xxs-fix"}
-        self.assertEqual(bi.deepswe_runs("muse15ac-iq2xxs", 1, have),
+        self.assertEqual(bi.deepswe_runs("muse15ac-iq2xxs", 1, bi.RunIndex(have)),
                          ["mag-deepswe-pi-muse15ac-iq2xxs-2", "mag-deepswe-pi-muse15ac-iq2xxs-10", "peg-deepswe-pi-muse15ac-iq2xxs-fix"])
-        self.assertEqual(bi.deepswe_runs("qwen4-exl3", 1, have), ["deepswe40-pi-qwen4-exl3"])
+        self.assertEqual(bi.deepswe_runs("qwen4-exl3", 1, bi.RunIndex(have)), ["deepswe40-pi-qwen4-exl3"])
 
     def test_every_repeated_row_is_on_the_board(self):
         from scripts import gpu_queue
@@ -152,7 +152,7 @@ class BuildIndexTest(unittest.TestCase):
                 continue
             run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
             attempt = int(name[3]) if name.startswith("rep") else 1
-            self.assertEqual(bi.deepswe_runs("ROW", attempt, {run}), [run], name)
+            self.assertEqual(bi.deepswe_runs("ROW", attempt, bi.RunIndex({run})), [run], name)
 
     def test_reads_the_dataset_at_a_past_commit(self):
         day = lambda d: datetime(2026, 12, d, tzinfo=timezone.utc)
