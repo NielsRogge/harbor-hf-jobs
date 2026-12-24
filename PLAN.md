@@ -1406,3 +1406,12 @@ tcap-fp8, swift-fp8, api-qwen4-xhigh and tcap-nvfp4 are relabelled "high" (keys 
 jobs, built at 68a0bd2, also run at high, so they still count as repeats of the same rows. Real xhigh runs are new rows,
 tcap-nvfp4-xhigh and tcap-fp8-xhigh, suites xh-tb21-pi and xh-deepswe-pi (priority; ROW_TASKS = all 113 per row). Build
 xh-* only from a commit that has PR #66. The old terminus-2 DeepSWE rows did run at xhigh and keep that label.
+16:35 (2026-12-24): merged PR #71 (reasoning-history preflight + check_template.py; audit: only nemo-q8/q4 and their -max
+rows dropped earlier reasoning; no row ran without preserve_thinking), #72 (index test skips diagnostic suites), #73
+(nemo-q4/q8 off rep2/rep3), #74 (Nanbeige4.3-3B: nanb-tb21-pi + nanb-deepswe-pi, priority; Q4_K_M/Q6_K on RTX, Q8_0/BF16
+on H200; super-adapter sa27 rows last), #70 + main (Pi xhigh fix PR #66; Pi rows tcap-fp8/swift-fp8/api-qwen4-xhigh
+relabelled high; Space 0a713659 with the methodology correction). NEW CONTROLLER 6b2d490c1ba84414f28f3dcb (sources
+6b2be735 / our dry 6b2d484c1ba84414f28f3a09 / 6b2c399f). Cancelled the 15 running rep3-deepswe-pi nemo-q8/q4 jobs (broken
+template). nemotpl A/B job 6b2d42f3b24e6835cb648216 running since 16:06. Nanbeige: 10 H200 jobs launched 16:34, RTX
+parts pending. xh-tb21-pi / xh-deepswe-pi (real xhigh reruns, user-approved 16:15) NOT queued yet: they need the trimmed
+code archive (helper, branch claude/trim-job-archive) so PR #66 reaches the jobs (swap_code.py ships 68a0bd2).
