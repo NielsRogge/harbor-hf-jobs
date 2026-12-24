@@ -260,6 +260,25 @@
       board:
         label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept)
         deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept, Pi)"
+    # 2026-12-24 ~22:20 (user "Yes to both"): the A/B (nemo-q8-tpl, 18/29, 85k tokens/task, 0 timeouts vs nemo-q8 15/28,
+    # 247k, 7 timeouts) confirmed nemochonk_tools.jinja hurt the Unsloth rows. Both quants are rerun on every benchmark with
+    # the GGUF's own template (suites nemogt-*); these rows replace nemo-q8 / nemo-q4 on the boards once scored.
+    nemo-q8-gt:
+      env:
+        GGUF_SUBDIR: UD-Q8_K_XL
+        GGUF_QUANT: UD-Q8_K_XL
+      board:
+        deepswe_pi: true
+        label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, Pi)"
+    nemo-q4-gt:
+      env:
+        GGUF_SUBDIR: UD-Q4_K_XL
+        GGUF_QUANT: UD-Q4_K_XL
+      board:
+        deepswe_pi: true
+        label: NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, GGUF template)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, GGUF template, Pi)"
     nemo-q8-max:
       env:
         LLAMA_CHAT_TEMPLATE: harbor_hf/templates/nemochonk_tools_max.jinja

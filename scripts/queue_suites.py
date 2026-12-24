@@ -312,6 +312,18 @@ _NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16v")
 SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
 # 2026-12-24 ~21:05 (user): the Q8_0 and Q4_K_M DeepSWE runs resume with an f16 KV cache (models.yaml); Q6_K stays last.
 SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"), priority=True)
+# 2026-12-24 ~22:20 (user "Yes to both"): Nanbeige Q4_K_M's TB 2.1 run (nanb-tb21-pi, quantized KV at 262k, ~4.4 tok/s per
+# request on the RTX) is cancelled and rerun with the f16 KV setup under its own suite, so its job name and traces differ.
+SUITES["nanb-tb21-pi"] = dict(SUITES["nanb-tb21-pi"], rows=[r for r in SUITES["nanb-tb21-pi"]["rows"] if r[0] != "nanb43-q4km"])
+SUITES["nanbf16-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=models.rows("nanb43-q4km"), priority=True)
+# Same message: both Unsloth NemoChonk quants rerun with the GGUF's own chat template (rows nemo-*-gt, models.yaml) on
+# DeepSWE (113 tasks, 4 jobs each; ROW_TASKS), TB 2.1 (priority) and TB 4.1 (after the priority work).
+_NEMOGT = models.rows("nemo-q8-gt", "nemo-q4-gt")
+SUITES["nemogt-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=_NEMOGT, priority=True,
+                                   env=SUITES["nemo-deepswe-pi"]["env"]
+                                   + " HF_JOBS_TASK_FLAVORS=kombu-single-active-consumer-priority=cpu-xl")
+SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=True)
+SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
