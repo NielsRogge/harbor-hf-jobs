@@ -339,7 +339,14 @@ SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
 _APIGLM = models.rows("api-glm54")
 SUITES["apiglm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_APIGLM, priority=True)
 SUITES["apiglm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_APIGLM, priority=True)
-SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
+# NemoChonk chat-template A/B (2026-12-24): nemo-q8 served with the GGUF's own template (keeps earlier reasoning as
+# [THINK]...[/THINK]) instead of nemochonk_tools.jinja (drops it), on the 29 DeepSWE tasks of n3nemo-deepswe-pi-nemo-mxfp4-1
+# (MXFP4 22/29, nemo-q8 15/28 there). ROW_TASKS={"nemo-q8-tpl": [29 tasks]}: one job, nemotpl-deepswe-pi-nemo-q8-tpl.
+# Diagnostic: no board or index reads it. kombu-* sandboxes die on cpu-basic (see deepswe-pi-mig-fix): cpu-xl.
+SUITES["nemotpl-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=models.rows("nemo-q8-tpl"), priority=True,
+                                    env=SUITES["nemo-deepswe-pi"]["env"]
+                                    + " HF_JOBS_TASK_FLAVORS=kombu-single-active-consumer-priority=cpu-xl")
+SUITES["ctx-ab-pi2"] =dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
 def _kv(s: str) -> dict[str, str]:
