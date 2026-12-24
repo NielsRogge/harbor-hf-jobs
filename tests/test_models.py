@@ -23,9 +23,9 @@ class ModelsYaml(unittest.TestCase):
                     self.assertRegex(r["env"]["JOB_FLAVOR"], r"^(h200|rtx-pro-6000)(x\d)?$")
 
     def test_settings_survive_the_queue(self):
-        from scripts import gpu_queue
+        from scripts import queue_suites
         for key, settings, parts in models.rows(*models.load()):
-            self.assertEqual(gpu_queue._kv(settings), models.load()[key]["env"], key)
+            self.assertEqual(queue_suites.parse_settings(settings), models.load()[key]["env"], key)
 
     def test_unpacked_models_are_pinned(self):
         for key, r in models.load().items():

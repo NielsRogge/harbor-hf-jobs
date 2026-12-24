@@ -140,15 +140,15 @@ class BuildIndexTest(unittest.TestCase):
         self.assertEqual(bi.deepswe_runs("qwen4-exl3", 1, bi.RunIndex(have)), ["deepswe40-pi-qwen4-exl3"])
 
     def test_every_repeated_row_is_on_the_board(self):
-        from scripts import gpu_queue
+        from scripts import queue_suites
         keys = {k for k, _, _ in tb.queue_rows(tb.BOARDS["tb21"])}
-        self.assertEqual(set(gpu_queue._REP) - keys, set())
+        self.assertEqual(set(queue_suites.REPEAT_ROWS) - keys, set())
 
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
         # Diagnostic suites that no board reads are listed here instead.
-        from scripts import gpu_queue
-        for name, cfg in gpu_queue.SUITES.items():
+        from scripts import queue_suites
+        for name, cfg in queue_suites.SUITES.items():
             if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or cfg.get("diagnostic"):  # diagnostic: no board reads it
                 continue
             run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")

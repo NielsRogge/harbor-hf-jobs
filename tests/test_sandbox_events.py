@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import httpx2
 from huggingface_hub.errors import SandboxError
 
-from harbor_hf.hf_jobs import _ExecSandbox
+from harbor_hf.hf_exec import ExecSandbox
 
 
 class Chunks(httpx2.SyncByteStream):
@@ -23,7 +23,7 @@ class SandboxEventTest(unittest.TestCase):
         self.server = Mock()
         self.response = httpx2.Response(200, stream=Chunks(chunks))
         self.server.stream.return_value = nullcontext(self.response)
-        return _ExecSandbox(id="offline", server=self.server, local_id=None, owns_sandbox=False, owns_server=False)
+        return ExecSandbox(id="offline", server=self.server, local_id=None, owns_sandbox=False, owns_server=False)
 
     def test_unicode_and_chunk_boundaries(self):
         for separator in ("\u0085", "\u2028", "\u2029"):

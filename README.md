@@ -23,6 +23,11 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | Path | What |
 |---|---|
 | `harbor_hf/hf_jobs.py` | Harbor environment backed by `huggingface_hub.Sandbox` (`--env harbor_hf.hf_jobs:HFJobsEnvironment`) |
+| `harbor_hf/hf_exec.py` | Stream short commands and poll detached commands |
+| `harbor_hf/hf_network.py` | Network policy helpers and sandbox proxy scripts |
+| `harbor_hf/hf_flavors.py` | CPU and GPU selection for compatibility checks and sandbox creation |
+| `harbor_hf/dockerfile_replay.py` | Dockerfile stage selection, build state and variable expansion |
+| `harbor_hf/agent_install.py` | Agent installation scripts for HF Jobs and Modal |
 | `harbor_hf/traces.py` | Harbor trajectory (ATIF) → Hub [Session Trace format](https://huggingface.co/docs/hub/en/session-traces-format) |
 | `harbor_hf/upload.py` | Upload traces + a run archive to a **private** dataset; never overwrites other files |
 | `harbor_hf/live.py` | During a run: push each finished trial's trace + `results/<job>.json` |
@@ -77,6 +82,17 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
   `{kind}` in the template is `task` (environment/) or `verifier` (tests/), so multi-stage
   graders can be prebuilt too. On a base without `python3` (e.g. `ubuntu`), the orchestrator
   downloads the layers and uploads them to the sandbox instead.
+
+## Tests
+
+GitHub Actions runs the unit suite on pull requests and pushes to `main`. To reproduce it locally with [uv](https://docs.astral.sh/uv/), run
+
+```bash
+uv sync --locked --python 3.12
+HF_HUB_OFFLINE=1 uv run --no-sync python -m pytest -q tests
+```
+
+The tests use local fixtures and mocks. They require no Hub token or GPU.
 
 ## Run
 
@@ -292,14 +308,14 @@ the score if they were invalid. On the runs up to 2026-12-11 (733 trials) nothin
 the model does probe GitHub/registries with curl in about a quarter of trials, and every probe failed.
 
 **Index subset.** The local-LLM leaderboard's intelligence index runs DeepSWE on the 40 tasks in
-`harbor_hf/benchmarks/subsets/deep-swe-40.txt` (suite `deepswe40-pi` in `scripts/gpu_queue.py`; how
+`harbor_hf/benchmarks/subsets/deep-swe-40.txt` (suite `deepswe40-pi` in `scripts/queue_suites.py`; how
 they were chosen is in `docs/intelligence_index.md`). It tracks the full 113 tasks at about a third
 of the agent time. The profile's `scoring.task_sets.index-40` (`TASKS=set:index-40[:I/N]`,
 `harbor_hf.scoring --task-set index-40`) is an earlier stratified-random 40 and is superseded.
 
 **Adding a model to the leaderboard.** Its rows go in `harbor_hf/models.yaml` (one per quant: repo, serving
 settings, GPU, leaderboard names); the file's header explains the fields. Then name their keys in a suite in
-`scripts/gpu_queue.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
+`scripts/queue_suites.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
 labels are built from it, and that is how the queue knows what has already run.
 
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
@@ -343,7 +359,7 @@ OpenEvals' private datasets, and it publishes nothing. Its docstring has the sco
 
 ```bash
 pip install huggingface_hub==2.4.0 pyyaml
-# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/gpu_queue.py)
+# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/queue_suites.py)
 python3 scripts/build_index_json.py index.json
 # First attempts only and ungraded tasks as 0, as the index was published up to 2026-12-24, checked against the
 # live file. Reads the traces as they were when that file was published (--as-of picks another time).

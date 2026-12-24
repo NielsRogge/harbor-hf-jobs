@@ -32,6 +32,9 @@ RUNTIME_MODULES = ["harbor_hf.run", "harbor_hf.pi_agent", "harbor_hf.hf_jobs", "
                    "harbor_hf.lhtb_agent", "harbor_hf.mswea_agent", "harbor_hf.lhtb_contamination",
                    "harbor_hf.benchmarks.deep_swe", "harbor_hf.benchmarks.ple", "harbor_hf.benchmarks.lhtb",
                    "harbor_hf.benchmarks.terminal_bench_2_1"]
+# Imported by gpu_queue.py only for `build` and `list`, which run where the queue is built, never in the controller job
+# (it runs `gpu_queue.py run`), so they stay out of the archive.
+LOCAL_ONLY = {"scripts/queue_build.py", "scripts/queue_suites.py"}
 
 
 def pathspecs() -> list[str]:
@@ -123,7 +126,7 @@ class TestJobArchive(unittest.TestCase):
             seen.add(f)
             for ref in references(ROOT / f):
                 target = resolve(ref)
-                if target is None or target in seen or not (ROOT / target).is_file():
+                if target is None or target in seen or target in LOCAL_ONLY or not (ROOT / target).is_file():
                     continue
                 if target not in self.files:
                     missing.setdefault(target, f)
@@ -147,9 +150,12 @@ class TestJobArchive(unittest.TestCase):
                     "assert not bad, bad")
             r = subprocess.run([sys.executable, "-c", code, d, *RUNTIME_MODULES], cwd=d, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-3000:])
-            # The queue controller job runs gpu_queue.py from the archive.
-            r = subprocess.run([sys.executable, "scripts/gpu_queue.py", "list", "deepswe-pi-mig"], cwd=d,
-                               capture_output=True, text=True)
+            # The queue controller job runs `gpu_queue.py run` from the archive: the module must import from it alone,
+            # without the suite catalog (scripts/queue_suites.py, LOCAL_ONLY).
+            code = ("import sys; sys.path.insert(0, 'scripts'); import gpu_queue as q; "
+                    "assert callable(q.cycle) and callable(q.load), 'controller entry points missing'; "
+                    "bad = [m for m in sys.modules if m.startswith(('scripts.queue_', 'harbor_hf'))]; assert not bad, bad")
+            r = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-3000:])
 
 

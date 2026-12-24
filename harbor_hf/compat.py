@@ -21,7 +21,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-from harbor_hf.hf_jobs import _CPU_FLAVORS, _map_base_image, _parse_dockerfile, gpu_flavor
+from harbor_hf.dockerfile import _parse_dockerfile
+from harbor_hf.dockerfile_replay import map_base_image
+from harbor_hf.hf_flavors import cpu_flavor, gpu_flavor
 from harbor_hf.image_files import image_user, is_image_ref
 
 _USER_CACHE: dict[str, str | None] = {}
@@ -69,7 +71,7 @@ def dockerfile_problems(path: Path) -> list[str]:
     if froms and users and users[0] in ("root", "0"):
         # `USER root` first means the base image runs as someone else; HF sandboxes
         # run as the image's user and cannot become root.
-        ref = _map_base_image(froms[0].args.split()[0])
+        ref = map_base_image(froms[0].args.split()[0])
         default = _default_user(ref)
         if default and default.split(":")[0] not in ("root", "0"):
             problems.append(f"base image runs as non-root user {default!r} (needs root)")
@@ -105,7 +107,7 @@ def env_problems(env_dir: Path, cfg: dict, what: str) -> list[str]:
         if not gpu_flavor(int(cfg["gpus"]), cfg.get("gpu_types"), cpus, mem_gb):
             problems.append(f"{what}: no GPU flavor with {cfg['gpus']}x {cfg.get('gpu_types') or 'GPU'}, "
                             f"{cpus} vCPU / {mem_gb:.0f} GB")
-    elif not any(v >= cpus and r >= mem_gb for _, v, r in _CPU_FLAVORS):
+    elif not cpu_flavor(cpus, mem_gb):
         problems.append(f"{what}: no flavor with {cpus} vCPU / {mem_gb:.0f} GB")
     dockerfile = env_dir / "Dockerfile"
     if dockerfile.exists():

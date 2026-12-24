@@ -1,4 +1,4 @@
-# Every model row the queue and the leaderboard know. Read by harbor_hf/models.py, for scripts/gpu_queue.py (which rows
+# Every model row the queue and the leaderboard know. Read by harbor_hf/models.py, for scripts/queue_suites.py (which rows
 # run on which benchmark: its suites name the keys below) and scripts/build_tb_json.py (names on the leaderboard).
 #
 # A list of groups; a group's `env`, `board` and `parts` apply to all its rows, and a row's own values win.
@@ -13,7 +13,7 @@
 # checked against the running server before each Pi run (harbor_hf/reasoning_history.py; REASONING_HISTORY_MODE=warn to
 # only log). harbor_hf/models.py fills it in from the base model (EXPECTED_REASONING) when a row doesn't set it.
 # Check a new model before queueing it: python scripts/check_template.py --row KEY [--official hf:ORG/MODEL].
-# To add a model: add its rows here, then a suite with their keys in scripts/gpu_queue.py.
+# To add a model: add its rows here, then a suite with their keys in scripts/queue_suites.py.
 
 - env: {GGUF_REPO: unsloth/Qwen3.8-Flash-Next-GGUF, INTERLEAVED_THINKING: "true", N_CONCURRENT: 4, JOB_FLAVOR: h200}
   board: {name: Qwen3.8-Flash-Next, org: unsloth, family: Qwen3.8-Flash-Next, base_model: Qwen3.8-Flash-Next}
