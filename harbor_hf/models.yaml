@@ -470,7 +470,6 @@
     q8-xhigh-262k: {env: {LLAMA_CTX: 262144, PI_CONTEXT_WINDOW: 262144}}
     q8-xhigh-1m: {env: {LLAMA_CTX: 1048576, PI_CONTEXT_WINDOW: 1048576}}
 
-# Dropped by the user on 2026-12-24.
 - rows:
     muse15np-lfq5km:
       env:
@@ -480,7 +479,6 @@
         JOB_FLAVOR: rtx-pro-6000
         LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
 
-# Dropped by the user on 2026-12-24.
 - env:
     GGUF_REPO: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
     N_CONCURRENT: 4
@@ -492,7 +490,7 @@
     muse15gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}}
     muse15gsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}}
 
-# Engram tables: one shared file, read lazily via --ple. Dropped by the user on 2026-12-24.
+# Engram tables: one shared file, read lazily via --ple.
 - env:
     GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
     INTERLEAVED_THINKING: "false"
