@@ -27,8 +27,8 @@ class Fixture:
         (self.dirs[bench] / f"{name}.json").write_text(json.dumps(
             {"tasks": {t: {"rewards": [1.0 if t in solved else 0.0]} for t in tasks}}))
 
-    def build(self, n=3):
-        data, outcomes = bi.build(bi.Results("ds", local=self.dirs["ds"]), bi.Results("tb", local=self.dirs["tb"]), TB, n)
+    def build(self, n=3, unscored="drop"):
+        data, outcomes = bi.build(bi.Results("ds", local=self.dirs["ds"]), bi.Results("tb", local=self.dirs["tb"]), TB, n, unscored)
         return {r["key"]: r for r in data["rows"]}, outcomes, data
 
 
@@ -87,11 +87,39 @@ class BuildIndexTest(unittest.TestCase):
         self.f.run("tb", "tb21-pi-tcap-q8", set(TB), TB)
         # a repeat does not lift a row over the first attempt's minimum
         self.f.run("ds", "rep2-deepswe-pi-tcap-q8-1", set(DS), DS)
-        rows, _, _ = self.f.build()
+        rows, _, _ = self.f.build(unscored="zero")
         self.assertEqual((rows["qwen4-q8"]["deepswe_score"], rows["qwen4-q8"]["tb21_score"]), (97.3, 96.6))
+        self.assertEqual((rows["qwen4-q8"]["deepswe_graded_tasks"], rows["qwen4-q8"]["unscored"]), (110, "zero"))
         self.assertEqual(rows["qwen4-q8"]["index_status"], "official")
         self.assertIsNone(rows["tcap-q8"]["index_v1"])
         self.assertEqual(rows["tcap-q8"]["index_status"], "incomplete")
+
+    def test_crashes_leave_the_index_and_timeouts_stay(self):
+        def add(bench, name, errors):   # {task: exception} for trials without a reward
+            p = self.f.dirs[bench] / f"{name}.json"
+            data = json.loads(p.read_text())
+            data["tasks"].update({t: {"rewards": [], "errors": [{"error": e}]} for t, e in errors.items()})
+            p.write_text(json.dumps(data))
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS[:55]), DS[:110])
+        add("ds", "deepswe40-pi-qwen4-q8", {DS[110]: "RuntimeError", DS[111]: "AgentTimeoutError"})   # DS[112] never ran
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB[:43]), TB[:86])
+        add("tb", "tb21-pilot2-pi-qwen4-q8-0", {TB[86]: "RuntimeError", TB[87]: "VerifierTimeoutError"})
+        rows, outcomes, _ = self.f.build()
+        r = rows["qwen4-q8"]
+        self.assertEqual((r["deepswe_score"], r["tb21_score"], r["unscored"]), (round(5500 / 111, 1), 50.0, "drop"))
+        self.assertEqual(r["index_v1"], round((round(5500 / 111, 1) + 50) / 2, 2))
+        self.assertEqual([r[f"deepswe_{k}"] for k in ("total", "scored", "graded_tasks", "unscored_tasks", "infra_errors", "agent_timeouts")],
+                         [113, 111, 111, 2, 1, 1])
+        self.assertEqual([r[f"tb21_{k}"] for k in ("total", "graded_tasks", "unscored_tasks", "infra_errors")], [88, 86, 2, 2])
+        ds = outcomes[r["model"]]["deep-swe"]
+        self.assertEqual((DS[110] in ds, ds[DS[111]]), (False, [0.0]))
+        old = self.f.build(unscored="zero")[0]["qwen4-q8"]
+        self.assertEqual((old["deepswe_score"], old["tb21_score"]), (round(5500 / 113, 1), round(4300 / 88, 1)))
+
+    def test_rows_without_runs_have_no_index(self):
+        for rule in ("drop", "zero"):
+            r = self.f.build(unscored=rule)[0]["qwen4-q8"]
+            self.assertEqual((r["deepswe_graded_tasks"], r["deepswe_score"], r["index_v1"]), (0, 0.0, None))
 
     def test_row_keys_do_not_leak(self):
         # muse15ac-iq2xxs vs -iq2xxsrm, qwen4-exl3 vs -exl3-16gb
@@ -138,7 +166,7 @@ class BuildIndexTest(unittest.TestCase):
         out = self.f.dirs["ds"].parent / "index.json"
         out.write_text(json.dumps({"rows": [{"model": "x", "index_v1": 1.0}]}))
         ours = {"rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index_v1": 1.0, "index_rank": 1, "deepswe_score": 1.0,
-                          "tb21_score": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
+                          "deepswe_graded_tasks": 113, "deepswe_total": 113, "tb21_graded_tasks": 88, "tb21_total": 88, "tb21_score": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
         with mock.patch("huggingface_hub.HfApi", return_value=api), mock.patch("huggingface_hub.hf_hub_download", return_value=str(out)), \
                 mock.patch.object(bi.tb.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
                 mock.patch.object(bi, "build", return_value=(ours, {})), redirect_stdout(io.StringIO()):

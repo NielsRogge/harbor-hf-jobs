@@ -7,6 +7,7 @@ DeepSWE-113 and Terminal-Bench 2.1 (both Pi), one row per quant, averaged over r
                                                                      # published up to 2026-12-24
     ... --as-of 2026-12-23T03:45:00Z   # read both traces datasets as they were at that time
     ... --compare index.json           # diff against a published index.json (or --compare-space [REVISION])
+    ... --unscored zero                # count ungraded tasks as 0: the rule the index was published with
     ... --outcomes FILE                # also write every task's reward per attempt (keep it private)
 
 Reads results/<run>.json from the two private traces datasets (HF_TOKEN with read access to OpenEvals); it
@@ -17,7 +18,10 @@ Score of a row, per benchmark:
      attempt n >= 2 is rep<n>-deepswe-pi-<row>-<k> / rep<n>-tb21-pi-<row>, then its -fix reruns. Within an
      attempt the last run that scored a task wins.
   2. A task's score is its mean over the attempts that scored it.
-  3. The benchmark's score is the mean over all its tasks x100, tasks no attempt scored counting 0, to 1 decimal.
+  3. The benchmark's score is the mean over the tasks some attempt graded x100, to 1 decimal. harbor_hf.grading says
+     what is graded: a model that ran out of time, context or output scores 0, a task lost to an infrastructure
+     failure is ungraded and left out. With --unscored zero, as published until 2026-12-24, every task without a
+     reward counts 0. A row's `unscored` field ("drop" or "zero") says which rule made it.
 Index = (DeepSWE + TB 2.1) / 2, of the two rounded scores (as published: 61.9 and 76.1 give 69.00).
 A row is ranked (index_status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
 TB 2.1 tasks scored; otherwise index_v1 is null and index_status says incomplete.
@@ -36,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from harbor_hf import grading  # noqa: E402
 from scripts import build_tb_json as tb  # noqa: E402
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
@@ -43,7 +48,6 @@ TB_REPO = "OpenEvals/terminal-bench-harbor-traces"
 SUBSETS = ROOT / "harbor_hf/benchmarks/subsets"
 MIN_DEEPSWE, MIN_TB21 = 110, tb.BOARDS["tb21"]["min_scored"]
 MAX_ATTEMPTS = 3
-T975 = {112: 1.9814, 87: 1.9876}  # t(0.975, n-1)
 
 # Runs of a row's first DeepSWE attempt, in scoring order (PLAN.md: "Always score with the explicit documented run
 # order"; alphabetical order lets an older deepswe40-pi result win). {k} is the row key; [n] an optional -<part>.
@@ -112,16 +116,19 @@ class Results:
             self.dir = Path(snapshot_download(self.repo, repo_type="dataset", revision=self.revision,
                                               allow_patterns=[f"results/{r}.json" for r in sorted(runs)])) / "results"
 
+    def tasks(self, run: str) -> dict[str, dict]:
+        return json.loads(((self.local or self.dir) / f"{run}.json").read_text())["tasks"]
+
     def rewards(self, run: str) -> dict[str, list[float]]:
-        data = json.loads(((self.local or self.dir) / f"{run}.json").read_text())
-        return {t: [x for x in v.get("rewards") or [] if x is not None] for t, v in data["tasks"].items()}
+        return {t: [x for x in v.get("rewards") or [] if x is not None] for t, v in self.tasks(run).items()}
 
 
 # ---------------------------------------------------------------- scoring
 
 
 def grade(results: Results, attempts: list[list[str]], ids: list[str], bad: dict[str, list[str]]) -> list[dict[str, float]]:
-    """Per attempt, {task id: reward} over the tasks it scored."""
+    """Per attempt, {task id: reward} over the tasks it scored, by the rule of --unscored zero: only a verifier's
+    reward scores a task. The default rule is grading.grade_runs."""
     def full(name: str) -> str | None:  # Harbor truncates long trial names; None: a task that is left out
         m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
         return m[0] if len(m) == 1 else None
@@ -156,21 +163,28 @@ def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float
         d, c = 1 + z * z / n, m + z * z / (2 * n)
         h = z * math.sqrt(m * (1 - m) / n + z * z / (4 * n * n))
         return m, (c - h) / d, (c + h) / d
-    h = T975[n - 1] * statistics.stdev(xs) / n ** 0.5
+    h = grading.t975(n - 1) * statistics.stdev(xs) / n ** 0.5
     return m, max(0.0, m - h), min(1.0, m + h)
 
 
 def bench_fields(p: str, attempts: list[dict[str, float]], ids: list[str], runs: list[list[str]], need: int,
-                 wilson: bool) -> dict:
+                 wilson: bool, row: grading.Row | None = None) -> dict:
+    """The benchmark's fields of a row. With `row` (the default rule) the scores are over the graded tasks, else
+    over all of them, a task without a reward counting 0."""
     tasks = per_task(attempts)
-    xs = [sum(tasks[t]) / len(tasks[t]) if t in tasks else 0.0 for t in ids]
+    xs = [sum(tasks[t]) / len(tasks[t]) if t in tasks else 0.0 for t in ids if t in tasks or not row]
+    if len(xs) < 2:   # an interval needs two values; such a row is far below the ranking minimum
+        xs = (xs or [0.0]) * 2
     m, lo, hi = interval(xs, any(attempts[1:]), wilson)
     return {f"{p}_score": round(100 * m, 1), f"{p}_ci_low": round(100 * lo, 1), f"{p}_ci_high": round(100 * hi, 1),
+            # scored: tasks graded in the first attempt, which the ranking minimum looks at; graded_tasks: in any
             f"{p}_scored": len(attempts[0]), f"{p}_total": len(ids),
+            **({f"{p}_{k}": v for k, v in row.fields().items()} if row else
+               {f"{p}_graded_tasks": len(tasks), f"{p}_unscored_tasks": len(ids) - len(tasks)}),
             # attempts with enough tasks scored to count as a full pass; a partial one still enters the task means
             f"{p}_attempts": sum(len(a) >= need for a in attempts),
             f"{p}_attempt_scored": [len(a) for a in attempts],
-            f"{p}_attempt_scores": [round(100 * sum(a.values()) / len(ids), 1) if len(a) >= need else None for a in attempts],
+            f"{p}_attempt_scores": [round(100 * sum(a.values()) / len(a if row else ids), 1) if len(a) >= need else None for a in attempts],
             f"{p}_runs": [r for rs in runs for r in rs]}
 
 
@@ -184,7 +198,8 @@ def index_fields(r: dict) -> dict:
     return {"index_v1": round(idx, 2), "index_ci_low": round(idx - lo, 1), "index_ci_high": round(idx + hi, 1)}
 
 
-def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: int = MAX_ATTEMPTS) -> tuple[dict, dict]:
+def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: int = MAX_ATTEMPTS,
+          unscored: str = "drop") -> tuple[dict, dict]:
     """(index.json, outcomes): outcomes[row model][benchmark] = {task id: [reward per attempt]}."""
     ds_ids = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (SUBSETS / f).read_text().split()]
     assert len(set(ds_ids)) == 113 and len(set(tb21_ids)) == 88, (len(ds_ids), len(tb21_ids))
@@ -197,11 +212,18 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     tb21.fetch({x for _, _, _, t in plan for rs in t for x in rs})
     rows, outcomes = [], {}
     for key, r, d_runs, t_runs in plan:
-        d, t = grade(deepswe, d_runs, ds_ids, bad), grade(tb21, t_runs, tb21_ids, bad)
-        r = {"key": key, **r, **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True),
-             **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False)}
+        if unscored == "drop":
+            d_row, t_row = (grading.grade_runs([[grading.drop_server_errors(x, res.tasks(x)) for x in rs] for rs in runs], ids)
+                            for res, runs, ids in ((deepswe, d_runs, ds_ids), (tb21, t_runs, tb21_ids)))
+            d, t = d_row.attempts, t_row.attempts
+        else:
+            d_row = t_row = None
+            d, t = grade(deepswe, d_runs, ds_ids, bad), grade(tb21, t_runs, tb21_ids, bad)
+        r = {"key": key, **r, **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True, row=d_row),
+             **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False, row=t_row)}
         ok = r["deepswe_scored"] >= MIN_DEEPSWE and r["tb21_scored"] >= MIN_TB21
         r.update(index_fields(r) if ok else {"index_v1": None, "index_ci_low": None, "index_ci_high": None})
+        r["unscored"] = unscored
         r["index_status"] = "official" if ok else "incomplete"
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"])
         rows.append(r)
@@ -211,8 +233,9 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         r["index_rank"] = i if r["index_v1"] is not None else None
     meta = [
         {"label": "build", "value": f"Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, up to {max_attempts} attempt(s) "
-         "per task: a task's score is its mean over the attempts that scored it, a benchmark's the mean over all its tasks x100, "
-         "tasks without a reward counting 0. index_attempts is the number of full attempts on both benchmarks. "
+         "per task: a task's score is its mean over the attempts that scored it, a benchmark's the mean over "
+         + ("its graded tasks x100 (<benchmark>_graded_tasks of <benchmark>_total). " + tb.COUNTS if unscored == "drop"
+            else "all its tasks x100, tasks without a reward counting 0.") + " index_attempts is the number of full attempts on both benchmarks. "
          f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt. "
          "Built by scripts/build_index_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": "index_ci_low/index_ci_high: sqrt(a^2 + b^2) / 2 of the two benchmarks' 95% half-widths. "
@@ -258,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-attempts", type=int, default=MAX_ATTEMPTS)
     ap.add_argument("--as-of", type=datetime.datetime.fromisoformat, metavar="TIME",
                     help="read the traces datasets at their last commit before this time (ISO 8601, UTC unless it says)")
+    ap.add_argument("--unscored", choices=["drop", "zero"], default="drop",
+                    help="tasks lost to infrastructure: left out of the score (default), or 0 as published until 2026-12-24")
     ap.add_argument("--outcomes", metavar="FILE", help="write {model: {benchmark: {task: [reward per attempt]}}}")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--compare", metavar="FILE", help="compare with this published index.json")
@@ -280,14 +305,14 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = tb.BOARDS["tb21"]
     ids = [t for t in tb.benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
-    data, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts)
+    data, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
     Path(a.out).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     if a.outcomes:
         Path(a.outcomes).write_text(json.dumps(outcomes, indent=1, ensure_ascii=False) + "\n")
     for r in data["rows"]:
         head = f"{r['index_rank']:3d} {r['index_v1']:6.2f}" if r["index_v1"] is not None else "  -      -"
-        print(f"{head}  DeepSWE {r['deepswe_score']:5.1f} {r['deepswe_attempt_scored']}  TB 2.1 {r['tb21_score']:5.1f} "
-              f"{r['tb21_attempt_scored']}  {r['model']}")
+        print(f"{head}  DeepSWE {r['deepswe_score']:5.1f} {r['deepswe_graded_tasks']}/{r['deepswe_total']} {r['deepswe_attempt_scored']}  "
+              f"TB 2.1 {r['tb21_score']:5.1f} {r['tb21_graded_tasks']}/{r['tb21_total']} {r['tb21_attempt_scored']}  {r['model']}")
     if published is not None:
         diffs = compare(data, published)
         print(f"\n{len(diffs)} difference(s) from the published index" + "".join(f"\n  {d}" for d in diffs))

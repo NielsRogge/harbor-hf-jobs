@@ -69,11 +69,12 @@ def t975(df: int) -> float:
 
 @dataclass
 class Row:
-    """One leaderboard row on one benchmark."""
+    """One leaderboard row on one benchmark (grade_runs)."""
     ids: list[str]
     per_task: dict[str, list[float]]                       # task -> mean reward of each attempt that graded it
     infra: dict[str, list[str]] = field(default_factory=dict)  # ungraded task -> what its trials ended on
     agent_timeouts: int = 0    # graded tasks with an attempt that counts 0 without a verifier's reward
+    attempts: list[dict[str, float]] = field(default_factory=list)  # per attempt: task -> mean reward
 
     @property
     def graded(self) -> int:
@@ -104,3 +105,31 @@ class Row:
         """Coverage for the leaderboard JSONs. unscored = infra_errors + tasks that never got a finished trial."""
         return {"graded_tasks": self.graded, "unscored_tasks": len(self.ids) - self.graded,
                 "infra_errors": len(self.infra), "agent_timeouts": self.agent_timeouts}
+
+
+def grade_runs(attempts: list[list[dict[str, dict]]], ids: list[str]) -> Row:
+    """One leaderboard row from the per-task entries of its runs: `attempts` holds each attempt's runs in reading
+    order (drop_server_errors applied). Within an attempt the last run that graded a task wins; a task's score is
+    the mean over the attempts that graded it. Result keys that match no task in `ids`, or several, are ignored."""
+    def full(name: str) -> str | None:  # Harbor truncates long trial names
+        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
+        return m[0] if len(m) == 1 else None
+
+    per_task: dict[str, list[float]] = {}
+    infra: dict[str, list[str]] = {}
+    timed_out: set[str] = set()
+    out: list[dict[str, float]] = []
+    for runs in attempts:
+        chosen: dict[str, tuple[list[float], bool]] = {}
+        for run in runs:
+            for name, entry in run.items():
+                if (t := full(name)) is None:
+                    continue
+                infra.setdefault(t, []).extend(infra_errors(entry))
+                if r := rewards(entry):
+                    chosen[t] = (r, len(r) > sum(x is not None for x in entry.get("rewards") or []))
+        out.append({t: statistics.mean(r) for t, (r, _) in chosen.items()})
+        timed_out |= {t for t, (_, ungraded_timeout) in chosen.items() if ungraded_timeout}
+        for t, x in out[-1].items():
+            per_task.setdefault(t, []).append(x)
+    return Row(ids, per_task, {t: e for t, e in infra.items() if e and t not in per_task}, len(timed_out), out)

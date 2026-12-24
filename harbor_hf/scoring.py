@@ -29,7 +29,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import statistics
 from functools import lru_cache
 
 from huggingface_hub import hf_hub_download
@@ -51,30 +50,9 @@ def load(repo: str, job: str) -> dict[str, list[float]]:
 
 
 def grade_row(repo: str, attempts: list[list[str]], ids: list[str]) -> grading.Row:
-    """One leaderboard row from its runs: `attempts` lists each attempt's runs in reading order. Within an
-    attempt the last run that graded a task wins (`combine`); a task's score is the mean over the attempts
-    that graded it. Result keys that match no task in `ids`, or several, are ignored."""
-    def full(name: str) -> str | None:
-        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
-        return m[0] if len(m) == 1 else None
-
-    per_task: dict[str, list[float]] = {}
-    infra: dict[str, list[str]] = {}
-    timed_out: set[str] = set()
-    for runs in attempts:
-        chosen: dict[str, tuple[list[float], bool]] = {}
-        for run in runs:
-            for name, entry in load_tasks(repo, run).items():
-                if (t := full(name)) is None:
-                    continue
-                infra.setdefault(t, []).extend(grading.infra_errors(entry))
-                if r := grading.rewards(entry):
-                    chosen[t] = (r, len(r) > sum(x is not None for x in entry.get("rewards") or []))
-        for t, (r, ungraded_timeout) in chosen.items():
-            per_task.setdefault(t, []).append(statistics.mean(r))
-            if ungraded_timeout:
-                timed_out.add(t)
-    return grading.Row(ids, per_task, {t: e for t, e in infra.items() if e and t not in per_task}, len(timed_out))
+    """One leaderboard row from its runs in the traces dataset: `attempts` lists each attempt's runs in reading
+    order (grading.grade_runs)."""
+    return grading.grade_runs([[load_tasks(repo, run) for run in runs] for runs in attempts], ids)
 
 
 def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra: list[str],

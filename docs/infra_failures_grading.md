@@ -24,6 +24,14 @@ Two limits of the rule:
 - **Older graded zeros can hide a crash.** Until this change `results/<run>.json` kept no exception for a trial
   that got a reward. `harbor_hf.live` now records it as `graded_errors`; older runs need their archives checked.
 
+## Where it applies
+
+- Terminal-Bench boards: `scripts/build_tb_json.py`. DeepSWE board: `scripts/grade_results_json.py`.
+- Index: `scripts/build_index_json.py`. `--unscored zero` keeps the old rule, to compare with an index published
+  before the change; each row's `unscored` field says which rule made it.
+- Page: `scripts/space_coverage.py` adds a "Tasks graded" column to All runs and corrects the notes. Publish it
+  together with the four rebuilt files, so that the page and the scores follow the same rule.
+
 ## What was wrong before
 
 - `scripts/build_tb_json.py` filled every task without a reward with 0 and divided by 88 or 50.
