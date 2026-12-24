@@ -1296,3 +1296,6 @@ asked the user; no change unless the user says so).
 the consolidated controller's own copy <scratchpad>/cons/gpu_queue.py patched the same way, backup .pre-farm). Controller
 restarted from the same sources: 6b2cd9bb1ba84414f28e203b (sources 6b2be735, 6b2cd7b9, 6b2c399f). RTX went 5 -> 15/15 ours
 in one cycle (+40 farm, not counted). H200 50/50.
+~09:00 (user): "Once evals have finished during a scheduled check, you should update the leaderboard." LFM3 (5 quants) had
+finished but was not published; publishing now via helper (all 5 rows scored 111-112/113 DeepSWE, 0 passed). Standing rule
+added to the scheduled check: first step of every check = find rows whose jobs all finished and publish them in that check.
