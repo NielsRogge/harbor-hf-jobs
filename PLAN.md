@@ -1377,3 +1377,9 @@ run twice) and llama.cpp layer split uses one GPU at a time; -sm tensor is disab
 15-28 tok/s/request at best with 4 slots. Probe script (not launched): <scratchpad>/glm54/probe2/run.sh. Options for the
 user: fewer slots, longer agent limits (comparability), patch the fork, or leave it off. Controller 6b2d1f701ba84414f28ec1b4
 (dry source 6b2d1ea91ba84414f28ebede; glm suites not submitted; tb41-res-fix gains muse15ac-iq2xxsrm's 8 unscored tasks).
+~14:11 GLM-5.4 API (zai-org/GLM-5.4 via Modal, PR #59 merged; apiglm-tb21-pi 1 job + apiglm-deepswe-pi 4 jobs, cpu-basic,
+priority) launched by controller 6b2d27bfb24e6835cb642bb0 (dry source 6b2d26fdb24e6835cb642956). consolidate_queue.py's merge()
+refused CPU (API) workers ("Unsupported worker"); <scratchpad>/cons/consolidate_queue.py now allows cpu-basic/cpu-upgrade
+specs (repo copy still lacks it: needs a PR). PR #58 (vllm_mem in build_tb_json) merged at the user's OK. Loyal-Puli-1.5-30B
+NOT queued: its licence (No Anthropic License v1.0, Section 11) forbids integrating it with Claude / Claude Code in an
+automated workflow or using it to evaluate Anthropic products; this pipeline is Claude-driven. User informed; don't queue it.
