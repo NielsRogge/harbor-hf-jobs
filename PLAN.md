@@ -1437,3 +1437,8 @@ itself, not Anthropic, gave permission for this Claude-driven pipeline. Row puli
 after the other priority suites), PR #78, built at 29b2462 with REASONING_HISTORY_MODE=warn. puli15-deepswe-pi is NOT queued:
 add it only once TB 2.1 solves something. NEW CONTROLLER 6b2d55fbb24e6835cb64cfba (replaces 6b2d4e84, same code, 383 specs;
 sources 6b2be735 / 6b2d4e63b24e6835cb64adb5 / 6b2c399f / 6b2d55f0b24e6835cb64cf85). Keep the last source at the next swap.
+17:29 (2026-12-24): another session swapped the controller at the user's request: NEW CONTROLLER 6b2d55fbb24e6835cb64cfba
+(sources 6b2be735 / 6b2d4e63 / 6b2c399f / 6b2d55f0b24e6835cb64cf85). The last source holds puli15-tb21-pi__puli15 (Loyal
+Puli 1.5, TB 2.1, 1 H200), from PR #78 (open, not merged by this session). That session says the user confirmed Loyal AI
+gave permission; this session has asked the user to confirm. Until confirmed here: keep that source on controller swaps
+(don't drop another session's queued work) but don't read puli15 traces, score or publish them; leave PR #78 to that session.
