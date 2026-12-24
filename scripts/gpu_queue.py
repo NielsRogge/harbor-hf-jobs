@@ -57,7 +57,7 @@ NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
 CYCLE = int(os.environ.get("CYCLE", 180))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
-MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again
+MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
 # The models themselves (repo, quant, serving settings, sampling, GPU) are in harbor_hf/models.yaml. Here: which rows run
 # in which suite. A suite's rows are (key, settings, parts), from models.rows("<key>", ...).
@@ -466,7 +466,24 @@ def load(suites: list[str]) -> list[dict]:
     return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
 
 
-def snapshot(api):
+ACTIVE = ["RUNNING", "SCHEDULING"]
+
+
+def controllers(api):
+    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)}
+
+
+def snapshot(api, specs=()):
+    # All attempts for these benchmarks, including ended jobs. Skip unrelated sandbox history.
+    benches = {(s.get("labels") or {}).get("harbor-orchestrator") for s in specs}
+    if benches and None not in benches:
+        by_queue = {}
+        for bench in sorted(benches):
+            for j in api.list_jobs(namespace=NS, labels={"harbor-orchestrator": bench}):
+                key = (j.labels or {}).get("queue")
+                if key:
+                    by_queue.setdefault(key, []).append(j)
+        return live_gpus(api), by_queue
     jobs = list(api.list_jobs(namespace=NS))
     used = {"h200": 0, "rtx-pro-6000": 0}
     by_queue: dict[str, list] = {}
@@ -474,7 +491,7 @@ def snapshot(api):
         q = (j.labels or {}).get("queue")
         if q:
             by_queue.setdefault(q, []).append(j)
-        if j.status.stage in ("RUNNING", "SCHEDULING") and counts_toward_caps(j):
+        if j.status.stage in ACTIVE and counts_toward_caps(j):
             kind, n = gpus(j.flavor)
             if kind:
                 used[kind] += n
@@ -489,7 +506,7 @@ def counts_toward_caps(job) -> bool:
 def live_gpus(api) -> dict[str, int]:
     """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
     used = {k: 0 for k in CAPS}
-    for j in api.list_jobs(namespace=NS, status=["RUNNING", "SCHEDULING"]):
+    for j in api.list_jobs(namespace=NS, status=ACTIVE):
         if not counts_toward_caps(j):
             continue
         kind, n = gpus(j.flavor)
@@ -506,7 +523,7 @@ def state_of(spec, by_queue) -> str:
     if not js:
         return "pending"
     last = js[-1].status.stage
-    if last in ("RUNNING", "SCHEDULING"):
+    if any(j.status.stage in ACTIVE for j in js):
         return "live"
     # A job killed by the job time limit is not relaunched: a relaunch reruns every task under the same run
     # name and its live sync overwrites the partial results/<run>.json (2026-12-21). Rerun the unscored tasks
@@ -533,29 +550,34 @@ def launch(api, spec) -> str:
 
 
 def cycle(api, specs, dry=False) -> bool:
-    used, by_queue = snapshot(api)
+    used, by_queue = snapshot(api, specs)
     states = {s["labels"]["queue"]: state_of(s, by_queue) for s in specs}
     pending = [s for s in specs if states[s["labels"]["queue"]] == "pending"]
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
-    # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for.
-    pending = [s for s in pending if not s.get("defer")] + [s for s in pending if s.get("defer")]
+    # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for;
+    # among the others, priority specs go first.
     waiting = {gpus(s.get("flavor"))[0] for s in pending if not s.get("defer")}
+    pending.sort(key=lambda s: (bool(s.get("defer")), not s.get("priority")))
     for s in pending:
         kind, n = gpus(s.get("flavor"))
-        if kind in reserved and not s.get("priority"):
-            continue
         if s.get("defer") and kind in waiting:
+            continue
+        if kind in reserved and not s.get("priority"):
             continue
         if kind and used[kind] + n > CAPS[kind]:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
-            # Near a cap: other controllers and sessions launch into the same caps, so count again right before launching.
-            used[kind] = live_gpus(api)[kind]
+        if not dry and os.environ.get("QUEUE_B64") and controllers(api) != {os.environ["HF_JOB_ID"]}:
+            say("Waiting for exclusive controller ownership")
+            return True
+        if kind and not dry:
+            # Other sessions launch into the same caps, so count again right before each launch. max: a job we just
+            # launched can take a few seconds to show in the list.
+            used[kind] = max(used[kind], live_gpus(api)[kind])
             if used[kind] + n > CAPS[kind]:
                 if s.get("priority"):
                     reserved.add(kind)
@@ -603,10 +625,14 @@ def main() -> None:
         say("queue done" if not dry else "dry run done")
     elif cmd == "submit":
         api = _api()
+        if controllers(api):
+            sys.exit("Controller already active. Use scripts/consolidate_queue.py to hand off the queue.")
         allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
         # Jobs refuse a request over ~256 KiB (2026-12-22: "request entity too large" at 275 KB), so send only the
         # specs still to launch or running: finished, timed-out and given-up keys are never launched again anyway.
         _, by_queue = snapshot(api)
+        if controllers(api):
+            sys.exit("Another controller started during the history scan")
         allq = {name: [s for s in q if state_of(s, by_queue) in ("pending", "live")] for name, q in allq.items()}
         # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
         codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)

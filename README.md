@@ -381,3 +381,5 @@ python scripts/space_ties.py publish ties.json   # live leaderboard: adds the "W
 
 PLE's access terms forbid redistributing the benchmark data, and traces contain task prompts
 and file contents, so `harbor_hf.upload` only writes to private datasets and refuses public ones.
+
+For a handoff between live GPU queues, see [Consolidating HF Jobs GPU queues](docs/QUEUE_HANDOFF.md).
