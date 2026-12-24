@@ -1330,3 +1330,15 @@ build_tb_json.py: suites ac2-tb21-pi + n3-tb21-pi (SUITE_ROWS: only n3 rows alre
 others there as they are published), queue/ac2-tb21-pi.json (gpu_queue build; the job itself ran at dad20e7). Space:
 bc07f687 (results + notes), 2330d29f (tb21; also LFM3 Q8_0 fix landed -> 11.4, GLM queued row), 538fa241 (index; LFM3 Q8_0
 now in it too). Scripts <scratchpad>/acq.
+~10:20 check + user requests. Published (helper, 1637161): AtomicChat Muse GSQ-RCO IQ2_XXS_S (DeepSWE 35.4, TB 2.1 53.4,
+index 44.40 #55/72) and unsloth Muse UD-Q5_K_M (DeepSWE 69.9, TB 2.1 78.4, index 74.15 #7); LFM3 Q8_0 TB 2.1 fix landed (11.4).
+Memory breakdown tooltip live (Space ca62fa86) and fixed for the 37 Muse-Glimmer-1.5-30B index/TB rows + LFM3 context
+scaling (08299056). User: Space model requests: only ThinkingCap NVFP4 and GigaChat4 are worth running; the rest are off
+the queue (68a0bd2: muse15-q5kxl, muse15np-lfq5km, muse15gsq-*, dsfgsq-*; 18 running jobs cancelled 10:17; their
+finished data stays unpublished). New suites req-tb21-pi / req-deepswe-pi (5585169): tcap-nvfp4 (vLLM, RTX), giga4-q8,
+giga4-q4km (llama.cpp PR #32767 build, RTX); queued together with glm-* at the next controller swap, once the builds
+OpenEvals/llama-cpp-gigachat4-build and OpenEvals/llama-cpp-glm54-build exist (CPU build jobs; nvcc link needs
+--allow-shlib-undefined without a driver). User: no GPUs beyond the 50 H200 + 15 RTX: the A100 GLM probe was cancelled
+before it ran; no more off-cap GPU flavors. Controller now 6b2cf0db (consolidated, sources 6b2be735 / dry 6b2cefc3 /
+6b2c399f), with cons/gpu_queue.py controllers() ignoring the memory-plot session's side Puli controller (label
+queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
