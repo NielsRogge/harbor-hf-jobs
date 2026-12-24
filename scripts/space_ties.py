@@ -51,13 +51,14 @@ SECTION = START + r"""
       };
       fetch('ties.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(({rows}) => {
         const n = (v) => rows.filter((r) => r.vs_next && r.vs_next.verdict === v).length;
-        summary.textContent = `Of ${rows.length - 1} neighbouring pairs, ${n('ahead') + n('behind')} have a real gap and ${n('tied')} are tied` + (n('unknown') ? `; ${n('unknown')} could not be compared.` : '.');
+        const real = n('ahead') + n('behind');
+        summary.textContent = `Of ${rows.length - 1} neighbouring pairs, ${real} ${real === 1 ? 'has' : 'have'} a real gap and ${n('tied')} ${n('tied') === 1 ? 'is' : 'are'} tied` + (n('unknown') ? `; ${n('unknown')} could not be compared.` : '.');
         rows.forEach((r) => {
           const tr = body.insertRow(), cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; };
           cell(r.rank, 'tie-num');
           const tries = Object.values(r.attempts || {});
           const run = cell(r.model);
-          if (tries.length) run.append(small(`${Math.min(...tries) === Math.max(...tries) ? tries[0] : `${Math.min(...tries)}–${Math.max(...tries)}`} attempts per task`));
+          if (tries.length) run.append(small(`${Math.min(...tries) === Math.max(...tries) ? tries[0] : `${Math.min(...tries)}–${Math.max(...tries)}`} ${Math.max(...tries) === 1 && Math.min(...tries) === 1 ? 'attempt' : 'attempts'} per task`));
           cell(r.index_v1.toFixed(1), 'tie-num');
           gap(tr.insertCell(), r.vs_next, false);
           gap(tr.insertCell(), r.vs_next_same_base, true);
