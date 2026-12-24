@@ -1229,3 +1229,11 @@ TB 4.1 first-attempt timeouts added to tb41_res_fix.json: muse15ac-iq3srco 3, mu
 6b2c4b69b24e6835cb625c76 (<scratchpad>/submit_dry.py), consolidated controller 6b2c3ce7 cancelled, new consolidated controller
 6b2c4c86b24e6835cb625f68 from `consolidate_queue.py recover 6b2be735 6b2c4b69 6b2c399f` (522 specs; READY, sources retired).
 The user approved the other session running Loyal-Puli-30B (21:45).
+
+**2026-12-24 00:38 check.** Neutrino-2 CANCELLED (broken eval): 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error"
+(fermion serve sends no bytes for >5 min while thinking at effort high, 4 requests per RTX). Row taken off the queue (96ae6a4),
+jobs 6b2c3dfc / 6b2c5aed cancelled. Fix options: stream from fermion serve, raise Pi's body timeout, effort medium, or fewer
+requests per GPU. LFM3 traces checked on TB 2.1 and DeepSWE: works (valid tools, edits, summaries), scores ~0: kept.
+Consolidated controller now 6b2c6d841ba84414f28d7751 (sources 6b2be735, our dry 6b2c6cb6, 6b2c399f; 500 specs).
+RTX at 43/15 at 00:40: ~31 GPUs are non-queue jobs labelled project=farm (not ours); our RTX use 12. Busy slots 135/260 = 52%.
+New timeouts: mag-tb41-pi muse15ac-iq2xxsrm (first TB 4.1 attempt, a deferred <5% row: no gap rerun added) and -iq3srco (gaps queued).
