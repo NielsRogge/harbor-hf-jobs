@@ -42,6 +42,29 @@ class GradingTest(RunsCase):
     def grade(self, *attempts):
         return scoring.grade_row("repo", list(attempts), IDS)
 
+    def test_partial_repeat_reports_progress_without_changing_coverage(self):
+        attempts = [
+            [{"task-a": entry(1), "task-b": entry(errors=["RuntimeError"])}],
+            [{"task-b": entry(errors=["AgentTimeoutError"]), "task-c": entry(errors=["RuntimeError"])}],
+            [{"task-a": entry(0), "task-d": entry(1)}],
+        ]
+        row = grading.grade_runs(attempts, IDS, min_repeat=2)
+        self.assertEqual(row.attempts, [{"task-a": 1}, {"task-b": 0}, {"task-a": 0, "task-d": 1}])
+        self.assertEqual(row.per_task, {"task-a": [1, 0], "task-d": [1]})
+        self.assertEqual(row.infra, {"task-b": ["RuntimeError"]})
+        self.assertEqual(row.agent_timeouts, 0)
+
+    def test_short_ids_and_truncated_names(self):
+        ids = ["app", "apple", "pear"]
+        self.runs["r"] = {"app": entry(1), "pe": entry(0), "ap": entry(0), "unknown": entry(1)}
+        row = scoring.grade_row("repo", [["r"]], ids)
+        self.assertEqual(row.per_task, {"app": [1], "pear": [0]})
+        with self.assertRaisesRegex(SystemExit, "cannot map result key 'ap'"):
+            scoring.combine("repo", ["r"], ids, [], [], [])
+        self.runs["fix"] = {"app": entry(0), "pe": entry(1)}
+        chosen = scoring.combine("repo", ["fix"], ids, ["fix:pe"], [], [])
+        self.assertEqual(chosen["pear"], ("fix", [1]))
+
     def test_infrastructure_failure_leaves_the_denominator(self):
         self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(1.0),
                           "task-d": entry(errors=["RuntimeError"])}   # task-e never ran
@@ -120,6 +143,20 @@ class BoardTest(RunsCase):
                          {"graded_tasks": 48, "unscored_tasks": 2, "infra_errors": 2, "agent_timeouts": 1})
         self.assertEqual((queued["tb41_graded_tasks"], queued["tb41_unscored_tasks"]), (0, 50))
         self.assertEqual([c[1:3] for c in changes], [(24.0, 25.0)])
+
+    def test_second_attempt_does_not_change_first_attempt_eligibility(self):
+        ids = (build_tb_json.ROOT / "harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt").read_text().split()
+        model = {"key": "qwen4-q8", "flavor": "h200", "env": {"GGUF_QUANT": "Q8_0"}}
+        self.runs["tb41-pv-qwen4-q8"] = {t: entry(0.0) for t in ids[:47]}
+        self.runs["tb41-pv2-qwen4-q8"] = {t: entry(1.0) for t in ids}
+        with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", model)]), \
+             patch.object(build_tb_json, "present_runs", return_value=set(self.runs)), \
+             patch.object(benchmark, "load"):
+            data, _ = build_tb_json.build("tb41", set())
+        row, = data["rows"]
+        self.assertEqual((row["tb41_r1_mean"], row["tb41_scored_r1"], row["tb41_scored"]), (0.0, 47, 50))
+        self.assertEqual(row["tb41_status"], "incomplete")
+        self.assertIsNone(row["tb41_score"])
 
     def test_deepswe_rows(self):
         self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(errors=["RuntimeError"])}
