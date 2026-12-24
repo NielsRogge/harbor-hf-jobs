@@ -1299,3 +1299,8 @@ in one cycle (+40 farm, not counted). H200 50/50.
 ~09:00 (user): "Once evals have finished during a scheduled check, you should update the leaderboard." LFM3 (5 quants) had
 finished but was not published; publishing now via helper (all 5 rows scored 111-112/113 DeepSWE, 0 passed). Standing rule
 added to the scheduled check: first step of every check = find rows whose jobs all finished and publish them in that check.
+~09:10 (user): "For first attempts, cancel them if they are under 5% at half." Rule: a row's FIRST attempt on a benchmark,
+once >=50% of that benchmark's tasks are scored (summed over the row's parts, finished + running), with mean <5%: add the
+row to deferred_low.json, do the queue change, then cancel its running/pending parts (a cancelled deferred spec ends). Its
+board row shows the partial score (unscored tasks count 0) with a note. Trace inspection for 0-scoring runs still applies
+(broken evals cancelled at any point). Check 09:05: no running job under 20% (lowest 25%); GPUs H200 50/50, RTX 15/15 ours.
