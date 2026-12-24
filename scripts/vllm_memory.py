@@ -40,6 +40,10 @@ CHECKPOINTS = {
     "bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8": dict(
         rev="4aba5d78d4b4a770c707a12ba125f4205a9b261b", base="Qwen4-35B-A3B",
         files=60_165_540_338, embed=1_017_118_720, ngram=20_480_459_010, mtp=912_139_776),
+    # W4A16 compressed-tensors, main as of the req-*-pi runs (2026-12-24, no revision pinned); they left MTP off.
+    "bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4": dict(
+        rev="e3df35a81e89b0f40a26e5e37b8746d7c1c89984", base="Qwen4-35B-A3B",
+        files=45_717_013_418, embed=1_017_118_720, ngram=20_480_459_010, mtp=559_624_704),
     "ukisai/Swift-Qwen4-35B-A3B-FP8": dict(
         rev="b26b57950f05e9163fd106080b3f1fe1cb29b83a", base="Qwen4-35B-A3B",
         files=60_165_729_194, embed=1_017_118_720, ngram=20_480_459_010, mtp=912_139_776),
@@ -69,6 +73,7 @@ MTP_KV = {"NemoChonk-Nano-95B-A7B": {"lin": 0.30, "fix": 0.0}}
 # results.json's vLLM rows have no repo field (but NemoChonk's): their checkpoint by (org, family, quant).
 REPO_BY_ROW = {
     ("bottlecapai", "ThinkingCap", "FP8"): "bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8",
+    ("bottlecapai", "ThinkingCap", "NVFP4"): "bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4",
     ("ukisai", "Swift", "FP8"): "ukisai/Swift-Qwen4-35B-A3B-FP8",
     ("nvidia", "Qwen4-35B-A3B", "NVFP4"): "nvidia/Qwen4-35B-NVFP4",
 }
