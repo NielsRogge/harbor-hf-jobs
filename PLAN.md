@@ -1494,3 +1494,11 @@ template 18/29, 85k tokens/task, 0 timeouts (MXFP4 22/29 88k; nemo-q8 15/28 247k
 to the user. Nanbeige: q8 DeepSWE (f16 KV) 35-56 tok/s per request; bf16v vLLM KV cache fills (711k tokens = 2.7 x 262k),
 some 5-min windows at 0.6 tok/s, TB 2.1 3/7 hit the agent time limit; q4km TB 2.1 (old quantized KV) 4.4 tok/s per
 request. Asked the user about requeueing q4km TB 2.1 with f16 KV. TB 4.1 65/68 complete.
+22:30 (2026-12-24): user "Yes to both" + "I'm going to sleep, so make sure to take autonomous decisions for the night (like
+for the ones above, make your own recommended decisions)". PR #82: (1) NemoChonk Unsloth reruns with the GGUF's own
+template: rows nemo-q8-gt / nemo-q4-gt (check_template keep), suites nemogt-deepswe-pi (priority, 4 parts each, ROW_TASKS
+row_tasks_nemogt.json), nemogt-tb21-pi (priority), nemogt-tb41-pi; they replace nemo-q8 / nemo-q4 on the boards once
+scored (hide the old rows then). (2) Nanbeige Q4_K_M TB 2.1 moved to suite nanbf16-tb21-pi (f16 KV, 131k, 3 slots);
+cancelled old job 6b2d53e51ba84414f28f6ce8 (11 tasks, quantized KV, 4.4 tok/s per request). NEW CONTROLLER
+6b2d9cb01ba84414f2904cad (sources 6b2be735 / our dry 6b2d9c981ba84414f2904c8d / 6b2c399f / puli15 6b2d55f0), 348 specs,
+H200 50/50 RTX 15/15. Muse UD-Q5_K_XL DeepSWE part 8: requeued, pending (n3-deepswe-pi is not priority).
