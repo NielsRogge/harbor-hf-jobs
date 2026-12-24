@@ -23,6 +23,11 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | Path | What |
 |---|---|
 | `harbor_hf/hf_jobs.py` | Harbor environment backed by `huggingface_hub.Sandbox` (`--env harbor_hf.hf_jobs:HFJobsEnvironment`) |
+| `harbor_hf/hf_exec.py` | Stream short commands and poll detached commands |
+| `harbor_hf/hf_network.py` | Network policy helpers and sandbox proxy scripts |
+| `harbor_hf/hf_flavors.py` | CPU and GPU selection for compatibility checks and sandbox creation |
+| `harbor_hf/dockerfile_replay.py` | Dockerfile stage selection, build state and variable expansion |
+| `harbor_hf/agent_install.py` | Agent installation scripts for HF Jobs and Modal |
 | `harbor_hf/traces.py` | Harbor trajectory (ATIF) → Hub [Session Trace format](https://huggingface.co/docs/hub/en/session-traces-format) |
 | `harbor_hf/upload.py` | Upload traces + a run archive to a **private** dataset; never overwrites other files |
 | `harbor_hf/live.py` | During a run: push each finished trial's trace + `results/<job>.json` |

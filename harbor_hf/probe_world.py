@@ -18,21 +18,7 @@ import time
 from huggingface_hub import Sandbox
 
 from harbor_hf import registry
-
-
-
-def _hf_jobs_constants() -> tuple[str, str]:
-    """The Landlock helper from hf_jobs.py, without importing harbor (not needed here)."""
-    import ast
-    from pathlib import Path
-
-    tree = ast.parse((Path(__file__).parent / "hf_jobs.py").read_text())
-    vals = {t.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-            for t in n.targets if isinstance(t, ast.Name) and t.id in ("_CONFINE_PATH", "_CONFINE_SCRIPT")}
-    return vals["_CONFINE_PATH"], vals["_CONFINE_SCRIPT"]
-
-
-_CONFINE_PATH, _CONFINE_SCRIPT = _hf_jobs_constants()
+from harbor_hf.hf_network import CONFINE_PATH, CONFINE_SCRIPT
 
 MCP_CHECK = (
     "python3 -c \"import sys,urllib.request as u,urllib.error as e\n"
@@ -109,10 +95,10 @@ def main() -> None:
                  "uname -r; nproc; free -g | head -2; df -h / | tail -1")[0])
         start = f"nohup /app/tools/start.sh {a.slug} >/tmp/apps_start.log 2>&1 </dev/null &"
         if a.confine_ports is not None:
-            sbx.files.write(_CONFINE_PATH, _CONFINE_SCRIPT)
-            start = (f"exec python3 {_CONFINE_PATH} --ports={a.confine_ports} sh -c "
+            sbx.files.write(CONFINE_PATH, CONFINE_SCRIPT)
+            start = (f"exec python3 {CONFINE_PATH} --ports={a.confine_ports} sh -c "
                      f"'mkdir -p /tests && chmod 700 /tests; {start}'")
-            print("confined check:", sh(f"python3 {_CONFINE_PATH} --ports={a.confine_ports} "
+            print("confined check:", sh(f"python3 {CONFINE_PATH} --ports={a.confine_ports} "
                                         "python3 -c \"import socket;socket.create_connection(("
                                         "'pypi.org',443),timeout=8)\" 2>&1 | tail -1"))
         t1 = time.time()
