@@ -266,11 +266,14 @@ for _s in ("tb41-pv2", "tb41-pv-fix", "tb41-srv-fix", "tb41-res-fix"):
 # (ROW_TASKS={row: all 113 tasks}, <=29 per job) and rep<n>-tb21-pi-<row>; no board reads them until the index averages
 # attempts. Queued last: they fill GPUs the current-goal suites leave free.
 _REP = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "muse15-nvfp4", "muse15-q4", "muse15mag-iq3xxs",
-        "nemo-q4", "nemo-q8", "q38fn-q4", "q38fn-q2", "nvfp4", "api-qwen4-xhigh", "muse15mag-iq2xxs", "tcap-fp8",
+        "q38fn-q4", "q38fn-q2", "nvfp4", "api-qwen4-xhigh", "muse15mag-iq2xxs", "tcap-fp8",
         "qwen4-q8", "gsq-q3kxl", "qwen4-exl3", "gsq-iq3xxs",
         "quasar-q4xl", "ablit-q2", "quasar-q8", "swift-fp8",  # within 1 point of #20
         "muse15ac-q8", "muse15ac-q4km",  # AtomicChat rows in the top 20 once scored (2026-12-22 19:00, ~69.5 / ~68.7)
         "muse15ac-iq3srco"]  # 2026-12-23 00:45, ~66.8
+# nemo-q4 and nemo-q8 were here; dropped 2026-12-24 16:30: their chat template (harbor_hf/templates/nemochonk_tools.jinja)
+# drops the model's earlier reasoning from every request, so more attempts with it only repeat a broken eval. Their
+# finished repeats stay readable; the rows get rerun with the GGUF's own template if the nemotpl A/B confirms it.
 # muse15ac-iq3xxs (2026-12-23 03:50, ~61.8) was here; dropped 2026-12-23 (user) to make room for Meta's NVFP4 (metanv-*).
 
 
