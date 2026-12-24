@@ -1462,3 +1462,12 @@ added to rebuild_submit*.sh). NEW CONTROLLER 6b2d68961ba84414f28fab9b (sources 6
 6b2c399f / puli15 6b2d55f0), 367 specs, H200 50/50 RTX 15/15. The other session handed puli15 over to us and won't touch
 the queue. Before publishing puli15: add `board` fields in models.yaml and puli15-tb21-pi to build_tb_json.py (BOARDS,
 SUITE_PREFIX, first_attempt_runs prefixes); credit "Powered by Loyal Puli 1.5 by Loyal" linked to https://loyal.ai.
+18:38 CHECK (2026-12-24): published Space 45dcb733 (helper; results/tb21/index/ties + Z.ai logo/colour/name). DeepSWE:
+GLM-5.4 MXFP8 API 61/110 55.5% ($3.73/task); ThinkingCap NVFP4 high 59/110 53.6%; DSF GSQ-RCO IQ1_M 81/113 71.7%. TB 2.1:
+GLM-5.4 78.4; DSF GSQ IQ2_XXS 80.7, IQ1_M 75.0, IQ1_S 67.0; Muse GSQ IQ3_XXS 77.6 (85/88), IQ2_S 77.3, IQ3_S 76.1, IQ2_XS
+74.7; Muse UD-Q5_K_XL 77.3. Index: DSF GSQ IQ1_M #8 (73.35), GLM-5.4 API #19 (66.95); 75 ranked rows. PR #79 (TB board
+fields for n3 rows, part-split TB rows, req-tb21-pi) merged (a09ef7b): rebuilds before it would drop those rows. No
+deferral candidates. Broken-eval suspects under diagnosis (helper): GigaChat4 DeepSWE 0/35 while TB 2.1 33-39% (agent works,
+every reward 0: verifier/repo state?), Nanbeige DeepSWE 0 scored after 2h10m. Busy slots 61%. No new errors, no preflight
+failures. nemotpl A/B still running (9/16). TB 4.1: 65 rows complete, 3 not; phase 8 rep2 DeepSWE 105 done/35 pending,
+rep3 DeepSWE 25 done/15 running/167 pending.
