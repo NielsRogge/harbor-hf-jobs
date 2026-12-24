@@ -4,7 +4,7 @@ weighted index of several benchmarks.
     python -m harbor_hf.bootstrap \
         --a deep-swe=JOB_A1,JOB_A2 --b deep-swe=JOB_B1 \
         --a ple=JOB_A3 --b ple=JOB_B3 \
-        [--weight deep-swe=0.5 --weight ple=0.5] [--draws 10000] [--seed 0] [--unscored zero|drop]
+        [--weight deep-swe=0.5 --weight ple=0.5] [--draws 10000] [--seed 0] [--unscored drop|zero]
 
 Each `--a/--b BENCHMARK=JOB[,JOB...]` names one row's runs of one benchmark. They are combined
 like `harbor_hf.scoring` does (the last listed run that scored a task wins). A task's score is
@@ -16,10 +16,10 @@ so the difference keeps the pairing by task. The index difference is the weighte
 per-benchmark differences; weights default to equal and are normalised to sum to 1. This covers
 task sampling only: with one attempt per task, run-to-run variance stays unmeasured.
 
-Tasks a row has no reward for count as 0 by default (`--unscored zero`, as for an unfinished or
-ungraded task). `--unscored drop` keeps only the tasks both rows scored. The unscored counts are
-printed either way: rows with incomplete grades should not be ranked (PLAN.md, acceptance
-criteria).
+Only the tasks graded for both rows are compared by default (`--unscored drop`): a missing grade is an
+infrastructure failure, since a model that ran out of time already scores 0 (harbor_hf.grading).
+`--unscored zero` counts missing grades as 0. The unscored counts are printed either way: rows with
+incomplete grades should not be ranked (PLAN.md, acceptance criteria).
 
 Output: each row's score, then A minus B, its 95% interval, and the share of draws in which A is
 ahead, per benchmark and for the index. A pair whose interval includes 0 can't be ordered from
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--weight", action="append", default=[], metavar="BENCHMARK=W")
     ap.add_argument("--draws", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--unscored", choices=["zero", "drop"], default="zero")
+    ap.add_argument("--unscored", choices=["zero", "drop"], default="drop")
     a = ap.parse_args(argv)
 
     runs_a, runs_b = parse_runs(a.a), parse_runs(a.b)
