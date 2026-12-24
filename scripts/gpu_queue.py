@@ -361,11 +361,13 @@ _NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16")
 SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
 SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NANB, priority=True)
 SUITES["ctx-ab-pi2"] =dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
-# Qwen3.8-27B super-adapter (sa27-*) to the end of the queue, in favour of Nanbeige4.3-3B and Loyal Puli (user, 2026-12-24
-# ~16:05: "those can be pushed to the end of the queue"; not dropped): in every suite its rows come last and its specs are
-# deferred and not priority, so they launch only when nothing else waits for that GPU kind. Submit the suites holding them
-# (tb41-pv2-rest) last.
-LAST_ROWS = ("sa27-",)
+# Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
+# priority, so they launch only when nothing else waits for that GPU kind. Submit the suites holding them last.
+# - Qwen3.8-27B super-adapter (sa27-*), in favour of Nanbeige4.3-3B (user, 2026-12-24 ~16:05: "those can be pushed to
+#   the end of the queue").
+# - Nanbeige4.3-3B Q6_K (user, 2026-12-24 ~17:00: "Let's skip the Q6_K one for now (push that towards the end of the
+#   queue)"): the other three Nanbeige quants stay priority.
+LAST_ROWS = ("sa27-", "nanb43-q6k")
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
