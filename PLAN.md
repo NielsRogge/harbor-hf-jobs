@@ -1471,3 +1471,11 @@ deferral candidates. Broken-eval suspects under diagnosis (helper): GigaChat4 De
 every reward 0: verifier/repo state?), Nanbeige DeepSWE 0 scored after 2h10m. Busy slots 61%. No new errors, no preflight
 failures. nemotpl A/B still running (9/16). TB 4.1: 65 rows complete, 3 not; phase 8 rep2 DeepSWE 105 done/35 pending,
 rep3 DeepSWE 25 done/15 running/167 pending.
+20:33 (2026-12-24): NANBEIGE ON vLLM (user "Yes sounds good"): llama.cpp b13119 serves the looped nanbeige arch at 6-8
+tok/s per request (4 in flight, H200), so DeepSWE trials would time out; vLLM BF16 bench (one H200, nightly-5abeebdb,
+Transformers backend + repo code) 180 tok/s at 2k, 146 at 32k, 103 at 100k (1 request). PR #80: row nanb43-bf16v (vLLM)
+replaces nanb43-bf16 on TB 2.1 + DeepSWE; GGUF quants' DeepSWE paused (TB 2.1 stays). NEW CONTROLLER 6b2d7ffab24e6835cb654484
+(sources 6b2be735 / our dry 6b2d7fe11ba84414f28fe489 / 6b2c399f / puli15 6b2d55f0). Cancelled 13 llama.cpp Nanbeige jobs
+(DeepSWE q8 x4, bf16 x4, q4km x4; TB 2.1 bf16). bf16v jobs launched 20:32. Corrected llama.cpp speed test (fa on/off, KV
+q8_0 vs f16, llama-bench, server log) job 6b2d8132b24e6835cb6547ed (h200, 90 min, label project=nanbbench; files
+$S/nbench). GigaChat4 DeepSWE 0/35: diagnosed weak model (2 trials replayed: hidden tests fail on real gaps), eval works.
