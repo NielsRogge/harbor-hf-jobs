@@ -107,17 +107,17 @@ def serving(engine, flavor, env):
 
 def suite_entries(suite):
     """The suite's queue entries: queue/<suite>.json where it was built, else (a fresh clone: queue/ is not
-    committed) the same rows from gpu_queue.SUITES. Fix suites only rerun rows of the other suites."""
+    committed) the same rows from queue_suites.SUITES. Fix suites only rerun rows of the other suites."""
     f = ROOT / "queue" / f"{suite}.json"
     if f.exists():
-        return json.load(open(f))
-    from scripts import gpu_queue
-    cfg = gpu_queue.SUITES.get(suite)
+        return json.loads(f.read_text())
+    from scripts import queue_suites
+    cfg = queue_suites.SUITES.get(suite)
     if cfg is None or cfg.get("fix"):
         return []
     out = []
-    for key, settings, _ in cfg.get("rows", gpu_queue.ROWS):
-        env = gpu_queue._kv(settings)
+    for key, settings, _ in cfg.get("rows", queue_suites.ROWS):
+        env = queue_suites.parse_settings(settings)
         out.append({"key": key, "env": env, "flavor": env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")})
     return out
 
