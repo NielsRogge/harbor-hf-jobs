@@ -1279,3 +1279,11 @@ Max rows 21.0/11.0: MXFP4 ~2.5x output tok per agent-min, 1/49 agent timeouts vs
 different splits left 23 tasks unrun (+2 errored), 88/113 scored. New suite metanv-deepswe-pi-fix (d2533cd; FIX_TASKS
 <scratchpad>/mn/metanv_missing_tasks.json, 2 RTX jobs) -> then publish the DeepSWE row + index (helper notes in <scratchpad>/mn).
 Controller swapped: consolidated 6b2cc73c1ba84414f28df319 (sources 6b2be735, our dry 6b2cc668b24e6835cb6333f3, 6b2c399f; 420 specs).
+
+**2026-12-24 08:35 (user): "Yes to both ... no need to wait for me, I want you to run autonomously."** (1) The unfinished
+tasks of the TB 4.1 second attempts cancelled by the low-row deferral rerun at the end: suite tb41-pv2-rest (23da3f7,
+FIX_TASKS <scratchpad>/tb41_pv2_rest.json: qwen4-q2 11, sa27-q8 17, sa27-q4km 16, qwen4-iq1 17, quasar-iq1s 16, inkling-iq1 32,
+qwen4-piad-q8 11, muse15ac-iq2xxsrm 18; 15 deferred jobs), read as attempt 2 by build_tb_json.py (<r2>-fix[-n]).
+(2) The 3 pending muse15ac-iq2xxs gap-fill jobs dropped (removed from tb41_res_fix.json; its cancelled second attempt not rerun
+either). Controller now 6b2cd889b24e6835cb636061 (sources 6b2be735, our dry 6b2cd7b9b24e6835cb635d35, 6b2c399f).
+From now on: act without waiting for the user; report what was done.
