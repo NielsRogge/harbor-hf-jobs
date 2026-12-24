@@ -45,13 +45,13 @@ BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
-                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi"],
+                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
                  suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m",
-                            "n3nemo-tb41-pi"],
+                            "n3nemo-tb41-pi", "nemogt-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
@@ -63,7 +63,8 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
                 "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
                 "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-", "xh-tb21-pi": "xh-tb21-pi-",
-                "nanb-tb21-pi": "nanb-tb21-pi-", "req-tb21-pi": "req-tb21-pi-"}
+                "nanb-tb21-pi": "nanb-tb21-pi-", "req-tb21-pi": "req-tb21-pi-",
+                "nanbf16-tb21-pi": "nanbf16-tb21-pi-", "nemogt-tb21-pi": "nemogt-tb21-pi-", "nemogt-tb41-pi": "nemogt-tb41-pi-"}
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
