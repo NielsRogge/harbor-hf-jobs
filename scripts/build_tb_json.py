@@ -168,13 +168,28 @@ def serving(engine, flavor, env):
     return {"primeintellect": "PrimeIntellect via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
 
+def suite_entries(suite):
+    """The suite's queue entries: queue/<suite>.json where it was built, else (a fresh clone: queue/ is not
+    committed) the same rows from gpu_queue.SUITES. Fix suites only rerun rows of the other suites."""
+    f = ROOT / "queue" / f"{suite}.json"
+    if f.exists():
+        return json.load(open(f))
+    from scripts import gpu_queue
+    cfg = gpu_queue.SUITES.get(suite)
+    if cfg is None or cfg.get("fix"):
+        return []
+    out = []
+    for key, settings, _ in cfg.get("rows", gpu_queue.ROWS):
+        env = gpu_queue._kv(settings)
+        out.append({"key": key, "env": env, "flavor": env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")})
+    return out
+
+
 def queue_rows(cfg):
     """(row key, first run name, queue entry) for every row of the board's suites, in queue order."""
     out, seen = [], set()
     for suite in cfg["suites"]:
-        f = ROOT / "queue" / f"{suite}.json"
-        entries = (json.load(open(f)) if f.exists() else []) + [e for _, _, e in EXTRA.get(suite, [])]
-        for e in entries:
+        for e in suite_entries(suite) + [e for _, _, e in EXTRA.get(suite, [])]:
             key = PILOT_KEYS.get(e["key"], e["key"])
             if key in seen:
                 continue
@@ -182,6 +197,31 @@ def queue_rows(cfg):
             name = e["env"].get("JOB_NAME") or SUITE_PREFIX.get(suite, suite + "-") + e["key"]
             out.append((key, name.removesuffix("-fix"), e))
     return out
+
+
+def first_attempt_runs(board, key, first):
+    """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
+    wins). Not every name exists for every row."""
+    runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-")):
+        runs = [first]
+        # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
+        if "tb21" in first:
+            runs += [f"{first}-fix"]
+    if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
+        runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
+        # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
+        runs += [f"peg-tb21-pi-{key}-fix"]
+    if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
+        cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
+        runs += [f"tb41-srv-{c}-fix" for c in cs]
+        # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
+        # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
+        runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
+        # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
+        # (gpu_queue suite tb41-pv-fix).
+        runs += [f"tb41-pv-{c}-fix" for c in cs]
+    return runs
 
 
 def describe(key, e):
@@ -238,25 +278,7 @@ def build(board, running):
     rows, changes = [], []
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
-        runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
-        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-")):
-            runs = [first]
-            # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
-            if "tb21" in first:
-                runs += [f"{first}-fix"]
-        if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
-            runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
-            # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
-            runs += [f"peg-tb21-pi-{key}-fix"]
-        if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
-            cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
-            runs += [f"tb41-srv-{c}-fix" for c in cs]
-            # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
-            # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
-            runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
-            # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
-            # (gpu_queue suite tb41-pv-fix).
-            runs += [f"tb41-pv-{c}-fix" for c in cs]
+        runs = first_attempt_runs(board, key, first)
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
