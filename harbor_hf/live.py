@@ -24,16 +24,8 @@ from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
+from harbor_hf.trace_dataset import card_for, ensure_private_dataset
 from harbor_hf.traces import convert_trial, read_result, trial_reward, write_trial
-
-
-def card_for(repo: str) -> Path:
-    """Dataset card added to a new traces repo: the benchmark profile's card (HF_TRACES_CARD, set
-    by harbor_hf.run); otherwise LHTB repos get the LHTB card, others the PLE one."""
-    if os.environ.get("HF_TRACES_CARD"):
-        return Path(os.environ["HF_TRACES_CARD"])
-    name = "dataset_card_lhtb.md" if "lhtb" in repo.lower() else "dataset_card.md"
-    return Path(__file__).with_name(name)
 
 
 def _finished_results(job: Path) -> dict[str, dict]:
@@ -134,11 +126,7 @@ def main() -> None:
     ap.add_argument("--interval", type=int, default=60)
     args = ap.parse_args()
     api = HfApi()
-    if api.repo_exists(args.repo, repo_type="dataset"):
-        if api.repo_info(args.repo, repo_type="dataset", expand=["private"]).private is not True:
-            raise SystemExit(f"{args.repo} is not confirmed private; refusing to upload benchmark traces.")
-    else:
-        api.create_repo(args.repo, repo_type="dataset", private=True)
+    ensure_private_dataset(api, args.repo)
     done: set[str] = set()
     while True:
         try:

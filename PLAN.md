@@ -1370,3 +1370,18 @@ Magnitude IQ2_XXS 9.0 #26; Magnitude IQ3_XXS 47/50 attempt 1 (2 infra errors) an
 gap fills: add to tb41_res_fix.json at the next queue change (muse15ac-iq2xxs stays excluded). n3 rows: TB 2.1 done,
 DeepSWE parts pending. Page: org logo colours on memory/time/cost/token plots, vLLM rows on memory plots, hollow API
 dots, discrete-GPU wording (Space 2768ff4e/c2623e23/23e37280). Loyal-Puli trace diagnosis requested (helper running).
+~13:36 GLM-5.4 IQ1_M OFF THE QUEUE (broken eval: too slow, not the model's level): TB 2.1 job 6b2d1035 ran ~11 tok/s per
+request at 4 slots on h200x4; its first 3 trials hit the agent time limit, 4th passed (1/4), cancelled 13:36. Diagnosis
+(helper): real CUDA build, no CPU fallback, KV ~100 GB fits; the model is heavy per token (~40B active, 28 of 78 layers
+run twice) and llama.cpp layer split uses one GPU at a time; -sm tensor is disabled for GLM_LOOP in the fork; estimate
+15-28 tok/s/request at best with 4 slots. Probe script (not launched): <scratchpad>/glm54/probe2/run.sh. Options for the
+user: fewer slots, longer agent limits (comparability), patch the fork, or leave it off. Controller 6b2d1f701ba84414f28ec1b4
+(dry source 6b2d1ea91ba84414f28ebede; glm suites not submitted; tb41-res-fix gains muse15ac-iq2xxsrm's 8 unscored tasks).
+~14:11 GLM-5.4 API (zai-org/GLM-5.4 via Modal, PR #59 merged; apiglm-tb21-pi 1 job + apiglm-deepswe-pi 4 jobs, cpu-basic,
+priority) launched by controller 6b2d27bfb24e6835cb642bb0 (dry source 6b2d26fdb24e6835cb642956). consolidate_queue.py's merge()
+refused CPU (API) workers ("Unsupported worker"); <scratchpad>/cons/consolidate_queue.py now allows cpu-basic/cpu-upgrade
+specs (repo copy still lacks it: needs a PR). PR #58 (vllm_mem in build_tb_json) merged at the user's OK. Loyal-Puli-1.5-30B
+NOT queued: its licence (No Anthropic License v1.0, Section 11) forbids integrating it with Claude / Claude Code in an
+automated workflow or using it to evaluate Anthropic products; this pipeline is Claude-driven. User informed; don't queue it.
+~14:20 Cancelled the 4 glm-deepswe-pi h200x4 jobs (6b2d132e, 6b2d13c6, 6b2d1852, 6b2d1e23) launched 12:40-13:30 before GLM left the queue; none had a scored task. Missed at 13:36 (only the TB 2.1 job was cancelled): ~16 H200 for up to ~1.7 h.
+~14:25 User: leave GLM-5.4 Uncensored IQ1_M (glm54ac-iq1m) off the queue for now; keep any results it already has (TB 2.1 job 6b2d1035: 1 of 4 scored tasks passed; DeepSWE jobs: none scored). Don't delete its traces/results; it stays unranked.

@@ -342,6 +342,11 @@ _FIX_ENV = SUITES["deepswe-pi-mig-fix"]["env"]
 SUITES["nemo-deepswe-pi-fix"] = dict(SUITES["nemo-deepswe-pi"], env=_FIX_ENV, fix=True, fix_prefix="nemo-deepswe-pi", row_tasks=False)
 SUITES["api-deepswe-pi-fix"] = dict(SUITES["deepswe40-pi-fix"], env=_FIX_ENV, fix_prefix="deepswe40-pi",
                                     rows=[r for r in ROWS if r[0] == "api-qwen4"])
+# GLM-5.4 through HF Inference Providers (Modal), user 2026-12-24: "a GLM-5.4 API test just to see how well it does".
+# DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority. CPU orchestrators: no GPU cap. Jobs apiglm-<suite>-api-glm54[-<n>].
+_APIGLM = models.rows("api-glm54")
+SUITES["apiglm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_APIGLM, priority=True)
+SUITES["apiglm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_APIGLM, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

@@ -14,12 +14,37 @@ matches a stale image (it falls back to a full replay).
 
 from __future__ import annotations
 
-import re
-
 import hashlib
+import re
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def task_image_context(environment_dir: Path) -> Path | None:
+    """For a `verifier_image = "task"` grader: the task's environment/ to build from.
+
+    Harbor hands the verifier environment the task's tests/ dir. When that has no
+    Dockerfile and the task declares `verifier_image = "task"`, the grader image is
+    the task's own image plus tests/ at /tests (as the PLE kit builds it:
+    `FROM <task image>` + `COPY . /tests`).
+    """
+    if (environment_dir / "Dockerfile").exists():
+        return None
+    task_dir = environment_dir.parent
+    env_dir = task_dir / "environment"
+    try:
+        meta = tomllib.loads((task_dir / "task.toml").read_text()).get("metadata", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    if meta.get("verifier_image") == "task" and (env_dir / "Dockerfile").exists():
+        return env_dir
+    return None
+
+
+def build_context(environment_dir: Path) -> Path:
+    return task_image_context(environment_dir) or environment_dir
 
 
 @dataclass

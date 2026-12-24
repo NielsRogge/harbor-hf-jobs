@@ -29,11 +29,12 @@ Interval: <board>_ci_low/_ci_high, a 95% t-interval of the mean over the row's n
 
 Without --no-jobs, lists the HF Jobs of namespace huggingface (read only, ~2 min) to tell running runs.
 """
-import argparse, datetime, json, os, re, sys
+import argparse, datetime, json, os, re, statistics, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from harbor_hf.run_index import RunIndex  # noqa: E402
 from harbor_hf import benchmark, grading, models, scoring  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
@@ -43,7 +44,8 @@ SPACE = "OpenEvals/local-llm-leaderboard"
 BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
-                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi"],
+                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
+                            "apiglm-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -60,7 +62,7 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
                 "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
-                "n3-tb21-pi": "n3-tb21-pi-"}
+                "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-"}
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
 
@@ -101,7 +103,7 @@ def serving(engine, flavor, env):
     if engine == "TabbyAPI":
         return f"TabbyAPI (ExLlamaV3) on {gpu_name}, {conc} at a time"
     prov = env.get("PROVIDER", "")
-    return {"primeintellect": "PrimeIntellect via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
+    return {"primeintellect": "PrimeIntellect via HF router", "modal": "Modal via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
 
 def suite_entries(suite):
@@ -139,7 +141,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-")):
         runs = [first]
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
         if "tb21" in first:
@@ -182,6 +184,9 @@ def describe(key, e):
     # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
     # board has the quant with Pi (deepswe_pi), or another name (Muse is "Muse Glimmer 1.5" there, without "-30B").
     r["deepswe_model"] = b.get("deepswe_name") or (r["model"][:-1] + ", Pi)" if b.get("deepswe_pi") else r["model"])
+    if engine == "vLLM":  # the page's "Minimum memory" card for a vLLM row (scripts/vllm_memory.py; results.json rows have it too)
+        from scripts import vllm_memory
+        r["vllm_mem"] = vllm_memory.memory(r["repo"], vllm_memory.uses_mtp(env.get("VLLM_ARGS")))
     return r
 
 
@@ -207,11 +212,13 @@ def build(board, running):
     cfg, p = BOARDS[board], board
     prof = benchmark.load(cfg["benchmark"])
     if cfg.get("subset"):
-        ids = [l.strip() for l in open(ROOT / "harbor_hf/benchmarks/subsets" / cfg["subset"]) if l.strip()]
+        subset = ROOT / "harbor_hf/benchmarks/subsets" / cfg["subset"]
+        ids = [line.strip() for line in subset.read_text().splitlines() if line.strip()]
     else:
         ids = [t for t in prof.task_ids() if t not in cfg.get("exclude", [])]
     assert len(ids) == cfg["total"], (board, len(ids))
     have = present_runs()
+    index = RunIndex(have)
     rows, changes = [], []
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
@@ -222,11 +229,8 @@ def build(board, running):
         # 2026-12-21: jobs that hit the 24h limit were relaunched from scratch under the same run name, and the
         # relaunch's live sync replaced results/<run>.json. Each earlier job's last snapshot was restored from the
         # dataset history as results/<run>-seg<k>.json (scripts/tb41_segments.py); read them before the run itself.
-        def with_segs(x):
-            ks = sorted(int(m.group(1)) for h in have if (m := re.fullmatch(re.escape(x) + r"-seg(\d+)", h)))
-            return [f"{x}-seg{k}" for k in ks] + [x]
-        runs = [y for x in runs for y in with_segs(x)]
-        r2runs = with_segs(r2) if r2 else []
+        runs = [y for x in runs for y in index.with_segments(x)]
+        r2runs = index.with_segments(r2) if r2 else []
         # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
         r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
         if not runs:
@@ -235,20 +239,20 @@ def build(board, running):
             rows.append(r)
             continue
         # attempt 1: last run that graded a task wins; with a second attempt, the mean over the attempts that graded it
-        g1 = scoring.grade_row(REPO, [runs], ids)
-        g = scoring.grade_row(REPO, [runs, r2runs], ids) if r2 else g1
+        g = scoring.grade_row(REPO, [runs, r2runs] if r2 else [runs], ids)
+        first_scores = g.attempts[0]
         # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
-        r[f"{p}_r1_mean"] = round(g1.score, 1) if g1.graded else None
+        r[f"{p}_r1_mean"] = round(100 * statistics.mean(first_scores.values()), 1) if first_scores else None
         live = [x for x in runs if x in running]
         # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
         # re-graded as the rerun lands; a base run still going holds the row back.
         base_live = [x for x in live if not re.search(r"-fix(-\d+)?$", x)]
-        ok = g1.graded >= cfg["min_scored"] and not base_live
+        ok = len(first_scores) >= cfg["min_scored"] and not base_live
         r.update({f"{p}_score": None, f"{p}_scored": g.graded, f"{p}_total": cfg["total"], f"{p}_runs": runs + r2runs,
                   **{f"{p}_{k}": v for k, v in g.fields().items()}})
         if board == "tb41":
             r2n = sum(1 for rw in g.per_task.values() if len(rw) > 1)
-            r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=g1.graded, tb41_scored_r2=r2n,
+            r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=len(first_scores), tb41_scored_r2=r2n,
                      tb41_r2_running=bool(r2 and r2 in running))
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
         r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"

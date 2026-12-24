@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from harbor_hf import benchmark, grading, scoring  # noqa: E402
+from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts import build_tb_json as tb  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/deep-swe-harbor-traces")
@@ -35,12 +36,13 @@ BOARD_RUNS = {"DeepSeek-V4.1-Flash FP8 (API, default, Pi)": ["pi-deepswe-deepsee
 def pi_runs(rows, have):
     """{model: runs} for the board's Pi rows. Only those: a terminus-2 row can carry the same quant's name."""
     from scripts.build_index_json import deepswe_runs
+    runs = RunIndex(have)
     by_name = {}
     for key, _, e in tb.queue_rows(tb.BOARDS["tb21"]):
         d = tb.describe(key, e)
         for name in (d["deepswe_model"], d["model"][:-1] + ", Pi)"):
             by_name.setdefault(name, key)
-    return {r["model"]: BOARD_RUNS.get(r["model"]) or deepswe_runs(by_name[r["model"]], 1, have)
+    return {r["model"]: BOARD_RUNS.get(r["model"]) or deepswe_runs(by_name[r["model"]], 1, runs)
             for r in rows if r.get("harness") == "Pi" and r["model"] in by_name}
 
 

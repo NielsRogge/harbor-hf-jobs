@@ -82,16 +82,6 @@ class LiveSyncTest(unittest.TestCase):
         self.assertEqual(summary["tasks"]["task"]["rewards"], [0, 1])
         self.assertIsNone(summary["tasks"]["other"]["mean"])
 
-    def test_requires_confirmed_private_dataset(self):
-        self.api.repo_exists.return_value = True
-        args = ["live", "--job-dir", str(self.job), "--repo", "org/test"]
-        with patch("sys.argv", args), patch.object(live, "HfApi", return_value=self.api):
-            for private in (False, None):
-                self.api.repo_info.return_value.private = private
-                with self.assertRaises(SystemExit):
-                    live.main()
-        self.api.create_commit.assert_not_called()
-
     def test_failed_commit_remains_retryable(self):
         self.finish("task__a", 1)
         done = set()

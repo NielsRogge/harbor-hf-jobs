@@ -40,7 +40,6 @@ import shlex
 import socket
 import sys
 import tempfile
-import tomllib
 import uuid
 from pathlib import Path
 
@@ -48,26 +47,9 @@ from harbor.environments.base import ExecResult
 
 from harbor.environments.modal import ModalEnvironment as _HarborModalEnvironment
 
+from harbor_hf.dockerfile import build_context, task_image_context
+
 _SECRET_MOUNT = "--mount=type=secret,id=github_token,required=false "
-
-
-def task_image_context(environment_dir: Path) -> Path | None:
-    """For a ``verifier_image = "task"`` grader (tests/ without a Dockerfile): environment/."""
-    if (environment_dir / "Dockerfile").exists():
-        return None
-    task_dir = environment_dir.parent
-    env_dir = task_dir / "environment"
-    try:
-        meta = tomllib.loads((task_dir / "task.toml").read_text()).get("metadata", {})
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
-    if meta.get("verifier_image") == "task" and (env_dir / "Dockerfile").exists():
-        return env_dir
-    return None
-
-
-def build_context(environment_dir: Path) -> Path:
-    return task_image_context(environment_dir) or environment_dir
 
 
 def dockerfile_for(context: Path) -> Path:
