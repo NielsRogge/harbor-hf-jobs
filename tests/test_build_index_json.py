@@ -146,9 +146,11 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
+        # Diagnostic suites that no board reads are listed here instead.
         from scripts import gpu_queue
+        diagnostic = {"nemotpl-deepswe-pi"}  # NemoChonk chat-template A/B (2026-12-24)
         for name, cfg in gpu_queue.SUITES.items():
-            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"]:
+            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or name in diagnostic:
                 continue
             run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
             attempt = int(name[3]) if name.startswith("rep") else 1
