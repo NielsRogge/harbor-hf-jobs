@@ -1,23 +1,23 @@
 """Is the gap between neighbouring leaderboard rows real? Paired bootstrap for a whole ranking.
 
     python scripts/build_index_json.py INDEX.json --outcomes OUTCOMES.json
-    python -m harbor_hf.ties INDEX.json OUTCOMES.json TIES.json [--unscored zero|drop] [--draws 10000] [--seed 0]
+    python -m harbor_hf.ties INDEX.json OUTCOMES.json TIES.json [--draws 10000] [--seed 0]
 
 Reads the index's rows and the per-task rewards behind them, {model: {benchmark: {task: [reward per attempt
 that scored it]}}} with rewards from 0 to 1, and writes TIES.json, which the Space shows with
 `scripts/space_ties.py`. No network access. Keep OUTCOMES.json private: it names the tasks.
 
 A task's score is the mean over its attempts, a benchmark's score the mean over its tasks x100, and the
-index the mean of the benchmarks. A task no attempt scored counts 0 with `--unscored zero` (the default,
-and the board's rule on 2026-12-23); with `drop` it is left out of the row's score, and a pair is compared
-on the tasks both rows scored.
+index the mean of the benchmarks. The index rows' `unscored` field says how the index treats a task no
+attempt scored: `zero` (also when the field is missing) counts it as 0; `drop` leaves it out of the row's
+score, and a pair is compared on the tasks both rows scored.
 
 Rows are ranked by `index_v1`. Each is compared with the next row, and with the next row of the same
 base model:
 
     ahead     the 95% interval of the difference is above 0
     tied      the interval includes 0: these runs can't order the two rows
-    behind    it is below 0: with `--unscored drop`, the tasks both rows scored can reverse the ranking
+    behind    it is below 0: with `unscored: drop`, the tasks both rows scored can reverse the ranking
     unknown   not compared; `reason` says why (no rewards, or they don't reproduce the row's index)
 
 Neighbours are usually tied, so each row also gets `first_ahead`: the first row below it that it is ahead
@@ -140,9 +140,13 @@ def build(data: dict, draws: int = DRAWS, seed: int = 0) -> dict:
                   "Built by harbor_hf/ties.py in harbor-hf-jobs."}}
 
 
-def load(index: dict, outcomes: dict, unscored: str = "zero") -> dict:
+def load(index: dict, outcomes: dict) -> dict:
     """build()'s input from index.json and the outcomes behind it."""
     rows = [r | {"rewards": outcomes.get(r["model"])} for r in index["rows"]]
+    rules = {r.get("unscored") or "zero" for r in rows if r.get("index_v1") is not None} or {"zero"}
+    if len(rules) > 1:
+        raise ValueError(f"the index mixes rules for unscored tasks: {sorted(rules)}")
+    [unscored] = rules
     tasks = {}
     for b, field in TOTALS.items():
         names = sorted({t for o in outcomes.values() for t in o.get(b, {})})
@@ -158,13 +162,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("index")
     ap.add_argument("outcomes")
     ap.add_argument("out")
-    ap.add_argument("--unscored", choices=["zero", "drop"], default="zero",
-                    help="the rule the index was built with for tasks no attempt scored")
     ap.add_argument("--draws", type=int, default=DRAWS)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
     with open(a.index) as f, open(a.outcomes) as g:
-        ties = build(load(json.load(f), json.load(g), a.unscored), a.draws, a.seed)
+        ties = build(load(json.load(f), json.load(g)), a.draws, a.seed)
     with open(a.out, "w") as f:
         json.dump(ties, f, indent=1, ensure_ascii=False)
         f.write("\n")

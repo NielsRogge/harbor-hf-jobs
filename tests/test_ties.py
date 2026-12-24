@@ -86,6 +86,13 @@ class TiesTest(unittest.TestCase):
         data = ties.load(index, outcomes)
         self.assertEqual([len(t) for t in data["tasks"].values()], [4, 2])   # one deep-swe task no row scored
         self.assertAlmostEqual(ties.build(data, draws=100)["rows"][0]["vs_next"]["diff"], 62.5)
+        self.assertEqual(data["unscored"], "zero")
+        for r in index["rows"]:
+            r["unscored"] = "drop"
+        self.assertEqual(ties.load(index, outcomes)["unscored"], "drop")
+        index["rows"][0]["unscored"] = "zero"
+        with self.assertRaises(ValueError):
+            ties.load(index, outcomes)
 
     def test_no_task_names_in_output(self):
         self.assertNotIn("x0", str(build(row("a", {"x": 60, "y": 50}), row("b", {"x": 20, "y": 20}))))
