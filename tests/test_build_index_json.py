@@ -146,6 +146,7 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
+        # Diagnostic suites that no board reads are listed here instead.
         from scripts import gpu_queue
         for name, cfg in gpu_queue.SUITES.items():
             if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or cfg.get("diagnostic"):  # diagnostic: no board reads it

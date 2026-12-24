@@ -25,7 +25,8 @@ RUN_RE = r"-pi-\d{8}-\d{6}-[0-9a-f]+"
 
 # Leaderboard row (model name in results.json) -> its PLE runs. An entry is a run-name prefix (every
 # `<prefix>-pi-<timestamp>-<id>` run, e.g. the parts and re-runs of a row) or one exact run name, for
-# rows that share a prefix (the Qwen4 API rows at default and xhigh effort).
+# rows that share a prefix (the Qwen4 API rows at default and high effort).
+# The (high, Pi) rows were launched at xhigh, which Pi sent as high; the board's terminus-2 rows did run at xhigh.
 ROWS = [
     ('Qwen4 Q8_0 (llama.cpp, default)', ['ple-unsloth-Qwen4-35B-A3B-GGUF-Q8_0']),
     ('Qwen4 UD-Q4_K_XL (llama.cpp, default)', ['ple-unsloth-Qwen4-35B-A3B-GGUF-UD-Q4_K_XL']),
@@ -33,9 +34,9 @@ ROWS = [
     ('Qwen4 UD-IQ1_S (llama.cpp, default)', ['ple-unsloth-Qwen4-35B-A3B-GGUF-UD-IQ1_S']),
     ('Qwen4 Abliterated UD-Q4_K_XL (llama.cpp, default)', ['ple-SC117-Qwen4-35B-A3B-abliterated-UD-GGUF-UD-Q4_K_XL']),
     ('Qwen4 Abliterated UD-Q2_K_XL (llama.cpp, default)', ['ple-SC117-Qwen4-35B-A3B-abliterated-UD-GGUF-UD-Q2_K_XL']),
-    ('Qwen4 ThinkingCap FP8 (vLLM, xhigh)', ['ple-bottlecapai-ThinkingCap-Qwen4-35B-A3B-FP8']),
+    ('Qwen4 ThinkingCap FP8 (vLLM, high, Pi)', ['ple-bottlecapai-ThinkingCap-Qwen4-35B-A3B-FP8']),
     ('Qwen4 ThinkingCap Q8_0 (llama.cpp, default)', ['ple-bottlecapai-ThinkingCap-Qwen4-35B-A3B-GGUF-Q8_0']),
-    ('Qwen4 Swift FP8 (vLLM, xhigh)', ['ple-ukisai-Swift-Qwen4-35B-A3B-FP8']),
+    ('Qwen4 Swift FP8 (vLLM, high, Pi)', ['ple-ukisai-Swift-Qwen4-35B-A3B-FP8']),
     ('Inkling 2 Mini UD-Q8_K_XL (llama.cpp, default)', ['ple-unsloth-Inkling-2-Mini-GGUF-UD-Q8_K_XL']),
     ('Inkling 2 Mini UD-Q4_K_XL (llama.cpp, default)', ['ple-unsloth-Inkling-2-Mini-GGUF-UD-Q4_K_XL']),
     ('Inkling 2 Mini UD-Q2_K_XL (llama.cpp, default)', ['ple-unsloth-Inkling-2-Mini-GGUF-UD-Q2_K_XL']),
@@ -69,7 +70,7 @@ ROWS = [
     ('Qwen4 Unbound Q4_K_M (llama.cpp, default)', ['ple-nokeepai-Qwen4-35B-A3B-Unbound-GGUF-Q4_K_M']),
     ('Qwen4 EXL3 4.04 bpw (TabbyAPI, default)', ['ple-Mia-AiLab-Qwen4-35B-A3B-EXL3-v3-24GB']),
     ('Qwen4 FP8 (API, default)', ['ple-Qwen-Qwen4-35B-A3B-pi-20261218-073758-62cc63']),   # job 6b24e1960b2303e81590d982
-    ('Qwen4 FP8 (API, xhigh)', ['ple-Qwen-Qwen4-35B-A3B-pi-20261218-073824-747579']),     # job 6b24e1970b2303e81590d984
+    ('Qwen4 FP8 (API, high, Pi)', ['ple-Qwen-Qwen4-35B-A3B-pi-20261218-073824-747579']),     # job 6b24e1970b2303e81590d984
     ('Inkling 2 Mini FP4 (API, default)', ['ple-thinkingmachines-Inkling-2-Mini']),
     ('DeepSeek-V4.1-Flash FP8 (API, default)', ['ple-deepseek-ai-DeepSeek-V4.1-Flash-1214']),
     ('Qwen4 NVFP4 (vLLM, default)', ['ple-nvidia-Qwen4-35B-NVFP4']),

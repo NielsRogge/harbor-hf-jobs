@@ -51,7 +51,7 @@ fi
 # scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
 LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
             ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
-            ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
+            ':(exclude)scripts/status.sh' ':(exclude)scripts/check_template.py' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
             ':(exclude)harbor_hf/audit.py')
 CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
@@ -114,7 +114,7 @@ ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR HF_JOBS_TASK_FLAVORS \
-         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION PI_VERSION PI_CONTEXT_WINDOW PI_MAX_TOKENS PI_RESERVE_TOKENS PI_KEEP_RECENT_TOKENS PI_EMPTY_NUDGES PI_UNPARSED_RETRIES STRIP_GIT_HISTORY CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
+         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION PI_VERSION PI_CONTEXT_WINDOW PI_MAX_TOKENS PI_RESERVE_TOKENS PI_KEEP_RECENT_TOKENS PI_EMPTY_NUDGES PI_UNPARSED_RETRIES STRIP_GIT_HISTORY CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING REASONING_HISTORY REASONING_HISTORY_MODE TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS \
          HF_JOBS_START_ATTEMPTS MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST \

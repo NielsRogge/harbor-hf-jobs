@@ -27,7 +27,10 @@
 #   LLAMA_BUILD_REPO, LLAMA_BUILD_FILE  a newer llama.cpp build instead of the image's: a .tgz of build/bin
 #                   (llama-server and its .so files) in that HF repo, e.g. OpenEvals/llama-cpp-nemochonk-build
 #                   for architectures the pinned image lacks
-#   LLAMA_CHAT_TEMPLATE  a chat template file (path in this repo) instead of the GGUF's own
+#   LLAMA_CHAT_TEMPLATE  a chat template file (path in this repo) instead of the GGUF's own. Earlier turns' reasoning:
+#                   llama-server's default --reasoning-preserve (b13119 and later) passes preserve_thinking=true,
+#                   clear_thinking/drop_thinking=false to the template; harbor_hf/run.py checks the result against the
+#                   row's REASONING_HISTORY before the run (harbor_hf/reasoning_history.py, scripts/check_template.py)
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${GGUF_REPO:?Set GGUF_REPO}" "${GGUF_QUANT:?Set GGUF_QUANT}"
