@@ -1360,3 +1360,13 @@ OpenEvals/llama-cpp-gigachat4-build uploaded by CPU jobs). GLM-5.4 had no GPU pr
 the logs). Submitting a dry source now needs ALLOW_DRY_SOURCE=1 with the worktree's gpu_queue.py submit checks patched
 (PR 50 refuses submit while a controller runs) plus the 68a0bd2 code archive (request size). vLLM rows got memory
 breakdowns (Space 4e7a0861; field vllm_mem; PR #58 keeps it across build_tb_json rebuilds, not merged yet).
+12:38 check: GLM-5.4 IQ1_M TB 2.1 job 6b2d1035 runs (model loaded on h200x4, 4x262k, Pi trials going, ~14 tok/s per
+request); ThinkingCap NVFP4 TB 2.1 77% after 13; GigaChat4 Q8_0/Q4_K_M scoring. No row under 5% at half, nothing broken,
+nothing cancelled. H200 47/50 (3 held for the next h200x4 GLM job), RTX 15/15; busy slots 67% (new jobs warming up).
+Published (Space 9e0d2844/6989722f/9e4973e7): Meta Muse Glimmer 1.5 NVFP4 vLLM DeepSWE 65.5 (113/113) -> index 71.95 #9;
+rep2/rep3 updates: Muse Q8_0 74.95 #6, UD-Q4_K_XL 71.25 #10, NemoChonk UD-Q8_K_XL 66.9 #16, Swift FP8 58.85 #36.
+Held the unranked-rows thread's rows (nemo-q4, api-qwen4, quasar-q2kxl) as live. TB 4.1: AtomicChat Q4_K_M 17.0 #13,
+Magnitude IQ2_XXS 9.0 #26; Magnitude IQ3_XXS 47/50 attempt 1 (2 infra errors) and AtomicChat IQ2_XXS_RM 42/50 need
+gap fills: add to tb41_res_fix.json at the next queue change (muse15ac-iq2xxs stays excluded). n3 rows: TB 2.1 done,
+DeepSWE parts pending. Page: org logo colours on memory/time/cost/token plots, vLLM rows on memory plots, hollow API
+dots, discrete-GPU wording (Space 2768ff4e/c2623e23/23e37280). Loyal-Puli trace diagnosis requested (helper running).
