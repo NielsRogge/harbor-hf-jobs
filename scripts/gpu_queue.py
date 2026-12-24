@@ -343,10 +343,25 @@ SUITES["apiglm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_APIGLM, prior
 # [THINK]...[/THINK]) instead of nemochonk_tools.jinja (drops it), on the 29 DeepSWE tasks of n3nemo-deepswe-pi-nemo-mxfp4-1
 # (MXFP4 22/29, nemo-q8 15/28 there). ROW_TASKS={"nemo-q8-tpl": [29 tasks]}: one job, nemotpl-deepswe-pi-nemo-q8-tpl.
 # Diagnostic: no board or index reads it. kombu-* sandboxes die on cpu-basic (see deepswe-pi-mig-fix): cpu-xl.
-SUITES["nemotpl-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=models.rows("nemo-q8-tpl"), priority=True,
+SUITES["nemotpl-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=models.rows("nemo-q8-tpl"), priority=True, diagnostic=True,
                                     env=SUITES["nemo-deepswe-pi"]["env"]
                                     + " HF_JOBS_TASK_FLAVORS=kombu-single-active-consumer-priority=cpu-xl")
+# Nanbeige4.3-3B, Nanbeige's own GGUFs, every quant (user, 2026-12-24 ~16:05: "at the top of the queue", with Loyal Puli 30B):
+# DeepSWE (all 113, 4 jobs each; ROW_TASKS) and TB 2.1 first, Pi, priority, submitted right after nemotpl-deepswe-pi; TB 4.1
+# later. Jobs nanb-<suite>-nanb43-<quant>[-<n>].
+_NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16")
+SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
+SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NANB, priority=True)
 SUITES["ctx-ab-pi2"] =dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
+# Qwen3.8-27B super-adapter (sa27-*) to the end of the queue, in favour of Nanbeige4.3-3B and Loyal Puli (user, 2026-12-24
+# ~16:05: "those can be pushed to the end of the queue"; not dropped): in every suite its rows come last and its specs are
+# deferred and not priority, so they launch only when nothing else waits for that GPU kind. Submit the suites holding them
+# (tb41-pv2-rest) last.
+LAST_ROWS = ("sa27-",)
+for _s, _c in list(SUITES.items()):
+    _r = _c.get("rows", ROWS)
+    if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
+        SUITES[_s] = dict(_c, rows=[r for r in _r if not r[0].startswith(LAST_ROWS)] + [r for r in _r if r[0].startswith(LAST_ROWS)])
 
 
 def _kv(s: str) -> dict[str, str]:
@@ -444,8 +459,8 @@ def build(suite: str, only: list[str]) -> None:
                 spec = json.loads(lines[0])
                 spec["key"] = key + (f"-{i + 1}" if parts > 1 else "")
                 spec["labels"]["queue"] = f"{suite}__{spec['key']}"
-                spec["priority"] = bool(cfg.get("priority"))
-                spec["defer"] = key in DEFERRED.get(_bench(cfg), {})
+                spec["priority"] = bool(cfg.get("priority")) and not key.startswith(LAST_ROWS)
+                spec["defer"] = key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
                 specs.append(spec)
                 print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     QUEUE_DIR.mkdir(exist_ok=True)

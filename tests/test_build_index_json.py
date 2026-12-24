@@ -148,7 +148,7 @@ class BuildIndexTest(unittest.TestCase):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
         from scripts import gpu_queue
         for name, cfg in gpu_queue.SUITES.items():
-            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"]:
+            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or cfg.get("diagnostic"):  # diagnostic: no board reads it
                 continue
             run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
             attempt = int(name[3]) if name.startswith("rep") else 1
