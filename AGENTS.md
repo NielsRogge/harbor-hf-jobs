@@ -84,20 +84,24 @@ This cap is permanent, with no end date:
 - When moving a run off H200 to stay under the H200 cap, it still has to fit within this one.
 - Never raise this cap on your own.
 
-## Branch names
+## Development workflow
 
-Every branch gets a descriptive name that says what the work is, never a random or
-auto-generated one like `claude/amazing-mccarthy-bfva4d`:
-
-- Format: `claude/<benchmark-or-area>-<what>`, lowercase, words joined by hyphens, e.g.
-  `claude/ple-kimi-k3.1-pro`, `claude/lhtb-hy4-flash`, `claude/h200-cap-docs`,
-  `claude/upload-private-repos`.
-- Name the benchmark, model or component the change is about, so the branch is
-  recognizable in `git branch -a` and on GitHub without opening it.
-- If the session was handed an auto-generated branch name, create a descriptive branch
-  before the first commit (`git checkout -b claude/<descriptive-name>`) and push that
-  one instead; mention the new name to the user. Don't rename a branch that already has
-  an open PR.
+- Commit each feature request and each non-hotfix bug fix on a dedicated
+  `<agent>/<short-feature-name>` branch. Use the name of the coding agent doing the work
+  as the prefix, for example `codex/queue-handoff`, `claude/ple-scoring`, or
+  `cursor/monitor-labels`. Use lowercase words separated by hyphens and name the
+  affected benchmark, model, or component.
+- If the session starts on an auto-generated branch, create the descriptive branch
+  before the first commit and tell the user its name. Leave branches with open PRs
+  unchanged.
+- Automatically push the branch and open a GitHub pull request for each dedicated
+  codebase improvement, bug fix, or new feature. All features and bug fixes, including
+  hotfixes, must reach `main` through a merged pull request. Never push them directly
+  to `main`.
+- Once GitHub confirms the PR has merged, automatically remove the dedicated worktree
+  created for that PR. Leave the primary checkout and unrelated worktrees intact.
+  If the worktree contains uncommitted changes or untracked files, preserve it and
+  tell the user what prevented cleanup.
 
 ## Running
 
