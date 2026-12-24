@@ -339,9 +339,9 @@ OpenEvals' private datasets, and it publishes nothing. Its docstring has the sco
 pip install huggingface_hub==2.4.0 pyyaml
 # Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/gpu_queue.py)
 python3 scripts/build_index_json.py index.json
-# First attempts only, as the index was published up to 2026-12-23, checked against the live file.
-# --as-of reads the traces as they were at the time of that publish.
-python3 scripts/build_index_json.py index.json --max-attempts 1 --as-of 2026-12-23T03:45:00Z --compare-space
+# First attempts only, as the index was published up to 2026-12-24, checked against the live file. Reads the
+# traces as they were when that file was published (--as-of picks another time).
+python3 scripts/build_index_json.py index.json --max-attempts 1 --compare-space
 # Tests, no network needed
 python3 -m unittest tests.test_build_index_json
 ```

@@ -1,7 +1,9 @@
 """The index builder on synthetic results files, and its formula against published values logged in PLAN.md."""
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -128,6 +130,20 @@ class BuildIndexTest(unittest.TestCase):
             r.fetch({"a"})
         self.assertEqual((r.revision, r.have, r.rewards("a")), ("mid", {"a"}, {"t": [1.0]}))
         self.assertEqual((dl.call_args.kwargs["revision"], dl.call_args.kwargs["allow_patterns"]), ("mid", ["results/a.json"]))
+
+    def test_compare_space_reads_the_traces_as_published(self):
+        when = datetime(2026, 12, 24, 7, tzinfo=timezone.utc)
+        api = mock.Mock()
+        api.get_paths_info.return_value = [SimpleNamespace(last_commit=SimpleNamespace(date=when))]
+        out = self.f.dirs["ds"].parent / "index.json"
+        out.write_text(json.dumps({"rows": [{"model": "x", "index_v1": 1.0}]}))
+        ours = {"rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index_v1": 1.0, "index_rank": 1, "deepswe_score": 1.0,
+                          "tb21_score": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
+        with mock.patch("huggingface_hub.HfApi", return_value=api), mock.patch("huggingface_hub.hf_hub_download", return_value=str(out)), \
+                mock.patch.object(bi.tb.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
+                mock.patch.object(bi, "build", return_value=(ours, {})), redirect_stdout(io.StringIO()):
+            self.assertEqual(bi.main([str(out.with_name("o.json")), "--compare-space"]), 0)
+        self.assertEqual([c.args for c in results.call_args_list], [(bi.DEEPSWE_REPO, when), (bi.TB_REPO, when)])
 
     def test_compare(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS), DS)

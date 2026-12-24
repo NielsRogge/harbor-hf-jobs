@@ -4,7 +4,7 @@ DeepSWE-113 and Terminal-Bench 2.1 (both Pi), one row per quant, averaged over r
 
     python3 scripts/build_index_json.py OUT.json                     # every attempt there is
     python3 scripts/build_index_json.py OUT.json --max-attempts 1    # first attempts only: the index as
-                                                                     # published up to 2026-12-23
+                                                                     # published up to 2026-12-24
     ... --as-of 2026-12-23T03:45:00Z   # read both traces datasets as they were at that time
     ... --compare index.json           # diff against a published index.json (or --compare-space [REVISION])
     ... --outcomes FILE                # also write every task's reward per attempt (keep it private)
@@ -53,8 +53,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-full-{k}[n]",
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
-    "nemo-deepswe-pi-{k}[n]", "mag-deepswe-pi-{k}[n]", "n3-deepswe-pi-{k}[n]", "n3nemo-deepswe-pi-{k}[n]",
-    "metanv-deepswe-pi-{k}[n]", "lfm3-deepswe-pi-{k}[n]", "ac2-deepswe-pi-{k}[n]",
+    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2") for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial
 ]
@@ -262,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--outcomes", metavar="FILE", help="write {model: {benchmark: {task: [reward per attempt]}}}")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--compare", metavar="FILE", help="compare with this published index.json")
-    g.add_argument("--compare-space", nargs="?", const="main", metavar="REVISION", help="... with the Space's, at REVISION")
+    g.add_argument("--compare-space", nargs="?", const="main", metavar="REVISION", help="... with the Space's, at REVISION; --as-of then defaults to when that file was published")
     a = ap.parse_args(argv)
     if a.max_attempts < 1:
         ap.error("--max-attempts must be at least 1")
@@ -272,7 +271,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.compare:
         published = json.loads(Path(a.compare).read_text())
     elif a.compare_space:
-        from huggingface_hub import hf_hub_download
+        from huggingface_hub import HfApi, hf_hub_download
+        if not a.as_of:  # the traces as they were when that index.json was published
+            info, = HfApi().get_paths_info(tb.SPACE, "index.json", repo_type="space", revision=a.compare_space, expand=True)
+            a.as_of = info.last_commit.date
+            print(f"index.json at {a.compare_space} was published {a.as_of}: reading the traces as of then")
         published = json.loads(Path(hf_hub_download(tb.SPACE, "index.json", repo_type="space", revision=a.compare_space)).read_text())
 
     cfg = tb.BOARDS["tb21"]
