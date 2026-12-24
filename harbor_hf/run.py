@@ -577,6 +577,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Agent: {a.agent} (no model calls)")
     elif not a.dry_run:
         router_preflight(model, a.model_base_url)
+        # Agents that send earlier reasoning back (Pi always, in the field the server streams it in; terminus-2 as
+        # reasoning_content with INTERLEAVED_THINKING): does the served template keep it as the official one does?
+        interleaved = (_env("INTERLEAVED_THINKING") or "").strip().lower() in ("1", "true", "yes")
+        if a.agent == "pi" or (a.agent == "terminus-2" and interleaved):
+            from harbor_hf import reasoning_history
+
+            reasoning_history.preflight(provider if a.model_base_url else None, a.model_base_url, model,
+                                        field=None if a.agent == "pi" else "reasoning_content")
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)

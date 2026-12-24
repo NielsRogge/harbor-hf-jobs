@@ -9,6 +9,10 @@
 #   board   leaderboard fields, only needed once a row is on a board: name (the label is "<name> <quant>") or a full
 #           label, org, family, base_model; quant / precision where the env doesn't tell; deepswe_name, or
 #           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env.
+# REASONING_HISTORY (env; keep | last-turn | strip) is what the served chat template must do with earlier turns' reasoning,
+# checked against the running server before each Pi run (harbor_hf/reasoning_history.py; REASONING_HISTORY_MODE=warn to
+# only log). harbor_hf/models.py fills it in from the base model (EXPECTED_REASONING) when a row doesn't set it.
+# Check a new model before queueing it: python scripts/check_template.py --row KEY [--official hf:ORG/MODEL].
 # To add a model: add its rows here, then a suite with their keys in scripts/gpu_queue.py.
 
 - env: {GGUF_REPO: unsloth/Qwen3.8-Flash-Next-GGUF, INTERLEAVED_THINKING: "true", N_CONCURRENT: 4, JOB_FLAVOR: h200}
