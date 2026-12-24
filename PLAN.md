@@ -1415,3 +1415,13 @@ relabelled high; Space 0a713659 with the methodology correction). NEW CONTROLLER
 template). nemotpl A/B job 6b2d42f3b24e6835cb648216 running since 16:06. Nanbeige: 10 H200 jobs launched 16:34, RTX
 parts pending. xh-tb21-pi / xh-deepswe-pi (real xhigh reruns, user-approved 16:15) NOT queued yet: they need the trimmed
 code archive (helper, branch claude/trim-job-archive) so PR #66 reaches the jobs (swap_code.py ships 68a0bd2).
+16:56 (2026-12-24): PR #75 (trimmed job archive, scripts/job_archive.txt; submit prints the request size) and #76
+(nanb43-q6k to the end with the sa27 rows, user ~17:00) merged. NEW CONTROLLER 6b2d4e841ba84414f28f5559 (sources 6b2be735 /
+our dry 6b2d4e63b24e6835cb64adb5 / 6b2c399f): first queue shipping current code (1bc8b0a; request ~211 KiB; no
+swap_code.py). Every spec has REASONING_HISTORY_MODE=warn for the first rollout of the preflight (set by editing the
+built queue/*.json: gpu_queue build doesn't take it from the environment); switch to fail once real jobs show correct
+verdicts. xh-tb21-pi + xh-deepswe-pi (tcap-nvfp4-xhigh, tcap-fp8-xhigh; 10 jobs, priority) queued: check the first Pi
+log shows thinkingLevel xhigh. Swift FP8 / API xhigh reruns: user "We can do those later". Loyal-Puli-1.5-30B: not
+queued (NAL s.11 in every revision incl. the first, a3a0fa4d; its Apache LICENSE covers Meta's base model only).
+Loyal-Puli-30B (1.0) was also under NAL since 2026-12-22 when we ran it (my licence check missed it); user: keep its
+traces, don't publish.
