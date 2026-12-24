@@ -445,6 +445,14 @@ SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
+# Loyal's ternary Muse Glimmer 1.5 checkpoint, at its first (Apache 2.0) upload, pinned in scripts/serve_vllm.sh
+# (user, 2026-12-24): reruns ora-puli-deepswe-pi__puli30b-*, which failed on the README checksum. DeepSWE-113 only.
+_PULI = [("puli30b", f"VLLM_MODEL=LoyalAI/Loyal-Puli-30B VLLM_IMAGE=vllm/vllm-openai:nightly-{_VLLM_NIGHTLY} "
+          "VLLM_GIT_REPO=https://github.com/vllm-project/vllm.git VLLM_GIT_REF=ae66c5ee7d040930988c1c7800337533844d34e1 "
+          f"VLLM_PRECOMPILED_COMMIT={_VLLM_NIGHTLY} VLLM_TOOL_PARSER=muse_glimmer "
+          "VLLM_ARGS=--reasoning-parser|muse_glimmer|--language-model-only|--middleware|puli_credit.Credit "
+          "PI_CONTEXT_WINDOW=131072 VLLM_MAX_LEN=131072 N_CONCURRENT=4 JOB_FLAVOR=h200", 1)]
+SUITES["puli-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
