@@ -1292,3 +1292,7 @@ DeepSWE complete 40/113 (35.4%, runs ac2-deepswe-pi-muse15ac-gsqiq2xxss-1..4); T
 (ac2-tb21-pi-muse15ac-gsqiq2xxss). TODO when it ends: add suite ac2-tb21-pi + prefix to build_tb_json.py, publish the row
 (DeepSWE + TB 2.1 + index) like the mn helper. RTX: farm jobs still counted toward the 15 cap (conservative; the other session
 asked the user; no change unless the user says so).
+08:40 (user): "farm jobs don't count toward our cap". gpu_queue counts_toward_caps() skips project=farm jobs (repo 2a7a532;
+the consolidated controller's own copy <scratchpad>/cons/gpu_queue.py patched the same way, backup .pre-farm). Controller
+restarted from the same sources: 6b2cd9bb1ba84414f28e203b (sources 6b2be735, 6b2cd7b9, 6b2c399f). RTX went 5 -> 15/15 ours
+in one cycle (+40 farm, not counted). H200 50/50.
