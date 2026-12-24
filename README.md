@@ -84,7 +84,7 @@ GitHub Actions runs the unit suite on pull requests and pushes to `main`. To rep
 
 ```bash
 uv sync --locked --python 3.12
-HF_HUB_OFFLINE=1 uv run --no-sync python -m unittest discover -s tests
+HF_HUB_OFFLINE=1 uv run --no-sync python -m pytest -q tests
 ```
 
 The tests use local fixtures and mocks. They require no Hub token or GPU.
