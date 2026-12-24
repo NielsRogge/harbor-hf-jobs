@@ -1385,3 +1385,18 @@ NOT queued: its licence (No Anthropic License v1.0, Section 11) forbids integrat
 automated workflow or using it to evaluate Anthropic products; this pipeline is Claude-driven. User informed; don't queue it.
 ~14:20 Cancelled the 4 glm-deepswe-pi h200x4 jobs (6b2d132e, 6b2d13c6, 6b2d1852, 6b2d1e23) launched 12:40-13:30 before GLM left the queue; none had a scored task. Missed at 13:36 (only the TB 2.1 job was cancelled): ~16 H200 for up to ~1.7 h.
 ~14:25 User: leave GLM-5.4 Uncensored IQ1_M (glm54ac-iq1m) off the queue for now; keep any results it already has (TB 2.1 job 6b2d1035: 1 of 4 scored tasks passed; DeepSWE jobs: none scored). Don't delete its traces/results; it stays unranked.
+
+15:38 check (2026-12-24): PRs #60-#63 (codex refactors) reviewed and merged into main, main merged into the work branch
+(983675d); #64 adds apiglm to DEEPSWE_ATTEMPT1. NemoChonk GGUF diagnosis: Unsloth's quants are lossless (MXFP4 experts
+bit-identical, BF16 elsewhere); our nemochonk_tools.jinja dropped earlier reasoning (llama-server moves reasoning_content
+into a `thinking` part the template ignored) -> 3.6x tokens, 27% agent timeouts on DeepSWE. Note on the rows (Space
+d174bdc0). A/B: nemo-q8-tpl (GGUF's own template) on the 29 tasks of n3nemo-deepswe-pi-nemo-mxfp4-1 (MXFP4 22/29,
+nemo-q8 15/28), suite nemotpl-deepswe-pi, PR #65; controller swapped 16:00: NEW CONTROLLER 6b2d41a5b24e6835cb647d9f
+(sources 6b2be735 / our dry 6b2d3f9eb24e6835cb6478ce / 6b2c399f). User: check reasoning history (preserve_thinking=true
+where templates take it) before evals: helper building an audit of all rows + a preflight (PR pending). Publish: no new
+rows (all candidates still running); index/ties republished (Space d1393ddd) dropping two repeats whose jobs still run
+(dsf-q2kxl rep2 -> 83.4 #1; qwen4-q8 61.35). ThinkingCap NVFP4 added to vllm_memory.py (0688d64). No low-score
+cancellations. H200 50/50, RTX 15/15, busy slots 69%. GLM-5.4 API: TB 2.1 83/88 (~81%), DeepSWE parts 2-3 running.
+User asked to queue Loyal-Puli-1.5-30B citing permission from Anthropic: NOT queued: the restriction is LoyalAI's licence
+(NAL s.11), which only LoyalAI can waive. Nanbeige4.3-3B-GGUF (4 quants) being added at the top, Qwen3.8-27B
+super-adapter rows to the end (helper, PR pending).
