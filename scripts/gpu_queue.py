@@ -412,6 +412,10 @@ _METANV = [("muse15meta-nvfp4",
             "VLLM_ARGS=--reasoning-parser|muse_glimmer|--trust-remote-code N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
 SUITES["metanv-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_METANV, priority=True)
 SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, priority=True)
+# 2026-12-24 07:20: its 4 DeepSWE parts came from two controllers built with different splits, so 23 tasks never ran
+# (+2 errored). FIX_TASKS={row: [tasks]} (<scratchpad>/mn/metanv_missing_tasks.json); jobs metanv-deepswe-pi-<row>-fix-<n>.
+SUITES["metanv-deepswe-pi-fix"] = dict(SUITES["metanv-deepswe-pi"], fix=True, fix_prefix="metanv-deepswe-pi",
+                                       row_tasks=False, max_part=13)
 # User request 2026-12-23 ~19:00, priority, DeepSWE (all 113, 4 jobs; ROW_TASKS) + TB 2.1, Pi.
 # LiquidAI/LFM3-1.7B-GGUF on the pinned llama.cpp image (b13119 has lfm3 and DFlash2), every quant with the
 # LiquidAI/LFM3-1.7B-DFlash2-GGUF drafter (Q8_0; speculative decoding, same output distribution, as the card's
