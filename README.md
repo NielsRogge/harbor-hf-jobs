@@ -358,6 +358,20 @@ python3 -m unittest tests.test_build_index_json
 | `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
 | `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
 
+## Ties between leaderboard rows
+
+Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within
+its base model, on the same tasks and averaged over repeat attempts. It needs `index.json` and the private
+per-task rewards behind it:
+
+```bash
+python scripts/build_index_json.py index.json --outcomes outcomes.json
+python -m harbor_hf.ties index.json outcomes.json ties.json
+python scripts/space_ties.py publish ties.json   # live leaderboard: adds the "Which gaps are real?" section
+```
+
+`python -m harbor_hf.bootstrap` compares any two rows by their run names; `/` separates repeat attempts.
+
 ## Traces
 
 PLE's access terms forbid redistributing the benchmark data, and traces contain task prompts
