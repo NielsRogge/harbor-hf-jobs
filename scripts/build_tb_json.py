@@ -41,7 +41,7 @@ T975 = {87: 1.9876, 49: 2.0096}   # t(0.975, n-1) for n = 88, 50
 BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
-                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi"],
+                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -57,7 +57,10 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-", "nemo-tb41-max": "nemo-tb41-max-",
                 "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
-                "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-"}
+                "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
+                "n3-tb21-pi": "n3-tb21-pi-"}
+# Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
+SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
 
 # Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
 FAMILIES = {
@@ -92,6 +95,8 @@ SPECIAL = {
     "muse15ac-iq2xxs": dict(quant="IQ2_XXS"),
     "muse15ac-iq3srco": dict(quant="IQ3_S_RCO"),
     "muse15ac-iq2xxsrm": dict(quant="IQ2_XXS_RM"),
+    # Its GSQ-RCO-7950M-IQ2_XXS_S file (suite ac2-*, 2026-12-23).
+    "muse15ac-gsqiq2xxss": dict(quant="GSQ-RCO IQ2_XXS_S"),
     # Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 on vLLM (PR #75696), 2026-12-23.
     "muse15meta-nvfp4": dict(label="Muse-Glimmer-1.5-30B NVFP4", org="meta-models", family="Muse-Glimmer-1.5-30B",
                              base_model="Muse-Glimmer-1.5-30B", repo="meta-models/Muse-Glimmer-1.5-30B-NVFP4", quant="NVFP4"),
@@ -125,6 +130,8 @@ DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "
                 "muse15ac-iq2xxs": "Muse Glimmer 1.5 Uncensored IQ2_XXS (llama.cpp, default, Pi)",
                 "muse15ac-iq3srco": "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, default, Pi)",
                 "muse15ac-iq2xxsrm": "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, default, Pi)",
+                "muse15ac-gsqiq2xxss": "Muse Glimmer 1.5 Uncensored GSQ-RCO IQ2_XXS_S (llama.cpp, default, Pi)",
+                "muse15-q5km": "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, default, Pi)",
                 "muse15mag-iq3xxs": "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, default, Pi)",
                 "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)",
                 "muse15meta-nvfp4": "Muse Glimmer 1.5 NVFP4 (vLLM, default, Pi)",
@@ -175,7 +182,7 @@ def queue_rows(cfg):
         entries = (json.load(open(f)) if f.exists() else []) + [e for _, _, e in EXTRA.get(suite, [])]
         for e in entries:
             key = PILOT_KEYS.get(e["key"], e["key"])
-            if key in seen:
+            if key in seen or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
                 continue
             seen.add(key)
             name = e["env"].get("JOB_NAME") or SUITE_PREFIX.get(suite, suite + "-") + e["key"]
@@ -259,7 +266,7 @@ def build(board, running):
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
         runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
-        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-")):
+        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-")):
             runs = [first]
             # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
             if "tb21" in first:
