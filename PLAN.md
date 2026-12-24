@@ -1370,3 +1370,10 @@ Magnitude IQ2_XXS 9.0 #26; Magnitude IQ3_XXS 47/50 attempt 1 (2 infra errors) an
 gap fills: add to tb41_res_fix.json at the next queue change (muse15ac-iq2xxs stays excluded). n3 rows: TB 2.1 done,
 DeepSWE parts pending. Page: org logo colours on memory/time/cost/token plots, vLLM rows on memory plots, hollow API
 dots, discrete-GPU wording (Space 2768ff4e/c2623e23/23e37280). Loyal-Puli trace diagnosis requested (helper running).
+~13:36 GLM-5.4 IQ1_M OFF THE QUEUE (broken eval: too slow, not the model's level): TB 2.1 job 6b2d1035 ran ~11 tok/s per
+request at 4 slots on h200x4; its first 3 trials hit the agent time limit, 4th passed (1/4), cancelled 13:36. Diagnosis
+(helper): real CUDA build, no CPU fallback, KV ~100 GB fits; the model is heavy per token (~40B active, 28 of 78 layers
+run twice) and llama.cpp layer split uses one GPU at a time; -sm tensor is disabled for GLM_LOOP in the fork; estimate
+15-28 tok/s/request at best with 4 slots. Probe script (not launched): <scratchpad>/glm54/probe2/run.sh. Options for the
+user: fewer slots, longer agent limits (comparability), patch the fork, or leave it off. Controller 6b2d1f701ba84414f28ec1b4
+(dry source 6b2d1ea91ba84414f28ebede; glm suites not submitted; tb41-res-fix gains muse15ac-iq2xxsrm's 8 unscored tasks).
