@@ -63,7 +63,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-full-{k}[n]",
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
-    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "apiglm") for x in ("[n]", "-fix[n]")),
+    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "apiglm", "xh") for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial
 ]

@@ -32,6 +32,17 @@ class ModelsYaml(unittest.TestCase):
             if r["env"].get("VLLM_UNPACK"):
                 self.assertTrue(re.fullmatch(r"[0-9a-f]{40}", r["env"].get("VLLM_REVISION", "")), key)
 
+    def test_rows_that_pi_ran_at_high(self):
+        # Launched as xhigh, sent as high by Pi: labelled high even from a queue file that says xhigh.
+        from scripts import build_tb_json as tb
+        for key, label in (("tcap-fp8", "vLLM, high"), ("swift-fp8", "vLLM, high"), ("tcap-nvfp4", "vLLM, high"),
+                           ("api-qwen4-xhigh", "API, high"), ("tcap-fp8-xhigh", "vLLM, xhigh"), ("tcap-nvfp4-xhigh", "vLLM, xhigh")):
+            env = {**models.load()[key]["env"], "REASONING_EFFORT": "xhigh"}
+            r = tb.describe(key, {"env": env})
+            with self.subTest(key):
+                self.assertTrue(r["model"].endswith(f"({label})"), r["model"])
+                self.assertTrue(r["deepswe_model"].endswith(f"({label}, Pi)"), r["deepswe_model"])
+
 
 class Parse(unittest.TestCase):
     def test_row_wins_over_group(self):

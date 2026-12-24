@@ -1400,3 +1400,9 @@ cancellations. H200 50/50, RTX 15/15, busy slots 69%. GLM-5.4 API: TB 2.1 83/88 
 User asked to queue Loyal-Puli-1.5-30B citing permission from Anthropic: NOT queued: the restriction is LoyalAI's licence
 (NAL s.11), which only LoyalAI can waive. Nanbeige4.3-3B-GGUF (4 quants) being added at the top, Qwen3.8-27B
 super-adapter rows to the end (helper, PR pending).
+
+**2026-12-24 ~16:15 (user): Pi runs asked for xhigh ran at high.** Space discussion 12; fixed in PR #66 (25f985d). Rows
+tcap-fp8, swift-fp8, api-qwen4-xhigh and tcap-nvfp4 are relabelled "high" (keys and run names unchanged); their pending rep3
+jobs, built at 68a0bd2, also run at high, so they still count as repeats of the same rows. Real xhigh runs are new rows,
+tcap-nvfp4-xhigh and tcap-fp8-xhigh, suites xh-tb21-pi and xh-deepswe-pi (priority; ROW_TASKS = all 113 per row). Build
+xh-* only from a commit that has PR #66. The old terminus-2 DeepSWE rows did run at xhigh and keep that label.

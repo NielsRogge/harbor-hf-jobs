@@ -28,15 +28,25 @@
     tcap-q8: {env: {GGUF_QUANT: Q8_0}}
     tcap-q4km: {env: {GGUF_QUANT: Q4_K_M}}
 
+# tcap-fp8, swift-fp8, tcap-nvfp4 and api-qwen4-xhigh were launched with REASONING_EFFORT=xhigh, but Pi sent high until 2026-12-24
+# (PR #66), so all their runs are high. tcap-fp8-xhigh and tcap-nvfp4-xhigh are the runs at real xhigh.
 - rows:
     tcap-fp8:
+      env:
+        VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8
+        REASONING_EFFORT: high
+        INTERLEAVED_THINKING: "true"
+        N_CONCURRENT: 16
+        JOB_FLAVOR: h200
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+    tcap-fp8-xhigh:
       env:
         VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8
         REASONING_EFFORT: xhigh
         INTERLEAVED_THINKING: "true"
         N_CONCURRENT: 16
         JOB_FLAVOR: h200
-      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
 
 - rows:
     qwen4-exl3:
@@ -97,11 +107,11 @@
     swift-fp8:
       env:
         VLLM_MODEL: ukisai/Swift-Qwen4-35B-A3B-FP8
-        REASONING_EFFORT: xhigh
+        REASONING_EFFORT: high
         INTERLEAVED_THINKING: "true"
         N_CONCURRENT: 16
         JOB_FLAVOR: h200
-      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B}
+      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B, deepswe_pi: true}
 
 - rows:
     swift-q4:
@@ -268,7 +278,7 @@
   board: {label: Qwen4 FP8, org: Qwen, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, precision: FP8}
   rows:
     api-qwen4: {board: {deepswe_pi: true}}
-    api-qwen4-xhigh: {env: {REASONING_EFFORT: xhigh, INTERLEAVED_THINKING: "true"}}
+    api-qwen4-xhigh: {env: {REASONING_EFFORT: high, INTERLEAVED_THINKING: "true"}, board: {deepswe_pi: true}}  # ran at high: see tcap-fp8
 
 - rows:
     api-inkling:
@@ -442,11 +452,19 @@
     tcap-nvfp4:
       env:
         VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
+        REASONING_EFFORT: high
+        INTERLEAVED_THINKING: "true"
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+    tcap-nvfp4-xhigh:
+      env:
+        VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
         REASONING_EFFORT: xhigh
         INTERLEAVED_THINKING: "true"
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
-      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
 
 # Arch gigachat4: llama.cpp PR #32767 head b7d68b6e, built into a private repo. The card's server flags and sampling; MTP drafting
 # left off. Noncommercial licence (evals only).

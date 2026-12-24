@@ -93,6 +93,8 @@ class PreinstalledPi(Pi):
             compat["supportsReasoningEffort"] = False  # send no effort: the provider's default
         elif effort in _LEVELS:
             thinking = effort
+            if effort == "xhigh":  # without a map entry Pi silently lowers xhigh to high
+                model["thinkingLevelMap"] = {"xhigh": "xhigh"}
         else:  # e.g. DeepSeek's "max": pi's top level, sent as the provider's value
             thinking = "xhigh"
             model["thinkingLevelMap"] = {"xhigh": effort}
