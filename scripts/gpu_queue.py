@@ -442,6 +442,17 @@ _NEUTRINO = [("neutrino2", "FERMION_MODEL=neutrino-2 FERMION_REPO=FermionResearc
 # no bytes for 5 min at effort high, 4 requests per GPU): a broken eval, not the model's level. Re-add once fixed.
 SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
 SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
+# AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (user, 2026-12-24 ~09:40: "queue ... (1-bit version) ... at the top of
+# the queue"; released 2026-12-23; GLM-5.4 License, Z.AI). 185 GB in 5 parts. Needs llama.cpp with GLM Loop support
+# (PR #35707, not in b13119): AtomicChat's tested commit AtomicBot-ai/llama.cpp 2f8813f, built into private
+# OpenEvals/llama-cpp-glm54-build. Embedded chat template (--jinja), generation_config sampling (temperature 1.0,
+# top-p 0.95). MLA cache ~25 GB per 262k slot, so 4 slots on h200x4. DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1,
+# Pi, priority, submitted first. Jobs glm-<suite>-glm54ac-iq1m[-<n>].
+_GLM = [("glm54ac-iq1m", "GGUF_REPO=AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF GGUF_QUANT=GSQ-RCO-IQ1_M "
+         "LLAMA_BUILD_REPO=OpenEvals/llama-cpp-glm54-build LLAMA_BUILD_FILE=llama-server-glm54-2f8813f-sm80-90-120.tgz "
+         "N_CONCURRENT=4 JOB_FLAVOR=h200x4 LLAMA_SAMPLING=--temp|1.0|--top-p|0.95", 4)]
+SUITES["glm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_GLM, priority=True)
+SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
