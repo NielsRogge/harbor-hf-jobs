@@ -97,7 +97,7 @@ for _ in $(seq 1 540); do
   sleep 5
 done
 health || { echo "vLLM not healthy after 45 min"; tail -80 "$LOG"; exit 1; }
-grep -E "Loading weights took|model weights took|KV cache|Maximum concurrency|quantization|version" "$LOG" | head -20 || true
+grep -E "Powered by|Loading weights took|model weights took|KV cache|Maximum concurrency|quantization|version" "$LOG" | head -20 || true
 
 # Every VLLM_METRICS_INTERVAL seconds (default 300; 0 = off): vLLM's own throughput log lines.
 ( interval="${VLLM_METRICS_INTERVAL:-300}"; [[ "$interval" -gt 0 ]] || exit 0
