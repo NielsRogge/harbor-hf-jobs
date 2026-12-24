@@ -1304,3 +1304,22 @@ once >=50% of that benchmark's tasks are scored (summed over the row's parts, fi
 row to deferred_low.json, do the queue change, then cancel its running/pending parts (a cancelled deferred spec ends). Its
 board row shows the partial score (unscored tasks count 0) with a note. Trace inspection for 0-scoring runs still applies
 (broken evals cancelled at any point). Check 09:05: no running job under 20% (lowest 25%); GPUs H200 50/50, RTX 15/15 ours.
+~09:20: LFM3 published (helper; Space 9a135141 results, 2424ca8e tb21, a9546c0e index): BF16 idx 4.55 #66, QAD-Q4_0 4.00
+#67, NVFP4 3.40 #68, Q4_K_M 2.25 #69; Q8_0 TB 2.1 84/88 (<85) -> suite lfm3-tb21-pi-fix (4 tasks, 1 H200, de07556).
+Controller swapped to 6b2ce2bcb24e6835cb637844 (dry source 6b2ce1931ba84414f28e2fd9; farm exclusion kept). Space index.html:
+Liquid AI logo + colour (c955409b), Mistral AI and Jundot logos/colours/names (31305dcb; they rendered as blank images).
+~09:25 handoff from the archived "Index versus memory plot" session: its ac2-* suites (commit dad20e7) taken over here
+(3fba3c8). ac2-tb21-pi-muse15ac-gsqiq2xxss (job 6b2c1c6c): all 88 trials finished (87 scored, mean 54.0) by 08:09, results
+file final, 86 trace files (two uploads hit 504s); job still RUNNING (llama-server in_flight=1, final upload retries). If
+still running at the 09:38 check, cancel it and publish the row. Space conventions to keep: BROKEN list near dsFrontier
+(AtomicChat IQ2_XXS drawn hollow, off the frontier); "Last updated" badge reads "updated" = "YYYY-MM-DD HH:MM UTC" from
+index/tb21/tb41.json; eval-jobs-monitor Runs table sorts by ETA.
+~09:22 memory-plot session (user request): Loyal-Puli-30B DeepSWE requeued as suite puli-deepswe-pi (puli30b-1..4, H200, first upload ca1e3808fc, Apache 2.0) by ITS OWN small controller (branch claude/puli-30b-apache-revision, 3659c88, same caps + farm exclusion). Leave it running; don't add these keys to ours; never relaunch ora-puli-deepswe-pi__puli30b-* (later revision, No Anthropic License).
+~09:30 memory-plot session (user request): Puli-30B TB 2.1 added (puli-tb21-pi, 1 H200) to its own controller, which replaces 6b2ce4f1 and now runs puli-tb21-pi + puli-deepswe-pi. Leave it running; never relaunch ora-puli-tb21-pi__puli30b.
+~09:50 (user): queue AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF IQ1_M (185 GB, released 12-23, GLM-5.4 License: fine
+for evals) at the top of the queue. Suites glm-tb21-pi (1 job) + glm-deepswe-pi (4 jobs), h200x4, 4 slots, priority,
+first in the submit list (60de7bf + fix). Needs llama.cpp with GLM Loop (PR #35707; not in b13119): build of
+AtomicBot-ai/llama.cpp 2f8813f into private OpenEvals/llama-cpp-glm54-build, with a load/tool-call/262k probe
+(<scratchpad>/glm54/probe). The probe job (a100x4, uncapped flavor) was held for the user's approval; the controller swap
+adding the glm suites waits for the build to exist. netprojects Muse LayerFit-Q5_K_M: Space request #29, queued with the
+user's 12-23 "queue those four" (n3 suites).

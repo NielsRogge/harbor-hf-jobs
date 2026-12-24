@@ -27,6 +27,11 @@ REPO = os.environ.get("TRACES_REPO", "OpenEvals/deep-swe-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
 
 
+# Rows whose board score comes from other runs than build_index_json.deepswe_runs gives: 87 of 113 passed here, where the
+# index reads later runs (85 of 111 graded).
+BOARD_RUNS = {"DeepSeek-V4.1-Flash FP8 (API, default, Pi)": ["pi-deepswe-deepseek", "pi-deepswe-deepseek-rerun2"]}
+
+
 def pi_runs(rows, have):
     """{model: runs} for the board's Pi rows. Only those: a terminus-2 row can carry the same quant's name."""
     from scripts.build_index_json import deepswe_runs
@@ -35,7 +40,7 @@ def pi_runs(rows, have):
         d = tb.describe(key, e)
         for name in (d["deepswe_model"], d["model"][:-1] + ", Pi)"):
             by_name.setdefault(name, key)
-    return {r["model"]: deepswe_runs(by_name[r["model"]], 1, have)
+    return {r["model"]: BOARD_RUNS.get(r["model"]) or deepswe_runs(by_name[r["model"]], 1, have)
             for r in rows if r.get("harness") == "Pi" and r["model"] in by_name}
 
 

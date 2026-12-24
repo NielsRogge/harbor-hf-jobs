@@ -29,8 +29,14 @@ Two limits of the rule:
 - Terminal-Bench boards: `scripts/build_tb_json.py`. DeepSWE board: `scripts/grade_results_json.py`.
 - Index: `scripts/build_index_json.py`. `--unscored zero` keeps the old rule, to compare with an index published
   before the change; each row's `unscored` field says which rule made it.
-- Page: `scripts/space_coverage.py` adds a "Tasks graded" column to All runs and corrects the notes. Publish it
-  together with the four rebuilt files, so that the page and the scores follow the same rule.
+- Pages: `scripts/space_coverage.py` adds a "Tasks graded" column to All runs and corrects the notes there and in
+  methodology.html. Publish it together with the four rebuilt files, so that pages and scores follow the same rule.
+- Terminus-2 rows on the DeepSWE board keep the old rule: which of their tasks were graded is not recorded.
+
+The boards show a run's first attempt, the index the mean over its attempts, so an index can differ from the mean of
+the two columns beside it; the page says so. One row also differs in its first attempt: for DeepSeek-V4.1-Flash FP8
+(API, default, Pi) the DeepSWE board uses `pi-deepswe-deepseek` with its rerun2 (87 passed, 113 graded), the index
+later runs (85 passed, 111 graded).
 
 ## What was wrong before
 
