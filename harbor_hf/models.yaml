@@ -494,10 +494,17 @@
     N_CONCURRENT: 4
   board: {name: Nanbeige4.3-3B, org: Nanbeige, family: Nanbeige4.3-3B, base_model: Nanbeige4.3-3B, deepswe_pi: true}
   rows:
+# 2026-12-24 ~21:05 (user "Yes sounds good"): b13119's flash attention over a quantized KV cache is the bottleneck for this
+# arch (Q8_0 on one H200, 4 requests at 100k: q8_0 KV 9.6 tok/s per request, f16 KV 42.8; 32k: 26 vs 83), so nanb43-q8 and
+# nanb43-q4km use an f16 KV cache with 131072 tokens per slot (4 x 128k x 176 KiB = 88 GiB on an H200; Q4_K_M 3 slots, 66
+# GiB, on an RTX PRO 6000). Their TB 2.1 runs launched before this used the card's quantized KV at 262144.
     nanb43-q4km:
       env:
         GGUF_QUANT: Q4_K_M
-        LLAMA_ARGS: '-fa on -ctk q5_1 -ctv q5_1 --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_ARGS: '-fa on --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_CTX: 131072
+        PI_CONTEXT_WINDOW: 131072
+        N_CONCURRENT: 3
         JOB_FLAVOR: rtx-pro-6000
     nanb43-q6k:
       env:
@@ -507,7 +514,9 @@
     nanb43-q8:
       env:
         GGUF_QUANT: Q8_0
-        LLAMA_ARGS: '-fa on -ctk q8_0 -ctv q8_0 --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_ARGS: '-fa on --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_CTX: 131072
+        PI_CONTEXT_WINDOW: 131072
         JOB_FLAVOR: h200
     nanb43-bf16:
       env:
