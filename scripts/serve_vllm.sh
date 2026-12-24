@@ -56,7 +56,17 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
 fi
 ALIAS="$VLLM_MODEL"
 SERVE_PATH="$VLLM_MODEL"
-if [[ "${VLLM_DOWNLOAD:-}" == 1 ]]; then
+if [[ "$VLLM_MODEL" == LoyalAI/Loyal-Puli-30B ]]; then
+  echo "Powered by Loyal Puli 30B by Loyal (https://loyal.ai)"
+  # The first upload (Apache 2.0). Later revisions changed the licence and edited README.md without updating
+  # SHA256SUMS, so unpack.py refuses them; the weights and SHA256SUMS are the same.
+  rev=ca1e3808fc3030ea87170bb30809b558a79d85ce
+  echo "Restoring $VLLM_MODEL at $rev for vLLM"
+  python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir='/models/puli')" "$VLLM_MODEL" "$rev"
+  SERVE_PATH=/models/puli-bf16
+  env -u HF_TOKEN python3 /models/puli/unpack.py "$SERVE_PATH" --device cuda
+  export PYTHONPATH="$REPO_ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"
+elif [[ "${VLLM_DOWNLOAD:-}" == 1 ]]; then
   t0=$(date +%s); SERVE_PATH="/models/${VLLM_MODEL//\//--}"
   python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], local_dir=sys.argv[2])" \
     "$VLLM_MODEL" "$SERVE_PATH" >/dev/null
