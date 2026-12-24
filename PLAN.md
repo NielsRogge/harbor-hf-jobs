@@ -1287,3 +1287,8 @@ qwen4-piad-q8 11, muse15ac-iq2xxsrm 18; 15 deferred jobs), read as attempt 2 by 
 (2) The 3 pending muse15ac-iq2xxs gap-fill jobs dropped (removed from tb41_res_fix.json; its cancelled second attempt not rerun
 either). Controller now 6b2cd889b24e6835cb636061 (sources 6b2be735, our dry 6b2cd7b9b24e6835cb635d35, 6b2c399f).
 From now on: act without waiting for the user; report what was done.
+08:35 (from the "Index versus memory plot" session): ac2 row muse15ac-gsqiq2xxss (AtomicChat Muse GSQ-RCO IQ2_XXS_S):
+DeepSWE complete 40/113 (35.4%, runs ac2-deepswe-pi-muse15ac-gsqiq2xxss-1..4); TB 2.1 88 finished, 0.540, job still running
+(ac2-tb21-pi-muse15ac-gsqiq2xxss). TODO when it ends: add suite ac2-tb21-pi + prefix to build_tb_json.py, publish the row
+(DeepSWE + TB 2.1 + index) like the mn helper. RTX: farm jobs still counted toward the 15 cap (conservative; the other session
+asked the user; no change unless the user says so).
