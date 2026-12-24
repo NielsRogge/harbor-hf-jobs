@@ -1315,3 +1315,4 @@ still running at the 09:38 check, cancel it and publish the row. Space conventio
 (AtomicChat IQ2_XXS drawn hollow, off the frontier); "Last updated" badge reads "updated" = "YYYY-MM-DD HH:MM UTC" from
 index/tb21/tb41.json; eval-jobs-monitor Runs table sorts by ETA.
 ~09:22 memory-plot session (user request): Loyal-Puli-30B DeepSWE requeued as suite puli-deepswe-pi (puli30b-1..4, H200, first upload ca1e3808fc, Apache 2.0) by ITS OWN small controller (branch claude/puli-30b-apache-revision, 3659c88, same caps + farm exclusion). Leave it running; don't add these keys to ours; never relaunch ora-puli-deepswe-pi__puli30b-* (later revision, No Anthropic License).
+~09:30 memory-plot session (user request): Puli-30B TB 2.1 added (puli-tb21-pi, 1 H200) to its own controller, which replaces 6b2ce4f1 and now runs puli-tb21-pi + puli-deepswe-pi. Leave it running; never relaunch ora-puli-tb21-pi__puli30b.
