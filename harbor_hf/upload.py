@@ -21,6 +21,7 @@ from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
+from harbor_hf.trace_dataset import card_for, ensure_private_dataset
 from harbor_hf.traces import convert_trial, write_trial
 
 
@@ -36,13 +37,7 @@ def main() -> None:
     job = args.job_dir.resolve()
     api = HfApi()
 
-    if api.repo_exists(args.repo, repo_type="dataset"):
-        if not api.repo_info(args.repo, repo_type="dataset").private:
-            raise SystemExit(f"{args.repo} is public; refusing to upload benchmark traces.")
-    else:
-        api.create_repo(args.repo, repo_type="dataset", private=True)
-        print(f"Created private dataset {args.repo}")
-
+    ensure_private_dataset(api, args.repo)
     existing = set(api.list_repo_files(args.repo, repo_type="dataset"))
     trials = sorted(p.parent.parent for p in job.glob("*/agent/trajectory.json"))
     with tempfile.TemporaryDirectory() as tmp:
@@ -56,7 +51,6 @@ def main() -> None:
         ops.append(CommitOperationAdd(f"runs/{archive.name}", str(archive)))
         if "README.md" not in existing:
             # Card with the viewer config (traces/**/*.jsonl) and agent-traces tag.
-            from harbor_hf.live import card_for
             ops.append(CommitOperationAdd("README.md", str(card_for(args.repo))))
 
         replaceable = f"traces/{job.name}/" if args.replace_traces else None
