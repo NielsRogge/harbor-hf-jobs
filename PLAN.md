@@ -1342,3 +1342,8 @@ OpenEvals/llama-cpp-gigachat4-build and OpenEvals/llama-cpp-glm54-build exist (C
 before it ran; no more off-cap GPU flavors. Controller now 6b2cf0db (consolidated, sources 6b2be735 / dry 6b2cefc3 /
 6b2c399f), with cons/gpu_queue.py controllers() ignoring the memory-plot session's side Puli controller (label
 queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
+~10:25 CORRECTION (user): only netprojects Muse LayerFit-Q5_K_M is off the queue. The other Space-request rows
+(unsloth Muse UD-Q5_K_XL, ISTA-DASLab Muse GSQ-RCO IQ3_S/IQ3_XXS/IQ2_S/IQ2_XS, ISTA-DASLab DeepSeek GSQ-RCO
+IQ2_XXS/IQ1_M/IQ1_S) stay: removed by mistake at 10:17 (11 running jobs cancelled: dsfgsq-iq1s-1..5,
+dsfgsq-iq1m-6..8, dsfgsq-iq2xxs-4, muse15-q5kxl-7/-8), restored in 17d048d and requeued with a controller swap. Publish
+them per STEP 1 when they finish.
