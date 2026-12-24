@@ -1456,3 +1456,9 @@ at 17:42. Proposed to the user: preflight to fail mode at the next queue change.
 rebuilt from 88d13b8 without REASONING_HISTORY_MODE (default fail); request ~200 KiB. NEW CONTROLLER 6b2d5d2fb24e6835cb64e3f7
 (sources 6b2be735 / our dry 6b2d5d031ba84414f28f8842 / 6b2c399f / puli15 6b2d55f0b24e6835cb64cf85), 375 specs. First
 launches (rep3 dsf-q2kxl-3/-4) run the split hf_jobs code: preflight "keep", sandboxes start fine.
+18:47 (2026-12-24): PR #78 (puli15 row/suites/credit) reviewed and merged. Loyal Puli 1.5 TB 2.1 solved 3/9 by 18:28, so
+puli15-deepswe-pi queued (4 h200 parts, all 113 tasks, priority, fail-mode preflight; ROW_TASKS $S/row_tasks_puli15.json;
+added to rebuild_submit*.sh). NEW CONTROLLER 6b2d68961ba84414f28fab9b (sources 6b2be735 / our dry 6b2d687cb24e6835cb6507ae /
+6b2c399f / puli15 6b2d55f0), 367 specs, H200 50/50 RTX 15/15. The other session handed puli15 over to us and won't touch
+the queue. Before publishing puli15: add `board` fields in models.yaml and puli15-tb21-pi to build_tb_json.py (BOARDS,
+SUITE_PREFIX, first_attempt_runs prefixes); credit "Powered by Loyal Puli 1.5 by Loyal" linked to https://loyal.ai.
