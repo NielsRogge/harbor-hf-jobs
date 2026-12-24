@@ -183,6 +183,9 @@ def describe(key, e):
     # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
     # board has the quant with Pi (deepswe_pi), or another name (Muse is "Muse Glimmer 1.5" there, without "-30B").
     r["deepswe_model"] = b.get("deepswe_name") or (r["model"][:-1] + ", Pi)" if b.get("deepswe_pi") else r["model"])
+    if engine == "vLLM":  # the page's "Minimum memory" card for a vLLM row (scripts/vllm_memory.py; results.json rows have it too)
+        from scripts import vllm_memory
+        r["vllm_mem"] = vllm_memory.memory(r["repo"], vllm_memory.uses_mtp(env.get("VLLM_ARGS")))
     return r
 
 
