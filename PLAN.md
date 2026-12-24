@@ -1316,3 +1316,10 @@ still running at the 09:38 check, cancel it and publish the row. Space conventio
 index/tb21/tb41.json; eval-jobs-monitor Runs table sorts by ETA.
 ~09:22 memory-plot session (user request): Loyal-Puli-30B DeepSWE requeued as suite puli-deepswe-pi (puli30b-1..4, H200, first upload ca1e3808fc, Apache 2.0) by ITS OWN small controller (branch claude/puli-30b-apache-revision, 3659c88, same caps + farm exclusion). Leave it running; don't add these keys to ours; never relaunch ora-puli-deepswe-pi__puli30b-* (later revision, No Anthropic License).
 ~09:30 memory-plot session (user request): Puli-30B TB 2.1 added (puli-tb21-pi, 1 H200) to its own controller, which replaces 6b2ce4f1 and now runs puli-tb21-pi + puli-deepswe-pi. Leave it running; never relaunch ora-puli-tb21-pi__puli30b.
+~09:50 (user): queue AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF IQ1_M (185 GB, released 12-23, GLM-5.4 License: fine
+for evals) at the top of the queue. Suites glm-tb21-pi (1 job) + glm-deepswe-pi (4 jobs), h200x4, 4 slots, priority,
+first in the submit list (60de7bf + fix). Needs llama.cpp with GLM Loop (PR #35707; not in b13119): build of
+AtomicBot-ai/llama.cpp 2f8813f into private OpenEvals/llama-cpp-glm54-build, with a load/tool-call/262k probe
+(<scratchpad>/glm54/probe). The probe job (a100x4, uncapped flavor) was held for the user's approval; the controller swap
+adding the glm suites waits for the build to exist. netprojects Muse LayerFit-Q5_K_M: Space request #29, queued with the
+user's 12-23 "queue those four" (n3 suites).
