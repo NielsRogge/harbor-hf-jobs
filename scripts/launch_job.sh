@@ -46,14 +46,13 @@ fi
 # Code only, xz-compressed, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs
 # refuses an env var over 128 KiB (and Linux an argument that long). pyproject.toml declares no
 # readme, so the install does not need README.md.
-# Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
-# scoring and its trace audit) stays out of the archive.
-# scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
-LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
-            ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
-            ':(exclude)scripts/status.sh' ':(exclude)scripts/check_template.py' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
-            ':(exclude)harbor_hf/audit.py')
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
+# Only what jobs run goes in: the pathspecs of scripts/job_archive.txt (at GIT_REF; the working tree's
+# list for an older commit without one). gpu_queue.py submit sends this archive with the queue in one
+# request, which HF Jobs caps at ~256 KiB, so local-only code (image builds, launchers, scoring, Space
+# and leaderboard publishing) stays out.
+ARCHIVE_LIST="$(git -C "$REPO_ROOT" show "$GIT_REF:scripts/job_archive.txt" 2>/dev/null || cat "$REPO_ROOT/scripts/job_archive.txt")"
+mapfile -t ARCHIVE_PATHS < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' <<< "$ARCHIVE_LIST")
+CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- "${ARCHIVE_PATHS[@]}" | xz -9e | base64 | tr -d '\n')"
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
 for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
   printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"
