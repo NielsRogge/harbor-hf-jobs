@@ -1,0 +1,147 @@
+"""What counts as a model failure and what stays ungraded, on made-up runs (no network)."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import build_tb_json  # noqa: E402
+import grade_results_json  # noqa: E402
+
+from harbor_hf import benchmark, grading, live, scoring  # noqa: E402
+
+IDS = [f"task-{c}" for c in "abcde"]
+
+
+def entry(*rewards, errors=()):
+    return {"rewards": list(rewards), "errors": [{"error": e} for e in errors]}
+
+
+class RunsCase(unittest.TestCase):
+    """Serves self.runs = {run: {task: entry}} in place of the traces dataset."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.runs = {}
+
+        def download(repo, name, **_):
+            path = Path(tmp.name) / name.replace("/", "_")
+            path.write_text(json.dumps({"tasks": self.runs[name[len("results/"):-len(".json")]]}))
+            return str(path)
+        p = patch.object(scoring, "hf_hub_download", download)
+        p.start()
+        self.addCleanup(p.stop)
+        scoring.load_tasks.cache_clear()
+        self.addCleanup(scoring.load_tasks.cache_clear)
+
+
+class GradingTest(RunsCase):
+    def grade(self, *attempts):
+        return scoring.grade_row("repo", list(attempts), IDS)
+
+    def test_infrastructure_failure_leaves_the_denominator(self):
+        self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(1.0),
+                          "task-d": entry(errors=["RuntimeError"])}   # task-e never ran
+        g = self.grade(["r"])
+        self.assertAlmostEqual(g.score, 200 / 3)
+        self.assertAlmostEqual(g.zero_filled_score, 40)
+        self.assertEqual(g.fields(), {"graded_tasks": 3, "unscored_tasks": 2, "infra_errors": 1, "agent_timeouts": 0})
+
+    def test_model_failures_without_a_reward_count_zero(self):
+        for exc in ("AgentTimeoutError", "ContextWindowExceededError", "OutputLengthExceededError"):
+            with self.subTest(exc):
+                scoring.load_tasks.cache_clear()
+                self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(errors=[exc])}
+                g = self.grade(["r"])
+                self.assertEqual((g.score, g.graded, g.agent_timeouts), (50, 2, 1))
+
+    def test_other_timeouts_are_infrastructure(self):
+        for exc in ("VerifierTimeoutError", "AgentSetupTimeoutError", "EnvironmentStartTimeoutError"):
+            self.assertEqual(grading.rewards(entry(errors=[exc])), [])
+
+    def test_rerun_replaces_a_crash_but_a_crashed_rerun_replaces_nothing(self):
+        self.runs["first"] = {"task-a": entry(errors=["RuntimeError"]), "task-b": entry(1.0)}
+        self.runs["fix"] = {"task-a": entry(1.0), "task-b": entry(errors=["RuntimeError"])}
+        g = self.grade(["first", "fix"])
+        self.assertEqual((g.score, g.graded, g.infra), (100, 2, {}))
+
+    def test_attempts_average_over_those_that_graded(self):
+        self.runs["a1"] = {"task-a": entry(1.0), "task-b": entry(1.0)}
+        self.runs["a2"] = {"task-a": entry(0.0), "task-b": entry(errors=["RuntimeError"])}
+        g = self.grade(["a1"], ["a2"])
+        self.assertEqual(g.per_task, {"task-a": [1.0, 0.0], "task-b": [1.0]})
+        self.assertEqual(g.score, 75)
+
+    def test_listed_server_crashes_are_ungraded_in_every_reader(self):
+        run, tasks = next(iter(grading.server_error_trials().items()))
+        task = sorted(tasks)[0]
+        self.runs[run] = self.runs[f"{run}-seg1"] = {task: entry(0.0), "other": entry(1.0)}
+        for name in (run, f"{run}-seg1"):
+            self.assertEqual(scoring.load("repo", name), {task: [], "other": [1.0]})
+
+    def test_t_quantile(self):
+        for df, t in ((47, 2.0117), (49, 2.0096), (87, 1.9876), (112, 1.9814)):
+            self.assertAlmostEqual(grading.t975(df), t, places=3)
+
+    def test_live_summary_keeps_the_exception_of_a_graded_trial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, res in {
+                "t1__x": {"exception_info": {"exception_type": "AgentTimeoutError"},
+                          "verifier_result": {"rewards": {"reward": 1.0}}},
+                "t2__x": {"exception_info": {"exception_type": "RuntimeError", "exception_message": "dead"}},
+            }.items():
+                (Path(tmp) / name).mkdir()
+                (Path(tmp) / name / "result.json").write_text(json.dumps({"finished_at": "now", **res}))
+            tasks = live.summarize(Path(tmp))["tasks"]
+        self.assertEqual(grading.rewards(tasks["t1"]), [1.0])
+        self.assertEqual(tasks["t1"]["graded_errors"][0]["error"], "AgentTimeoutError")
+        self.assertEqual((grading.rewards(tasks["t2"]), grading.infra_errors(tasks["t2"])), ([], ["RuntimeError"]))
+
+
+class BoardTest(RunsCase):
+    def test_tb41_row(self):
+        ids = [l for l in (build_tb_json.ROOT / "harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt").read_text().split()]
+        entry1 = {"key": "qwen4-q8", "flavor": "h200", "env": {"GGUF_QUANT": "Q8_0"}}
+        self.runs["tb41-pv-qwen4-q8"] = ({t: entry(1.0) for t in ids[:12]} | {t: entry(0.0) for t in ids[12:47]}
+                                         | {ids[47]: entry(errors=["AgentTimeoutError"]),
+                                            ids[48]: entry(errors=["RuntimeError"]),
+                                            ids[49]: entry(errors=["VerifierTimeoutError"])})
+        with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", entry1),
+                                                                     ("qwen4-q4", "tb41-pv-qwen4-q4", entry1)]), \
+             patch.object(build_tb_json, "present_runs", return_value=set(self.runs)), \
+             patch.object(benchmark, "load"):
+            data, changes = build_tb_json.build("tb41", set())
+        row, queued = data["rows"]
+        self.assertEqual((row["tb41_score"], row["tb41_status"], row["tb41_scored"]), (25.0, "done", 48))
+        self.assertEqual({k: row[f"tb41_{k}"] for k in ("graded_tasks", "unscored_tasks", "infra_errors", "agent_timeouts")},
+                         {"graded_tasks": 48, "unscored_tasks": 2, "infra_errors": 2, "agent_timeouts": 1})
+        self.assertEqual((queued["tb41_graded_tasks"], queued["tb41_unscored_tasks"]), (0, 50))
+        self.assertEqual([c[1:3] for c in changes], [(24.0, 25.0)])
+
+    def test_deepswe_rows(self):
+        self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(errors=["RuntimeError"])}
+        data = {"rows": [{"model": "M", "passed": 1, "total": 5, "pass_rate": 20.0, "org": "x"},
+                         {"model": "N", "passed": 2, "total": 5, "pass_rate": 40.0},
+                         {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0, "ci_low": 1.0}]}
+        changes, mismatched = grade_results_json.regrade(data, {"M": ["r"], "O": ["r"]}, IDS)
+        self.assertEqual(data["rows"][0], {"model": "M", "passed": 1, "total": 5, "pass_rate": 50.0, "org": "x",
+                                           "ci_low": 9.5, "ci_high": 90.5,
+                                           "graded_tasks": 2, "unscored_tasks": 3, "infra_errors": 1, "agent_timeouts": 0})
+        self.assertEqual(data["rows"][1]["graded_tasks"], None)
+        self.assertEqual(data["rows"][1]["pass_rate"], 40.0)
+        self.assertEqual(changes, [("M", 20.0, 50.0, 2)])
+        # other runs than the published score's: the row keeps its numbers until someone names its runs
+        self.assertEqual((mismatched, data["rows"][2]), ([("O", 3, 1)], {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0,
+                                                                        "ci_low": 1.0, "graded_tasks": None}))
+        grade_results_json.regrade(data, {"O": ["r"]}, IDS, {"O"})
+        self.assertEqual((data["rows"][2]["passed"], data["rows"][2]["graded_tasks"]), (1, 2))
+
+    def test_wilson(self):   # PLAN.md: 83 of 113 published as 73.5 (64.6 to 80.7)
+        self.assertEqual([round(100 * x, 1) for x in grading.wilson(83 / 113, 113)], [64.6, 80.7])
+
+
+if __name__ == "__main__":
+    unittest.main()

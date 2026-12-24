@@ -1,7 +1,9 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace as Obj
 import unittest
 from unittest.mock import Mock, patch
@@ -51,6 +53,25 @@ class TestHandoff(unittest.TestCase):
         s["defer"] = True
         self.assertEqual(state("CANCELED"), "canceled")
 
+    def test_staged_files_start_without_the_repo(self):
+        api = Mock()
+        api.list_jobs.return_value = [Obj(id="a", labels={}, flavor="cpu-basic")]
+        api.run_job.return_value = Obj(id="new")
+        with patch.object(c, "read_sources", return_value=[source("a")]), patch.dict(os.environ, HF_TOKEN="x"), patch("builtins.print"):
+            c.stage(api, ["a"])
+        job = api.run_job.call_args.kwargs
+        self.assertIn(c.BOOTSTRAP, job["command"][-1])
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"PATH": os.environ["PATH"], "CONTROLLER_FILES": job["env"]["CONTROLLER_FILES"]}
+            subprocess.run([sys.executable, "-c", c.BOOTSTRAP], cwd=tmp, env=env, check=True)
+            r = subprocess.run([sys.executable, "scripts/consolidate_queue.py"], cwd=tmp, env=env, capture_output=True, text=True)
+        self.assertEqual(r.stderr.strip(), c.__doc__.strip())  # imported fine; no command given, so it prints its usage
+
+    def test_farm_jobs_do_not_count(self):
+        api = Mock()
+        api.list_jobs.return_value = [Obj(labels={"project": "farm"}, flavor="h200x4"), Obj(labels=None, flavor="h200x2")]
+        self.assertEqual(q.live_gpus(api), {"h200": 2, "rtx-pro-6000": 0})
+
     def test_standby(self):
         api = Mock()
         active = Obj(status=Obj(stage="RUNNING"))
@@ -67,7 +88,8 @@ class TestHandoff(unittest.TestCase):
         specs[0]["flavor"] = "h200x2"
         specs[2]["priority"] = True
         with patch.object(q, "snapshot", return_value=({"h200": 49, "rtx-pro-6000": 15}, {})), \
-                patch.object(q, "active_counts", return_value={"h200": 49}), patch.object(q, "launch") as launch:
+                patch.object(q, "live_gpus", return_value={"h200": 49}), \
+                patch.object(q.time, "sleep"), patch.object(q, "launch") as launch:
             q.cycle(None, specs)
             launch.assert_called_once_with(None, specs[2])
 

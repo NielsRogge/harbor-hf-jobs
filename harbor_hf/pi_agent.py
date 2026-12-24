@@ -32,6 +32,12 @@ AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
 EMPTY_NUDGE = ("Your last reply was empty: no message and no tool call. The task is not finished unless "
                "you have checked it. Continue working with the tools; when the task is done, reply with "
                "a short summary of what you changed.")
+# llama-server answers with this error when the model's reply does not parse as its chat format (mostly a
+# malformed tool call); Pi does not retry it and ends the run.
+_UNPARSED = re.compile(r"does not match the expected \S+ format", re.I)
+UNPARSED_NUDGE = ("Your last reply could not be read: it was not in the expected format, for example because of a "
+                  "malformed tool call. Nothing in it was run. Continue working with the tools; when the task is "
+                  "done, reply with a short summary of what you changed.")
 _LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 
 
@@ -52,7 +58,8 @@ class PreinstalledPi(Pi):
     def __init__(self, *args, model_id: str = "model", base_url: str = "", effort: str = "",
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
-                 mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3, **kwargs):
+                 mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3,
+                 unparsed_retries: int = 5, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -64,6 +71,7 @@ class PreinstalledPi(Pi):
         self._mcp_exposure = mcp_exposure
         self._images = bool(images)
         self._empty_nudges = int(empty_nudges)
+        self._unparsed_retries = int(unparsed_retries)
 
     @override
     def get_version_command(self) -> str | None:
@@ -143,10 +151,20 @@ class PreinstalledPi(Pi):
         # (llama.cpp / vLLM reasoning parsers) sometimes ends a turn with reasoning only: no text and
         # no tool call, often a few turns in. terminus-2 and mini-swe-agent re-prompt on an empty
         # reply; here the session is continued with a nudge, up to PI_EMPTY_NUDGES times.
-        for _ in range(self._empty_nudges):
-            if not await self._ended_empty(environment):
+        # A reply llama-server cannot parse also ends Pi's run, often a few turns in (2026-12-23: 3-12 of 113
+        # DeepSWE trials on most AtomicChat Muse quants, nearly all scored 0). Pi leaves the failed reply out of
+        # the history, so the session is continued the same way, up to PI_UNPARSED_RETRIES times.
+        empty = unparsed = 0
+        while True:
+            if unparsed < self._unparsed_retries and await self._ended_unparsed(environment):
+                unparsed += 1
+                nudge = UNPARSED_NUDGE
+            elif empty < self._empty_nudges and await self._ended_empty(environment):
+                empty += 1
+                nudge = EMPTY_NUDGE
+            else:
                 break
-            await self.exec_as_agent(environment, command=pi(EMPTY_NUDGE, True), env=env)
+            await self.exec_as_agent(environment, command=pi(nudge, True), env=env)
         # A session that ended on a model-server error (llama-server crashed or restarting, a 5xx
         # from the relay) is not the model's answer: fail the trial so it counts as errored and
         # gets rerun, instead of being scored 0.
@@ -155,20 +173,15 @@ class PreinstalledPi(Pi):
             raise RuntimeError(f"ModelServerError: pi session ended on a model-server error: {err}")
 
     async def _last_assistant(self, environment: BaseEnvironment) -> dict | None:
+        """The last assistant message in pi's output. Only that line is read: the closing agent_end event
+        repeats the whole conversation (tens of MB on long trials)."""
         try:
-            res = await environment.exec(command=f"tail -n 200 /logs/agent/{self._OUTPUT_FILENAME}")
+            res = await environment.exec(command=(
+                "grep '^{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\"' "
+                f"/logs/agent/{self._OUTPUT_FILENAME} | tail -n 1"))
+            return json.loads((getattr(res, "stdout", "") or "").strip())["message"]
         except Exception:
             return None
-        last = None
-        for line in (getattr(res, "stdout", "") or "").splitlines():
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            m = ev.get("message") or {}
-            if ev.get("type") == "message_end" and m.get("role") == "assistant":
-                last = m
-        return last
 
     async def _ended_server_error(self, environment: BaseEnvironment) -> str | None:
         """The error message if pi's last assistant turn is a model-server error (5xx or connection)."""
@@ -181,21 +194,15 @@ class PreinstalledPi(Pi):
             return msg[:300]
         return None
 
+    async def _ended_unparsed(self, environment: BaseEnvironment) -> bool:
+        """Whether pi's last assistant turn is a reply the model server could not parse."""
+        last = await self._last_assistant(environment)
+        return bool(last and last.get("stopReason") == "error"
+                    and _UNPARSED.search(str(last.get("errorMessage") or "")))
+
     async def _ended_empty(self, environment: BaseEnvironment) -> bool:
         """Whether the last assistant message in pi's output has no text and no tool call."""
-        try:
-            res = await environment.exec(command=f"tail -n 200 /logs/agent/{self._OUTPUT_FILENAME}")
-        except Exception:
-            return False
-        last = None
-        for line in (getattr(res, "stdout", "") or "").splitlines():
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            m = ev.get("message") or {}
-            if ev.get("type") == "message_end" and m.get("role") == "assistant":
-                last = m
+        last = await self._last_assistant(environment)
         if last is None or last.get("stopReason") in ("error", "aborted"):
             return False
         content = last.get("content") or []

@@ -8,12 +8,19 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
 import sys
 import time
 import zlib
 
 import gpu_queue as q
+
+# What the standby needs to run: this script, gpu_queue.py and the files gpu_queue.py reads when it is imported.
+FILES = ("scripts/gpu_queue.py", "scripts/consolidate_queue.py", "harbor_hf/__init__.py", "harbor_hf/models.py",
+         "harbor_hf/models.yaml", "harbor_hf/benchmarks/deferred_low.json")
+# Writes them, with the same layout, to the current directory.
+BOOTSTRAP = ("import base64,json,os,zlib,pathlib; "
+             "[(p.parent.mkdir(parents=True, exist_ok=True), p.write_text(t)) for p, t in ((pathlib.Path(k), v) for k, v in "
+             "json.loads(zlib.decompress(base64.b64decode(os.environ['CONTROLLER_FILES']))).items())]")
 
 
 def pack(data):
@@ -76,16 +83,12 @@ def stage(api, ids, recover=False):
     # them once from immutable job metadata and verifies them before handoff.
     env = {"QUEUE_B64": pack(json.dumps(queues).encode()), "SOURCES": " ".join(ids),
            "DIGEST": digest(queues, archives), "CYCLE": "60", "H200_CAP": "50", "RTX_CAP": "15"}
-    for module in ("gpu_queue", "consolidate_queue"):
-        env[module.upper()] = pack(Path(__file__).with_name(module + ".py").read_bytes())
+    env["CONTROLLER_FILES"] = pack(json.dumps({f: (q.ROOT / f).read_text() for f in FILES}).encode())
     if max(map(len, env.values())) > 120000 or len(json.dumps(env)) > 240000:
         raise ValueError("Queue exceeds HF Jobs payload limits")
-    bootstrap = ("import base64,os,zlib,pathlib; "
-                 "[pathlib.Path(m+'.py').write_bytes(zlib.decompress(base64.b64decode(os.environ[m.upper()]))) "
-                 "for m in ('gpu_queue','consolidate_queue')]")
     job = api.run_job(namespace=q.NS, image="python:3.12", flavor="cpu-basic", timeout="72h",
-                      command=["bash", "-ec", f'cd /tmp && pip -q install huggingface_hub && python -c "{bootstrap}" '
-                               '&& python -u consolidate_queue.py serve'],
+                      command=["bash", "-ec", f'mkdir -p /code && cd /code && pip -q install huggingface_hub && python -c "{BOOTSTRAP}" '
+                               '&& python -u scripts/consolidate_queue.py serve'],
                       env=env, secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                       labels={"gpu-queue-controller": "1", "queue-suites": "consolidated"})
     print(job.id, len(archives), env["DIGEST"])

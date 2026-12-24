@@ -26,7 +26,7 @@ job name, tasks, private trace destination, hardware and code revision.
    interval count through their existing queue labels.
 
 The scheduler checks all running and scheduling jobs for capacity, including unrelated
-jobs and multi-GPU flavors. It gives priority work first choice and defers low-scoring rows.
+jobs and multi-GPU flavors, but not jobs labelled `project=farm`. It gives priority work first choice and defers low-scoring rows.
 There is no atomic GPU reservation against unrelated submitters. Never run another manual
 dispatcher alongside it.
 

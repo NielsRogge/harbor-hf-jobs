@@ -1,0 +1,143 @@
+{
+ "_doc": "Rows whose first attempt scored under 5% on a benchmark (attempt-1 mean over the tasks it scored, x100, build_tb_json.py <board>_r1_mean). gpu_queue launches their remaining jobs on that benchmark (later attempts, the rest of an unfinished first attempt, fix reruns) only when nothing else of the same GPU kind waits. User, 2026-12-23. Values: attempt-1 mean and tasks scored when deferred. Since 2026-12-23 16:00 (user) also rows whose running attempt sits under 5% after 25+ tasks; for those the value is [attempt-1 mean, attempt-1 tasks, running attempt mean, its tasks].",
+ "tb41": {
+  "api-inkling": [
+   4.2,
+   48
+  ],
+  "api-qwen4": [
+   4.0,
+   50
+  ],
+  "flint-iq1m": [
+   0.0,
+   49
+  ],
+  "flint-q2": [
+   2.0,
+   50
+  ],
+  "flint-q4": [
+   2.1,
+   48
+  ],
+  "flint-q8": [
+   2.0,
+   49
+  ],
+  "gsq-iq3xxs": [
+   2.0,
+   49
+  ],
+  "gsq-q4ks": [
+   4.2,
+   48
+  ],
+  "inkling-iq1": [
+   2.1,
+   48
+  ],
+  "inkling-q2": [
+   2.1,
+   48
+  ],
+  "inkling-q4": [
+   4.1,
+   49
+  ],
+  "inkling-q8": [
+   2.0,
+   49
+  ],
+  "muse15ac-iq2xxs": [
+   0.0,
+   25
+  ],
+  "nvfp4": [
+   2.0,
+   50
+  ],
+  "q38fn-q4": [
+   4.1,
+   49
+  ],
+  "quasar-iq1s": [
+   0.0,
+   50
+  ],
+  "quasar-iq2s": [
+   2.0,
+   50
+  ],
+  "quasar-iq3s": [
+   2.0,
+   50
+  ],
+  "quasar-q2kxl": [
+   2.1,
+   48
+  ],
+  "quasar-q4km": [
+   4.2,
+   48
+  ],
+  "quasar-q8": [
+   4.0,
+   50
+  ],
+  "qwen4-exl3": [
+   4.0,
+   50
+  ],
+  "qwen4-exl3-16gb": [
+   4.0,
+   50
+  ],
+  "qwen4-iq1": [
+   0.0,
+   49
+  ],
+  "sa27-q4km": [
+   2.0,
+   50
+  ],
+  "sa27-q8": [
+   0.0,
+   50
+  ],
+  "swift-fp8": [
+   4.1,
+   49
+  ],
+  "swift-q4": [
+   4.1,
+   49
+  ],
+  "tcap-q8": [
+   0.0,
+   48
+  ],
+  "unbound-q4km": [
+   0.0,
+   48
+  ],
+  "qwen4-piad-q8": [
+   8.2,
+   49,
+   0.0,
+   39
+  ],
+  "muse15ac-iq2xxsrm": [
+   5.6,
+   36,
+   0.0,
+   30
+  ],
+  "qwen4-q2": [
+   6.0,
+   50,
+   2.6,
+   39
+  ]
+ }
+}

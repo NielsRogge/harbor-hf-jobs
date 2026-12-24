@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
@@ -64,6 +65,17 @@ def main() -> None:
             if op.path_in_repo in existing
             and not (replaceable and op.path_in_repo.startswith(replaceable))
         ]
+        archive_path = f"runs/{archive.name}"
+        if archive_path in clashes:
+            # A relaunched job (e.g. after a Hub 429 failed its first try's final step) finds the earlier try's
+            # archive: keep both, this one under a timestamped name, rather than fail the job after every trial
+            # has finished (2026-12-22: three DeepSWE jobs relaunched until they ran out of tries this way).
+            new = f"runs/{job.name}{args.archive_suffix}-{time.strftime('%Y%m%dT%H%M%S')}.tar.gz"
+            for op in ops:
+                if op.path_in_repo == archive_path:
+                    op.path_in_repo = new
+            clashes.remove(archive_path)
+            print(f"{archive_path} exists (earlier try); adding this run's archive as {new}")
         if clashes:
             raise SystemExit(f"Refusing to overwrite existing files in {args.repo}: {clashes}")
         replaced = [op.path_in_repo for op in ops if op.path_in_repo in existing]

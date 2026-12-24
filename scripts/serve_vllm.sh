@@ -9,6 +9,15 @@
 #   VLLM_MAX_LEN      context length (default 262144)
 #   VLLM_MAX_SEQS     concurrent sequences (default N_CONCURRENT, else 16)
 #   VLLM_ARGS         extra `vllm serve` flags (default: the Qwen4 reasoning parser and trust-remote-code)
+#   VLLM_DOWNLOAD=1   download VLLM_MODEL to a local folder first and serve that path (served under the repo
+#                     id): NemoChonk's fork reads the checkpoint's safetensors headers from a local path only
+#   VLLM_REVISION     pin VLLM_MODEL to this commit (downloads it to a local folder first, as VLLM_DOWNLOAD=1)
+#   VLLM_UNPACK=1     run the repo's own unpack.py on the download and serve its output (packed checkpoints, e.g.
+#                     LoyalAI/Loyal-Puli-30B); needs VLLM_REVISION, so the code that runs is a known version
+#   VLLM_GIT_REPO     install vLLM from this git repo before serving (a model's own fork, e.g.
+#                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
+#                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
+#                     on no branch (a pull request's head commit) is fetched by name
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${VLLM_MODEL:?Set VLLM_MODEL}"
@@ -16,8 +25,23 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAX_LEN="${VLLM_MAX_LEN:-262144}"
 MAX_SEQS="${VLLM_MAX_SEQS:-${N_CONCURRENT:-16}}"
 ARGS="${VLLM_ARGS:---reasoning-parser qwen4 --trust-remote-code}"
+if [[ -n "${VLLM_GIT_REPO:-}" ]]; then
+  t0=$(date +%s)
+  command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq git >/dev/null; }
+  git clone -q "$VLLM_GIT_REPO" /opt/vllm-src
+  # A commit that's on no branch (e.g. a pull request's head) isn't in the clone: fetch it by name.
+  [[ -n "${VLLM_GIT_REF:-}" ]] && { git -C /opt/vllm-src checkout -q "$VLLM_GIT_REF" 2>/dev/null ||
+    { git -C /opt/vllm-src fetch -q origin "$VLLM_GIT_REF" && git -C /opt/vllm-src checkout -q FETCH_HEAD; }; }
+  echo "vLLM from $VLLM_GIT_REPO @ $(git -C /opt/vllm-src rev-parse HEAD)"
+  # PIP_BREAK_SYSTEM_PACKAGES: some vLLM images are Ubuntu 24.04 with the system Python (PEP 668)
+  ( cd /opt/vllm-src && export PIP_BREAK_SYSTEM_PACKAGES=1 && pip install -q 'setuptools>=78.1.1,<81.0.0' 'setuptools-rust>=1.9.0,<1.14' &&
+    export VLLM_USE_PRECOMPILED=1 && { [[ -z "${VLLM_PRECOMPILED_COMMIT:-}" ]] || export VLLM_PRECOMPILED_WHEEL_COMMIT="$VLLM_PRECOMPILED_COMMIT"; } &&
+    pip install -q -e . --no-build-isolation )
+  echo "vLLM installed in $(( $(date +%s) - t0 ))s"
+fi
 # REASONING_EFFORT also becomes the chat template default, so it applies even to a request without it.
-if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default ]]; then
+# (Not with --tokenizer-mode mistral, which has no Jinja template: the agent sends reasoning_effort per request.)
+if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default && "$ARGS" != *"--tokenizer-mode mistral"* ]]; then
   ARGS="$ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"$REASONING_EFFORT\"}"
 fi
 PORT=8080
@@ -34,13 +58,28 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
   ARGS="$ARGS --enable-auto-tool-choice --tool-call-parser ${VLLM_TOOL_PARSER:-qwen4}"
 fi
 ALIAS="$VLLM_MODEL"
+SERVE_PATH="$VLLM_MODEL"
+if [[ "${VLLM_DOWNLOAD:-}" == 1 || "${VLLM_UNPACK:-}" == 1 || -n "${VLLM_REVISION:-}" ]]; then
+  t0=$(date +%s); SERVE_PATH="/models/${VLLM_MODEL//\//--}"
+  python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], revision=sys.argv[2] or None, local_dir=sys.argv[3])" \
+    "$VLLM_MODEL" "${VLLM_REVISION:-}" "$SERVE_PATH" >/dev/null
+  echo "Downloaded $VLLM_MODEL${VLLM_REVISION:+ at $VLLM_REVISION} to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
+fi
+if [[ "${VLLM_UNPACK:-}" == 1 ]]; then
+  : "${VLLM_REVISION:?VLLM_UNPACK runs code from the repo: pin VLLM_REVISION}"
+  t0=$(date +%s); packed="$SERVE_PATH"; SERVE_PATH="$packed-unpacked"
+  env -u HF_TOKEN python3 "$packed/unpack.py" "$SERVE_PATH" --device cuda
+  echo "Unpacked to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
+fi
+# vLLM middleware kept in this repo (scripts/*.py, e.g. --middleware puli_credit.Credit)
+if [[ "$ARGS" == *"--middleware"* ]]; then export PYTHONPATH="$REPO_ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"; fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
 # shellcheck disable=SC2086
-vllm serve "$VLLM_MODEL" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
+vllm serve "$SERVE_PATH" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
   --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
   --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
 SERVER_PID=$!
