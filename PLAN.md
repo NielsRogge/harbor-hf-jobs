@@ -1347,3 +1347,10 @@ queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
 IQ2_XXS/IQ1_M/IQ1_S) stay: removed by mistake at 10:17 (11 running jobs cancelled: dsfgsq-iq1s-1..5,
 dsfgsq-iq1m-6..8, dsfgsq-iq2xxs-4, muse15-q5kxl-7/-8), restored in 17d048d and requeued with a controller swap. Publish
 them per STEP 1 when they finish.
+~10:46 controller 6b2cf7c61ba84414f28e678b (sources 6b2be735 / our dry 6b2cf6c5678fdb80a24941e5 / 6b2c399f): the
+restored n3 rows are queued again (46 n3-deepswe-pi specs pending). Since the PR 47/48/49 merge the code archive at HEAD
+(227 KB) plus the queue exceeds Jobs' ~256 KiB request limit ("request entity too large"), so the spec files were
+built at HEAD (rows) and then given the code archive + GIT_REF of 68a0bd2 (212 KB, same runtime code the controller ran):
+<scratchpad>/code_old.b64 / code_old.ref, swapped in by a short script before submit_dry. Lasting fix needed: drop
+publishing-only scripts (space_*.py, grade_results_json.py, harbor_hf/ties.py, ...) from launch_job.sh's archive, or
+send fewer specs. Helper adding memory figures/breakdown for vLLM rows (NemoChonk MXFP4 etc.), user request ~10:40.
