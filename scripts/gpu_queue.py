@@ -334,6 +334,11 @@ SUITES["puli-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI, priority=True)
 _AC2 = models.rows("muse15ac-gsqiq2xxss")
 SUITES["ac2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_AC2)
 SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
+# GLM-5.4 through HF Inference Providers (Modal), user 2026-12-24: "a GLM-5.4 API test just to see how well it does".
+# DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority. CPU orchestrators: no GPU cap. Jobs apiglm-<suite>-api-glm54[-<n>].
+_APIGLM = models.rows("api-glm54")
+SUITES["apiglm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_APIGLM, priority=True)
+SUITES["apiglm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_APIGLM, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 

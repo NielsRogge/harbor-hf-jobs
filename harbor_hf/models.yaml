@@ -274,6 +274,16 @@
       board: {label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
     api-dsf-1m: {board: {label: "DeepSeek-V4.1-Flash FP8 1M ctx, 250k out"}}
 
+# GLM-5.4 through HF Inference Providers (user, 2026-12-24: "a GLM-5.4 API test just to see how well it does"), after
+# AtomicChat's IQ1_M on llama.cpp was too slow. Provider picked on 2026-12-24 probes of 8 of its 14 providers: Modal returns
+# structured tool_calls (multi-turn, reasoning passed back OK), ~410-490 tok/s decode, list price $1.40 / $4.40 per M
+# (cache reads $0.26), 1M context. Modal lists no quantization: the official checkpoint is MXFP8. Effort: the router's
+# default (max); Pi's default 262k window, like the other API rows.
+- rows:
+    api-glm54:
+      env: {MODEL_ID: zai-org/GLM-5.4, PROVIDER: modal, PRICE_IN: "1.4e-06", PRICE_OUT: "4.4e-06", N_CONCURRENT: 16}
+      board: {label: GLM-5.4 MXFP8, org: zai-org, family: GLM-5.4, base_model: GLM-5.4, precision: MXFP8, deepswe_pi: true}
+
 # Magnitude's QAD quants (user, 2026-12-21): same llama.cpp image and sampling as the unsloth Muse rows; 8.6 / 11.3 GB.
 - env:
     GGUF_REPO: magnitudedev/Muse-Glimmer-1.5-30B-GGUF
