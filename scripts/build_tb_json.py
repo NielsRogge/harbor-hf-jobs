@@ -40,12 +40,14 @@ T975 = {87: 1.9876, 49: 2.0096}   # t(0.975, n-1) for n = 88, 50
 
 BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
-                 suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi"],
+                 suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
+                            "metanv-tb21-pi", "n3nemo-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
-                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m"],
+                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m",
+                            "n3nemo-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
@@ -53,7 +55,8 @@ BOARDS = {
 # Row key prefix -> run-name prefix in the suites that don't use the plain one.
 SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-pi-", "nemo-tb21-pi": "nemo-tb21-pi-",
                 "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-", "nemo-tb41-max": "nemo-tb41-max-",
-                "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-"}
+                "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
+                "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-"}
 
 # Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
 FAMILIES = {
@@ -84,6 +87,12 @@ SPECIAL = {
     "muse15ac-iq2xxs": dict(quant="IQ2_XXS"),
     "muse15ac-iq3srco": dict(quant="IQ3_S_RCO"),
     "muse15ac-iq2xxsrm": dict(quant="IQ2_XXS_RM"),
+    # Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 on vLLM (PR #75696), 2026-12-23.
+    "muse15meta-nvfp4": dict(label="Muse-Glimmer-1.5-30B NVFP4", org="meta-models", family="Muse-Glimmer-1.5-30B",
+                             base_model="Muse-Glimmer-1.5-30B", repo="meta-models/Muse-Glimmer-1.5-30B-NVFP4", quant="NVFP4"),
+    # NemoChonk in Mistral's own MXFP4 checkpoint on vLLM (the model's fork), effort high (TB 2.1, DeepSWE) and max (TB 4.1).
+    "nemo-mxfp4": dict(quant="MXFP4", org="mistralai"),
+    "nemo-mxfp4-max": dict(quant="MXFP4", org="mistralai"),
     "nvfp4": dict(label="Qwen4 NVFP4", org="nvidia", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="nvidia/Qwen4-35B-NVFP4", precision="FP4"),
     "tcap-fp8": dict(repo="bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8"),
     "swift-fp8": dict(repo="ukisai/Swift-Qwen4-35B-A3B-FP8"),
@@ -109,7 +118,9 @@ DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "
                 "muse15ac-iq3srco": "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, default, Pi)",
                 "muse15ac-iq2xxsrm": "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, default, Pi)",
                 "muse15mag-iq3xxs": "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, default, Pi)",
-                "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)"}
+                "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)",
+                "muse15meta-nvfp4": "Muse Glimmer 1.5 NVFP4 (vLLM, default, Pi)",
+                "nemo-mxfp4": "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, high, Pi)"}
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
 EXTRA = {"tb41-1m": [("api-dsf-1m", "tb41-1m-api-dsf-1", {"key": "api-dsf-1m", "flavor": "cpu-basic",
          "env": {"MODEL_ID": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "PROVIDER": "inferact-vllm", "N_CONCURRENT": "16",
@@ -171,7 +182,7 @@ def describe(key, e):
     if env.get("MODEL_ID"):
         engine, quant = "API", sp.get("precision")
     elif env.get("VLLM_MODEL"):
-        engine, quant = "vLLM", env["VLLM_MODEL"].rsplit("-", 1)[-1]
+        engine, quant = "vLLM", sp.get("quant") or env["VLLM_MODEL"].rsplit("-", 1)[-1]
     elif env.get("EXL3_MODEL"):
         engine, quant = "TabbyAPI", "EXL3"
     else:
@@ -240,7 +251,7 @@ def build(board, running):
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
         runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
-        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-")):
+        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-")):
             runs = [first]
         if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
             runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
