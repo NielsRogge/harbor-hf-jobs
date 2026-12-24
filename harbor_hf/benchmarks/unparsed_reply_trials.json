@@ -1,0 +1,90 @@
+{
+ "_about": "Muse Glimmer 1.5 Pi trials the boards counted that ended on a reply llama-server could not parse (found 2026-12-23), rerun as peg-<suite>-<row>-fix by scripts/gpu_queue.py. AtomicChat IQ2_XXS (72 DeepSWE and 25 TB 2.1 trials) is left out: it fails without the error too.",
+ "deepswe": {
+  "muse15ac-iq2xxsrm": [
+   "arktype-json-schema-refs-dependencies",
+   "dynamodb-toolbox-lazy-recursive-schemas",
+   "fd-deterministic-multi-key-sorting",
+   "koota-composite-trait-aspects",
+   "koota-query-predicates",
+   "kysely-window-grouping-helpers",
+   "meriyah-explicit-resource-declarations",
+   "numba-stencil-boundary-modes",
+   "optique-conditional-option-dependencies",
+   "pwntools-tube-multiplexing",
+   "returns-validated-error-accumulation",
+   "yaegi-go-embed-directives"
+  ],
+  "muse15ac-iq3srco": [
+   "abs-module-cache-flags",
+   "igel-persist-feature-schema",
+   "koota-query-predicates",
+   "kysely-window-grouping-helpers",
+   "quill-shared-toolbar-focus",
+   "sqlite-utils-safe-import-checkpoints"
+  ],
+  "muse15ac-iq3xxs": [
+   "abs-stepped-slices",
+   "adaptix-name-mapping-aliases",
+   "awilix-async-container-initialization",
+   "boa-hierarchical-evaluation-cancellation",
+   "cliffy-config-file-parsing",
+   "eicrud-keyset-pagination-cursor",
+   "kysely-window-grouping-helpers",
+   "oxvg-structural-selector-preservation",
+   "prometheus-typed-label-sorting",
+   "textual-kitty-key-phases",
+   "true-myth-iterable-collection-combinators"
+  ],
+  "muse15ac-q4km": [
+   "gql-incremental-graphql-delivery",
+   "kombu-virtual-queue-dead-lettering",
+   "kysely-window-grouping-helpers",
+   "meriyah-explicit-resource-declarations",
+   "optique-conditional-option-dependencies",
+   "oxvg-structural-selector-preservation",
+   "pest-character-class-coalescing",
+   "true-myth-iterable-collection-combinators",
+   "vitest-duration-sharding"
+  ],
+  "muse15ac-q8": [
+   "httpx-streaming-json-iteration",
+   "quill-shared-toolbar-focus",
+   "superjson-error-stack-serialization"
+  ],
+  "muse15mag-iq2xxs": [
+   "abs-module-cache-flags",
+   "actionlint-action-pinning-lint",
+   "boa-hierarchical-evaluation-cancellation",
+   "kgateway-consistent-hash-policy",
+   "koota-composite-trait-aspects",
+   "koota-deferred-mutation-buffer"
+  ],
+  "muse15-nvfp4": [
+   "httpx-deterministic-cookie-store"
+  ],
+  "muse15-q4": [
+   "arcane-drift-detection-baselines",
+   "bandit-structured-nosec-directives",
+   "go-genai-streamed-function-args",
+   "koota-pair-relation-tracking",
+   "true-myth-iterable-collection-combinators"
+  ]
+ },
+ "tb21": {
+  "muse15ac-iq2xxsrm": [
+   "gpt2-codegolf",
+   "path-tracing-reverse",
+   "polyglot-c-py",
+   "sam-cell-seg",
+   "torch-tensor-parallelism",
+   "tune-mjcf"
+  ],
+  "muse15ac-iq3srco": [
+   "sqlite-with-gcov"
+  ],
+  "muse15ac-iq3xxs": [
+   "pytorch-model-recovery"
+  ]
+ }
+}

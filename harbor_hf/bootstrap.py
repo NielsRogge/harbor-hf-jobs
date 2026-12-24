@@ -4,22 +4,23 @@ weighted index of several benchmarks.
     python -m harbor_hf.bootstrap \
         --a deep-swe=JOB_A1,JOB_A2 --b deep-swe=JOB_B1 \
         --a ple=JOB_A3 --b ple=JOB_B3 \
-        [--weight deep-swe=0.5 --weight ple=0.5] [--draws 10000] [--seed 0] [--unscored zero|drop]
+        [--weight deep-swe=0.5 --weight ple=0.5] [--draws 10000] [--seed 0] [--unscored drop|zero]
 
 Each `--a/--b BENCHMARK=JOB[,JOB...]` names one row's runs of one benchmark. They are combined
-like `harbor_hf.scoring` does (the last listed run that scored a task wins). A task's score is
-its mean reward x100: the pass rate for 0/1 benchmarks (DeepSWE, Terminal-Bench) and the mean
+like `harbor_hf.scoring` does (the last listed run that scored a task wins). Separate repeat
+attempts with `/`: `deep-swe=JOB,JOB-fix/REP2_JOB/REP3_JOB` is three attempts, and a task's rewards
+are averaged over the attempts that scored it. A task's score is its mean reward x100: the pass rate for 0/1 benchmarks (DeepSWE, Terminal-Bench) and the mean
 reward for PLE. The profile's `scoring.exclude` tasks are left out.
 
 Each draw resamples each benchmark's task ids with replacement, using the same draw for both rows,
 so the difference keeps the pairing by task. The index difference is the weighted sum of the
-per-benchmark differences; weights default to equal and are normalised to sum to 1. This covers
-task sampling only: with one attempt per task, run-to-run variance stays unmeasured.
+per-benchmark differences; weights default to equal and are normalised to sum to 1. Attempts are
+averaged, not resampled (`harbor_hf.ties` says why, and compares a whole ranking this way).
 
-Tasks a row has no reward for count as 0 by default (`--unscored zero`, as for an unfinished or
-ungraded task). `--unscored drop` keeps only the tasks both rows scored. The unscored counts are
-printed either way: rows with incomplete grades should not be ranked (PLAN.md, acceptance
-criteria).
+Only the tasks graded for both rows are compared by default (`--unscored drop`): a missing grade is an
+infrastructure failure, since a model that ran out of time already scores 0 (harbor_hf.grading).
+`--unscored zero` counts missing grades as 0. The unscored counts are printed either way: rows with
+incomplete grades should not be ranked (PLAN.md, acceptance criteria).
 
 Output: each row's score, then A minus B, its 95% interval, and the share of draws in which A is
 ahead, per benchmark and for the index. A pair whose interval includes 0 can't be ordered from
@@ -32,38 +33,41 @@ terminus-2 run and every ple-...-pi- run of each quant, 50/50, on 2026-12-18 18:
 from __future__ import annotations
 
 import argparse
-import random
 
 from harbor_hf import benchmark
 from harbor_hf.scoring import combine
+from harbor_hf.ties import bootstrap, interval, task_means, weighted
 
 
-def parse_runs(specs: list[str]) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
+def parse_runs(specs: list[str]) -> dict[str, list[list[str]]]:
+    """Benchmark -> attempts -> that attempt's runs."""
+    out: dict[str, list[list[str]]] = {}
     for spec in specs:
         if "=" not in spec:
-            raise SystemExit(f"expected BENCHMARK=JOB[,JOB...], got {spec!r}")
+            raise SystemExit(f"expected BENCHMARK=JOB[,JOB...][/JOB...], got {spec!r}")
         bench, jobs = spec.split("=", 1)
-        out.setdefault(bench, []).extend(j for j in jobs.split(",") if j)
+        if bench in out:
+            raise SystemExit(f"{bench} is named twice for one row: list its runs in one BENCHMARK=JOBS, attempts split by /")
+        out[bench] = [runs for att in jobs.split("/") if (runs := [j for j in att.split(",") if j])]
+        if not out[bench]:
+            raise SystemExit(f"no runs in {spec!r}")
     return out
 
 
-def task_scores(bench: str, jobs: list[str]) -> tuple[list[str], dict[str, float]]:
+def task_scores(bench: str, attempts: list[list[str]]) -> tuple[list[str], dict[str, float]]:
     """The benchmark's scored task ids, and this row's score x100 per task it has rewards for."""
     profile = benchmark.load(bench)
     repo = profile.fmt(profile.traces.get("repo"))
     ids = profile.task_ids()
     excluded = set((profile.scoring or {}).get("exclude") or [])
-    chosen = combine(repo, jobs, ids, [], [], [])
-    scores = {t: 100 * sum(r) / len(r) for t, (_, r) in chosen.items() if r and t not in excluded}
+    rewards: dict[str, list[float]] = {}
+    for jobs in attempts:
+        for t, (_, r) in combine(repo, jobs, ids, [], [], []).items():
+            if r and t not in excluded:
+                rewards.setdefault(t, []).append(sum(r) / len(r))
+    scores = task_means(rewards)
     tasks = [t for t in ids if t not in excluded] if ids else sorted(scores)
     return tasks, scores
-
-
-def interval(xs: list[float]) -> tuple[float, float, float]:
-    xs = sorted(xs)
-    n = len(xs)
-    return xs[int(0.025 * n)], xs[min(n - 1, int(0.975 * n))], sum(x > 0 for x in xs) / n
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -73,7 +77,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--weight", action="append", default=[], metavar="BENCHMARK=W")
     ap.add_argument("--draws", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--unscored", choices=["zero", "drop"], default="zero")
+    ap.add_argument("--unscored", choices=["zero", "drop"], default="drop")
     a = ap.parse_args(argv)
 
     runs_a, runs_b = parse_runs(a.a), parse_runs(a.b)
@@ -105,19 +109,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{b}: {len(tasks)} tasks; unscored A {len(miss_a)}, B {len(miss_b)}"
               f" ({'counted as 0' if a.unscored == 'zero' else 'dropped'}); weight {weights[b]:.3f}")
 
-    rng = random.Random(a.seed)
-    diffs: dict[str, list[float]] = {b: [] for b in benches}
-    index: list[float] = []
-    for _ in range(a.draws):
-        tot = 0.0
-        for b in benches:
-            va, vb = data[b]
-            n = len(va)
-            idx = [rng.randrange(n) for _ in range(n)]
-            d = sum(va[i] - vb[i] for i in idx) / n
-            diffs[b].append(d)
-            tot += weights[b] * d
-        index.append(tot)
+    diffs = bootstrap({b: [x - y for x, y in zip(*data[b])] for b in benches}, a.draws, a.seed)
+    index = weighted(diffs, weights)
 
     print()
     print("| | A | B | A - B | 95% interval | A ahead |")

@@ -97,6 +97,7 @@ BENCHMARK=ple AGENT=codex MODEL_ID=... PROVIDER=... TASKS=all N_ATTEMPTS=3 scrip
 
 # Score one or more runs (re-runs of infrastructure failures via --extra JOB:task)
 python -m harbor_hf.scoring --benchmark ple <JOB_NAME> [--extra <RERUN_JOB>:<task>]
+# What counts as a model failure and what stays ungraded: docs/infra_failures_grading.md
 
 # Follow it without downloading anything
 scripts/status.sh <JOB_NAME>
@@ -296,6 +297,11 @@ they were chosen is in `docs/intelligence_index.md`). It tracks the full 113 tas
 of the agent time. The profile's `scoring.task_sets.index-40` (`TASKS=set:index-40[:I/N]`,
 `harbor_hf.scoring --task-set index-40`) is an earlier stratified-random 40 and is superseded.
 
+**Adding a model to the leaderboard.** Its rows go in `harbor_hf/models.yaml` (one per quant: repo, serving
+settings, GPU, leaderboard names); the file's header explains the fields. Then name their keys in a suite in
+`scripts/gpu_queue.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
+labels are built from it, and that is how the queue knows what has already run.
+
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
 only) of which tasks this backend grades correctly.
 
@@ -329,6 +335,25 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Leaderboard index
+
+`scripts/build_index_json.py` rebuilds the Space's `index.json` from the two private traces datasets
+(DeepSWE-113 and Terminal-Bench 2.1, both with Pi) from a fresh clone. It needs an `HF_TOKEN` that can read
+OpenEvals' private datasets, and it publishes nothing. Its docstring has the scoring rules.
+
+```bash
+pip install huggingface_hub==2.4.0 pyyaml
+# Every attempt, averaged per task (repeats: the rep<n>-* suites of scripts/gpu_queue.py)
+python3 scripts/build_index_json.py index.json
+# First attempts only and ungraded tasks as 0, as the index was published up to 2026-12-24, checked against the
+# live file. Reads the traces as they were when that file was published (--as-of picks another time).
+python3 scripts/build_index_json.py index.json --max-attempts 1 --unscored zero --compare-space
+# What leaving ungraded tasks out changes: the same command without --unscored zero
+python3 scripts/build_index_json.py index.json --max-attempts 1 --compare-space
+# Tests, no network needed
+python3 -m unittest tests.test_build_index_json
+```
+
 ## Dataset layout
 
 | Path | Written |
@@ -338,7 +363,23 @@ OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key)
 | `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
 | `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
 
+## Ties between leaderboard rows
+
+Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within
+its base model, on the same tasks and averaged over repeat attempts. It needs `index.json` and the private
+per-task rewards behind it:
+
+```bash
+python scripts/build_index_json.py index.json --outcomes outcomes.json
+python -m harbor_hf.ties index.json outcomes.json ties.json
+python scripts/space_ties.py publish ties.json   # live leaderboard: adds the "Which gaps are real?" section
+```
+
+`python -m harbor_hf.bootstrap` compares any two rows by their run names; `/` separates repeat attempts.
+
 ## Traces
 
 PLE's access terms forbid redistributing the benchmark data, and traces contain task prompts
 and file contents, so `harbor_hf.upload` only writes to private datasets and refuses public ones.
+
+For a handoff between live GPU queues, see [Consolidating HF Jobs GPU queues](docs/QUEUE_HANDOFF.md).
