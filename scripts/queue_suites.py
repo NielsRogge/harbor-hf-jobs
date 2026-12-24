@@ -305,9 +305,12 @@ SUITES["nemotpl-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=models.rows(
 # Nanbeige4.3-3B, Nanbeige's own GGUFs, every quant (user, 2026-12-24 ~16:05: "at the top of the queue", with Loyal Puli 30B):
 # DeepSWE (all 113, 4 jobs each; ROW_TASKS) and TB 2.1 first, Pi, priority, submitted right after nemotpl-deepswe-pi; TB 4.1
 # later. Jobs nanb-<suite>-nanb43-<quant>[-<n>].
-_NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16")
+# 2026-12-24 ~20:30 (user "Yes sounds good"): llama.cpp serves this arch at 6-8 tok/s per request, so DeepSWE trials would
+# hit the agent time limit. BF16 moves to vLLM (nanb43-bf16v replaces nanb43-bf16 on both boards); the GGUF quants' DeepSWE
+# runs are paused until a faster llama.cpp setup is found (their TB 2.1 runs stay).
+_NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16v")
 SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
-SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NANB, priority=True)
+SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v"), priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
