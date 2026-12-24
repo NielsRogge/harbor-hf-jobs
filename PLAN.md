@@ -1383,3 +1383,4 @@ refused CPU (API) workers ("Unsupported worker"); <scratchpad>/cons/consolidate_
 specs (repo copy still lacks it: needs a PR). PR #58 (vllm_mem in build_tb_json) merged at the user's OK. Loyal-Puli-1.5-30B
 NOT queued: its licence (No Anthropic License v1.0, Section 11) forbids integrating it with Claude / Claude Code in an
 automated workflow or using it to evaluate Anthropic products; this pipeline is Claude-driven. User informed; don't queue it.
+~14:20 Cancelled the 4 glm-deepswe-pi h200x4 jobs (6b2d132e, 6b2d13c6, 6b2d1852, 6b2d1e23) launched 12:40-13:30 before GLM left the queue; none had a scored task. Missed at 13:36 (only the TB 2.1 job was cancelled): ~16 H200 for up to ~1.7 h.
