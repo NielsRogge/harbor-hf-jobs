@@ -32,13 +32,16 @@ def _ms(ts: str | None) -> int | None:
     return int(datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() * 1000)
 
 
-def _reward(trial: Path) -> float | None:
+def read_result(trial: Path) -> dict:
     try:
-        res = json.loads((trial / "result.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return None
-    rewards = (res.get("verifier_result") or {}).get("rewards") or {}
-    return rewards.get("reward")
+        return json.loads((trial / "result.json").read_text())
+    except (OSError, ValueError):
+        # The runner can still be writing the file, including a partial UTF-8 character.
+        return {}
+
+
+def trial_reward(result: dict) -> float | None:
+    return ((result.get("verifier_result") or {}).get("rewards") or {}).get("reward")
 
 
 def _phase_trajectories(agent_dir: Path) -> list[dict]:
@@ -53,7 +56,9 @@ def _phase_trajectories(agent_dir: Path) -> list[dict]:
     return [json.loads(p.read_text()) for p in [*earlier, agent_dir / "trajectory.json"]]
 
 
-def convert_trial(trial: Path) -> list[dict]:
+def convert_trial(trial: Path, *, result: dict | None = None) -> list[dict]:
+    if result is None:
+        result = read_result(trial)
     trajs = _phase_trajectories(trial / "agent")
     traj = trajs[-1]
     if len(trajs) > 1:
@@ -75,17 +80,15 @@ def convert_trial(trial: Path) -> list[dict]:
         "task": task,
         "model": agent.get("model_name"),
         "agent": f"{agent.get('name')} {agent.get('version')}",
-        "reward": _reward(trial),
+        "reward": trial_reward(result),
         "prompt_tokens": metrics.get("total_prompt_tokens"),
         "completion_tokens": metrics.get("total_completion_tokens"),
         "trajectory_schema": traj.get("schema_version"),
     }
     if len(trajs) > 1:
         header["phases"] = len(trajs)
-    try:  # whole-trial totals (continue-until-timeout phases are summed in result.json)
-        agent_result = json.loads((trial / "result.json").read_text()).get("agent_result") or {}
-    except (OSError, json.JSONDecodeError):
-        agent_result = {}
+    # Whole-trial totals include all continue-until-timeout phases.
+    agent_result = result.get("agent_result") or {}
     if agent_result.get("n_input_tokens") is not None:
         header["prompt_tokens"] = agent_result["n_input_tokens"]
         header["completion_tokens"] = agent_result.get("n_output_tokens")
