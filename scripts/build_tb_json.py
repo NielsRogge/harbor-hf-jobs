@@ -41,7 +41,7 @@ T975 = {87: 1.9876, 49: 2.0096}   # t(0.975, n-1) for n = 88, 50
 BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
-                            "metanv-tb21-pi", "n3nemo-tb21-pi"],
+                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -56,7 +56,8 @@ BOARDS = {
 SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-pi-", "nemo-tb21-pi": "nemo-tb21-pi-",
                 "new2-tb41-pi": "new2-tb41-pi-", "nemo-tb41-pi": "nemo-tb41-pi-", "nemo-tb41-max": "nemo-tb41-max-",
                 "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
-                "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-"}
+                "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
+                "lfm3-tb21-pi": "lfm3-tb21-pi-"}
 
 # Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
 FAMILIES = {
@@ -77,6 +78,8 @@ FAMILIES = {
     "muse15mag": ("Muse-Glimmer-1.5-30B Magnitude QAD", "magnitudedev", "Muse-Glimmer-1.5-30B", "Muse-Glimmer-1.5-30B", "magnitudedev/Muse-Glimmer-1.5-30B-GGUF"),
     "muse15ac": ("Muse-Glimmer-1.5-30B Uncensored", "AtomicChat", "Muse-Glimmer-1.5-30B Uncensored", "Muse-Glimmer-1.5-30B", "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF"),
     "nemo": ("NemoChonk-Nano-95B-A7B", "unsloth", "NemoChonk-Nano-95B-A7B", "NemoChonk-Nano-95B-A7B", "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"),
+    # LiquidAI's own GGUFs of LFM3-1.7B (Q8_0, Q4_K_M, QAD-Q4_0, BF16, NVFP4), each with the DFlash2 Q8_0 drafter, 2026-12-23.
+    "lfm3": ("LFM3-1.7B", "LiquidAI", "LFM3-1.7B", "LFM3-1.7B", "LiquidAI/LFM3-1.7B-GGUF"),
 }
 # Rows whose weights or naming don't follow FAMILIES: key -> overrides (label, org, family, repo, ...).
 SPECIAL = {
@@ -93,6 +96,7 @@ SPECIAL = {
     # NemoChonk in Mistral's own MXFP4 checkpoint on vLLM (the model's fork), effort high (TB 2.1, DeepSWE) and max (TB 4.1).
     "nemo-mxfp4": dict(quant="MXFP4", org="mistralai"),
     "nemo-mxfp4-max": dict(quant="MXFP4", org="mistralai"),
+    "lfm3-bf16": dict(precision="16-bit"),
     "nvfp4": dict(label="Qwen4 NVFP4", org="nvidia", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="nvidia/Qwen4-35B-NVFP4", precision="FP4"),
     "tcap-fp8": dict(repo="bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8"),
     "swift-fp8": dict(repo="ukisai/Swift-Qwen4-35B-A3B-FP8"),
@@ -107,7 +111,8 @@ SPECIAL = {
 }
 # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't the board name
 # plus nothing: Pi rows where the DeepSWE board has the quant with Pi (same harness and time limits).
-DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "nemo-q8", "nemo-q4"}
+DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "nemo-q8", "nemo-q4",
+              "lfm3-q80", "lfm3-q4km", "lfm3-qadq40", "lfm3-bf16", "lfm3-nvfp4"}
 # DeepSWE rows named differently from the TB row (the board names Muse "Muse Glimmer 1.5", without "-30B").
 DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "muse15-q4": "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, default, Pi)",
                 "muse15-nvfp4": "Muse Glimmer 1.5 NVFP4 (llama.cpp, default, Pi)",
@@ -251,7 +256,7 @@ def build(board, running):
     for key, first, e in queue_rows(cfg):
         r = describe(key, e)
         runs = [first] + [x for x in cfg["runs"](key)[1:] if x != first]
-        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-")):
+        if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-")):
             runs = [first]
         if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
             runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
