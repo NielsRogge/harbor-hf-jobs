@@ -346,6 +346,11 @@ SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=Fal
 # only (VLLM_DOWNLOAD=1 since): its own suites, jobs n3nemo-<suite>-nemo-mxfp4[-<n>].
 _N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
+# Space model requests other than ThinkingCap NVFP4 and GigaChat4 are not worth running (user, 2026-12-24 ~10:00):
+# off the queue, running jobs cancelled. muse15-q5km stays (finished, published).
+_N3_DROPPED = {"muse15-q5kxl", "muse15np-lfq5km", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
+               "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s"}
+SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in SUITES["n3-tb21-pi"]["rows"] if r[0] not in _N3_DROPPED]
 SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
 SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
 # TB 4.1 at Max effort on NemoChonk MXFP4 / vLLM (user, 2026-12-23 ~11:15): Artificial Analysis' setup (32.8), to see how much
@@ -453,6 +458,20 @@ _GLM = [("glm54ac-iq1m", "GGUF_REPO=AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF G
          "N_CONCURRENT=4 JOB_FLAVOR=h200x4 LLAMA_SAMPLING=--temp|1.0|--top-p|0.95", 1)]
 SUITES["glm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_GLM, priority=True)
 SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=True)
+# The two Space model requests worth running (user, 2026-12-24 ~10:00): ThinkingCap's NVFP4 build on vLLM (W4A16
+# compressed-tensors, tested by bottlecapai on RTX PRO 6000; effort and thinking as tcap-fp8) and GigaChat4 37B-A4B
+# (arch gigachat4: GatedDeltaNet + DSA, llama.cpp PR #32767 head b7d68b6e built into OpenEvals/llama-cpp-gigachat4-build;
+# the card's server flags: q8_0 KV cache, --reasoning-format deepseek; reasoning on is the template's default;
+# temperature 1.0, top_p 0.95 as the card's evals; MTP drafting left off). Noncommercial licence (evals only).
+_GIGA = ("GGUF_REPO=ai-sage/GigaChat4-37B-A4B-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-gigachat4-build "
+         "LLAMA_BUILD_FILE=llama-server-gigachat4-b7d68b6-sm80-90-120.tgz LLAMA_SAMPLING=--temp|1.0|--top-p|0.95 "
+         "LLAMA_ARGS=-ctk|q8_0|-ctv|q8_0|--reasoning-format|deepseek N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000")
+_REQ = [("tcap-nvfp4", "VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true "
+                       "N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
+        ("giga4-q8", f"{_GIGA} GGUF_QUANT=Q8_0", 1),
+        ("giga4-q4km", f"{_GIGA} GGUF_QUANT=Q4_K_M", 1)]
+SUITES["req-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_REQ, priority=True)
+SUITES["req-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_REQ, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
