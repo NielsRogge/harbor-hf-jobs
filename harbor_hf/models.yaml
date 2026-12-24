@@ -234,6 +234,16 @@
         GGUF_SUBDIR: UD-Q4_K_XL
         GGUF_QUANT: UD-Q4_K_XL
       board: {deepswe_pi: true}
+    # Chat-template A/B (2026-12-24): nemo-q8 with the GGUF's own template (Unsloth's mistral_common v15 port, no
+    # LLAMA_CHAT_TEMPLATE), which writes earlier turns' reasoning back as [THINK]...[/THINK]; nemochonk_tools.jinja drops
+    # it. Diagnostic only, in no board or index suite (suite nemotpl-deepswe-pi).
+    nemo-q8-tpl:
+      env:
+        GGUF_SUBDIR: UD-Q8_K_XL
+        GGUF_QUANT: UD-Q8_K_XL
+      board:
+        label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept, Pi)"
     nemo-q8-max:
       env:
         LLAMA_CHAT_TEMPLATE: harbor_hf/templates/nemochonk_tools_max.jinja
