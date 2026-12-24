@@ -34,6 +34,7 @@ from functools import lru_cache
 from huggingface_hub import hf_hub_download
 
 from harbor_hf import benchmark, grading
+from harbor_hf.task_ids import TaskIds
 
 
 @lru_cache(maxsize=None)  # downloaded once per process
@@ -57,10 +58,12 @@ def grade_row(repo: str, attempts: list[list[str]], ids: list[str]) -> grading.R
 
 def combine(repo: str, jobs: list[str], ids: list[str], prefer: list[str], extra: list[str],
             drop: list[str], pool: bool = False) -> dict[str, tuple[str, list[float]]]:
+    task_ids = TaskIds(ids)
+
     def full(name: str) -> str:
         if not ids:
             return name
-        m = [t for t in ids if t == name] or [t for t in ids if t.startswith(name)]
+        m = task_ids.matches(name)
         if len(m) != 1:
             raise SystemExit(f"cannot map result key {name!r} to a task id: {m}")
         return m[0]
@@ -185,9 +188,7 @@ def audit_report(repo: str, tasks: list[str], chosen: dict[str, tuple[str, list[
     runs = sorted({j.strip() for src, _ in chosen.values() for j in src.split(" + ")})
     trials = [t for j in runs for t in audit.audit_job(repo, j)]
     # Trace names carry Harbor's truncated trial name: map them back to the task ids.
-    def task_of(name: str) -> str | None:
-        m = [t for t in tasks if t == name] or [t for t in tasks if t.startswith(name)]
-        return m[0] if len(m) == 1 else None
+    task_of = TaskIds(tasks).resolve
     used = [t for t in trials if (tid := task_of(t.task)) and t.job in chosen.get(tid, ("", []))[0]]
     out = [audit.report(used)]
     flagged = {task_of(t.task) for t in used if t.flags}
