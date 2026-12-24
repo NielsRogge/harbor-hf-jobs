@@ -1261,3 +1261,15 @@ No new timeouts/errors; no LOW running attempts. Queue: 422 completed, 46 live, 
 DONE: metanv (Meta Muse 1.5 NVFP4: DeepSWE parts 48.3/61.5/75/75, TB 2.1 78.6) and n3nemo nemo-mxfp4 (DeepSWE parts
 75.9/74.1/67.9/66.7, TB 2.1 79.8, TB 4.1 Max 40.8 on 49/50 vs AA 32.8). Publishing both via a helper (pimig13 method), incl.
 the nemomax comparison. Phase 8: rep2 73 done / 23 live / 73 pending; rep3 9 / 3 / 222.
+
+**2026-12-24 ~07:00: NemoChonk MXFP4 and Meta's Muse NVFP4 on the boards (helper, scripts in <scratchpad>/mn).** Space commits:
+TB 2.1 + 4.1 67fc718b (both rows added; MXFP4 Max on TB 4.1), DeepSWE results.json + notes 1fe04335, tb21 relinked e45300e0,
+index 3bd5df19. nemo-mxfp4 (vLLM, high): DeepSWE 79/113 = 69.9 (111 scored: a verifier time-out and a sandbox error; 9.5
+H200-hours, $0.42/task), TB 2.1 79.5, index 74.70 (#6, official); TB 4.1 Max 40.0 (49/50, 1 attempt). muse15meta-nvfp4:
+TB 2.1 78.4 published (no index yet); its DeepSWE is NOT published: part 1 (launched by the 6b2bd32b controller at ab130dd)
+used a different task split from parts 2-4 (our 6b2bea7c at 799c676), so 23 tasks ran twice and 23 never ran (88/113 scored,
+62 passed; 62/88 = 70.5%). The 23 + the 2 errored tasks: <scratchpad>/mn/metanv_missing_tasks.json; needs a fix job
+(e.g. metanv-deepswe-pi-muse15meta-nvfp4-fix with FIX_TASKS) before its DeepSWE row and index.
+TB 4.1 Max, attempt 1 as the board counts it (archives; nemomax method): MXFP4 vLLM Max 20/49 solved, 1 AgentTimeoutError
+of 49, median agent time 25 min, median 207k output tokens/trial, ~4.1k output tokens per agent-minute; llama.cpp rows
+1.5-1.7k/agent-min with 13-22 time-outs per 30-36 archived trials (Q8 Max 22/36, median agent time 480 min = the limit).
