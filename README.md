@@ -297,6 +297,11 @@ they were chosen is in `docs/intelligence_index.md`). It tracks the full 113 tas
 of the agent time. The profile's `scoring.task_sets.index-40` (`TASKS=set:index-40[:I/N]`,
 `harbor_hf.scoring --task-set index-40`) is an earlier stratified-random 40 and is superseded.
 
+**Adding a model to the leaderboard.** Its rows go in `harbor_hf/models.yaml` (one per quant: repo, serving
+settings, GPU, leaderboard names); the file's header explains the fields. Then name their keys in a suite in
+`scripts/gpu_queue.py`, which decides what runs on which benchmark. Never rename a key: job names and queue
+labels are built from it, and that is how the queue knows what has already run.
+
 `AGENT=oracle` runs each task's `solution/solve.sh` instead of a model: a cheap check (CPU sandboxes
 only) of which tasks this backend grades correctly.
 
