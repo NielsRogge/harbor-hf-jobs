@@ -45,7 +45,7 @@ BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
-                            "apiglm-tb21-pi", "xh-tb21-pi"],
+                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -62,7 +62,8 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "mag-tb21-pi": "mag-tb21-pi-", "mag-tb41-pi": "mag-tb41-pi-",
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
                 "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
-                "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-", "xh-tb21-pi": "xh-tb21-pi-"}
+                "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-", "xh-tb21-pi": "xh-tb21-pi-",
+                "nanb-tb21-pi": "nanb-tb21-pi-"}
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
 
@@ -141,7 +142,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-")):
         runs = [first]
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
         if "tb21" in first:
