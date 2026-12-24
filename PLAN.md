@@ -1273,3 +1273,9 @@ used a different task split from parts 2-4 (our 6b2bea7c at 799c676), so 23 task
 TB 4.1 Max, attempt 1 as the board counts it (archives; nemomax method): MXFP4 vLLM Max 20/49 solved, 1 AgentTimeoutError
 of 49, median agent time 25 min, median 207k output tokens/trial, ~4.1k output tokens per agent-minute; llama.cpp rows
 1.5-1.7k/agent-min with 13-22 time-outs per 30-36 archived trials (Q8 Max 22/36, median agent time 480 min = the limit).
+07:20: helper published NemoChonk MXFP4 (vLLM, high): DeepSWE 79/113 69.9, TB 2.1 79.5, TB 4.1 Max 40.0 (vs AA 32.8; llama.cpp
+Max rows 21.0/11.0: MXFP4 ~2.5x output tok per agent-min, 1/49 agent timeouts vs 13-22), index 74.70 #6 (Space 67fc718b,
+1fe04335, e45300e0, 3bd5df19). Meta Muse NVFP4: TB 2.1 78.4 published; DeepSWE held: parts from two controllers with
+different splits left 23 tasks unrun (+2 errored), 88/113 scored. New suite metanv-deepswe-pi-fix (d2533cd; FIX_TASKS
+<scratchpad>/mn/metanv_missing_tasks.json, 2 RTX jobs) -> then publish the DeepSWE row + index (helper notes in <scratchpad>/mn).
+Controller swapped: consolidated 6b2cc73c1ba84414f28df319 (sources 6b2be735, our dry 6b2cc668b24e6835cb6333f3, 6b2c399f; 420 specs).
