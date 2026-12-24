@@ -89,6 +89,11 @@ case "$MODE" in
          IMAGE="${FERMION_IMAGE:-vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0}"
          JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
          CODE_DIR=/work
+       elif [[ -n "${JOLT_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_jolt.sh
+         IMAGE="${JOLT_IMAGE:-pytorch/pytorch:2.6.0-cuda12.6-cudnn9-devel}"
+         JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
+         CODE_DIR=/work
        elif [[ -n "${VLLM_MODEL:-}" ]]; then
          ENTRY=scripts/serve_vllm.sh
          IMAGE="${VLLM_IMAGE:-vllm/vllm-openai:qwen4}"
@@ -124,7 +129,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          LLAMA_PARALLEL LLAMA_SAMPLING LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH \
          LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES \
          DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS \
-         LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS SGLANG_MODEL \
+         LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS JOLT_MODEL JOLT_ALIAS JOLT_REPO JOLT_REF JOLT_PLE_REPO JOLT_PACK JOLT_MLORA JOLT_CTX JOLT_PARALLEL JOLT_VRAM_MB JOLT_ARGS SGLANG_MODEL \
          SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE \
          EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF SANDBOX \
          E2B_SANDBOX_TIMEOUT_SEC HF_JOBS_PRIVATE_PULL MODAL_SANDBOX_TIMEOUT_SEC \
@@ -174,7 +179,7 @@ echo "Running harbor-hf-jobs @ $GIT_REF"
 PKG="$CODE_DIR"; [[ "${SANDBOX:-hf-jobs}" != hf-jobs ]] && PKG="$CODE_DIR[providers]"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
-if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" || -n "${FERMION_MODEL:-}" ]]; then
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" || -n "${FERMION_MODEL:-}" || -n "${JOLT_MODEL:-}" ]]; then
   # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang / fermion.
   export HARBOR_VENV=/opt/harbor-venv
   uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$PKG"
