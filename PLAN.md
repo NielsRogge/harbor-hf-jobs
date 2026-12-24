@@ -1347,3 +1347,9 @@ queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
 IQ2_XXS/IQ1_M/IQ1_S) stay: removed by mistake at 10:17 (11 running jobs cancelled: dsfgsq-iq1s-1..5,
 dsfgsq-iq1m-6..8, dsfgsq-iq2xxs-4, muse15-q5kxl-7/-8), restored in 17d048d and requeued with a controller swap. Publish
 them per STEP 1 when they finish.
+
+**2026-12-24 ~16:15 (user): Pi runs asked for xhigh ran at high.** Space discussion 12; fixed in PR #66 (25f985d). Rows
+tcap-fp8, swift-fp8, api-qwen4-xhigh and tcap-nvfp4 are relabelled "high" (keys and run names unchanged); their pending rep3
+jobs, built at 68a0bd2, also run at high, so they still count as repeats of the same rows. Real xhigh runs are new rows,
+tcap-nvfp4-xhigh and tcap-fp8-xhigh, suites xh-tb21-pi and xh-deepswe-pi (priority; ROW_TASKS = all 113 per row). Build
+xh-* only from a commit that has PR #66. The old terminus-2 DeepSWE rows did run at xhigh and keep that label.
