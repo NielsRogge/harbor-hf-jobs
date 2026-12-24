@@ -45,7 +45,7 @@ BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
-                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi"],
+                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -63,9 +63,11 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "metanv-tb21-pi": "metanv-tb21-pi-", "n3nemo-tb21-pi": "n3nemo-tb21-pi-", "n3nemo-tb41-pi": "n3nemo-tb41-pi-",
                 "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
                 "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-", "xh-tb21-pi": "xh-tb21-pi-",
-                "nanb-tb21-pi": "nanb-tb21-pi-"}
+                "nanb-tb21-pi": "nanb-tb21-pi-", "req-tb21-pi": "req-tb21-pi-"}
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
-SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
+SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
+                              "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
+              "req-tb21-pi": {"tcap-nvfp4"}}
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
@@ -124,17 +126,30 @@ def suite_entries(suite):
     return out
 
 
+# Rows whose run was split over parts (models.yaml `parts`, e.g. the DeepSeek GSQ-RCO rows of n3-tb21-pi: queue keys
+# <row>-1..4, jobs <suite>-<row>-1..4): row key -> number of parts. queue_rows fills it; first_attempt_runs reads all parts.
+PARTED = {}
+
+
 def queue_rows(cfg):
-    """(row key, first run name, queue entry) for every row of the board's suites, in queue order."""
+    """(row key, first run name, queue entry) for every row of the board's suites, in queue order. A row split over
+    parts is one row; its first run name is then the job name without the part number."""
     out, seen = [], set()
     for suite in cfg["suites"]:
         for e in suite_entries(suite) + [e for _, _, e in EXTRA.get(suite, [])]:
             key = PILOT_KEYS.get(e["key"], e["key"])
+            m = re.match(r"(.+)-(\d+)$", key)
+            parts = models.load().get(m.group(1), {}).get("parts", 1) if m else 1
+            if parts > 1:
+                key = m.group(1)
+                if not (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
+                    PARTED[key] = parts
             if key in seen or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
                 continue
             seen.add(key)
             name = e["env"].get("JOB_NAME") or SUITE_PREFIX.get(suite, suite + "-") + e["key"]
-            out.append((key, name.removesuffix("-fix"), e))
+            name = name.removesuffix("-fix")
+            out.append((key, name[:-len(m.group(2)) - 1] if parts > 1 else name, e))
     return out
 
 
@@ -142,11 +157,12 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-")):
-        runs = [first]
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-")):
+        firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
+        runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
         if "tb21" in first:
-            runs += [f"{first}-fix"]
+            runs += [f"{x}-fix" for x in firsts]
     if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
         runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
         # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)

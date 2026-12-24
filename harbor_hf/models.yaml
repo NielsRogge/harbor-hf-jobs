@@ -218,7 +218,9 @@
     muse15-q5km:
       env: {GGUF_QUANT: UD-Q5_K_M, JOB_FLAVOR: rtx-pro-6000}
       board: {deepswe_name: "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, default, Pi)"}
-    muse15-q5kxl: {env: {GGUF_QUANT: UD-Q5_K_XL, JOB_FLAVOR: rtx-pro-6000}}
+    muse15-q5kxl:
+      env: {GGUF_QUANT: UD-Q5_K_XL, JOB_FLAVOR: rtx-pro-6000}
+      board: {deepswe_name: "Muse Glimmer 1.5 UD-Q5_K_XL (llama.cpp, default, Pi)"}
 
 # Needs a newer llama.cpp than the image (b13119: "unknown model architecture: 'nemochonk'"): llama.cpp master 28c8a81
 # built for sm80/90/120, and a chat template that accepts tool results. Effort defaults to high, as in the model card; the
@@ -582,11 +584,12 @@
     N_CONCURRENT: 4
     JOB_FLAVOR: rtx-pro-6000
     LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B GSQ-RCO, org: ISTA-DASLab, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B}
   rows:
-    muse15gsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}}
-    muse15gsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}}
-    muse15gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}}
-    muse15gsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}}
+    muse15gsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}, board: {quant: IQ3_S, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ3_S (llama.cpp, default, Pi)"}}
+    muse15gsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}, board: {quant: IQ3_XXS, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ3_XXS (llama.cpp, default, Pi)"}}
+    muse15gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: IQ2_S, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ2_S (llama.cpp, default, Pi)"}}
+    muse15gsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}, board: {quant: IQ2_XS, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ2_XS (llama.cpp, default, Pi)"}}
 
 # Engram tables: one shared file, read lazily via --ple.
 - env:
@@ -596,11 +599,12 @@
     N_CONCURRENT: 4
     JOB_FLAVOR: h200x2
     LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
+  board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
   parts: 4
   rows:
-    dsfgsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}}
-    dsfgsq-iq1m: {env: {GGUF_QUANT: GSQ-RCO-IQ1_M}}
-    dsfgsq-iq1s: {env: {GGUF_QUANT: GSQ-RCO-IQ1_S}}
+    dsfgsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: IQ2_XXS}}
+    dsfgsq-iq1m: {env: {GGUF_QUANT: GSQ-RCO-IQ1_M}, board: {quant: IQ1_M}}
+    dsfgsq-iq1s: {env: {GGUF_QUANT: GSQ-RCO-IQ1_S}, board: {quant: IQ1_S}}
 
 # Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). In no suite: 14/18 TB 2.1 trials ended in
 # Pi's "Body Timeout Error" (no bytes for 5 min at effort high): a broken eval, not the model's level.
