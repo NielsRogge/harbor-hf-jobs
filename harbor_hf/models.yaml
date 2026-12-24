@@ -534,6 +534,28 @@
         N_CONCURRENT: 4
         JOB_FLAVOR: h200
 
+# Loyal Puli 1.5 (ternary Muse Glimmer 1.5 30B). Every LoyalAI revision is under the No Anthropic License v1.0, whose section 11
+# bars Claude-driven pipelines like this one; the user confirmed on 2026-12-24 that Loyal AI gave permission for these runs.
+# Section 10 still applies: the middleware sends the credit. Pinned to the user's copy as duplicated: its later README edits
+# don't match SHA256SUMS, so unpack.py would refuse them.
+- rows:
+    puli15:
+      env:
+        VLLM_MODEL: nielsr/Loyal-Puli-1.5-30B
+        VLLM_REVISION: afd364d368f56e19ed7da748d27979fa8e6dd508
+        VLLM_UNPACK: 1
+        VLLM_IMAGE: vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0
+        VLLM_GIT_REPO: https://github.com/vllm-project/vllm.git
+        VLLM_GIT_REF: ae66c5ee7d040930988c1c7800337533844d34e1
+        VLLM_PRECOMPILED_COMMIT: "5abeebdb5b181f4c625f00d58ae0cabb58c179d0"
+        VLLM_TOOL_PARSER: muse_glimmer
+        VLLM_ARGS: "--reasoning-parser muse_glimmer --language-model-only --middleware puli_credit.Credit15"
+        REASONING_HISTORY: keep
+        PI_CONTEXT_WINDOW: 131072
+        VLLM_MAX_LEN: 131072
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF

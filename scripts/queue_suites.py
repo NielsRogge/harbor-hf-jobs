@@ -280,6 +280,11 @@ SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="
 _PULI = models.rows("puli30b")
 SUITES["puli-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI, priority=True)
 SUITES["puli-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI, priority=True)
+# Loyal Puli 1.5 30B (user, 2026-12-24; permission: see models.yaml). TB 2.1 first; DeepSWE (all 113, 4 jobs; ROW_TASKS) only
+# once TB 2.1 solves something: Puli 30B had solved nothing on either when its jobs were cancelled. Jobs puli15-<suite>-puli15[-<n>].
+_PULI15 = models.rows("puli15")
+SUITES["puli15-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI15, priority=True)
+SUITES["puli15-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI15, priority=True)
 # AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
 # (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
 _AC2 = models.rows("muse15ac-gsqiq2xxss")
