@@ -15,16 +15,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import tempfile
-import os
 import time
 from collections import defaultdict
 from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
-from harbor_hf.traces import convert_trial, write_trial
+from harbor_hf.traces import convert_trial, read_result, trial_reward, write_trial
+
 
 def card_for(repo: str) -> Path:
     """Dataset card added to a new traces repo: the benchmark profile's card (HF_TRACES_CARD, set
@@ -35,28 +36,22 @@ def card_for(repo: str) -> Path:
     return Path(__file__).with_name(name)
 
 
-def _trial_result(trial: Path) -> dict | None:
-    try:
-        res = json.loads((trial / "result.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return None
-    return res if res.get("finished_at") else None
+def _finished_results(job: Path) -> dict[str, dict]:
+    finished = {}
+    for path in sorted(job.glob("*/result.json")):
+        result = read_result(path.parent)
+        if result.get("finished_at"):
+            finished[path.parent.name] = result
+    return finished
 
 
-def _reward(res: dict) -> float | None:
-    return ((res.get("verifier_result") or {}).get("rewards") or {}).get("reward")
-
-
-def summarize(job: Path) -> dict:
+def summarize(job: Path, *, finished: dict[str, dict] | None = None) -> dict:
+    if finished is None:
+        finished = _finished_results(job)
     tasks: dict[str, dict] = defaultdict(lambda: {"rewards": [], "errors": []})
-    n_finished = 0
-    for trial in sorted(p.parent for p in job.glob("*/result.json")):
-        res = _trial_result(trial)
-        if res is None:
-            continue
-        n_finished += 1
-        task = trial.name.split("__")[0]
-        reward = _reward(res)
+    for name, res in finished.items():
+        task = name.split("__")[0]
+        reward = trial_reward(res)
         if reward is not None:
             tasks[task]["rewards"].append(reward)
             if exc := (res.get("exception_info") or {}).get("exception_type"):
@@ -67,7 +62,7 @@ def summarize(job: Path) -> dict:
         else:
             info = res.get("exception_info") or {}
             tasks[task]["errors"].append({
-                "trial": trial.name,
+                "trial": name,
                 "error": info.get("exception_type") or "no reward",
                 "message": (info.get("exception_message") or "")[-1500:],
             })
@@ -84,7 +79,7 @@ def summarize(job: Path) -> dict:
     return {
         "job": job.name,
         "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "n_finished": n_finished,
+        "n_finished": len(finished),
         "n_scored": len(rewards),
         "n_errored": sum(len(t["errors"]) for t in tasks.values()),
         "mean_reward": round(statistics.mean(rewards), 4) if rewards else None,
@@ -95,33 +90,32 @@ def summarize(job: Path) -> dict:
 
 def sync(api: HfApi, repo: str, job: Path, done: set[str]) -> set[str]:
     """Upload traces of newly finished trials (all finished ones if done is empty)."""
-    finished = {t.name: t for t in (p.parent for p in job.glob("*/result.json"))
-                if _trial_result(t) is not None}
-    new = sorted(set(finished) - done)
+    # Use one snapshot so a trial finishing during upload waits for the next sync.
+    finished = _finished_results(job)
+    new = sorted(finished.keys() - done)
     if not new:
         return done
-    existing = set(api.list_repo_files(repo, repo_type="dataset"))
-    summary = summarize(job)
+    summary = summarize(job, finished=finished)
     with tempfile.TemporaryDirectory() as tmp:
         ops = []
         for name in new:
-            trial = finished[name]
+            trial = job / name
             if (trial / "agent" / "trajectory.json").exists():
-                local = write_trial(convert_trial(trial), Path(tmp) / f"{name}.jsonl")
+                local = write_trial(convert_trial(trial, result=finished[name]), Path(tmp) / f"{name}.jsonl")
                 ops.append(CommitOperationAdd(f"traces/{job.name}/{name}.jsonl", str(local)))
         summary_path = Path(tmp) / "summary.json"
         summary_path.write_text(json.dumps(summary, indent=2))
         ops.append(CommitOperationAdd(f"results/{job.name}.json", str(summary_path)))
-        if "README.md" not in existing:
+        if not api.file_exists(repo, "README.md", repo_type="dataset"):
             ops.append(CommitOperationAdd("README.md", str(card_for(repo))))
         api.create_commit(repo, repo_type="dataset", operations=ops,
                           commit_message=f"{job.name}: {summary['n_finished']} trial(s) finished")
     for name in new:
-        res = _trial_result(finished[name])
+        res = finished[name]
         info = res.get("exception_info") or {}
         exc = info.get("exception_type")
         msg = " ".join((info.get("exception_message") or "").split())[:300]
-        print(f"TRIAL {name} reward={_reward(res)} error={exc}" + (f" msg={msg}" if msg else ""),
+        print(f"TRIAL {name} reward={trial_reward(res)} error={exc}" + (f" msg={msg}" if msg else ""),
               flush=True)
     s = summary
     print(f"PROGRESS finished={s['n_finished']} scored={s['n_scored']} errored={s['n_errored']} "
@@ -141,8 +135,8 @@ def main() -> None:
     args = ap.parse_args()
     api = HfApi()
     if api.repo_exists(args.repo, repo_type="dataset"):
-        if not api.repo_info(args.repo, repo_type="dataset").private:
-            raise SystemExit(f"{args.repo} is public; refusing to upload benchmark traces.")
+        if api.repo_info(args.repo, repo_type="dataset", expand=["private"]).private is not True:
+            raise SystemExit(f"{args.repo} is not confirmed private; refusing to upload benchmark traces.")
     else:
         api.create_repo(args.repo, repo_type="dataset", private=True)
     done: set[str] = set()
