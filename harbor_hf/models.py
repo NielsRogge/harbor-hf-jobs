@@ -13,6 +13,23 @@ import yaml
 
 PATH = Path(__file__).with_name("models.yaml")
 FIELDS = {"env", "board", "parts"}
+# Expected reasoning retention for an agent conversation with tools, by board base_model: the official template's
+# behaviour (scripts/check_template.py --official ...), with preserve_thinking or its equivalent on wherever the template
+# has one (policy, 2026-12-24). Rows that don't set REASONING_HISTORY get it from here; harbor_hf/run.py checks it
+# against the running server (harbor_hf/reasoning_history.py).
+EXPECTED_REASONING = {
+    "Qwen4-35B-A3B": "keep",  # Qwen/Qwen4-35B-A3B tokenizer-compat template: preserve_thinking defaults to true
+    "Qwen3.8-Flash-Next": "keep",
+    "Qwen3.8-27B": "keep",
+    "Inkling 2 Mini": "keep",
+    "Flint v1.1": "keep",  # RecursiveSI/flint
+    "DeepSeek-V4.1-Flash": "keep",  # drop_thinking defaults to true, but any tools in the request disable it
+    "Muse-Glimmer-1.5-30B": "keep",
+    "NemoChonk-Nano-95B-A7B": "keep",  # mistral_common v15 (tekken.json) writes every turn's [THINK] back
+    "GLM-5.4": "keep",  # clear_thinking defaults to false
+    "LFM3-1.7B": "keep",  # preserve_thinking defaults to false (last-turn); we serve it with preserve_thinking=true
+}
+
 BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi"}
 
 
@@ -50,7 +67,11 @@ def parse(text: str) -> dict[str, dict]:
             board = {**shared.get("board", {}), **row.get("board", {})}
             if unknown := set(board) - BOARD_FIELDS:
                 raise ValueError(f"models.yaml: unknown board field(s) of {key}: {sorted(unknown)}")
-            out[key] = {"env": _env(key, {**shared.get("env", {}), **row.get("env", {})}), "board": board,
+            env = _env(key, {**shared.get("env", {}), **row.get("env", {})})
+            # The official template's reasoning retention, checked before the run (harbor_hf/reasoning_history.py).
+            if "REASONING_HISTORY" not in env and "MODEL_ID" not in env and board.get("base_model") in EXPECTED_REASONING:
+                env["REASONING_HISTORY"] = EXPECTED_REASONING[board["base_model"]]
+            out[key] = {"env": env, "board": board,
                         "parts": row.get("parts", shared.get("parts", 1))}
     return out
 

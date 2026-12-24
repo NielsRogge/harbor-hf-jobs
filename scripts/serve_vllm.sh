@@ -39,10 +39,14 @@ if [[ -n "${VLLM_GIT_REPO:-}" ]]; then
     pip install -q -e . --no-build-isolation )
   echo "vLLM installed in $(( $(date +%s) - t0 ))s"
 fi
-# REASONING_EFFORT also becomes the chat template default, so it applies even to a request without it.
-# (Not with --tokenizer-mode mistral, which has no Jinja template: the agent sends reasoning_effort per request.)
-if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default && "$ARGS" != *"--tokenizer-mode mistral"* ]]; then
-  ARGS="$ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"$REASONING_EFFORT\"}"
+# Chat template defaults, applied even to a request without them: keep earlier turns' reasoning wherever the template
+# can (preserve_thinking and its equivalents, as llama-server's default --reasoning-preserve does; checked before the run
+# by harbor_hf/reasoning_history.py), and REASONING_EFFORT. Not with --tokenizer-mode mistral, which has no Jinja
+# template (mistral_common writes every turn's reasoning back; the agent sends reasoning_effort per request).
+if [[ "$ARGS" != *"--tokenizer-mode mistral"* && "$ARGS" != *"--default-chat-template-kwargs"* ]]; then
+  KW='"preserve_thinking":true,"preserve_reasoning":true,"clear_thinking":false,"drop_thinking":false,"truncate_history_thinking":false'
+  [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default ]] && KW="$KW,\"reasoning_effort\":\"$REASONING_EFFORT\""
+  ARGS="$ARGS --default-chat-template-kwargs {$KW}"
 fi
 PORT=8080
 # SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
