@@ -1304,3 +1304,7 @@ once >=50% of that benchmark's tasks are scored (summed over the row's parts, fi
 row to deferred_low.json, do the queue change, then cancel its running/pending parts (a cancelled deferred spec ends). Its
 board row shows the partial score (unscored tasks count 0) with a note. Trace inspection for 0-scoring runs still applies
 (broken evals cancelled at any point). Check 09:05: no running job under 20% (lowest 25%); GPUs H200 50/50, RTX 15/15 ours.
+~09:20: LFM3 published (helper; Space 9a135141 results, 2424ca8e tb21, a9546c0e index): BF16 idx 4.55 #66, QAD-Q4_0 4.00
+#67, NVFP4 3.40 #68, Q4_K_M 2.25 #69; Q8_0 TB 2.1 84/88 (<85) -> suite lfm3-tb21-pi-fix (4 tasks, 1 H200, de07556).
+Controller swapped to 6b2ce2bcb24e6835cb637844 (dry source 6b2ce1931ba84414f28e2fd9; farm exclusion kept). Space index.html:
+Liquid AI logo + colour (c955409b), Mistral AI and Jundot logos/colours/names (31305dcb; they rendered as blank images).
