@@ -11,6 +11,9 @@
 #   VLLM_ARGS         extra `vllm serve` flags (default: the Qwen4 reasoning parser and trust-remote-code)
 #   VLLM_DOWNLOAD=1   download VLLM_MODEL to a local folder first and serve that path (served under the repo
 #                     id): NemoChonk's fork reads the checkpoint's safetensors headers from a local path only
+#   VLLM_REVISION     pin VLLM_MODEL to this commit (downloads it to a local folder first, as VLLM_DOWNLOAD=1)
+#   VLLM_UNPACK=1     run the repo's own unpack.py on the download and serve its output (packed checkpoints, e.g.
+#                     LoyalAI/Loyal-Puli-30B); needs VLLM_REVISION, so the code that runs is a known version
 #   VLLM_GIT_REPO     install vLLM from this git repo before serving (a model's own fork, e.g.
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
 #                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
@@ -56,12 +59,20 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
 fi
 ALIAS="$VLLM_MODEL"
 SERVE_PATH="$VLLM_MODEL"
-if [[ "${VLLM_DOWNLOAD:-}" == 1 ]]; then
+if [[ "${VLLM_DOWNLOAD:-}" == 1 || "${VLLM_UNPACK:-}" == 1 || -n "${VLLM_REVISION:-}" ]]; then
   t0=$(date +%s); SERVE_PATH="/models/${VLLM_MODEL//\//--}"
-  python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], local_dir=sys.argv[2])" \
-    "$VLLM_MODEL" "$SERVE_PATH" >/dev/null
-  echo "Downloaded $VLLM_MODEL to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
+  python3 -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], revision=sys.argv[2] or None, local_dir=sys.argv[3])" \
+    "$VLLM_MODEL" "${VLLM_REVISION:-}" "$SERVE_PATH" >/dev/null
+  echo "Downloaded $VLLM_MODEL${VLLM_REVISION:+ at $VLLM_REVISION} to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
 fi
+if [[ "${VLLM_UNPACK:-}" == 1 ]]; then
+  : "${VLLM_REVISION:?VLLM_UNPACK runs code from the repo: pin VLLM_REVISION}"
+  t0=$(date +%s); packed="$SERVE_PATH"; SERVE_PATH="$packed-unpacked"
+  env -u HF_TOKEN python3 "$packed/unpack.py" "$SERVE_PATH" --device cuda
+  echo "Unpacked to $SERVE_PATH ($(du -sh "$SERVE_PATH" | cut -f1), $(( $(date +%s) - t0 ))s)"
+fi
+# vLLM middleware kept in this repo (scripts/*.py, e.g. --middleware puli_credit.Credit)
+if [[ "$ARGS" == *"--middleware"* ]]; then export PYTHONPATH="$REPO_ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"; fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 python3 -c "import vllm; print('vllm', vllm.__version__)" || true

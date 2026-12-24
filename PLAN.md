@@ -1330,3 +1330,33 @@ build_tb_json.py: suites ac2-tb21-pi + n3-tb21-pi (SUITE_ROWS: only n3 rows alre
 others there as they are published), queue/ac2-tb21-pi.json (gpu_queue build; the job itself ran at dad20e7). Space:
 bc07f687 (results + notes), 2330d29f (tb21; also LFM3 Q8_0 fix landed -> 11.4, GLM queued row), 538fa241 (index; LFM3 Q8_0
 now in it too). Scripts <scratchpad>/acq.
+~10:20 check + user requests. Published (helper, 1637161): AtomicChat Muse GSQ-RCO IQ2_XXS_S (DeepSWE 35.4, TB 2.1 53.4,
+index 44.40 #55/72) and unsloth Muse UD-Q5_K_M (DeepSWE 69.9, TB 2.1 78.4, index 74.15 #7); LFM3 Q8_0 TB 2.1 fix landed (11.4).
+Memory breakdown tooltip live (Space ca62fa86) and fixed for the 37 Muse-Glimmer-1.5-30B index/TB rows + LFM3 context
+scaling (08299056). User: Space model requests: only ThinkingCap NVFP4 and GigaChat4 are worth running; the rest are off
+the queue (68a0bd2: muse15-q5kxl, muse15np-lfq5km, muse15gsq-*, dsfgsq-*; 18 running jobs cancelled 10:17; their
+finished data stays unpublished). New suites req-tb21-pi / req-deepswe-pi (5585169): tcap-nvfp4 (vLLM, RTX), giga4-q8,
+giga4-q4km (llama.cpp PR #32767 build, RTX); queued together with glm-* at the next controller swap, once the builds
+OpenEvals/llama-cpp-gigachat4-build and OpenEvals/llama-cpp-glm54-build exist (CPU build jobs; nvcc link needs
+--allow-shlib-undefined without a driver). User: no GPUs beyond the 50 H200 + 15 RTX: the A100 GLM probe was cancelled
+before it ran; no more off-cap GPU flavors. Controller now 6b2cf0db (consolidated, sources 6b2be735 / dry 6b2cefc3 /
+6b2c399f), with cons/gpu_queue.py controllers() ignoring the memory-plot session's side Puli controller (label
+queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
+~10:25 CORRECTION (user): only netprojects Muse LayerFit-Q5_K_M is off the queue. The other Space-request rows
+(unsloth Muse UD-Q5_K_XL, ISTA-DASLab Muse GSQ-RCO IQ3_S/IQ3_XXS/IQ2_S/IQ2_XS, ISTA-DASLab DeepSeek GSQ-RCO
+IQ2_XXS/IQ1_M/IQ1_S) stay: removed by mistake at 10:17 (11 running jobs cancelled: dsfgsq-iq1s-1..5,
+dsfgsq-iq1m-6..8, dsfgsq-iq2xxs-4, muse15-q5kxl-7/-8), restored in 17d048d and requeued with a controller swap. Publish
+them per STEP 1 when they finish.
+~10:46 controller 6b2cf7c61ba84414f28e678b (sources 6b2be735 / our dry 6b2cf6c5678fdb80a24941e5 / 6b2c399f): the
+restored n3 rows are queued again (46 n3-deepswe-pi specs pending). Since the PR 47/48/49 merge the code archive at HEAD
+(227 KB) plus the queue exceeds Jobs' ~256 KiB request limit ("request entity too large"), so the spec files were
+built at HEAD (rows) and then given the code archive + GIT_REF of 68a0bd2 (212 KB, same runtime code the controller ran):
+<scratchpad>/code_old.b64 / code_old.ref, swapped in by a short script before submit_dry. Lasting fix needed: drop
+publishing-only scripts (space_*.py, grade_results_json.py, harbor_hf/ties.py, ...) from launch_job.sh's archive, or
+send fewer specs. Helper adding memory figures/breakdown for vLLM rows (NemoChonk MXFP4 etc.), user request ~10:40.
+~11:12 controller 6b2cfdf3b24e6835cb63c2df (sources 6b2be735 / our dry 6b2cfcc0b24e6835cb63c0b3 / 6b2c399f): adds
+glm-tb21-pi glm-deepswe-pi req-tb21-pi req-deepswe-pi (priority; builds OpenEvals/llama-cpp-glm54-build and
+OpenEvals/llama-cpp-gigachat4-build uploaded by CPU jobs). GLM-5.4 had no GPU probe: its first jobs are the probe (watch
+the logs). Submitting a dry source now needs ALLOW_DRY_SOURCE=1 with the worktree's gpu_queue.py submit checks patched
+(PR 50 refuses submit while a controller runs) plus the 68a0bd2 code archive (request size). vLLM rows got memory
+breakdowns (Space 4e7a0861; field vllm_mem; PR #58 keeps it across build_tb_json rebuilds, not merged yet).

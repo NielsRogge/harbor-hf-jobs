@@ -48,96 +48,29 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from harbor_hf import models  # noqa: E402
+
 QUEUE_DIR = ROOT / "queue"
 SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
 NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
 CYCLE = int(os.environ.get("CYCLE", 180))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
-MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again
+MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
-GSQ = "GGUF_REPO=ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF GGUF_NGRAM=ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
-INK = "GGUF_REPO=unsloth/Inkling-2-Mini-GGUF GGUF_SUBDIR=Mainline_Support"
-INK_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
-DSF = ("GGUF_REPO=unsloth/DeepSeek-V4.1-Flash-1214-GGUF INTERLEAVED_THINKING=false "
-       "LLAMA_ARGS=--override-tensor|per_layer_token_embd.weight=CPU")
-DSF_SAMPLING = "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
-MUSE = "GGUF_REPO=unsloth/Muse-Glimmer-1.5-30B-GGUF"
-MUSE_SAMPLING = "--temp 1.0 --top-p 0.95"
-# NemoChonk needs a newer llama.cpp than the image (b13119: "unknown model architecture: 'nemochonk'"):
-# llama.cpp master 28c8a81 built for sm80/90/120, and a chat template that accepts tool results (the
-# AtomicChat GGUF's own returned HTTP 400 on them); reasoning effort defaults to high, as in the model card.
-NEMO = ("GGUF_REPO=unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-nemochonk-build "
-        "LLAMA_BUILD_FILE=llama-server-nemochonk-sm80-90-120.tgz LLAMA_CHAT_TEMPLATE=harbor_hf/templates/nemochonk_tools.jinja")
-NEMO_SAMPLING = "--temp 1.0 --top-p 1.0 --min-p 0.005"
-
-# key | settings (space-separated KEY=VALUE; "|" in a value stands for a space) | parts.
-# The leaderboard's rows (OpenEvals/local-llm-leaderboard, DeepSWE pass rate in the comment), in
-# leaderboard order, with the serving of their DeepSWE runs (as scripts/ple_quants.sh).
-# parts: jobs the tasks are split over (one GPU job each); API rows run on cpu-basic.
-ROWS: list[tuple[str, str, int]] = [
-    ("q38fn-q4", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q4_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),  # 60.2
-    ("q38fn-iq1", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-IQ1_S INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),   # 60.2
-    ("tcap-q8", "GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                         # 59.3
-    ("tcap-fp8", "VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200", 1),  # 57.5
-    ("q38fn-q2", "GGUF_REPO=unsloth/Qwen3.8-Flash-Next-GGUF GGUF_QUANT=UD-Q2_K_XL INTERLEAVED_THINKING=true N_CONCURRENT=4 JOB_FLAVOR=h200", 1),  # 57.5
-    ("qwen4-exl3", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                 # 57.5
-    ("tcap-q4km", "GGUF_REPO=bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                     # 55.8
-    ("quasar-q4xl", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                               # 54.0
-    ("gsq-iq3s", f"{GSQ} GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                     # 54.0
-    ("qwen4-q4", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                  # 53.1
-    ("gsq-q4ks", f"{GSQ} GGUF_QUANT=Q4_K_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                            # 53.1
-    ("gsq-q3kxl", f"{GSQ} GGUF_QUANT=Q3_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                          # 53.1
-    ("nvfp4", "VLLM_MODEL=nvidia/Qwen4-35B-NVFP4 INTERLEAVED_THINKING=false N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                     # 53.1
-    ("quasar-q4km", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                               # 52.2
-    ("gsq-iq3xxs", f"{GSQ} GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                 # 52.2
-    ("qwen4-q8", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                        # 51.3
-    ("gsq-q2kxl", f"{GSQ} GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                  # 51.3
-    ("swift-fp8", "VLLM_MODEL=ukisai/Swift-Qwen4-35B-A3B-FP8 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16 JOB_FLAVOR=h200", 1),  # 50.4
-    ("qwen4-q2", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                  # 49.6
-    ("swift-q4", "GGUF_REPO=ukisai/Swift-Qwen4-35B-A3B-GGUF GGUF_QUANT=Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                # 49.6
-    ("gsq-iq2s", f"{GSQ} GGUF_QUANT=IQ2_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                                                     # 48.7
-    ("gsq-q3kxxs", f"{GSQ} GGUF_QUANT=Q3_K_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                        # 48.7
-    ("ablit-q4", "GGUF_REPO=SC117/Qwen4-35B-A3B-abliterated-UD-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                    # 46.9
-    ("gsq-q3k", f"{GSQ} GGUF_QUANT=Q3_K N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),                                                               # 46.9
-    ("quasar-q8", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                    # 44.2
-    ("quasar-iq3s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ3_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 42.5
-    ("unbound-q4km", "GGUF_REPO=nokeepai/Qwen4-35B-A3B-Unbound-GGUF GGUF_SUBDIR=Q4_K_M GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),     # 41.6
-    ("ablit-q2", "GGUF_REPO=SC117/Qwen4-35B-A3B-abliterated-UD-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                    # 39.8
-    ("quasar-q2kxl", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                              # 33.6
-    ("quasar-iq2s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ2_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 31.0
-    ("inkling-q4", f"{INK} GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 30.1
-    ("inkling-q8", f"{INK} GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 25.7
-    ("inkling-q2", f"{INK} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),             # 21.2
-    ("sa27-q8", "GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                       # 18.6
-    ("sa27-q4km", "GGUF_REPO=prithivMLmods/Qwen3.8-27B-super-adapter-GGUF GGUF_QUANT=Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                   # 18.6
-    ("qwen4-iq1", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                   # 17.7
-    ("flint-q8", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                           # 17.7
-    ("quasar-iq1s", "GGUF_REPO=QUASAR-QAT/Qwen4-35B-A3B-GGUF GGUF_QUANT=IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                 # 17.7
-    ("inkling-iq1", f"{INK} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={INK_SAMPLING.replace(' ', '|')}", 1),              # 15.0
-    ("flint-q4", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 12.4
-    ("flint-q2", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 12.4
-    ("flint-iq1m", "GGUF_REPO=unsloth/flint-v1.1-GGUF GGUF_QUANT=UD-IQ1_M N_CONCURRENT=4 JOB_FLAVOR=h200", 1),                                     # 11.5
-    # DeepSeek-V4.1-Flash GGUFs (233-335 GB): slow, so split over 4 jobs.
-    ("dsf-q2kxl", f"{DSF} GGUF_QUANT=UD-Q2_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
-    ("dsf-iq2xxs", f"{DSF} GGUF_QUANT=UD-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
-    ("dsf-iq1s", f"{DSF} GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4),
-    # New models (user request 2026-12-18), not on the leaderboard yet: full DeepSWE only.
-    ("qwen4-piad-q8", "GGUF_REPO=harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
-    ("qwen4-exl3-16gb", "EXL3_MODEL=Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
-    # New models (user request 2026-12-19): DeepSWE, TB 2.1 and TB 4.1 with Pi (suites new2-*). Sampling per
-    # the model cards: Muse Glimmer 1.5 temp 1.0 top-p 0.95; NemoChonk temp 1.0 top-p 1.0 min-p 0.005.
-    ("muse15-q8", f"{MUSE} GGUF_QUANT=Q8_0 N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15-q4", f"{MUSE} GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15-nvfp4", f"{MUSE} GGUF_QUANT=NVFP4 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("nemo-q8", f"{NEMO} GGUF_SUBDIR=UD-Q8_K_XL GGUF_QUANT=UD-Q8_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
-    ("nemo-q4", f"{NEMO} GGUF_SUBDIR=UD-Q4_K_XL GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=h200 LLAMA_SAMPLING={NEMO_SAMPLING.replace(' ', '|')}", 1),
-    # API reference rows (no GPU).
-    ("api-qwen4", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 N_CONCURRENT=16", 1),
-    ("api-qwen4-xhigh", "MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true N_CONCURRENT=16", 1),
-    ("api-inkling", "MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect N_CONCURRENT=16", 1),
-    ("api-dsf", "MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07 N_CONCURRENT=16", 1),
-]
+# The models themselves (repo, quant, serving settings, sampling, GPU) are in harbor_hf/models.yaml. Here: which rows run
+# in which suite. A suite's rows are (key, settings, parts), from models.rows("<key>", ...).
+# The leaderboard's rows, in the order of their DeepSWE pass rate when the queue was made, then newer ones.
+ROWS: list[tuple[str, str, int]] = models.rows(
+    "q38fn-q4", "q38fn-iq1", "tcap-q8", "tcap-fp8", "q38fn-q2", "qwen4-exl3", "tcap-q4km", "quasar-q4xl", "gsq-iq3s",
+    "qwen4-q4", "gsq-q4ks", "gsq-q3kxl", "nvfp4", "quasar-q4km", "gsq-iq3xxs", "qwen4-q8", "gsq-q2kxl", "swift-fp8",
+    "qwen4-q2", "swift-q4", "gsq-iq2s", "gsq-q3kxxs", "ablit-q4", "gsq-q3k", "quasar-q8", "quasar-iq3s",
+    "unbound-q4km", "ablit-q2", "quasar-q2kxl", "quasar-iq2s", "inkling-q4", "inkling-q8", "inkling-q2", "sa27-q8",
+    "sa27-q4km", "qwen4-iq1", "flint-q8", "quasar-iq1s", "inkling-iq1", "flint-q4", "flint-q2", "flint-iq1m",
+    "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "qwen4-piad-q8", "qwen4-exl3-16gb", "muse15-q8", "muse15-q4",
+    "muse15-nvfp4", "nemo-q8", "nemo-q4", "api-qwen4", "api-qwen4-xhigh", "api-inkling", "api-dsf",
+)
 
 SUITES = {
     "deepswe40-pi": dict(env="BENCHMARK=deep-swe AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h "
@@ -147,14 +80,7 @@ SUITES = {
                     subset="terminal-bench-4.1-50.txt"),
 }
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
-CTX_AB = [
-    ("q8-xhigh-262k", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 REASONING_EFFORT=xhigh "
-                      "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
-                      "LLAMA_CTX=262144 PI_CONTEXT_WINDOW=262144 JOB_FLAVOR=rtx-pro-6000", 1),
-    ("q8-xhigh-1m", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=Q8_0 REASONING_EFFORT=xhigh "
-                    "LLAMA_ARGS=--chat-template-kwargs|{\"reasoning_effort\":\"xhigh\"} N_CONCURRENT=2 "
-                    "LLAMA_CTX=1048576 PI_CONTEXT_WINDOW=1048576 JOB_FLAVOR=rtx-pro-6000", 1),
-]
+CTX_AB = models.rows("q8-xhigh-262k", "q8-xhigh-1m")
 # Re-runs of trials without a reward or that ended on an empty assistant turn (before the Pi fix):
 # FIX_TASKS=<json file {row: [tasks]}>; jobs are named deepswe40-pi-<row>-fix. Score a row with
 # `harbor_hf.scoring deepswe40-pi-<row> deepswe40-pi-<row>-fix` (the last run wins per task).
@@ -180,10 +106,7 @@ SUITES["deepswe40-pi"] = dict(SUITES["deepswe40-pi"], rows=[r for r in ROWS if r
 # TB 2.1 pilot (PLAN.md phase 6, taken over from the intelligence-index session 2026-12-18): Qwen4 GGUFs
 # on all 89 tasks with Pi; Q8_0 runs as job 6b254926b74d0456bbad5599 (launched by hand). Priority: they got
 # the RTX PRO 6000 that was being held for them.
-TB21_PILOT = [
-    ("qwen4-ud-q4-k-xl", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
-    ("qwen4-ud-iq1-s", "GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-IQ1_S N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
-]
+TB21_PILOT = models.rows("qwen4-ud-q4-k-xl", "qwen4-ud-iq1-s")
 SUITES["tb21-pilot2-pi"] = dict(env="BENCHMARK=terminal-bench-2-1 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 "
                                     "JOB_TIMEOUT=30h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
                                 subset=None, rows=TB21_PILOT, priority=True)
@@ -269,7 +192,7 @@ SUITES["tb41-srv-fix"] = dict(SUITES["tb41-pv"], fix=True, fix_prefix="tb41-srv"
                               rows=SUITES["tb41-pv"]["rows"] + _N2 + _NEMO)
 # NemoChonk TB 4.1 at Max reasoning effort (user, 2026-12-20: closer to Artificial Analysis' 32.8, which is at Max).
 # Same as the nemo rows but the chat template defaults to effort max. Jobs nemo-tb41-max-<row>; 2 attempts each.
-_NEMO_MAX = [(k + "-max", s.replace("nemochonk_tools.jinja", "nemochonk_tools_max.jinja"), p) for k, s, p in _NEMO]
+_NEMO_MAX = models.rows("nemo-q8-max", "nemo-q4-max")
 SUITES["nemo-tb41-max"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=True)
 SUITES["nemo-tb41-max2"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMO_MAX, priority=False)
 # DeepSWE Pi migration rows with fewer than 110 of 113 tasks scored (2026-12-21): their unscored tasks
@@ -294,69 +217,33 @@ SUITES["tb41-pv-fix"] = dict(SUITES["tb41-srv-fix"], fix_prefix="tb41-pv",
                              rows=SUITES["tb41-srv-fix"]["rows"] + _NEMO_MAX)  # 2026-12-23: nemo-q8-max sandbox deaths
 # Magnitude's Muse Glimmer 1.5 QAD quants (user, 2026-12-21): TB 2.1, DeepSWE (all 113, 4 jobs each; ROW_TASKS)
 # and TB 4.1 (attempt 1 here, attempt 2 in tb41-pv2), all Pi, priority. Jobs mag-<suite>-<row>[-<n>].
-_MAG = [
-# Magnitude's QAD quants of Muse Glimmer 1.5 (user, 2026-12-21: "they claim 88.5% / 92.5% top-1 match"):
-# same llama.cpp image and sampling as the unsloth Muse rows; 8.6 / 11.3 GB, so one RTX PRO 6000 each.
-    ("muse15mag-iq3xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15mag-iq2xxs", f"GGUF_REPO=magnitudedev/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-]  # not in ROWS, so the suites built from ROWS leave them out
-# AtomicChat's Muse Glimmer 1.5 Uncensored GGUFs (Space request #2; user, 2026-12-21: "queue those 6 AtomicChat
-# quants"): Q8_0, Q4_K_M, IQ3_XXS, IQ2_XXS and the RCO IQ3_S / IQ2_XXS_RM. GGUF_QUANT is the file infix after
-# "Muse-Glimmer-1.5-30B-" (plain "Q8_0" would also match the repo's dflash-*-Q8_0.gguf drafter). Same chat template
-# (identical to unsloth's and Magnitude's), sampling and llama.cpp image as the unsloth Muse rows; one RTX PRO 6000 each.
-_AC = [
-    ("muse15ac-q8", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q8_0 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15ac-q4km", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-Q4_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15ac-iq3xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ3_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15ac-iq2xxs", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-IQ2_XXS N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15ac-iq3srco", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-10650M-IQ3_S_RCO N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15ac-iq2xxsrm", f"GGUF_REPO=AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF GGUF_QUANT=Uncensored-RCO-8700M-IQ2_XXS_RM N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-]  # not in ROWS either
+_MAG = models.rows("muse15mag-iq3xxs", "muse15mag-iq2xxs")  # not in ROWS, so the suites built from ROWS leave them out
+# AtomicChat's Muse Glimmer 1.5 Uncensored GGUFs (Space request #2; user, 2026-12-21: "queue those 6 AtomicChat quants").
+_AC = models.rows("muse15ac-q8", "muse15ac-q4km", "muse15ac-iq3xxs", "muse15ac-iq2xxs", "muse15ac-iq3srco", "muse15ac-iq2xxsrm")  # not in ROWS either
 _MAG = _MAG + _AC  # same suites (mag-*): jobs mag-<suite>-muse15ac-<quant>[-<n>]
 # Model requests from the Space (user, 2026-12-23: "queue those four on DeepSWE and TB 2.1", plus the two ISTA-DASLab
 # repos): DeepSWE (all 113, 4 jobs each; ROW_TASKS) and TB 2.1, Pi, not priority (TB 4.1 goes first), queued ahead of
 # the phase-8 extra attempts. No TB 4.1. Jobs n3-<suite>-<row>[-<n>].
-_DSF_GSQ = ("GGUF_REPO=ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF INTERLEAVED_THINKING=false "
-            "GGUF_PLE=DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf")  # Engram tables: one shared file, read lazily via --ple
-# NemoChonk in Mistral's own MXFP4 checkpoint (Space request #27; Artificial Analysis' setup), on the model's vLLM fork
-# with vLLM's precompiled kernels, as its card says for Hopper. Sampling and tools as the card; effort high (the
-# card's default, as the llama.cpp NemoChonk rows), sent by Pi per request.
-_NEMO_VLLM_ARGS = ("--tokenizer-mode mistral --config-format mistral --load-format mistral --reasoning-parser mistral "
-                   '--speculative-config {"method":"mtp","num_speculative_tokens":3} '
-                   '--override-generation-config {"temperature":1.0,"top_p":1.0,"min_p":0.005}')
-_N3 = [
-    ("muse15-q5km", f"{MUSE} GGUF_QUANT=UD-Q5_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15-q5kxl", f"{MUSE} GGUF_QUANT=UD-Q5_K_XL N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-    ("muse15np-lfq5km", f"GGUF_REPO=netprojects/Muse-Glimmer-1.5-30B-GGUF GGUF_QUANT=LayerFit-Q5_K_M N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1),
-] + [
-    (f"muse15gsq-{q.lower().replace('_', '')}", f"GGUF_REPO=ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF GGUF_QUANT=GSQ-RCO-{q} N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000 LLAMA_SAMPLING={MUSE_SAMPLING.replace(' ', '|')}", 1)
-    for q in ("IQ3_S", "IQ3_XXS", "IQ2_S", "IQ2_XS")
-] + [
-    (f"dsfgsq-{q.lower().replace('_', '')}", f"{_DSF_GSQ} GGUF_QUANT=GSQ-RCO-{q} N_CONCURRENT=4 JOB_FLAVOR=h200x2 LLAMA_SAMPLING={DSF_SAMPLING.replace(' ', '|')}", 4)
-    for q in ("IQ2_XXS", "IQ1_M", "IQ1_S")
-] + [
-    ("nemo-mxfp4", "VLLM_MODEL=mistralai/NemoChonk-Nano-95B-A7B-Preview VLLM_IMAGE=vllm/vllm-openai:nightly-c389fd6fa035d0f650b1ceb9e653d3a9dcbd1247 "
-                   "VLLM_DOWNLOAD=1 VLLM_GIT_REPO=https://github.com/mistral/Mistral5-NemoChonk-Preview.git VLLM_GIT_REF=16916ca8d880553d3fa46e40715654c1b6d2f2c3 "
-                   "VLLM_PRECOMPILED_COMMIT=5443de9e975463966b139b7d0432f074b3f0cfc2 VLLM_TOOL_PARSER=mistral REASONING_EFFORT=high "
-                   f"VLLM_ARGS={_NEMO_VLLM_ARGS.replace(' ', '|')} N_CONCURRENT=4 JOB_FLAVOR=h200", 1),
-]
+_N3 = models.rows(
+    "muse15-q5km", "muse15-q5kxl", "muse15np-lfq5km", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s",
+    "muse15gsq-iq2xs", "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s", "nemo-mxfp4",
+)
 SUITES["n3-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_N3, priority=False)
 SUITES["n3-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_N3, priority=False)
 # NemoChonk MXFP4's first jobs (n3-*-nemo-mxfp4) used up their tries on the fork reading the checkpoint from a local path
 # only (VLLM_DOWNLOAD=1 since): its own suites, jobs n3nemo-<suite>-nemo-mxfp4[-<n>].
 _N3NEMO = [r for r in _N3 if r[0] == "nemo-mxfp4"]
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in _N3 if r[0] != "nemo-mxfp4"]
-# Space model requests other than ThinkingCap NVFP4 and GigaChat4 are not worth running (user, 2026-12-24 ~10:00):
-# off the queue, running jobs cancelled. muse15-q5km stays (finished, published).
-_N3_DROPPED = {"muse15-q5kxl", "muse15np-lfq5km", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
-               "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s"}
+# netprojects Muse LayerFit-Q5_K_M is off the queue (user, 2026-12-24 ~10:00); its running jobs were cancelled.
+# (The other n3 rows were dropped by mistake at 10:17 and restored at ~10:25.)
+_N3_DROPPED = {"muse15np-lfq5km"}
 SUITES["n3-tb21-pi"]["rows"] = SUITES["n3-deepswe-pi"]["rows"] = [r for r in SUITES["n3-tb21-pi"]["rows"] if r[0] not in _N3_DROPPED]
 SUITES["n3nemo-tb21-pi"] = dict(SUITES["n3-tb21-pi"], rows=_N3NEMO)
 SUITES["n3nemo-deepswe-pi"] = dict(SUITES["n3-deepswe-pi"], rows=_N3NEMO)
 # TB 4.1 at Max effort on NemoChonk MXFP4 / vLLM (user, 2026-12-23 ~11:15): Artificial Analysis' setup (32.8), to see how much
 # of our llama.cpp rows' gap is serving speed under the 8h agent limit. One attempt, same 50 tasks; job n3nemo-tb41-pi-nemo-mxfp4-max.
 SUITES["n3nemo-tb41-pi"] = dict(SUITES["new2-tb41-pi"], priority=False,
-                                rows=[(k + "-max", s.replace("REASONING_EFFORT=high", "REASONING_EFFORT=max"), 1) for k, s, _ in _N3NEMO])
+                                rows=models.rows("nemo-mxfp4-max"))
 SUITES["mag-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG)
 SUITES["mag-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG)
 SUITES["mag-tb41-pi"] = dict(SUITES["new2-tb41-pi"], rows=_MAG)
@@ -410,16 +297,9 @@ SUITES["peg-deepswe-pi"] = dict(SUITES["new2-deepswe-pi"], rows=_MAG + _N2, fix=
                                 row_tasks=False, priority=True)
 SUITES["peg-tb21-pi"] = dict(SUITES["new2-tb21-pi"], rows=_MAG + _N2, fix=True, fix_prefix="peg-tb21-pi", priority=True)
 # Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 (user, 2026-12-23, after launch feedback: "Unsloth's NVFP4 GGUF
-# isn't Meta's QAD checkpoint"): ModelOpt NVFP4 on vLLM with Muse support from vllm-project/vllm PR #75696 (not upstream
-# yet; muse_glimmer tool and reasoning parsers), Dec 21 nightly image and kernels, one RTX PRO 6000 (Blackwell: native
-# FP4) per job, 4 at a time, sampling from the checkpoint's generation_config (temperature 1.0, top-p 0.95, top-k 64).
-# DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority. Jobs metanv-<suite>-muse15meta-nvfp4[-<n>].
-_VLLM_NIGHTLY = "5abeebdb5b181f4c625f00d58ae0cabb58c179d0"
-_METANV = [("muse15meta-nvfp4",
-            f"VLLM_MODEL=meta-models/Muse-Glimmer-1.5-30B-NVFP4 VLLM_IMAGE=vllm/vllm-openai:nightly-{_VLLM_NIGHTLY} "
-            "VLLM_GIT_REPO=https://github.com/vllm-project/vllm.git VLLM_GIT_REF=ae66c5ee7d040930988c1c7800337533844d34e1 "
-            f"VLLM_PRECOMPILED_COMMIT={_VLLM_NIGHTLY} VLLM_TOOL_PARSER=muse_glimmer "
-            "VLLM_ARGS=--reasoning-parser|muse_glimmer|--trust-remote-code N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
+# isn't Meta's QAD checkpoint"). DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority. Jobs
+# metanv-<suite>-muse15meta-nvfp4[-<n>].
+_METANV = models.rows("muse15meta-nvfp4")
 SUITES["metanv-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_METANV, priority=True)
 SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, priority=True)
 # 2026-12-24 07:20: its 4 DeepSWE parts came from two controllers built with different splits, so 23 tasks never ran
@@ -427,57 +307,31 @@ SUITES["metanv-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_METANV, prior
 SUITES["metanv-deepswe-pi-fix"] = dict(SUITES["metanv-deepswe-pi"], fix=True, fix_prefix="metanv-deepswe-pi",
                                        row_tasks=False, max_part=13)
 # User request 2026-12-23 ~19:00, priority, DeepSWE (all 113, 4 jobs; ROW_TASKS) + TB 2.1, Pi.
-# LiquidAI/LFM3-1.7B-GGUF on the pinned llama.cpp image (b13119 has lfm3 and DFlash2), every quant with the
-# LiquidAI/LFM3-1.7B-DFlash2-GGUF drafter (Q8_0; speculative decoding, same output distribution, as the card's
-# llama-server command) and the card's sampling (temperature 0.1, top-k 50, repeat penalty 1.1). NVFP4 on RTX PRO 6000
-# (FP4 tensor cores; needs b12088+), the rest on H200. 8 tasks at a time (user, 21:50: trials end fast and the GPU
-# sat idle waiting on sandboxes at 4). Jobs lfm3-<suite>-<row>[-<n>].
-_LFM3_SAMPLING = "--temp 0.1 --top-k 50 --repeat-penalty 1.1"
-_LFM3_DRAFT = ("GGUF_DRAFT_REPO=LiquidAI/LFM3-1.7B-DFlash2-GGUF GGUF_DRAFT=LFM3-1.7B-DFlash2-Q8_0.gguf "
-               "LLAMA_ARGS=--spec-type|draft-dflash2|--spec-draft-n-max|15|-fa|on")
-_LFM3 = [(f"lfm3-{q.lower().replace('_', '').replace('-', '')}",
-          f"GGUF_REPO=LiquidAI/LFM3-1.7B-GGUF GGUF_QUANT={q} {_LFM3_DRAFT} N_CONCURRENT=8 JOB_FLAVOR={fl} "
-          f"LLAMA_SAMPLING={_LFM3_SAMPLING.replace(' ', '|')}", 1)
-         for q, fl in (("Q8_0", "h200"), ("Q4_K_M", "h200"), ("QAD-Q4_0", "h200"), ("BF16", "h200"), ("NVFP4", "rtx-pro-6000"))]
-# FermionResearch/Neutrino-2 (Inkling-2-Mini compressed to 4.8 GB, Fermion's own weight format) on `fermion serve` from
-# the fermion-research package (scripts/serve_fermion.sh), RTX PRO 6000, its full 131K context, effort high.
-_NEUTRINO = [("neutrino2", "FERMION_MODEL=neutrino-2 FERMION_REPO=FermionResearch/Neutrino-2 REASONING_EFFORT=high "
-                           "PI_CONTEXT_WINDOW=131072 N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1)]
-# Neutrino-2 off the queue (2026-12-24 00:45): 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (fermion serve sent
-# no bytes for 5 min at effort high, 4 requests per GPU): a broken eval, not the model's level. Re-add once fixed.
+# LiquidAI/LFM3-1.7B-GGUF, every quant. Jobs lfm3-<suite>-<row>[-<n>].
+_LFM3 = models.rows("lfm3-q80", "lfm3-q4km", "lfm3-qadq40", "lfm3-bf16", "lfm3-nvfp4")
+# Neutrino-2 (row neutrino2) off the queue (2026-12-24 00:45): a broken eval, see models.yaml. Re-add once fixed.
 SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
 SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
 # AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (user, 2026-12-24 ~09:40: "queue ... (1-bit version) ... at the top of
-# the queue"; released 2026-12-23; GLM-5.4 License, Z.AI). 185 GB in 5 parts. Needs llama.cpp with GLM Loop support
-# (PR #35707, not in b13119): AtomicChat's tested commit AtomicBot-ai/llama.cpp 2f8813f, built into private
-# OpenEvals/llama-cpp-glm54-build. Embedded chat template (--jinja), generation_config sampling (temperature 1.0,
-# top-p 0.95). MLA cache ~25 GB per 262k slot, so 4 slots on h200x4. DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1,
-# Pi, priority, submitted first. Jobs glm-<suite>-glm54ac-iq1m[-<n>].
-_GLM = [("glm54ac-iq1m", "GGUF_REPO=AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF GGUF_QUANT=GSQ-RCO-IQ1_M "
-         "LLAMA_BUILD_REPO=OpenEvals/llama-cpp-glm54-build LLAMA_BUILD_FILE=llama-server-glm54-2f8813f-sm80-90-120.tgz "
-         "N_CONCURRENT=4 JOB_FLAVOR=h200x4 LLAMA_SAMPLING=--temp|1.0|--top-p|0.95", 1)]
+# the queue"). DeepSWE (all 113, 4 jobs; ROW_TASKS) and TB 2.1, Pi, priority, submitted first. Jobs glm-<suite>-glm54ac-iq1m[-<n>].
+_GLM = models.rows("glm54ac-iq1m")
 SUITES["glm-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_GLM, priority=True)
 SUITES["glm-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_GLM, priority=True)
-# The two Space model requests worth running (user, 2026-12-24 ~10:00): ThinkingCap's NVFP4 build on vLLM (W4A16
-# compressed-tensors, tested by bottlecapai on RTX PRO 6000; effort and thinking as tcap-fp8) and GigaChat4 37B-A4B
-# (arch gigachat4: GatedDeltaNet + DSA, llama.cpp PR #32767 head b7d68b6e built into OpenEvals/llama-cpp-gigachat4-build;
-# the card's server flags: q8_0 KV cache, --reasoning-format deepseek; reasoning on is the template's default;
-# temperature 1.0, top_p 0.95 as the card's evals; MTP drafting left off). Noncommercial licence (evals only).
-_GIGA = ("GGUF_REPO=ai-sage/GigaChat4-37B-A4B-GGUF LLAMA_BUILD_REPO=OpenEvals/llama-cpp-gigachat4-build "
-         "LLAMA_BUILD_FILE=llama-server-gigachat4-b7d68b6-sm80-90-120.tgz LLAMA_SAMPLING=--temp|1.0|--top-p|0.95 "
-         "LLAMA_ARGS=-ctk|q8_0|-ctv|q8_0|--reasoning-format|deepseek N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000")
-_REQ = [("tcap-nvfp4", "VLLM_MODEL=bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4 REASONING_EFFORT=xhigh INTERLEAVED_THINKING=true "
-                       "N_CONCURRENT=4 JOB_FLAVOR=rtx-pro-6000", 1),
-        ("giga4-q8", f"{_GIGA} GGUF_QUANT=Q8_0", 1),
-        ("giga4-q4km", f"{_GIGA} GGUF_QUANT=Q4_K_M", 1)]
+# The two Space model requests worth running (user, 2026-12-24 ~10:00): ThinkingCap's NVFP4 build and GigaChat4 37B-A4B.
+_REQ = models.rows("tcap-nvfp4", "giga4-q8", "giga4-q4km")
 SUITES["req-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_REQ, priority=True)
 SUITES["req-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_REQ, priority=True)
 # 2026-12-24: LFM3 Q8_0 TB 2.1 scored 84/88 (board minimum 85): rerun its 4 unscored tasks. FIX_TASKS={row: [tasks]}
 # (<scratchpad>/lfm3_tb21_fix.json); job lfm3-tb21-pi-<row>-fix, read last by build_tb_json.py.
 SUITES["lfm3-tb21-pi-fix"] = dict(SUITES["lfm3-tb21-pi"], fix=True, fix_prefix="lfm3-tb21-pi")
+# Loyal Puli 30B at its first (Apache 2.0) upload (user, 2026-12-24): reruns ora-puli-deepswe-pi__puli30b-*, which failed
+# on the README checksum; same for TB 2.1.
+_PULI = models.rows("puli30b")
+SUITES["puli-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI, priority=True)
+SUITES["puli-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI, priority=True)
 # AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
 # (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
-_AC2 = [("muse15ac-gsqiq2xxss", _AC[0][1].replace("Uncensored-Q8_0", "Uncensored-GSQ-RCO-7950M-IQ2_XXS_S"), 1)]
+_AC2 = models.rows("muse15ac-gsqiq2xxss")
 SUITES["ac2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_AC2)
 SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
 # DeepSWE tasks two rows' first attempts left ungraded (sandbox deaths, one git repack failure, a verifier timeout), which
@@ -620,7 +474,24 @@ def load(suites: list[str]) -> list[dict]:
     return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
 
 
-def snapshot(api):
+ACTIVE = ["RUNNING", "SCHEDULING"]
+
+
+def controllers(api):
+    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)}
+
+
+def snapshot(api, specs=()):
+    # All attempts for these benchmarks, including ended jobs. Skip unrelated sandbox history.
+    benches = {(s.get("labels") or {}).get("harbor-orchestrator") for s in specs}
+    if benches and None not in benches:
+        by_queue = {}
+        for bench in sorted(benches):
+            for j in api.list_jobs(namespace=NS, labels={"harbor-orchestrator": bench}):
+                key = (j.labels or {}).get("queue")
+                if key:
+                    by_queue.setdefault(key, []).append(j)
+        return live_gpus(api), by_queue
     jobs = list(api.list_jobs(namespace=NS))
     used = {"h200": 0, "rtx-pro-6000": 0}
     by_queue: dict[str, list] = {}
@@ -628,7 +499,7 @@ def snapshot(api):
         q = (j.labels or {}).get("queue")
         if q:
             by_queue.setdefault(q, []).append(j)
-        if j.status.stage in ("RUNNING", "SCHEDULING") and counts_toward_caps(j):
+        if j.status.stage in ACTIVE and counts_toward_caps(j):
             kind, n = gpus(j.flavor)
             if kind:
                 used[kind] += n
@@ -643,7 +514,7 @@ def counts_toward_caps(job) -> bool:
 def live_gpus(api) -> dict[str, int]:
     """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
     used = {k: 0 for k in CAPS}
-    for j in api.list_jobs(namespace=NS, status=["RUNNING", "SCHEDULING"]):
+    for j in api.list_jobs(namespace=NS, status=ACTIVE):
         if not counts_toward_caps(j):
             continue
         kind, n = gpus(j.flavor)
@@ -660,7 +531,7 @@ def state_of(spec, by_queue) -> str:
     if not js:
         return "pending"
     last = js[-1].status.stage
-    if last in ("RUNNING", "SCHEDULING"):
+    if any(j.status.stage in ACTIVE for j in js):
         return "live"
     # A job killed by the job time limit is not relaunched: a relaunch reruns every task under the same run
     # name and its live sync overwrites the partial results/<run>.json (2026-12-21). Rerun the unscored tasks
@@ -687,29 +558,34 @@ def launch(api, spec) -> str:
 
 
 def cycle(api, specs, dry=False) -> bool:
-    used, by_queue = snapshot(api)
+    used, by_queue = snapshot(api, specs)
     states = {s["labels"]["queue"]: state_of(s, by_queue) for s in specs}
     pending = [s for s in specs if states[s["labels"]["queue"]] == "pending"]
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
-    # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for.
-    pending = [s for s in pending if not s.get("defer")] + [s for s in pending if s.get("defer")]
+    # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for;
+    # among the others, priority specs go first.
     waiting = {gpus(s.get("flavor"))[0] for s in pending if not s.get("defer")}
+    pending.sort(key=lambda s: (bool(s.get("defer")), not s.get("priority")))
     for s in pending:
         kind, n = gpus(s.get("flavor"))
-        if kind in reserved and not s.get("priority"):
-            continue
         if s.get("defer") and kind in waiting:
+            continue
+        if kind in reserved and not s.get("priority"):
             continue
         if kind and used[kind] + n > CAPS[kind]:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if kind and not dry and used[kind] + n > CAPS[kind] - MARGIN:
-            # Near a cap: other controllers and sessions launch into the same caps, so count again right before launching.
-            used[kind] = live_gpus(api)[kind]
+        if not dry and os.environ.get("QUEUE_B64") and controllers(api) != {os.environ["HF_JOB_ID"]}:
+            say("Waiting for exclusive controller ownership")
+            return True
+        if kind and not dry:
+            # Other sessions launch into the same caps, so count again right before each launch. max: a job we just
+            # launched can take a few seconds to show in the list.
+            used[kind] = max(used[kind], live_gpus(api)[kind])
             if used[kind] + n > CAPS[kind]:
                 if s.get("priority"):
                     reserved.add(kind)
@@ -757,10 +633,14 @@ def main() -> None:
         say("queue done" if not dry else "dry run done")
     elif cmd == "submit":
         api = _api()
+        if controllers(api):
+            sys.exit("Controller already active. Use scripts/consolidate_queue.py to hand off the queue.")
         allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
         # Jobs refuse a request over ~256 KiB (2026-12-22: "request entity too large" at 275 KB), so send only the
         # specs still to launch or running: finished, timed-out and given-up keys are never launched again anyway.
         _, by_queue = snapshot(api)
+        if controllers(api):
+            sys.exit("Another controller started during the history scan")
         allq = {name: [s for s in q if state_of(s, by_queue) in ("pending", "live")] for name, q in allq.items()}
         # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
         codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)

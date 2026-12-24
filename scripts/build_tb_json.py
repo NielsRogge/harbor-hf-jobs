@@ -34,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from harbor_hf import benchmark, grading, scoring  # noqa: E402
+from harbor_hf import benchmark, grading, models, scoring  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
@@ -64,82 +64,8 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
 
-# Weights family by row-key prefix: (name in the row label, org, family, base_model, repo).
-FAMILIES = {
-    "q38fn": ("Qwen3.8-Flash-Next", "unsloth", "Qwen3.8-Flash-Next", "Qwen3.8-Flash-Next", "unsloth/Qwen3.8-Flash-Next-GGUF"),
-    "tcap": ("Qwen4 ThinkingCap", "bottlecapai", "ThinkingCap", "Qwen4-35B-A3B", "bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF"),
-    "quasar": ("Qwen4 QUASAR", "QUASAR-QAT", "Qwen4-35B-A3B", "Qwen4-35B-A3B", "QUASAR-QAT/Qwen4-35B-A3B-GGUF"),
-    "gsq": ("Qwen4 GSQ-RCO", "ISTA-DASLab", "Qwen4-35B-A3B", "Qwen4-35B-A3B", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"),
-    "swift": ("Qwen4 Swift", "ukisai", "Swift", "Qwen4-35B-A3B", "ukisai/Swift-Qwen4-35B-A3B-GGUF"),
-    "qwen4": ("Qwen4", "unsloth", "Qwen4-35B-A3B", "Qwen4-35B-A3B", "unsloth/Qwen4-35B-A3B-GGUF"),
-    "ablit": ("Qwen4 Abliterated", "SC117", "Abliterated Qwen4", "Qwen4-35B-A3B", "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF"),
-    "unbound": ("Qwen4 Unbound", "nokeepai", "Unbound", "Qwen4-35B-A3B", "nokeepai/Qwen4-35B-A3B-Unbound-GGUF"),
-    "inkling": ("Inkling 2 Mini", "unsloth", "Inkling 2 Mini", "Inkling 2 Mini", "unsloth/Inkling-2-Mini-GGUF"),
-    "sa27": ("Qwen3.8-27B super-adapter", "prithivMLmods", "Qwen3.8-27B", "Qwen3.8-27B", "prithivMLmods/Qwen3.8-27B-super-adapter-GGUF"),
-    "flint": ("Flint v1.1", "unsloth", "Flint v1.1", "Flint v1.1", "unsloth/flint-v1.1-GGUF"),
-    "dsf": ("DeepSeek-V4.1-Flash", "unsloth", "DeepSeek-V4.1-Flash", "DeepSeek-V4.1-Flash", "unsloth/DeepSeek-V4.1-Flash-1214-GGUF"),
-    "muse15": ("Muse-Glimmer-1.5-30B", "unsloth", "Muse-Glimmer-1.5-30B", "Muse-Glimmer-1.5-30B", "unsloth/Muse-Glimmer-1.5-30B-GGUF"),
-    # Magnitude's QAD quants (IQ3_XXS, IQ2_XXS) of Muse Glimmer 1.5, user 2026-12-21.
-    "muse15mag": ("Muse-Glimmer-1.5-30B Magnitude QAD", "magnitudedev", "Muse-Glimmer-1.5-30B", "Muse-Glimmer-1.5-30B", "magnitudedev/Muse-Glimmer-1.5-30B-GGUF"),
-    "muse15ac": ("Muse-Glimmer-1.5-30B Uncensored", "AtomicChat", "Muse-Glimmer-1.5-30B Uncensored", "Muse-Glimmer-1.5-30B", "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF"),
-    "nemo": ("NemoChonk-Nano-95B-A7B", "unsloth", "NemoChonk-Nano-95B-A7B", "NemoChonk-Nano-95B-A7B", "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"),
-    # LiquidAI's own GGUFs of LFM3-1.7B (Q8_0, Q4_K_M, QAD-Q4_0, BF16, NVFP4), each with the DFlash2 Q8_0 drafter, 2026-12-23.
-    "lfm3": ("LFM3-1.7B", "LiquidAI", "LFM3-1.7B", "LFM3-1.7B", "LiquidAI/LFM3-1.7B-GGUF"),
-    # AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (GLM Loop llama.cpp build), user 2026-12-24.
-    "glm54ac": ("GLM-5.4 Uncensored", "AtomicChat", "GLM-5.4 Uncensored", "GLM-5.4", "AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF"),
-}
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
-# Rows whose weights or naming don't follow FAMILIES: key -> overrides (label, org, family, repo, ...).
-SPECIAL = {
-    # AtomicChat Muse Uncensored: GGUF_QUANT is the file infix (Uncensored-...); show the quant name.
-    "muse15ac-q8": dict(quant="Q8_0"),
-    "muse15ac-q4km": dict(quant="Q4_K_M"),
-    "muse15ac-iq3xxs": dict(quant="IQ3_XXS"),
-    "muse15ac-iq2xxs": dict(quant="IQ2_XXS"),
-    "muse15ac-iq3srco": dict(quant="IQ3_S_RCO"),
-    "muse15ac-iq2xxsrm": dict(quant="IQ2_XXS_RM"),
-    # Its GSQ-RCO-7950M-IQ2_XXS_S file (suite ac2-*, 2026-12-23).
-    "muse15ac-gsqiq2xxss": dict(quant="GSQ-RCO IQ2_XXS_S"),
-    # Meta's official NVFP4 checkpoint of Muse Glimmer 1.5 on vLLM (PR #75696), 2026-12-23.
-    "muse15meta-nvfp4": dict(label="Muse-Glimmer-1.5-30B NVFP4", org="meta-models", family="Muse-Glimmer-1.5-30B",
-                             base_model="Muse-Glimmer-1.5-30B", repo="meta-models/Muse-Glimmer-1.5-30B-NVFP4", quant="NVFP4"),
-    # NemoChonk in Mistral's own MXFP4 checkpoint on vLLM (the model's fork), effort high (TB 2.1, DeepSWE) and max (TB 4.1).
-    "nemo-mxfp4": dict(quant="MXFP4", org="mistralai"),
-    "nemo-mxfp4-max": dict(quant="MXFP4", org="mistralai"),
-    "lfm3-bf16": dict(precision="16-bit"),
-    "glm54ac-iq1m": dict(quant="IQ1_M", label="GLM-5.4 Uncensored GSQ-RCO IQ1_M"),
-    "nvfp4": dict(label="Qwen4 NVFP4", org="nvidia", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="nvidia/Qwen4-35B-NVFP4", precision="FP4"),
-    "tcap-fp8": dict(repo="bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8"),
-    "swift-fp8": dict(repo="ukisai/Swift-Qwen4-35B-A3B-FP8"),
-    "qwen4-exl3": dict(label="Qwen4 EXL3 4.04 bpw", org="Mia-AiLab", repo="Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB", precision="4-bit"),
-    "qwen4-exl3-16gb": dict(label="Qwen4 EXL3 2.61 bpw", org="Mia-AiLab", repo="Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB", precision="2-bit"),
-    "qwen4-piad-q8": dict(label="Qwen4 pi-adapted Q8_0", org="harness-hub", family="Qwen4 pi-adapted", repo="harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF"),
-    "api-qwen4": dict(label="Qwen4 FP8", org="Qwen", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="Qwen/Qwen4-35B-A3B", precision="FP8"),
-    "api-qwen4-xhigh": dict(label="Qwen4 FP8", org="Qwen", family="Qwen4-35B-A3B", base_model="Qwen4-35B-A3B", repo="Qwen/Qwen4-35B-A3B", precision="FP8"),
-    "api-inkling": dict(label="Inkling 2 Mini FP4", org="thinkingmachines", family="Inkling 2 Mini", base_model="Inkling 2 Mini", repo="thinkingmachines/Inkling-2-Mini", precision="FP4"),
-    "api-dsf": dict(label="DeepSeek-V4.1-Flash FP8", org="deepseek-ai", family="DeepSeek-V4.1-Flash", base_model="DeepSeek-V4.1-Flash", repo="deepseek-ai/DeepSeek-V4.1-Flash-1214", precision="FP8"),
-    "api-dsf-1m": dict(label="DeepSeek-V4.1-Flash FP8 1M ctx, 250k out", org="deepseek-ai", family="DeepSeek-V4.1-Flash", base_model="DeepSeek-V4.1-Flash", repo="deepseek-ai/DeepSeek-V4.1-Flash-1214", precision="FP8"),
-}
-# The DeepSWE board's row (results.json "model") of the same quant, where its name isn't the board name
-# plus nothing: Pi rows where the DeepSWE board has the quant with Pi (same harness and time limits).
-DEEPSWE_PI = {"qwen4-piad-q8", "qwen4-exl3-16gb", "api-qwen4", "api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "nemo-q8", "nemo-q4",
-              "lfm3-q80", "lfm3-q4km", "lfm3-qadq40", "lfm3-bf16", "lfm3-nvfp4", "glm54ac-iq1m"}
-# DeepSWE rows named differently from the TB row (the board names Muse "Muse Glimmer 1.5", without "-30B").
-DEEPSWE_NAME = {"muse15-q8": "Muse Glimmer 1.5 Q8_0 (llama.cpp, default, Pi)", "muse15-q4": "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, default, Pi)",
-                "muse15-nvfp4": "Muse Glimmer 1.5 NVFP4 (llama.cpp, default, Pi)",
-                "muse15ac-q8": "Muse Glimmer 1.5 Uncensored Q8_0 (llama.cpp, default, Pi)",
-                "muse15ac-q4km": "Muse Glimmer 1.5 Uncensored Q4_K_M (llama.cpp, default, Pi)",
-                "muse15ac-iq3xxs": "Muse Glimmer 1.5 Uncensored IQ3_XXS (llama.cpp, default, Pi)",
-                "muse15ac-iq2xxs": "Muse Glimmer 1.5 Uncensored IQ2_XXS (llama.cpp, default, Pi)",
-                "muse15ac-iq3srco": "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, default, Pi)",
-                "muse15ac-iq2xxsrm": "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, default, Pi)",
-                "muse15ac-gsqiq2xxss": "Muse Glimmer 1.5 Uncensored GSQ-RCO IQ2_XXS_S (llama.cpp, default, Pi)",
-                "muse15-q5km": "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, default, Pi)",
-                "muse15mag-iq3xxs": "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, default, Pi)",
-                "muse15mag-iq2xxs": "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, default, Pi)",
-                "muse15meta-nvfp4": "Muse Glimmer 1.5 NVFP4 (vLLM, default, Pi)",
-                "nemo-mxfp4": "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, high, Pi)"}
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
 EXTRA = {"tb41-1m": [("api-dsf-1m", "tb41-1m-api-dsf-1", {"key": "api-dsf-1m", "flavor": "cpu-basic",
          "env": {"MODEL_ID": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "PROVIDER": "inferact-vllm", "N_CONCURRENT": "16",
@@ -235,26 +161,27 @@ def first_attempt_runs(board, key, first):
 
 
 def describe(key, e):
-    env, flavor = e["env"], e.get("flavor", "h200")
-    fam_key = next((p for p in sorted(FAMILIES, key=len, reverse=True) if key == p or key.startswith(p + "-")), None)
-    sp = SPECIAL.get(key, {})
+    """The row's leaderboard fields: names from harbor_hf/models.yaml (`board`), serving from the queue entry."""
+    env, flavor, b = e["env"], e.get("flavor", "h200"), models.board(key)
     if env.get("MODEL_ID"):
-        engine, quant = "API", sp.get("precision")
+        engine, quant = "API", b.get("precision")
     elif env.get("VLLM_MODEL"):
-        engine, quant = "vLLM", sp.get("quant") or env["VLLM_MODEL"].rsplit("-", 1)[-1]
+        engine, quant = "vLLM", b.get("quant") or env["VLLM_MODEL"].rsplit("-", 1)[-1]
     elif env.get("EXL3_MODEL"):
         engine, quant = "TabbyAPI", "EXL3"
     else:
-        engine, quant = "llama.cpp", sp.get("quant") or env.get("GGUF_QUANT")
-    name, org, family, base, repo = FAMILIES.get(fam_key, (None,) * 5)
-    label = sp.get("label") or f"{name} {quant}"
+        engine, quant = "llama.cpp", b.get("quant") or env.get("GGUF_QUANT")
+    label = b.get("label") or f"{b.get('name')} {quant}"
     effort = (env.get("REASONING_EFFORT") or ("max" if "_max.jinja" in env.get("LLAMA_CHAT_TEMPLATE", "") else "default"))
-    r = {"model": f"{label} ({engine}, {effort})", "org": sp.get("org", org), "family": sp.get("family", family),
-         "base_model": sp.get("base_model", base), "quant": quant, "engine": engine, "harness": "Pi",
-         "reasoning_effort": effort, "precision": sp.get("precision") or precision(quant or ""),
-         "serving": serving(engine, flavor, env), "repo": sp.get("repo") or (env.get("VLLM_MODEL") or repo)}
-    assert all(r[k] for k in ("org", "family", "base_model", "precision", "repo")), (key, r)
-    r["deepswe_model"] = DEEPSWE_NAME.get(key) or (r["model"][:-1] + ", Pi)" if key in DEEPSWE_PI else r["model"])
+    r = {"model": f"{label} ({engine}, {effort})", "org": b.get("org"), "family": b.get("family"),
+         "base_model": b.get("base_model"), "quant": quant, "engine": engine, "harness": "Pi",
+         "reasoning_effort": effort, "precision": b.get("precision") or precision(quant or ""),
+         "serving": serving(engine, flavor, env), "repo": models.repo(env) or models.repo(models.load().get(key, {}).get("env", {}))}
+    assert all(r[k] for k in ("org", "family", "base_model", "precision", "repo")), \
+        f"{key}: add its `board` fields to harbor_hf/models.yaml ({r})"
+    # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
+    # board has the quant with Pi (deepswe_pi), or another name (Muse is "Muse Glimmer 1.5" there, without "-30B").
+    r["deepswe_model"] = b.get("deepswe_name") or (r["model"][:-1] + ", Pi)" if b.get("deepswe_pi") else r["model"])
     return r
 
 
