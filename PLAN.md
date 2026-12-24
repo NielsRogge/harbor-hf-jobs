@@ -1447,3 +1447,7 @@ usual gitee URL-filter probe timeouts). Reasoning-history preflight: every job t
 llama.cpp; no TabbyAPI job yet). xhigh: jobs run 1bc8b0a, whose pi_agent writes thinkingLevelMap {"xhigh":"xhigh"} for
 REASONING_EFFORT=xhigh (spec env checked); Pi traces don't record the level itself. tcap-fp8-xhigh TB 2.1: 30/36 (83%)
 at 17:42. Proposed to the user: preflight to fail mode at the next queue change.
+17:58 (2026-12-24): reasoning-history preflight switched to FAIL mode (user 17:55 "yes, switch it to fail mode"): queue
+rebuilt from 88d13b8 without REASONING_HISTORY_MODE (default fail); request ~200 KiB. NEW CONTROLLER 6b2d5d2fb24e6835cb64e3f7
+(sources 6b2be735 / our dry 6b2d5d031ba84414f28f8842 / 6b2c399f / puli15 6b2d55f0b24e6835cb64cf85), 375 specs. First
+launches (rep3 dsf-q2kxl-3/-4) run the split hf_jobs code: preflight "keep", sandboxes start fine.
