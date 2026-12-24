@@ -1485,3 +1485,12 @@ approved: PR #81 gives nanb43-q8 / nanb43-q4km f16 KV, 131072 ctx per slot (Q4_K
 DeepSWE runs (nanb-deepswe-pi: bf16v + q8 + q4km; ROW_TASKS row_tasks_nanb.json maps all three to 113 tasks). Their
 running TB 2.1 jobs keep quantized KV at 262k. NEW CONTROLLER 6b2d8d57b24e6835cb6576b4 (sources 6b2be735 / our dry
 6b2d8d2ab24e6835cb6575c3 / 6b2c399f / puli15 6b2d55f0).
+21:38 CHECK (2026-12-24, helper; Space ed719e5c): published DeepSWE ThinkingCap FP8 xhigh 58.6% (65/111), DSF GSQ-RCO
+IQ1_S 66.4%, IQ2_XXS 74.1%; TB 2.1 ThinkingCap NVFP4 high 69.0, FP8 xhigh 64.8. Index 79 rows: GSQ IQ2_XXS #4 (77.40),
+IQ1_S #21, TCap FP8 xhigh #27, TCap NVFP4 high #31; rep attempts moved UD-Q2_K_XL to 81.25 (#1), UD-IQ2_XXS 77.65 (#3).
+Blocked: Muse UD-Q5_K_XL DeepSWE 98/113 (part 8 cancelled 08:38, not relaunched since). No deferrals; GigaChat4 q8
+DeepSWE 2/42 (rule at 57), q4km 1/28; Puli 1.5 TB 2.1 45.2% (31), DeepSWE 2/26. Busy slots 60%. NemoChonk A/B done: GGUF
+template 18/29, 85k tokens/task, 0 timeouts (MXFP4 22/29 88k; nemo-q8 15/28 247k 7 timeouts; nemo-q4 20/27): reported
+to the user. Nanbeige: q8 DeepSWE (f16 KV) 35-56 tok/s per request; bf16v vLLM KV cache fills (711k tokens = 2.7 x 262k),
+some 5-min windows at 0.6 tok/s, TB 2.1 3/7 hit the agent time limit; q4km TB 2.1 (old quantized KV) 4.4 tok/s per
+request. Asked the user about requeueing q4km TB 2.1 with f16 KV. TB 4.1 65/68 complete.
