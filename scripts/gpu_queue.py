@@ -486,7 +486,8 @@ SUITES["ac2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_AC2)
 # deepswe40-pi-api-qwen4-fix, which build_index_json.py already reads. quasar-q2kxl's go through deepswe-pi-mig-fix.
 _FIX_ENV = SUITES["deepswe-pi-mig-fix"]["env"]
 SUITES["nemo-deepswe-pi-fix"] = dict(SUITES["nemo-deepswe-pi"], env=_FIX_ENV, fix=True, fix_prefix="nemo-deepswe-pi", row_tasks=False)
-SUITES["api-deepswe-pi-fix"] = dict(SUITES["deepswe40-pi-fix"], env=_FIX_ENV, rows=[r for r in ROWS if r[0] == "api-qwen4"])
+SUITES["api-deepswe-pi-fix"] = dict(SUITES["deepswe40-pi-fix"], env=_FIX_ENV, fix_prefix="deepswe40-pi",
+                                    rows=[r for r in ROWS if r[0] == "api-qwen4"])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 
 
