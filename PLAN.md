@@ -1441,3 +1441,9 @@ gave permission; this session has asked the user to confirm. Until confirmed her
 Puli 1.5 with this pipeline ("Yes they did"). puli15 is now a normal row: low-score rules apply, publish when done with
 the licence's credit "Powered by Loyal Puli 1.5 by Loyal" (s.10); org LoyalAI needs logo/colour/name. PR #78 stays with
 the session that opened it. Scheduled-check prompt updated (controller 6b2d55fb, four sources, puli15, PR #77 layout).
+17:50 (2026-12-24) follow-up on the 16:56 queue: 10 new-code jobs (1bc8b0a) launched (5 tcap-fp8-xhigh H200, 2 nanb43-q4km
+RTX, rep3 q38fn-q4, puli15 by the 6b2d55fb controller); none failed early, no import errors (the only "errors" are the
+usual gitee URL-filter probe timeouts). Reasoning-history preflight: every job that ran it logged "keep" (vLLM and
+llama.cpp; no TabbyAPI job yet). xhigh: jobs run 1bc8b0a, whose pi_agent writes thinkingLevelMap {"xhigh":"xhigh"} for
+REASONING_EFFORT=xhigh (spec env checked); Pi traces don't record the level itself. tcap-fp8-xhigh TB 2.1: 30/36 (83%)
+at 17:42. Proposed to the user: preflight to fail mode at the next queue change.
