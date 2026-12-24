@@ -124,13 +124,23 @@ class BoardTest(RunsCase):
     def test_deepswe_rows(self):
         self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(errors=["RuntimeError"])}
         data = {"rows": [{"model": "M", "passed": 1, "total": 5, "pass_rate": 20.0, "org": "x"},
-                         {"model": "N", "passed": 2, "total": 5, "pass_rate": 40.0}]}
-        changes = grade_results_json.regrade(data, {"M": ["r"]}, IDS)
+                         {"model": "N", "passed": 2, "total": 5, "pass_rate": 40.0},
+                         {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0, "ci_low": 1.0}]}
+        changes, mismatched = grade_results_json.regrade(data, {"M": ["r"], "O": ["r"]}, IDS)
         self.assertEqual(data["rows"][0], {"model": "M", "passed": 1, "total": 5, "pass_rate": 50.0, "org": "x",
+                                           "ci_low": 9.5, "ci_high": 90.5,
                                            "graded_tasks": 2, "unscored_tasks": 3, "infra_errors": 1, "agent_timeouts": 0})
         self.assertEqual(data["rows"][1]["graded_tasks"], None)
         self.assertEqual(data["rows"][1]["pass_rate"], 40.0)
         self.assertEqual(changes, [("M", 20.0, 50.0, 2)])
+        # other runs than the published score's: the row keeps its numbers until someone names its runs
+        self.assertEqual((mismatched, data["rows"][2]), ([("O", 3, 1)], {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0,
+                                                                        "ci_low": 1.0, "graded_tasks": None}))
+        grade_results_json.regrade(data, {"O": ["r"]}, IDS, {"O"})
+        self.assertEqual((data["rows"][2]["passed"], data["rows"][2]["graded_tasks"]), (1, 2))
+
+    def test_wilson(self):   # PLAN.md: 83 of 113 published as 73.5 (64.6 to 80.7)
+        self.assertEqual([round(100 * x, 1) for x in grading.wilson(83 / 113, 113)], [64.6, 80.7])
 
 
 if __name__ == "__main__":

@@ -67,6 +67,13 @@ def t975(df: int) -> float:
             + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * df**3))
 
 
+def wilson(m: float, n: int) -> tuple[float, float]:
+    """95% Wilson interval of a pass rate m over n tasks, as on the DeepSWE board."""
+    z = 1.959964
+    d, c, h = 1 + z * z / n, m + z * z / (2 * n), z * math.sqrt(m * (1 - m) / n + z * z / (4 * n * n))
+    return (c - h) / d, (c + h) / d
+
+
 @dataclass
 class Row:
     """One leaderboard row on one benchmark (grade_runs)."""
