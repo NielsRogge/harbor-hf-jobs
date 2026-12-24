@@ -12,7 +12,7 @@ index the mean of the benchmarks. The index rows' `unscored` field says how the 
 attempt scored: `zero` (also when the field is missing) counts it as 0; `drop` leaves it out of the row's
 score, and a pair is compared on the tasks both rows scored.
 
-Rows are ranked by `index_v1`. Each is compared with the next row, and with the next row of the same
+Rows are ranked by `index`. Each is compared with the next row, and with the next row of the same
 base model:
 
     ahead     the 95% interval of the difference is above 0
@@ -41,8 +41,8 @@ import json
 import random
 
 DRAWS = 10000
-# The index is the plain mean of these benchmarks; index.json field with each one's task count.
-TOTALS = {"deep-swe": "deepswe_total", "terminal-bench-2-1": "tb21_total"}
+# The index is the plain mean of these benchmarks; tasks each one is scored over.
+TOTALS = {"deep-swe": 113, "terminal-bench-2-1": 88}
 INDEX_TOLERANCE = 0.1   # index points: the board rounds each component to 0.1 before averaging
 
 
@@ -71,7 +71,7 @@ def weighted(draws: dict[str, list[float]], weights: dict[str, float]) -> list[f
 
 def compare(a: dict, b: dict, data: dict, draws: int, seed: int) -> dict:
     """Row a (ranked higher) against row b."""
-    out = {"model": b["model"], "provisional": any(r.get("index_status") != "official" for r in (a, b))}
+    out = {"model": b["model"], "provisional": any(r.get("status") != "official" for r in (a, b))}
     for r in (a, b):
         if reason := problem(r, data):
             return out | {"verdict": "unknown", "reason": f"{r['model']}: {reason}"}
@@ -104,8 +104,8 @@ def problem(row: dict, data: dict) -> str | None:
             raise ValueError(f"{row['model']}: {b} rewards for tasks outside its task list: {sorted(stray)[:3]}")
     means = {b: list(scores(row, b, data).values()) for b in weights}
     [index] = weighted({b: [sum(m) / len(m)] for b, m in means.items()}, weights)
-    if abs(index - row["index_v1"]) > INDEX_TOLERANCE:
-        return f"its rewards give an index of {index:.1f}, the board shows {row['index_v1']:.1f}"
+    if abs(index - row["index"]) > INDEX_TOLERANCE:
+        return f"its rewards give an index of {index:.1f}, the board shows {row['index']:.1f}"
     return None
 
 
@@ -119,7 +119,7 @@ def build(data: dict, draws: int = DRAWS, seed: int = 0) -> dict:
     tasks, weights = data["tasks"], data["weights"]
     if data.get("unscored", "zero") not in ("zero", "drop"):
         raise ValueError(f"unscored must be zero or drop, got {data['unscored']!r}")
-    rows = sorted((r for r in data["rows"] if r.get("index_v1") is not None), key=lambda r: -r["index_v1"])
+    rows = sorted((r for r in data["rows"] if r.get("index") is not None), key=lambda r: -r["index"])
     out = []
     for i, r in enumerate(rows):
         pair = functools.cache(lambda j: compare(r, rows[j], data, draws, seed))
@@ -128,8 +128,8 @@ def build(data: dict, draws: int = DRAWS, seed: int = 0) -> dict:
         nxt = pair(i + 1) if below else None
         same = None if base is None else pair(base)
         lead = None if problem(r, data) else next((j for j in below if pair(j)["verdict"] == "ahead"), None)
-        out.append({"rank": i + 1, "model": r["model"], "base_model": r.get("base_model"), "index_v1": r["index_v1"],
-                    "index_status": r.get("index_status"), "attempts": attempts(r, tasks),
+        out.append({"rank": i + 1, "model": r["model"], "base_model": r.get("base_model"), "index": r["index"],
+                    "status": r.get("status"), "attempts": attempts(r, tasks),
                     "vs_next": nxt, "vs_next_same_base": same,
                     "first_ahead": None if lead is None else {"rank": lead + 1, "model": rows[lead]["model"]}})
     return {"rows": out, "meta": {
@@ -143,14 +143,15 @@ def build(data: dict, draws: int = DRAWS, seed: int = 0) -> dict:
 def load(index: dict, outcomes: dict) -> dict:
     """build()'s input from index.json and the outcomes behind it."""
     rows = [r | {"rewards": outcomes.get(r["model"])} for r in index["rows"]]
-    rules = {r.get("unscored") or "zero" for r in rows if r.get("index_v1") is not None} or {"zero"}
+    if not any(r.get("index") is not None for r in rows):
+        raise ValueError("no ranked row: index.json has no `index` value")
+    rules = {r.get("unscored") or "zero" for r in rows if r.get("index") is not None}
     if len(rules) > 1:
         raise ValueError(f"the index mixes rules for unscored tasks: {sorted(rules)}")
     [unscored] = rules
     tasks = {}
-    for b, field in TOTALS.items():
+    for b, total in TOTALS.items():
         names = sorted({t for o in outcomes.values() for t in o.get(b, {})})
-        [total] = {r[field] for r in rows}
         if len(names) > total:
             raise ValueError(f"{b}: rewards for {len(names)} tasks, the index counts {total}")
         tasks[b] = names + [f"unscored in every row {i}" for i in range(total - len(names))]
@@ -172,7 +173,7 @@ def main(argv: list[str] | None = None) -> None:
         f.write("\n")
     for r in ties["rows"]:
         lead = f"  (first ahead of #{r['first_ahead']['rank']})" if r["first_ahead"] else ""
-        print(f"{r['rank']:3d}  {r['index_v1']:5.1f}  {r['model']}{lead}")
+        print(f"{r['rank']:3d}  {r['index']:5.1f}  {r['model']}{lead}")
         for label, c in (("next", r["vs_next"]), ("same base", r["vs_next_same_base"])):
             if c and not (label == "same base" and c is r["vs_next"]):
                 detail = c.get("reason") or f"{c['diff']:+.1f} ({c['ci_low']:+.1f} to {c['ci_high']:+.1f})"

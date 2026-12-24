@@ -59,7 +59,7 @@ SECTION = START + r"""
           const tries = Object.values(r.attempts || {});
           const run = cell(r.model);
           if (tries.length) run.append(small(`${Math.min(...tries) === Math.max(...tries) ? tries[0] : `${Math.min(...tries)}–${Math.max(...tries)}`} ${Math.max(...tries) === 1 && Math.min(...tries) === 1 ? 'attempt' : 'attempts'} per task`));
-          cell(r.index_v1.toFixed(1), 'tie-num');
+          cell(r.index.toFixed(1), 'tie-num');
           gap(tr.insertCell(), r.vs_next, false);
           gap(tr.insertCell(), r.vs_next_same_base, true);
           const lead = cell(r.first_ahead ? `#${r.first_ahead.rank}` : '—');

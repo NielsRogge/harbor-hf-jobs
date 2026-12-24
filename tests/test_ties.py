@@ -2,6 +2,7 @@
 import random
 import statistics
 import unittest
+from unittest import mock
 
 from harbor_hf import ties
 
@@ -13,7 +14,7 @@ def row(model, passed, base="m", status="official", repeat=1, **kw):
     """A row that passes the first passed[b] tasks of each benchmark, the same in every attempt."""
     rewards = {b: {t: [float(i < passed[b])] * repeat for i, t in enumerate(ts)} for b, ts in TASKS.items()}
     index = sum(W[b] * 100 * passed[b] / len(TASKS[b]) for b in W)
-    return {"model": model, "base_model": base, "index_v1": index, "index_status": status, "rewards": rewards} | kw
+    return {"model": model, "base_model": base, "index": index, "status": status, "rewards": rewards} | kw
 
 
 def build(*rows, draws=1000, **kw):
@@ -42,7 +43,7 @@ class TiesTest(unittest.TestCase):
     def test_not_compared(self):
         ok = row("ok", {"x": 60, "y": 50})
         self.assertIn("no per-task rewards", build(ok, row("none", {"x": 9, "y": 9}, rewards=None))[0]["vs_next"]["reason"])
-        c = build(ok, row("stale", {"x": 50, "y": 40}, index_v1=41.0))[0]["vs_next"]
+        c = build(ok, row("stale", {"x": 50, "y": 40}, index=41.0))[0]["vs_next"]
         self.assertEqual(c["verdict"], "unknown")
         self.assertIn("the board shows 41.0", c["reason"])
         bad = row("bad", {"x": 50, "y": 40})
@@ -64,7 +65,7 @@ class TiesTest(unittest.TestCase):
         a, b = row("a", {"x": 60, "y": 50}), row("b", {"x": 40, "y": 50})
         for i in range(80, 100):
             b["rewards"]["x"][f"x{i}"] = []   # ungraded: b's x score becomes 40/80
-        b["index_v1"] = 0.5 * 50 + 0.5 * 62.5
+        b["index"] = 0.5 * 50 + 0.5 * 62.5
         c = build(a, b, unscored="drop")[0]["vs_next"]
         self.assertAlmostEqual(c["diff"], 0.5 * (75 - 50))   # on the 80 tasks both scored
         self.assertEqual(c["verdict"], "ahead")
@@ -76,13 +77,14 @@ class TiesTest(unittest.TestCase):
         for i in range(100):
             a["rewards"]["x"][f"x{i}"] = [float(i >= 50)]
             b["rewards"]["x"][f"x{i}"] = [float(i < 20)] if i < 50 else []
-        a["index_v1"], b["index_v1"] = 56.25, 51.25
+        a["index"], b["index"] = 56.25, 51.25
         self.assertEqual(build(a, b, unscored="drop")[0]["vs_next"]["verdict"], "behind")
 
     def test_load(self):
-        index = {"rows": [{"model": m, "index_v1": v, "deepswe_total": 4, "tb21_total": 2} for m, v in (("a", 75.0), ("b", 12.5))]}
+        index = {"rows": [{"model": m, "index": v} for m, v in (("a", 75.0), ("b", 12.5))]}
         outcomes = {"a": {"deep-swe": {"t1": [1.0], "t2": [1.0, 0.0], "t3": [0.5]}, "terminal-bench-2-1": {"u1": [1.0], "u2": [1.0]}},
                     "b": {"deep-swe": {"t1": [1.0]}, "terminal-bench-2-1": {"u1": [0.0]}}}
+        self.enterContext(mock.patch.dict(ties.TOTALS, {"deep-swe": 4, "terminal-bench-2-1": 2}))
         data = ties.load(index, outcomes)
         self.assertEqual([len(t) for t in data["tasks"].values()], [4, 2])   # one deep-swe task no row scored
         self.assertAlmostEqual(ties.build(data, draws=100)["rows"][0]["vs_next"]["diff"], 62.5)
@@ -93,6 +95,8 @@ class TiesTest(unittest.TestCase):
         index["rows"][0]["unscored"] = "zero"
         with self.assertRaises(ValueError):
             ties.load(index, outcomes)
+        with self.assertRaises(ValueError):
+            ties.load({"rows": [{"model": "a", "index_v1": 75.0}]}, outcomes)   # another name for the index
 
     def test_no_task_names_in_output(self):
         self.assertNotIn("x0", str(build(row("a", {"x": 60, "y": 50}), row("b", {"x": 20, "y": 20}))))
