@@ -144,6 +144,15 @@ class BuildIndexTest(unittest.TestCase):
         keys = {k for k, _, _ in tb.queue_rows(tb.BOARDS["tb21"])}
         self.assertEqual(set(queue_suites.REPEAT_ROWS) - keys, set())
 
+    def test_retired_rows_leave_the_tb21_board_and_index(self):
+        # nemo-q8 / nemo-q4 were replaced by their GGUF-template reruns; the DeepSWE regrade still maps them
+        retired = tb.BOARDS["tb21"]["retired"]
+        cfg = {"suites": ["s"], "retired": retired}
+        entries = [{"key": k, "env": {}} for k in ("nemo-q8", "nemo-q8-gt", "nemo-q4")]
+        with mock.patch.object(tb, "suite_entries", return_value=entries):
+            self.assertEqual([k for k, _, _ in tb.queue_rows(cfg)], ["nemo-q8-gt"])
+            self.assertEqual([k for k, _, _ in tb.queue_rows({**cfg, "retired": ()})], ["nemo-q8", "nemo-q8-gt", "nemo-q4"])
+
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
         # Diagnostic suites that no board reads are listed here instead.
