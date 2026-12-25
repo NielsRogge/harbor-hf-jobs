@@ -1826,3 +1826,27 @@ request at 4 slots (estimate, not measured), which at DeepSWE's ~70k output toke
 Full sabi evals NOT queued (user decision pending). #63 first launch: rq-tb21-pi-nemogsq-iq3s (job 6b2ee28fb24e6835cb69b426,
 RTX, 21:39): 4 x 262144 fits on the RTX PRO 6000, b13464 build, preflight keep, 50-110 tok/s per request, 22 trials through
 the verifier by 22:27. The other rq specs wait for RTX GPUs (15/15).
+
+22:00-22:50 (overnight decisions; PRs #115, #117 merged). OFF: queue_suites OFF_KEYS (exact queue keys, state "off", boards still
+read finished results): rep3-tb21-pi__gsq-q3kxl, __muse15mag-iq2xxs, __qwen4-exl3 (user "Yes": outside the index top 30) and
+rep3-tb21-pi__qwen4-q8 (outside the top 30; ran all 88, archive uploaded, results/<job>.json from the live sync has 84 of 88; ERROR on
+a 429 in the final sync, so it would have rerun from scratch). No rep2 spec of a row outside the top 30 is pending (rep2/rep3
+DeepSWE parts of gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3 and their rep2 TB 2.1 were already running: left to finish).
+FIX: rep3-deepswe-pi-fix (job rep3-deepswe-pi-q38fn-q2-fix, h200): the 5 unscored q38fn-q2 3rd-attempt DeepSWE tasks (kombu-single-
+active-consumer-priority, kombu-virtual-queue-dead-lettering, onedump-dump-encryption-pipeline, pebble-durability-wait-apis: sandbox
+deaths; pwntools-tube-multiplexing: verifier timeout), all cpu-xl sandboxes (<scratchpad>/q38fn_q2_rep3_fix.json), priority.
+nanb-deepswe-pi-fix (job nanb-deepswe-pi-nanb43-bf16v-fix, h200, same vLLM serving): Nanbeige BF16's 6 sandbox-death tasks
+(<scratchpad>/nanb_bf16v_fix.json), cpu-xl; launched 22:27. Nanbeige Q4_K_M fixes not yet (24h limit hits 23:36-01:18).
+UPLOADS: harbor_hf.run.final_upload retries the final sync + archive for FINAL_UPLOAD_HOURS (6), then parks the job dir in private
+OpenEvals/harbor-upload-fallback (deferred/<traces repo>/<job>-<time>.tar.gz), logs "FINAL UPLOAD DEFERRED <path>" and exits 0, so a
+finished run is never relaunched over 429s (jobs launched after PR #115 only). Push parked runs: `python -m harbor_hf.upload_fallback
+push [--dry-run]` (moves them to pushed/). Check the fallback dataset now and then.
+SABI (#82, pre-approved "full evals if its probe is clean and fast enough"; probe 6b2ee1fdb24e6835cb69af8e clean, 6/8 TB 2.1): row
+sabi15-q8 (Q8_0, LoopRes build, 4 x 262144, JOB_FLAVOR h200, one GPU) added to rq-tb21-pi / rq-deepswe-pi (ROW_TASKS
+row_tasks_rq.json + sabi15-q8, 4 parts). Jobs rq-tb21-pi-sabi15-q8, rq-deepswe-pi-sabi15-q8-<n>. Board: Sabi-Noema-1.5, org sabicap
+(NEW ORG: publish helper adds logo/colour/display name at first publish), base Qwen3.8-27B (LoopRes R=2 fine-tune), quant Q8_0,
+Apache 2.0; add sabi15-q8 to SUITE_ROWS["rq-tb21-pi"] at publish.
+Swaps (swap_night.sh, then swap_sabi.sh; rebuild_submit_wt.sh backup .bak-night: build lines nanb-deepswe-pi-fix, rep3-deepswe-pi-fix,
+submitted right after nanb-deepswe-pi / nemogt-deepswe-pi-fix): 22:26 controller 6b2eed971ba84414f294370a (dry 6b2eed6a), then
+NEW CONTROLLER 6b2ef227b24e6835cb69d372 (dry 6b2ef1fa1ba84414f2943d50; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 396 specs, request ~224 KiB), READY, sources retired. H200 50/50, RTX 15/15 at 22:46.
