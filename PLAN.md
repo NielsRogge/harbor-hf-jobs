@@ -1757,3 +1757,30 @@ comparators (same digest): DSF 63.0, Qwen4 53.3, Hy4.1 58.7, Muse 57.3. A CPU jo
 tok/s); local.py was checked end to end against a mock server instead.
 
 21:30: DECISION (user): AutomationBench local runs use each model's DEFAULT reasoning effort, same as the Pi evals (not the API runs' high/xhigh/max). The API rows in OpenEvals/automationbench-results ran at higher effort, so local-vs-API gaps partly reflect effort; note this wherever they're compared.
+
+DECISION (user, 2026-12-25 ~20:40): "I would only queue second and third attempts for the current top 30 on the index. After
+that, we can start doing AutomationBench quant evaluations (again, starting with the current top 30 on the index)." Repeats
+(DeepSWE-113 + TB 2.1, Pi) only for the index top 30 (Space index.json of the 18:38 publish); AutomationBench quant evals for
+the same top 30 come next. 21:45 (helper): PR #110 adds the 16 top-30 rows not yet in REPEAT_ROWS (REPEAT_TOP30, index order:
+dsfgsq-iq2xxs, nemo-q4-gt, nemo-mxfp4, muse15-q5km, nemo-q8-gt, muse15-q5kxl, dsfgsq-iq1m, muse15gsq-iq3s, muse15meta-nvfp4,
+muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15gsq-iq2s, api-glm54, dsfgsq-iq1s, muse15ac-iq3xxs, tcap-nvfp4-xhigh) to rep2/rep3,
+settings = their first attempt's (models.rows; checked flavor + env equal to n3/n3nemo/nemogt/metanv/apiglm/xh/mag specs: -gt
+rows GGUF template, tcap xhigh, GLM-5.4 on cpu-basic/Modal). PR #111: no TB 2.1 repeats for the 3 dsfgsq rows: n3-tb21-pi gave
+them parts 4 (models.yaml) with no task subset, so each of their 4 TB 2.1 jobs ran all 88 tasks (= 4 attempts already; the board
+reads them as 1, last trial wins). TODO (builder, not done): read n3-tb21-pi-dsfgsq-<q>-1/-2/-3 as TB 2.1 attempts 1/2/3.
+DeepSWE split <=15 tasks (FINE_ROWS rep2/rep3, ROW_TASKS row_tasks_rep.json now has all 16 rows). Queued: DeepSWE 16 rows x 2
+attempts x 8 parts = 256 jobs + TB 2.1 13 rows x 2 = 26 jobs (282): H200 = 3 dsfgsq (h200x2) + 3 NemoChonk (h200): 96 DeepSWE
++ 6 TB jobs; RTX PRO 6000 (spill to H200) = 9 Muse/ThinkingCap rows: 144 + 18; cpu-basic API = GLM-5.4: 16 + 2 (all 18 GLM
+jobs run at once, 16 requests each on Modal: watch for provider 429s). Not priority, not deferred, after the existing rep specs.
+Estimate from the rows' first attempts: ~230 H200-h + ~250 RTX-h per attempt -> ~460 H200-h + ~500 RTX-h (~960 GPU-h) for
+both; at the full 50 + 15 caps alone ~15 h, realistically 1.5-2 days with the priority work ahead (requests, probes, TB 4.1
+gaps) and straggler tails. The 14 top-30 rows already in REPEAT_ROWS: every rep key completed, running or pending (none
+missing). Rep3 DeepSWE muse15-nvfp4 (111 scored) and muse15mag-iq3xxs (113) ended after the 18:38 build: 3 full attempts.
+q38fn-q2 rep3 DeepSWE ended at 108/113 scored (5 errors): below the 110 repeat minimum, so the index ignores it until its 5
+tasks are rerun (not queued). rep3-tb21 q38fn-q4 hit ERROR on the TB-traces 429s and was relaunched by the controller (reruns
+all 88). Rows outside the top 30 still in REPEAT_ROWS with pending specs (rep3-tb21 gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3):
+left as is, ask the user whether to drop them. Swap swap_top30.sh (backup rebuild_submit_wt.sh.bak-top30): NEW CONTROLLER
+6b2ee39bb24e6835cb69b69a (our dry 6b2ee36e1ba84414f2942305; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 419 specs, request ~223 KiB), READY, sources retired; it replaced 6b2edea11ba84414f2941906. H200 50/50, RTX
+15/15 at 21:44; the 16 GLM DeepSWE parts launched at once. Monitor Space: queued_runs reads the controller's QUEUE_B64, so the
+new specs show as Attempt 2/3 with the rep note.
