@@ -1700,3 +1700,5 @@ traces commit fine. TB runs that finished (rep3-tb21 q38fn-q4, quasar-q4xl, abli
 H200s retrying (q38fn-q4 spent its 17-try budget and started over); hy41 TB 2.1 has started all 88 tasks but nothing newer than 40
 trials is on the Hub. Busy slots 45% (101/223, 58 jobs); H200 50/50, RTX 15/15 (controller 6b2e97c5, 19:04). No new ERROR jobs since
 15:38. TB 4.1: 65 of 70 rows done. Phase 8: DeepSWE 25/14, TB 2.1 15/10. No API rows ran.
+
+19:50: TB traces dataset squashed (22,736 -> 1 commit, user OK) but 429s continue: cause is the commit RATE (~25 TB jobs live-syncing every 60 s), not history. PR #107: live uploads every 15 min (LIVE_UPLOAD_INTERVAL) with backoff+jitter; applies to newly launched jobs only.
