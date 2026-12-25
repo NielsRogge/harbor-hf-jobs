@@ -1502,3 +1502,23 @@ scored (hide the old rows then). (2) Nanbeige Q4_K_M TB 2.1 moved to suite nanbf
 cancelled old job 6b2d53e51ba84414f28f6ce8 (11 tasks, quantized KV, 4.4 tok/s per request). NEW CONTROLLER
 6b2d9cb01ba84414f2904cad (sources 6b2be735 / our dry 6b2d9c981ba84414f2904c8d / 6b2c399f / puli15 6b2d55f0), 348 specs,
 H200 50/50 RTX 15/15. Muse UD-Q5_K_XL DeepSWE part 8: requeued, pending (n3-deepswe-pi is not priority).
+NIGHT 12-24/25 DECISIONS (user 22:25: "take autonomous decisions for the night ... make your own recommended decisions"):
+01:15 (00:38 check, Space 4c78b089: index/ties only; UD-IQ2_XXS 78.50 #3, Qwen3.8-Flash-Next UD-Q4_K_XL 67.40 #19 from
+repeat attempts; no new rows ended). Decisions, PRs #84/#85, controller 6b2dc2f7b24e6835cb664400 (dry 6b2dc2cd1ba84414f290d9a6):
+- DEFERRED (user rule: first attempt <5% at half): Puli 1.5 DeepSWE 2/61 (3.3%; 63 traces checked: long normal runs
+  failing hidden tests, 2 stopped early; weak model, eval works) and GigaChat4 Q8_0 DeepSWE 2/63 (3.2%). deferred_low.json
+  now has a "deepswe" section (queue_build._bench maps DeepSWE suites). Cancelled their 8 running parts. Partial rows get
+  published with a note. GigaChat4 Q4_K_M DeepSWE (1/42) continues to 57.
+- Nanbeige Q8_0 TB 2.1 (quantized KV 262k, 18 tok/s per request): 20 agent timeouts / 38 trials -> moved to
+  nanbf16-tb21-pi (f16 KV, 131k) like Q4_K_M; cancelled job 6b2d4984. (Alternative: keep it; rejected, timeouts dominate.)
+- Hub 429s: rep3 tcap-fp8-8 lost 14 trials when its final upload hit 429 on all ~6 tries (266 429s in logs). PR #85:
+  harbor_hf/hub_retry.py (Retry-After, backoff to 5 min, ~75 min budget) for the final upload/sync; jobs launched from
+  0693331 on have it.
+- Labels (PR #85): nemo-*-gt / -tpl no longer doubled; nanb43-bf16v quant BF16.
+- Not changed: Nanbeige bf16v vLLM (2/15 DeepSWE timeouts, 1/6 TB: acceptable, keep 4 slots); Q4_K_M TB 2.1 on f16 KV
+  (3/7 timeouts, 32 tok/s): watch. NemoChonk -max TB 4.1 rows (our max template drops earlier reasoning; 21.4 / 11.2,
+  note already matches them): keep on the board with the note, no rerun tonight (TB 4.1 is outside the index; GPU time
+  goes to the -gt reruns); revisit when -gt rows finish.
+- Seen: several vLLM jobs restarted from scratch ~22:50 (same job id; Puli 1.5 TB 2.1 31 -> 9 trials, bf16v parts,
+  rep3 tcap-fp8-6/7): platform restart, no action. Busy slots 53%: rep3 tcap-fp8-1/6/7, xh nvfp4-xhigh 2/3 each have one
+  trial left. NemoChonk -gt early: q8 DeepSWE 26/38, TB 2.1 23/26; q4 DeepSWE 18/33, TB 2.1 26/28; 0 agent timeouts.
