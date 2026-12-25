@@ -1634,3 +1634,25 @@ graded_errors, so <bench>_agent_timeouts (ungraded only) is ~0. 88 of 89 index r
 no DeepSWE yet). Speeds 32-358 tok/s (llama.cpp DeepSeek GGUFs 32-36 on 2x H200, Qwen4 GGUFs 73-104, vLLM FP8 145-156, APIs
 198-277, LFM3 306-358). TB 2.1 timeouts 1-48% (median 15%), DeepSWE 0-23% (median 2%): highest Muse 1.5 Unc. IQ2_XXS 48/21, GigaChat4
 44, Inkling 2 Mini GGUFs 35-40 (DeepSWE 11-23), Puli 1.5 39. A full cold build streams ~10 GB of archives (~15 min, 8 threads).
+16:10 (15:38 check, helper; Space cf265577, built from 34f67867; no code changes; scripts <scratchpad>/c1538): published DeepSWE Muse
+Glimmer 1.5 GSQ-RCO IQ2_XS 68.1% (77/113, 113 graded; TB 2.1 74.7, row now linked), index #17 (71.40). Loyal Puli 1.5 DeepSWE with
+the fix suite (puli15-deepswe-pi-fix, all 4 parts ended): 3.7% (4/109 graded, 4 infra losses), GPU time over all 8 jobs (the 4
+cancelled first parts no longer have finished_at in the Jobs API: c0338's hours used, <scratchpad>/c1538/tools/col_puli.py;
+cancelled runs have no runs/ archive, so tokens = c0338's 66 trials + the fix runs' 43). 109 < 110: Puli stays UNRANKED, so not
+on the memory charts yet (all 4 lost tasks would need a rerun). Its row note now says the 47 tasks ran afterwards, 109 of 113, and
+"12 of the 109 trials hit the agent time limit ...; they count as 0". TB 2.1 Nanbeige4.3-3B BF16 (vLLM) 47.1 (87/88), unranked
+(DeepSWE bf16v parts 1/2 running), note "TB 2.1: 31 of 88 trials hit the agent time limit ...; 26 count as 0 and 5 passed" (counted
+from results/<run>.json graded_errors; same method reproduces Puli's 34/33/1). TB 4.1 att 2 Qwen4 UD-Q2_K_XL complete (4.0); the
+pi-adapted Q8_0 and Inkling UD-IQ1_S att-2 changes NOT published (tb41-pv2-rest jobs still running). Repeats ended: TB 2.1 att 3 Muse
+UD-Q4_K_XL 71.2, Q3.8-FN UD-Q2_K_XL 65.6, QUASAR Q8_0 62.75; DeepSWE att 2 GSQ-RCO Q3_K_XL 60.35 (#40), Muse Unc. Q8_0. 85 ranked
+rows; speed.json rebuilt (Nanbeige BF16 added). Light/dark hover + picker checks: no JS errors; all published files equal HEAD.
+Not published: Hy4.1 (no benchmark fully ended: no SUITE_ROWS PR yet), Nanbeige other rows, rep2 EXL3 (parts 6-8 running).
+Scans: no new first attempt <5% at half (Nanbeige exempt). Later attempts <5% after 25+: TB 4.1 att 2 Inkling UD-IQ1_S (~0/31, att 1
+2.0%), pi-adapted Q8_0 (att 1 8.2), Qwen4 UD-Q2_K_XL (att 1 6.0): weak rows, not broken. Busy slots 59% (142/239, 62 jobs). Idle:
+hy41-deepswe-1 28/29, 0 requests since 13:28 (~2.5 h, 1 task stuck); rep2 muse15ac-iq3srco-1/5/6 and q4km-6 0 busy (last task in the
+verifier; q4km-6 a VerifierTimeout); rep3-tb21 q38fn-q4 and quasar-q4xl finished all trials but their final traces commit keeps
+failing with Hub 429 (retry 11); HF Hub 429s on both traces datasets in most job logs. No new orchestrator ERRORs since 12:38 (1
+OOMKilled sandbox). Hy4.1: DeepSWE parts 2/4 done, ~77/108 solved; TB 2.1 40/88 (0.75), TB 4.1 8/50 (1/7), ~1.3 of 4 slots busy,
+68-79 tok/s per request, 3 agent timeouts, sandbox "endpoint in error" x5, 1 DockerfileReplayError. Qwen4 EXL3 rep2 DeepSWE: 98/113
+finished (96 scored, mean ~0.53, 2 RuntimeErrors), parts 1-5 done, 6-8 running. H200 50/50, RTX 15/15 (controller 15:49).
+TB 4.1 65/68 rows done. Phase 8: DeepSWE 22/14, TB 2.1 15/10. No API rows of ours ran since 12:38 (no provider-429 exposure).
