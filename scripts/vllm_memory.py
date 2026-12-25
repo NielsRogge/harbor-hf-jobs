@@ -20,6 +20,10 @@ Worked out as the GGUF rows' figures (the scratchpad's viz/build_rows.py): for o
             fp8_kv_cache and fp8_indexer (vLLM log: kv_cache_dtype=fp8_ds_mla), so its KV and indexer keys take half;
   working   1.5 GB, as for llama.cpp. vLLM itself reserves --gpu-memory-utilization 0.92 of the GPU and fills it with KV
             cache for many requests: these figures are the least memory to load the model and run one request, not that.
+A packed checkpoint that the runs unpacked losslessly for vLLM (Loyal Puli 1.5, `packed` in CHECKPOINTS) is counted as the
+packed file a local user loads instead, the way its GGUF rows would be: weights = the GGUF's tensors without token_embd,
+token embeddings in system RAM (unified memory only, as llama.cpp keeps them), the same KV cache, 1.5 GB of llama.cpp
+buffers. Its context is capped at the model's maximum (`max_ctx`), as the page's KV_SPLIT `at` does for Muse Glimmer 30B.
 Sizes in GB (1e9 bytes). The page rounds each part to 0.1 GB and adds them up, so its totals match vram_gb / unified_gb.
 """
 from __future__ import annotations
@@ -62,9 +66,19 @@ CHECKPOINTS = {
     # the GPU holds the unpacked size: unpack.py asserts 55,709,561,856 bytes over 627 tensors, the 202,048 x 6,656 bf16
     # embedding included (lm_head is untied and counts as weights). Text only: no vision encoder (--language-model-only).
     # The runs loaded nielsr's copy (`src`) at `rev`; its packed files match LoyalAI's, which the board links.
+    # The unpack is lossless (Loyal: the 16-bit decode matches the packed model and vLLM token for token), so the scores hold
+    # for the packed model, and the board shows the packed local footprint (`packed`): Loyal's TQ1_G GGUF, which keeps the
+    # ternary matrices bit for bit (4-bit KV projections exact; output head and embedding Q4_1) and runs on their patched
+    # llama.cpp b13449 with CPU and Apple Metal kernels (no CUDA). It is the 6.98 GB packed format as one file with GPU
+    # kernels: 7.6 GB, as the GGUF rows count theirs (tensor bytes from the header; token_embd* = `input`, the rest `core`).
+    # MLX's puli_mlx.py (2-bit in memory) peaked at 9.6 GB on a short prompt on an M5 Max; this gives 9.6 GB unified at 32k.
+    # max_ctx: the model's context (131,072, GGUF context_length), which the runs used too (VLLM_MAX_LEN, PI_CONTEXT_WINDOW).
     "LoyalAI/Loyal-Puli-1.5-30B": dict(
         rev="afd364d368f56e19ed7da748d27979fa8e6dd508", base="Muse Glimmer 1.5", src="nielsr/Loyal-Puli-1.5-30B",
-        unpacked=True, text_only=True, files=55_709_561_856, embed=2_689_662_976, ngram=0, mtp=0),
+        unpacked=True, text_only=True, files=55_709_561_856, embed=2_689_662_976, ngram=0, mtp=0, max_ctx=131072,
+        packed=dict(repo="LoyalAI/Loyal-Puli-1.5-30B-GGUF", rev="1942c4667ec1ac4ba2c64513739f3b99390ab983",
+                    file="Loyal-Puli-1.5-30B-TQ1_G.gguf", quant="TQ1_G", size=7_603_581_504,
+                    core=6_749_335_552, input=841_070_592, engine="llama.cpp")),
 }
 
 # KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
@@ -105,8 +119,13 @@ def memory(repo: str, mtp: bool | None = None) -> dict | None:
     embed, ngram, mtp_w = c["embed"] / GB, c["ngram"] / GB, (c["mtp"] / GB if mtp else 0.0)
     weights = (c["files"] - c["embed"] - c["ngram"] - c["mtp"]) / GB
     kv, mkv = KV[c["base"]], (MTP_KV.get(c["base"]) if mtp else None)
+    at = min(AT, c.get("max_ctx", AT))
+    if at < AT:   # the model's context is shorter: the KV cache at its maximum (the page caps the context selector there)
+        kv = {"lin": round(kv["lin"] * at / AT, 3), "fix": kv["fix"]}
+    if c.get("packed"):
+        return packed_memory(repo, c, kv, at)
     m = {"repo": repo, "revision": c["rev"], "weights_gb": round(weights, 2), "embed_gb": round(embed, 2),
-         "ngram_gb": round(ngram, 2), "mtp_gb": round(mtp_w, 2), "kv": dict(kv, at=AT), "mtp_kv": dict(mkv, at=AT) if mkv else None,
+         "ngram_gb": round(ngram, 2), "mtp_gb": round(mtp_w, 2), "kv": dict(kv, at=at), "mtp_kv": dict(mkv, at=at) if mkv else None,
          "kv_dtype": "fp8" if c["base"] == "NemoChonk-Nano-95B-A7B" else "bf16", "work_gb": OVERHEAD_GB}
     if c.get("unpacked"):
         m["unpacked"] = True    # a packed checkpoint that the run unpacked to bf16 before vLLM loaded it
@@ -116,6 +135,22 @@ def memory(repo: str, mtp: bool | None = None) -> dict | None:
         + (tenth(mkv["lin"] + mkv["fix"]) if mkv else 0)
     m["vram_gb"] = v / 10
     m["unified_gb"] = (v + tenth(m["ngram_gb"])) / 10
+    return m
+
+
+def packed_memory(repo: str, c: dict, kv: dict, at: int) -> dict:
+    """The packed local footprint, counted as a GGUF row: weights without token_embd on the GPU, token_embd in system RAM
+    (unified only), KV cache, 1.5 GB of llama.cpp buffers. `unpacked_gb` keeps what vLLM loaded in our runs."""
+    p = c["packed"]
+    m = {"repo": repo, "revision": c["rev"], "weights_gb": round(p["core"] / GB, 2), "embed_gb": round(p["input"] / GB, 2),
+         "embed_ram": True, "ngram_gb": 0.0, "mtp_gb": 0.0, "kv": dict(kv, at=at), "mtp_kv": None, "kv_dtype": "f16",
+         "work_gb": OVERHEAD_GB, "unpacked": True, "unpacked_gb": round(c["files"] / GB, 2), "max_ctx": at,
+         "packed": {k: p[k] for k in ("repo", "rev", "file", "quant", "engine")} | {"file_gb": round(p["size"] / GB, 1)}}
+    if c.get("text_only"):
+        m["text_only"] = True
+    v = sum(tenth(x) for x in (m["weights_gb"], kv["lin"] + kv["fix"], OVERHEAD_GB))
+    m["vram_gb"] = v / 10
+    m["unified_gb"] = (v + tenth(m["embed_gb"])) / 10
     return m
 
 
@@ -145,6 +180,8 @@ def check():
     for repo, c in CHECKPOINTS.items():
         if c.get("unpacked"):
             ok &= check_unpacked(repo, c)
+            if c.get("packed"):
+                ok &= check_packed(repo, c["packed"])
             continue
         files = {s.rfilename: s.size for s in api.model_info(repo, revision=c["rev"], files_metadata=True).siblings
                  if s.rfilename.endswith(".safetensors")}
@@ -181,6 +218,61 @@ def check_unpacked(repo: str, c: dict) -> bool:
     n = {"files": int(m.group(1)) if m else 0, "embed": q * d * 2, "ngram": 0, "mtp": 0}
     same = all(n[k] == c[k] for k in n)
     print(("ok  " if same else "DIFF"), repo, "(unpacked)", {k: (c[k], n[k]) for k in n if n[k] != c[k]} or "")
+    return same
+
+
+def gguf_tensor_bytes(repo: str, rev: str, file: str) -> tuple[int, dict[str, int]]:
+    """(file size, bytes per tensor) from a GGUF's header on the Hub, as the scratchpad's ggufsize.py: each tensor runs to
+    the next one's offset (the last to the end of the file)."""
+    import struct
+    from huggingface_hub import HfFileSystem
+    fs = HfFileSystem()
+    path = f"{repo}@{rev}/{file}"
+    size = fs.info(path)["size"]
+    with fs.open(path, "rb", block_size=16 << 20) as fh:
+        u32 = lambda: struct.unpack("<I", fh.read(4))[0]
+        u64 = lambda: struct.unpack("<Q", fh.read(8))[0]
+        string = lambda: fh.read(u64()).decode("utf-8", "replace")
+        width = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+
+        def skip(t):
+            if t == 8:
+                string()
+            elif t == 9:
+                et, n = u32(), u64()
+                for _ in range(n):
+                    skip(et)
+            else:
+                fh.read(width[t])
+        assert fh.read(4) == b"GGUF"
+        u32()
+        n_tensors, n_kv = u64(), u64()
+        align = 32
+        for _ in range(n_kv):
+            k, t = string(), u32()
+            if k == "general.alignment":
+                align = u32()
+            else:
+                skip(t)
+        infos = []
+        for _ in range(n_tensors):
+            name = string()
+            for _ in range(u32()):
+                u64()
+            u32()
+            infos.append((u64(), name))
+        data0 = -(-fh.tell() // align) * align
+    infos.sort()
+    ends = [o for o, _ in infos[1:]] + [size - data0]
+    return size, {name: e - o for (o, name), e in zip(infos, ends)}
+
+
+def check_packed(repo: str, p: dict) -> bool:
+    size, t = gguf_tensor_bytes(p["repo"], p["rev"], p["file"])
+    inp = sum(b for k, b in t.items() if k.split(".")[0] in ("token_embd", "per_layer_token_embd"))
+    n = {"size": size, "input": inp, "core": sum(t.values()) - inp}
+    same = all(n[k] == p[k] for k in n)
+    print(("ok  " if same else "DIFF"), repo, f"(packed {p['file']})", {k: (p[k], n[k]) for k in n if n[k] != p[k]} or "")
     return same
 
 
