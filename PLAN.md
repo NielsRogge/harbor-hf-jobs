@@ -1618,3 +1618,4 @@ onto H200s. H200 48/50, RTX 15/15 (12:43). Spill works: muse15ac-iq3srco-4/5/6 l
 (log): bf16v 15 solved / 95 trials, 25 timeouts; q8 10/84, 20; q4km 5/48, 18. TB 2.1 bf16v 40/82, 27; q4km 26/56, 25; q8 30/65, 28.
 TB 4.1 65/70 rows done (3 incomplete, nemo-gt x2 running). Phase 8 (index rows with >= 2 / 3 full attempts): DeepSWE 20/14, TB 2.1
 15/7.
+13:22: another session (user-requested) runs CPU-only API evals (AutomationBench, AA-Omniscience) as cpu-basic jobs labelled api-eval=1, no queue label: leave them running; they don't count toward the caps. They share provider rate limits (primeintellect Qwen4, inferact-vllm DeepSeek): if our API rows see 429s, message session_011AHARRon3uzevAZGaWDfH7.
