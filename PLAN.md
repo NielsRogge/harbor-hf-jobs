@@ -1809,3 +1809,20 @@ qwen4-q8 ~40 done in 28 min (~80/h, pass ~50%), nanb43-bf16v ~5 in 30 min (~9/h)
 (qwen4-q8). Requests: rq-tb21 nemogsq-iq3s (preflight keep), nemogsq-iq2xxs, qwen4ora-2p6, rq-deepswe nemogsq-iq3s-1 launched;
 sabi-probe running on an H200 (bench: 45 tok/s at 1 request, 32 per request x4 at 16k). H200 50/50, RTX 15/15 (controller
 6b2ee39b, 22:06). Busy slots 42% (92/219).
+22:30 #82 Sabi-Noema-1.5 PROBE RESULT (job 6b2ee1fdb24e6835cb69af8e, sabi-probe-sabi15-q8-128k; the controller spilled the RTX spec
+onto an H200, so all numbers are H200): Q8_0 loaded with the LoopRes build (b11577 = cbe28bb3c + patch); the GGUF has
+qwen35.loopres.num_loops = 2 (L16..48, 7 FP32 loopres.* tensors), and the patched loader creates those tensors only when LoopRes
+is on (llama.cpp refuses a model with unused tensors), so R=2 ran. The `loopres = R=2` print_info line is NOT in the log: this
+build logs model info only at -lv 4 (the card says so); add a one-off -lv 4 check if a log line is required. Reasoning-history
+preflight keep. bench_llama.py (cached prompt, 256 tokens): 1 request 45.4 / 43.2 tok/s at 16k / 64k; 4 concurrent 31.9 /
+27.4 tok/s per request (103 aggregate at 16k); prefill ~800-850 tok/s per request. During the agent run 24-45 tok/s per request
+(1-3 in flight). TB 2.1, 8 tasks with Pi: 6/8 (fix-git, log-summary-date-ranges, openssl-selfsigned-cert, prove-plus-comm,
+regex-log, sqlite-with-gcov; cancel-async-tasks and git-multibranch 0), 0 errors, 0 agent timeouts, 0 unparsed replies, 0
+server restarts, 27.7 min wall; agent time 1.9-19.3 min/task, 2.0k-36k output tokens/task. (Qwen3.8-27B super-adapter's TB 2.1
+run: 7/8 on the same tasks.) Recommendation: if the user wants the full evals, run them on H200 (1 GPU per job, 4 x 262144:
+96 GiB f16 KV + 27 GiB weights fit), not RTX: an RTX PRO 6000 has ~0.4x the H200's memory bandwidth, so ~10-12 tok/s per
+request at 4 slots (estimate, not measured), which at DeepSWE's ~70k output tokens per task would mean many agent timeouts
+(as Nanbeige at 6-8 tok/s). On H200 ~25-30 tok/s per request is like the DeepSeek GGUF rows (32-36), which run DeepSWE fine.
+Full sabi evals NOT queued (user decision pending). #63 first launch: rq-tb21-pi-nemogsq-iq3s (job 6b2ee28fb24e6835cb69b426,
+RTX, 21:39): 4 x 262144 fits on the RTX PRO 6000, b13464 build, preflight keep, 50-110 tok/s per request, 22 trials through
+the verifier by 22:27. The other rq specs wait for RTX GPUs (15/15).
