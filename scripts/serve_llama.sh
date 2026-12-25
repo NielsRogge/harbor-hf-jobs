@@ -23,6 +23,9 @@
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
 #   LLAMA_ARGS      extra llama-server flags
+#   LLAMA_PREBENCH_ARGS  run scripts/bench_llama.py with these options (e.g. "--concurrency 1,4") against the
+#                   server before the benchmark, in the same job (a speed probe plus a short agent run); failures
+#                   are logged and the benchmark still runs
 #   LLAMA_SERVER    llama-server binary (default /app/llama-server, as in the llama.cpp images)
 #   LLAMA_BUILD_REPO, LLAMA_BUILD_FILE  a newer llama.cpp build instead of the image's: a .tgz of build/bin
 #                   (llama-server and its .so files) in that HF repo, e.g. OpenEvals/llama-cpp-nemochonk-build
@@ -151,7 +154,7 @@ for _ in $(seq 1 360); do
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
 touch /tmp/llama-server.healthy
-grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
+grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|RS buffer|loopres|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
 # llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
@@ -190,6 +193,12 @@ if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
   # shellcheck disable=SC2086
   python3 "$REPO_ROOT/${LLAMA_BENCH_SCRIPT:-scripts/bench_llama.py}" --url "http://127.0.0.1:$PORT" ${LLAMA_BENCH_ARGS:-} || status=$?
 else
+  if [[ -n "${LLAMA_PREBENCH_ARGS:-}" ]]; then
+    echo "--- bench_llama.py before the benchmark: $LLAMA_PREBENCH_ARGS ---"
+    # shellcheck disable=SC2086
+    timeout 2h python3 "$REPO_ROOT/scripts/bench_llama.py" --url "http://127.0.0.1:$PORT" $LLAMA_PREBENCH_ARGS \
+      || echo "bench_llama.py failed (exit $?); running the benchmark anyway"
+  fi
   bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
 fi
 echo "--- llama-server log (tail) ---"

@@ -692,3 +692,49 @@
         PI_CONTEXT_WINDOW: 131072
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
+
+# Space request #63 (user, 2026-12-25 ~21:00: "Queue #63"): ISTA-DASLab's GSQ-RCO GGUFs of NemoChonk-Nano-95B-A7B, served like
+# the nemo-*-gt rows: the llama.cpp b13464 NemoChonk build, the GGUF's own chat template (it keeps earlier turns' reasoning;
+# not nemochonk_tools.jinja), effort high (the model's default), the card's sampling, no MTP draft (the -gt rows use none).
+# The BF16 token embedding (1.61 GB) stays in system RAM: llama.cpp keeps the input layer on the CPU at any -ngl. 26.5-38.3 GB
+# on the GPU: one RTX PRO 6000 each. Mistral 5 ecosystem open-weight licence, as the other NemoChonk rows.
+- env:
+    GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build
+    LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
+  board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, deepswe_pi: true}
+  rows:
+    nemogsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}, board: {quant: GSQ-RCO IQ3_S}}
+    nemogsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: GSQ-RCO IQ2_XXS}}
+
+# Space request #68 (user, 2026-12-25 ~21:00: "Queue #68"): Ora Computing's 2.6bpw GGUF of Qwen4-35B-A3B (Apache 2.0), stock
+# llama.cpp (card: b13045 or newer; the image's b13119, as every Qwen4 GGUF row), Qwen4's chat template and sampling as the
+# other Qwen4 GGUF rows. Split GGUF: GGUF_QUANT matches both files (*-Ora-2.6bpw-0000{1,2}-of-00002.gguf), llama-server loads
+# shard 1 and the rest: 11.87 GB of weights on the GPU, shard 2 is Unsloth's n-gram embedding table (11.52 GB), kept in system
+# RAM like the n-gram shard of the ISTA GSQ-RCO Qwen4 rows (same flags as those rows; the card's --lazy-mode off is not passed).
+- env:
+    GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+  rows:
+    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw}}
+
+# Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
+# LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is
+# served by llama.cpp cbe28bb3c + the repo's llama_cpp_loopres.patch (reviewed: <scratchpad>/sabi_patch_review.md), built by
+# a CPU job into the private OpenEvals/llama-cpp-loopres-build; the log must show `loopres = R=2`. KV: 24 attention layers,
+# 96 KiB/token at f16, so 4 x 262144 does not fit next to the weights on an RTX PRO 6000: the probe row uses 4 x 131072.
+# Card sampling (temp 1.0, top-p 0.95, top-k 20: the default). Probe only (suite sabi-probe), no board yet.
+- env:
+    GGUF_REPO: sabicap/sabi-noema-1.5-GGUF
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-loopres-build
+    LLAMA_BUILD_FILE: llama-server-loopres-cbe28bb-sm80-90-120.tgz
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Sabi-Noema-1.5, org: sabicap, family: Sabi-Noema-1.5, base_model: Qwen3.8-27B, deepswe_pi: true}
+  rows:
+    sabi15-q8-128k: {env: {GGUF_QUANT: Q8_0, LLAMA_CTX: 131072, PI_CONTEXT_WINDOW: 131072}}

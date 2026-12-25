@@ -379,6 +379,24 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
                                  rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"))
+# Space model requests #63 and #68 (user, 2026-12-25 ~21:00: "Queue #63 and #68"): first attempts on DeepSWE (all 113, 4 jobs
+# each; ROW_TASKS) and TB 2.1 with Pi, not priority (like the current first attempts), submitted ahead of the top-30 repeats.
+# ISTA-DASLab NemoChonk GSQ-RCO IQ3_S / IQ2_XXS and Ora Computing's Qwen4 2.6bpw, all on rtx-pro-6000. TB 4.1 only if TB 2.1
+# >= 20%. Jobs rq-<suite>-<row>[-<n>].
+_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6")
+SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ, priority=False)
+SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ, priority=False)
+# Space request #82, Sabi-Noema-1.5 (LoopRes R=2 on a patched llama.cpp): a probe, not an eval (user, 2026-12-25 ~21:00:
+# "probe #82"). One RTX PRO 6000 job, priority, diagnostic (no board reads it): bench_llama.py at 1 and 4 concurrent requests
+# before the run (LLAMA_PREBENCH_ARGS), then 8 TB 2.1 tasks with Pi at 4 slots (reasoning-history preflight, tool calls,
+# LLAMA_METRICS per-request speed). Job sabi-probe-sabi15-q8-128k.
+SABI_PROBE_TASKS = ("fix-git", "regex-log", "log-summary-date-ranges", "openssl-selfsigned-cert", "prove-plus-comm",
+                    "sqlite-with-gcov", "cancel-async-tasks", "git-multibranch")
+SUITES["sabi-probe"] = dict(SUITES["mag-tb21-pi"], priority=True, diagnostic=True,
+                           env=SUITES["mag-tb21-pi"]["env"].replace("JOB_TIMEOUT=30h", "JOB_TIMEOUT=10h"), rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
+    for k, s, p in models.rows("sabi15-q8-128k")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # AutomationBench probe on our own serving (user, 2026-12-25 ~20:10: a candidate third index benchmark; probe only, no
 # board reads it). The fixed 300-task subset of evals/api/run.py (same digest, scoring and checks as the API rows in

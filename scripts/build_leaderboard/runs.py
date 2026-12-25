@@ -13,7 +13,7 @@ BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
-                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi", "puli15-tb21-pi", "hy41-tb21-pi"],
+                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi", "puli15-tb21-pi", "hy41-tb21-pi", "rq-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None,
                  # Rows a rerun replaced on this board (and in the index, which reads this board's rows): NemoChonk Unsloth
                  # quants rerun with the GGUF's own chat template (nemo-q8-gt / nemo-q4-gt, published 2026-12-25); the
@@ -33,7 +33,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
               "req-tb21-pi": {"tcap-nvfp4", "giga4-q8", "giga4-q4km"},
               "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
-              "hy41-tb21-pi": set(), "hy41-tb41-pi": set()}  # Hy4.1-flash INT4: add "hy41f-int4" once each run ends
+              "hy41-tb21-pi": set(), "hy41-tb41-pi": set(),  # Hy4.1-flash INT4: add "hy41f-int4" once each run ends
+              # Space requests #63 / #68 (2026-12-25): add "nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6" as each run is published
+              "rq-tb21-pi": set()}
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
@@ -96,7 +98,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -126,7 +128,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-full-{k}[n]",
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
-    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41") for x in ("[n]", "-fix[n]")),
+    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq") for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial
 ]
