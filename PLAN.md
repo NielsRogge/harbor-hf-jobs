@@ -1591,3 +1591,4 @@ DECISION (user, 2026-12-25 ~10:50): ACCEPT the agent timeouts of Nanbeige4.3-3B 
 (TB 2.1: 29 of 77): no rerun with longer limits or fewer slots. When publishing these rows, add a board note per row and
 benchmark, e.g. "N of M trials hit the agent time limit (slow serving / long reasoning); they count as 0." using the
 row's <bench>_agent_timeouts count.
+10:28: NEW CONTROLLER 6b2e4501b24e6835cb67d131 (our dry 6b2e44e51ba84414f2925449; code after PR #96/#97; hy41 suites; cons RESET_KEYS for rep2 qwen4-exl3). Launched hy41 DeepSWE parts 1-2 at once; the other 4 hy41 jobs are priority and take H200s as they free.
