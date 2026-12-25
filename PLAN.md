@@ -1535,3 +1535,4 @@ NIGHT DECISIONS (04:40):
   Alternative (3 slots / 131k cap for bf16v) rejected for that reason.
 - rep3 tcap-fp8-8 (6b2db4c6) idle ~3.4 h with 2 tasks stuck in the verifier: leave it (a cancel relaunches and reruns all
   14 tasks); it ends at the verifier timeout.
+04:45: NEW CONTROLLER 6b2df3021ba84414f2915bac (our dry 6b2df2ea1ba84414f2915b77; code 38bcc6e), 286 specs. Cancelled GigaChat4 Q4_K_M DeepSWE parts: 6b2dc45fb24e6835cb66486f 6b2d406bb24e6835cb647a30 6b2d406ab24e6835cb647a2d 6b2d406ab24e6835cb647a2b 
