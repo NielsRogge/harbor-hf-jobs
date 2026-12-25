@@ -1786,3 +1786,26 @@ left as is, ask the user whether to drop them. Swap swap_top30.sh (backup rebuil
 new specs show as Attempt 2/3 with the rep note.
 
 22:00: OVERNIGHT MODE (user, 2026-12-25 ~22:00: "I'm going to sleep, ensure GPUs are kept busy, and take autonomous decisions"): take the recommended decision yourself for anything with a clear default (publishing, fix suites, broken-eval requeues, queue fill-ups within approved work: top-30 repeats, TB 4.1 gaps (TB 2.1 >= 20%), requests #63/#68; AutomationBench top-30 runs once the probes show tool calls work and the cost is sane; the #82 sabi full evals if its probe is clean and fast enough). Still never: raise caps, other GPU flavors, publish outside OpenEvals, make traces public, change the index definition/benchmark mix, publish Puli-30B 1.0, relaunch off-queue rows, post on Space discussions. Dropped (user OK): rep3-tb21 gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3 (outside top 30).
+22:15 (21:38 check, helper; Space 69ff9edc, built from 62cf46bb; PR #114; scripts <scratchpad>/c2138): published DeepSWE
+Nanbeige4.3-3B Q8_0 (llama.cpp, H200, 4 slots, 131072 ctx; nanb-deepswe-pi-nanb43-q8-1..4 all ended by 18:43) 10.8% (12/111
+graded, 2 infra), 77.5 H200-h; note "31 of 113 trials hit the agent time limit ...; 30 count as 0 and 1 passed (111 of 113 tasks
+graded)"; unranked (TB 2.1 nanbf16-tb21-pi-nanb43-q8 finished but its upload is stuck on TB 429s). viz/build_rows.py:
+PI-NANB43-Q8 (no min. memory: no KV_GB for Nanbeige, like BF16). Loyal Puli 1.5 fix-5 (6b2e9921) ended: 113/113 graded, DeepSWE
+3.5 (4/113), 9 jobs 50.2 H200-h (costs_pigpu/tokens = 18:38 values + fix-5; NOTE collect_pigpu.py OVERWRITES the key, merge by
+hand), 13/113 timeouts. PR #114 (merged): RANK_EXCEPTIONS emptied; index notes' exception sentence and its row-note sentences
+removed; Puli #80, 17.1, no rank_exception, still on both memory charts (frontier), credit and corrected CUDA note intact.
+Index: rep3 DeepSWE ended: Muse NVFP4 (llama.cpp) 72.35 -> 72.75 (#14), Magnitude QAD IQ3_XXS 69.3 -> 69.45 (#21), Qwen4 NVFP4
+65.15 -> 64.6 (#29); ranks unchanged; ties/speed rebuilt; 86 ranked. Light/dark checks (local and live): no JS errors; all files
+equal HEAD. TB boards NOT republished: nothing new on the Hub (rebuild shows only partial tb41-pv2 att-2 changes).
+TB traces: 0 commits 19:37-21:53, then ~1/min since 21:53 (final uploads of rep3-tb21 qwen4-q8, tb41-pv2-inkling-iq1-fix-1/2,
+live syncs). Still 429 for most: hy41-tb21 (all 88 done ~19:41) at final-sync retry 17 at 22:07; nanbf16-tb21-q8 idle ~5 h;
+rep2/rep3 TB jobs idle on upload. 4 orchestrators ERRORed after exhausting upload retries since 18:38 (rep3-tb21 q38fn-q4 20:08,
+quasar-q4xl 20:38, ablit-q2 20:56, tb41-pv2-qwen4-piad-q8-fix 21:18); the controller reran the 3 rep3-tb21 rows from scratch.
+48 cpu-basic HF sandboxes (harbor TB sessions created 12-24 19:23-21:40) died of the 24h job timeout 19:22-21:40 today (leaked).
+24h limit next: nanbf16-tb21-q4km at 22:31 (63/88 finished), nanb-deepswe-q4km parts at 23:36 / 00:30 / 01:18 / 01:18 (84/113
+finished, 77 scored now; ~90 at the limit) -> both need fix suites for their unscored tasks to reach 85/88 and 110/113.
+AutomationBench ab-probe (~22:00, from progress bars, approximate): dsf-q2kxl ~8 done in 52 min (~9/h -> ~30 h for 300, not 16),
+qwen4-q8 ~40 done in 28 min (~80/h, pass ~50%), nanb43-bf16v ~5 in 30 min (~9/h); parse_errors 0 on all three; preflight keep
+(qwen4-q8). Requests: rq-tb21 nemogsq-iq3s (preflight keep), nemogsq-iq2xxs, qwen4ora-2p6, rq-deepswe nemogsq-iq3s-1 launched;
+sabi-probe running on an H200 (bench: 45 tok/s at 1 request, 32 per request x4 at 16k). H200 50/50, RTX 15/15 (controller
+6b2ee39b, 22:06). Busy slots 42% (92/219).
