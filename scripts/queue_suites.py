@@ -324,6 +324,12 @@ _NEMOGT = models.rows("nemo-q8-gt", "nemo-q4-gt")
 SUITES["nemogt-deepswe-pi"] = dict(SUITES["nemo-deepswe-pi"], rows=_NEMOGT, priority=True,
                                    env=SUITES["nemo-deepswe-pi"]["env"]
                                    + " HF_JOBS_TASK_FLAVORS=kombu-single-active-consumer-priority=cpu-xl")
+# 2026-12-25 07:30 (overnight decision): nemo-q4-gt DeepSWE ended at 109 of 113 graded (4 infrastructure errors), one short
+# of the 110 needed to rank. FIX_TASKS={"nemo-q4-gt": [4 tasks]}; job nemogt-deepswe-pi-nemo-q4-gt-fix-1.
+SUITES["nemogt-deepswe-pi-fix"] = dict(SUITES["nemogt-deepswe-pi"], fix=True, fix_prefix="nemogt-deepswe-pi",
+                                       row_tasks=False, max_part=13,
+                                       env=SUITES["nemo-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS="
+                                       "kombu-single-active-consumer-priority=cpu-xl,kombu-virtual-queue-dead-lettering=cpu-xl")
 SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=True)
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
