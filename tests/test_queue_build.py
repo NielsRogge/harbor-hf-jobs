@@ -49,3 +49,28 @@ class TB41GapSuitesTest(unittest.TestCase):
         self.assertTrue(nanb["defer"] and not nanb["priority"] and not gap["priority"])
         self.assertEqual(gap["subset"], "terminal-bench-4.1-50.txt")
         self.assertTrue({"gap-tb41-pi", "gapnanb-tb41-pi"} <= set(BOARDS["tb41"]["suites"]))
+
+
+class NightFixSuitesTest(unittest.TestCase):
+    """2026-12-25: off keys for one suite of a row, and the two DeepSWE fix suites."""
+
+    def test_off_keys_name_existing_specs_only_in_their_suite(self):
+        from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, SUITES
+        for q in OFF_KEYS:
+            suite, key = q.split("__")
+            self.assertIn(key, [r[0] for r in SUITES[suite]["rows"]])
+            self.assertFalse(key.startswith(OFF_QUEUE))
+        # the same rows' DeepSWE repeats stay on the queue (OFF_KEYS are exact queue keys)
+        self.assertNotIn("rep3-deepswe-pi__gsq-q3kxl", OFF_KEYS)
+
+    def test_fix_suites_name_jobs_the_boards_read(self):
+        from scripts.queue_suites import SUITES
+        for suite, row, tasks, job in [
+            ("rep3-deepswe-pi-fix", "q38fn-q2", list("abcde"), "rep3-deepswe-pi-q38fn-q2-fix"),
+            ("nanb-deepswe-pi-fix", "nanb43-bf16v", list("abcdef"), "nanb-deepswe-pi-nanb43-bf16v-fix"),
+        ]:
+            cfg = SUITES[suite]
+            self.assertEqual([r[0] for r in cfg["rows"]], [row])
+            self.assertIn("HF_JOBS_TASK_FLAVORS=", cfg["env"])
+            plan = list(plan_parts(suite, cfg, fix={row: tasks}))
+            self.assertEqual([(p[3], p[4]) for p in plan], [(job, tasks)])

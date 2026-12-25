@@ -341,6 +341,17 @@ _NANB = models.rows("nanb43-q4km", "nanb43-q6k", "nanb43-q8", "nanb43-bf16v")
 SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
 # 2026-12-24 ~21:05 (user): the Q8_0 and Q4_K_M DeepSWE runs resume with an f16 KV cache (models.yaml); Q6_K stays last.
 SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"), priority=True)
+# 2026-12-25 ~22:15 (overnight decision): Nanbeige BF16 (vLLM) DeepSWE ended at 107 of 113 graded, 6 trials lost to sandbox
+# deaths ("Your endpoint is in error"). FIX_TASKS={"nanb43-bf16v": [6 tasks]}, cpu-xl sandboxes; one job,
+# nanb-deepswe-pi-nanb43-bf16v-fix, read after the row's 4 parts (runs.py). Same serving settings as its first attempt.
+SUITES["nanb-deepswe-pi-fix"] = dict(SUITES["nanb-deepswe-pi"], rows=models.rows("nanb43-bf16v"), fix=True,
+                                     fix_prefix="nanb-deepswe-pi", row_tasks=False, max_part=13,
+                                     env=SUITES["nanb-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                         f"{t}=cpu-xl" for t in ("expr-try-catch-errors", "tengo-destructuring-bindings",
+                                                                 "vulture-persistent-analysis-cache",
+                                                                 "ipython-session-bundle-replay",
+                                                                 "kombu-virtual-queue-dead-lettering",
+                                                                 "termenv-preserve-ansi-resets")))
 # 2026-12-24 ~22:20 (user "Yes to both"): Nanbeige Q4_K_M's TB 2.1 run (nanb-tb21-pi, quantized KV at 262k, ~4.4 tok/s per
 # request on the RTX) is cancelled and rerun with the f16 KV setup under its own suite, so its job name and traces differ.
 # 2026-12-25 ~01:00 (overnight decision, user "make your own recommended decisions"): Nanbeige Q8_0's TB 2.1 job (quantized
@@ -360,6 +371,17 @@ SUITES["nemogt-deepswe-pi-fix"] = dict(SUITES["nemogt-deepswe-pi"], fix=True, fi
                                        env=SUITES["nemo-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS="
                                        "kombu-single-active-consumer-priority=cpu-xl,kombu-virtual-queue-dead-lettering=cpu-xl")
 SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=True)
+# 2026-12-25 ~22:00 (overnight decision): Qwen3.8-Flash-Next UD-Q2_K_XL's 3rd DeepSWE attempt ended at 108 of 113 scored,
+# under the 110 a repeat needs: 4 sandbox deaths ("Your endpoint is in error") and 1 verifier timeout (pwntools). FIX_TASKS=
+# {"q38fn-q2": [5 tasks]}, all on cpu-xl sandboxes; one job, rep3-deepswe-pi-q38fn-q2-fix, read after the rep3 parts (runs.py).
+SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_prefix="rep3-deepswe-pi", row_tasks=False,
+                                     max_part=13, priority=True,
+                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] == "q38fn-q2"],
+                                     env=SUITES["rep3-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                         f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                 "kombu-virtual-queue-dead-lettering",
+                                                                 "onedump-dump-encryption-pipeline",
+                                                                 "pebble-durability-wait-apis", "pwntools-tube-multiplexing")))
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 # Tencent Hy4.1-flash INT4 on vLLM (user, 2026-12-25 ~10:40): DeepSWE (all 113, 4 jobs; ROW_TASKS), TB 2.1 and TB 4.1, Pi,
 # priority. One H200 per job (the Engram tables stay in host RAM; probe: 6.4 x 262k of KV cache). Jobs hy41-<suite>-hy41f-int4[-<n>].
@@ -418,6 +440,12 @@ LAST_ROWS = ("nanb43-q6k",)
 # published results, but scripts/gpu_queue.py never launches them. Qwen3.8-27B super-adapter (sa27-*): user,
 # 2026-12-25 ~10:00, "remove them from the queue (model is no longer relevant)".
 OFF_QUEUE = ("sa27-",)
+# Exact queue keys ("<suite>__<spec key>") off the queue, for one suite of a row whose other suites stay queued.
+# 3rd TB 2.1 attempts of rows outside the index top 30, queued before the top-30 rule (user, 2026-12-25 ~22:00: "Yes").
+# rep3-tb21-pi__qwen4-q8 (also outside the top 30) finished all 88 tasks and uploaded its archive, but its job ended in
+# ERROR on a failed final results sync (Hub 429), so the queue would rerun it from scratch.
+OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
+            "rep3-tb21-pi__qwen4-q8")
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
