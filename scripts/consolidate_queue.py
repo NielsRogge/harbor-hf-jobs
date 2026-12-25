@@ -82,7 +82,12 @@ def stage(api, ids, recover=False):
     # them once from immutable job metadata and verifies them before handoff.
     env = {"QUEUE_B64": pack(json.dumps(queues).encode()), "SOURCES": " ".join(ids),
            "DIGEST": digest(queues, archives), "CYCLE": "60", "H200_CAP": "50", "RTX_CAP": "15"}
-    env["CONTROLLER_FILES"] = pack(json.dumps({f: (q.ROOT / f).read_text() for f in FILES}).encode())
+    files = FILES
+    if os.environ.get("AUTO_RERUN") == "1":  # rerun crashed tasks (scripts/auto_rerun.py)
+        from scripts import auto_rerun
+        files += auto_rerun.FILES
+        env.update({k: os.environ[k] for k in ("AUTO_RERUN", "AUTO_RERUN_ROUNDS") if os.environ.get(k)})
+    env["CONTROLLER_FILES"] = pack(json.dumps({f: (q.ROOT / f).read_text() for f in files}).encode())
     if max(map(len, env.values())) > 120000 or len(json.dumps(env)) > 240000:
         raise ValueError("Queue exceeds HF Jobs payload limits")
     job = api.run_job(namespace=q.NS, image="python:3.12", flavor="cpu-basic", timeout="72h",
@@ -105,10 +110,10 @@ def restore(api):
 
 
 def serve(api):
-    specs = restore(api)
+    specs, planner = restore(api), q.rerun_planner(api)
     me = os.environ["HF_JOB_ID"]
     sources = os.environ["SOURCES"].split()
-    q.cycle(api, specs, dry=True)
+    q.cycle(api, specs, dry=True, planner=planner)
     q.say("READY", len(specs), os.environ["DIGEST"])
     while True:
         try:
@@ -135,7 +140,7 @@ def serve(api):
         try:
             if q.controllers(api) != {me}:
                 q.say("Waiting for exclusive controller ownership")
-            elif not q.cycle(api, specs):
+            elif not q.cycle(api, specs, planner=planner):
                 q.say("queue done")
                 return
         except Exception as exc:

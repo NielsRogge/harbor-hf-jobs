@@ -30,6 +30,21 @@ jobs and multi-GPU flavors, but not jobs labelled `project=farm`. It gives prior
 There is no atomic GPU reservation against unrelated submitters. Never run another manual
 dispatcher alongside it.
 
+## Automatic reruns of crashed tasks
+
+Off by default; docs/infra_failures_grading.md has the rules. The setting belongs to the controller, so it changes only at a
+handoff:
+
+1. Preview, launching nothing: `python scripts/gpu_queue.py reruns CONTROLLER_ID` (or suite names) lists the rerun jobs
+   that would start now and the jobs held for a person.
+2. Do the handoff above with `AUTO_RERUN=1 python scripts/consolidate_queue.py stage ID1 ID2 ID3`, from a commit that has
+   `scripts/auto_rerun.py`. The dry cycle before `READY` counts reruns too, so its totals can exceed the entry count.
+   `AUTO_RERUN=1 python scripts/gpu_queue.py submit SUITE...` works the same way.
+3. To turn it off, hand off again without `AUTO_RERUN`. Running rerun jobs finish; no new ones start.
+
+A rerun job's queue label is the original's plus `-auto<n>`. It is not in `QUEUE_B64`, so it is extra to the manifest's count.
+With `recover`, pass `AUTO_RERUN=1` again.
+
 ## Recovery
 
 Record the **original** IDs in the standby's `SOURCES` field. Keep those source jobs and

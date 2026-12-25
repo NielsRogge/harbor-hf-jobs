@@ -114,6 +114,8 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
             spec["labels"]["queue"] = f"{suite}__{spec['key']}"
             spec["priority"] = bool(cfg.get("priority")) and not key.startswith(LAST_ROWS)
             spec["defer"] = key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
+            if cfg.get("diagnostic"):  # no board reads it: crashed tasks are not worth a rerun (scripts/auto_rerun.py)
+                spec["auto_rerun"] = False
             specs.append(spec)
             print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     queue_dir.mkdir(exist_ok=True)
