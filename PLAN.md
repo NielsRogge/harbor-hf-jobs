@@ -1716,3 +1716,18 @@ KiB), READY, sources retired. (The first recover ran before the old controller's
 rerun by hand ~6 min later; swap_2015.sh now waits for it.) Launched 20:35 at once (H200 41 -> 50/50): gap dsfgsq-iq2xxs, iq1m, iq1s,
 nemo-mxfp4, tcap-fp8-xhigh, puli15, api-glm54; reasoning-history preflight keep on all GPU rows that reached it (GLM API: not
 checked, as its TB 2.1). Note: the dsfgsq TB 2.1 rows (n3-tb21-pi, parts 4, no subset) ran all 88 tasks in each of their 4 parts.
+21:00 DECISION (user, 2026-12-25 ~21:00: "Queue #63 and #68, probe #82"; assessment <scratchpad>/requests_top10.md). PR "requests-nemogsq-ora-sabi":
+- #63 ISTA-DASLab NemoChonk-Nano-95B-A7B GSQ-RCO GGUF, rows nemogsq-iq3s / nemogsq-iq2xxs (board: NemoChonk-Nano-95B-A7B, quant
+  "GSQ-RCO IQ3_S" / "GSQ-RCO IQ2_XXS", org ISTA-DASLab), served like nemo-*-gt (b13464 NemoChonk build, the GGUF's own template,
+  effort high, card sampling, no MTP draft), rtx-pro-6000. #68 Ora Computing Qwen4-35B-A3B 2.6bpw, row qwen4ora-2p6 (board
+  "Qwen4 Ora 2.6bpw", org oracomputing), stock b13119 image, both split-GGUF shards (n-gram table = shard 2), rtx-pro-6000.
+  Suites rq-tb21-pi / rq-deepswe-pi (ROW_TASKS <scratchpad>/row_tasks_rq.json: all 113; 4 parts), not priority, submitted
+  ahead of the top-30 repeats. Jobs rq-<suite>-<row>[-<n>]. On the boards via runs.py (rq-tb21-pi in tb21 suites, SUITE_ROWS
+  "rq-tb21-pi" empty: add each row as it is published; "rq" in DEEPSWE_ATTEMPT1). TB 4.1 only if TB 2.1 >= 20%.
+  PUBLISH HELPER: oracomputing is a new org: index.html needs its logo, colour and display name ("Ora Computing") at first publish.
+- #82 sabicap Sabi-Noema-1.5 (LoopRes R=2 on Qwen3.8-27B): probe only. Patch reviewed (<scratchpad>/sabi_patch_review.md: clean;
+  model/arch/KV/recurrent/quant code only). Build: CPU job (cpu-performance) llama.cpp cbe28bb3c + llama_cpp_loopres.patch
+  (sha256 c350f12b...) -> private OpenEvals/llama-cpp-loopres-build/llama-server-loopres-cbe28bb-sm80-90-120.tgz. Row
+  sabi15-q8-128k (Q8_0, 4 x 131072: 24 attention layers = 96 KiB/token of f16 KV, so 4 x 262k does not fit an RTX PRO 6000).
+  Suite sabi-probe (priority, diagnostic): one RTX job: LLAMA_PREBENCH_ARGS (new serve_llama.sh option: bench_llama.py at 1 and 4
+  concurrent requests before the run), then 8 TB 2.1 tasks with Pi. Full sabi evals NOT queued.
