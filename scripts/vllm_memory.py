@@ -57,6 +57,14 @@ CHECKPOINTS = {
     "mistralai/NemoChonk-Nano-95B-A7B-Preview": dict(
         rev="001e8a39c5a0559a4da5683056bcc5547f0a2a18", base="NemoChonk-Nano-95B-A7B",
         files=63_290_582_542, embed=1_610_612_736, ngram=0, mtp=1_878_470_656),
+    # Packed ternary checkpoint (glimmer-ternary-v1, 6.6 GB of *.st files): VLLM_UNPACK runs the repo's unpack.py, which writes
+    # the text model as plain bf16 safetensors, and vLLM loads those (quantization=None, dtype=bfloat16 in the run logs), so
+    # the GPU holds the unpacked size: unpack.py asserts 55,709,561,856 bytes over 627 tensors, the 202,048 x 6,656 bf16
+    # embedding included (lm_head is untied and counts as weights). Text only: no vision encoder (--language-model-only).
+    # The runs loaded nielsr's copy (`src`) at `rev`; its packed files match LoyalAI's, which the board links.
+    "LoyalAI/Loyal-Puli-1.5-30B": dict(
+        rev="afd364d368f56e19ed7da748d27979fa8e6dd508", base="Muse Glimmer 1.5", src="nielsr/Loyal-Puli-1.5-30B",
+        unpacked=True, text_only=True, files=55_709_561_856, embed=2_689_662_976, ngram=0, mtp=0),
 }
 
 # KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
@@ -100,6 +108,10 @@ def memory(repo: str, mtp: bool | None = None) -> dict | None:
     m = {"repo": repo, "revision": c["rev"], "weights_gb": round(weights, 2), "embed_gb": round(embed, 2),
          "ngram_gb": round(ngram, 2), "mtp_gb": round(mtp_w, 2), "kv": dict(kv, at=AT), "mtp_kv": dict(mkv, at=AT) if mkv else None,
          "kv_dtype": "fp8" if c["base"] == "NemoChonk-Nano-95B-A7B" else "bf16", "work_gb": OVERHEAD_GB}
+    if c.get("unpacked"):
+        m["unpacked"] = True    # a packed checkpoint that the run unpacked to bf16 before vLLM loaded it
+    if c.get("text_only"):
+        m["text_only"] = True   # no vision encoder loaded
     v = sum(tenth(x) for x in (m["weights_gb"], m["embed_gb"], m["mtp_gb"], kv["lin"] + kv["fix"], OVERHEAD_GB)) \
         + (tenth(mkv["lin"] + mkv["fix"]) if mkv else 0)
     m["vram_gb"] = v / 10
@@ -131,6 +143,9 @@ def check():
     from huggingface_hub import HfApi, HfFileSystem
     api, fs, ok = HfApi(), HfFileSystem(), True
     for repo, c in CHECKPOINTS.items():
+        if c.get("unpacked"):
+            ok &= check_unpacked(repo, c)
+            continue
         files = {s.rfilename: s.size for s in api.model_info(repo, revision=c["rev"], files_metadata=True).siblings
                  if s.rfilename.endswith(".safetensors")}
         n = {"files": sum(files.values()), "embed": 0, "ngram": 0, "mtp": 0}
@@ -151,6 +166,22 @@ def check():
         ok &= same
         print(("ok  " if same else "DIFF"), repo, {k: (c[k], n[k]) for k in n if n[k] != c[k]} or "")
     return ok
+
+
+def check_unpacked(repo: str, c: dict) -> bool:
+    """A packed checkpoint: the bf16 size its unpack.py asserts, and the embedding as rows x hidden of embedding.st, in bf16."""
+    import struct
+    from huggingface_hub import HfFileSystem
+    fs, src = HfFileSystem(), f"{c.get('src', repo)}@{c['rev']}"
+    m = re.search(r"size==(\d+)", fs.read_text(f"{src}/unpack.py"))
+    with fs.open(f"{src}/embedding.st", "rb", block_size=1 << 20) as fh:
+        h = json.loads(fh.read(struct.unpack("<Q", fh.read(8))[0]))
+    q = next(v for k, v in h.items() if k.endswith("embed_tokens.weight.s"))["shape"][0]
+    d = next(v for k, v in h.items() if k.endswith("embed_tokens.weight.d"))["shape"][0]
+    n = {"files": int(m.group(1)) if m else 0, "embed": q * d * 2, "ngram": 0, "mtp": 0}
+    same = all(n[k] == c[k] for k in n)
+    print(("ok  " if same else "DIFF"), repo, "(unpacked)", {k: (c[k], n[k]) for k in n if n[k] != c[k]} or "")
+    return same
 
 
 if __name__ == "__main__":
