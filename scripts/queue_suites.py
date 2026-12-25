@@ -405,7 +405,9 @@ SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=Tr
 # each; ROW_TASKS) and TB 2.1 with Pi, not priority (like the current first attempts), submitted ahead of the top-30 repeats.
 # ISTA-DASLab NemoChonk GSQ-RCO IQ3_S / IQ2_XXS and Ora Computing's Qwen4 2.6bpw, all on rtx-pro-6000. TB 4.1 only if TB 2.1
 # >= 20%. Jobs rq-<suite>-<row>[-<n>].
-_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6")
+# 2026-12-25 ~22:30 (overnight decision, pre-approved by the user if the #82 probe was clean): Sabi-Noema-1.5 Q8_0 (sabicap,
+# LoopRes R=2, patched llama.cpp) joins them after the probe (sabi-probe) came back clean, on one H200 per job.
+_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8")
 SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ, priority=False)
 SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ, priority=False)
 # Space request #82, Sabi-Noema-1.5 (LoopRes R=2 on a patched llama.cpp): a probe, not an eval (user, 2026-12-25 ~21:00:

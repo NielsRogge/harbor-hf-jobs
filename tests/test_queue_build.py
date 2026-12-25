@@ -74,3 +74,13 @@ class NightFixSuitesTest(unittest.TestCase):
             self.assertIn("HF_JOBS_TASK_FLAVORS=", cfg["env"])
             plan = list(plan_parts(suite, cfg, fix={row: tasks}))
             self.assertEqual([(p[3], p[4]) for p in plan], [(job, tasks)])
+
+
+class SabiNoemaTest(unittest.TestCase):
+    def test_full_evals_run_on_one_h200_at_full_context(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        for suite in ("rq-tb21-pi", "rq-deepswe-pi"):
+            env = parse_settings(next(r[1] for r in SUITES[suite]["rows"] if r[0] == "sabi15-q8"))
+            self.assertEqual(env["JOB_FLAVOR"], "h200")
+            self.assertEqual(env["LLAMA_BUILD_REPO"], "OpenEvals/llama-cpp-loopres-build")
+            self.assertNotIn("LLAMA_CTX", env)  # serve_llama.sh default: 262144
