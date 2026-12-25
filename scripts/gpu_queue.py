@@ -56,6 +56,9 @@ MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
 MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
 
+SPILL_KEEP = int(os.environ.get("H200_SPILL_KEEP", 2))  # H200s an RTX spill leaves free
+
+
 def gpus(flavor: str | None) -> tuple[str | None, int]:
     m = re.match(r"(h200|rtx-pro-6000)(?:x(\d+))?$", str(flavor or ""))
     return (m.group(1), int(m.group(2) or 1)) if m else (None, 0)
@@ -184,6 +187,13 @@ def cycle(api, specs, dry=False) -> bool:
             continue
         if kind in reserved and not s.get("priority"):
             continue
+        # Spill (user, 2026-12-25 ~10:00: H200s sat idle while RTX jobs waited): when the RTX PRO 6000s are full and no
+        # H200 job waits, an RTX job runs on as many H200s instead (llama.cpp/EXL3 builds cover sm90; H200 has more
+        # memory), keeping H200_SPILL_KEEP H200s free for H200 work that may arrive. Same queue key, so it counts as launched.
+        if (kind == "rtx-pro-6000" and used[kind] + n > CAPS[kind] and "h200" not in waiting and "h200" not in reserved
+                and used["h200"] + n <= CAPS["h200"] - SPILL_KEEP):
+            s = dict(s, flavor="h200" + (f"x{n}" if n > 1 else ""))
+            kind = "h200"
         if kind and used[kind] + n > CAPS[kind]:
             if s.get("priority"):
                 reserved.add(kind)
