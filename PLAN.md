@@ -1738,3 +1738,20 @@ sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 1
 retired; it replaced 6b2ed83fb24e6835cb69a192 (the AutomationBench-probe swap of 20:55). LoopRes build: CPU job
 6b2edb2b1ba84414f294143d (cpu-xl: the cpu-performance job sat 13 min in SCHEDULING and was cancelled), 8.4 min, patch sha256
 verified in the job, tgz sha256 319a110d..., private OpenEvals/llama-cpp-loopres-build.
+
+20:45-21:40 AutomationBench probe on our own serving (user ~20:10: candidate third index benchmark; PROBE ONLY, nothing
+published). PR #109 (merged): BENCHMARK=automationbench makes scripts/run_benchmark.sh run evals/api/local.py after the row's
+serve script (llama.cpp / vLLM / TabbyAPI, served exactly as for Pi). local.py loads evals/api/run.py of PR #103 (pinned
+commit 161bf45 + sha256, or the local file once #103 is in the branch), points its base URL at the local server and calls
+run_automationbench: same 300-task subset (digest 16f725b25a1b, = the API rows), 50-step cap, scoring and checks. Also runs the
+reasoning-history preflight (FAIL mode, field reasoning_content = what auto-bench sends back), logs SERVER_HEALTH parse-error
+counts every 10 min, writes health.json. vLLM gets its tool parser via SERVE_TOOLS=1. Concurrency: 6 domains x 1 task on the
+row's 4 slots; max_tokens 65536; effort = the row's REASONING_EFFORT (none of the 3 rows sets one: template default; the API
+rows used high/xhigh). Results: private OpenEvals/automationbench-local-results/<job>/attempt-1/. Suite ab-probe (priority,
+diagnostic, 48h): nanb43-bf16v (vLLM) + qwen4-q8 (llama.cpp) on RTX PRO 6000, dsf-q2kxl (llama.cpp) on h200x2.
+Swap swap_2045.sh: NEW CONTROLLER 6b2ed83fb24e6835cb69a192 (our dry 6b2ed812b24e6835cb69a15d; 164 specs, request ~202 KiB;
+READY, sources retired, all 4 sources referenced). It also shipped PR #110's top-30 rep2/rep3 rows (merged before the
+rebuild). Launched ab-probe__dsf-q2kxl 20:58 job 6b2ed90cb24e6835cb69a282: preflight keep, ~19 tasks/h -> ~16 h / ~32
+H200-h for 300; 0 parse errors. The two RTX probes wait for RTX GPUs (15/15; Nanbeige q4km jobs end within ~3 h). API
+comparators (same digest): DSF 63.0, Qwen4 53.3, Hy4.1 58.7, Muse 57.3. A CPU job can't smoke-test llama.cpp (6.7 prompt
+tok/s); local.py was checked end to end against a mock server instead.
