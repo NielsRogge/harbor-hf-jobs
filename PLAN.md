@@ -1566,3 +1566,17 @@ apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html 
 kept). <scratchpad>/tb41_pv2_rest.json now holds only qwen4-q2, inkling-iq1, qwen4-piad-q8, muse15ac-iq2xxsrm (backup
 .bak-0945). No swap needed (no pending specs of the dropped rows). Overnight mode ended; trigger prompt updated.
 10:03: NEW CONTROLLER 6b2e3eed1ba84414f2924052 (our dry 6b2e3ed4b24e6835cb67bbf7; PR #95: RTX->H200 spill with 2 H200 kept free, sa27 off the queue; cons/gpu_queue.py patched the same way, backup .bak-spill). H200 48/50 right after. Monitor Space ddd5073c: queued table leaves out deferred cancels and 24h-timeout keys.
+10:08 (09:38 check, helper; Space 3ce83994, built from f322e9cc; scripts <scratchpad>/c0938): published DeepSWE NemoChonk
+UD-Q4_K_XL GGUF template 65.5% (72/110 after the -fix job; 3 tasks still infra errors: 2 kombu + pebble), replacing the
+old nemo-q4 DeepSWE row; index #6 (75.95, TB 2.1 86.4). Muse GSQ-RCO IQ3_S DeepSWE 69.6% (78/112), index #13 (72.85).
+TB 2.1 ThinkingCap NVFP4 xhigh 73.9 (88/88; job ended), index #27 (63.55). Repeats that ended: DSF UD-Q2_K_XL TB 2.1 att 2
+(the complete 89/89 results file, identical to the 07:20 copy) -> 80.95 #2 (FP8 API now #1, 81.05); ablit-q2 60.40 (was
+61.65), quasar-q8 62.00, swift-fp8 59.55, tcap-fp8 high 60.15. Puli 1.5 packed vllm_mem (10.2/11.0 GB) + hover patch
+applied; note: memory charts plot index rows only, so Puli shows there once it has an index row (TB 2.1 77/88 running,
+DeepSWE fix running); its hover note renders (checked via dsMemParts), light/dark no JS errors. Index 82 ranked rows.
+Scans: no new <5% first attempt at half (Puli/Nanbeige exempt: small). Busy slots 63%. Idle >1 h, one task left in the
+verifier each: n3 muse15gsq-iq2s-1 (~2.7 h), -3 (~2.3 h), -6 (~1.1 h), iq3xxs-6 (~2.8 h) = 4 RTX idle. New ERRORs: hy41probe
+tb21 x2 (vLLM engine init failed; other session), 1 sandbox OOM, 24h sandbox timeouts. Nanbeige agent timeouts high
+(TB 2.1 bf16v 22/70, q4km 18/44, q8 19/45; DeepSWE 18/70, 14/31, 16/66); Puli 1.5 TB 2.1 29/77 timeouts. H200 37/50 at
+09:40-09:57 (old controller), 47/50 after the 10:03 swap; RTX 15/15. TB 4.1 65/68 complete; phase 8: index rows with
+DeepSWE att 2/3: 21/15, TB 2.1 att 2/3: 15/4.
