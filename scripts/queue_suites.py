@@ -341,11 +341,16 @@ SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.
-# - Qwen3.8-27B super-adapter (sa27-*), in favour of Nanbeige4.3-3B (user, 2026-12-24 ~16:05: "those can be pushed to
-#   the end of the queue").
 # - Nanbeige4.3-3B Q6_K (user, 2026-12-24 ~17:00: "Let's skip the Q6_K one for now (push that towards the end of the
 #   queue)"): the other three Nanbeige quants stay priority.
-LAST_ROWS = ("sa27-", "nanb43-q6k")
+LAST_ROWS = ("nanb43-q6k",)
+# Off the queue: no suite queues these rows (their published results stay). Qwen3.8-27B super-adapter (sa27-*): user,
+# 2026-12-25 ~10:00, "remove them from the queue (model is no longer relevant)".
+OFF_QUEUE = ("sa27-",)
+for _s, _c in list(SUITES.items()):
+    _r = _c.get("rows", ROWS)
+    if any(k.startswith(OFF_QUEUE) for k, _, _ in _r):
+        SUITES[_s] = dict(_c, rows=[r for r in _r if not r[0].startswith(OFF_QUEUE)])
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
