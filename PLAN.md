@@ -1550,3 +1550,4 @@ NIGHT DECISIONS (07:45):
   queue swap running.
 - Nanbeige (DeepSWE bf16v 10/56 with 13 agent timeouts, q8 4/49 13 timeouts, q4km 2/22 9 timeouts; TB 2.1 bf16v 27/46,
   q4km 12/28, q8 12/25): keep running; weak model plus timeouts, not a broken eval (verifier rewards, reasoning kept).
+07:36: NEW CONTROLLER 6b2e1ce4b24e6835cb67555f (our dry 6b2e1cb71ba84414f291df60; code after PR #89) with nemogt-deepswe-pi-fix.
