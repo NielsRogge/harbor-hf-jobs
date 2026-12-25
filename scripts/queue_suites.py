@@ -228,6 +228,9 @@ REPEAT_TOP30 = ["dsfgsq-iq2xxs", "nemo-q4-gt", "nemo-mxfp4", "muse15-q5km", "nem
                 "dsfgsq-iq1s", "muse15ac-iq3xxs", "tcap-nvfp4-xhigh"]
 _TOP30_SETTINGS = {k: s for k, s, _ in models.rows(*REPEAT_TOP30)}
 REPEAT_ROWS = REPEAT_ROWS + REPEAT_TOP30
+# Their TB 2.1 first attempt (n3-tb21-pi, parts 4 from models.yaml, no task subset) ran all 88 tasks in each of its 4
+# jobs, so these rows already have 4 full TB 2.1 attempts' worth of trials: DeepSWE repeats only.
+_TB21_HAS_REPEATS = ("dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s")
 
 
 def _row_settings(key, suites):
@@ -245,7 +248,8 @@ for _n in (2, 3):
         (k, _row_settings(k, ("deepswe-pi-mig", "new2-deepswe-pi", "nemo-deepswe-pi", "mag-deepswe-pi", "deepswe-rest-pi",
                               "deepswe40-pi", "deepswe-pi-full")), 1) for k in REPEAT_ROWS])
     SUITES[f"rep{_n}-tb21-pi"] = dict(SUITES["tb21-pi"], priority=False, rows=[
-        (k, _row_settings(k, ("tb21-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi", "tb21-pi-fix2")), 1) for k in REPEAT_ROWS])
+        (k, _row_settings(k, ("tb21-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi", "tb21-pi-fix2")), 1) for k in REPEAT_ROWS
+        if k not in _TB21_HAS_REPEATS])
 # Muse Glimmer 1.5 trials that Pi ended on a reply llama-server could not parse ("does not match the expected
 # peg-native format"), rerun with the harbor_hf/pi_agent.py fix that continues them (user, 2026-12-23): every such trial
 # the boards counted, passed or not, except AtomicChat IQ2_XXS (it fails without the error too). Tasks per row in
