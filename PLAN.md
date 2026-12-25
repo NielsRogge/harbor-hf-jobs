@@ -55,6 +55,11 @@ Using all of them is as important as not exceeding them.
 
   Sum the H200 and RTX GPUs over RUNNING + SCHEDULING jobs. If usage is under the caps and
   nothing is queued, queue the next phase below.
+- When a check publishes a new index.json, it also rebuilds speed.json (the Space's "Speed (tok/s)" and "Timeouts (%)"
+  columns) from that index.json and commits it in the same Space commit:
+  `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`
+  (wrapper: `<scratchpad>/c1238/tools/speed.sh <check> [<worktree>]`; c1238/tools/publish.py adds new/speed.json to the
+  commit when it exists). The cache keys each run archive by its sha256, so only new or changed archives are streamed.
 - Cancelling a job frees its GPUs for the controller at its next pass. Count again right
   before launching by hand. On 2026-12-18 two cancelled RTX runs were refilled within minutes,
   and a hand launch then made RTX 16/15; one run moved to an H200 to fix it.
@@ -1620,3 +1625,12 @@ TB 4.1 65/70 rows done (3 incomplete, nemo-gt x2 running). Phase 8 (index rows w
 15/7.
 13:22: another session (user-requested) runs CPU-only API evals (AutomationBench, AA-Omniscience) as cpu-basic jobs labelled api-eval=1, no queue label: leave them running; they don't count toward the caps. They share provider rate limits (primeintellect Qwen4, inferact-vllm DeepSeek): if our API rows see 429s, message session_011AHARRon3uzevAZGaWDfH7.
 13:32: NEW CONTROLLER 6b2e701eb24e6835cb6866c3 (our dry 6b2e70061ba84414f292e428; PR #101 spill keep 0, PR #102 RESET_DEFAULT for rep2 qwen4-exl3): exl3 rep2 parts relaunched. 14:00: speed analysis in <scratchpad>/speed/ (per-row tok/s spread 30-280; Puli timeouts mostly verbosity + hung commands).
+14:05 (user: "As columns to the table at the bottom of the Space? Sure"): Space 34f67867 adds "Speed (tok/s)" and "Timeouts (%)"
+to the All runs table, from speed.json (scripts/build_speed_json.py, PR "speed-timeout-columns"). Speed: median per-response
+output tokens / request time (prefill and queueing included) over the row's first TB 2.1 attempt (Pi logs, responses >= 256
+tokens), at the eval's concurrency on its hardware. Timeouts: TB 2.1 · DeepSWE, first attempt, trials the scores use, counted
+from each trial's result.json in the run archives (AgentTimeoutError, graded or not); results files before 12-25 have no
+graded_errors, so <bench>_agent_timeouts (ungraded only) is ~0. 88 of 89 index rows have both (GLM-5.4 Unc. IQ1_M: 4 TB tasks,
+no DeepSWE yet). Speeds 32-358 tok/s (llama.cpp DeepSeek GGUFs 32-36 on 2x H200, Qwen4 GGUFs 73-104, vLLM FP8 145-156, APIs
+198-277, LFM3 306-358). TB 2.1 timeouts 1-48% (median 15%), DeepSWE 0-23% (median 2%): highest Muse 1.5 Unc. IQ2_XXS 48/21, GigaChat4
+44, Inkling 2 Mini GGUFs 35-40 (DeepSWE 11-23), Puli 1.5 39. A full cold build streams ~10 GB of archives (~15 min, 8 threads).
