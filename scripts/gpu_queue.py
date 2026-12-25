@@ -152,6 +152,8 @@ def _reset(job) -> bool:
 
 
 def state_of(spec, by_queue) -> str:
+    if spec.get("off"):
+        return "off"  # row taken off the queue (queue_suites.OFF_QUEUE): never launched
     js = sorted((j for j in by_queue.get(spec["labels"]["queue"], []) if j.id not in YIELDED and not _reset(j)), key=lambda j: j.created_at)
     if not js:
         return "pending"

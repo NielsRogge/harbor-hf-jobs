@@ -8,7 +8,7 @@ import tempfile
 from math import ceil
 from pathlib import Path
 
-from scripts.queue_suites import LAST_ROWS, ROWS, SUITES, parse_settings
+from scripts.queue_suites import LAST_ROWS, OFF_QUEUE, ROWS, SUITES, parse_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
@@ -114,6 +114,8 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
             spec["labels"]["queue"] = f"{suite}__{spec['key']}"
             spec["priority"] = bool(cfg.get("priority")) and not key.startswith(LAST_ROWS)
             spec["defer"] = key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
+            if key.startswith(OFF_QUEUE):
+                spec["off"] = True  # never launched (gpu_queue state "off"); kept so the boards still read the row
             specs.append(spec)
             print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     queue_dir.mkdir(exist_ok=True)
