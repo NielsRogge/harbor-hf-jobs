@@ -56,7 +56,7 @@ MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
 MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
 
-SPILL_KEEP = int(os.environ.get("H200_SPILL_KEEP", 2))  # H200s an RTX spill leaves free
+SPILL_KEEP = int(os.environ.get("H200_SPILL_KEEP", 0))  # H200s an RTX spill leaves free (user 2026-12-25: keep all 50 busy)
 
 
 def gpus(flavor: str | None) -> tuple[str | None, int]:
