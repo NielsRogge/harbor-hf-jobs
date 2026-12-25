@@ -8,6 +8,10 @@ set -euo pipefail
 : "${HF_TOKEN:?Set HF_TOKEN}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:$PYTHONPATH}"
+# AutomationBench is not a Harbor profile: evals/api/local.py runs evals/api/run.py's subset against MODEL_BASE_URL.
+if [[ "${BENCHMARK:-}" == automationbench ]]; then
+  exec python3 "$REPO_ROOT/evals/api/local.py"
+fi
 if python3 -c "import harbor, huggingface_hub, yaml" 2>/dev/null; then
   exec python3 -m harbor_hf.run "$@"
 fi
