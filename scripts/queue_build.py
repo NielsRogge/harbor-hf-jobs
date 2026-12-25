@@ -116,7 +116,8 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
             spec["key"] = spec_key
             spec["labels"]["queue"] = f"{suite}__{spec['key']}"
             spec["priority"] = bool(cfg.get("priority")) and not key.startswith(LAST_ROWS)
-            spec["defer"] = key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
+            # defer (suite option): every spec of the suite only takes GPUs that nothing else waits for.
+            spec["defer"] = bool(cfg.get("defer")) or key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
             if key.startswith(OFF_QUEUE):
                 spec["off"] = True  # never launched (gpu_queue state "off"); kept so the boards still read the row
             specs.append(spec)

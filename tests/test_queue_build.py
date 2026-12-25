@@ -36,3 +36,16 @@ class QueuePartsTest(unittest.TestCase):
 
     def test_profile_defaults_leave_tasks_unset(self):
         self.assertEqual(list(plan_parts("s", self.cfg, only=["other"])), [("other", "", "other", "s-other", None)])
+
+
+class TB41GapSuitesTest(unittest.TestCase):
+    def test_gap_suites_are_single_jobs_and_read_by_the_tb41_board(self):
+        from scripts.build_leaderboard.runs import BOARDS
+        from scripts.queue_suites import SUITES
+        gap, nanb = SUITES["gap-tb41-pi"], SUITES["gapnanb-tb41-pi"]
+        self.assertEqual(len(gap["rows"]), 17)
+        self.assertTrue(all(p == 1 for _, _, p in gap["rows"] + nanb["rows"]))
+        self.assertFalse(any(k.startswith(("flint-", "lfm3-")) for k, _, _ in gap["rows"] + nanb["rows"]))
+        self.assertTrue(nanb["defer"] and not nanb["priority"] and not gap["priority"])
+        self.assertEqual(gap["subset"], "terminal-bench-4.1-50.txt")
+        self.assertTrue({"gap-tb41-pi", "gapnanb-tb41-pi"} <= set(BOARDS["tb41"]["suites"]))
