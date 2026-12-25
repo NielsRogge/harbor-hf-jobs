@@ -738,3 +738,8 @@
   board: {name: Sabi-Noema-1.5, org: sabicap, family: Sabi-Noema-1.5, base_model: Qwen3.8-27B, deepswe_pi: true}
   rows:
     sabi15-q8-128k: {env: {GGUF_QUANT: Q8_0, LLAMA_CTX: 131072, PI_CONTEXT_WINDOW: 131072}}
+    # Full evals (2026-12-25 ~22:30, overnight decision under the user's pre-approval "the #82 sabi-noema full evals if its
+    # probe is clean and fast enough": probe job 6b2ee1fdb24e6835cb69af8e, 6/8 TB 2.1, no errors, timeouts or parse failures).
+    # 4 x 262144 like the other rows: 96 GiB of f16 KV + 27 GiB of weights fit one H200 (never an RTX PRO 6000; the queue
+    # only spills RTX -> H200). Apache 2.0.
+    sabi15-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}, board: {quant: Q8_0}}
