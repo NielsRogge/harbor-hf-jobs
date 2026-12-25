@@ -218,9 +218,21 @@ REPEAT_ROWS = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "m
 # drops the model's earlier reasoning from every request, so more attempts with it only repeat a broken eval. Their
 # finished repeats stay readable; the rows get rerun with the GGUF's own template if the nemotpl A/B confirms it.
 # muse15ac-iq3xxs (2026-12-23 03:50, ~61.8) was here; dropped 2026-12-23 (user) to make room for Meta's NVFP4 (metanv-*).
+# Index top 30 (user, 2026-12-25 ~20:40: "I would only queue second and third attempts for the current top 30 on the
+# index"; Space index.json of the 18:38 publish): the top-30 rows not above, in index order. Each gets attempts 2 and 3 on
+# both benchmarks with the settings of its first attempt (NemoChonk -gt rows with the GGUF's own template, ThinkingCap at
+# real xhigh, GLM-5.4 on a cpu-basic orchestrator); their first-attempt suites take models.yaml's settings unchanged and
+# are defined further down, so the settings come from models.rows. No new repeats for rows outside the top 30.
+REPEAT_TOP30 = ["dsfgsq-iq2xxs", "nemo-q4-gt", "nemo-mxfp4", "muse15-q5km", "nemo-q8-gt", "muse15-q5kxl", "dsfgsq-iq1m",
+                "muse15gsq-iq3s", "muse15meta-nvfp4", "muse15gsq-iq3xxs", "muse15gsq-iq2xs", "muse15gsq-iq2s", "api-glm54",
+                "dsfgsq-iq1s", "muse15ac-iq3xxs", "tcap-nvfp4-xhigh"]
+_TOP30_SETTINGS = {k: s for k, s, _ in models.rows(*REPEAT_TOP30)}
+REPEAT_ROWS = REPEAT_ROWS + REPEAT_TOP30
 
 
 def _row_settings(key, suites):
+    if key in _TOP30_SETTINGS:
+        return _TOP30_SETTINGS[key]
     for s in suites:
         for r in SUITES[s].get("rows", []):
             if r[0] == key:
