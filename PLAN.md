@@ -1592,3 +1592,8 @@ DECISION (user, 2026-12-25 ~10:50): ACCEPT the agent timeouts of Nanbeige4.3-3B 
 benchmark, e.g. "N of M trials hit the agent time limit (slow serving / long reasoning); they count as 0." using the
 row's <bench>_agent_timeouts count.
 10:28: NEW CONTROLLER 6b2e4501b24e6835cb67d131 (our dry 6b2e44e51ba84414f2925449; code after PR #96/#97; hy41 suites; cons RESET_KEYS for rep2 qwen4-exl3). Launched hy41 DeepSWE parts 1-2 at once; the other 4 hy41 jobs are priority and take H200s as they free.
+11:30: PR #94 (codex refactor, based on main) ported onto the work branch as PR #98 (scripts/build_leaderboard/{io,models,runs}.py);
+outputs byte-identical to the pre-port code on the live traces commits; #94 closed. Publish helpers: use
+<scratchpad>/c0938/tools_port/tb_build.py (old tb_build.py reads tb.SUITE_ROWS, gone). PR #99: OFF_QUEUE rows (sa27) are built
+with "off": true (never launched) so the TB boards/index keep their published rows; cons/gpu_queue.py patched the same way;
+monitor Space 2a07235d skips off specs. $S/wt queue files being rebuilt (rebuild_1130.log).
