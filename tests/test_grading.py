@@ -124,7 +124,16 @@ class GradingTest(RunsCase):
         self.assertEqual((grading.rewards(tasks["t2"]), grading.infra_errors(tasks["t2"])), ([], ["RuntimeError"]))
 
 
-class BoardTest(RunsCase):
+class BoardTest(unittest.TestCase):
+    def setUp(self):
+        self.runs = {}
+
+    def results(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, tasks in self.runs.items():
+            (directory / f"{name}.json").write_text(json.dumps({"tasks": tasks}))
+        return build_tb_json.Results("test", local=directory)
+
     def test_tb41_row(self):
         ids = [l for l in (build_tb_json.ROOT / "harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt").read_text().split()]
         entry1 = {"key": "qwen4-q8", "flavor": "h200", "env": {"GGUF_QUANT": "Q8_0"}}
@@ -134,9 +143,8 @@ class BoardTest(RunsCase):
                                             ids[49]: entry(errors=["VerifierTimeoutError"])})
         with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", entry1),
                                                                      ("qwen4-q4", "tb41-pv-qwen4-q4", entry1)]), \
-             patch.object(build_tb_json, "present_runs", return_value=set(self.runs)), \
              patch.object(benchmark, "load"):
-            data, changes = build_tb_json.build("tb41", set())
+            data, changes = build_tb_json.build("tb41", set(), self.results())
         row, queued = data["rows"]
         self.assertEqual((row["tb41_score"], row["tb41_status"], row["tb41_scored"]), (25.0, "done", 48))
         self.assertEqual({k: row[f"tb41_{k}"] for k in ("graded_tasks", "unscored_tasks", "infra_errors", "agent_timeouts")},
@@ -150,9 +158,8 @@ class BoardTest(RunsCase):
         self.runs["tb41-pv-qwen4-q8"] = {t: entry(0.0) for t in ids[:47]}
         self.runs["tb41-pv2-qwen4-q8"] = {t: entry(1.0) for t in ids}
         with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", model)]), \
-             patch.object(build_tb_json, "present_runs", return_value=set(self.runs)), \
              patch.object(benchmark, "load"):
-            data, _ = build_tb_json.build("tb41", set())
+            data, _ = build_tb_json.build("tb41", set(), self.results())
         row, = data["rows"]
         self.assertEqual((row["tb41_r1_mean"], row["tb41_scored_r1"], row["tb41_scored"]), (0.0, 47, 50))
         self.assertEqual(row["tb41_status"], "incomplete")
@@ -163,7 +170,7 @@ class BoardTest(RunsCase):
         data = {"rows": [{"model": "M", "passed": 1, "total": 5, "pass_rate": 20.0, "org": "x"},
                          {"model": "N", "passed": 2, "total": 5, "pass_rate": 40.0},
                          {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0, "ci_low": 1.0}]}
-        changes, mismatched = grade_results_json.regrade(data, {"M": ["r"], "O": ["r"]}, IDS)
+        changes, mismatched = grade_results_json.regrade(data, {"M": ["r"], "O": ["r"]}, IDS, results=self.results())
         self.assertEqual(data["rows"][0], {"model": "M", "passed": 1, "total": 5, "pass_rate": 50.0, "org": "x",
                                            "ci_low": 9.5, "ci_high": 90.5,
                                            "graded_tasks": 2, "unscored_tasks": 3, "infra_errors": 1, "agent_timeouts": 0})
@@ -173,7 +180,7 @@ class BoardTest(RunsCase):
         # other runs than the published score's: the row keeps its numbers until someone names its runs
         self.assertEqual((mismatched, data["rows"][2]), ([("O", 3, 1)], {"model": "O", "passed": 3, "total": 5, "pass_rate": 60.0,
                                                                         "ci_low": 1.0, "graded_tasks": None}))
-        grade_results_json.regrade(data, {"O": ["r"]}, IDS, {"O"})
+        grade_results_json.regrade(data, {"O": ["r"]}, IDS, {"O"}, results=self.results())
         self.assertEqual((data["rows"][2]["passed"], data["rows"][2]["graded_tasks"]), (1, 2))
 
     def test_wilson(self):   # PLAN.md: 83 of 113 published as 73.5 (64.6 to 80.7)

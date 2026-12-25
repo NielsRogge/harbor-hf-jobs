@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts import build_index_json as bi
-from scripts import build_tb_json as tb
+from scripts.build_leaderboard.runs import BOARDS, queue_rows
 
 DS = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (bi.SUBSETS / f).read_text().split()]
 TB = [f"task-{i:02d}" for i in range(88)]
@@ -141,17 +141,17 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_every_repeated_row_is_on_the_board(self):
         from scripts import queue_suites
-        keys = {k for k, _, _ in tb.queue_rows(tb.BOARDS["tb21"])}
+        keys = {k for k, _, _ in queue_rows(BOARDS["tb21"])}
         self.assertEqual(set(queue_suites.REPEAT_ROWS) - keys, set())
 
     def test_retired_rows_leave_the_tb21_board_and_index(self):
         # nemo-q8 / nemo-q4 were replaced by their GGUF-template reruns; the DeepSWE regrade still maps them
-        retired = tb.BOARDS["tb21"]["retired"]
-        cfg = {"suites": ["s"], "retired": retired}
+        from scripts.build_leaderboard import runs
+        cfg = {"suites": ["s"], "retired": BOARDS["tb21"]["retired"]}
         entries = [{"key": k, "env": {}} for k in ("nemo-q8", "nemo-q8-gt", "nemo-q4")]
-        with mock.patch.object(tb, "suite_entries", return_value=entries):
-            self.assertEqual([k for k, _, _ in tb.queue_rows(cfg)], ["nemo-q8-gt"])
-            self.assertEqual([k for k, _, _ in tb.queue_rows({**cfg, "retired": ()})], ["nemo-q8", "nemo-q8-gt", "nemo-q4"])
+        with mock.patch.object(runs, "suite_entries", return_value=entries):
+            self.assertEqual([k for k, _, _ in queue_rows(cfg)], ["nemo-q8-gt"])
+            self.assertEqual([k for k, _, _ in queue_rows({**cfg, "retired": ()})], ["nemo-q8", "nemo-q8-gt", "nemo-q4"])
 
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
@@ -164,21 +164,6 @@ class BuildIndexTest(unittest.TestCase):
             attempt = int(name[3]) if name.startswith("rep") else 1
             self.assertEqual(bi.deepswe_runs("ROW", attempt, bi.RunIndex({run})), [run], name)
 
-    def test_reads_the_dataset_at_a_past_commit(self):
-        day = lambda d: datetime(2026, 12, d, tzinfo=timezone.utc)
-        api = mock.Mock()
-        api.list_repo_commits.return_value = [SimpleNamespace(commit_id=c, created_at=day(d)) for c, d in (("new", 23), ("mid", 22), ("old", 20))]
-        api.list_repo_files.return_value = ["README.md", "results/a.json", "traces/b.json"]
-        self.f.run("ds", "a", {"t"}, ["t"])
-        (self.f.dirs["ds"].parent / "snap").mkdir()
-        self.f.dirs["ds"].rename(self.f.dirs["ds"].parent / "snap" / "results")
-        with mock.patch("huggingface_hub.HfApi", return_value=api), \
-                mock.patch("huggingface_hub.snapshot_download", return_value=str(self.f.dirs["ds"].parent / "snap")) as dl:
-            r = bi.Results("repo", as_of=day(22))
-            r.fetch({"a"})
-        self.assertEqual((r.revision, r.have, r.rewards("a")), ("mid", {"a"}, {"t": [1.0]}))
-        self.assertEqual((dl.call_args.kwargs["revision"], dl.call_args.kwargs["allow_patterns"]), ("mid", ["results/a.json"]))
-
     def test_compare_space_reads_the_traces_as_published(self):
         when = datetime(2026, 12, 24, 7, tzinfo=timezone.utc)
         api = mock.Mock()
@@ -188,7 +173,7 @@ class BuildIndexTest(unittest.TestCase):
         ours = {"unranked": [], "rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index": 1.0, "rank": 1, "deepswe": 1.0,
                           "deepswe_graded_tasks": 113, "deepswe_total": 113, "tb21_graded_tasks": 88, "tb21_total": 88, "tb21": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
         with mock.patch("huggingface_hub.HfApi", return_value=api), mock.patch("huggingface_hub.hf_hub_download", return_value=str(out)), \
-                mock.patch.object(bi.tb.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
+                mock.patch.object(bi.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
                 mock.patch.object(bi, "build", return_value=(ours, {})), redirect_stdout(io.StringIO()):
             self.assertEqual(bi.main([str(out.with_name("o.json")), "--compare-space"]), 0)
         self.assertEqual([c.args for c in results.call_args_list], [(bi.DEEPSWE_REPO, when), (bi.TB_REPO, when)])

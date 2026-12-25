@@ -5,7 +5,7 @@ the page's "Minimum memory" hover card reads for a vLLM row (index.html dsMemPar
     python3 scripts/vllm_memory.py RESULTS.json OUT.json   # set vllm_mem on results.json's vLLM rows (nothing else changes)
     python3 scripts/vllm_memory.py --check                 # recount the byte totals below from the Hub's safetensors headers
 
-build_tb_json.describe() sets the field on tb21.json / tb41.json rows; index.json rows take it from their results.json row.
+build_leaderboard.models.describe() sets the field on tb21.json / tb41.json rows; index.json rows take it from their results.json row.
 It is a field of its own, not min_vram_gb / min_unified_gb: the memory charts, the "Fits in" filters and the table's memory
 columns stay GGUF and EXL3 only, as before.
 

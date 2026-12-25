@@ -14,7 +14,7 @@ Reads results/<run>.json from the two private traces datasets (HF_TOKEN with rea
 publishes nothing. A rewrite, from the rules in PLAN.md, of a script that was never committed.
 
 Score of a row, per benchmark:
-  1. Attempt 1 is the runs the boards use (deepswe_runs / build_tb_json.first_attempt_runs, in that order);
+  1. Attempt 1 is the runs the boards use (deepswe_runs / first_attempt_runs, in that order);
      attempt n >= 2 is rep<n>-deepswe-pi-<row>-<k> / rep<n>-tb21-pi-<row>, then its -fix reruns. Within an
      attempt the last run that scored a task wins.
   2. A task's score is its mean over the attempts that scored it. A repeat counts only once it has the first
@@ -45,84 +45,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harbor_hf.task_ids import TaskIds  # noqa: E402
-from harbor_hf import grading  # noqa: E402
+from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
-from scripts import build_tb_json as tb  # noqa: E402
+from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
+from scripts.build_leaderboard.models import describe, pi_name  # noqa: E402
+from scripts.build_leaderboard.runs import BOARDS, COUNTS, deepswe_runs, queue_rows, tb21_runs  # noqa: E402
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
 TB_REPO = "OpenEvals/terminal-bench-harbor-traces"
 SUBSETS = ROOT / "harbor_hf/benchmarks/subsets"
-MIN_DEEPSWE, MIN_TB21 = 110, tb.BOARDS["tb21"]["min_scored"]
+MIN_DEEPSWE, MIN_TB21 = 110, BOARDS["tb21"]["min_scored"]
 MAX_ATTEMPTS = 3
-
-# Runs of a row's first DeepSWE attempt, in scoring order (PLAN.md: "Always score with the explicit documented run
-# order"; alphabetical order lets an older deepswe40-pi result win). {k} is the row key; [n] an optional -<part>.
-DEEPSWE_ATTEMPT1 = [
-    "deepswe40-pi-{k}[n]", "deepswe40-pi-{k}-fix",
-    "deepswe-rest-pi-{k}[n]", "deepswe-rest-pi-{k}-fix",
-    "deepswe-pi-full-{k}[n]",
-    "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
-    "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
-    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41") for x in ("[n]", "-fix[n]")),
-    "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
-    "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial
-]
-
-
-def deepswe_runs(key: str, attempt: int, runs: RunIndex) -> list[str]:
-    if attempt == 1:
-        return runs.expand(DEEPSWE_ATTEMPT1, key)
-    return runs.expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key)
-
-
-def tb21_runs(key: str, first: str, attempt: int, runs: RunIndex) -> list[str]:
-    if attempt == 1:
-        return [x for x in tb.first_attempt_runs("tb21", key, first) if x in runs.names]
-    return runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key)
-
-
-# ---------------------------------------------------------------- reading the traces datasets
-
-
-class Results:
-    """results/<run>.json of one traces dataset at one revision, or of a local copy (`local`/<run>.json)."""
-
-    def __init__(self, repo: str, as_of: datetime.datetime | None = None, local: Path | None = None):
-        self.repo, self.local, self.revision = repo, local, None
-        if local:
-            self.have = {p.stem for p in local.glob("*.json")}
-            return
-        from huggingface_hub import HfApi
-        api = HfApi()
-        if as_of:
-            commits = [c for c in api.list_repo_commits(repo, repo_type="dataset") if c.created_at <= as_of]
-            if not commits:
-                raise SystemExit(f"{repo} has no commit at or before {as_of}")
-            self.revision = max(commits, key=lambda c: c.created_at).commit_id
-        else:
-            self.revision = api.dataset_info(repo).sha
-        self.have = {f[len("results/"):-len(".json")]
-                     for f in api.list_repo_files(repo, repo_type="dataset", revision=self.revision)
-                     if f.startswith("results/") and f.endswith(".json")}
-        self.dir = None
-
-    def fetch(self, runs: set[str]) -> None:
-        if not self.local and runs:
-            from huggingface_hub import snapshot_download
-            self.dir = Path(snapshot_download(self.repo, repo_type="dataset", revision=self.revision,
-                                              allow_patterns=[f"results/{r}.json" for r in sorted(runs)])) / "results"
-
-    def tasks(self, run: str) -> dict[str, dict]:
-        return json.loads(((self.local or self.dir) / f"{run}.json").read_text())["tasks"]
-
-    def rewards(self, run: str) -> dict[str, list[float]]:
-        return {t: [x for x in v.get("rewards") or [] if x is not None] for t, v in self.tasks(run).items()}
-
 
 # ---------------------------------------------------------------- scoring
 
 
-def grade(results: Results, attempts: list[list[str]], ids: list[str], bad: dict[str, list[str]]) -> list[dict[str, float]]:
+def grade(results: Results, attempts: list[list[str]], ids: list[str], bad: dict[str, frozenset[str]]) -> list[dict[str, float]]:
     """Per attempt, {task id: reward} over the tasks it scored, by the rule of --unscored zero: only a verifier's
     reward scores a task. The default rule is grading.grade_runs."""
     tasks = TaskIds(ids)
@@ -132,7 +70,7 @@ def grade(results: Results, attempts: list[list[str]], ids: list[str], bad: dict
         for run in runs:
             for name, rw in results.rewards(run).items():
                 t = tasks.resolve(name)
-                if t and rw and name not in bad.get(run, []):
+                if t and rw and name not in bad.get(run, ()):
                     got[t] = sum(rw) / len(rw)
         out.append(got)
     return out
@@ -150,14 +88,6 @@ def per_task(attempts: list[dict[str, float]]) -> dict[str, list[float]]:
 def counted(attempts: list[dict[str, float]], need: int) -> list[dict[str, float]]:
     """The first attempt, and each repeat with at least `need` tasks scored."""
     return attempts[:1] + [a for a in attempts[1:] if len(a) >= need]
-
-
-def grade_counted(results: Results, attempts: list[list[str]], ids: list[str], need: int) -> tuple[list[dict[str, float]], grading.Row]:
-    """grading.grade_runs of the row: the scores of every attempt, and the row over the counted() ones only, so that
-    the coverage describes the attempts that are in the score."""
-    entries = [[grading.drop_server_errors(x, results.tasks(x)) for x in runs] for runs in attempts]
-    row = grading.grade_runs(entries, ids, min_repeat=need)
-    return row.attempts, row
 
 
 def interval(xs: list[float], repeats: bool, wilson: bool) -> tuple[float, float, float]:
@@ -209,24 +139,26 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     """(index.json, outcomes): outcomes[row model][benchmark] = {task id: [reward per attempt]}."""
     ds_ids = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (SUBSETS / f).read_text().split()]
     assert len(set(ds_ids)) == 113 and len(set(tb21_ids)) == 88, (len(ds_ids), len(tb21_ids))
-    bad = json.loads((ROOT / "harbor_hf/benchmarks/server_error_trials.json").read_text())
+    bad = grading.server_error_trials() if unscored == "zero" else {}
     ns = range(1, max_attempts + 1)
     ds_runs, tb_runs = RunIndex(deepswe.have), RunIndex(tb21.have)
-    plan = [(key, tb.describe(key, e), [deepswe_runs(key, n, ds_runs) for n in ns],
+    plan = [(key, describe(key, e), [deepswe_runs(key, n, ds_runs) for n in ns],
              [tb21_runs(key, first, n, tb_runs) for n in ns])
-            for key, first, e in tb.queue_rows(tb.BOARDS["tb21"])]
+            for key, first, e in queue_rows(BOARDS["tb21"])]
     deepswe.fetch({x for _, _, d, _ in plan for rs in d for x in rs})
     tb21.fetch({x for _, _, _, t in plan for rs in t for x in rs})
     rows, outcomes = [], {}
     for key, r, d_runs, t_runs in plan:
         if unscored == "drop":
-            (d, d_row), (t, t_row) = (grade_counted(deepswe, d_runs, ds_ids, MIN_DEEPSWE), grade_counted(tb21, t_runs, tb21_ids, MIN_TB21))
+            d_row = deepswe.grade(d_runs, ds_ids, min_repeat=MIN_DEEPSWE)
+            t_row = tb21.grade(t_runs, tb21_ids, min_repeat=MIN_TB21)
+            d, t = d_row.attempts, t_row.attempts
         else:
             d_row = t_row = None
             d, t = grade(deepswe, d_runs, ds_ids, bad), grade(tb21, t_runs, tb21_ids, bad)
         name = r["deepswe_model"]  # the DeepSWE board has a terminus-2 row too for most quants; this is the Pi one
         r = {"key": key, "model": r["model"], "base_model": r["base_model"],
-             "deepswe_model": name if name.endswith(", Pi)") else name[:-1] + ", Pi)", "deepswe_harness": "Pi",
+             "deepswe_model": pi_name(name), "deepswe_harness": "Pi",
              **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True, row=d_row),
              **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False, row=t_row)}
         ok = r["deepswe_scored"] >= MIN_DEEPSWE and r["tb21_scored"] >= MIN_TB21
@@ -244,14 +176,14 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     meta = [
         {"label": "build", "value": f"Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, up to {max_attempts} attempt(s) "
          "per task, a repeat counting once it has the minimum of tasks scored: a task's score is its mean over the attempts that scored it, a benchmark's the mean over "
-         + ("its graded tasks x100 (<benchmark>_graded_tasks of <benchmark>_total). " + tb.COUNTS if unscored == "drop"
+         + ("its graded tasks x100 (<benchmark>_graded_tasks of <benchmark>_total). " + COUNTS if unscored == "drop"
             else "all its tasks x100, tasks without a reward counting 0.") + " index_attempts is the number of full attempts on both benchmarks. "
          f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt. "
          "Built by scripts/build_index_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": "index_ci_low/index_ci_high: sqrt(a^2 + b^2) / 2 of the two benchmarks' 95% half-widths. "
          "It mostly reflects which tasks are in the benchmarks, so repeats barely narrow it."},
         {"label": "source", "value": f"{deepswe.repo}@{deepswe.revision}, {tb21.repo}@{tb21.revision}"},
-        {"label": "updated", "value": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
+        updated(),
     ]
     return {"rows": rows, "unranked": unranked, "meta": meta}, outcomes
 
@@ -308,17 +240,17 @@ def main(argv: list[str] | None = None) -> int:
     elif a.compare_space:
         from huggingface_hub import HfApi, hf_hub_download
         if not a.as_of:  # the traces as they were when that index.json was published
-            info, = HfApi().get_paths_info(tb.SPACE, "index.json", repo_type="space", revision=a.compare_space, expand=True)
+            info, = HfApi().get_paths_info(SPACE, "index.json", repo_type="space", revision=a.compare_space, expand=True)
             a.as_of = info.last_commit.date
             print(f"index.json at {a.compare_space} was published {a.as_of}: reading the traces as of then")
-        published = json.loads(Path(hf_hub_download(tb.SPACE, "index.json", repo_type="space", revision=a.compare_space)).read_text())
+        published = json.loads(Path(hf_hub_download(SPACE, "index.json", repo_type="space", revision=a.compare_space)).read_text())
 
-    cfg = tb.BOARDS["tb21"]
-    ids = [t for t in tb.benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
+    cfg = BOARDS["tb21"]
+    ids = [t for t in benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
     data, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
-    Path(a.out).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    write_json(a.out, data)
     if a.outcomes:
-        Path(a.outcomes).write_text(json.dumps(outcomes, indent=1, ensure_ascii=False) + "\n")
+        write_json(a.outcomes, outcomes)
     for r in data["rows"] + data["unranked"]:
         head = f"{r['rank']:3d} {r['index']:6.2f}" if r["index"] is not None else "  -      -"
         print(f"{head}  DeepSWE {r['deepswe']:5.1f} {r['deepswe_graded_tasks']}/{r['deepswe_total']} {r['deepswe_attempt_scored']}  "

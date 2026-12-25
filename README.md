@@ -351,6 +351,22 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Leaderboard builders
+
+The builders write local files for the Space. Run them from the repository root with the project dependencies installed.
+
+| Script | Output |
+|---|---|
+| `scripts/build_tb_json.py` | `tb21.json` or `tb41.json` |
+| `scripts/build_ple_json.py` | `ple.json` from the Hub or a local directory of run summaries |
+| `scripts/grade_results_json.py` | An updated copy of the DeepSWE board's `results.json` |
+| `scripts/build_index_json.py` | `index.json` and optional private per-task outcomes |
+
+Shared code lives in `scripts/build_leaderboard/`. The reader in `io.py` pins each traces dataset to one commit,
+lists only `results/` and downloads the selected summaries. It also provides the UTF-8 JSON writer.
+Use `models.py` for names and links derived from `harbor_hf/models.yaml`, and `runs.py` for the queue rows
+and run order shared by DeepSWE, Terminal-Bench and the index. PLE selects timestamped runs in its own builder.
+
 ## Leaderboard index
 
 `scripts/build_index_json.py` rebuilds the Space's `index.json` from the two private traces datasets
