@@ -1702,3 +1702,17 @@ trials is on the Hub. Busy slots 45% (101/223, 58 jobs); H200 50/50, RTX 15/15 (
 15:38. TB 4.1: 65 of 70 rows done. Phase 8: DeepSWE 25/14, TB 2.1 15/10. No API rows ran.
 
 19:50: TB traces dataset squashed (22,736 -> 1 commit, user OK) but 429s continue: cause is the commit RATE (~25 TB jobs live-syncing every 60 s), not history. PR #107: live uploads every 15 min (LIVE_UPLOAD_INTERVAL) with backoff+jitter; applies to newly launched jobs only.
+20:40 DECISION (user, 2026-12-25 ~20:10): TB 4.1 gaps only for TB 2.1 >= 20%: queue TB 4.1 first attempts only for rows with no
+TB 4.1 row whose TB 2.1 score is >= 20% (LFM3 all < 20: skipped; Flint stays off TB 4.1; nemo-q4-gt / nemo-q8-gt already run
+nemogt-tb41-pi). PR #108: suite gap-tb41-pi (17 index rows, one job each, not priority, same serving settings as their TB 2.1 runs:
+dsfgsq-iq2xxs/iq1m/iq1s h200x2; nemo-mxfp4 (high) h200; muse15-q5km, muse15-q5kxl, muse15gsq-iq3s/iq3xxs/iq2xs/iq2s,
+muse15meta-nvfp4, tcap-nvfp4-xhigh, tcap-nvfp4 (high; its TB 2.1 job env said xhigh but ran at high, pre-PR #66),
+muse15ac-gsqiq2xxss rtx-pro-6000; tcap-fp8-xhigh, puli15 h200; api-glm54 cpu-basic) and gapnanb-tb41-pi (nanb43-bf16v h200,
+nanb43-q8 h200, nanb43-q4km rtx-pro-6000, f16 KV like nanbf16-tb21-pi; TB 2.1 47.1 / ~45 / ~48), deferred via the new suite option
+`defer` (queue_build). Both suites on the tb41 board (runs.py). Jobs gap-tb41-pi-<row> / gapnanb-tb41-pi-<row>.
+Swap <scratchpad>/swap_2015.sh (rebuild_submit_wt.sh backup .bak2015): NEW CONTROLLER 6b2ed365b24e6835cb699a08 (our dry
+6b2ed1d0b24e6835cb6993b7; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 138 specs, request ~195
+KiB), READY, sources retired. (The first recover ran before the old controller's cancel showed in the Jobs API and refused;
+rerun by hand ~6 min later; swap_2015.sh now waits for it.) Launched 20:35 at once (H200 41 -> 50/50): gap dsfgsq-iq2xxs, iq1m, iq1s,
+nemo-mxfp4, tcap-fp8-xhigh, puli15, api-glm54; reasoning-history preflight keep on all GPU rows that reached it (GLM API: not
+checked, as its TB 2.1). Note: the dsfgsq TB 2.1 rows (n3-tb21-pi, parts 4, no subset) ran all 88 tasks in each of their 4 parts.
