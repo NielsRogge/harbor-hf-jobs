@@ -338,7 +338,7 @@ SUITES["nemogt-deepswe-pi-fix"] = dict(SUITES["nemogt-deepswe-pi"], fix=True, fi
 SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=True)
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 # Tencent Hy4.1-flash INT4 on vLLM (user, 2026-12-25 ~10:40): DeepSWE (all 113, 4 jobs; ROW_TASKS), TB 2.1 and TB 4.1, Pi,
-# priority. One H200 per job (the Engram tables stay in host RAM). Jobs hy41-<suite>-hy41f-int4[-<n>].
+# priority. One H200 per job (the Engram tables stay in host RAM; probe: 6.4 x 262k of KV cache). Jobs hy41-<suite>-hy41f-int4[-<n>].
 _HY41 = models.rows("hy41f-int4")
 SUITES["hy41-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_HY41, priority=True)
 SUITES["hy41-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_HY41, priority=True)

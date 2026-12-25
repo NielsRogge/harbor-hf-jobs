@@ -82,10 +82,10 @@ CHECKPOINTS = {
     # Tencent's INT4 checkpoint (INT4 experts, FP8 attention projections), served by Tencent's vLLM image. ngram: the four
     # Engram tables (engram_layer.multi_head_embedding, BF16), which vLLM keeps in host RAM (vLLM recipe), as Qwen4's n-gram
     # table; their small key/value projections stay with the weights. vision: the ViT (vit.*), not loaded (--language-model-
-    # only). mtp: the built-in DFly2.1 drafter (model.dfly_layers.*), which the runs speculate with (`spec`); it reads the
-    # target's KV cache and sparse indices, so it adds no KV cache of its own.
+    # only). mtp: the built-in DFly2.1 drafter (model.dfly_layers.*), not loaded: the runs don't speculate (models.yaml). With
+    # `spec`, a run that did would count it; it reads the target's KV cache and sparse indices, so it adds no KV cache.
     "tencent/Hy4.1-flash-INT4": dict(
-        rev="511b3709fccd1889fbc2f5abb8b957fbdbaf1872", base="Hy4.1-flash", text_only=True, spec=True,
+        rev="511b3709fccd1889fbc2f5abb8b957fbdbaf1872", base="Hy4.1-flash", text_only=True,
         files=215_391_813_524, embed=742_391_808, ngram=126_721_231_872, mtp=1_277_709_840, vision=933_258_720),
 }
 
