@@ -1561,3 +1561,7 @@ its 131k max context (runs used 131k; KV capped via at:131072). NEXT PUBLISH: ru
 apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html (dsMemVllm; vision-encoder sentence only when
 !m.text_only). Open question for the user: TQ1_G has CPU + Metal kernels only (no CUDA), yet the VRAM chart plots it.
 09:07: user: plot Puli 1.5 on BOTH memory charts with the no-CUDA caveat (added to the hover note in puli15_space_patch.diff).
+09:50 (user "Yes please"): dropped TB 4.1 second-attempt gap fills (tb41-pv2-rest) for rows whose first TB 4.1 attempt scored
+~0%: cancelled sa27-q8 x2, sa27-q4km x2, qwen4-iq1 x2, quasar-iq1s x2 (all deferred specs, so not relaunched; finished tasks
+kept). <scratchpad>/tb41_pv2_rest.json now holds only qwen4-q2, inkling-iq1, qwen4-piad-q8, muse15ac-iq2xxsrm (backup
+.bak-0945). No swap needed (no pending specs of the dropped rows). Overnight mode ended; trigger prompt updated.
