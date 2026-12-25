@@ -1731,3 +1731,10 @@ checked, as its TB 2.1). Note: the dsfgsq TB 2.1 rows (n3-tb21-pi, parts 4, no s
   sabi15-q8-128k (Q8_0, 4 x 131072: 24 attention layers = 96 KiB/token of f16 KV, so 4 x 262k does not fit an RTX PRO 6000).
   Suite sabi-probe (priority, diagnostic): one RTX job: LLAMA_PREBENCH_ARGS (new serve_llama.sh option: bench_llama.py at 1 and 4
   concurrent requests before the run), then 8 TB 2.1 tasks with Pi. Full sabi evals NOT queued.
+21:25 Swap <scratchpad>/swap_req.sh (rebuild_submit_wt.sh: build lines rq-deepswe-pi (ROW_TASKS <scratchpad>/row_tasks_rq.json),
+rq-tb21-pi, sabi-probe; submit sabi-probe after ab-probe, rq-tb21-pi rq-deepswe-pi after metanv-tb21-pi, i.e. ahead of every
+TB 4.1 gap and top-30 repeat; backup .bak-req): NEW CONTROLLER 6b2edea11ba84414f2941906 (our dry 6b2ede891ba84414f29418da;
+sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 170 specs, request ~206 KiB), READY, sources
+retired; it replaced 6b2ed83fb24e6835cb69a192 (the AutomationBench-probe swap of 20:55). LoopRes build: CPU job
+6b2edb2b1ba84414f294143d (cpu-xl: the cpu-performance job sat 13 min in SCHEDULING and was cancelled), 8.4 min, patch sha256
+verified in the job, tgz sha256 319a110d..., private OpenEvals/llama-cpp-loopres-build.
