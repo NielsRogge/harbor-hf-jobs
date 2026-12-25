@@ -1556,3 +1556,7 @@ NIGHT DECISIONS (07:45):
 scripts/vllm_memory.py on results.json; in index.html dsMemVllm make the "vision encoder" sentence conditional on !m.text_only
 and add an "unpacked to bf16 (packed download 6.6 GB)" note for m.unpacked.
 08:59: NEW CONTROLLER 6b2e304eb24e6835cb678897 (our dry 6b2e30211ba84414f2920eea; code after PR #90/#91) with puli15-deepswe-pi-fix (47 tasks).
+10:20 Puli 1.5 memory (PR #92, supersedes the 09:10 #91 figure): packed TQ1_G GGUF footprint, 10.2 GB VRAM / 11.0 GB unified at
+its 131k max context (runs used 131k; KV capped via at:131072). NEXT PUBLISH: run scripts/vllm_memory.py on results.json and
+apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html (dsMemVllm; vision-encoder sentence only when
+!m.text_only). Open question for the user: TQ1_G has CPU + Metal kernels only (no CUDA), yet the VRAM chart plots it.
