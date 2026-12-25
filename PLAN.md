@@ -1565,3 +1565,4 @@ apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html 
 ~0%: cancelled sa27-q8 x2, sa27-q4km x2, qwen4-iq1 x2, quasar-iq1s x2 (all deferred specs, so not relaunched; finished tasks
 kept). <scratchpad>/tb41_pv2_rest.json now holds only qwen4-q2, inkling-iq1, qwen4-piad-q8, muse15ac-iq2xxsrm (backup
 .bak-0945). No swap needed (no pending specs of the dropped rows). Overnight mode ended; trigger prompt updated.
+10:03: NEW CONTROLLER 6b2e3eed1ba84414f2924052 (our dry 6b2e3ed4b24e6835cb67bbf7; PR #95: RTX->H200 spill with 2 H200 kept free, sa27 off the queue; cons/gpu_queue.py patched the same way, backup .bak-spill). H200 48/50 right after. Monitor Space ddd5073c: queued table leaves out deferred cancels and 24h-timeout keys.
