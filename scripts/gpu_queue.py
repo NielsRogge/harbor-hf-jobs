@@ -138,8 +138,21 @@ def live_gpus(api) -> dict[str, int]:
 YIELDED: set[str] = set()  # jobs this controller cancelled right after launch to stay under a cap: not tries
 
 
+def _reset(job) -> bool:
+    """RESET_KEYS="<queue-key prefix>@<UTC ISO time>,...": jobs of those keys created before that time are ignored, so a
+    key that burned its tries on a since-fixed startup bug launches afresh; only ERROR jobs (2026-12-25: TabbyAPI preflight)."""
+    if str(getattr(getattr(job, "status", None), "stage", "")) != "ERROR":
+        return False  # only failed jobs are forgotten; a completed or live one still counts
+    q, t = (getattr(job, "labels", None) or {}).get("queue", ""), getattr(job, "created_at", None)
+    for item in filter(None, os.environ.get("RESET_KEYS", "").split(",")):
+        prefix, _, when = item.partition("@")
+        if q.startswith(prefix) and t is not None and t.isoformat() < when:
+            return True
+    return False
+
+
 def state_of(spec, by_queue) -> str:
-    js = sorted((j for j in by_queue.get(spec["labels"]["queue"], []) if j.id not in YIELDED), key=lambda j: j.created_at)
+    js = sorted((j for j in by_queue.get(spec["labels"]["queue"], []) if j.id not in YIELDED and not _reset(j)), key=lambda j: j.created_at)
     if not js:
         return "pending"
     last = js[-1].status.stage
