@@ -337,6 +337,12 @@ SUITES["nemogt-deepswe-pi-fix"] = dict(SUITES["nemogt-deepswe-pi"], fix=True, fi
                                        "kombu-single-active-consumer-priority=cpu-xl,kombu-virtual-queue-dead-lettering=cpu-xl")
 SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=True)
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
+# Tencent Hy4.1-flash INT4 on vLLM (user, 2026-12-25 ~10:40): DeepSWE (all 113, 4 jobs; ROW_TASKS), TB 2.1 and TB 4.1, Pi,
+# priority. One H200 per job (the Engram tables stay in host RAM; probe: 6.4 x 262k of KV cache). Jobs hy41-<suite>-hy41f-int4[-<n>].
+_HY41 = models.rows("hy41f-int4")
+SUITES["hy41-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_HY41, priority=True)
+SUITES["hy41-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_HY41, priority=True)
+SUITES["hy41-tb41-pi"] = dict(SUITES["mag-tb41-pi"], rows=_HY41, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites

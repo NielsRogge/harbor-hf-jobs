@@ -79,6 +79,14 @@ CHECKPOINTS = {
         packed=dict(repo="LoyalAI/Loyal-Puli-1.5-30B-GGUF", rev="1942c4667ec1ac4ba2c64513739f3b99390ab983",
                     file="Loyal-Puli-1.5-30B-TQ1_G.gguf", quant="TQ1_G", size=7_603_581_504,
                     core=6_749_335_552, input=841_070_592, engine="llama.cpp")),
+    # Tencent's INT4 checkpoint (INT4 experts, FP8 attention projections), served by Tencent's vLLM image. ngram: the four
+    # Engram tables (engram_layer.multi_head_embedding, BF16), which vLLM keeps in host RAM (vLLM recipe), as Qwen4's n-gram
+    # table; their small key/value projections stay with the weights. vision: the ViT (vit.*), not loaded (--language-model-
+    # only). mtp: the built-in DFly2.1 drafter (model.dfly_layers.*), not loaded: the runs don't speculate (models.yaml). With
+    # `spec`, a run that did would count it; it reads the target's KV cache and sparse indices, so it adds no KV cache.
+    "tencent/Hy4.1-flash-INT4": dict(
+        rev="511b3709fccd1889fbc2f5abb8b957fbdbaf1872", base="Hy4.1-flash", text_only=True,
+        files=215_391_813_524, embed=742_391_808, ngram=126_721_231_872, mtp=1_277_709_840, vision=933_258_720),
 }
 
 # KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
@@ -87,6 +95,9 @@ KV = {
     "Muse Glimmer 1.5": {"lin": 3.5, "fix": 0.1},
     # GGUF (f16): 2.67 = 8 attention layers x 1 KV head x 256 x K,V (2.15 GB) + indexer keys 8 x 128 (0.54 GB); fp8 halves both.
     "NemoChonk-Nano-95B-A7B": {"lin": 1.34, "fix": 0.03},
+    # bf16 MLA latent (512 + 64 RoPE) on the 12 sparse-attention layers, 13,824 B/token (3.62 GB), plus their compressed
+    # indexer keys (128 dims per 4 tokens, 768 B/token, 0.20 GB); the 30 sliding-window layers keep 512 tokens each (0.02 GB).
+    "Hy4.1-flash": {"lin": 3.82, "fix": 0.02},
 }
 # The MTP layer's own KV cache when the run speculates with it (NemoChonk params.json "mtp": 1 layer, bf16 KV as its
 # fp8_kv_cache is false, fp8 indexer): 1 x 256 x 2 x 2 B + 128 B = 1,152 B/token, 0.30 GB at 262k.
@@ -102,7 +113,7 @@ REPO_BY_ROW = {
 
 
 def uses_mtp(vllm_args: str | None) -> bool:
-    return bool(re.search(r'"method"\s*:\s*"mtp"', vllm_args or ""))
+    return bool(re.search(r'"method"\s*:\s*"(mtp|dfly)"', vllm_args or ""))
 
 
 def tenth(x: float) -> int:
@@ -115,9 +126,9 @@ def memory(repo: str, mtp: bool | None = None) -> dict | None:
     c = CHECKPOINTS.get(repo)
     if not c:
         return None
-    mtp = (c["base"] in MTP_KV) if mtp is None else mtp
+    mtp = c.get("spec", c["base"] in MTP_KV) if mtp is None else mtp
     embed, ngram, mtp_w = c["embed"] / GB, c["ngram"] / GB, (c["mtp"] / GB if mtp else 0.0)
-    weights = (c["files"] - c["embed"] - c["ngram"] - c["mtp"]) / GB
+    weights = (c["files"] - c["embed"] - c["ngram"] - c["mtp"] - c.get("vision", 0)) / GB
     kv, mkv = KV[c["base"]], (MTP_KV.get(c["base"]) if mtp else None)
     at = min(AT, c.get("max_ctx", AT))
     if at < AT:   # the model's context is shorter: the KV cache at its maximum (the page caps the context selector there)
@@ -185,7 +196,7 @@ def check():
             continue
         files = {s.rfilename: s.size for s in api.model_info(repo, revision=c["rev"], files_metadata=True).siblings
                  if s.rfilename.endswith(".safetensors")}
-        n = {"files": sum(files.values()), "embed": 0, "ngram": 0, "mtp": 0}
+        n = {"files": sum(files.values()), "embed": 0, "ngram": 0, "mtp": 0} | ({"vision": 0} if "vision" in c else {})
         for f in files:
             with fs.open(f"{repo}@{c['rev']}/{f}", "rb", block_size=1 << 20) as fh:
                 h = json.loads(fh.read(struct.unpack("<Q", fh.read(8))[0]))
@@ -193,10 +204,12 @@ def check():
                 if t == "__metadata__":
                     continue
                 size = ti["data_offsets"][1] - ti["data_offsets"][0]
-                if re.match(r"mtp[._]", t):
+                if re.match(r"mtp[._]|model\.dfly_layers\.", t):
                     n["mtp"] += size
-                elif "ngram_embedding" in t or "ngram_heads" in t:
+                elif "ngram_embedding" in t or "ngram_heads" in t or "engram_layer.multi_head_embedding" in t:
                     n["ngram"] += size
+                elif "vision" in n and re.match(r"vit\.", t):
+                    n["vision"] += size
                 elif re.search(r"(^|\.)embed_tokens\.|^tok_embeddings\.", t):
                     n["embed"] += size
         same = all(n[k] == c[k] for k in n)
