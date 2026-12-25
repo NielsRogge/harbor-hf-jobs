@@ -1683,3 +1683,20 @@ and Q4_K_M (70.05 -> 70.3), which ended after 15:38 (next check). NEXT: once fix
 entry from RANK_EXCEPTIONS (PR) and the exception sentences from the row note and the index notes.
 
 19:10: CORRECTION (user asked): the Puli 1.5 'No CUDA kernels yet ... not reachable on NVIDIA' caveat was wrong. Only Loyal's llama.cpp TQ1_G patch lacks CUDA kernels; Loyal's chat.py runs the packed weights on one CUDA GPU (7.4 GB peak on H200 per the model card). Space 62cf46bb rewords the hover note; <scratchpad>/puli15_space_patch.diff updated. Don't call it 'no-CUDA' anymore.
+19:20 (18:38 check, helper; Space b55d8faf, built from 6ca3737c; no code changes; scripts <scratchpad>/c1838): published DeepSWE rows
+Hy4.1-flash INT4 (tencent, vLLM on H200, 4 parts hy41-deepswe-pi-hy41f-int4-1..4, all ended; the part-1 task stuck since ~13:28
+finished, job completed 16:17) 70.0% (77/110 graded, 3 infra), #9 on the DeepSWE board; not on the index (TB 2.1/4.1 running);
+tencent colour (sky #0369A1/#7DD3FC: its royal blue is ISTA's), logo, name 'Tencent'; vllm_mem 91.7 GB VRAM / 218.4 unified; a notes
+<li>. No speed.json entry yet (speed comes from the first TB 2.1 attempt). Nanbeige4.3-3B BF16 (vLLM) DeepSWE 16.8% (18/107 graded,
+6 infra), unranked (<110); its note now starts "DeepSWE: 28 of 113 trials hit the agent time limit ...; 26 were graded and count
+as 0, 2 were left ungraded"; TB 2.1 row now links. Scratchpad viz/build_rows.py: PI-HY41F-INT4, PI-NANB43-BF16 (INT4 -> 4-bit,
+orgs tencent/Nanbeige); costs_pigpu/tokens collected (Hy4.1 19.3 H200-h, $0.85/task; Nanbeige 76.9 H200-h). Index repeats: rep2
+DeepSWE Muse Unc. IQ3_S_RCO 70.35 -> 69.0 (#22), Q4_K_M 70.05 -> 70.3 (#20), Qwen4 EXL3 4.04 bpw 60.5 -> 60.05 (#43); ties and
+speed rebuilt; 86 ranked. Light/dark checks: no JS errors; Puli still on both memory charts (10.2 GB, frontier); all files equal HEAD.
+(Coordinator then committed 62cf46bb on top: Puli CUDA wording.) Puli fix-5 (6b2e9921) still RUNNING: 2/4 trials done (both 0), so
+Puli unchanged; note grade_results_json now picks up its partial results (111/113) - don't publish that until the job ends.
+BLOCKER: OpenEvals/terminal-bench-harbor-traces has taken NO commit since 14:45 UTC (every live and final upload gets 429); DeepSWE
+traces commit fine. TB runs that finished (rep3-tb21 q38fn-q4, quasar-q4xl, ablit-q2, gsq-iq3xxs, qwen4-q8; nanbf16 q8) sit idle on
+H200s retrying (q38fn-q4 spent its 17-try budget and started over); hy41 TB 2.1 has started all 88 tasks but nothing newer than 40
+trials is on the Hub. Busy slots 45% (101/223, 58 jobs); H200 50/50, RTX 15/15 (controller 6b2e97c5, 19:04). No new ERROR jobs since
+15:38. TB 4.1: 65 of 70 rows done. Phase 8: DeepSWE 25/14, TB 2.1 15/10. No API rows ran.
