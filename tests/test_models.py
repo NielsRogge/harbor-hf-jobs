@@ -34,11 +34,11 @@ class ModelsYaml(unittest.TestCase):
 
     def test_rows_that_pi_ran_at_high(self):
         # Launched as xhigh, sent as high by Pi: labelled high even from a queue file that says xhigh.
-        from scripts import build_tb_json as tb
+        from scripts.build_leaderboard.models import describe
         for key, label in (("tcap-fp8", "vLLM, high"), ("swift-fp8", "vLLM, high"), ("tcap-nvfp4", "vLLM, high"),
                            ("api-qwen4-xhigh", "API, high"), ("tcap-fp8-xhigh", "vLLM, xhigh"), ("tcap-nvfp4-xhigh", "vLLM, xhigh")):
             env = {**models.load()[key]["env"], "REASONING_EFFORT": "xhigh"}
-            r = tb.describe(key, {"env": env})
+            r = describe(key, {"env": env})
             with self.subTest(key):
                 self.assertTrue(r["model"].endswith(f"({label})"), r["model"])
                 self.assertTrue(r["deepswe_model"].endswith(f"({label}, Pi)"), r["deepswe_model"])

@@ -1,0 +1,118 @@
+"""Select DeepSWE and Terminal-Bench runs in scoring order for the boards and index."""
+
+import json
+from pathlib import Path
+
+from harbor_hf.run_index import RunIndex
+
+ROOT = Path(__file__).resolve().parents[2]
+
+BOARDS = {
+    "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
+                 suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
+                            "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi", "xh-tb21-pi"],
+                 runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
+    "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
+                 # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
+                 # graded with the confined one (localhost blocked) and are not used.
+                 suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m",
+                            "n3nemo-tb41-pi"],
+                 # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
+                 runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
+                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
+}
+# Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
+SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km"}}
+
+COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
+          "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
+# Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].
+EXTRA = {"tb41-1m": [("api-dsf-1m", "tb41-1m-api-dsf-1", {"key": "api-dsf-1m", "flavor": "cpu-basic",
+         "env": {"MODEL_ID": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "PROVIDER": "inferact-vllm", "N_CONCURRENT": "16",
+                 "JOB_NAME": "tb41-1m-api-dsf-1"}})],
+         "tb21-pilot2-pi": [("qwen4-q8-0", "tb21-pilot2-pi-qwen4-q8-0", {"key": "qwen4-q8-0", "flavor": "rtx-pro-6000",
+         "env": {"GGUF_REPO": "unsloth/Qwen4-35B-A3B-GGUF", "GGUF_QUANT": "Q8_0", "N_CONCURRENT": "4"}})]}
+# Row keys of the Qwen4 pilot suite (tb21-pilot2-pi-<key>) -> board row key.
+PILOT_KEYS = {"qwen4-q8-0": "qwen4-q8", "qwen4-ud-q4-k-xl": "qwen4-q4", "qwen4-ud-iq1-s": "qwen4-iq1"}
+
+
+def suite_entries(suite):
+    """The suite's queue entries: queue/<suite>.json where it was built, else (a fresh clone: queue/ is not
+    committed) the same rows from queue_suites.SUITES. Fix suites only rerun rows of the other suites."""
+    f = ROOT / "queue" / f"{suite}.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    from scripts import queue_suites
+    cfg = queue_suites.SUITES.get(suite)
+    if cfg is None or cfg.get("fix"):
+        return []
+    out = []
+    for key, settings, _ in cfg.get("rows", queue_suites.ROWS):
+        env = queue_suites.parse_settings(settings)
+        out.append({"key": key, "env": env, "flavor": env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")})
+    return out
+
+
+def queue_rows(cfg):
+    """(row key, first run name, queue entry) for every row of the board's suites, in queue order."""
+    out, seen = [], set()
+    for suite in cfg["suites"]:
+        for e in suite_entries(suite) + [e for _, _, e in EXTRA.get(suite, [])]:
+            key = PILOT_KEYS.get(e["key"], e["key"])
+            if key in seen or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
+                continue
+            seen.add(key)
+            name = e["env"].get("JOB_NAME") or f"{suite}-{e['key']}"
+            out.append((key, name.removesuffix("-fix"), e))
+    return out
+
+
+def first_attempt_runs(board, key, first):
+    """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
+    wins). Not every name exists for every row."""
+    runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "xh-")):
+        runs = [first]
+        # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
+        if "tb21" in first:
+            runs += [f"{first}-fix"]
+    if "tb21" in first:  # 2026-12-19 reruns (gpu_queue suite tb21-pi-fix2): tb21-pi2-<row>-fix, last
+        runs += [f"tb21-pi{n}-{c}-fix" for n in (2, 3) for c in dict.fromkeys([first.split("-pi-", 1)[-1], key])]
+        # 2026-12-23: trials Pi ended on a reply llama-server could not parse (gpu_queue suite peg-tb21-pi)
+        runs += [f"peg-tb21-pi-{key}-fix"]
+    if board == "tb41":  # server-error reruns (gpu_queue suite tb41-srv-fix), read after the first attempt
+        cs = dict.fromkeys([first.split("-pi-", 1)[-1].removeprefix("tb41-pv-"), key])
+        runs += [f"tb41-srv-{c}-fix" for c in cs]
+        # 2026-12-21: first attempts killed by the 24h job limit; their unscored tasks rerun as
+        # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
+        runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
+        # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
+        # (gpu_queue suite tb41-pv-fix).
+        runs += [f"tb41-pv-{c}-fix" for c in cs]
+    return runs
+
+
+# Runs of a row's first DeepSWE attempt, in scoring order (PLAN.md: "Always score with the explicit documented run
+# order"; alphabetical order lets an older deepswe40-pi result win). {k} is the row key; [n] an optional -<part>.
+DEEPSWE_ATTEMPT1 = [
+    "deepswe40-pi-{k}[n]", "deepswe40-pi-{k}-fix",
+    "deepswe-rest-pi-{k}[n]", "deepswe-rest-pi-{k}-fix",
+    "deepswe-pi-full-{k}[n]",
+    "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
+    "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
+    *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "xh") for x in ("[n]", "-fix[n]")),
+    "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
+    "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial
+]
+
+
+def deepswe_runs(key: str, attempt: int, runs: RunIndex) -> list[str]:
+    if attempt == 1:
+        return runs.expand(DEEPSWE_ATTEMPT1, key)
+    return runs.expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key)
+
+
+def tb21_runs(key: str, first: str, attempt: int, runs: RunIndex) -> list[str]:
+    if attempt == 1:
+        return [x for x in first_attempt_runs("tb21", key, first) if x in runs.names]
+    return runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key)
