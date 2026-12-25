@@ -1656,3 +1656,15 @@ OOMKilled sandbox). Hy4.1: DeepSWE parts 2/4 done, ~77/108 solved; TB 2.1 40/88 
 68-79 tok/s per request, 3 agent timeouts, sandbox "endpoint in error" x5, 1 DockerfileReplayError. Qwen4 EXL3 rep2 DeepSWE: 98/113
 finished (96 scored, mean ~0.53, 2 RuntimeErrors), parts 1-5 done, 6-8 running. H200 50/50, RTX 15/15 (controller 15:49).
 TB 4.1 65/68 rows done. Phase 8: DeepSWE 22/14, TB 2.1 15/10. No API rows of ours ran since 12:38 (no provider-429 exposure).
+16:35: Loyal Puli 1.5 DeepSWE second fix (broken evals: cancel, fix, requeue). Its 4 ungraded tasks were all sandbox deaths ("HF
+sandbox unreachable ... Your endpoint is in error"): dateutil-rfc5545-timezone-interop and pebble-durability-wait-apis (both
+died in the first attempt and again in the fix run), pwntools-tube-multiplexing and textual-kitty-key-phases (fix run only).
+pebble dies on cpu-basic in about half of all runs (104 of ~250 trials across rows; 6 of 6 graded on cpu-xl in
+deepswe-pi-mig-fix): it and dateutil now run on cpu-xl. PR #105: suite puli15-deepswe-pi-fix2 (FIX_TASKS=<scratchpad>/puli15_fix2.json,
+one job) and queue_build option fix_part (first part number), so the job is puli15-deepswe-pi-puli15-fix-5 and DEEPSWE_ATTEMPT1
+reads it after fix-1..4 with no board change. Swap <scratchpad>/swap_1630.sh (rebuild_submit_wt.sh has the fix2 build line and
+submit entry; backup .bak1630): NEW CONTROLLER 6b2e97c51ba84414f293418b (our dry 6b2e97ad1ba84414f293417c; sources peg/ac2
+6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 165 specs, request ~196 KiB), READY, sources retired. Launched
+16:26 job 6b2e9921b24e6835cb68cbb2 (1 H200): reasoning-history preflight keep, 4 sandboxes up (pebble + dateutil on cpu-xl).
+Next check: once it ends run <scratchpad>/c1538/tools/puli_fix2.sh (scores all 9 runs into final_v8_PI-PULI15.md, GPU
+time/tokens of fix-5 to add to costs_pigpu/tokens); Puli ranks if >= 110/113 graded.
