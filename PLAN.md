@@ -1522,3 +1522,16 @@ repeat attempts; no new rows ended). Decisions, PRs #84/#85, controller 6b2dc2f7
 - Seen: several vLLM jobs restarted from scratch ~22:50 (same job id; Puli 1.5 TB 2.1 31 -> 9 trials, bf16v parts,
   rep3 tcap-fp8-6/7): platform restart, no action. Busy slots 53%: rep3 tcap-fp8-1/6/7, xh nvfp4-xhigh 2/3 each have one
   trial left. NemoChonk -gt early: q8 DeepSWE 26/38, TB 2.1 23/26; q4 DeepSWE 18/33, TB 2.1 26/28; 0 agent timeouts.
+04:40 (03:38 check, helper; Space 59903777 + 4be7a6f4; PR #86 board fields giga4/puli15): published DeepSWE Muse UD-Q5_K_XL
+69.6% (78/112; index #9, 73.45), ThinkingCap NVFP4 xhigh 53.2% (TB 2.1 still running), deferred partial rows GigaChat4 Q8_0
+2/70 (2.9%) and Loyal Puli 1.5 3/66 (4.5%; credit "Powered by Loyal Puli 1.5 by Loyal" -> loyal.ai shown), GigaChat4 Q8_0
+TB 2.1 31.8. Repeats: DSF UD-IQ2_XXS 77.65 (#3), Qwen4 Q8_0 61.25 (#32). Orgs ai-sage, LoyalAI, Nanbeige added; KV_SPLIT
+GigaChat4 (from config) + Nanbeige. Busy slots 59%. No new errors, no 429 losses.
+NIGHT DECISIONS (04:40):
+- DEFERRED GigaChat4 Q4_K_M DeepSWE 1/57 (1.8%) (PR #87); queue swap running, then its parts get cancelled.
+- Nanbeige agent timeouts: bf16v vLLM DeepSWE 9/36 (25%), q8 f16-KV DeepSWE 8/31, TB 2.1 q4km 6/18, q8 4/11, bf16v
+  5/19. KEEP (no change): restarting would rerun every finished task (a relaunch overwrites the run), the speeds are
+  27-47 tok/s per request (no stalls on llama.cpp), and the solved counts are low anyway; note the timeouts on the board.
+  Alternative (3 slots / 131k cap for bf16v) rejected for that reason.
+- rep3 tcap-fp8-8 (6b2db4c6) idle ~3.4 h with 2 tasks stuck in the verifier: leave it (a cancel relaunches and reruns all
+  14 tasks); it ends at the verifier timeout.
