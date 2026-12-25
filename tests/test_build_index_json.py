@@ -94,6 +94,28 @@ class BuildIndexTest(unittest.TestCase):
         self.assertIsNone(rows["tcap-q8"]["index"])
         self.assertEqual(rows["tcap-q8"]["status"], "incomplete")
 
+    def test_rank_exception_waives_only_the_deepswe_minimum(self):
+        self.assertIn("puli15", bi.RANK_EXCEPTIONS)
+        self.assertIn("puli15", {key for key, _, _ in queue_rows(BOARDS["tb21"])})
+        for key in ("tcap-q8", "qwen4-q8"):
+            self.f.run("ds", f"deepswe40-pi-{key}", set(DS[:10]), DS[:109])
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:44]), TB)
+        rows, _, data = self.f.build()
+        self.assertIsNone(rows["tcap-q8"]["index"])   # no exception yet
+        with mock.patch.dict(bi.RANK_EXCEPTIONS, {"tcap-q8": "why", "qwen4-q8": "why"}):
+            rows, _, data = self.f.build()
+        r = rows["tcap-q8"]
+        self.assertEqual((r["status"], r["deepswe_scored"], r["rank_exception"]), ("official", 109, "why"))
+        self.assertEqual(r["index"], round((round(1000 / 109, 1) + 50.0) / 2, 2))
+        self.assertIn("rank_exception", data["meta"][0]["value"])
+        # the TB 2.1 minimum still applies: qwen4-q8 has no TB 2.1 run
+        self.assertEqual((rows["qwen4-q8"]["index"], rows["qwen4-q8"]["status"]), (None, "incomplete"))
+        self.assertNotIn("rank_exception", rows["qwen4-q8"])
+        # a row that reaches the minimum gets no rank_exception field
+        self.f.run("ds", "deepswe40-pi-tcap-q8", set(DS[:10]), DS)
+        with mock.patch.dict(bi.RANK_EXCEPTIONS, {"tcap-q8": "why"}):
+            self.assertNotIn("rank_exception", self.f.build()[0]["tcap-q8"])
+
     def test_crashes_leave_the_index_and_timeouts_stay(self):
         def add(bench, name, errors):   # {task: exception} for trials without a reward
             p = self.f.dirs[bench] / f"{name}.json"
