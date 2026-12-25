@@ -8,7 +8,8 @@
 #   parts   jobs the tasks are split over, one GPU job each (default 1); suites may override it.
 #   board   leaderboard fields, only needed once a row is on a board: name (the label is "<name> <quant>") or a full
 #           label, org, family, base_model; quant / precision where the env doesn't tell; deepswe_name, or
-#           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env.
+#           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env unless
+#           `repo` names another (the publisher's repo where the runs loaded a copy).
 # REASONING_HISTORY (env; keep | last-turn | strip) is what the served chat template must do with earlier turns' reasoning,
 # checked against the running server before each Pi run (harbor_hf/reasoning_history.py; REASONING_HISTORY_MODE=warn to
 # only log). harbor_hf/models.py fills it in from the base model (EXPECTED_REASONING) when a row doesn't set it.
@@ -497,6 +498,7 @@
     LLAMA_ARGS: "-ctk q8_0 -ctv q8_0 --reasoning-format deepseek"
     N_CONCURRENT: 4
     JOB_FLAVOR: rtx-pro-6000
+  board: {name: GigaChat4-37B-A4B, org: ai-sage, family: GigaChat4-37B-A4B, base_model: GigaChat4-37B-A4B, deepswe_pi: true}
   rows:
     giga4-q8: {env: {GGUF_QUANT: Q8_0}}
     giga4-q4km: {env: {GGUF_QUANT: Q4_K_M}}
@@ -603,6 +605,10 @@
         VLLM_MAX_LEN: 131072
         N_CONCURRENT: 4
         JOB_FLAVOR: h200
+      # Ternary weights (~1.58 bits each): the 1-bit bucket, as IQ1_S (1.56 bpw). The board links Loyal AI's repo, not the
+      # copy the runs loaded; the page shows the credit "Powered by Loyal Puli 1.5 by Loyal" on its rows (licence s.10).
+      board: {name: Loyal Puli 1.5 30B, quant: Ternary, precision: 1-bit, org: LoyalAI, family: Muse-Glimmer-1.5-30B,
+              base_model: Muse-Glimmer-1.5-30B, repo: LoyalAI/Loyal-Puli-1.5-30B, deepswe_pi: true}
 
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
