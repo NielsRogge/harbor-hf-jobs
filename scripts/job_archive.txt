@@ -11,7 +11,6 @@ pyproject.toml
 harbor_hf
 :(exclude)harbor_hf/audit.py
 :(exclude)harbor_hf/bootstrap.py
-:(exclude)harbor_hf/grading.py
 :(exclude)harbor_hf/lhtb_score.py
 :(exclude)harbor_hf/probe_network.py
 :(exclude)harbor_hf/probe_network_users.py
@@ -20,8 +19,7 @@ harbor_hf
 :(exclude)harbor_hf/scoring.py
 :(exclude)harbor_hf/ties.py
 :(exclude)harbor_hf/timings.py
-# Read by grading/scoring and by gpu_queue.py build (TASKS is already in each spec)
-:(exclude)harbor_hf/benchmarks/server_error_trials.json
+# Read by scoring and by gpu_queue.py build (TASKS is already in each spec)
 :(exclude)harbor_hf/benchmarks/unparsed_reply_trials.json
 :(exclude)harbor_hf/benchmarks/subsets
 
@@ -46,3 +44,5 @@ scripts/gguf_revision.py
 scripts/puli_credit.py
 # The queue controller job (gpu_queue.py submit) runs gpu_queue.py from this archive
 scripts/gpu_queue.py
+# ... and with AUTO_RERUN=1 this, with harbor_hf/grading.py and the task lists it reads
+scripts/auto_rerun.py
