@@ -18,6 +18,7 @@ import json
 import os
 import statistics
 import tempfile
+import random
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -127,22 +128,27 @@ def main() -> None:
     ap.add_argument("--job-dir", type=Path, required=True)
     ap.add_argument("--repo", required=True)
     ap.add_argument("--watch", action="store_true", help="keep syncing until killed")
-    ap.add_argument("--interval", type=int, default=60)
+    # Every Pi job commits its live traces to one shared dataset; at 60 s, ~25 TB jobs hit the Hub's per-repo
+    # commit limit (429s from 2026-12-25 14:45) and starved the final uploads. 15 min, plus backoff on failure.
+    ap.add_argument("--interval", type=int, default=int(os.environ.get("LIVE_UPLOAD_INTERVAL", 900)))
     args = ap.parse_args()
     api = HfApi()
     call_with_retry(lambda: ensure_private_dataset(api, args.repo), what="visibility check")
     done: set[str] = set()
+    wait = args.interval
     while True:
         try:
             if args.job_dir.exists():
                 done = sync(api, args.repo, args.job_dir.resolve(), done, watch=args.watch)
-        except Exception as exc:  # retried on the next round
+            wait = args.interval
+        except Exception as exc:  # retried on the next round, backing off up to an hour
             print(f"live upload failed (will retry): {exc}", flush=True)
             if not args.watch:
                 raise
+            wait = min(2 * wait, 3600)
         if not args.watch:
             return
-        time.sleep(args.interval)
+        time.sleep(wait * random.uniform(0.8, 1.2))
 
 
 if __name__ == "__main__":
