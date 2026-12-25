@@ -32,7 +32,7 @@ BOARDS = {
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
               "req-tb21-pi": {"tcap-nvfp4", "giga4-q8", "giga4-q4km"},
-              "puli15-tb21-pi": set(),  # Loyal Puli 1.5: add "puli15" once its TB 2.1 run ends and is published
+              "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
               "hy41-tb21-pi": set(), "hy41-tb41-pi": set()}  # Hy4.1-flash INT4: add "hy41f-int4" once each run ends
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
