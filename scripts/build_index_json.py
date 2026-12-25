@@ -27,6 +27,8 @@ Score of a row, per benchmark:
 Index = (DeepSWE + TB 2.1) / 2, of the two rounded scores (as published: 61.9 and 76.1 give 69.00).
 A row is ranked (in `rows`, status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
 TB 2.1 tasks scored. The others are in `unranked` (status incomplete, index null), which the page doesn't read.
+A row in RANK_EXCEPTIONS is ranked below the DeepSWE minimum (the TB 2.1 one still applies); its `rank_exception`
+field says why.
 
 Field names are the ones the page reads (index, status, rank, deepswe, deepswe_passed, tb21, ...). The page lays a row
 over its DeepSWE board row (deepswe_model), so a new field here must not reuse a results.json name (base_model does: same value).
@@ -56,6 +58,11 @@ TB_REPO = "OpenEvals/terminal-bench-harbor-traces"
 SUBSETS = ROOT / "harbor_hf/benchmarks/subsets"
 MIN_DEEPSWE, MIN_TB21 = 110, BOARDS["tb21"]["min_scored"]
 MAX_ATTEMPTS = 3
+# Rows ranked although their first attempt has fewer than MIN_DEEPSWE DeepSWE tasks scored: {row key: why}. Only the
+# DeepSWE minimum is waived; TB 2.1's still applies. Remove an entry once the row reaches the minimum.
+RANK_EXCEPTIONS = {
+    "puli15": "DeepSWE scored on 109 of 113 tasks; 4 tasks lost to sandbox failures are being rerun (user, 2026-12-25).",
+}
 
 # ---------------------------------------------------------------- scoring
 
@@ -161,7 +168,10 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
              "deepswe_model": pi_name(name), "deepswe_harness": "Pi",
              **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True, row=d_row),
              **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False, row=t_row)}
-        ok = r["deepswe_scored"] >= MIN_DEEPSWE and r["tb21_scored"] >= MIN_TB21
+        waived = key in RANK_EXCEPTIONS and r["deepswe_scored"] < MIN_DEEPSWE
+        ok = (r["deepswe_scored"] >= MIN_DEEPSWE or waived) and r["tb21_scored"] >= MIN_TB21
+        if ok and waived:
+            r["rank_exception"] = RANK_EXCEPTIONS[key]
         r.update(index_fields(r) if ok else {"index": None, "index_ci_low": None, "index_ci_high": None})
         r["unscored"] = unscored
         r["status"] = "official" if ok else "incomplete"
@@ -178,7 +188,8 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
          "per task, a repeat counting once it has the minimum of tasks scored: a task's score is its mean over the attempts that scored it, a benchmark's the mean over "
          + ("its graded tasks x100 (<benchmark>_graded_tasks of <benchmark>_total). " + COUNTS if unscored == "drop"
             else "all its tasks x100, tasks without a reward counting 0.") + " index_attempts is the number of full attempts on both benchmarks. "
-         f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt. "
+         f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt"
+         + (" (rows with rank_exception: DeepSWE minimum waived). " if any("rank_exception" in r for r in rows) else ". ") +
          "Built by scripts/build_index_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": "index_ci_low/index_ci_high: sqrt(a^2 + b^2) / 2 of the two benchmarks' 95% half-widths. "
          "It mostly reflects which tasks are in the benchmarks, so repeats barely narrow it."},
