@@ -160,7 +160,7 @@ class BuildIndexTest(unittest.TestCase):
         for name, cfg in queue_suites.SUITES.items():
             if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or cfg.get("diagnostic"):  # diagnostic: no board reads it
                 continue
-            run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
+            run = f"{cfg['fix_prefix']}-ROW-fix" + (f"-{cfg['fix_part']}" if cfg.get("fix_part") else "") if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
             attempt = int(name[3]) if name.startswith("rep") else 1
             self.assertEqual(bi.deepswe_runs("ROW", attempt, bi.RunIndex({run})), [run], name)
 

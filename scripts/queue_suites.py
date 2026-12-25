@@ -290,6 +290,14 @@ SUITES["puli15-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI15, prior
 # charts. FIX_TASKS={"puli15": [47 tasks]}; jobs puli15-deepswe-pi-puli15-fix-<n>.
 SUITES["puli15-deepswe-pi-fix"] = dict(SUITES["puli15-deepswe-pi"], fix=True, fix_prefix="puli15-deepswe-pi",
                                        row_tasks=False, max_part=12)
+# 2026-12-25 ~16:30: the fix runs left Puli at 109 of 113 graded, 4 trials lost to sandbox deaths ("Your endpoint is in
+# error"); 110 are needed to rank. FIX_TASKS={"puli15": [4 tasks]}: one job, puli15-deepswe-pi-puli15-fix-5, read after
+# fix-1..4. pebble-durability-wait-apis dies on cpu-basic in about half of all runs (6 of 6 graded on cpu-xl in
+# deepswe-pi-mig-fix) and dateutil-rfc5545-timezone-interop died in both Puli runs: cpu-xl for those two.
+SUITES["puli15-deepswe-pi-fix2"] = dict(SUITES["puli15-deepswe-pi-fix"], max_part=4, fix_part=5,
+                                        env=SUITES["puli15-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                            f"{t}=cpu-xl" for t in ("pebble-durability-wait-apis",
+                                                                    "dateutil-rfc5545-timezone-interop")))
 # AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
 # (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
 _AC2 = models.rows("muse15ac-gsqiq2xxss")

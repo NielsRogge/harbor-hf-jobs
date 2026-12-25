@@ -29,5 +29,10 @@ class QueuePartsTest(unittest.TestCase):
             ("other-2", "original-other-fix-2", ["b", "d"]),
         ])
 
+    def test_fix_part_numbers_a_later_fix_run_after_the_first(self):
+        cfg = dict(self.cfg, fix_prefix="original", fix_part=5, max_part=4)
+        plan = list(plan_parts("rerun2", cfg, fix={"m": list("abcd")}))
+        self.assertEqual([p[2:] for p in plan], [("m-5", "original-m-fix-5", ["a", "b", "c", "d"])])
+
     def test_profile_defaults_leave_tasks_unset(self):
         self.assertEqual(list(plan_parts("s", self.cfg, only=["other"])), [("other", "", "other", "s-other", None)])

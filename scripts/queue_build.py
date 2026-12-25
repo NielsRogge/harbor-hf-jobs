@@ -72,8 +72,11 @@ def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fin
                 continue
             parts = ceil(len(selected) / cfg["max_part"]) if cfg.get("max_part") else 1
             name = f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix"
+        # fix_part: number of the first part, for a second fix run that must be read after an earlier one's parts
+        # (<prefix>-<row>-fix-1..4 -> -5); numbered even when there is one part.
+        first = cfg.get("fix_part", 1) if fix is not None else 1
         for i in range(parts):
-            suffix = f"-{i + 1}" if parts > 1 else ""
+            suffix = f"-{i + first}" if parts > 1 or first > 1 else ""
             part = selected if selected is None or parts == 1 else selected[i::parts]
             yield key, settings, key + suffix, name + suffix, part
 
