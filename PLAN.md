@@ -1597,3 +1597,24 @@ outputs byte-identical to the pre-port code on the live traces commits; #94 clos
 <scratchpad>/c0938/tools_port/tb_build.py (old tb_build.py reads tb.SUITE_ROWS, gone). PR #99: OFF_QUEUE rows (sa27) are built
 with "off": true (never launched) so the TB boards/index keep their published rows; cons/gpu_queue.py patched the same way;
 monitor Space 2a07235d skips off specs. $S/wt queue files being rebuilt (rebuild_1130.log).
+13:20 (12:38 check, helper; Space d5c01137, built from 3ce83994; PR #100; scripts <scratchpad>/c1238): published DeepSWE Muse Glimmer
+1.5 GSQ-RCO IQ3_XXS 65.5% (74/113) and IQ2_S 58.4% (66/113) (113/113 graded each; their TB 2.1 rows now link), index #16 (71.55) and
+#22 (67.85). TB 2.1 Loyal Puli 1.5 30.7 (27/88; job 6b2d585e ended ~12:50; PR #100 adds "puli15" to SUITE_ROWS): unranked (DeepSWE
+fix parts running). Accepted timeouts: tb21_agent_timeouts is 0 because the verifier still graded every timed-out trial, so the note
+counts trials from the results file instead: "34 of 88 trials hit the agent time limit ... 33 count as 0 and 1 passed", appended to
+Puli's existing DS_ROW_NOTES entry (one note per row, shared by all boards). Use the same count for Nanbeige. Repeats that ended: TB 2.1 att 3 DSF UD-Q2_K_XL -> 81.40, now #1
+(FP8 API #2, 81.05), UD-IQ2_XXS 77.65 (#3, CI only), Muse Q8_0 75.30 (#8). 84 ranked rows. Light/dark hover checks: no JS errors before
+and after (Puli checked on TB 2.1 through the picker); all published files identical to HEAD. Not published: Muse GSQ IQ2_XS DeepSWE
+(parts 6/7 idle with tasks in the verifier ~100 min), Nanbeige (all running), Puli DeepSWE fix (1/38), TB 4.1 attempt-2 changes
+(tb41-pv2-rest *-fix still running).
+Scans: no new first attempt <5% at half (Puli/Nanbeige exempt). Later attempts: TB 4.1 att 2 qwen4-q2 0/9 and inkling-iq1 0/8, both
+under 25 tasks so far. hy41 (6 jobs on 1 H200 each): preflight keep, 68-85 tok/s per request, ~2.3 of 4 slots busy, tool calls work,
+DeepSWE 16/20, 13/19, 3/7, 6/7, TB 2.1 12/12, TB 4.1 1/4, 0 agent timeouts, 2 sandbox errors ("endpoint is in error") + 1
+DockerfileReplayError (infra). Qwen4 EXL3 rep2 DeepSWE: NOT relaunched. Its 8 keys were not among the specs sent to controller
+6b2e4501 (the sender's scripts/gpu_queue.py has RESET_KEYS default ""), so they stay ended until a swap sends them with RESET_KEYS.
+No new orchestrator ERRORs since 10:09. Busy slots 53%. Idle >1 h, each waiting for its last tasks in the verifier: n3 iq2xs-6 (~105
+min), -7 (~95), rep2 muse15ac-q4km-3 (~80), q8-3 (~70), q8-5 (~60), plus q8-6/7/8 at 45-55 min. Most of these are RTX specs spilled
+onto H200s. H200 48/50, RTX 15/15 (12:43). Spill works: muse15ac-iq3srco-4/5/6 launched on H200. Nanbeige DeepSWE
+(log): bf16v 15 solved / 95 trials, 25 timeouts; q8 10/84, 20; q4km 5/48, 18. TB 2.1 bf16v 40/82, 27; q4km 26/56, 25; q8 30/65, 28.
+TB 4.1 65/70 rows done (3 incomplete, nemo-gt x2 running). Phase 8 (index rows with >= 2 / 3 full attempts): DeepSWE 20/14, TB 2.1
+15/7.
