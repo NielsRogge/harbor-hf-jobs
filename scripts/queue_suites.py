@@ -351,6 +351,18 @@ _HY41 = models.rows("hy41f-int4")
 SUITES["hy41-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_HY41, priority=True)
 SUITES["hy41-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_HY41, priority=True)
 SUITES["hy41-tb41-pi"] = dict(SUITES["mag-tb41-pi"], rows=_HY41, priority=True)
+# TB 4.1 first attempts for the rows that have none yet, only where the row's TB 2.1 score is at least 20% (user,
+# 2026-12-25 ~20:10): index rows in index order, one job each (parts 1, like tb41-pv), same serving settings as the
+# row's TB 2.1 run (models.yaml; ThinkingCap xhigh rows at real xhigh, NemoChonk MXFP4 at high, GLM-5.4 API on a
+# cpu-basic orchestrator). Not priority. Flint stays off TB 4.1; LFM3 (all under 20%) is left out. Jobs gap-tb41-pi-<row>.
+SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s, 1) for k, s, _ in models.rows(
+    "dsfgsq-iq2xxs", "nemo-mxfp4", "muse15-q5km", "muse15-q5kxl", "dsfgsq-iq1m", "muse15gsq-iq3s", "muse15meta-nvfp4",
+    "muse15gsq-iq3xxs", "muse15gsq-iq2xs", "muse15gsq-iq2s", "api-glm54", "dsfgsq-iq1s", "tcap-nvfp4-xhigh",
+    "tcap-fp8-xhigh", "tcap-nvfp4", "muse15ac-gsqiq2xxss", "puli15")])
+# Same message: the unranked Nanbeige4.3-3B rows with TB 2.1 >= 20% (BF16 on vLLM; Q8_0 and Q4_K_M with the f16 KV
+# setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
+SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
+                                 rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"))
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites

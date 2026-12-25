@@ -23,7 +23,7 @@ BOARDS = {
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
                  suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m",
-                            "n3nemo-tb41-pi", "nemogt-tb41-pi", "hy41-tb41-pi"],
+                            "n3nemo-tb41-pi", "nemogt-tb41-pi", "hy41-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
