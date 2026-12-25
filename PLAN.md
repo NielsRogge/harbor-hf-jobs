@@ -1555,3 +1555,4 @@ NIGHT DECISIONS (07:45):
 262k (vLLM loads the bf16-unpacked weights, 53 GB + 2.7 GB embeddings + 3.6 GB KV + 1.5 GB). NEXT PUBLISH: run
 scripts/vllm_memory.py on results.json; in index.html dsMemVllm make the "vision encoder" sentence conditional on !m.text_only
 and add an "unpacked to bf16 (packed download 6.6 GB)" note for m.unpacked.
+08:59: NEW CONTROLLER 6b2e304eb24e6835cb678897 (our dry 6b2e30211ba84414f2920eea; code after PR #90/#91) with puli15-deepswe-pi-fix (47 tasks).
