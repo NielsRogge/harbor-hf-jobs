@@ -526,6 +526,44 @@ def run_harbor(config_path: Path) -> int:
     return subprocess.run([*harbor, "run", "-c", str(config_path), "--yes"]).returncode
 
 
+# Final sync (remaining trials + summary), then the full run archive. The Hub rate-limits commits (429) when many jobs
+# finish at once; each step retries its own Hub calls for up to ~75 min (harbor_hf.hub_retry). A job that still failed
+# here ended in ERROR after every trial had finished, and the GPU queue relaunched it from scratch (2026-12-25:
+# rep3-tb21-pi-q38fn-q4 reran all 88 tasks). So the steps are retried for FINAL_UPLOAD_HOURS (default 6), then the job
+# dir is parked in the private fallback dataset (harbor_hf.upload_fallback; push it later with
+# `python -m harbor_hf.upload_fallback push`) and the job still ends successfully.
+FINAL_UPLOAD_PAUSE = 600.0  # seconds between rounds
+
+
+def final_upload(job_dir: Path, traces_repo: str, *, run=subprocess.run, sleep=time.sleep, clock=time.monotonic,
+                 defer=None, hours: float | None = None) -> bool:
+    """True once the traces dataset has the run, or once its dir is parked in the fallback dataset."""
+    if hours is None:
+        hours = float(os.environ.get("FINAL_UPLOAD_HOURS") or 6)
+    steps = [py("harbor_hf.live", "--job-dir", str(job_dir), "--repo", traces_repo),
+             py("harbor_hf.upload", "--job-dir", str(job_dir), "--repo", traces_repo, "--replace-traces")]
+    deadline = clock() + hours * 3600
+    while steps:
+        if run(steps[0]).returncode == 0:
+            steps.pop(0)
+            continue
+        if clock() + FINAL_UPLOAD_PAUSE > deadline:
+            break
+        print(f"Final upload step failed; retrying in {FINAL_UPLOAD_PAUSE / 60:.0f} min", flush=True)
+        sleep(FINAL_UPLOAD_PAUSE)
+    if not steps:
+        return True
+    try:
+        if defer is None:
+            from harbor_hf.upload_fallback import defer
+        where = defer(job_dir, traces_repo)
+    except BaseException as e:  # noqa: BLE001 - SystemExit from the privacy check included
+        print(f"FINAL UPLOAD FAILED: the fallback upload failed too ({type(e).__name__}: {e})", flush=True)
+        return False
+    print(f"FINAL UPLOAD DEFERRED {where}", flush=True)
+    return True
+
+
 def py(*args: str) -> list[str]:
     return [sys.executable, "-m", *args]
 
@@ -647,20 +685,8 @@ def main(argv: list[str] | None = None) -> int:
             live.wait(timeout=60)
         except subprocess.TimeoutExpired:
             live.kill()
-        # Final sync (remaining trials + summary), then the full run archive. The Hub rate-limits commits (429)
-        # when many jobs finish at once, and one failed commit used to fail the job after every trial had finished
-        # (2026-12-22, 2026-12-24). Each step retries its own Hub calls through 429s/5xx for up to ~75 min
-        # (harbor_hf.hub_retry); the one relaunch here covers any other transient crash.
-        for cmd in (py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo),
-                    py("harbor_hf.upload", "--job-dir", str(jobs_dir / name), "--repo", traces_repo,
-                       "--replace-traces")):
-            for attempt in range(2):
-                if subprocess.run(cmd).returncode == 0:
-                    break
-                if attempt == 1:
-                    status = 1
-                else:
-                    time.sleep(60)
+        if not final_upload(jobs_dir / name, traces_repo):
+            status = 1
     return status
 
 
