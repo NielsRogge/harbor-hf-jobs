@@ -27,6 +27,8 @@ harbor_hf
 
 # Job entry points (ENTRY in launch_job.sh)
 scripts/run_benchmark.sh
+# BENCHMARK=automationbench: run_benchmark.sh runs this instead of Harbor (it fetches evals/api/run.py pinned)
+evals/api/local.py
 scripts/serve_fermion.sh
 scripts/serve_llama.sh
 scripts/serve_sglang.sh

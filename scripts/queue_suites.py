@@ -352,6 +352,16 @@ SUITES["hy41-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_HY41, priority=
 SUITES["hy41-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_HY41, priority=True)
 SUITES["hy41-tb41-pi"] = dict(SUITES["mag-tb41-pi"], rows=_HY41, priority=True)
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
+# AutomationBench probe on our own serving (user, 2026-12-25 ~20:10: a candidate third index benchmark; probe only, no
+# board reads it). The fixed 300-task subset of evals/api/run.py (same digest, scoring and checks as the API rows in
+# OpenEvals/automationbench-results), run by evals/api/local.py against the row's server, served exactly as for Pi. One
+# job per row; results in the private OpenEvals/automationbench-local-results (TRACES_REPO). A small vLLM row, a mid
+# llama.cpp row (both fit an RTX PRO 6000) and a large llama.cpp row on 2 H200s. Jobs ab-probe-<row>.
+AB_PROBE_RTX = ("nanb43-bf16v", "qwen4-q8")
+SUITES["ab-probe"] = dict(env="BENCHMARK=automationbench JOB_TIMEOUT=48h TRACES_REPO=OpenEvals/automationbench-local-results",
+                          subset=None, priority=True, diagnostic=True,
+                          rows=[(k, s + " JOB_FLAVOR=rtx-pro-6000" if k in AB_PROBE_RTX else s, 1)
+                                for k, s, _ in models.rows("nanb43-bf16v", "qwen4-q8", "dsf-q2kxl")])
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.

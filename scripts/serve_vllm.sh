@@ -56,9 +56,11 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
   : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
   HOST=0.0.0.0
   export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
-  # These agents call the model with native tool calls (terminus-2 does not), which vLLM refuses
-  # ("auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser).
-  # VLLM_TOOL_PARSER: the model family's parser in vLLM (qwen4 covers Qwen4 and its fine-tunes).
+fi
+# These agents (and AutomationBench, SERVE_TOOLS=1) call the model with native tool calls (terminus-2 does not), which
+# vLLM refuses ("auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser).
+# VLLM_TOOL_PARSER: the model family's parser in vLLM (qwen4 covers Qwen4 and its fine-tunes).
+if [[ "${SERVE_EXPOSED:-}" == 1 || "${SERVE_TOOLS:-}" == 1 ]]; then
   ARGS="$ARGS --enable-auto-tool-choice --tool-call-parser ${VLLM_TOOL_PARSER:-qwen4}"
 fi
 ALIAS="$VLLM_MODEL"

@@ -1,0 +1,170 @@
+"""AutomationBench (the fixed 300-task subset of evals/api/run.py) against a model served inside this GPU job.
+
+scripts/run_benchmark.sh runs this instead of Harbor when BENCHMARK=automationbench. By then a serve script
+(scripts/serve_llama.sh, serve_vllm.sh, serve_tabby.sh) has started the model exactly as for the Pi evals (models.yaml
+row: chat template, reasoning settings, context, tool-call parser) and exported MODEL_BASE_URL, MODEL_ID and PROVIDER.
+This file adds no benchmark logic: it loads evals/api/run.py (the API evals, PR #103), points its base URL at the local
+server and calls its run_automationbench, so the subset (digest in summary.json), the 50-step cap, the scoring and the
+checks are the same as for the API rows. On top: the reasoning-history preflight (FAIL mode, as for Pi), a periodic
+count of tool-call parse errors in the server log, and a health.json of empty replies, errors and unparsed tool calls.
+
+Env: TRACES_REPO = the private OpenEvals results dataset; JOB_NAME = the run's folder in it; REASONING_EFFORT (sent
+per request when set, as Pi does); N_CONCURRENT (the server's slots); AB_MAX_TOKENS (default 65536); LIMIT (smoke test:
+tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/. Rerunning the job continues per domain.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import sys
+import threading
+import time
+import types
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+
+# evals/api/run.py at the head of PR #103 (branch claude/api-evals), until that file is in this branch: GitHub keeps
+# refs/pull/103/head, and the hash pins the exact code.
+API_RUN_COMMIT = "161bf45859b459fd3caa4a8b8ef7d1aa06722a80"
+API_RUN_SHA256 = "6687e6105b43223167a8a9fe45473edce72b015381c657b014d713dd1c920388"
+API_RUN_URL = f"https://raw.githubusercontent.com/NielsRogge/harbor-hf-jobs/{API_RUN_COMMIT}/evals/api/run.py"
+
+SERVER_LOGS = {"llama.cpp": "/tmp/llama-server.log", "vllm": "/tmp/vllm-server.log", "tabbyapi": "/tmp/tabby-server.log"}
+# Lines a server logs when it could not turn a reply into the chat format / tool calls.
+PARSE_ERRORS = re.compile(r"does not match the expected|[Ff]ailed to parse|Error in extracting tool call|"
+                          r"Error trying to handle streaming tool call|[Ii]nvalid tool call")
+# Tool-call markup left in an assistant message's text: a call the server did not parse.
+RAW_TOOL_MARKUP = re.compile(r"<tool_call>|<function=|\[TOOL_CALLS\]|<\|tool_call|tool▁call|<\|tool_calls_section")
+
+
+def load_api_run() -> types.ModuleType:
+    path = HERE / "run.py"
+    if not path.exists():
+        code = urllib.request.urlopen(API_RUN_URL, timeout=60).read()
+        if hashlib.sha256(code).hexdigest() != API_RUN_SHA256:
+            raise SystemExit(f"{API_RUN_URL}: unexpected sha256")
+        path = Path("/tmp/automationbench_api_run.py")
+        path.write_bytes(code)
+    spec = importlib.util.spec_from_file_location("api_run", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def served_model() -> dict:
+    """What the job serves, for summary.json."""
+    keys = ("GGUF_REPO", "GGUF_QUANT", "VLLM_MODEL", "VLLM_REVISION", "EXL3_MODEL", "LLAMA_CHAT_TEMPLATE", "EXL3_TEMPLATE",
+            "VLLM_TOOL_PARSER", "LLAMA_CTX", "VLLM_MAX_LEN", "TABBY_CTX", "N_CONCURRENT", "REASONING_HISTORY")
+    return {k.lower(): os.environ[k] for k in keys if os.environ.get(k)}
+
+
+def count_parse_errors(log: str | None) -> int | None:
+    if not log or not Path(log).exists():
+        return None
+    with open(log, errors="replace") as f:
+        return sum(bool(PARSE_ERRORS.search(line)) for line in f)
+
+
+def watch_server(provider: str, interval: int, stop: threading.Event) -> None:
+    """Every interval seconds, SERVER_HEALTH: the server log's tool-call / chat-format parse errors so far."""
+    log = SERVER_LOGS.get(provider)
+    while not stop.wait(interval):
+        print(f"SERVER_HEALTH {provider} parse_errors={count_parse_errors(log)}", flush=True)
+
+
+def health(tasks: list[dict]) -> dict:
+    """Tool-call health of finished tasks (auto-bench's full export: messages, errors, empty replies, stop reasons)."""
+    out = {"tasks": len(tasks), "tasks_with_errors": 0, "tasks_with_empty_replies": 0, "empty_replies": 0,
+           "tasks_without_tool_calls": 0, "step_cap": 0, "raw_tool_markup_messages": 0, "tasks_with_raw_tool_markup": 0,
+           "last_stop": {}}
+    for t in tasks:
+        out["tasks_with_errors"] += bool(t.get("errors"))
+        empty = len(t.get("empty_responses") or [])
+        out["empty_replies"] += empty
+        out["tasks_with_empty_replies"] += bool(empty)
+        out["tasks_without_tool_calls"] += not t.get("num_tool_calls")
+        out["step_cap"] += (t.get("steps") or 0) >= 50
+        last = (t.get("stop_reasons") or ["none"])[-1]
+        out["last_stop"][last] = out["last_stop"].get(last, 0) + 1
+        raw = 0
+        for m in t.get("messages") or []:
+            if isinstance(m, dict) and m.get("role") == "assistant" and not m.get("tool_calls"):
+                text = m.get("content") if isinstance(m.get("content"), str) else json.dumps(m.get("content"))
+                raw += bool(RAW_TOOL_MARKUP.search(text or ""))
+        out["raw_tool_markup_messages"] += raw
+        out["tasks_with_raw_tool_markup"] += bool(raw)
+    return out
+
+
+def main() -> int:
+    base_url, model, provider = os.environ["MODEL_BASE_URL"], os.environ["MODEL_ID"], os.environ.get("PROVIDER", "")
+    repo, run = os.environ["TRACES_REPO"], os.environ["JOB_NAME"]
+    if not repo.startswith("OpenEvals/"):
+        raise SystemExit(f"TRACES_REPO={repo}: results go to a private OpenEvals dataset")
+    effort = os.environ.get("REASONING_EFFORT") or None
+    effort = None if effort == "default" else effort
+    slots = int(os.environ.get("N_CONCURRENT") or 4)
+    limit = int(os.environ["LIMIT"]) if os.environ.get("LIMIT") else None
+    print(f"AutomationBench on {model} at {base_url} ({provider}), effort {effort or 'template default'}", flush=True)
+
+    # Same checks as a Pi run (harbor_hf/run.py): the server answers, and its template keeps earlier reasoning as the row
+    # expects. auto-bench (verifiers' chat client) sends earlier reasoning back as reasoning_content on every server.
+    from harbor_hf import reasoning_history
+    from harbor_hf.run import router_preflight
+
+    router_preflight(model, base_url)
+    reasoning_history.preflight(provider, base_url, model, field="reasoning_content")
+
+    api = load_api_run()
+    api.ROUTER = base_url  # run_automationbench passes it to auto-bench as --base-url
+    os.environ.pop("HF_BILL_TO", None)  # no X-HF-Bill-To header: nothing is billed
+    os.environ.pop("VIRTUAL_ENV", None)
+    work = Path(os.environ.get("AB_WORKDIR", "/tmp/automationbench"))
+    work.mkdir(parents=True, exist_ok=True)
+    os.chdir(work)
+    args = types.SimpleNamespace(
+        model_id=model, effort=effort, max_tokens=int(os.environ.get("AB_MAX_TOKENS") or 65536), limit=limit,
+        # run.py runs the 6 domains at once with concurrency // 6 tasks each (at least 1): about one per server slot.
+        concurrency=max(6, slots), repo=repo, run=run + (f"__limit{limit}" if limit else ""), no_upload=False)
+    meta = {"benchmark": "automationbench", "model": model, "provider": f"local/{provider}", "serving": served_model(),
+            "effort": effort, "revision": api.AUTOBENCH_REV, "max_tokens": args.max_tokens, "job_id": os.environ.get("HF_JOB_ID"),
+            "api_run": API_RUN_COMMIT}
+
+    stop = threading.Event()
+    threading.Thread(target=watch_server, args=(provider, int(os.environ.get("AB_HEALTH_INTERVAL") or 600), stop),
+                     daemon=True).start()
+    t0 = time.time()
+    try:
+        missing = api.run_automationbench(args, meta)
+    finally:
+        stop.set()
+    tasks = []
+    out = Path("api-results") / args.run / "attempt-1"
+    for f in sorted(out.glob("*-full.json.gz")):
+        with gzip.open(f, "rt") as fh:
+            tasks += json.load(fh)["tasks"]
+    h = {**health(tasks), "server": provider, "server_parse_errors": count_parse_errors(SERVER_LOGS.get(provider)),
+         "hours": round((time.time() - t0) / 3600, 2)}
+    (out / "health.json").write_text(json.dumps(h, indent=1))
+    print("HEALTH " + json.dumps(h), flush=True)
+    try:
+        from huggingface_hub import HfApi
+
+        HfApi().upload_file(path_or_fileobj=str(out / "health.json"), path_in_repo=f"{args.run}/attempt-1/health.json",
+                            repo_id=repo, repo_type="dataset", commit_message=f"{args.run}: health")
+    except Exception as e:  # noqa: BLE001
+        print(f"health.json upload failed: {type(e).__name__}: {str(e)[:200]}", flush=True)
+    if missing:
+        print(f"{missing} tasks missing: launch the same job again to fill them in", flush=True)
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
