@@ -1619,3 +1619,4 @@ onto H200s. H200 48/50, RTX 15/15 (12:43). Spill works: muse15ac-iq3srco-4/5/6 l
 TB 4.1 65/70 rows done (3 incomplete, nemo-gt x2 running). Phase 8 (index rows with >= 2 / 3 full attempts): DeepSWE 20/14, TB 2.1
 15/7.
 13:22: another session (user-requested) runs CPU-only API evals (AutomationBench, AA-Omniscience) as cpu-basic jobs labelled api-eval=1, no queue label: leave them running; they don't count toward the caps. They share provider rate limits (primeintellect Qwen4, inferact-vllm DeepSeek): if our API rows see 429s, message session_011AHARRon3uzevAZGaWDfH7.
+13:32: NEW CONTROLLER 6b2e701eb24e6835cb6866c3 (our dry 6b2e70061ba84414f292e428; PR #101 spill keep 0, PR #102 RESET_DEFAULT for rep2 qwen4-exl3): exl3 rep2 parts relaunched. 14:00: speed analysis in <scratchpad>/speed/ (per-row tok/s spread 30-280; Puli timeouts mostly verbosity + hung commands).
