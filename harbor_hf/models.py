@@ -30,7 +30,7 @@ EXPECTED_REASONING = {
     "LFM3-1.7B": "keep",  # preserve_thinking defaults to false (last-turn); we serve it with preserve_thinking=true
 }
 
-BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi"}
+BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}
 
 
 class _Loader(yaml.SafeLoader):

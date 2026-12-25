@@ -45,7 +45,7 @@ BOARDS = {
     "tb21": dict(benchmark="terminal-bench-2-1", exclude=["install-windows-3.11"], total=88, min_scored=85,
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
-                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi"],
+                            "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi", "puli15-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
@@ -64,11 +64,13 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
                 "lfm3-tb21-pi": "lfm3-tb21-pi-", "glm-tb21-pi": "glm-tb21-pi-", "ac2-tb21-pi": "ac2-tb21-pi-",
                 "n3-tb21-pi": "n3-tb21-pi-", "apiglm-tb21-pi": "apiglm-tb21-pi-", "xh-tb21-pi": "xh-tb21-pi-",
                 "nanb-tb21-pi": "nanb-tb21-pi-", "req-tb21-pi": "req-tb21-pi-",
-                "nanbf16-tb21-pi": "nanbf16-tb21-pi-", "nemogt-tb21-pi": "nemogt-tb21-pi-", "nemogt-tb41-pi": "nemogt-tb41-pi-"}
+                "nanbf16-tb21-pi": "nanbf16-tb21-pi-", "nemogt-tb21-pi": "nemogt-tb21-pi-", "nemogt-tb41-pi": "nemogt-tb41-pi-",
+                "puli15-tb21-pi": "puli15-tb21-pi-"}
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
-              "req-tb21-pi": {"tcap-nvfp4"}}
+              "req-tb21-pi": {"tcap-nvfp4", "giga4-q8"},
+              "puli15-tb21-pi": set()}  # Loyal Puli 1.5: add "puli15" once its TB 2.1 run ends and is published
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
@@ -158,7 +160,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -203,7 +205,7 @@ def describe(key, e):
     r = {"model": model, "org": b.get("org"), "family": b.get("family"),
          "base_model": b.get("base_model"), "quant": quant, "engine": engine, "harness": "Pi",
          "reasoning_effort": effort, "precision": b.get("precision") or precision(quant or ""),
-         "serving": serving(engine, flavor, env), "repo": models.repo(env) or models.repo(models.load().get(key, {}).get("env", {}))}
+         "serving": serving(engine, flavor, env), "repo": b.get("repo") or models.repo(env) or models.repo(models.load().get(key, {}).get("env", {}))}
     assert all(r[k] for k in ("org", "family", "base_model", "precision", "repo")), \
         f"{key}: add its `board` fields to harbor_hf/models.yaml ({r})"
     # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
