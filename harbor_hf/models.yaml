@@ -610,6 +610,26 @@
       board: {name: Loyal Puli 1.5 30B, quant: Ternary, precision: 1-bit, org: LoyalAI, family: Muse-Glimmer-1.5-30B,
               base_model: Muse-Glimmer-1.5-30B, repo: LoyalAI/Loyal-Puli-1.5-30B, deepswe_pi: true}
 
+# Tencent Hy4.1-flash INT4 (user, 2026-12-25 ~10:40): 220B MoE (12B active; INT4 experts, FP8 attention projections) with
+# 127 GB of BF16 Engram n-gram tables, which vLLM keeps in host RAM (vLLM recipe), so the GPU holds ~88 GB. Tencent's vLLM
+# image and flags (hy_v4 parsers, FLASHMLA_SPARSE, expert parallel, DFly2.1 speculative decoding with its built-in drafter);
+# text only (--language-model-only skips the ViT). Card sampling: temperature 0.9, top_p 1.0. The template reads
+# preserved_thinking (not preserve_thinking), which defaults to true whenever the request has tools (Pi always sends them);
+# the row sets it anyway. reasoning_effort: high (the template default; it accepts only high / no_think).
+- rows:
+    hy41f-int4:
+      env:
+        VLLM_MODEL: tencent/Hy4.1-flash-INT4
+        VLLM_REVISION: 511b3709fccd1889fbc2f5abb8b957fbdbaf1872
+        VLLM_IMAGE: vllm/vllm-openai:hy41-flash
+        VLLM_ARGS: '--reasoning-parser hy_v4 --enable-expert-parallel --attention-backend FLASHMLA_SPARSE --language-model-only --speculative-config {"num_speculative_tokens":7,"method":"dfly"} --override-generation-config {"temperature":0.9,"top_p":1.0} --default-chat-template-kwargs {"preserved_thinking":true}'
+        VLLM_TOOL_PARSER: hy_v4
+        VLLM_MAX_LEN: 262144
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      board: {name: Hy4.1-flash, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true, quant: INT4,
+              precision: "4-bit"}
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
