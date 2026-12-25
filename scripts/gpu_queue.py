@@ -138,13 +138,18 @@ def live_gpus(api) -> dict[str, int]:
 YIELDED: set[str] = set()  # jobs this controller cancelled right after launch to stay under a cap: not tries
 
 
+# The 8 rep2 DeepSWE parts of the Qwen4 EXL3 24GB row burned their 3 tries on the TabbyAPI preflight bug fixed in #97
+# (2026-12-25 10:02-10:09): forget those failed jobs. Only ERROR jobs created before the time are ignored.
+RESET_DEFAULT = "rep2-deepswe-pi__qwen4-exl3@2026-12-25T11:15:00+00:00"
+
+
 def _reset(job) -> bool:
     """RESET_KEYS="<queue-key prefix>@<UTC ISO time>,...": jobs of those keys created before that time are ignored, so a
     key that burned its tries on a since-fixed startup bug launches afresh; only ERROR jobs (2026-12-25: TabbyAPI preflight)."""
     if str(getattr(getattr(job, "status", None), "stage", "")) != "ERROR":
         return False  # only failed jobs are forgotten; a completed or live one still counts
     q, t = (getattr(job, "labels", None) or {}).get("queue", ""), getattr(job, "created_at", None)
-    for item in filter(None, os.environ.get("RESET_KEYS", "").split(",")):
+    for item in filter(None, os.environ.get("RESET_KEYS", RESET_DEFAULT).split(",")):
         prefix, _, when = item.partition("@")
         if q.startswith(prefix) and t is not None and t.isoformat() < when:
             return True
