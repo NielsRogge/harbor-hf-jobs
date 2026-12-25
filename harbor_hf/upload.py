@@ -21,6 +21,7 @@ from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
+from harbor_hf.hub_retry import call_with_retry
 from harbor_hf.trace_dataset import card_for, ensure_private_dataset
 from harbor_hf.traces import convert_trial, write_trial
 
@@ -37,8 +38,10 @@ def main() -> None:
     job = args.job_dir.resolve()
     api = HfApi()
 
-    ensure_private_dataset(api, args.repo)
-    existing = set(api.list_repo_files(args.repo, repo_type="dataset"))
+    # Every Hub call retries through 429s/5xx (harbor_hf.hub_retry); 401/403/404 still fail at once.
+    call_with_retry(lambda: ensure_private_dataset(api, args.repo), what="visibility check")
+    existing = set(call_with_retry(lambda: api.list_repo_files(args.repo, repo_type="dataset"),
+                                   what="file listing"))
     trials = sorted(p.parent.parent for p in job.glob("*/agent/trajectory.json"))
     with tempfile.TemporaryDirectory() as tmp:
         ops = []
@@ -74,10 +77,10 @@ def main() -> None:
             raise SystemExit(f"Refusing to overwrite existing files in {args.repo}: {clashes}")
         replaced = [op.path_in_repo for op in ops if op.path_in_repo in existing]
         verb = "Update" if replaced else "Add"
-        info = api.create_commit(
+        info = call_with_retry(lambda: api.create_commit(
             args.repo, repo_type="dataset", operations=ops,
             commit_message=f"{verb} traces and add run archive for {job.name}{args.archive_suffix}",
-        )
+        ), what="final upload commit")
     print(f"Uploaded {len(trials)} trace(s) ({len(replaced)} replaced) + "
           f"runs/{job.name}{args.archive_suffix}.tar.gz: {info.commit_url}")
 
