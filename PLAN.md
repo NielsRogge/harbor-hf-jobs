@@ -1560,3 +1560,4 @@ and add an "unpacked to bf16 (packed download 6.6 GB)" note for m.unpacked.
 its 131k max context (runs used 131k; KV capped via at:131072). NEXT PUBLISH: run scripts/vllm_memory.py on results.json and
 apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html (dsMemVllm; vision-encoder sentence only when
 !m.text_only). Open question for the user: TQ1_G has CPU + Metal kernels only (no CUDA), yet the VRAM chart plots it.
+09:07: user: plot Puli 1.5 on BOTH memory charts with the no-CUDA caveat (added to the hover note in puli15_space_patch.diff).
