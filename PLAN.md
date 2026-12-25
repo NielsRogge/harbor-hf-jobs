@@ -1536,3 +1536,17 @@ NIGHT DECISIONS (04:40):
 - rep3 tcap-fp8-8 (6b2db4c6) idle ~3.4 h with 2 tasks stuck in the verifier: leave it (a cancel relaunches and reruns all
   14 tasks); it ends at the verifier timeout.
 04:45: NEW CONTROLLER 6b2df3021ba84414f2915bac (our dry 6b2df2ea1ba84414f2915b77; code 38bcc6e), 286 specs. Cancelled GigaChat4 Q4_K_M DeepSWE parts: 6b2dc45fb24e6835cb66486f 6b2d406bb24e6835cb647a30 6b2d406ab24e6835cb647a2d 6b2d406ab24e6835cb647a2b 
+07:45 (06:38 check, helper; Space f322e9cc; PR #88 retired list + giga4-q4km): published NemoChonk UD-Q8_K_XL GGUF template
+DeepSWE 63.1% (70/111), TB 2.1 85.2, index #9 (74.15), replacing nemo-q8; NemoChonk UD-Q4_K_XL GGUF template TB 2.1 86.4
+(DeepSWE 109/113, blocked; old nemo-q4 DeepSWE row stays until the fix); GigaChat4 Q4_K_M DeepSWE partial 1/65 + TB 2.1
+29.9. Busy slots 51%. GPUs 50/50, 15/15.
+NIGHT DECISIONS (07:45):
+- rep2-tb21-pi-dsf-q2kxl (6b2d47c5, old code) finished 89/89 (mean 0.8202, results file intact at dataset commit 6154b4a6)
+  but exited ERROR on a final-upload 429 (runs/ archive missing); the controller relaunched it from scratch (6b2e142c),
+  which would overwrite the complete results and redo ~14 h of 2xH200. Cancelled 6b2e142c at 07:22; watcher
+  <scratchpad>/watch_q2.py cancels the 3rd (last, MAX_TRIES=3) launch if one comes. Copy:
+  <scratchpad>/c0638/rep2-tb21-pi-dsf-q2kxl.complete89.json.
+- nemo-q4-gt DeepSWE fix (PR #89): suite nemogt-deepswe-pi-fix reruns its 4 infra-error tasks (kombu tasks on cpu-xl);
+  queue swap running.
+- Nanbeige (DeepSWE bf16v 10/56 with 13 agent timeouts, q8 4/49 13 timeouts, q4km 2/22 9 timeouts; TB 2.1 bf16v 27/46,
+  q4km 12/28, q8 12/25): keep running; weak model plus timeouts, not a broken eval (verifier rewards, reasoning kept).
