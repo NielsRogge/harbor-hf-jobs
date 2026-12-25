@@ -1587,3 +1587,7 @@ hy41-tb41-pi (priority). Board needs a tencent org logo/colour/name at first pub
 default api_servers isn't lowercased. PR #97 sets it explicitly; the 8 rep2-deepswe-pi qwen4-exl3 keys burned 3 tries each
 (10:02-10:09, after the H200 spill made them launchable): cons/gpu_queue.py RESET_KEYS default forgets their ERROR jobs
 before 11:15 UTC. Swap swap_1040.sh running (hy41 suites + PR #97 code).
+DECISION (user, 2026-12-25 ~10:50): ACCEPT the agent timeouts of Nanbeige4.3-3B (all rows; 25-45% of trials) and Loyal Puli 1.5
+(TB 2.1: 29 of 77): no rerun with longer limits or fewer slots. When publishing these rows, add a board note per row and
+benchmark, e.g. "N of M trials hit the agent time limit (slow serving / long reasoning); they count as 0." using the
+row's <bench>_agent_timeouts count.
