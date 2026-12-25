@@ -46,7 +46,9 @@ DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_tex
 
 
 def _bench(cfg: dict) -> str | None:
-    return "tb41" if str(cfg.get("subset") or "").startswith("terminal-bench-4.1") else None
+    if str(cfg.get("subset") or "").startswith("terminal-bench-4.1"):
+        return "tb41"
+    return "deepswe" if "BENCHMARK=deep-swe" in str(cfg.get("env") or "") else None
 
 
 def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fine=(), fine_part=15):

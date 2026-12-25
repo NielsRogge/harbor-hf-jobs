@@ -314,8 +314,10 @@ SUITES["nanb-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_NANB, priority=True)
 SUITES["nanb-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"), priority=True)
 # 2026-12-24 ~22:20 (user "Yes to both"): Nanbeige Q4_K_M's TB 2.1 run (nanb-tb21-pi, quantized KV at 262k, ~4.4 tok/s per
 # request on the RTX) is cancelled and rerun with the f16 KV setup under its own suite, so its job name and traces differ.
-SUITES["nanb-tb21-pi"] = dict(SUITES["nanb-tb21-pi"], rows=[r for r in SUITES["nanb-tb21-pi"]["rows"] if r[0] != "nanb43-q4km"])
-SUITES["nanbf16-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=models.rows("nanb43-q4km"), priority=True)
+# 2026-12-25 ~01:00 (overnight decision, user "make your own recommended decisions"): Nanbeige Q8_0's TB 2.1 job (quantized
+# KV at 262k, ~18 tok/s per request) had 20 agent timeouts in 38 trials: it moves here too and reruns with f16 KV.
+SUITES["nanb-tb21-pi"] = dict(SUITES["nanb-tb21-pi"], rows=[r for r in SUITES["nanb-tb21-pi"]["rows"] if r[0] not in ("nanb43-q4km", "nanb43-q8")])
+SUITES["nanbf16-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=models.rows("nanb43-q4km", "nanb43-q8"), priority=True)
 # Same message: both Unsloth NemoChonk quants rerun with the GGUF's own chat template (rows nemo-*-gt, models.yaml) on
 # DeepSWE (113 tasks, 4 jobs each; ROW_TASKS), TB 2.1 (priority) and TB 4.1 (after the priority work).
 _NEMOGT = models.rows("nemo-q8-gt", "nemo-q4-gt")

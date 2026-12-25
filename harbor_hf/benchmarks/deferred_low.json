@@ -1,5 +1,5 @@
 {
- "_doc": "Rows whose first attempt scored under 5% on a benchmark (attempt-1 mean over the tasks it scored, x100, build_tb_json.py <board>_r1_mean). gpu_queue launches their remaining jobs on that benchmark (later attempts, the rest of an unfinished first attempt, fix reruns) only when nothing else of the same GPU kind waits. User, 2026-12-23. Values: attempt-1 mean and tasks scored when deferred. Since 2026-12-23 16:00 (user) also rows whose running attempt sits under 5% after 25+ tasks; for those the value is [attempt-1 mean, attempt-1 tasks, running attempt mean, its tasks].",
+ "_doc": "Rows whose first attempt scored under 5% on a benchmark (attempt-1 mean over the tasks it scored, x100, build_tb_json.py <board>_r1_mean). gpu_queue launches their remaining jobs on that benchmark (later attempts, the rest of an unfinished first attempt, fix reruns) only when nothing else of the same GPU kind waits. User, 2026-12-23. Values: attempt-1 mean and tasks scored when deferred. Since 2026-12-23 16:00 (user) also rows whose running attempt sits under 5% after 25+ tasks; for those the value is [attempt-1 mean, attempt-1 tasks, running attempt mean, its tasks]. 'deepswe' (2026-12-25): DeepSWE first attempts under 5% with >=57 of 113 scored (user rule 2026-12-24 09:10).",
  "tb41": {
   "api-inkling": [
    4.2,
@@ -138,6 +138,16 @@
    50,
    2.6,
    39
+  ]
+ },
+ "deepswe": {
+  "giga4-q8": [
+   3.2,
+   63
+  ],
+  "puli15": [
+   3.3,
+   61
   ]
  }
 }
