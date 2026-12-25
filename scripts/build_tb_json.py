@@ -194,7 +194,13 @@ def describe(key, e):
     label = b.get("label") or f"{b.get('name')} {quant}"
     # models.yaml first: queue/*.json written before 2026-12-24 say xhigh for rows that Pi ran at high (see tcap-fp8 there).
     effort = (models.load().get(key, {}).get("env", {}).get("REASONING_EFFORT") or env.get("REASONING_EFFORT") or ("max" if "_max.jinja" in env.get("LLAMA_CHAT_TEMPLATE", "") else "default"))
-    r = {"model": f"{label} ({engine}, {effort})", "org": b.get("org"), "family": b.get("family"),
+    # A label that already ends in the serving parenthetical, e.g. "... UD-Q8_K_XL (llama.cpp, GGUF template)", is the
+    # row's whole name: append nothing (the effort goes inside it when not default) rather than a second "(engine, effort)".
+    if label.endswith(")") and label.rsplit("(", 1)[-1].startswith(f"{engine},"):
+        model = label if effort == "default" else f"{label[:-1]}, {effort})"
+    else:
+        model = f"{label} ({engine}, {effort})"
+    r = {"model": model, "org": b.get("org"), "family": b.get("family"),
          "base_model": b.get("base_model"), "quant": quant, "engine": engine, "harness": "Pi",
          "reasoning_effort": effort, "precision": b.get("precision") or precision(quant or ""),
          "serving": serving(engine, flavor, env), "repo": models.repo(env) or models.repo(models.load().get(key, {}).get("env", {}))}

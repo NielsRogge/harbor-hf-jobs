@@ -1,6 +1,7 @@
 """harbor_hf/models.yaml: python3 -m unittest tests.test_models"""
 import re
 import unittest
+import unittest.mock
 
 from harbor_hf import models
 
@@ -42,6 +43,28 @@ class ModelsYaml(unittest.TestCase):
             with self.subTest(key):
                 self.assertTrue(r["model"].endswith(f"({label})"), r["model"])
                 self.assertTrue(r["deepswe_model"].endswith(f"({label}, Pi)"), r["deepswe_model"])
+
+    def test_labels_with_their_own_serving_parenthetical_are_not_doubled(self):
+        from scripts import build_tb_json as tb
+        for key, name in (("nemo-q8-gt", "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template)"),
+                          ("nemo-q4-gt", "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, GGUF template)"),
+                          ("nemo-q8-tpl", "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept)")):
+            with self.subTest(key):
+                self.assertEqual(tb.describe(key, {"env": models.load()[key]["env"]})["model"], name)
+        # A non-default effort goes inside the label's own parenthetical.
+        env = {**models.load()["nemo-q8-gt"]["env"], "REASONING_EFFORT": "high"}
+        with unittest.mock.patch.object(models, "load", return_value={"nemo-q8-gt": {"env": env, "board": models.board("nemo-q8-gt")}}), \
+                unittest.mock.patch.object(models, "board", return_value=models.board("nemo-q8-gt")):
+            self.assertEqual(tb.describe("nemo-q8-gt", {"env": env})["model"],
+                             "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, high)")
+        # Labels without one keep the "(engine, effort)" suffix.
+        self.assertEqual(tb.describe("tcap-fp8", {"env": models.load()["tcap-fp8"]["env"]})["model"],
+                         "Qwen4 ThinkingCap FP8 (vLLM, high)")
+
+    def test_vllm_bf16_row_names_its_quant(self):
+        from scripts import build_tb_json as tb
+        r = tb.describe("nanb43-bf16v", {"env": models.load()["nanb43-bf16v"]["env"]})
+        self.assertEqual((r["model"], r["quant"], r["precision"]), ("Nanbeige4.3-3B BF16 (vLLM, default)", "BF16", "16-bit"))
 
 
 class Parse(unittest.TestCase):
