@@ -1580,3 +1580,10 @@ tb21 x2 (vLLM engine init failed; other session), 1 sandbox OOM, 24h sandbox tim
 (TB 2.1 bf16v 22/70, q4km 18/44, q8 19/45; DeepSWE 18/70, 14/31, 16/66); Puli 1.5 TB 2.1 29/77 timeouts. H200 37/50 at
 09:40-09:57 (old controller), 47/50 after the 10:03 swap; RTX 15/15. TB 4.1 65/68 complete; phase 8: index rows with
 DeepSWE att 2/3: 21/15, TB 2.1 att 2/3: 15/4.
+10:40: Hy4.1-flash INT4 (PR #96): 1x H200 per job without DFly speculation (DFly crashes on TP1/TP2: illegal memory access);
+89.7 GiB weights on GPU, Engram tables in host RAM; ~70 tok/s per request x4. Suites hy41-deepswe-pi (4), hy41-tb21-pi,
+hy41-tb41-pi (priority). Board needs a tencent org logo/colour/name at first publish.
+10:40: EXL3 (TabbyAPI) Pi jobs all failed the reasoning-history preflight (HTTP 422 "Enable the OAI server"): TabbyAPI's
+default api_servers isn't lowercased. PR #97 sets it explicitly; the 8 rep2-deepswe-pi qwen4-exl3 keys burned 3 tries each
+(10:02-10:09, after the H200 spill made them launchable): cons/gpu_queue.py RESET_KEYS default forgets their ERROR jobs
+before 11:15 UTC. Swap swap_1040.sh running (hy41 suites + PR #97 code).
