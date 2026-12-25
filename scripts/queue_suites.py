@@ -285,6 +285,11 @@ SUITES["puli-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI, priority=True)
 _PULI15 = models.rows("puli15")
 SUITES["puli15-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_PULI15, priority=True)
 SUITES["puli15-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_PULI15, priority=True)
+# 2026-12-25 ~08:50 (user "Yes sounds good"): Puli 1.5's DeepSWE first attempt was stopped at 66 of 113 scored under the
+# under-5% rule (01:15); small models are exempt now, so its 47 unscored tasks run here to rank it and put it on the memory
+# charts. FIX_TASKS={"puli15": [47 tasks]}; jobs puli15-deepswe-pi-puli15-fix-<n>.
+SUITES["puli15-deepswe-pi-fix"] = dict(SUITES["puli15-deepswe-pi"], fix=True, fix_prefix="puli15-deepswe-pi",
+                                       row_tasks=False, max_part=12)
 # AtomicChat's newer 7.95 GB GSQ-RCO IQ2_XXS_S, which its card recommends over the plain IQ2_XXS that loops in our setup
 # (user, 2026-12-23): DeepSWE-113 (4 jobs, ROW_TASKS) and TB 2.1 with Pi, same settings as the other AtomicChat rows.
 _AC2 = models.rows("muse15ac-gsqiq2xxss")
