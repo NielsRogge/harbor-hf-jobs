@@ -1755,3 +1755,5 @@ rebuild). Launched ab-probe__dsf-q2kxl 20:58 job 6b2ed90cb24e6835cb69a282: prefl
 H200-h for 300; 0 parse errors. The two RTX probes wait for RTX GPUs (15/15; Nanbeige q4km jobs end within ~3 h). API
 comparators (same digest): DSF 63.0, Qwen4 53.3, Hy4.1 58.7, Muse 57.3. A CPU job can't smoke-test llama.cpp (6.7 prompt
 tok/s); local.py was checked end to end against a mock server instead.
+
+21:30: DECISION (user): AutomationBench local runs use each model's DEFAULT reasoning effort, same as the Pi evals (not the API runs' high/xhigh/max). The API rows in OpenEvals/automationbench-results ran at higher effort, so local-vs-API gaps partly reflect effort; note this wherever they're compared.
