@@ -60,9 +60,8 @@ MIN_DEEPSWE, MIN_TB21 = 110, BOARDS["tb21"]["min_scored"]
 MAX_ATTEMPTS = 3
 # Rows ranked although their first attempt has fewer than MIN_DEEPSWE DeepSWE tasks scored: {row key: why}. Only the
 # DeepSWE minimum is waived; TB 2.1's still applies. Remove an entry once the row reaches the minimum.
-RANK_EXCEPTIONS = {
-    "puli15": "DeepSWE scored on 109 of 113 tasks; 4 tasks lost to sandbox failures are being rerun (user, 2026-12-25).",
-}
+# (puli15, 2026-12-25 17:50-21:38: removed once its DeepSWE fix run brought it to 113 of 113 graded.)
+RANK_EXCEPTIONS: dict[str, str] = {}
 
 # ---------------------------------------------------------------- scoring
 

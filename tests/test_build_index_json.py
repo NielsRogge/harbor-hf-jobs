@@ -95,8 +95,6 @@ class BuildIndexTest(unittest.TestCase):
         self.assertEqual(rows["tcap-q8"]["status"], "incomplete")
 
     def test_rank_exception_waives_only_the_deepswe_minimum(self):
-        self.assertIn("puli15", bi.RANK_EXCEPTIONS)
-        self.assertIn("puli15", {key for key, _, _ in queue_rows(BOARDS["tb21"])})
         for key in ("tcap-q8", "qwen4-q8"):
             self.f.run("ds", f"deepswe40-pi-{key}", set(DS[:10]), DS[:109])
         self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:44]), TB)
