@@ -1681,3 +1681,5 @@ Light/dark checks: no JS errors; all published files equal HEAD. Not published: 
 and Q4_K_M (70.05 -> 70.3), which ended after 15:38 (next check). NEXT: once fix-5 (job 6b2e9921) ends, run
 <scratchpad>/c1538/tools/puli_fix2.sh and republish Puli with the 9-run score; if it reaches >= 110/113 graded, remove the puli15
 entry from RANK_EXCEPTIONS (PR) and the exception sentences from the row note and the index notes.
+
+19:10: CORRECTION (user asked): the Puli 1.5 'No CUDA kernels yet ... not reachable on NVIDIA' caveat was wrong. Only Loyal's llama.cpp TQ1_G patch lacks CUDA kernels; Loyal's chat.py runs the packed weights on one CUDA GPU (7.4 GB peak on H200 per the model card). Space 62cf46bb rewords the hover note; <scratchpad>/puli15_space_patch.diff updated. Don't call it 'no-CUDA' anymore.
