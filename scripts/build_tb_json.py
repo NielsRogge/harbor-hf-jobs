@@ -46,7 +46,11 @@ BOARDS = {
                  suites=["tb21-pi", "tb21-pi-fix", "tb21-pilot2-pi", "new2-tb21-pi", "nemo-tb21-pi", "mag-tb21-pi",
                             "metanv-tb21-pi", "n3nemo-tb21-pi", "lfm3-tb21-pi", "glm-tb21-pi", "ac2-tb21-pi", "n3-tb21-pi",
                             "apiglm-tb21-pi", "xh-tb21-pi", "nanb-tb21-pi", "req-tb21-pi", "nanbf16-tb21-pi", "nemogt-tb21-pi", "puli15-tb21-pi"],
-                 runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None),
+                 runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None,
+                 # Rows a rerun replaced on this board (and in the index, which reads this board's rows): NemoChonk Unsloth
+                 # quants rerun with the GGUF's own chat template (nemo-q8-gt / nemo-q4-gt, published 2026-12-25); the
+                 # earlier runs used a template that dropped earlier reasoning.
+                 retired={"nemo-q8", "nemo-q4"}),
     "tb41": dict(benchmark="terminal-bench", subset="terminal-bench-4.1-50.txt", total=50, min_scored=48,
                  # tb41-pv / tb41-pv2: the runs with the unconfined verifier (2026-12-19); tb41-pi / tb41-pi-r2
                  # graded with the confined one (localhost blocked) and are not used.
@@ -69,7 +73,7 @@ SUITE_PREFIX = {"tb21-pilot2-pi": "tb21-pilot2-pi-", "new2-tb21-pi": "new2-tb21-
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
-              "req-tb21-pi": {"tcap-nvfp4", "giga4-q8"},
+              "req-tb21-pi": {"tcap-nvfp4", "giga4-q8", "giga4-q4km"},
               "puli15-tb21-pi": set()}  # Loyal Puli 1.5: add "puli15" once its TB 2.1 run ends and is published
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
@@ -147,7 +151,7 @@ def queue_rows(cfg):
                 key = m.group(1)
                 if not (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
                     PARTED[key] = parts
-            if key in seen or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
+            if key in seen or key in cfg.get("retired", ()) or (suite in SUITE_ROWS and key not in SUITE_ROWS[suite]):
                 continue
             seen.add(key)
             name = e["env"].get("JOB_NAME") or SUITE_PREFIX.get(suite, suite + "-") + e["key"]

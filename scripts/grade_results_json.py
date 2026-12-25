@@ -38,7 +38,7 @@ def pi_runs(rows, have):
     from scripts.build_index_json import deepswe_runs
     runs = RunIndex(have)
     by_name = {}
-    for key, _, e in tb.queue_rows(tb.BOARDS["tb21"]):
+    for key, _, e in tb.queue_rows({**tb.BOARDS["tb21"], "retired": ()}):  # retired rows can stay on the DeepSWE board
         d = tb.describe(key, e)
         for name in (d["deepswe_model"], d["model"][:-1] + ", Pi)"):
             by_name.setdefault(name, key)
