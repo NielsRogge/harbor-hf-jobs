@@ -1551,3 +1551,7 @@ NIGHT DECISIONS (07:45):
 - Nanbeige (DeepSWE bf16v 10/56 with 13 agent timeouts, q8 4/49 13 timeouts, q4km 2/22 9 timeouts; TB 2.1 bf16v 27/46,
   q4km 12/28, q8 12/25): keep running; weak model plus timeouts, not a broken eval (verifier rewards, reasoning kept).
 07:36: NEW CONTROLLER 6b2e1ce4b24e6835cb67555f (our dry 6b2e1cb71ba84414f291df60; code after PR #89) with nemogt-deepswe-pi-fix.
+09:10 Puli 1.5 (PR #90/#91): DeepSWE fix suite queued (47 tasks; small-model exemption in deferred_low.json). vllm_mem 60.8 GB at
+262k (vLLM loads the bf16-unpacked weights, 53 GB + 2.7 GB embeddings + 3.6 GB KV + 1.5 GB). NEXT PUBLISH: run
+scripts/vllm_memory.py on results.json; in index.html dsMemVllm make the "vision encoder" sentence conditional on !m.text_only
+and add an "unpacked to bf16 (packed download 6.6 GB)" note for m.unpacked.
