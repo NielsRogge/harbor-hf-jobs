@@ -1668,3 +1668,16 @@ submit entry; backup .bak1630): NEW CONTROLLER 6b2e97c51ba84414f293418b (our dry
 16:26 job 6b2e9921b24e6835cb68cbb2 (1 H200): reasoning-history preflight keep, 4 sandboxes up (pebble + dateutil on cpu-xl).
 Next check: once it ends run <scratchpad>/c1538/tools/puli_fix2.sh (scores all 9 runs into final_v8_PI-PULI15.md, GPU
 time/tokens of fix-5 to add to costs_pigpu/tokens); Puli ranks if >= 110/113 graded.
+17:50 Loyal Puli 1.5 RANKED on the index by a per-row exception (user, ~17:00: "Can we put Puli on the leaderboard already?").
+PR #106 (merged): RANK_EXCEPTIONS in scripts/build_index_json.py, {"puli15": ...}, waives only the DeepSWE first-attempt minimum
+(110/113) for that row (TB 2.1's 85/88 still applies); a ranked row it applies to gets a rank_exception field. Space 6ca3737c (built
+from cf265577; scripts <scratchpad>/c1700): index.json = the live one + Puli's row (8-run scoring as published at 15:38, fix-5 still
+running), every other row unchanged; ties.json rebuilt (only Puli's neighbours changed); speed.json rebuilt, rows identical, not
+republished. Puli: #80 of 86, index 17.20 (DeepSWE 3.7, 4/109 graded; TB 2.1 30.7, 88/88). Row note now says the 4 tasks lost to
+sandbox failures are being rerun and it is ranked by exception; the index notes' ranking sentence names the exception. On both
+memory charts at 10.2 GB (VRAM; unified 10.2 with tables on SSD, the default, 11.0 in RAM), packed TQ1_G hover with the no-CUDA
+caveat and the credit; on the Pareto frontier of both (between LFM3-1.7B Q8_0 9.6 GB/5.7 and Muse IQ2_XXS_S 12.6 GB/44.4).
+Light/dark checks: no JS errors; all published files equal HEAD. Not published: the rep2 repeats of Muse Unc. IQ3_S_RCO (70.35 -> 69.0)
+and Q4_K_M (70.05 -> 70.3), which ended after 15:38 (next check). NEXT: once fix-5 (job 6b2e9921) ends, run
+<scratchpad>/c1538/tools/puli_fix2.sh and republish Puli with the 9-run score; if it reaches >= 110/113 graded, remove the puli15
+entry from RANK_EXCEPTIONS (PR) and the exception sentences from the row note and the index notes.
