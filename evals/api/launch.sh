@@ -10,6 +10,7 @@ cd "$(dirname "$0")/../.."
 NS=${HF_JOBS_NAMESPACE:-huggingface}
 [ -z "$(git status --porcelain evals/api)" ] || { echo "commit evals/api first" >&2; exit 1; }
 REF=$(git rev-parse --short HEAD)
+SCRIPT_B64=$(git show HEAD:evals/api/run.py | gzip -9n | base64 -w0)  # inline: `hf jobs uv run` would store it in a bucket
 
 # model | provider | reasoning effort (the model's own default) | max output tokens
 MODELS="
@@ -26,17 +27,18 @@ for row in $MODELS; do
   IFS='|' read -r model provider effort max_tokens <<<"$row"
   [[ "$model" == *"${ONLY:-}"* ]] || continue
   for bench in ${BENCHES:-automationbench aa-omniscience}; do
-    name="$bench-${model#*/}${LIMIT:+-limit$LIMIT}"
+    name="$bench-${model#*/}${LIMIT:+-limit$LIMIT}" name=${name//./_}
     if grep -q "\"$name\"" <<<"$running"; then echo "$name is already running"; continue; fi
     attempts=1 agent=auto-bench
     [ "$bench" = aa-omniscience ] && attempts=3 agent=none
     printf '%s ' "$name"
-    hf jobs uv run --detach --quiet --namespace "$NS" --flavor cpu-basic --timeout "${TIMEOUT:-24h}" \
-      --image ghcr.io/astral-sh/uv:python3.13-bookworm --name "$name" --label api-eval=1 --label "git-ref=$REF" \
-      --secrets HF_TOKEN --env "HF_BILL_TO=${HF_BILL_TO:-huggingface}" --env PYTHONUNBUFFERED=1 \
+    hf jobs run --detach --quiet --namespace "$NS" --flavor cpu-basic --timeout "${TIMEOUT:-24h}" --name "$name" --label api-eval=1 --label "git-ref=$REF" \
+      --secrets HF_TOKEN --env "HF_BILL_TO=${HF_BILL_TO:-huggingface}" --env PYTHONUNBUFFERED=1 --env "SCRIPT_B64=$SCRIPT_B64" \
       --env "BENCHMARK=$bench" --env "MODEL_ID=$model" --env "PROVIDER=$provider" --env "REASONING_EFFORT=$effort" \
       --env "AGENT=$agent" --env "N_ATTEMPTS=$attempts" --env "N_CONCURRENT=${CONCURRENCY:-32}" \
-      evals/api/run.py "$bench" --model "$model" --provider "$provider" --effort "$effort" --max-tokens "$max_tokens" \
+      ghcr.io/astral-sh/uv:python3.13-bookworm \
+      bash -c 'mkdir -p /work && cd /work && base64 -d <<<"$SCRIPT_B64" | gunzip > run.py && exec uv run run.py "$@"' run \
+      "$bench" --model "$model" --provider "$provider" --effort "$effort" --max-tokens "$max_tokens" \
       --attempts "$attempts" --concurrency "${CONCURRENCY:-32}" ${LIMIT:+--limit "$LIMIT"}
   done
 done
