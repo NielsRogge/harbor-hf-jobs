@@ -161,6 +161,25 @@ class SabiNoemaTest(unittest.TestCase):
             self.assertNotIn("LLAMA_CTX", env)  # serve_llama.sh default: 262144
 
 
+class AutomationBenchPiOnlyTest(unittest.TestCase):
+    """2026-12-26 ~11:00: AutomationBench runs with Pi only: no auto-bench spec (BENCHMARK=automationbench, no AGENT=pi) launches."""
+
+    def test_every_autobench_row_is_off_and_pi_rows_are_not(self):
+        from scripts.queue_suites import AB_AUTOBENCH_SUITES, OFF_KEYS, SUITES, parse_settings
+        for name, cfg in SUITES.items():
+            env = parse_settings(cfg.get("env", ""))
+            if env.get("BENCHMARK") != "automationbench":
+                continue
+            pi = env.get("AGENT") == "pi"
+            self.assertEqual(name in AB_AUTOBENCH_SUITES, not pi, name)
+            for k, s, _ in cfg["rows"]:
+                pi_row = parse_settings(s).get("AGENT", env.get("AGENT")) == "pi"
+                self.assertEqual(f"{name}__{k}" in OFF_KEYS, not pi_row, (name, k))
+        self.assertIn("ab-pi-probe", SUITES)
+        self.assertIn("ab-probe__qwen4-q8", OFF_KEYS)
+        self.assertNotIn("ab-pi-probe__qwen4-q8", OFF_KEYS)
+
+
 class PauseAbAndTB41RepeatsTest(unittest.TestCase):
     """2026-12-26 ~10:00: AutomationBench top 30 paused (launched rows keep running), attempt 3 on TB 4.1 for the top 30."""
 
@@ -170,8 +189,8 @@ class PauseAbAndTB41RepeatsTest(unittest.TestCase):
         self.assertEqual(set(AB_TOP30_PAUSED), set(AB_TOP30) - set(AB_TOP30_LAUNCHED))
         self.assertEqual(len(AB_TOP30_PAUSED), 17)
         for k in AB_TOP30:
-            self.assertEqual(f"ab-top30__{k}" in OFF_KEYS, k in AB_TOP30_PAUSED, k)
-        self.assertFalse(any(q.startswith("ab-probe__") for q in OFF_KEYS))
+            self.assertIn(f"ab-top30__{k}", OFF_KEYS, k)  # 11:00: every auto-bench row off (AutomationBenchPiOnlyTest)
+
 
     def test_rep3_tb41_rows_take_their_first_attempt_settings(self):
         from scripts.queue_suites import REPEAT_TB41, SUITES
