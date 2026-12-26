@@ -38,7 +38,8 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
               # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); add "hy41f-int4" to hy41-tb41-pi once that run ends
               "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": set(),
-              # Space requests #63 / #68 / #82 (2026-12-25): add "sabi15-q8" once its run is published
+              # Space requests #63 / #68 / #82 (2026-12-25): add "sabi15-q8" once its run is published; the same for the
+              # NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS rows (queued 2026-12-26 ~11:10)
               # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC; Qwen4 Ora 2.6bpw ~07:52, 88/88)
               "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6"}}
 

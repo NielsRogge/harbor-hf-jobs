@@ -161,6 +161,23 @@ class SabiNoemaTest(unittest.TestCase):
             self.assertNotIn("LLAMA_CTX", env)  # serve_llama.sh default: 262144
 
 
+class NemoGsqMoreQuantsTest(unittest.TestCase):
+    """2026-12-26 ~11:10: the GSQ-RCO repo's IQ3_XXS / IQ2_S / IQ2_XS builds, first attempts with the IQ3_S row's spec."""
+
+    def test_new_quants_match_the_iq3s_row_except_the_file(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        new = {"nemogsq-iq3xxs": "GSQ-RCO-IQ3_XXS", "nemogsq-iq2s": "GSQ-RCO-IQ2_S", "nemogsq-iq2xs": "GSQ-RCO-IQ2_XS"}
+        for suite in ("rq-tb21-pi", "rq-deepswe-pi"):
+            rows = {k: parse_settings(s) for k, s, _ in SUITES[suite]["rows"]}
+            ref = rows["nemogsq-iq3s"]
+            for k, quant in new.items():
+                self.assertEqual(rows[k]["GGUF_QUANT"], quant)
+                self.assertEqual({x: v for x, v in rows[k].items() if x != "GGUF_QUANT"},
+                                 {x: v for x, v in ref.items() if x != "GGUF_QUANT"}, (suite, k))
+                self.assertEqual(rows[k]["JOB_FLAVOR"], "rtx-pro-6000")
+            self.assertFalse(SUITES[suite].get("priority"))
+
+
 class AutomationBenchPiOnlyTest(unittest.TestCase):
     """2026-12-26 ~11:00: AutomationBench runs with Pi only: no auto-bench spec (BENCHMARK=automationbench, no AGENT=pi) launches."""
 

@@ -710,6 +710,12 @@
   rows:
     nemogsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}, board: {quant: GSQ-RCO IQ3_S}}
     nemogsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: GSQ-RCO IQ2_XXS}}
+    # The repo's other three builds (user, 2026-12-26 ~11:10: "queue ... (other quants)"; same files since 2026-12-24 12:52,
+    # licence unchanged): IQ3_XXS 3.00 bpw (35.38 GB on the GPU), IQ2_S 2.75 (32.42), IQ2_XS 2.50 (29.46). Same spec as above.
+    # serve_llama.sh downloads *-<GGUF_QUANT>.gguf: exactly NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-<ID>.gguf (no mtp/mmproj).
+    nemogsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}, board: {quant: GSQ-RCO IQ3_XXS}}
+    nemogsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: GSQ-RCO IQ2_S}}
+    nemogsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}, board: {quant: GSQ-RCO IQ2_XS}}
 
 # Space request #68 (user, 2026-12-25 ~21:00: "Queue #68"): Ora Computing's 2.6bpw GGUF of Qwen4-35B-A3B (Apache 2.0), stock
 # llama.cpp (card: b13045 or newer; the image's b13119, as every Qwen4 GGUF row), Qwen4's chat template and sampling as the
