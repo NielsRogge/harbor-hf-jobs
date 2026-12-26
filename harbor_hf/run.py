@@ -526,12 +526,9 @@ def run_harbor(config_path: Path) -> int:
     return subprocess.run([*harbor, "run", "-c", str(config_path), "--yes"]).returncode
 
 
-# Final sync (remaining trials + summary), then the full run archive. The Hub rate-limits commits (429) when many jobs
-# finish at once; each step retries its own Hub calls for up to ~75 min (harbor_hf.hub_retry). A job that still failed
-# here ended in ERROR after every trial had finished, and the GPU queue relaunched it from scratch (2026-12-25:
-# rep3-tb21-pi-q38fn-q4 reran all 88 tasks). So the steps are retried for FINAL_UPLOAD_HOURS (default 6), then the job
-# dir is parked in the private fallback dataset (harbor_hf.upload_fallback; push it later with
-# `python -m harbor_hf.upload_fallback push`) and the job still ends successfully.
+# Final sync (remaining trials + summary), then the run archive, retried for FINAL_UPLOAD_HOURS (default 6) past Hub 429s
+# (a job ending in ERROR here is relaunched from scratch by the queue), then parked in the private fallback dataset
+# (`python -m harbor_hf.upload_fallback push` later); the job still ends successfully.
 FINAL_UPLOAD_PAUSE = 600.0  # seconds between rounds
 
 

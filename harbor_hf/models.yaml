@@ -503,12 +503,9 @@
     giga4-q8: {env: {GGUF_QUANT: Q8_0}}
     giga4-q4km: {env: {GGUF_QUANT: Q4_K_M}}
 
-# Nanbeige's own GGUFs of Nanbeige4.3-3B (Apache 2.0; arch nanbeige, a looped transformer: 22 layers run twice, in b13119).
-# The card's agentic settings: temp 1.0, top_p 0.95, top_k 20, thinking on, preserve_thinking=true (the template keeps
-# earlier turns' reasoning unless it is false; set explicitly), --reasoning-format deepseek. The 2 loops give 44 KV layers
-# (176 KiB/token at f16: 4 x 262144 slots need 176 GiB), so the KV cache is quantized to the card's per-quant target, which
-# the Q6_K / Q4_K_M QAD + RL-QAT runs were trained under and Q8_0 was verified with: Q4_K_M q5_1/q5_1 (66 GiB), Q6_K
-# q8_0/q5_1 (80 GiB) on an RTX PRO 6000; Q8_0 and BF16 q8_0/q8_0 (94 GiB + weights) on an H200.
+# Nanbeige's own GGUFs of Nanbeige4.3-3B (Apache 2.0; looped: 22 layers run twice, 44 KV layers, in b13119). Card's agentic
+# settings (temp 1.0, top_p 0.95, top_k 20, preserve_thinking=true, --reasoning-format deepseek). KV cache at the card's
+# per-quant target: Q4_K_M q5_1/q5_1, Q6_K q8_0/q5_1 (RTX PRO 6000); Q8_0, BF16 q8_0/q8_0 (H200).
 - env:
     GGUF_REPO: Nanbeige/Nanbeige4.3-3B-GGUF
     LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0"
@@ -610,15 +607,10 @@
       board: {name: Loyal Puli 1.5 30B, quant: Ternary, precision: 1-bit, org: LoyalAI, family: Muse-Glimmer-1.5-30B,
               base_model: Muse-Glimmer-1.5-30B, repo: LoyalAI/Loyal-Puli-1.5-30B, deepswe_pi: true}
 
-# Tencent Hy4.1-flash INT4 (user, 2026-12-25 ~10:40): 220B MoE (12B active; INT4 experts, FP8 attention projections) with
-# 127 GB of BF16 Engram n-gram tables, which vLLM keeps in host RAM (cpu_offload, the image's default). Tencent's vLLM image
-# and flags (hy_v4 parsers, FLASHMLA_SPARSE, expert parallel); text only (--language-model-only skips the ViT). No DFly2.1
-# speculative decoding: with it the engine dies at startup ("illegal memory access", probe jobs on h200 TP1 and h200x2 TP2;
-# Tencent tested TP8). Probe 2026-12-25 on one H200 (TP1): 89.7 GiB of weights, KV cache 1.67M tokens (6.4 x 262k), 91 tok/s
-# for one request, 70 tok/s each with 4, 88 tok/s at 134k context; template keeps earlier reasoning; tool calls parse.
-# Card sampling: temperature 0.9, top_p 1.0. The template reads
-# preserved_thinking (not preserve_thinking), which defaults to true whenever the request has tools (Pi always sends them);
-# the row sets it anyway. reasoning_effort: high (the template default; it accepts only high / no_think).
+# Tencent Hy4.1-flash INT4 (user, 2026-12-25 ~10:40): 220B MoE, 127 GB of BF16 Engram tables in host RAM (cpu_offload).
+# Tencent's vLLM image and flags, text only. No DFly2.1 speculation (engine dies at startup, TP1 and TP2). Card sampling
+# (temp 0.9, top_p 1.0); the template reads preserved_thinking (true with tools; set anyway); effort high (its default).
+# Probe numbers: PLAN.md 2026-12-25 10:40.
 - rows:
     hy41f-int4:
       env:
