@@ -2355,3 +2355,37 @@ on the page. At 21:44: 19/31 rows done (DSF/DSF-GSQ rows 0/300, muse15ac-*, muse
 HOW TO PUBLISH: bash <scratchpad>/abboard/publish_ab.sh   (exit 3 = rows not done, nothing uploaded; 2 = anchors moved;
 --dry-run = everything but the upload; --early = publish now with unfinished rows listed "in progress"). Uploads
 automationbench.json + index.html to OpenEvals/local-llm-leaderboard with parent_commit=<live sha>.
+
+21:38 CHECK (2026-12-26, helper; Space 77ad6280, built on 12728611; PR #146; scripts <scratchpad>/c2138, yesterday's c2138 moved to
+c2138_1225). PUBLISHED (results.json unchanged, not uploaded): TB 4.1 board += Hy4.1-flash INT4 12.5 (48/50 graded after
+tb41-pv-hy41f-int4-fix-2: retro-console-soc scored 0, cad-model RewardFileNotFoundError and vf2-speedup-networkx "HF sandbox
+unreachable" in all three runs; index.html Hy4.1 note updated). Attempt-3 tasks so far (DSF Q2_K_XL 39.0, IQ2_XXS, Muse 1.5 Q8_0
+28.7 / UD-Q4_K_XL 28.0, Q38FN Q2 10.3). Index: DSF GSQ-RCO IQ2_XXS DeepSWE att. 3 now 113/113 (koota-query-predicates rerun scored
+1; 71.7 -> 72.1, index 76.2 -> 76.4, #5); GSQ-RCO IQ1_M 73.05 -> 72.95 (att.-3 sqlite-utils now in the archive, 0). 94 ranked.
+Memory guard ok; all published files equal 77ad6280; Playwright live light/dark desktop + iPhone 13: no JS errors, Hy4.1 TB 4.1 48/50.
+MUSE 1.5 ORA TRACE CHECK (TB 2.1 3.1bpw 48/88 85.4%, 2.5bpw 43/88 83.7%): vs the 19 Muse 1.5 rows on the same tasks +11 / +7 points
+(family 74.2 / 76.4; Q8_0's full run is 80.7). Read 5 hard passes (caffe-cifar-10, compile-compcert, crack-7z-hash, feal-differential,
+gpt2-codegolf): real work (CompCert/Caffe built from upstream sources, john + 7z for the hash, own FEAL attack, C sampler checked
+against a reference), no /tests or solution access, verifier rewards present. Looks legitimate; publish when the runs end.
+NEUTRINO-2 (n2-tb21-pi 6b30252f on H200, 4 DeepSWE parts on 2 H200 + 2 RTX): healthy at 21:45: TB 2.1 7/88 scored (2 pass, 1 agent
+timeout), 0 Body Timeout Errors, 0 errors; DeepSWE parts no trial finished yet after ~1 h (relay up, Pi running). Fermion has no
+metrics endpoint (idle_scan "no metrics"); preflight prints "not checked (fermion has no prompt-rendering endpoint)" (offline render
+at the probe = keep). Watch: TB 2.1 pace ~7/h -> ~12 h.
+QUEUE (PR #146, merged 9f3cfea): gap_tb41_fix.json += puli15 (18 tasks: 16 never started + freecad-platform-drawing, music-harmony
+sandbox losses; gap job 6b2ed3a6 hit 24h at 32/50 scored, 3.1%, small model runs to the end) -> tb41-pv-puli15-fix (h200, launched
+22:13, 6b303c0d); new suite rep3-tb41-pi-fix2 (fix_part=2, <scratchpad>/rep3_tb41_apidsf_fix2.json) reruns sound-change-cascade
+(inferact 429 again in rep3-tb41-pi-api-dsf-fix, which is 49/50; one trial still running) as rep3-tb41-pi-api-dsf-fix-2
+(cpu-basic, launched 22:02, 6b303993..e116).
+SWAP swap_c2138.sh (lock; rebuild_submit_wt.sh backup .bak-c2138; gap_tb41_fix.json backup .bak-c2138): NEW CONTROLLER
+6b30395f1ba84414f2981d6f (dry 6b303946; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 282 specs,
+request ~161 KiB), READY 22:02, sources retired, replaced 6b301770. NOTE: the AngelSlim helper had added `build hy41ag-probe` and
+hy41ag-probe to the submit line of rebuild_submit_wt.sh while this swap held the lock; the swap carried it, and the new controller
+launched hy41ag-probe__hy41ag-q4km on H200 at 22:02 (6b303993b24e6835cb6de114). Later swap scripts must keep hy41ag-probe.
+LOW SCORES: no deferral. gap-tb41 tcap-nvfp4-xhigh 2/37 = 5.4% (first attempt, over 16 GB: defer when it drops under 5%, i.e. at
+2/41); muse15ac-gsqiq2xxss 1/20 = 5.0% (small model, runs to the end); rep3-tb41 q38fn-q2 1/14 (later attempt, < 25 tasks). No cancels.
+GPU H200 50/50, RTX 15/15 (22:20). Busy slots 73% (158/216, 56 jobs, 21:40); idle tails: rep3-deepswe dsfgsq-iq1s-6 14/14 done,
+uploaded, exiting; gap-tb41 rows 21-33% (long TB 4.1 tasks).
+AUTOMATIONBENCH (scores private: reported to the coordinator only, none here): 22 of 30 ab-pi-top30 rows at 300/300 (api-dsf via
+the merged fix, r2 muse15meta-nvfp4 included). Still running: muse15ac-iq3srco 293, muse15ac-iq3xxs 293, muse15gsq-iq2s 287,
+DeepSeek h200x2 rows dsfgsq-iq1s 152, dsfgsq-iq1m 143, dsfgsq-iq2xxs 134, dsf-iq2xxs 133, dsf-q2kxl 124 (~13-15 tasks/h),
+dsf-iq1s 51 (since 17:51): the board waits for those (~12-19 h).
