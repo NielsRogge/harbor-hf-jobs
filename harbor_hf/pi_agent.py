@@ -26,7 +26,7 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
-from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE, config
+from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE, config, text_of
 from harbor_hf.pi_config import UNPARSED as _UNPARSED
 
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
@@ -39,10 +39,7 @@ def _ts(ms) -> str | None:
         return None
 
 
-def _text(content) -> str:
-    if isinstance(content, str):
-        return content
-    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict) and c.get("type") == "text")
+_text = text_of
 
 
 class PreinstalledPi(Pi):

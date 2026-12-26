@@ -1,23 +1,15 @@
 """AutomationBench (the fixed 300-task subset of evals/api/run.py) against a model served inside this GPU job.
 
-scripts/run_benchmark.sh runs this instead of Harbor when BENCHMARK=automationbench. By then a serve script
-(scripts/serve_llama.sh, serve_vllm.sh, serve_tabby.sh) has started the model exactly as for the Pi evals (models.yaml
-row: chat template, reasoning settings, context, tool-call parser) and exported MODEL_BASE_URL, MODEL_ID and PROVIDER.
-This file adds no benchmark logic: it loads evals/api/run.py (the API evals, PR #103), points its base URL at the local
-server and calls its run_automationbench, so the subset (digest in summary.json), the 50-step cap, the scoring and the
-checks are the same as for the API rows. On top: the reasoning-history preflight (FAIL mode, as for Pi), a periodic
-count of tool-call parse errors in the server log, and a health.json of empty replies, errors and unparsed tool calls.
+scripts/run_benchmark.sh runs this when BENCHMARK=automationbench, after a serve script started the model as for the Pi
+evals and exported MODEL_BASE_URL, MODEL_ID, PROVIDER. It loads evals/api/run.py (PR #103) and calls its
+run_automationbench against that server: same subset, 50-step cap and scoring as the API rows. On top: the
+reasoning-history preflight, a periodic count of tool-call parse errors in the server log, and health.json.
+API rows (no MODEL_BASE_URL): the HF router with MODEL_ID:PROVIDER, billed to HF_BILL_TO, as their Pi runs.
+AGENT=pi: Pi runs the tasks instead of auto-bench (evals/api/ab_pi.py), installed as in the sandboxes (PI_VERSION).
 
-API rows (no serve script, no MODEL_BASE_URL): the same run through the HF router with MODEL_ID:PROVIDER, billed to
-HF_BILL_TO, as their Pi runs.
-
-AGENT=pi: Pi runs each task instead of auto-bench's tool loop (evals/api/ab_pi.py: the same tools, prompts, subset,
-50-response cap, grading and result files; Pi's compaction at PI_CONTEXT_WINDOW, its nudges, a 50,000-character cap on one
-tool result). Pi is installed here as in the Harbor sandboxes (harbor_hf/agent_install.py, PI_VERSION).
-
-Env: TRACES_REPO = the private OpenEvals results dataset; JOB_NAME = the run's folder in it; REASONING_EFFORT (sent
-per request when set, as Pi does); N_CONCURRENT (the server's slots); AB_MAX_TOKENS (default 65536); LIMIT (smoke test:
-tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/. Rerunning the job continues per domain.
+Env: TRACES_REPO (private OpenEvals dataset), JOB_NAME (its folder), REASONING_EFFORT, N_CONCURRENT (server slots),
+AB_MAX_TOKENS (65536), LIMIT (smoke test: tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/; a rerun
+continues per domain.
 """
 from __future__ import annotations
 
