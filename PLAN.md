@@ -2170,3 +2170,25 @@ ab-pi-top30, ahead of rep2/rep3). NEW CONTROLLER 6b2fadd1b24e6835cb6c37ef (dry 6
 6b2fa7e2). auto-bench specs all off (ab-probe 0, ab-top30 0 sent); AutomationBench specs on are AGENT=pi only. H200 50/50, RTX 15/15.
 Ahead of n2 on RTX: ab-pi-top30's RTX rows, the 3 new rq quants (3 TB 2.1 + 12 DeepSWE parts), gap-tb41 RTX rows: first n2 launch
 likely hours out. Estimate ~12-24 + ~6-16 RTX GPU-h.
+
+**2026-12-26 ~12:40-12:45: MUSE-GLIMMER-1.5 ORA 3.1BPW / 2.5BPW QUEUED (user: "add oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF to
+the queue").** Card (apache-2.0, base meta-models/Muse-Glimmer-1.5-30B, repo last changed 2026-12-22): "tested with llama.cpp
+v1.2.0", no patch or custom build. GGUF headers: arch muse-glimmer, only stock k/i-quant tensor types (per-layer mix of IQ1_S..Q6_K;
+"Ora" is an allocation, not a new format), embedded chat template byte-identical to the Unsloth / ISTA Muse 1.5 GGUFs (sha
+ea996e9c...): the image's llama.cpp, as every Muse 1.5 GGUF row. DFlash-2 drafter (dflash-...-INT4-Q4_K.gguf, Meta's unmodified
+file) is optional on the card and no Muse row uses a drafter: NOT loaded (GGUF_QUANT Ora-3.1bpw / Ora-2.5bpw matches only the
+model file). Card flags not taken: -ctk/-ctv q8_0 and --top-k 64 (the Muse rows run f16 KV and --temp 1.0 --top-p 0.95, llama.cpp
+top-k default; kept identical for comparability). PR #136 (claude/muse15-ora, merged f6c3139): models.yaml group
+oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF, rows muse15ora-3p1 / muse15ora-2p5 (4 slots, rtx-pro-6000, board "Muse-Glimmer-1.5-30B
+Ora" 3.1bpw 3-bit / 2.5bpw 2-bit, org oracomputing, deepswe_pi), added to _RQ (rq-tb21-pi 88 + rq-deepswe-pi 113 in 4 jobs;
+<scratchpad>/row_tasks_rq.json += both, all 113; backup .bak-muse15ora). check_template --row: keep, as expected. Job archive was
+200,248 with the rows: the Qwen4 Ora comment in models.yaml condensed -> 199,932. TB 4.1 later only if TB 2.1 >= 20%. Weights
+<= 16 GB: small-model rule (runs to the end). Memory: viz/gguf_sizes.json += PI-ORA-MUSE15-3P1 (core 10.21 + input 0.51, file
+10.74) and PI-ORA-MUSE15-2P5 (8.42 + 0.44, 8.88) (ggufsize.py, headers); build_rows.py RUNS + runs.py SUITE_ROWS["rq-tb21-pi"] at
+publish (DS_ALIAS covers Muse 1.5). No probe: format not new (stock quant types, same arch/template); watch the first trials.
+SWAP swap_muse15ora.sh (after the abpi-retry helper's swap; rebuild_submit_wt.sh unchanged, backup .bak-muse15ora): wt at f6c3139
+(has #135 + #136). NEW CONTROLLER 6b2fb61cb24e6835cb6c4cec (dry 6b2fb5ee; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15
+TB 2.1 6b2d55f0 + the dry; 333 specs, request ~225 KiB), READY 12:42, sources retired, one controller (replaced 6b2fb212).
+auto-bench specs all off. H200 50/50, RTX 15/15. Jobs rq-tb21-pi-muse15ora-{3p1,2p5} (after ab-pi-top30's RTX rows, ahead of the
+12 nemogsq DeepSWE parts), rq-deepswe-pi-muse15ora-{3p1,2p5}-1..4 (after those). Estimate ~20-25 RTX GPU-h per row (TB 2.1 ~4-5 h
++ DeepSWE 4 x ~4 h), ~45 for both.
