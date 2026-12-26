@@ -2233,3 +2233,21 @@ for the muse15ora swap's lock): NEW CONTROLLER 6b2fbaa4b24e6835cb6c5a18 (dry 6b2
 SCANS: busy slots 68% (145/214, 48 jobs). Idle: gap-tb41-pi-fix tcap-fp8-xhigh (0 in flight, 1 task left), gap-tb41 nemo-mxfp4
 (47/50, 0 in flight), muse15gsq-iq2s 12%, hy41 TB 4.1 fix 21% (1 task). Low scores: no deferral; watch gap-tb41 tcap-nvfp4 (0/20)
 and puli15 (1/22, 24h ~20:35, fix then). No auto-bench ab-top30/ab-probe job running. No new orchestrator ERRORs besides the 3 above.
+
+13:25 2026-12-26: AUTOMATIONBENCH WITH PI, api-dsf 429 FIX (PR #138). ab-pi-top30-api-dsf (300/300, 61.0%) had 11 tasks whose
+rollout ended on an inferact-vllm 429 (admission_queue_full) after Pi's old 3 short retries (10 scored 0; operations.fleet_
+vehicle_maintenance scored 1.0 anyway, rerun too): hr.benefits_open_enrollment_processing, hr.job_posting_distribution,
+marketing.campaign_launch_checklist, operations.{confluence_gmail_policy_notice, compressed_gas_cylinder_tracking,
+vendor_compliance_audit, fleet_vehicle_maintenance, sensor_monitoring_alert}, sales.{historical_context_pipeline_report,
+event_to_opportunity_pipeline}, support.zendesk_freshdesk_sync. Only those rerun (PR #135 retries), as suite ab-pi-top30-fix
+(FIX_TASKS <scratchpad>/abpi_dsf_fix.json; TASKS -> evals/api/local.py only_tasks), job ab-pi-top30-api-dsf-fix, cpu-basic,
+priority, a NEW folder of OpenEvals/automationbench-local-results; the original folder is untouched. Merge: evals/api/ab_merge.py
+ab-pi-top30-api-dsf --upload (fix results replace those task names, as DeepSWE -fix) -> ab-pi-top30-api-dsf-fix/attempt-1/
+merged-summary.json. Other rows (check.sh, 13:00): no task ended on a 429 / provider / bridge error (api-glm54 and nemo-mxfp4
+done 300/300 all stop; running rows all stop/tool_calls, no harness errors); nothing else to fix. Archive budget: the test read
+200,152 on a fresh checkout; comments condensed in local.py, models.yaml (Hy4.1, Nanbeige), run.py, pi_agent.py: 199,720.
+SWAP swap_abfix.sh (rebuild_submit_wt.sh backup .bak-abfix: build ab-pi-top30-fix, submitted FIRST; the submit line now starts
+"submit ab-pi-top30-fix nemotpl-deepswe-pi": later swap scripts grep 'submit ab-pi-top30-fix nemotpl.*tb41-pv2-rest'):
+NEW CONTROLLER 6b2fbfe91ba84414f296b5a1 (dry 6b2fbfbb; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 +
+the dry; 334 specs, request ~225 KiB), READY 13:24, sources retired, replaced 6b2fbaa4. Fix job 6b2fc022b24e6835cb6c685b
+launched 13:24.
