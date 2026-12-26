@@ -526,6 +526,12 @@ def _ab_settings(key, settings):
 
 SUITES["ab-top30"] = dict(SUITES["ab-probe"], priority=False, diagnostic=False, rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_TOP30)], key=_ab_order))
+# AutomationBench with Pi (user, 2026-12-26: "I'd prefer to run AutomationBench with pi too"): a diagnostic probe of
+# evals/api/ab_pi.py (AGENT=pi), qwen4-q8 on one RTX PRO 6000 as its ab-probe auto-bench run (53.0% in 3.07 h), the same
+# subset, serving and 50-response cap, Pi's compaction at the row's context. Job ab-pi-probe-qwen4-q8, results next to the
+# auto-bench runs in the private OpenEvals/automationbench-local-results.
+SUITES["ab-pi-probe"] = dict(SUITES["ab-probe"], env=SUITES["ab-probe"]["env"] + " AGENT=pi",
+                             rows=[r for r in SUITES["ab-probe"]["rows"] if r[0] == "qwen4-q8"])
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.
