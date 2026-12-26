@@ -39,11 +39,12 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); TB 4.1 (tb41-pv-hy41f-int4, 46/50, and its
               # rerun tb41-pv-hy41f-int4-fix) ended 2026-12-26 by 15:38 UTC
               "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": {"hy41f-int4"},
-              # Space requests #63 / #68 / #82 (2026-12-25): add the NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS rows (queued
-              # 2026-12-26 ~11:10) once their runs are published
+              # Space requests #63 / #68 / #82 (2026-12-25)
               # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC; Qwen4 Ora 2.6bpw ~07:52, 88/88;
-              # Sabi-Noema-1.5 Q8_0 (#82): published 2026-12-26 15:38 check)
-              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8"},
+              # Sabi-Noema-1.5 Q8_0 (#82): published 2026-12-26 15:38 check; NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS (queued
+              # 2026-12-26 ~11:10): TB 2.1 ended 15:57-17:27 UTC, 88/88 each, their DeepSWE parts still running)
+              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s",
+                             "nemogsq-iq2xs"},
               # Neutrino-2 (queued 2026-12-26 ~11:40): add "neutrino2" once its run is published
               "n2-tb21-pi": set()}
 
@@ -125,8 +126,9 @@ def first_attempt_runs(board, key, first):
         # tb41-res-<row>-fix[-<n>] (gpu_queue suite tb41-res-fix).
         runs += [f"tb41-res-{c}-fix{n}" for c in cs for n in ("", "-1", "-2", "-3", "-4")]
         # 2026-12-21: tasks left unscored by sandbox deaths in rows' first attempts, rerun as tb41-pv-<row>-fix
-        # (gpu_queue suite tb41-pv-fix).
-        runs += [f"tb41-pv-{c}-fix" for c in cs]
+        # (gpu_queue suite tb41-pv-fix); a second rerun of the tasks still unscored is tb41-pv-<row>-fix-2, read after it
+        # (gpu_queue suite hy41-tb41-pi-fix2, 2026-12-26), and so on.
+        runs += [f"tb41-pv-{c}-fix{n}" for c in cs for n in ("", "-2", "-3")]
     return runs
 
 
