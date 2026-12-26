@@ -1,9 +1,6 @@
-"""AutomationBench with Pi: a drop-in for the `auto-bench` CLI (the flags evals/api/run.py passes, the same
---export-json file). local.py (AGENT=pi) runs it in AutomationBench's environment in place of auto-bench. Per task: a fresh
-WorldState (as AutomationBenchEnv.setup_state) held in a local HTTP bridge that runs each tool call with auto-bench's code;
-a fresh Pi session with the 3 tools as native tools (ab_pi_tools.ts), no built-in tools, the task's own prompts, Pi's
-compaction and nudges; at most --max-steps model responses; one tool result cut at AB_PI_TOOL_OUTPUT_CAP chars (50,000);
-graded with auto-bench's rubric.partial_credit. A model-server error reruns the task (up to 3 times). See PR #128."""
+"""AutomationBench with Pi: a drop-in for the `auto-bench` CLI that local.py (AGENT=pi) runs. Per task: a fresh WorldState in a
+local HTTP bridge running each tool call with auto-bench's code, a fresh Pi session with the 3 tools (ab_pi_tools.ts) and the
+task's prompts, at most --max-steps responses, graded with rubric.partial_credit. See PR #128."""
 from __future__ import annotations
 
 import argparse
@@ -168,7 +165,7 @@ class Transcript:
         m = self.last or {}
         msg = str(m.get("errorMessage") or "")
         # A reply the server could not parse is the model's (llama-server answers it with a 500): not rerun.
-        return msg[:300] if m.get("stopReason") == "error" and SERVER_ERROR.search(msg) and not UNPARSED.search(msg) else None
+        return msg[:300] if m.get("stopReason") == "error" and (SERVER_ERROR.search(msg) or "429" in msg[:5]) and not UNPARSED.search(msg) else None
 
 
 def run_pi(work: Path, system: str, user: str, key: str, opts) -> Transcript:
@@ -297,6 +294,8 @@ def main(argv=None) -> None:
         int(e.get("PI_MAX_TOKENS") or 32768), int(e.get("PI_RESERVE_TOKENS") or 16384),
         int(e.get("PI_KEEP_RECENT_TOKENS") or 20000), api_key=f"${a.api_key_var}",
         headers=dict(h.split("=", 1) for h in a.headers) or None)
+    # Provider 429s: retry longer than Pi's default (3 x 2 s).
+    settings["retry"] = {"maxRetries": 12, "baseDelayMs": 4000, "maxAgentDelayMs": 120000}
     work = Path(tempfile.mkdtemp(prefix="abpi-run-"))
     (work / "agent").mkdir()
     (work / "agent" / "models.json").write_text(json.dumps(models))
