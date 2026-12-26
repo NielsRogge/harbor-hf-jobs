@@ -391,9 +391,12 @@ SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=T
 # 2026-12-25 ~22:00 (overnight decision): Qwen3.8-Flash-Next UD-Q2_K_XL's 3rd DeepSWE attempt ended at 108 of 113 scored,
 # under the 110 a repeat needs: 4 sandbox deaths ("Your endpoint is in error") and 1 verifier timeout (pwntools). FIX_TASKS=
 # {"q38fn-q2": [5 tasks]}, all on cpu-xl sandboxes; one job, rep3-deepswe-pi-q38fn-q2-fix, read after the rep3 parts (runs.py).
+# 2026-12-26 ~09:50: NemoChonk UD-Q4_K_XL (GGUF template)'s 3rd DeepSWE attempt ended at 109 of 113 graded: in part 4, three
+# trials ended on llama-server's 503 "Loading model" (koota, prometheus, sql-formatter) and one on a sandbox death (pebble).
+# Same suite, FIX_TASKS += {"nemo-q4-gt": [4 tasks]} (q38fn-q2's fix job already ran): job rep3-deepswe-pi-nemo-q4-gt-fix, one H200.
 SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_prefix="rep3-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
-                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] == "q38fn-q2"],
+                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] in ("q38fn-q2", "nemo-q4-gt")],
                                      env=SUITES["rep3-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
@@ -449,6 +452,11 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # under the board's 48: sandbox deaths ("HF sandbox unreachable", one missing reward file). FIX_TASKS={row: [3 tasks]}, jobs
 # tb41-pv-<row>-fix, read after the first attempt (runs.py first_attempt_runs, as the tb41-pv-fix reruns). Same serving.
 SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
+# 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
+# deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
+# replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first
+# attempt (runs.py first_attempt_runs).
+SUITES["hy41-tb41-pi-fix"] = dict(SUITES["hy41-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
 # Same message: the unranked Nanbeige4.3-3B rows with TB 2.1 >= 20% (BF16 on vLLM; Q8_0 and Q4_K_M with the f16 KV
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
