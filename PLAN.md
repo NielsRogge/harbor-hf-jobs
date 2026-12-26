@@ -1999,3 +1999,23 @@ preset. RULE: before every Space commit run `python scripts/space_memory_check.p
 index.html>` (or --space); it exits 1 naming ranked local rows without min_vram_gb/min_unified_gb (GGUF/EXL3), experts_gb
 (llama.cpp), vllm_mem (vLLM), or a base model without KV_SPLIT. Add it to each check's publish.py. Warns (not fails): 3 ranked
 index rows (Qwen4 QUASAR IQ2_S, Q2_K_XL; Qwen3.8-27B super-adapter Q8_0) have no results.json DeepSWE row, so the page drops them.
+
+10:35 2026-12-26: AUTOMATIONBENCH WITH PI (user: "I'd prefer to run AutomationBench with pi too"). PR #128 (+ #129 archive
+budget fix): evals/api/ab_pi.py, a drop-in for the auto-bench CLI that local.py runs when AGENT=pi (same subset 16f725b25a1b,
+per-domain runs, result files, summary.json). Per task: fresh WorldState in a local HTTP bridge running each tool call with
+auto-bench's own code (AutomationBenchEnv.update_tool_args/call_tool/error_formatter); fresh Pi 1.10.0 session with the 3 tools
+as native Pi tools (evals/api/ab_pi_tools.ts: auto-bench's names/descriptions/schemas), --no-builtin-tools, the task's system
+prompt verbatim; 50-response cap as auto-bench (the 50th response's calls are not run); Pi compaction at PI_CONTEXT_WINDOW;
+empty/unparsed nudges; one tool result cut at 50,000 chars (AB_PI_TOOL_OUTPUT_CAP; the only overflow seen was a 351k-token tool
+result); PI_MAX_TOKENS = AB_MAX_TOKENS 65536; grading = auto-bench's rubric.partial_credit. Export adds compactions, nudges,
+truncated_tool_outputs, step_cap per task; health.json totals. Pi is installed in the job (agent_install). VALIDATION (CPU mock
+replaying recorded auto-bench rollouts through Pi): 30 qwen4-q8 tasks (5/domain) same score / per-assertion / steps / tool calls
+30/30; 3 Hy4.1 step-cap tasks identical (steps 50, calls 71/81/112); compaction, nudge, 5xx retry, router ids + bill-to header,
+and a full local.py AGENT=pi run checked. Monitor (eval-jobs-monitor app.py, commit 6825247b): harness = AGENT first, so these
+jobs show "pi". Job archive now 199,760 / 200,000 base64 chars: almost no headroom left.
+PROBE: suite ab-pi-probe (priority, diagnostic): qwen4-q8 on 1 RTX PRO 6000, job ab-pi-probe-qwen4-q8, results in the private
+OpenEvals/automationbench-local-results (compare: ab-probe-qwen4-q8 auto-bench 53.0% in 3.07 h). SWAP swap_abpi.sh
+(rebuild_submit_wt.sh backup .bak-abpi: build ab-pi-probe, submitted after n2-probe): NEW CONTROLLER 6b2f97cd1ba84414f296443c
+(dry 6b2f97a2b24e6835cb6bf1f4; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 286 specs,
+request ~222 KiB, code 7593a16e), READY, sources retired, one controller; replaced 6b2f92f5. The rebuild at HEAD also applied
+the ab-top30 pause of PR #126 (12 launched rows run, 17 off). RTX 15/15 at swap time: the probe starts at the next free RTX.
