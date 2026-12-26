@@ -1960,3 +1960,26 @@ New ERRORs since 03:38: no queue jobs; 8 leaked cpu-basic sandboxes at the 24h l
 ~10 h (pass ~0.6), nanb43-bf16v ~92/300 (pass ~0.6). Requests: qwen4ora TB 2.1 86/88 (0.63); sabi15-q8 TB 2.1 49/88 (0.63), DeepSWE
 part 3 done, parts 1/2/4 at 19/20/16 scored. When qwen4ora / sabi TB 2.1 end: SUITE_ROWS["rq-tb21-pi"] += the row (PR); sabi needs
 org sabicap (fullname "Sabi"; avatar fetched to <scratchpad>/c0638/sabi_logo.txt) and a Qwen3.8-27B-tokenizer cost collect.
+
+09:05 AUTOMATIONBENCH TOP 30 QUEUED (user 2026-12-26 ~07:30 "Sounds good": top 30 at each model's DEFAULT effort; ~07:40 "Yes":
+ahead of the pending rep2/rep3 repeats, normal priority, fix + request/sabi suites still ahead). PR #123 (merged): suite ab-top30
+(not priority, not diagnostic, JOB_TIMEOUT=48h, jobs ab-top30-<row>, private OpenEvals/automationbench-local-results), 29 rows =
+ranks 1-30 of the live Space index.json (06:38 publish) minus dsf-q2kxl (#1: its ab-probe run 6b2ed90c counts). Settings = each
+row's first Pi attempt (models.yaml, checked equal to the rep2/rq/hy41 DeepSWE specs): default effort, except nemo-mxfp4 at high
+as in its Pi spec. Changes: 2-GPU DeepSeek rows serve 6 llama.cpp slots (1 per domain; KV + compressed state 0.87 GB/slot at
+262,144, so +1.7 GB on 124-201 GB of weights in 192/282 GB); API rows run 6 requests at once (1 per domain). evals/api/local.py:
+a row with no served model (API row) goes through the HF router as MODEL_ID:PROVIDER, billed via HF_BILL_TO like Pi. API rows:
+OpenEvals/automationbench-results has DeepSeek (inferact-vllm) only at high and GLM-5.4 only at max (baseten), so both run here
+at default effort (DeepSeek on inferact-vllm, GLM-5.4 on Modal, as their Pi runs). tcap-nvfp4-xhigh (now #31) and dsf-q2kxl not
+queued. Order: cpu-basic api-dsf, api-glm54; RTX PRO 6000: muse15-q5km, muse15-nvfp4, muse15-q5kxl, muse15gsq-iq3s,
+muse15meta-nvfp4, muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15ac-q4km, muse15ac-q8, nemogsq-iq2xxs, muse15mag-iq3xxs,
+muse15ac-iq3srco, muse15gsq-iq2s, muse15ac-iq3xxs; rtx-pro-6000x2: dsf-iq1s (its Pi flavor; may be slow vs the 48h limit: watch,
+a rerun continues per domain); one H200: nemo-q4-gt, muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4, muse15-q4, q38fn-q4, q38fn-q2;
+h200x2: dsf-iq2xxs, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s. Estimate ~200 H200-h + ~130 RTX-h (dsf-iq1s ~70 of it).
+SWAP swap_0745.sh (rebuild_submit_wt.sh backup .bak-0745: build line ab-top30, submitted right before rep2-deepswe-pi): NEW
+CONTROLLER 6b2f822db24e6835cb6b4c4b (dry 6b2f81ff1ba84414f295a23e; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 314 specs, request ~215 KiB), READY, sources retired, one controller; it replaced 6b2f676bb24e6835cb6ad94e.
+Launched at once: api-dsf 6b2f82631ba84414f295a4d0, api-glm54 6b2f82631ba84414f295a4d3 (both at the router, subset 16f725b25a1b),
+nemo-q4-gt 6b2f82631ba84414f295a4d6, then muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4 (H200). Only 2 RTX specs pending ahead of
+ab-top30, so the RTX rows start as RTX GPUs free up. H200 49-50/50, RTX 15/15. Watch: vLLM rows' reasoning-history preflight
+(hy41f-int4, nemo-mxfp4, muse15meta-nvfp4) with field reasoning_content; Modal/inferact 429s on the API rows.
