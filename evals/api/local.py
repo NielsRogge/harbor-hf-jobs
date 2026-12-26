@@ -11,6 +11,10 @@ count of tool-call parse errors in the server log, and a health.json of empty re
 API rows (no serve script, no MODEL_BASE_URL): the same run through the HF router with MODEL_ID:PROVIDER, billed to
 HF_BILL_TO, as their Pi runs.
 
+AGENT=pi: Pi runs each task instead of auto-bench's tool loop (evals/api/ab_pi.py: the same tools, prompts, subset,
+50-response cap, grading and result files; Pi's compaction at PI_CONTEXT_WINDOW, its nudges, a 50,000-character cap on one
+tool result). Pi is installed here as in the Harbor sandboxes (harbor_hf/agent_install.py, PI_VERSION).
+
 Env: TRACES_REPO = the private OpenEvals results dataset; JOB_NAME = the run's folder in it; REASONING_EFFORT (sent
 per request when set, as Pi does); N_CONCURRENT (the server's slots); AB_MAX_TOKENS (default 65536); LIMIT (smoke test:
 tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/. Rerunning the job continues per domain.
@@ -23,6 +27,8 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -103,11 +109,45 @@ def health(tasks: list[dict]) -> dict:
                 raw += bool(RAW_TOOL_MARKUP.search(text or ""))
         out["raw_tool_markup_messages"] += raw
         out["tasks_with_raw_tool_markup"] += bool(raw)
+        if t.get("harness") == "pi":  # evals/api/ab_pi.py
+            for k in ("compactions", "truncated_tool_outputs", "pi_retries"):
+                out[k] = out.get(k, 0) + (t.get(k) or 0)
+            out["tasks_compacted"] = out.get("tasks_compacted", 0) + bool(t.get("compactions"))
+            for k, v in (t.get("nudges") or {}).items():
+                out[f"{k}_nudges"] = out.get(f"{k}_nudges", 0) + v
     return out
+
+
+def use_pi(api: types.ModuleType, max_tokens: int) -> dict:
+    """AGENT=pi: run.py's auto-bench command becomes evals/api/ab_pi.py (same flags, same export file). Returns meta."""
+    version = os.environ.get("PI_VERSION") or "1.10.0"
+    have = subprocess.run("PI_OFFLINE=1 pi --version", shell=True, capture_output=True, text=True).stdout.strip()
+    if have != version:
+        from harbor_hf.agent_install import install_script
+
+        print(f"Installing Pi {version} (found: {have or 'none'})", flush=True)
+        subprocess.run(["bash", "-c", install_script(f"pi@{version}")], check=True)
+    # AutomationBench's own cap on one model response (auto-bench rows: AB_MAX_TOKENS), unless the row sets PI_MAX_TOKENS.
+    os.environ.setdefault("PI_MAX_TOKENS", str(max_tokens))
+    os.environ.setdefault("PI_BIN", shutil.which("pi") or "pi")
+    real = api.subprocess.run
+
+    def run(cmd, *a, **kw):
+        if list(cmd[:4]) == ["uv", "run", "--frozen", "auto-bench"]:
+            cmd = ["uv", "run", "--frozen", "python", str(HERE / "ab_pi.py"), *cmd[4:]]
+        return real(cmd, *a, **kw)
+
+    api.subprocess = types.SimpleNamespace(run=run, PIPE=subprocess.PIPE)
+    keys = ("PI_CONTEXT_WINDOW", "PI_MAX_TOKENS", "PI_RESERVE_TOKENS", "PI_KEEP_RECENT_TOKENS", "PI_EMPTY_NUDGES",
+            "PI_UNPARSED_RETRIES", "AB_PI_TOOL_OUTPUT_CAP")
+    return {"harness": "pi", "pi_version": version, **{k.lower(): os.environ[k] for k in keys if os.environ.get(k)}}
 
 
 def main() -> int:
     model, provider = os.environ["MODEL_ID"], os.environ.get("PROVIDER", "")
+    agent = os.environ.get("AGENT") or "auto-bench"
+    if agent not in ("auto-bench", "pi"):
+        raise SystemExit(f"AGENT={agent}: AutomationBench runs with auto-bench (no AGENT) or Pi (AGENT=pi)")
     # No serve script (an API row of models.yaml, cpu-basic orchestrator as for Pi): the HF router with the row's pinned
     # provider, billed to HF_BILL_TO like the Pi run (base_url None).
     base_url = os.environ.get("MODEL_BASE_URL") or None
@@ -122,7 +162,7 @@ def main() -> int:
     effort = None if effort == "default" else effort
     slots = int(os.environ.get("N_CONCURRENT") or 4)
     limit = int(os.environ["LIMIT"]) if os.environ.get("LIMIT") else None
-    print(f"AutomationBench on {model} at {base_url or 'the HF router'} ({provider}), effort {effort or 'template default'}",
+    print(f"AutomationBench ({agent}) on {model} at {base_url or 'the HF router'} ({provider}), effort {effort or 'template default'}",
           flush=True)
 
     # Same checks as a Pi run (harbor_hf/run.py): the server answers, and its template keeps earlier reasoning as the row
@@ -131,7 +171,9 @@ def main() -> int:
     from harbor_hf.run import router_preflight
 
     router_preflight(model, base_url)
-    reasoning_history.preflight(provider if base_url else None, base_url, model, field="reasoning_content")
+    # Pi sends earlier reasoning back in the field the server streams it in (field None), as in the Pi evals.
+    reasoning_history.preflight(provider if base_url else None, base_url, model,
+                                field=None if agent == "pi" else "reasoning_content")
 
     api = load_api_run()
     if base_url:
@@ -147,7 +189,9 @@ def main() -> int:
         concurrency=max(6, slots), repo=repo, run=run + (f"__limit{limit}" if limit else ""), no_upload=False)
     meta = {"benchmark": "automationbench", "model": model, "provider": f"local/{provider}" if base_url else provider, "serving": served_model(),
             "effort": effort, "revision": api.AUTOBENCH_REV, "max_tokens": args.max_tokens, "job_id": os.environ.get("HF_JOB_ID"),
-            "api_run": API_RUN_COMMIT}
+            "api_run": API_RUN_COMMIT, "harness": "auto-bench"}
+    if agent == "pi":
+        meta.update(use_pi(api, args.max_tokens))
 
     stop = threading.Event()
     threading.Thread(target=watch_server, args=(provider, int(os.environ.get("AB_HEALTH_INTERVAL") or 600), stop),

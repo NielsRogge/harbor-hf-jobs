@@ -105,7 +105,8 @@ esac
 # sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
 # each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
 EXPOSE_ARGS=()
-if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent|pi)$ ]]; then
+# AutomationBench with Pi (AGENT=pi) runs Pi inside this job, next to the server: nothing to expose.
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent|pi)$ && "$BENCHMARK" != automationbench ]]; then
   EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
 fi
 # AutomationBench (evals/api/local.py) calls the served model with native tool calls: vLLM needs its tool-call parser.

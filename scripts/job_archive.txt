@@ -29,6 +29,9 @@ harbor_hf
 scripts/run_benchmark.sh
 # BENCHMARK=automationbench: run_benchmark.sh runs this instead of Harbor (it fetches evals/api/run.py pinned)
 evals/api/local.py
+# AGENT=pi: local.py runs this (and Pi with its tool extension) in place of auto-bench
+evals/api/ab_pi.py
+evals/api/ab_pi_tools.ts
 scripts/serve_fermion.sh
 scripts/serve_llama.sh
 scripts/serve_sglang.sh

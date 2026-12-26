@@ -17,7 +17,6 @@ Use with: agents[].import_path = harbor_hf.pi_agent:PreinstalledPi
 from __future__ import annotations
 
 import json
-import re
 import shlex
 from datetime import datetime, timezone
 from typing import override
@@ -27,18 +26,10 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
-PROVIDER = "hfrelay"
+from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE, config
+from harbor_hf.pi_config import UNPARSED as _UNPARSED
+
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
-EMPTY_NUDGE = ("Your last reply was empty: no message and no tool call. The task is not finished unless "
-               "you have checked it. Continue working with the tools; when the task is done, reply with "
-               "a short summary of what you changed.")
-# llama-server answers with this error when the model's reply does not parse as its chat format (mostly a
-# malformed tool call); Pi does not retry it and ends the run.
-_UNPARSED = re.compile(r"does not match the expected \S+ format", re.I)
-UNPARSED_NUDGE = ("Your last reply could not be read: it was not in the expected format, for example because of a "
-                  "malformed tool call. Nothing in it was run. Continue working with the tools; when the task is "
-                  "done, reply with a short summary of what you changed.")
-_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 
 
 def _ts(ms) -> str | None:
@@ -84,27 +75,8 @@ class PreinstalledPi(Pi):
             raise RuntimeError("pi is not preinstalled (HF_JOBS_AGENT_PREINSTALL=pi@<version>)")
 
     def _config(self) -> tuple[dict, dict, str | None]:
-        model: dict = {"id": self._model_id, "reasoning": True, "contextWindow": self._context_window,
-                       "maxTokens": self._max_tokens, "input": ["text", "image"] if self._images else ["text"]}
-        compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
-        thinking = None
-        effort = self._effort.lower()
-        if effort in ("", "default"):
-            compat["supportsReasoningEffort"] = False  # send no effort: the provider's default
-        elif effort in _LEVELS:
-            thinking = effort
-            if effort == "xhigh":  # without a map entry Pi silently lowers xhigh to high
-                model["thinkingLevelMap"] = {"xhigh": "xhigh"}
-        else:  # e.g. DeepSeek's "max": pi's top level, sent as the provider's value
-            thinking = "xhigh"
-            model["thinkingLevelMap"] = {"xhigh": effort}
-        models = {"providers": {PROVIDER: {"baseUrl": self._base_url, "api": "openai-completions",
-                                           "apiKey": "OPENAI_API_KEY", "compat": compat,
-                                           "models": [model]}}}
-        settings = {"compaction": {"enabled": True, "reserveTokens": self._reserve,
-                                   "keepRecentTokens": self._keep_recent},
-                    "enableInstallTelemetry": False}
-        return models, settings, thinking
+        return config(self._model_id, self._base_url, self._effort, self._context_window, self._max_tokens,
+                      self._reserve, self._keep_recent, self._images)
 
     def _mcp_config(self) -> dict | None:
         """The task's MCP servers (task.toml [[environment.mcp_servers]]) for Pi's built-in MCP
@@ -191,8 +163,7 @@ class PreinstalledPi(Pi):
         if not last or last.get("stopReason") != "error":
             return None
         msg = str(last.get("errorMessage") or "")
-        if re.search(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
-                     r"ECONNRESET|socket hang up|fetch failed|Connection error", msg, re.I):
+        if SERVER_ERROR.search(msg):
             return msg[:300]
         return None
 
