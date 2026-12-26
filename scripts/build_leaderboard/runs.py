@@ -36,12 +36,14 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
                               "dsfgsq-iq1m", "dsfgsq-iq1s", "dsfgsq-iq2xxs"},
               "req-tb21-pi": {"tcap-nvfp4", "giga4-q8", "giga4-q4km"},
               "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
-              # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); add "hy41f-int4" to hy41-tb41-pi once that run ends
-              "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": set(),
-              # Space requests #63 / #68 / #82 (2026-12-25): add "sabi15-q8" once its run is published; the same for the
-              # NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS rows (queued 2026-12-26 ~11:10)
-              # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC; Qwen4 Ora 2.6bpw ~07:52, 88/88)
-              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6"},
+              # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); TB 4.1 (tb41-pv-hy41f-int4, 46/50, and its
+              # rerun tb41-pv-hy41f-int4-fix) ended 2026-12-26 by 15:38 UTC
+              "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": {"hy41f-int4"},
+              # Space requests #63 / #68 / #82 (2026-12-25): add the NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS rows (queued
+              # 2026-12-26 ~11:10) once their runs are published
+              # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC; Qwen4 Ora 2.6bpw ~07:52, 88/88;
+              # Sabi-Noema-1.5 Q8_0 (#82): published 2026-12-26 15:38 check)
+              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8"},
               # Neutrino-2 (queued 2026-12-26 ~11:40): add "neutrino2" once its run is published
               "n2-tb21-pi": set()}
 

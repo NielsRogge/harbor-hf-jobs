@@ -28,6 +28,9 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   muse-glimmer-30b 13 of 52 layers global, 2 KV heads x 128: 13 KiB/token (use --ctx 131072, its maximum),
                    + 39 sliding layers x 2,048 tokens
   nanbeige4.3-3b   looped: 22 layers run twice = 44 KV layers x 8 KV heads x 128: 176 KiB/token (47.2 GB at 262k)
+  sabi-noema-1.5   Qwen3.8-27B with LoopRes R=2: layers 16-47 run twice with their own KV and DeltaNet state, so
+                   16 + 8 = 24 full-attention layers x 4 KV heads x 256: 96 KiB/token (25.8 GB at 262k), + the state of
+                   48 + 24 = 72 DeltaNet layers (patched llama.cpp: n_layer_mem() KV layers)
 Use --kv-gb to give the KV cache directly for other models.
 """
 import argparse
@@ -47,6 +50,7 @@ KV_PRESETS = {
     "qwen3.8-flash-next": (12 * 2 * 256 * 2 * 2 + 12 * 128 * 2, 0.15e9),
     "muse-glimmer-30b": (13 * 2 * 128 * 2 * 2, 39 * 2048 * 2 * 128 * 2 * 2),
     "nanbeige4.3-3b": (2 * 22 * 8 * 128 * 2 * 2, 0),
+    "sabi-noema-1.5": (24 * 4 * 256 * 2 * 2, 0.15e9 * 72 / 48),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}
