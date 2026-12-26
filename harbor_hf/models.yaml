@@ -681,8 +681,9 @@
     dsfgsq-iq1m: {env: {GGUF_QUANT: GSQ-RCO-IQ1_M}, board: {quant: IQ1_M}}
     dsfgsq-iq1s: {env: {GGUF_QUANT: GSQ-RCO-IQ1_S}, board: {quant: IQ1_S}}
 
-# Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). In no suite: 14/18 TB 2.1 trials ended in
-# Pi's "Body Timeout Error" (no bytes for 5 min at effort high): a broken eval, not the model's level.
+# Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). Off the eval suites: on fermion-research
+# 0.3.16 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (one conversation at a time, no bytes for 5 min while queued
+# at effort high): a broken eval, not the model's level. 2026-12-26: 0.3.37 (4 at once, SSE keep-alives), suite n2-probe.
 - rows:
     neutrino2:
       env:
