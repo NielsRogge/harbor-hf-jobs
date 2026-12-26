@@ -190,5 +190,103 @@
   "vpp-loss-divergence",
   "wal-recovery-ordering",
   "wdm-design"
+ ],
+ "rep2-deepswe-pi-api-glm54-1": [
+  "ytt-jsonpath-query-api"
+ ],
+ "rep2-deepswe-pi-api-glm54-2": [
+  "actionlint-action-pinning-lint",
+  "csstree-shorthand-expansion-comp",
+  "onedump-dump-encryption-pipeline",
+  "scriggo-method-declarations"
+ ],
+ "rep2-deepswe-pi-api-glm54-3": [
+  "aiomonitor-task-snapshots-diff",
+  "dateutil-rfc5545-timezone-intero",
+  "kea-atomic-signal-selectors",
+  "obsidian-linter-auto-table-of-co"
+ ],
+ "rep2-deepswe-pi-api-glm54-4": [
+  "go-critic-doc-link-checker",
+  "tomlkit-toml-table-converters"
+ ],
+ "rep2-deepswe-pi-api-glm54-5": [
+  "arcane-drift-detection-baselines",
+  "go-git-worktree-merge-conflicts",
+  "koota-entity-snapshot-rollback",
+  "kysely-window-grouping-helpers",
+  "psd-tools-blend-range-api"
+ ],
+ "rep2-deepswe-pi-api-glm54-6": [
+  "effect-sse-httpapi-streaming",
+  "go-genai-streamed-function-args",
+  "goreleaser-retry-publish-auditin",
+  "sqlite-utils-safe-import-checkpo",
+  "updo-policy-alerting"
+ ],
+ "rep2-deepswe-pi-api-glm54-7": [
+  "optique-conditional-option-depen"
+ ],
+ "rep2-deepswe-pi-api-glm54-8": [
+  "boa-hierarchical-evaluation-canc",
+  "clack-async-autocomplete-options",
+  "httpx-deterministic-cookie-store",
+  "mnamer-daemon-watch-lifecycle",
+  "termenv-preserve-ansi-resets",
+  "wasmi-trap-coredumps"
+ ],
+ "rep3-deepswe-pi-api-glm54-1": [
+  "abs-module-cache-flags",
+  "cliffy-config-file-parsing",
+  "helm-array-merge-strategies",
+  "participle-grammar-conflict-anal",
+  "tengo-destructuring-bindings",
+  "testem-bail-on-test-failure"
+ ],
+ "rep3-deepswe-pi-api-glm54-2": [
+  "dasel-html-document-format",
+  "narwhals-rolling-window-suite",
+  "scriggo-method-declarations"
+ ],
+ "rep3-deepswe-pi-api-glm54-3": [
+  "dateutil-rfc5545-timezone-intero",
+  "drizzle-orm-window-function-buil",
+  "obsidian-linter-auto-table-of-co",
+  "prometheus-transactional-reload",
+  "skrub-duration-encoding",
+  "textual-kitty-key-phases"
+ ],
+ "rep3-deepswe-pi-api-glm54-4": [
+  "awilix-async-container-initializ",
+  "dynamodb-toolbox-conditional-att",
+  "obsidian-linter-scoped-ignore-ma"
+ ],
+ "rep3-deepswe-pi-api-glm54-5": [
+  "arcane-drift-detection-baselines",
+  "dynamodb-toolbox-lazy-recursive",
+  "expr-try-catch-errors",
+  "go-git-worktree-merge-conflicts",
+  "koota-entity-snapshot-rollback",
+  "kysely-window-grouping-helpers",
+  "psd-tools-blend-range-api",
+  "sqlfmt-create-table-ddl-formatti",
+  "true-myth-iterable-collection-co"
+ ],
+ "rep3-deepswe-pi-api-glm54-6": [
+  "effect-sse-httpapi-streaming",
+  "goreleaser-retry-publish-auditin",
+  "sqlite-utils-safe-import-checkpo"
+ ],
+ "rep3-deepswe-pi-api-glm54-7": [
+  "bandit-interprocedural-taint-che",
+  "gql-incremental-graphql-delivery",
+  "meriyah-explicit-resource-declar",
+  "task-task-graph-export"
+ ],
+ "rep3-deepswe-pi-api-glm54-8": [
+  "fastapi-deprecation-response-hea",
+  "happy-dom-abort-pending-body-rea",
+  "httpx-deterministic-cookie-store",
+  "kgateway-consistent-hash-policy"
  ]
 }

@@ -352,6 +352,23 @@ SUITES["nanb-deepswe-pi-fix"] = dict(SUITES["nanb-deepswe-pi"], rows=models.rows
                                                                  "ipython-session-bundle-replay",
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "termenv-preserve-ansi-resets")))
+# 2026-12-26 ~01:30 (overnight decision): Nanbeige Q4_K_M (llama.cpp, RTX PRO 6000) DeepSWE: all 4 parts hit the 24h job
+# limit (12-25 23:35 to 12-26 01:18) with about 60 of 113 tasks graded. Its ungraded tasks (never started, or lost to sandbox
+# deaths) rerun with the same serving: FIX_TASKS={"nanb43-q4km": [...]}, at most 10 tasks per job so a part ends well inside
+# 24h (~1 task/h per part at 4 slots); jobs nanb-deepswe-pi-nanb43-q4km-fix-<n>, read after the row's parts (runs.py).
+# The tasks that lost a sandbox here or in other rows' runs go on cpu-xl sandboxes.
+SUITES["nanbq4-deepswe-pi-fix"] = dict(SUITES["nanb-deepswe-pi"], rows=models.rows("nanb43-q4km"), fix=True,
+                                       fix_prefix="nanb-deepswe-pi", row_tasks=False, max_part=10,
+                                       env=SUITES["nanb-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                           f"{t}=cpu-xl" for t in ("dasel-html-document-format",
+                                                                   "onedump-dump-encryption-pipeline",
+                                                                   "httpx-multipart-response-parsing",
+                                                                   "httpx-streaming-json-iteration",
+                                                                   "scriggo-method-declarations",
+                                                                   "kombu-single-active-consumer-priority",
+                                                                   "kombu-virtual-queue-dead-lettering",
+                                                                   "tengo-destructuring-bindings",
+                                                                   "vulture-persistent-analysis-cache")))
 # 2026-12-24 ~22:20 (user "Yes to both"): Nanbeige Q4_K_M's TB 2.1 run (nanb-tb21-pi, quantized KV at 262k, ~4.4 tok/s per
 # request on the RTX) is cancelled and rerun with the f16 KV setup under its own suite, so its job name and traces differ.
 # 2026-12-25 ~01:00 (overnight decision, user "make your own recommended decisions"): Nanbeige Q8_0's TB 2.1 job (quantized
@@ -382,6 +399,15 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "onedump-dump-encryption-pipeline",
                                                                  "pebble-durability-wait-apis", "pwntools-tube-multiplexing")))
+# 2026-12-26 ~01:30 (overnight decision): GLM-5.4's 2nd and 3rd DeepSWE attempts (16 jobs at once, 16 requests each on Modal)
+# lost 28 and 38 trials to provider 429s: Pi's last reply was the 429 error, so the verifier graded unfinished work as 0
+# (the other trials pass at 57% / 55%, as attempt 1's 55.5%). Those trials are listed in benchmarks/server_error_trials.json
+# (ungraded) and rerun here at 4 requests per job: jobs rep<n>-deepswe-pi-api-glm54-fix-<k>, read after the attempt's parts.
+for _a in (2, 3):
+    SUITES[f"rep{_a}glm-deepswe-pi-fix"] = dict(
+        SUITES[f"rep{_a}-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi", row_tasks=False, max_part=10, priority=True,
+        rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p) for k, s, p in SUITES[f"rep{_a}-deepswe-pi"]["rows"]
+              if k == "api-glm54"])
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 # Tencent Hy4.1-flash INT4 on vLLM (user, 2026-12-25 ~10:40): DeepSWE (all 113, 4 jobs; ROW_TASKS), TB 2.1 and TB 4.1, Pi,
 # priority. One H200 per job (the Engram tables stay in host RAM; probe: 6.4 x 262k of KV cache). Jobs hy41-<suite>-hy41f-int4[-<n>].
@@ -446,8 +472,11 @@ OFF_QUEUE = ("sa27-",)
 # 3rd TB 2.1 attempts of rows outside the index top 30, queued before the top-30 rule (user, 2026-12-25 ~22:00: "Yes").
 # rep3-tb21-pi__qwen4-q8 (also outside the top 30) finished all 88 tasks and uploaded its archive, but its job ended in
 # ERROR on a failed final results sync (Hub 429), so the queue would rerun it from scratch.
+# nanbf16-tb21-pi__nanb43-q8 / __nanb43-q4km (2026-12-26 ~01:30, overnight decision): both TB 2.1 runs finished all 88 tasks
+# and uploaded their archives (22:10 / 22:14 on 12-25), but their jobs then ended in ERROR (exit 1), so the queue relaunched
+# them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
-            "rep3-tb21-pi__qwen4-q8")
+            "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km")
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
