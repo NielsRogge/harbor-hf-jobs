@@ -395,9 +395,14 @@ SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=T
 # 2026-12-26 ~09:50: NemoChonk UD-Q4_K_XL (GGUF template)'s 3rd DeepSWE attempt ended at 109 of 113 graded: in part 4, three
 # trials ended on llama-server's 503 "Loading model" (koota, prometheus, sql-formatter) and one on a sandbox death (pebble).
 # Same suite, FIX_TASKS += {"nemo-q4-gt": [4 tasks]} (q38fn-q2's fix job already ran): job rep3-deepswe-pi-nemo-q4-gt-fix, one H200.
+# 2026-12-26 ~18:50: DeepSeek GSQ-RCO IQ2_XXS's 3rd attempt ended at 112 of 113 graded (part 6: koota-query-predicates
+# VerifierTimeoutError; sqlite-utils-safe-import-checkpoints was graded 0 after an agent time-out). FIX_TASKS +=
+# {"dsfgsq-iq2xxs": ["koota-query-predicates"]} (the other two rows' fix jobs already ran): job
+# rep3-deepswe-pi-dsfgsq-iq2xxs-fix, served as the row (two H200s).
 SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_prefix="rep3-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
-                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] in ("q38fn-q2", "nemo-q4-gt")],
+                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"]
+                                           if r[0] in ("q38fn-q2", "nemo-q4-gt", "dsfgsq-iq2xxs")],
                                      env=SUITES["rep3-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
@@ -458,6 +463,11 @@ SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb
 # replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first
 # attempt (runs.py first_attempt_runs).
 SUITES["hy41-tb41-pi-fix"] = dict(SUITES["hy41-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
+# 2026-12-26 ~18:50: after that rerun 47 of 50 are scored, still one under the board's 48: retro-console-soc and
+# vf2-speedup-networkx lost to "HF sandbox unreachable" and cad-model to RewardFileNotFoundError in BOTH runs. A second rerun
+# of those 3 (FIX_TASKS={"hy41f-int4": [3 tasks]}): job tb41-pv-hy41f-int4-fix-2 (fix_part=2), read after the first rerun
+# (runs.py first_attempt_runs reads tb41-pv-<row>-fix-<n>). Same serving (one H200, vLLM), priority.
+SUITES["hy41-tb41-pi-fix2"] = dict(SUITES["hy41-tb41-pi-fix"], fix_part=2)
 # Same message: the unranked Nanbeige4.3-3B rows with TB 2.1 >= 20% (BF16 on vLLM; Q8_0 and Q4_K_M with the f16 KV
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,

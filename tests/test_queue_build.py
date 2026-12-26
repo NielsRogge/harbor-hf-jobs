@@ -113,6 +113,25 @@ class MorningFixSuitesTest(unittest.TestCase):
         self.assertEqual([(p[3], p[4]) for p in plan], [("tb41-pv-hy41f-int4-fix", list("abcd"))])
         self.assertIn("tb41-pv-hy41f-int4-fix", first_attempt_runs("tb41", "hy41f-int4", "hy41-tb41-pi-hy41f-int4"))
 
+    def test_hy41_tb41_second_rerun_is_read_after_the_first(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["hy41-tb41-pi-fix2"]
+        plan = list(plan_parts("hy41-tb41-pi-fix2", cfg, fix={"hy41f-int4": list("abc")}))
+        self.assertEqual([(p[2], p[3], p[4]) for p in plan], [("hy41f-int4-2", "tb41-pv-hy41f-int4-fix-2", list("abc"))])
+        runs = first_attempt_runs("tb41", "hy41f-int4", "hy41-tb41-pi-hy41f-int4")
+        self.assertLess(runs.index("tb41-pv-hy41f-int4-fix"), runs.index("tb41-pv-hy41f-int4-fix-2"))
+
+    def test_rep3_deepswe_fix_dsfgsq_iq2xxs(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import deepswe_runs
+        from harbor_hf.run_index import RunIndex
+        cfg = SUITES["rep3-deepswe-pi-fix"]
+        plan = list(plan_parts("rep3-deepswe-pi-fix", cfg, fix={"dsfgsq-iq2xxs": ["koota-query-predicates"]}))
+        self.assertEqual([(p[2], p[3]) for p in plan], [("dsfgsq-iq2xxs", "rep3-deepswe-pi-dsfgsq-iq2xxs-fix")])
+        names = [f"rep3-deepswe-pi-dsfgsq-iq2xxs-{i}" for i in range(1, 9)] + ["rep3-deepswe-pi-dsfgsq-iq2xxs-fix"]
+        self.assertEqual(deepswe_runs("dsfgsq-iq2xxs", 3, RunIndex(set(names)))[-1], "rep3-deepswe-pi-dsfgsq-iq2xxs-fix")
+
 
 class NanbeigeQ4FixTest(unittest.TestCase):
     """2026-12-26: Nanbeige Q4_K_M DeepSWE fix parts, and the two Nanbeige TB 2.1 reruns taken off the queue."""
