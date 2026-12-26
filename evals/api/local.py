@@ -8,6 +8,9 @@ server and calls its run_automationbench, so the subset (digest in summary.json)
 checks are the same as for the API rows. On top: the reasoning-history preflight (FAIL mode, as for Pi), a periodic
 count of tool-call parse errors in the server log, and a health.json of empty replies, errors and unparsed tool calls.
 
+API rows (no serve script, no MODEL_BASE_URL): the same run through the HF router with MODEL_ID:PROVIDER, billed to
+HF_BILL_TO, as their Pi runs.
+
 Env: TRACES_REPO = the private OpenEvals results dataset; JOB_NAME = the run's folder in it; REASONING_EFFORT (sent
 per request when set, as Pi does); N_CONCURRENT (the server's slots); AB_MAX_TOKENS (default 65536); LIMIT (smoke test:
 tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/. Rerunning the job continues per domain.
@@ -104,7 +107,14 @@ def health(tasks: list[dict]) -> dict:
 
 
 def main() -> int:
-    base_url, model, provider = os.environ["MODEL_BASE_URL"], os.environ["MODEL_ID"], os.environ.get("PROVIDER", "")
+    model, provider = os.environ["MODEL_ID"], os.environ.get("PROVIDER", "")
+    # No serve script (an API row of models.yaml, cpu-basic orchestrator as for Pi): the HF router with the row's pinned
+    # provider, billed to HF_BILL_TO like the Pi run (base_url None).
+    base_url = os.environ.get("MODEL_BASE_URL") or None
+    if not base_url:
+        if not provider:
+            raise SystemExit("No MODEL_BASE_URL (no served model) and no PROVIDER for the router")
+        model = f"{model}:{provider}"
     repo, run = os.environ["TRACES_REPO"], os.environ["JOB_NAME"]
     if not repo.startswith("OpenEvals/"):
         raise SystemExit(f"TRACES_REPO={repo}: results go to a private OpenEvals dataset")
@@ -112,7 +122,8 @@ def main() -> int:
     effort = None if effort == "default" else effort
     slots = int(os.environ.get("N_CONCURRENT") or 4)
     limit = int(os.environ["LIMIT"]) if os.environ.get("LIMIT") else None
-    print(f"AutomationBench on {model} at {base_url} ({provider}), effort {effort or 'template default'}", flush=True)
+    print(f"AutomationBench on {model} at {base_url or 'the HF router'} ({provider}), effort {effort or 'template default'}",
+          flush=True)
 
     # Same checks as a Pi run (harbor_hf/run.py): the server answers, and its template keeps earlier reasoning as the row
     # expects. auto-bench (verifiers' chat client) sends earlier reasoning back as reasoning_content on every server.
@@ -120,11 +131,12 @@ def main() -> int:
     from harbor_hf.run import router_preflight
 
     router_preflight(model, base_url)
-    reasoning_history.preflight(provider, base_url, model, field="reasoning_content")
+    reasoning_history.preflight(provider if base_url else None, base_url, model, field="reasoning_content")
 
     api = load_api_run()
-    api.ROUTER = base_url  # run_automationbench passes it to auto-bench as --base-url
-    os.environ.pop("HF_BILL_TO", None)  # no X-HF-Bill-To header: nothing is billed
+    if base_url:
+        api.ROUTER = base_url  # run_automationbench passes it to auto-bench as --base-url
+        os.environ.pop("HF_BILL_TO", None)  # no X-HF-Bill-To header: nothing is billed
     os.environ.pop("VIRTUAL_ENV", None)
     work = Path(os.environ.get("AB_WORKDIR", "/tmp/automationbench"))
     work.mkdir(parents=True, exist_ok=True)
@@ -133,7 +145,7 @@ def main() -> int:
         model_id=model, effort=effort, max_tokens=int(os.environ.get("AB_MAX_TOKENS") or 65536), limit=limit,
         # run.py runs the 6 domains at once with concurrency // 6 tasks each (at least 1): about one per server slot.
         concurrency=max(6, slots), repo=repo, run=run + (f"__limit{limit}" if limit else ""), no_upload=False)
-    meta = {"benchmark": "automationbench", "model": model, "provider": f"local/{provider}", "serving": served_model(),
+    meta = {"benchmark": "automationbench", "model": model, "provider": f"local/{provider}" if base_url else provider, "serving": served_model(),
             "effort": effort, "revision": api.AUTOBENCH_REV, "max_tokens": args.max_tokens, "job_id": os.environ.get("HF_JOB_ID"),
             "api_run": API_RUN_COMMIT}
 
