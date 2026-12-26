@@ -53,6 +53,68 @@ class WiringTest(unittest.TestCase):
         self.assertEqual({k: (e["JOB_FLAVOR"], p) for k, (e, p) in rows.items()},
                          {"nanb43-bf16v": ("rtx-pro-6000", 1), "qwen4-q8": ("rtx-pro-6000", 1), "dsf-q2kxl": ("h200x2", 1)})
 
+    def test_top30_suite(self):
+        from harbor_hf import models
+        from scripts.queue_suites import SUITES, parse_settings
+
+        cfg = SUITES["ab-top30"]
+        env = parse_settings(cfg["env"])
+        self.assertEqual((env["BENCHMARK"], env["TRACES_REPO"]), ("automationbench", "OpenEvals/automationbench-local-results"))
+        self.assertFalse(cfg["priority"] or cfg["diagnostic"] or cfg.get("defer"))
+        keys = [k for k, _, _ in cfg["rows"]]
+        self.assertEqual(len(keys), 29)
+        self.assertNotIn("dsf-q2kxl", keys)  # its ab-probe run counts
+        first = {k: parse_settings(s) for k, s, _ in models.rows(*keys)}
+        flavors = []
+        for k, s, p in cfg["rows"]:
+            e = parse_settings(s)
+            self.assertEqual(p, 1)
+            # Same serving as the row's first Pi attempt; only the slots of API / 2-GPU DeepSeek rows change.
+            self.assertEqual({x: v for x, v in e.items() if x != "N_CONCURRENT"},
+                             {x: v for x, v in first[k].items() if x != "N_CONCURRENT"}, k)
+            six = k.startswith("api-") or e.get("JOB_FLAVOR", "").endswith("x2")
+            self.assertEqual(e["N_CONCURRENT"], "6" if six else first[k]["N_CONCURRENT"], k)
+            self.assertEqual(e.get("REASONING_EFFORT"), "high" if k == "nemo-mxfp4" else None, k)
+            flavors.append(e.get("JOB_FLAVOR", "cpu-basic"))
+        order = ["cpu-basic", "rtx-pro-6000", "rtx-pro-6000x2", "h200", "h200x2"]
+        self.assertEqual(flavors, sorted(flavors, key=order.index))
+        self.assertEqual(flavors.count("h200x2"), 4)
+        self.assertEqual(flavors.count("cpu-basic"), 2)
+
+
+class ApiRowTest(unittest.TestCase):
+    def test_router_when_nothing_is_served(self):
+        import os
+        import tempfile
+        import types
+        from unittest import mock
+
+        seen = {}
+
+        def run_ab(args, meta):
+            seen.update(model=args.model_id, conc=args.concurrency, meta=meta)
+            Path("api-results", args.run, "attempt-1").mkdir(parents=True)
+            return 0
+
+        fake = types.SimpleNamespace(ROUTER="https://router.huggingface.co/v1", AUTOBENCH_REV="x", run_automationbench=run_ab)
+        env = {"MODEL_ID": "zai-org/GLM-5.4", "PROVIDER": "modal", "TRACES_REPO": "OpenEvals/automationbench-local-results",
+               "JOB_NAME": "ab-top30-api-glm54", "N_CONCURRENT": "6", "HF_BILL_TO": "huggingface",
+               "AB_WORKDIR": tempfile.mkdtemp(), "AB_HEALTH_INTERVAL": "3600"}
+        cwd = os.getcwd()
+        try:
+            with mock.patch.dict(os.environ, env), mock.patch.dict(os.environ, {"MODEL_BASE_URL": ""}), \
+                    mock.patch("harbor_hf.run.router_preflight") as pre, \
+                    mock.patch("harbor_hf.reasoning_history.preflight") as rh, \
+                    mock.patch.object(local, "load_api_run", return_value=fake), mock.patch("huggingface_hub.HfApi"):
+                self.assertEqual(local.main(), 0)
+                self.assertEqual(os.environ.get("HF_BILL_TO"), "huggingface")  # billed like the Pi run
+        finally:
+            os.chdir(cwd)
+        pre.assert_called_once_with("zai-org/GLM-5.4:modal", None)
+        self.assertEqual(rh.call_args.args[:2], (None, None))
+        self.assertEqual(fake.ROUTER, "https://router.huggingface.co/v1")
+        self.assertEqual((seen["model"], seen["conc"], seen["meta"]["provider"]), ("zai-org/GLM-5.4:modal", 6, "modal"))
+
 
 if __name__ == "__main__":
     unittest.main()

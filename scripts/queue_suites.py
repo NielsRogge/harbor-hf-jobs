@@ -493,6 +493,39 @@ SUITES["ab-probe"] = dict(env="BENCHMARK=automationbench JOB_TIMEOUT=48h TRACES_
                           subset=None, priority=True, diagnostic=True,
                           rows=[(k, s + " JOB_FLAVOR=rtx-pro-6000" if k in AB_PROBE_RTX else s, 1)
                                 for k, s, _ in models.rows("nanb43-bf16v", "qwen4-q8", "dsf-q2kxl")])
+# AutomationBench for the index top 30 (user, 2026-12-26 ~07:30: "Sounds good"; Space index.json of the 06:38 publish, ranks
+# 1-30), each row at its DEFAULT reasoning effort, as in the Pi evals (user 2026-12-25 21:30): models.yaml's settings = the
+# row's first Pi attempt (flavor, serving, REASONING_EFFORT only where the Pi spec sets one: NemoChonk MXFP4 high). Same
+# 300-task subset as ab-probe, results in the private OpenEvals/automationbench-local-results, jobs ab-top30-<row>. Left out:
+# dsf-q2kxl (#1: its ab-probe run counts). API rows (DeepSeek on inferact-vllm, GLM-5.4 on Modal) go through the HF router
+# from a cpu-basic orchestrator like their Pi runs; OpenEvals/automationbench-results only has them at high/max effort, so
+# they run here at default effort with 6 requests at once (1 per domain; the GLM DeepSWE repeats hit Modal 429s at 16 x 16).
+# The 2-GPU DeepSeek rows serve 6 llama.cpp slots (one per domain) instead of 4: a slot's KV + compressed state at 262,144
+# tokens is 0.87 GB (PLAN.md, 2026-12-18), so 2 more slots add ~1.7 GB to 124-201 GB of weights on 192 / 282 GB.
+# Order (user, 2026-12-26 ~07:30 / ~07:40): API rows, RTX PRO 6000 rows, then one-H200 rows, then the 2-GPU DeepSeek rows
+# (dsf-iq1s on rtx-pro-6000x2 ends the RTX part); normal priority, submitted ahead of the rep2/rep3 repeats.
+AB_TOP30 = ["api-dsf", "dsf-iq2xxs", "dsf-iq1s", "nemo-q4-gt", "dsfgsq-iq2xxs", "muse15-q8", "nemo-mxfp4", "muse15-q5km",
+            "nemo-q8-gt", "muse15-nvfp4", "muse15-q5kxl", "dsfgsq-iq1m", "muse15gsq-iq3s", "muse15meta-nvfp4", "hy41f-int4",
+            "muse15gsq-iq3xxs", "muse15gsq-iq2xs", "muse15ac-q4km", "muse15-q4", "muse15ac-q8", "nemogsq-iq2xxs",
+            "muse15mag-iq3xxs", "muse15ac-iq3srco", "api-glm54", "q38fn-q4", "muse15gsq-iq2s", "dsfgsq-iq1s",
+            "muse15ac-iq3xxs", "q38fn-q2"]  # index order, without dsf-q2kxl (#1)
+AB_SLOTS = 6
+
+
+def _ab_order(row):
+    flavor = dict(t.split("=", 1) for t in row[1].split()).get("JOB_FLAVOR", "cpu-basic")
+    return ("cpu-basic", "rtx-pro-6000", "rtx-pro-6000x2", "h200", "h200x2").index(flavor)
+
+
+def _ab_settings(key, settings):
+    env = dict(t.split("=", 1) for t in settings.split())
+    if key.startswith("api-") or env.get("JOB_FLAVOR", "").endswith("x2") and key.startswith(("dsf-", "dsfgsq-")):
+        return settings + f" N_CONCURRENT={AB_SLOTS}"
+    return settings
+
+
+SUITES["ab-top30"] = dict(SUITES["ab-probe"], priority=False, diagnostic=False, rows=sorted(
+    [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_TOP30)], key=_ab_order))
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.
