@@ -2192,3 +2192,15 @@ TB 2.1 6b2d55f0 + the dry; 333 specs, request ~225 KiB), READY 12:42, sources re
 auto-bench specs all off. H200 50/50, RTX 15/15. Jobs rq-tb21-pi-muse15ora-{3p1,2p5} (after ab-pi-top30's RTX rows, ahead of the
 12 nemogsq DeepSWE parts), rq-deepswe-pi-muse15ora-{3p1,2p5}-1..4 (after those). Estimate ~20-25 RTX GPU-h per row (TB 2.1 ~4-5 h
 + DeepSWE 4 x ~4 h), ~45 for both.
+
+12:58 2026-12-26: AUTOMATIONBENCH WITH PI, first numbers. ab-pi-top30 (PR #132) launched at 11:29-11:32 with the aboff swap
+(controller 6b2fa4fb), before the probe gate. Probe ab-pi-probe-qwen4-q8 (6b2fa3b6, 1 RTX PRO 6000): 87/161 = 54.0% at 12:56
+(auto-bench 53.0%), all 6 domains 46-65%, 0 compactions, 0 empty / unparsed / error stops, parse_errors 0, reasoning preflight
+keep; ~110 tasks/h (auto-bench ~98/h). DONE: api-glm54 167/300 = 55.67% (auto-bench 55.67%), nemo-mxfp4 164/300 = 54.67%
+(auto-bench 53.7%). api-dsf (inferact-vllm) ended 11/300 tasks on 429 admission_queue_full after Pi's default 3 x 2 s retries:
+PR #135 (Pi retry 12 tries, 4 s doubling to 120 s; a task still ending on a 429 reruns), checked against the router; SWAP
+swap_abretry.sh (backup .bak-abretry) -> controller 6b2fb212 (READY, retired; replaced 6b2fadd1, then by muse15ora 6b2fb61c at
+f6c3139). The old api-dsf job (6b2fa52c) had already uploaded all 300 tasks when cancelled, so its relaunch (6b2fb66b)
+only re-summarised: api-dsf 61.0% WITH those 11 tasks scored 0 (needs a rerun of ab-pi-top30-api-dsf on the fixed code
+for a clean number, ~1 h of API calls). Other rows so far: hy41f-int4 62% (125), nemo-q8-gt 59% (147), muse15-q8 59% (99),
+nemo-q4-gt 57% (167), muse15-q4 56% (124), q38fn-q4 55% (104), q38fn-q2 54% (108), DeepSeek h200x2 rows 12-20 tasks each.
