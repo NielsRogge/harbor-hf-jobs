@@ -1985,3 +1985,17 @@ ab-top30, so the RTX rows start as RTX GPUs free up. H200 49-50/50, RTX 15/15. W
 (hy41f-int4, nemo-mxfp4, muse15meta-nvfp4) with field reasoning_content; Modal/inferact 429s on the API rows.
 
 09:47 2026-12-26: RULE (user): always compute memory figures (GGUF/EXL3 min_vram_gb + min_unified_gb, vLLM vllm_mem; KV_SPLIT entry for each new base model) before publishing a local row, so every eval appears on the memory charts. Nanbeige rows were published without them (fix + publish guard in progress). AutomationBench decision: limits analysis ($S/ab_limits_report.md) shows the 50-step cap/context cost 0-1 pt per run; recommended keeping auto-bench; ab-top30 paused pending the user's call on order vs repeats.
+
+10:10 2026-12-26: NANBEIGE MEMORY FIX (user: "why is Nanbeige not on the intelligence pareto charts?"): its rows had no memory
+figures. Space aa089acc (parent 93ff079c; results.json + tb21.json only): Nanbeige Q8_0 min_vram_gb 52.6 / min_unified_gb 53.2 at
+262k (GGUF 3.89 GB core + 0.54 token_embd; KV 47.24 GB: looped, 22 layers x 2 passes = 44 KV layers x 8 x 128 x 2 x 2 B =
+176 KiB/token, vLLM log agrees; KV_SPLIT already had it), BF16 vllm_mem 57.0 GB (results + tb21). At 32k/64k/128k: Q8 11.3 /
+17.2 / 29.0, BF16 15.7 / 21.6 / 33.4 GB. Not on any frontier (KV cache dominates; LFM3 / Puli cover the low end). Also
+experts_gb (GGUF *_exps) for 17 llama.cpp rows that had none (LFM3 x5, Muse 1.5 x7 = 0; GigaChat4 37.3 / 21.21, DeepSeek
+GSQ-RCO IQ1_M 114.87 / IQ1_S 97.67 / IQ2_XXS 132.39): experts-in-RAM chart 53 -> 69 dots, DSF GSQ-RCO IQ2_XXS joins its
+frontier at 8.1 GB. Scratchpad viz/build_rows.py KV_GB["Nanbeige4.3-3B"] = 47.24; viz/gguf_sizes.json PI-NANB43-Q8 / -Q4_K_M.
+PR #124 (claude/memory-figures-guard): scripts/space_memory_check.py, vllm_memory.py Nanbeige checkpoint + KV, gguf_memory.py
+preset. RULE: before every Space commit run `python scripts/space_memory_check.py <dir with new results.json, index.json,
+index.html>` (or --space); it exits 1 naming ranked local rows without min_vram_gb/min_unified_gb (GGUF/EXL3), experts_gb
+(llama.cpp), vllm_mem (vLLM), or a base model without KV_SPLIT. Add it to each check's publish.py. Warns (not fails): 3 ranked
+index rows (Qwen4 QUASAR IQ2_S, Q2_K_XL; Qwen3.8-27B super-adapter Q8_0) have no results.json DeepSWE row, so the page drops them.

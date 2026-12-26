@@ -395,6 +395,19 @@ python3 -m unittest tests.test_build_index_json
 | `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
 | `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
 
+## Memory figures before every publish
+
+Every ranked local row must have the memory figures the memory charts read, or it is left off them. Compute them before
+publishing: GGUF/EXL3 rows `min_vram_gb` / `min_unified_gb` (`scripts/gguf_memory.py`; add a `--kv` preset for a new
+architecture) and, for llama.cpp, `experts_gb` (0 for a dense model); vLLM rows `vllm_mem` (`scripts/vllm_memory.py`:
+the checkpoint in `CHECKPOINTS`, its base model in `KV`). A new base model also needs a `KV_SPLIT` entry in the Space's
+`index.html`. Then check the files about to be uploaded; it exits 1 and names the rows if any figure is missing:
+
+```bash
+python scripts/space_memory_check.py DIR        # DIR: the new results.json, index.json and index.html
+python scripts/space_memory_check.py --space    # the live Space
+```
+
 ## Ties between leaderboard rows
 
 Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within

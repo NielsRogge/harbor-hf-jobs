@@ -271,7 +271,7 @@ SUITES["metanv-deepswe-pi-fix"] = dict(SUITES["metanv-deepswe-pi"], fix=True, fi
 # User request 2026-12-23 ~19:00, priority, DeepSWE (all 113, 4 jobs; ROW_TASKS) + TB 2.1, Pi.
 # LiquidAI/LFM3-1.7B-GGUF, every quant. Jobs lfm3-<suite>-<row>[-<n>].
 _LFM3 = models.rows("lfm3-q80", "lfm3-q4km", "lfm3-qadq40", "lfm3-bf16", "lfm3-nvfp4")
-# Neutrino-2 (row neutrino2) off the queue (2026-12-24 00:45): a broken eval, see models.yaml. Re-add once fixed.
+# Neutrino-2 (row neutrino2) off the queue (2026-12-24 00:45): a broken eval, see models.yaml. Probe of the fix: n2-probe.
 SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
 SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
 # AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (user, 2026-12-24 ~09:40: "queue ... (1-bit version) ... at the top of
@@ -391,9 +391,12 @@ SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=T
 # 2026-12-25 ~22:00 (overnight decision): Qwen3.8-Flash-Next UD-Q2_K_XL's 3rd DeepSWE attempt ended at 108 of 113 scored,
 # under the 110 a repeat needs: 4 sandbox deaths ("Your endpoint is in error") and 1 verifier timeout (pwntools). FIX_TASKS=
 # {"q38fn-q2": [5 tasks]}, all on cpu-xl sandboxes; one job, rep3-deepswe-pi-q38fn-q2-fix, read after the rep3 parts (runs.py).
+# 2026-12-26 ~09:50: NemoChonk UD-Q4_K_XL (GGUF template)'s 3rd DeepSWE attempt ended at 109 of 113 graded: in part 4, three
+# trials ended on llama-server's 503 "Loading model" (koota, prometheus, sql-formatter) and one on a sandbox death (pebble).
+# Same suite, FIX_TASKS += {"nemo-q4-gt": [4 tasks]} (q38fn-q2's fix job already ran): job rep3-deepswe-pi-nemo-q4-gt-fix, one H200.
 SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_prefix="rep3-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
-                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] == "q38fn-q2"],
+                                     rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"] if r[0] in ("q38fn-q2", "nemo-q4-gt")],
                                      env=SUITES["rep3-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
@@ -449,6 +452,11 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # under the board's 48: sandbox deaths ("HF sandbox unreachable", one missing reward file). FIX_TASKS={row: [3 tasks]}, jobs
 # tb41-pv-<row>-fix, read after the first attempt (runs.py first_attempt_runs, as the tb41-pv-fix reruns). Same serving.
 SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
+# 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
+# deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
+# replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first
+# attempt (runs.py first_attempt_runs).
+SUITES["hy41-tb41-pi-fix"] = dict(SUITES["hy41-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
 # Same message: the unranked Nanbeige4.3-3B rows with TB 2.1 >= 20% (BF16 on vLLM; Q8_0 and Q4_K_M with the f16 KV
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
@@ -482,6 +490,14 @@ SUITES["sabi-probe"] = dict(SUITES["mag-tb21-pi"], priority=True, diagnostic=Tru
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
      + " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
     for k, s, p in models.rows("sabi15-q8-128k")])
+# Neutrino-2 probe (2026-12-26, after the 2026-12-24 Body Timeout Errors; user: "needs a working fix first"): the row on
+# fermion-research 0.3.37 (4 conversations decoded at once, SSE keep-alives; scripts/serve_fermion.sh), the same 8 TB 2.1
+# tasks as sabi-probe on one RTX PRO 6000, bench_openai.py --chat at 1 and 4 requests first (FERMION_PREBENCH_ARGS) and
+# the job's peak GPU memory. Priority, diagnostic (no board reads it). Job n2-probe-neutrino2.
+SUITES["n2-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + " FERMION_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512", p)
+    for k, s, p in models.rows("neutrino2")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # AutomationBench probe on our own serving (user, 2026-12-25 ~20:10: a candidate third index benchmark; probe only, no
 # board reads it). The fixed 300-task subset of evals/api/run.py (same digest, scoring and checks as the API rows in
@@ -526,6 +542,30 @@ def _ab_settings(key, settings):
 
 SUITES["ab-top30"] = dict(SUITES["ab-probe"], priority=False, diagnostic=False, rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_TOP30)], key=_ab_order))
+# PAUSED (user, 2026-12-26 ~10:00: until it is decided whether AutomationBench runs with Pi instead of its own auto-bench
+# harness, "run more repeated attempts of models on DeepSWE and TB 2.1 and 4.1"): the ab-top30 rows below had launched by
+# then and keep running (their results stay as the auto-bench reference; a failed one is relaunched as before); every other
+# ab-top30 row is built "off" (OFF_KEYS below), so the queue never launches it. To resume: AB_TOP30_HOLD = False, rebuild
+# ab-top30 and swap the controller. The ab-probe jobs are not affected.
+AB_TOP30_HOLD = True
+AB_TOP30_LAUNCHED = ("api-dsf", "api-glm54", "nemo-q4-gt", "muse15-q8", "nemo-mxfp4", "nemo-q8-gt", "hy41f-int4", "muse15-q4",
+                     "q38fn-q4", "q38fn-q2", "dsf-iq2xxs", "muse15-q5km")
+AB_TOP30_PAUSED = tuple(k for k in AB_TOP30 if k not in AB_TOP30_LAUNCHED) if AB_TOP30_HOLD else ()
+# Third TB 4.1 attempt for the index top 30 (user, 2026-12-26 ~10:00, same message; Space index.json of 2026-12-26, the same
+# rows as ab-top30 + dsf-q2kxl): rows whose first TB 4.1 attempt is on the TB 4.1 board with a score. Each already has its
+# second attempt (tb41-pv2-<row>, 2026-12-21..23), so this is attempt 3: jobs rep3-tb41-pi-<row>, read as attempt 3 by
+# scripts/build_tb_json.py (runs.py BOARDS["tb41"]["repeats"]). Same settings, serving and flavor as the row's first attempt
+# (tb41-pv, new2-tb41-pi or mag-tb41-pi), except JOB_TIMEOUT=48h: first attempts often hit the 24h job limit and needed
+# tb41-res fix reruns (agent time limits per task are unchanged, 1x). Not priority; submitted after the DeepSWE / TB 2.1
+# repeats. Left out: rows whose first attempt is not on the board yet (gap-tb41-pi / nemogt-tb41-pi, running or unpublished;
+# hy41f-int4; nemogsq-iq2xxs, not queued) and muse15mag-iq3xxs (first attempt incomplete at 47/50: a repeat can't give it a
+# score). API row api-dsf: one cpu-basic job at its first attempt's request concurrency (inferact-vllm, no 429s on its TB 4.1
+# runs); api-glm54's first attempt is not on the board.
+REPEAT_TB41 = ["dsf-q2kxl", "api-dsf", "dsf-iq2xxs", "dsf-iq1s", "muse15-q8", "muse15-nvfp4", "muse15ac-q4km", "muse15-q4",
+               "muse15ac-q8", "muse15ac-iq3srco", "q38fn-q4", "muse15ac-iq3xxs", "q38fn-q2"]  # index order
+_TB41_FIRST = ("tb41-pv", "new2-tb41-pi", "mag-tb41-pi")
+SUITES["rep3-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, env=SUITES["tb41-pv"]["env"].replace(
+    "JOB_TIMEOUT=24h", "JOB_TIMEOUT=48h"), rows=[(k, _row_settings(k, _TB41_FIRST), 1) for k in REPEAT_TB41])
 # AutomationBench with Pi (user, 2026-12-26: "I'd prefer to run AutomationBench with pi too"): a diagnostic probe of
 # evals/api/ab_pi.py (AGENT=pi), qwen4-q8 on one RTX PRO 6000 as its ab-probe auto-bench run (53.0% in 3.07 h), the same
 # subset, serving and 50-response cap, Pi's compaction at the row's context. Job ab-pi-probe-qwen4-q8, results next to the
@@ -550,7 +590,8 @@ OFF_QUEUE = ("sa27-",)
 # and uploaded their archives (22:10 / 22:14 on 12-25), but their jobs then ended in ERROR (exit 1), so the queue relaunched
 # them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
-            "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km")
+            "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
+            *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED))  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

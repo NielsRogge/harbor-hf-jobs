@@ -22,6 +22,13 @@ class PackedMemoryTest(unittest.TestCase):
         self.assertEqual((m["vram_gb"], m["unified_gb"], m["kv"]["at"]), (22.5, 22.5, 262144))
         self.assertNotIn("packed", m)
 
+    def test_nanbeige_looped_kv(self):
+        m = vllm_memory.memory("Nanbeige/Nanbeige4.3-3B")
+        # BF16 weights 7.32 GB + embeddings 1.02 GB on the GPU; 44 KV layers (22 x 2 loops) x 8 x 128 x K,V x 2 B at 262k.
+        self.assertEqual((m["weights_gb"], m["embed_gb"], m["kv"]), (7.32, 1.02, {"lin": 47.24, "fix": 0.0, "at": 262144}))
+        self.assertEqual((m["vram_gb"], m["unified_gb"]), (57.0, 57.0))
+        self.assertTrue(m["text_only"])
+
 
 if __name__ == "__main__":
     unittest.main()

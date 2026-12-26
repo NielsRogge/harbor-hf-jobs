@@ -71,6 +71,7 @@ class NightFixSuitesTest(unittest.TestCase):
             ("nanb-deepswe-pi-fix", "nanb43-bf16v", list("abcdef"), "nanb-deepswe-pi-nanb43-bf16v-fix"),
             ("rep2-deepswe-pi-fix", "nemo-q8-gt", list("abcd"), "rep2-deepswe-pi-nemo-q8-gt-fix"),
             ("rq-deepswe-pi-fix", "nemogsq-iq3s", list("abcd"), "rq-deepswe-pi-nemogsq-iq3s-fix"),
+            ("rep3-deepswe-pi-fix", "nemo-q4-gt", list("abcd"), "rep3-deepswe-pi-nemo-q4-gt-fix"),
         ]:
             cfg = SUITES[suite]
             self.assertIn(row, [r[0] for r in cfg["rows"]])
@@ -103,6 +104,14 @@ class MorningFixSuitesTest(unittest.TestCase):
         self.assertEqual([p[3] for p in plan], ["tb41-pv-api-glm54-fix", "tb41-pv-tcap-fp8-xhigh-fix"])
         for key in ("api-glm54", "tcap-fp8-xhigh"):
             self.assertIn(f"tb41-pv-{key}-fix", first_attempt_runs("tb41", key, f"gap-tb41-pi-{key}"))
+
+    def test_hy41_tb41_fix_job_is_read_by_the_board(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["hy41-tb41-pi-fix"]
+        plan = list(plan_parts("hy41-tb41-pi-fix", cfg, fix={"hy41f-int4": list("abcd")}))
+        self.assertEqual([(p[3], p[4]) for p in plan], [("tb41-pv-hy41f-int4-fix", list("abcd"))])
+        self.assertIn("tb41-pv-hy41f-int4-fix", first_attempt_runs("tb41", "hy41f-int4", "hy41-tb41-pi-hy41f-int4"))
 
 
 class NanbeigeQ4FixTest(unittest.TestCase):
@@ -150,3 +159,30 @@ class SabiNoemaTest(unittest.TestCase):
             self.assertEqual(env["JOB_FLAVOR"], "h200")
             self.assertEqual(env["LLAMA_BUILD_REPO"], "OpenEvals/llama-cpp-loopres-build")
             self.assertNotIn("LLAMA_CTX", env)  # serve_llama.sh default: 262144
+
+
+class PauseAbAndTB41RepeatsTest(unittest.TestCase):
+    """2026-12-26 ~10:00: AutomationBench top 30 paused (launched rows keep running), attempt 3 on TB 4.1 for the top 30."""
+
+    def test_unlaunched_ab_top30_rows_are_off(self):
+        from scripts.queue_suites import AB_TOP30, AB_TOP30_LAUNCHED, AB_TOP30_PAUSED, OFF_KEYS
+        self.assertTrue(set(AB_TOP30_LAUNCHED) <= set(AB_TOP30))
+        self.assertEqual(set(AB_TOP30_PAUSED), set(AB_TOP30) - set(AB_TOP30_LAUNCHED))
+        self.assertEqual(len(AB_TOP30_PAUSED), 17)
+        for k in AB_TOP30:
+            self.assertEqual(f"ab-top30__{k}" in OFF_KEYS, k in AB_TOP30_PAUSED, k)
+        self.assertFalse(any(q.startswith("ab-probe__") for q in OFF_KEYS))
+
+    def test_rep3_tb41_rows_take_their_first_attempt_settings(self):
+        from scripts.queue_suites import REPEAT_TB41, SUITES
+        cfg = SUITES["rep3-tb41-pi"]
+        self.assertEqual(cfg["subset"], "terminal-bench-4.1-50.txt")
+        self.assertFalse(cfg["priority"])
+        self.assertIn("JOB_TIMEOUT=48h", cfg["env"])
+        self.assertEqual(cfg["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"), SUITES["tb41-pv"]["env"])
+        self.assertEqual([k for k, _, _ in cfg["rows"]], REPEAT_TB41)
+        first = {k: s for suite in ("mag-tb41-pi", "new2-tb41-pi", "tb41-pv") for k, s, _ in SUITES[suite]["rows"]}
+        for k, s, parts in cfg["rows"]:
+            self.assertEqual((s, parts), (first[k], 1), k)
+        self.assertEqual([p[3] for p in plan_parts("rep3-tb41-pi", cfg)], [f"rep3-tb41-pi-{k}" for k in REPEAT_TB41])
+        self.assertNotIn("muse15mag-iq3xxs", REPEAT_TB41)

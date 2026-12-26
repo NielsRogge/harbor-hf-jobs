@@ -26,7 +26,10 @@ BOARDS = {
                             "n3nemo-tb41-pi", "nemogt-tb41-pi", "hy41-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
-                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
+                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}",
+                 # Later attempts (gpu_queue suites rep<n>-tb41-pi, 2026-12-26): attempt n reads rep<n>-tb41-pi-<row>, then its
+                 # -fix[-<k>] reruns. Attempt 2 is the r2 run above where the row has one (every row queued so far).
+                 repeats=lambda k, n: f"rep{n}-tb41-pi-{k}", max_attempts=3),
 }
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
@@ -35,9 +38,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
               # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); add "hy41f-int4" to hy41-tb41-pi once that run ends
               "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": set(),
-              # Space requests #63 / #68 / #82 (2026-12-25): add "qwen4ora-2p6", "sabi15-q8" as each run is published
-              # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC)
-              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs"}}
+              # Space requests #63 / #68 / #82 (2026-12-25): add "sabi15-q8" once its run is published
+              # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC; Qwen4 Ora 2.6bpw ~07:52, 88/88)
+              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6"}}
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
