@@ -2343,3 +2343,15 @@ suite ab-pi-top30-r2 (priority) -> job ab-pi-top30-r2-muse15meta-nvfp4. SWAP swa
 19:50 2026-12-26: USER: OK to keep the ab-pi-top30-r2 muse15meta-nvfp4 rerun on H200 (spilled from RTX); no RTX rerun needed.
 
 21:35 2026-12-26: USER: publish an AutomationBench leaderboard (separate tab, NOT in the index) once ALL ab-pi-top30 rows have finished 300/300 (incl. r2 muse15meta-nvfp4 and the merged api-dsf fix). Board being prepared (claude/automationbench-board; publish script in <scratchpad>/abboard/). USER: queue AngelSlim/Hy4.1-flash-GGUF (supersedes the earlier "official INT4 only" note for these files): needs llama.cpp PR #32517 build; probe Q4_K_M first.
+
+22:00 2026-12-26: AUTOMATIONBENCH BOARD PREPARED, NOT PUBLISHED (helper; branch claude/automationbench-board). Builder
+scripts/build_ab_json.py -> automationbench.json (31 rows: ab-pi-top30 + qwen4-q8 probe; Pi only; muse15meta-nvfp4 = r2 folder;
+api-dsf = merge with -fix, needs merged-summary.json; scored only at 300/300, Wilson 95%; per-domain, partial credit, steps,
+tokens, wall min, cost/task at H200 $5/h, RTX $2.75/h, API router prices). Page patch <scratchpad>/abboard/apply_ab.py (new
+section "AutomationBench (preview)" after TB 4.1, Bars/Columns, phone stacked bars + full-screen columns, Read more note, own
+hover card; anchors checked against the LIVE index.html, aborts if moved), Playwright check abboard/check_ab.js.
+AutomationBench licence at 6d21054: MIT (Zapier, Inc.; scope note: derived third-party API schemas not claimed). Only aggregates go
+on the page. At 21:44: 19/31 rows done (DSF/DSF-GSQ rows 0/300, muse15ac-*, muse15gsq-iq3xxs/iq2s still running).
+HOW TO PUBLISH: bash <scratchpad>/abboard/publish_ab.sh   (exit 3 = rows not done, nothing uploaded; 2 = anchors moved;
+--dry-run = everything but the upload; --early = publish now with unfinished rows listed "in progress"). Uploads
+automationbench.json + index.html to OpenEvals/local-llm-leaderboard with parent_commit=<live sha>.
