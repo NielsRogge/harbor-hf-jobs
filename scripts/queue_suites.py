@@ -572,6 +572,11 @@ SUITES["rep3-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, env=SUITES["tb4
 # auto-bench runs in the private OpenEvals/automationbench-local-results.
 SUITES["ab-pi-probe"] = dict(SUITES["ab-probe"], env=SUITES["ab-probe"]["env"] + " AGENT=pi",
                              rows=[r for r in SUITES["ab-probe"]["rows"] if r[0] == "qwen4-q8"])
+# AutomationBench for the index top 30 with Pi (user, 2026-12-26 ~11:00: "I want to use Pi for them"; AutomationBench runs
+# with Pi only). The ab-top30 rows plus dsf-q2kxl (#1: its ab-probe run was auto-bench), same settings, serving, order and
+# slots, AGENT=pi. Normal priority, submitted ahead of the rep2/rep3 repeats. Jobs ab-pi-top30-<row>.
+SUITES["ab-pi-top30"] = dict(SUITES["ab-top30"], env=SUITES["ab-probe"]["env"] + " AGENT=pi", rows=sorted(
+    [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows("dsf-q2kxl", *AB_TOP30)], key=_ab_order))
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
