@@ -399,6 +399,17 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "onedump-dump-encryption-pipeline",
                                                                  "pebble-durability-wait-apis", "pwntools-tube-multiplexing")))
+# 2026-12-26 ~04:10 (overnight decision): NemoChonk MXFP4's 2nd DeepSWE attempt ended at 109 of 113 graded, one under the 110
+# a repeat needs: 3 sandbox deaths ("Your endpoint is in error": kombu x2, pebble) and 1 verifier timeout (langchain).
+# FIX_TASKS={"nemo-mxfp4": [4 tasks]}, all on cpu-xl sandboxes; one job, rep2-deepswe-pi-nemo-mxfp4-fix, read after the rep2
+# parts (runs.py). Same serving settings as its first attempt (vLLM, effort high, one H200).
+SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
+                                     max_part=13, priority=True,
+                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] == "nemo-mxfp4"],
+                                     env=SUITES["rep2-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                         f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                 "kombu-virtual-queue-dead-lettering",
+                                                                 "pebble-durability-wait-apis", "langchain-request-coalescing")))
 # 2026-12-26 ~01:30 (overnight decision): GLM-5.4's 2nd and 3rd DeepSWE attempts (16 jobs at once, 16 requests each on Modal)
 # lost 28 and 38 trials to provider 429s: Pi's last reply was the 429 error, so the verifier graded unfinished work as 0
 # (the other trials pass at 57% / 55%, as attempt 1's 55.5%). Those trials are listed in benchmarks/server_error_trials.json

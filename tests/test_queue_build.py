@@ -67,6 +67,7 @@ class NightFixSuitesTest(unittest.TestCase):
         from scripts.queue_suites import SUITES
         for suite, row, tasks, job in [
             ("rep3-deepswe-pi-fix", "q38fn-q2", list("abcde"), "rep3-deepswe-pi-q38fn-q2-fix"),
+            ("rep2-deepswe-pi-fix", "nemo-mxfp4", list("abcd"), "rep2-deepswe-pi-nemo-mxfp4-fix"),
             ("nanb-deepswe-pi-fix", "nanb43-bf16v", list("abcdef"), "nanb-deepswe-pi-nanb43-bf16v-fix"),
         ]:
             cfg = SUITES[suite]
