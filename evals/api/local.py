@@ -1,15 +1,11 @@
-"""AutomationBench (the fixed 300-task subset of evals/api/run.py) against a model served inside this GPU job.
-
-scripts/run_benchmark.sh runs this when BENCHMARK=automationbench, after a serve script started the model as for the Pi
-evals and exported MODEL_BASE_URL, MODEL_ID, PROVIDER. It loads evals/api/run.py (PR #103) and calls its
-run_automationbench against that server: same subset, 50-step cap and scoring as the API rows. On top: the
-reasoning-history preflight, a periodic count of tool-call parse errors in the server log, and health.json.
-API rows (no MODEL_BASE_URL): the HF router with MODEL_ID:PROVIDER, billed to HF_BILL_TO, as their Pi runs.
-AGENT=pi: Pi runs the tasks instead of auto-bench (evals/api/ab_pi.py), installed as in the sandboxes (PI_VERSION).
+"""AutomationBench (the fixed 300-task subset of evals/api/run.py, PR #103, loaded pinned) against the model this job
+serves (scripts/run_benchmark.sh, BENCHMARK=automationbench; MODEL_BASE_URL, MODEL_ID, PROVIDER), or an API row via the
+HF router (MODEL_ID:PROVIDER, billed to HF_BILL_TO). Adds the reasoning-history preflight, server parse-error counts and
+health.json. AGENT=pi: Pi runs the tasks (evals/api/ab_pi.py) instead of auto-bench.
 
 Env: TRACES_REPO (private OpenEvals dataset), JOB_NAME (its folder), REASONING_EFFORT, N_CONCURRENT (server slots),
-AB_MAX_TOKENS (65536), LIMIT (smoke test: tasks per domain). Results: <TRACES_REPO>/<JOB_NAME>/attempt-1/; a rerun
-continues per domain.
+AB_MAX_TOKENS (65536), LIMIT (tasks per domain), TASKS (-fix run: only these; evals/api/ab_merge.py). Results:
+<TRACES_REPO>/<JOB_NAME>/attempt-1/; a rerun continues per domain.
 """
 from __future__ import annotations
 
@@ -135,6 +131,19 @@ def use_pi(api: types.ModuleType, max_tokens: int) -> dict:
     return {"harness": "pi", "pi_version": version, **{k.lower(): os.environ[k] for k in keys if os.environ.get(k)}}
 
 
+def only_tasks(api: types.ModuleType, only: list[str]) -> None:
+    api.AUTOBENCH_DOMAINS = sorted({t.split(".")[0] for t in only})
+    run0 = api.subprocess.run
+
+    def run(cmd, *a, **kw):
+        r = run0(cmd, *a, **kw)
+        if api.LIST_TASKS in cmd:  # the subset: only these tasks
+            r.stdout = json.dumps({d: [t for t in n if t in only] for d, n in json.loads(r.stdout.splitlines()[-1]).items()})
+        return r
+
+    api.subprocess = types.SimpleNamespace(run=run, PIPE=subprocess.PIPE)
+
+
 def main() -> int:
     model, provider = os.environ["MODEL_ID"], os.environ.get("PROVIDER", "")
     agent = os.environ.get("AGENT") or "auto-bench"
@@ -184,6 +193,8 @@ def main() -> int:
             "api_run": API_RUN_COMMIT, "harness": "auto-bench"}
     if agent == "pi":
         meta.update(use_pi(api, args.max_tokens))
+    if os.environ.get("TASKS"):
+        only_tasks(api, os.environ["TASKS"].split(","))
 
     stop = threading.Event()
     threading.Thread(target=watch_server, args=(provider, int(os.environ.get("AB_HEALTH_INTERVAL") or 600), stop),

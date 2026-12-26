@@ -602,6 +602,13 @@ SUITES["ab-pi-probe"] = dict(SUITES["ab-probe"], env=SUITES["ab-probe"]["env"] +
 # slots, AGENT=pi. Normal priority, submitted ahead of the rep2/rep3 repeats. Jobs ab-pi-top30-<row>.
 SUITES["ab-pi-top30"] = dict(SUITES["ab-top30"], env=SUITES["ab-probe"]["env"] + " AGENT=pi", rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows("dsf-q2kxl", *AB_TOP30)], key=_ab_order))
+# 2026-12-26 13:00: ab-pi-top30-api-dsf finished 300/300 at 61.0%, but 11 tasks ended on provider 429s (inferact-vllm
+# admission_queue_full) after Pi's old 3 short retries (10 scored 0). Only those 11 rerun, on the PR #135 retries, in a new
+# folder: FIX_TASKS={"api-dsf": [11 tasks]}, job ab-pi-top30-api-dsf-fix (cpu-basic, TASKS -> evals/api/local.py). The
+# original folder is kept; evals/api/ab_merge.py puts the fix run's task results in place of the originals' (as DeepSWE's
+# -fix runs) and writes <fix>/attempt-1/merged-summary.json. Same model, provider, effort, slots.
+SUITES["ab-pi-top30-fix"] = dict(SUITES["ab-pi-top30"], fix=True, fix_prefix="ab-pi-top30", priority=True,
+                                 rows=[r for r in SUITES["ab-pi-top30"]["rows"] if r[0] == "api-dsf"])
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs

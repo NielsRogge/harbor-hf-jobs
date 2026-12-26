@@ -118,13 +118,9 @@ class PreinstalledPi(Pi):
                     f"| tee {'-a ' if cont else ''}/logs/agent/{self._OUTPUT_FILENAME}")
 
         await self.exec_as_agent(environment, command=pi(instruction, False), env=env)
-        # Pi ends the run at the first assistant turn without a tool call. A self-served model
-        # (llama.cpp / vLLM reasoning parsers) sometimes ends a turn with reasoning only: no text and
-        # no tool call, often a few turns in. terminus-2 and mini-swe-agent re-prompt on an empty
-        # reply; here the session is continued with a nudge, up to PI_EMPTY_NUDGES times.
-        # A reply llama-server cannot parse also ends Pi's run, often a few turns in (2026-12-23: 3-12 of 113
-        # DeepSWE trials on most AtomicChat Muse quants, nearly all scored 0). Pi leaves the failed reply out of
-        # the history, so the session is continued the same way, up to PI_UNPARSED_RETRIES times.
+        # Pi ends the run at the first turn without a tool call. A turn with reasoning only (no text, no tool call) gets
+        # a nudge, as terminus-2 re-prompts, up to PI_EMPTY_NUDGES times; a reply the server cannot parse (Pi leaves it
+        # out of the history) the same, up to PI_UNPARSED_RETRIES times.
         empty = unparsed = 0
         while True:
             if unparsed < self._unparsed_retries and await self._ended_unparsed(environment):
