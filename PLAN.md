@@ -2052,3 +2052,5 @@ AUTOMATIONBENCH (progress from the per-domain bars, 6 x 50): api-glm54 DONE 55.6
 (0.66), muse15-q8 ~50 (0.59), muse15-q4 ~53 (0.60), q38fn-q4 ~38 (0.60), q38fn-q2 ~15, muse15-q5km / dsf-iq2xxs / dsfgsq-iq2xxs just
 started; parse_errors 0 on all; reasoning preflight: hy41f-int4 and nemo-mxfp4 "keep (expected keep; reasoning_content)" ok,
 muse15meta-nvfp4 not launched (ab-top30 held, PR #126). Probes: dsf-q2kxl ~148/300 (0.61), nanb43-bf16v ~111/300 (0.59).
+
+11:01 2026-12-26: USER: AutomationBench runs with Pi ONLY ("I want to use Pi for them"). All auto-bench AutomationBench jobs (ab-top30, ab-probe) are being cancelled and switched off; ab-pi-top30 is queued ahead of the repeats once the ab-pi-probe shows the bridge works. Finished auto-bench results (api-glm54 55.67%, qwen4-q8 53.0%) stay as reference only.
