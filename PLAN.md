@@ -2391,3 +2391,21 @@ DeepSeek h200x2 rows dsfgsq-iq1s 152, dsfgsq-iq1m 143, dsfgsq-iq2xxs 134, dsf-iq
 dsf-iq1s 51 (since 17:51): the board waits for those (~12-19 h).
 
 22:24 2026-12-26: USER: AutomationBench board uses the top-30 default set like the other boards (scratchpad abboard/apply_ab.py + check_ab.js changed; dry run --early passed vs live 77ad6280). USER (going to sleep): OVERNIGHT MODE: decide autonomously within the standing rules, keep all GPUs busy and leave NO idle eval jobs: an hourly idle sweep runs besides the 3-hourly checks (stuck jobs with no requests and no trial progress for 45+ min: swap first, cancel, fix suite for the missing tasks).
+
+22:45 2026-12-26 HY4.1 ANGELSLIM GGUF (helper; PR #144 merged 8e8d3aa). Licence: Tencent Hy License 1.0 (Apache 2.0 + s.10 MaaS terms:
+a separate licence only for MaaS businesses > US$50M revenue / > 100M MAU; internal use exempt): evaluating and publishing scores OK.
+llama.cpp PR #32517 head 6234f7e6b5a0 (12 commits by harthuang@tencent.com on c622f62; 32 files, model/memory/convert/mtmd only,
+no ggml/CUDA changes, no I/O or network code; it moves the k-pool code from llama-memory-hybrid-idx into llama-kv-cache-kpool,
+also used by qwen4exp/glm5-next). CPU build job 6b303485b24e6835cb6dd31e (cpu-xl, 15 min) -> private
+OpenEvals/llama-cpp-hy41flash-build/llama-server-hy41flash-6234f7e-sm80-90-120.tgz (sha256 e97010bb...). GGUF facts: all standard
+ggml types (IQ2_AH = IQ2_XXS gate/up + Q4_K down + BF16 non-experts; IQ2_CH = IQ2_XXS + IQ3_XXS down; SPARK-4Bit = NVFP4 experts,
+generic non-Blackwell MMQ path exists); Engram table per_layer_token_embd F8_E4M3 59 GiB (shard 2; Q8_0 62.7 GiB inside the SPARK
+file), TENSOR_READ_LAZY -> host RAM, no flag needed. GPU weights: Q4_K_M 97.8 GiB, Q3_K 85.7, IQ2_AH 66.7, IQ2_CH 58.4, SPARK 88.7.
+Card errors: table lacks IQ2_CH, lists SPARK-4Bit-Fast (not in repo), calls IQ2_AH the smallest (IQ2_CH is), commands/links say
+Hy4-flash. GGUF template = official except the special-token tag (:6124c78e vs :opensource; same token ids) and effort low/max allowed.
+Rows hy41ag-q4km/-q3k/-iq2ah/-iq2ch/-spark4 (h200, INT4 settings); launch_job.sh now passes GGUF_REVISION.
+PROBE hy41ag-probe (rode the c2138 swap; job 6b303993b24e6835cb6de114, H200, 22:02): loads (4 x 262144), preflight keep via the
+server, 2/2 trials passed so far, 0 errors. SPEED FAILS: bench 12.8 tok/s at 1 request / 7.4 per request at 4 (16k), 10.7 / 4.9
+(64k); prefill 1100 / 660 tok/s; agent run 6.4-8.1 per request (INT4 vLLM: ~70). Not a --fit offload (-ngl set -> fit aborts)
+and every graph op has a CUDA kernel: likely launch-bound/unoptimised CUDA path in the PR. Full evals NOT queued (criterion >= ~20
+per request at 4; estimate at this speed ~150-250 H200-h per quant, ~600-1000 for four, with many agent timeouts).
