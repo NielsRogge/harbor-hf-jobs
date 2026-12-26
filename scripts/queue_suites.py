@@ -577,6 +577,13 @@ SUITES["ab-pi-probe"] = dict(SUITES["ab-probe"], env=SUITES["ab-probe"]["env"] +
 # slots, AGENT=pi. Normal priority, submitted ahead of the rep2/rep3 repeats. Jobs ab-pi-top30-<row>.
 SUITES["ab-pi-top30"] = dict(SUITES["ab-top30"], env=SUITES["ab-probe"]["env"] + " AGENT=pi", rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows("dsf-q2kxl", *AB_TOP30)], key=_ab_order))
+# AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
+# harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
+# without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
+# were cancelled. Finished auto-bench results (ab-top30 api-glm54 55.67%, ab-probe qwen4-q8 53.0%) stay in the private
+# OpenEvals/automationbench-local-results as reference only. ab-pi-probe (AGENT=pi) and later Pi suites are not affected.
+AB_AUTOBENCH_SUITES = ("ab-probe", "ab-top30")
+AB_AUTOBENCH_OFF = tuple(f"{s}__{k}" for s in AB_AUTOBENCH_SUITES for k, _, _ in SUITES[s]["rows"])
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.
@@ -596,7 +603,8 @@ OFF_QUEUE = ("sa27-",)
 # them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
-            *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED))  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
+            *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
+            *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
