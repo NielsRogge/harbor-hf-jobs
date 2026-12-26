@@ -2204,3 +2204,32 @@ f6c3139). The old api-dsf job (6b2fa52c) had already uploaded all 300 tasks when
 only re-summarised: api-dsf 61.0% WITH those 11 tasks scored 0 (needs a rerun of ab-pi-top30-api-dsf on the fixed code
 for a clean number, ~1 h of API calls). Other rows so far: hy41f-int4 62% (125), nemo-q8-gt 59% (147), muse15-q8 59% (99),
 nemo-q4-gt 57% (167), muse15-q4 56% (124), q38fn-q4 55% (104), q38fn-q2 54% (108), DeepSeek h200x2 rows 12-20 tasks each.
+
+12:38 CHECK (2026-12-26, helper; Space 9d3fb5c6, built on a762efad; PR #137; scripts <scratchpad>/c1238; yesterday's c1238 moved to
+c1238_1225). PUBLISHED: DeepSWE Nanbeige4.3-3B Q4_K_M 7.2% (8/111 graded; nanb-deepswe-pi-nanb43-q4km-1..4 hit the 24h job limit,
+no archives, read from traces/; + nanb-deepswe-pi-nanb43-q4km-fix-1..3), costs/tokens collected with viz/collect_pigpu_tr2.py
+(122.3 RTX GPU-h over all 7 jobs; new key PI-NANB43-Q4_K_M only), viz/build_rows.py RUNS += PI-NANB43-Q4_K_M (LC_RTX, 2.79 GB),
+memory 51.1 / 51.5 GB (looped KV cache at 262k), experts_gb 0. Index (93 ranked): Nanbeige Q4_K_M #86 (7.2 / 43.2, 25.2);
+repeats that ended: DeepSeek-V4.1-Flash GSQ-RCO IQ1_M DeepSWE att. 2 (69.6; 71.7 -> 70.4, index 73.35 -> 72.7, #14 -> #15) and
+IQ1_S att. 2 (60.2; 66.4 -> 63.3, 66.7 -> 65.15, #29 -> #30). TB 2.1: Nanbeige Q4_K_M row links its DeepSWE row. TB 4.1: Muse 1.5
+Q8_0 attempt-3 tasks so far (29.0 -> 29.7, running). index.html: time-limit note for the Q4_K_M row (DeepSWE 54 of 113 trials, TB
+2.1 40 of 88). Memory guard ok (local + --space), GigaChat unscored_tasks kept, all published files equal HEAD, Playwright local +
+live light/dark desktop and iPhone 13: no JS errors (the hover check found no hover target for the row). Not published: sabi15-q8
+(TB 2.1 86/88 still running at 61.6%; DeepSWE 4/4 parts done, 111/113 scored, 41.4%), Hy4.1 TB 4.1 fix (running), nemo-q4-gt
+rep3 DeepSWE fix (queued again, below).
+BROKEN EVAL (PR #137, merged cfff0ee): rep3-tb41-pi-api-dsf (DeepSeek-V4.1-Flash API TB 4.1 attempt 3, 16 requests on
+inferact-vllm, started 11:05) ended 46 of 49 trials on provider 429 admission_queue_full (upstream shared pool, also used by
+ab-pi-top30 api-dsf) after Pi's default retries; the verifier graded the unfinished work 0 (4.1% vs ~43%). Whole run (50 tasks) in
+server_error_trials.json (ungraded; the board leaves it out). Rerun: suite rep3-tb41-pi-fix, job rep3-tb41-pi-api-dsf-fix
+(cpu-basic, 4 requests, all 50 tasks, FIX_TASKS <scratchpad>/rep3_tb41_apidsf_fix.json) launched 13:02 (6b2fbad9). pi_agent.py: a
+session ending on a 429 now raises ModelServerError (rerun, else ungraded). The old job (49/50) was left to finish (a cancel
+would relaunch it). BROKEN FIX JOB: rep3-deepswe-pi-nemo-q4-gt-fix ERRORed 3x (10:49-10:54) on "Tasks not found in deep-swe": the
+FIX_TASKS file had "sql-formatter-bigquery-pipe-form"; <scratchpad>/rep3_fix_0938.json corrected (…-formatting), RESET_DEFAULT
+(repo + cons/gpu_queue.py, backup .bak-c1238) forgets the 3 ERROR jobs; waits for an H200 (priority).
+SWAP swap_c1238.sh (rebuild_submit_wt.sh backup .bak-c1238: build rep3-tb41-pi-fix, submitted after rep3-deepswe-pi-fix; waited
+for the muse15ora swap's lock): NEW CONTROLLER 6b2fbaa4b24e6835cb6c5a18 (dry 6b2fba89; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 333 specs, request ~225 KiB), READY 13:01, sources retired, one controller (replaced
+6b2fb61c). H200 50/50, RTX 15/15 (14/15 at 12:40 during the muse15ora swap).
+SCANS: busy slots 68% (145/214, 48 jobs). Idle: gap-tb41-pi-fix tcap-fp8-xhigh (0 in flight, 1 task left), gap-tb41 nemo-mxfp4
+(47/50, 0 in flight), muse15gsq-iq2s 12%, hy41 TB 4.1 fix 21% (1 task). Low scores: no deferral; watch gap-tb41 tcap-nvfp4 (0/20)
+and puli15 (1/22, 24h ~20:35, fix then). No auto-bench ab-top30/ab-probe job running. No new orchestrator ERRORs besides the 3 above.
