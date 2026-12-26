@@ -2409,3 +2409,5 @@ server, 2/2 trials passed so far, 0 errors. SPEED FAILS: bench 12.8 tok/s at 1 r
 (64k); prefill 1100 / 660 tok/s; agent run 6.4-8.1 per request (INT4 vLLM: ~70). Not a --fit offload (-ngl set -> fit aborts)
 and every graph op has a CUDA kernel: likely launch-bound/unoptimised CUDA path in the PR. Full evals NOT queued (criterion >= ~20
 per request at 4; estimate at this speed ~150-250 H200-h per quant, ~600-1000 for four, with many agent timeouts).
+
+22:45 2026-12-26: DECISION (overnight, autonomous): AngelSlim Hy4.1 GGUF probe (6b303993) runs to the end of its 8 TB 2.1 tasks for the quality check, then nothing more is queued: llama.cpp PR #32517 serves ~7 tok/s per request at 4 slots (target >=20), est. 600-1000 H200-h for 4 quants. Retry (newer PR revision or a verbose-logging diagnostic) is for the user to decide in the morning. Checks: do not cancel the probe as idle unless it is truly stuck.
