@@ -2019,3 +2019,36 @@ OpenEvals/automationbench-local-results (compare: ab-probe-qwen4-q8 auto-bench 5
 (dry 6b2f97a2b24e6835cb6bf1f4; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 286 specs,
 request ~222 KiB, code 7593a16e), READY, sources retired, one controller; replaced 6b2f92f5. The rebuild at HEAD also applied
 the ab-top30 pause of PR #126 (12 launched rows run, 17 off). RTX 15/15 at swap time: the probe starts at the next free RTX.
+
+09:38 CHECK (2026-12-26, helper; Space 497784ea, built on aa089acc; PRs #127, #130; scripts <scratchpad>/c0938). PUBLISHED: DeepSWE
+NemoChonk GSQ-RCO IQ3_S with its fix run (rq-deepswe-pi-nemogsq-iq3s-fix): 71/113 = 62.8%, 113/113 graded (was 64.2 on 109;
+RUNS.json <scratchpad>/c0938/runs.json names its 5 runs + Ora's 4). TB 2.1 (PR #127: SUITE_ROWS rq-tb21-pi += qwen4ora-2p6,
+models.yaml precision 2-bit): Qwen4 Ora 2.6bpw 63.6 (88/88); its deepswe_model link set by hand (PR #130 adds deepswe_pi: true).
+TB 4.1: GLM-5.4 gap 30.6 (49/50) and ThinkingCap FP8 xhigh 4.2 (48/50), both "rerunning" (tb41-pv-*-fix jobs still running);
+vllm_mem copied from the TB 2.1 row. Index (92 ranked): NemoChonk GSQ-RCO IQ3_S #10 (62.8 / 86.4, 74.6), Qwen4 Ora #53 (53.6 /
+63.6, 58.6); repeats: NemoChonk UD-Q8_K_XL DeepSWE att. 2-3 (73.6 -> 75.4, #7), GLM-5.4 att. 3 (68.0 -> 68.65, #26), Qwen4
+Abliterated UD-Q2_K_XL TB 2.1 att. 3 (60.4 -> 60.15), QUASAR Q4_K_XL TB 2.1 att. 3 (60.25 -> 59.6). GUARD WARNING FIXED: Qwen4
+QUASAR IQ2_S, Q2_K_XL and Qwen3.8-27B super-adapter Q8_0 were ranked on the index but had no Pi DeepSWE row in results.json (a
+data gap: the Pi migration rows were never added to the board; the TB rows link to the terminus-2 rows like their siblings).
+Added: 47.3% (52/110), 42.9% (48/112), 39.8% (45/113); score files <scratchpad>/final_v8_PI-{QUASAR-IQ2_S,QUASAR-Q2_K_XL,SA27-Q8_0}.md,
+costs/tokens collected (27.6 / 33.3 / 31.7 H200-h; new keys only), viz/build_rows.py RUNS += the 3 keys (memory as the
+terminus-2 rows, experts_gb copied: 11.1 / 11.68 / 0). space_memory_check.py: ok, no warnings (local and --space). GigaChat's
+unscored_tasks and aa089acc's Nanbeige memory fields kept. Ties + speed rebuilt. Playwright local + live, light/dark desktop and
+iPhone 13: no JS errors; all published files equal HEAD. Not published: sabi15-q8 (TB 2.1 71/88, DeepSWE parts 1/4 running),
+Nanbeige Q4_K_M (98/113, fix parts running), Hy4.1 TB 4.1 (46/50, fix queued).
+FIXES (PR #127) + SWAP swap_0938.sh (rebuild_submit_wt.sh backup .bak-0938; waited for the n2 and ab-pi swaps' locks): hy41-tb41-pi-fix
+(Hy4.1 TB 4.1 ended 46/50: 3 sandbox deaths + atrx-vep-crispr Dockerfile replay; <scratchpad>/hy41_tb41_fix.json, job
+tb41-pv-hy41f-int4-fix) and rep3-deepswe-pi-fix += nemo-q4-gt (rep3 109/113: 3 llama-server 503 "Loading model" + pebble sandbox;
+<scratchpad>/rep3_fix_0938.json, job rep3-deepswe-pi-nemo-q4-gt-fix). NEW CONTROLLER 6b2f9b701ba84414f2964ecf (dry 6b2f9b57; sources
+peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 284 specs, request ~221 KiB), READY, sources retired, one
+controller (replaced 6b2f97cd); both fix jobs launched at once (6b2f9ba0, 6b2f9ba1).
+SCANS: H200 50/50, RTX 15/15 (48-50 during the swap); busy slots 62% (120/194, 49 jobs). Idle: gap-tb41 nemo-mxfp4 (45/50,
+finishing), rep2-deepswe dsfgsq-iq1m-6 (0 in flight), tcap-fp8-xhigh TB 4.1 fix (1 task left). gap-tb41 puli15 (6b2ed3a6): 20/50
+finished, all 0, 1 trial at a time; hits 24h ~20:35 -> fix then. New ERRORs since 06:38: no queue jobs; ~25 leaked TB sandboxes at
+the 24h limit (created 12-25 06:45-09:23), 1 OOMKilled (interleaved-vigenere). TB Hub 429s: rare (1 in the puli15 log). Queue ~205
+pending (mostly RTX rep2/rep3 DeepSWE; h200x2 ~20; rep3-tb41-pi new): no kind runs dry within 3 h.
+AUTOMATIONBENCH (progress from the per-domain bars, 6 x 50): api-glm54 DONE 55.67% (300/300, 0 errors, 0 empty, 0 provider 429s,
+~1 h); api-dsf ~106/300, pass ~0.67, no 429s; nemo-mxfp4 ~191 (0.55), nemo-q4-gt ~102 (0.57), nemo-q8-gt ~83 (0.62), hy41f-int4 ~60
+(0.66), muse15-q8 ~50 (0.59), muse15-q4 ~53 (0.60), q38fn-q4 ~38 (0.60), q38fn-q2 ~15, muse15-q5km / dsf-iq2xxs / dsfgsq-iq2xxs just
+started; parse_errors 0 on all; reasoning preflight: hy41f-int4 and nemo-mxfp4 "keep (expected keep; reasoning_content)" ok,
+muse15meta-nvfp4 not launched (ab-top30 held, PR #126). Probes: dsf-q2kxl ~148/300 (0.61), nanb43-bf16v ~111/300 (0.59).
