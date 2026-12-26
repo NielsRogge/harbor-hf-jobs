@@ -2293,3 +2293,5 @@ command, ends at its 28800 s limit ~16:26; rep3-deepswe dsfgsq-iq2xxs-6 13/14, s
 rq-tb21 nemogsq-iq2s finished 88/88 (79.55%), exiting. Left to end on their own (a swap + cancel saves < 30 min).
 GPU H200 50/50, RTX 15/15 (15:44). Busy slots 68% (127/186, 45 jobs). AutomationBench with Pi (check.sh): see the 15:38 report.
 DeepSeek API TB 4.1 att. 3 rerun (rep3-tb41-pi-api-dsf-fix): 26/50, 38.5%, 0 errors, no 429s; publish when done.
+
+18:07 2026-12-26: AutomationBench leaderboard (separate tab, not in the index): proposed; USER: not yet, the user is reaching out to Zapier first. Do not publish AutomationBench scores anywhere until the user says so. Runs (ab-pi-top30) continue privately.
