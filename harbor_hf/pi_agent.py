@@ -17,7 +17,6 @@ Use with: agents[].import_path = harbor_hf.pi_agent:PreinstalledPi
 from __future__ import annotations
 
 import json
-import re
 import shlex
 from datetime import datetime, timezone
 from typing import override

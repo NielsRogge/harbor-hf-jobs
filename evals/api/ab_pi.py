@@ -253,6 +253,8 @@ def run_task(row: dict, opts) -> dict:
             tr = run_pi(work, system, user, key, opts)
         finally:
             task = opts.bridge.tasks.pop(key)
+            if not opts.keep_workdirs:
+                shutil.rmtree(work, ignore_errors=True)
         if not tr.server_error() or attempt == opts.attempts:
             break
         print(f"{info.get('task_name')}: model-server error, running the task again ({attempt}): {tr.server_error()}",
@@ -278,8 +280,6 @@ def run_task(row: dict, opts) -> dict:
         out["errors"] = tr.errors
     if tr.empty:
         out["empty_responses"] = tr.empty
-    if not opts.keep_workdirs:
-        shutil.rmtree(work, ignore_errors=True)
     return out
 
 
