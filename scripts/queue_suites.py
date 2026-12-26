@@ -457,6 +457,9 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # 2026-12-26 ~07:00 (overnight decision): the gap runs of GLM-5.4 (API) and ThinkingCap FP8 xhigh ended at 47 of 50 scored, one
 # under the board's 48: sandbox deaths ("HF sandbox unreachable", one missing reward file). FIX_TASKS={row: [3 tasks]}, jobs
 # tb41-pv-<row>-fix, read after the first attempt (runs.py first_attempt_runs, as the tb41-pv-fix reruns). Same serving.
+# 2026-12-26 21:38 check: Puli 1.5's gap run (gap-tb41-pi-puli15) hit the 24h job limit at 32 of 50 scored (16 tasks never
+# started, 2 lost to "HF sandbox unreachable"); small model (7.6 GB), so it runs to the end: those 18 tasks rerun as
+# tb41-pv-puli15-fix (FIX_TASKS += "puli15"), same serving (one H200).
 SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
 # 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
 # deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
@@ -610,6 +613,10 @@ SUITES["rep3-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, env=SUITES["tb4
 SUITES["rep3-tb41-pi-fix"] = dict(SUITES["rep3-tb41-pi"], fix=True, fix_prefix="rep3-tb41-pi", priority=True,
                                   rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
                                         for k, s, p in SUITES["rep3-tb41-pi"]["rows"] if k == "api-dsf"])
+# 2026-12-26 21:38 check: the rerun above scored 48 of its first 49; sound-change-cascade ended on an inferact 429 again
+# (ModelServerError, ungraded). A second rerun of it (FIX_TASKS={"api-dsf": ["sound-change-cascade"]}): job
+# rep3-tb41-pi-api-dsf-fix-2 (fix_part=2), read after rep3-tb41-pi-api-dsf-fix by scripts/build_tb_json.py. Same serving.
+SUITES["rep3-tb41-pi-fix2"] = dict(SUITES["rep3-tb41-pi-fix"], fix_part=2)
 # AutomationBench with Pi (user, 2026-12-26: "I'd prefer to run AutomationBench with pi too"): a diagnostic probe of
 # evals/api/ab_pi.py (AGENT=pi), qwen4-q8 on one RTX PRO 6000 as its ab-probe auto-bench run (53.0% in 3.07 h), the same
 # subset, serving and 50-response cap, Pi's compaction at the row's context. Job ab-pi-probe-qwen4-q8, results next to the
