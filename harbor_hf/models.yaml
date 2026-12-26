@@ -720,11 +720,8 @@
     nemogsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: GSQ-RCO IQ2_S}}
     nemogsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}, board: {quant: GSQ-RCO IQ2_XS}}
 
-# Space request #68 (user, 2026-12-25 ~21:00: "Queue #68"): Ora Computing's 2.6bpw GGUF of Qwen4-35B-A3B (Apache 2.0), stock
-# llama.cpp (card: b13045 or newer; the image's b13119, as every Qwen4 GGUF row), Qwen4's chat template and sampling as the
-# other Qwen4 GGUF rows. Split GGUF: GGUF_QUANT matches both files (*-Ora-2.6bpw-0000{1,2}-of-00002.gguf), llama-server loads
-# shard 1 and the rest: 11.87 GB of weights on the GPU, shard 2 is Unsloth's n-gram embedding table (11.52 GB), kept in system
-# RAM like the n-gram shard of the ISTA GSQ-RCO Qwen4 rows (same flags as those rows; the card's --lazy-mode off is not passed).
+# Space request #68: Ora's Qwen4-35B-A3B 2.6bpw GGUF, stock llama.cpp, Qwen4 template/sampling. Shard 2 is the n-gram
+# embedding table (11.52 GB), kept in system RAM like the ISTA GSQ-RCO Qwen4 rows; 11.87 GB on the GPU.
 - env:
     GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF
     N_CONCURRENT: 4
@@ -732,6 +729,17 @@
   board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
   rows:
     qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
+
+# User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
+- env:
+    GGUF_REPO: oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B Ora, org: oracomputing, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, deepswe_pi: true}
+  rows:
+    muse15ora-3p1: {env: {GGUF_QUANT: Ora-3.1bpw}, board: {quant: 3.1bpw, precision: 3-bit}}
+    muse15ora-2p5: {env: {GGUF_QUANT: Ora-2.5bpw}, board: {quant: 2.5bpw, precision: 2-bit}}
 
 # Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
 # LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is

@@ -472,7 +472,9 @@ SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=Tr
 # builds, IQ3_XXS / IQ2_S / IQ2_XS, join as first attempts with the same spec as nemogsq-iq3s / -iq2xxs (one RTX PRO 6000,
 # 4 DeepSWE jobs each; TB 4.1 only if TB 2.1 >= 20%). They follow the fix suites and AutomationBench with Pi, ahead of the
 # repeats (submit order).
-_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs")
+# 2026-12-26 ~12:40 (user): Ora's Muse-Glimmer-1.5-30B 3.1bpw / 2.5bpw (muse15ora-*), same terms.
+_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs",
+                  "muse15ora-3p1", "muse15ora-2p5")
 SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ, priority=False)
 SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ, priority=False)
 # 2026-12-26 ~07:00 (overnight decision): NemoChonk GSQ-RCO IQ3_S's DeepSWE run ended at 109 of 113 graded (kombu x2, pebble
