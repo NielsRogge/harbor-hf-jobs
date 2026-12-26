@@ -5,11 +5,15 @@ next to the packed queue (QUEUE_B64, at most 120,000 chars), in one HF Jobs requ
 ~256 KiB ("request entity too large" at 275 KB, 2026-12-22). On 2026-12-24 a 239,848-char archive no longer
 fit, and queues shipped an older commit's code instead. Hence a budget, and checks that the slimmer archive
 still holds everything a job imports or runs.
+
+The archive measured here is the one jobs get: scripts/job_archive.py (what launch_job.sh runs) at a commit of the
+working tree's tracked files (`git stash create`, else HEAD), so with comments and most docstrings blanked.
 """
 import ast
 import base64
 import io
 import lzma
+import os
 import re
 import subprocess
 import sys
@@ -24,6 +28,8 @@ LIST = ROOT / "scripts" / "job_archive.txt"
 # sends the archive plus the packed queue of the specs still pending or running (30,336 chars for the 342 such
 # specs of 37 suites on 2026-12-24) and ~2 KB of command, labels and other env. 200,000 leaves >= 55 KB for
 # the queue. Past it, move local-only code out (scripts/job_archive.txt) before adding more to the jobs.
+# Comments and docstrings cost nothing since scripts/job_archive.py blanks them (2026-12-26: 198,376 chars as committed,
+# 136,384 shipped), so write notes where they help.
 BUDGET = 200_000
 
 # Modules the job entry points run (scripts/*.sh `python -m ...`, harbor_hf.run's agents), imported for real.
@@ -32,27 +38,33 @@ RUNTIME_MODULES = ["harbor_hf.run", "harbor_hf.pi_agent", "harbor_hf.hf_jobs", "
                    "harbor_hf.lhtb_agent", "harbor_hf.mswea_agent", "harbor_hf.lhtb_contamination",
                    "harbor_hf.benchmarks.deep_swe", "harbor_hf.benchmarks.ple", "harbor_hf.benchmarks.lhtb",
                    "harbor_hf.benchmarks.terminal_bench_2_1"]
+sys.path.insert(0, str(ROOT / "scripts"))
+import job_archive  # noqa: E402
+
 # Imported by gpu_queue.py only for `build` and `list`, which run where the queue is built, never in the controller job
 # (it runs `gpu_queue.py run`), so they stay out of the archive.
 LOCAL_ONLY = {"scripts/queue_build.py", "scripts/queue_suites.py"}
 
 
-def pathspecs() -> list[str]:
-    return [l.strip() for l in LIST.read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
-
-
-def archive_files() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z", "--", *pathspecs()], cwd=ROOT, capture_output=True, check=True)
-    return sorted(f for f in out.stdout.decode().split("\0") if f)
+def tree_ref() -> str:
+    """A commit of the working tree as it is (new files included), made in a scratch index: the tree is untouched."""
+    with tempfile.TemporaryDirectory() as d:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(d) / "index"), "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "t@t",
+               "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "t@t"}
+        git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        git("read-tree", "HEAD")
+        git("add", "-A")
+        return git("commit-tree", git("write-tree"), "-p", "HEAD", "-m", "working tree")
 
 
 def build_archive() -> bytes:
-    """The working tree's version of what launch_job.sh ships: tar of the listed files, xz -9e."""
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
-        for f in archive_files():
-            tar.add(ROOT / f, arcname=f, recursive=False)
-    return lzma.compress(buf.getvalue(), preset=9 | lzma.PRESET_EXTREME)
+    """What launch_job.sh ships for the working tree: scripts/job_archive.py's tar.xz."""
+    return job_archive.build(tree_ref(), cache=False)
+
+
+def members(xz: bytes) -> dict[str, bytes]:
+    with tarfile.open(fileobj=io.BytesIO(lzma.decompress(xz))) as tar:
+        return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
 
 
 def entry_scripts() -> set[str]:
@@ -100,20 +112,54 @@ def resolve(ref: str) -> str | None:
 class TestJobArchive(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files = set(archive_files())
         cls.xz = build_archive()
+        cls.shipped = members(cls.xz)
+        cls.files = set(cls.shipped)
 
     def test_under_budget(self):
         size = len(base64.b64encode(self.xz))
         self.assertLess(size, BUDGET, f"job archive is {size} base64 chars; trim scripts/job_archive.txt")
+        self.assertEqual(base64.b64decode(subprocess.run([sys.executable, str(ROOT / "scripts/job_archive.py"), "HEAD"],
+                                                         capture_output=True, check=True).stdout),
+                         job_archive.build("HEAD"), "the CLI launch_job.sh runs ships something else")
 
     def test_entry_points_and_helpers_included(self):
         self.assertTrue(entry_scripts(), "no ENTRY=scripts/... found in launch_job.sh")
-        for f in entry_scripts() | {"pyproject.toml", "scripts/gpu_queue.py", "harbor_hf/models.yaml",
-                                    "harbor_hf/benchmarks/deferred_low.json"}:
+        for f in entry_scripts() | {"pyproject.toml", "scripts/gpu_queue.py", "evals/api/local.py"}:
             self.assertIn(f, self.files)
         for f in self.files:
             self.assertTrue((ROOT / f).is_file(), f)
+
+    def test_shipped_files_differ_only_in_comments(self):
+        """Each shipped file is the repo's, or (.py/.sh/.yaml) the same code on the same lines minus notes."""
+        unslimmed = []
+        for f, data in self.shipped.items():
+            src = (ROOT / f).read_bytes()
+            if data == src:
+                if f.endswith((".py", ".sh", ".yaml")) and data != job_archive.slim(f, src):
+                    unslimmed.append(f)
+                continue
+            self.assertTrue(f.endswith((".py", ".sh", ".yaml")), f)
+            self.assertEqual(len(data.splitlines()), len(src.splitlines()), f"{f}: line numbers moved")
+            if f.endswith(".py"):
+                compile(data, f, "exec")
+        self.assertEqual(unslimmed, [], "these failed their check in scripts/job_archive.py and ship with their notes")
+
+    def test_slimming_rules(self):
+        py = ('"""Module doc."""\nimport sys  # why\n# note\n\n\ndef f():\n    """Doc \u2014 long\n    two."""; x = "# kept"\n'
+              '    return x\n\n\nclass C:\n    """Kept: classes may be schemas."""\n')
+        out = job_archive.slim_python(py)
+        self.assertEqual(out, '""\nimport sys\n\n\n\ndef f():\n    """\n        """; x = "# kept"\n    return x\n\n\n'
+                              'class C:\n    """Kept: classes may be schemas."""\n')
+        self.assertIn("Module doc", job_archive.slim_python('"""Module doc."""\nprint(__doc__)\n'))
+        sh = "#!/bin/bash\n# note\ncat <<-'EOF' >x\n\t# content\n\tEOF\n# note\n"
+        self.assertEqual(job_archive.slim_shell(sh), "#!/bin/bash\n\ncat <<-'EOF' >x\n\t# content\n\tEOF\n\n")
+        sh = "echo '\n# quoted\n'\n"
+        self.assertEqual(job_archive.slim("a.sh", sh.encode()), sh.encode())  # bash parses it differently: left as is
+        self.assertEqual(job_archive.slim_shell("#!/bin/bash\n  # note\necho hi # tail\n"), "#!/bin/bash\n\necho hi # tail\n")
+        self.assertEqual(job_archive.slim_yaml("# a\nk: 1\n"), "\nk: 1\n")
+        block = "k: |\n  x\n  # y\n"
+        self.assertEqual(job_archive.slim("a.yaml", block.encode()), block.encode())
 
     def test_everything_jobs_import_or_run_is_included(self):
         roots = entry_scripts() | {"scripts/gpu_queue.py"} | {f for f in self.files
@@ -157,6 +203,19 @@ class TestJobArchive(unittest.TestCase):
                     "bad = [m for m in sys.modules if m.startswith(('scripts.queue_', 'harbor_hf'))]; assert not bad, bad")
             r = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+            # Entry points run from the archive, with the same usage text as the repo's (module docstrings kept).
+            for cmd in (["-m", "harbor_hf.run", "--help"], ["evals/api/ab_pi.py", "--help"], ["scripts/gpu_queue.py", "help"]):
+                got = subprocess.run([sys.executable, *cmd], cwd=d, capture_output=True, text=True)
+                want = subprocess.run([sys.executable, *cmd], cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual((got.returncode, got.stdout, got.stderr.replace(d, "<root>")),
+                                 (want.returncode, want.stdout, want.stderr.replace(str(ROOT), "<root>")), cmd)
+            code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('local', 'evals/api/local.py'); "
+                    "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); assert callable(m.main)")
+            r = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+            for f in sorted(x for x in self.files if x.endswith(".sh")):
+                r = subprocess.run(["bash", "-n", f], cwd=d, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, f"{f}: {r.stderr}")
 
 
 if __name__ == "__main__":
