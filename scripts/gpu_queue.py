@@ -140,7 +140,10 @@ YIELDED: set[str] = set()  # jobs this controller cancelled right after launch t
 
 # The 8 rep2 DeepSWE parts of the Qwen4 EXL3 24GB row burned their 3 tries on the TabbyAPI preflight bug fixed in #97
 # (2026-12-25 10:02-10:09): forget those failed jobs. Only ERROR jobs created before the time are ignored.
-RESET_DEFAULT = "rep2-deepswe-pi__qwen4-exl3@2026-12-25T11:15:00+00:00"
+# 2026-12-26 12:40: rep3-deepswe-pi-fix nemo-q4-gt burned its 3 tries on a misspelt task in FIX_TASKS
+# ("sql-formatter-bigquery-pipe-form", "Tasks not found in deep-swe"; fixed): forget those 3 ERROR jobs too.
+RESET_DEFAULT = ("rep2-deepswe-pi__qwen4-exl3@2026-12-25T11:15:00+00:00,"
+                 "rep3-deepswe-pi-fix__nemo-q4-gt@2026-12-26T12:00:00+00:00")
 
 
 def _reset(job) -> bool:

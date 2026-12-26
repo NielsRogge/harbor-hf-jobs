@@ -155,12 +155,14 @@ class PreinstalledPi(Pi):
             return None
 
     async def _ended_server_error(self, environment: BaseEnvironment) -> str | None:
-        """The error message if pi's last assistant turn is a model-server error (5xx or connection)."""
+        """The error message if pi's last assistant turn is a model-server error (5xx, connection or provider 429)."""
         last = await self._last_assistant(environment)
         if not last or last.get("stopReason") != "error":
             return None
         msg = str(last.get("errorMessage") or "")
-        if SERVER_ERROR.search(msg):
+        # A provider 429 that outlasted Pi's retries ("429: {...admission_queue_full...}", 2026-12-26: 46 of
+        # DeepSeek-V4.1-Flash API's TB 4.1 attempt-3 trials) is the provider's, not the model's answer either.
+        if SERVER_ERROR.search(msg) or msg.lstrip().startswith("429"):
             return msg[:300]
         return None
 

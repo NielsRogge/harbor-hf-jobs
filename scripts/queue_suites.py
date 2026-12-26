@@ -582,6 +582,15 @@ REPEAT_TB41 = ["dsf-q2kxl", "api-dsf", "dsf-iq2xxs", "dsf-iq1s", "muse15-q8", "m
 _TB41_FIRST = ("tb41-pv", "new2-tb41-pi", "mag-tb41-pi")
 SUITES["rep3-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, env=SUITES["tb41-pv"]["env"].replace(
     "JOB_TIMEOUT=24h", "JOB_TIMEOUT=48h"), rows=[(k, _row_settings(k, _TB41_FIRST), 1) for k in REPEAT_TB41])
+# 2026-12-26 12:40 check: api-dsf's attempt 3 (rep3-tb41-pi-api-dsf, 16 requests on inferact-vllm, 11:05-12:50) ended 46 of
+# its first 49 trials on provider 429s (admission_queue_full, upstream shared pool) after Pi's default retries; the verifier
+# graded the unfinished work 0 (4.1% vs 43% on attempts 1-2). The whole run is in benchmarks/server_error_trials.json
+# (ungraded) and reruns here at 4 requests, as GLM-5.4's 429 reruns: FIX_TASKS={"api-dsf": [all 50]}, job
+# rep3-tb41-pi-api-dsf-fix (cpu-basic orchestrator), read as attempt 3 by scripts/build_tb_json.py. Same model, provider,
+# effort and time limits. pi_agent.py now fails a trial that ends on a 429 (ModelServerError: rerun, else ungraded).
+SUITES["rep3-tb41-pi-fix"] = dict(SUITES["rep3-tb41-pi"], fix=True, fix_prefix="rep3-tb41-pi", priority=True,
+                                  rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
+                                        for k, s, p in SUITES["rep3-tb41-pi"]["rows"] if k == "api-dsf"])
 # AutomationBench with Pi (user, 2026-12-26: "I'd prefer to run AutomationBench with pi too"): a diagnostic probe of
 # evals/api/ab_pi.py (AGENT=pi), qwen4-q8 on one RTX PRO 6000 as its ab-probe auto-bench run (53.0% in 3.07 h), the same
 # subset, serving and 50-response cap, Pi's compaction at the row's context. Job ab-pi-probe-qwen4-q8, results next to the
