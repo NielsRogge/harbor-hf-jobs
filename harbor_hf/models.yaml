@@ -722,7 +722,7 @@
     JOB_FLAVOR: rtx-pro-6000
   board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
   rows:
-    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw}}
+    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
 
 # Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
 # LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is

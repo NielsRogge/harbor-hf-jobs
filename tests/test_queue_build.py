@@ -71,6 +71,7 @@ class NightFixSuitesTest(unittest.TestCase):
             ("nanb-deepswe-pi-fix", "nanb43-bf16v", list("abcdef"), "nanb-deepswe-pi-nanb43-bf16v-fix"),
             ("rep2-deepswe-pi-fix", "nemo-q8-gt", list("abcd"), "rep2-deepswe-pi-nemo-q8-gt-fix"),
             ("rq-deepswe-pi-fix", "nemogsq-iq3s", list("abcd"), "rq-deepswe-pi-nemogsq-iq3s-fix"),
+            ("rep3-deepswe-pi-fix", "nemo-q4-gt", list("abcd"), "rep3-deepswe-pi-nemo-q4-gt-fix"),
         ]:
             cfg = SUITES[suite]
             self.assertIn(row, [r[0] for r in cfg["rows"]])
@@ -103,6 +104,14 @@ class MorningFixSuitesTest(unittest.TestCase):
         self.assertEqual([p[3] for p in plan], ["tb41-pv-api-glm54-fix", "tb41-pv-tcap-fp8-xhigh-fix"])
         for key in ("api-glm54", "tcap-fp8-xhigh"):
             self.assertIn(f"tb41-pv-{key}-fix", first_attempt_runs("tb41", key, f"gap-tb41-pi-{key}"))
+
+    def test_hy41_tb41_fix_job_is_read_by_the_board(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["hy41-tb41-pi-fix"]
+        plan = list(plan_parts("hy41-tb41-pi-fix", cfg, fix={"hy41f-int4": list("abcd")}))
+        self.assertEqual([(p[3], p[4]) for p in plan], [("tb41-pv-hy41f-int4-fix", list("abcd"))])
+        self.assertIn("tb41-pv-hy41f-int4-fix", first_attempt_runs("tb41", "hy41f-int4", "hy41-tb41-pi-hy41f-int4"))
 
 
 class NanbeigeQ4FixTest(unittest.TestCase):
