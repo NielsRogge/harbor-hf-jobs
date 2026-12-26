@@ -17,10 +17,10 @@ Terminal-Bench 2.1 (terminal-bench-2-1, 89 tasks at 3e235df, Pi 1.10.0, 1 attemp
   so the score is the mean reward over the graded ones of the other 88 tasks x100. Per task the last
   run that scored it wins (tb21-pi-<row>, then its -fix rerun). Under 85 of 88 scored, or with a run still
   going, a row has no score yet (tb21_score null; the page lists it as running).
-Terminal-Bench 4.1 (terminal-bench v4.1.0, the 50-task subset, Pi 1.10.0, 1x time limits): two attempts,
-  tb41-pv-<row> and tb41-pv2-<row>; per task the mean reward over its finished attempts (1 or 2), then
-  the mean over the graded tasks x100. A row is published once its first attempt
-  is done (>= 48/50 scored and not running); its score moves as the second attempt lands.
+Terminal-Bench 4.1 (terminal-bench v4.1.0, the 50-task subset, Pi 1.10.0, 1x time limits): up to three attempts,
+  tb41-pv-<row>, tb41-pv2-<row> (or rep2-tb41-pi-<row>) and rep3-tb41-pi-<row>; per task the mean reward over its
+  finished attempts (1-3), then the mean over the graded tasks x100. A row is published once its first attempt
+  is done (>= 48/50 scored and not running); its score moves as the later attempts land.
 What counts (harbor_hf.grading): a trial without a reward scores 0 if the model ran out of time, context or
   output; any other missing reward is an infrastructure failure, left out of the mean and shown as coverage:
   <board>_graded_tasks (= <board>_scored), _unscored_tasks, _infra_errors, _agent_timeouts.
@@ -81,6 +81,8 @@ def build(board, running, results: Results | None = None):
         runs = [x for x in runs if x in have]
         r2 = cfg["r2"](key) if cfg["r2"] else None
         r2 = r2 if r2 in have else None
+        # attempts 2..max_attempts from the rep<n> suites (attempt 2 only where the row has no r2 run)
+        later = [cfg["repeats"](key, n) for n in range(3 if r2 else 2, cfg.get("max_attempts", 2) + 1)] if cfg.get("repeats") else []
         # 2026-12-21: jobs that hit the 24h limit were relaunched from scratch under the same run name, and the
         # relaunch's live sync replaced results/<run>.json. Each earlier job's last snapshot was restored from the
         # dataset history as results/<run>-seg<k>.json (scripts/tb41_segments.py); read them before the run itself.
@@ -88,18 +90,20 @@ def build(board, running, results: Results | None = None):
         r2runs = index.with_segments(r2) if r2 else []
         # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
         r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
-        plan.append((r, runs, r2, r2runs))
+        reps = [[y for x in [rep] + [f"{rep}-fix"] + [f"{rep}-fix-{n}" for n in range(1, 6)] if x in have
+                 for y in index.with_segments(x)] for rep in later]
+        plan.append((r, runs, r2, [x for x in [r2runs] + reps if x], [rep for rep in [r2] + later if rep]))
 
-    results.fetch({run for _, runs, _, r2runs in plan if runs for run in runs + r2runs})
+    results.fetch({run for _, runs, _, later, _ in plan if runs for run in runs + [x for a in later for x in a]})
     rows, changes = [], []
-    for r, runs, r2, r2runs in plan:
+    for r, runs, r2, later, repeat_names in plan:
         if not runs:
             r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued",
                       **{f"{p}_{k}": v for k, v in grading.Row(ids, {}).fields().items()}})
             rows.append(r)
             continue
         # attempt 1: last run that graded a task wins; with a second attempt, the mean over the attempts that graded it
-        g = results.grade([runs, r2runs] if r2 else [runs], ids)
+        g = results.grade([runs] + later, ids)
         first_scores = g.attempts[0]
         # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
         r[f"{p}_r1_mean"] = round(100 * statistics.mean(first_scores.values()), 1) if first_scores else None
@@ -108,12 +112,14 @@ def build(board, running, results: Results | None = None):
         # re-graded as the rerun lands; a base run still going holds the row back.
         base_live = [x for x in live if not re.search(r"-fix(-\d+)?$", x)]
         ok = len(first_scores) >= cfg["min_scored"] and not base_live
-        r.update({f"{p}_score": None, f"{p}_scored": g.graded, f"{p}_total": cfg["total"], f"{p}_runs": runs + r2runs,
+        r.update({f"{p}_score": None, f"{p}_scored": g.graded, f"{p}_total": cfg["total"], f"{p}_runs": runs + [x for a in later for x in a],
                   **{f"{p}_{k}": v for k, v in g.fields().items()}})
         if board == "tb41":
             r2n = sum(1 for rw in g.per_task.values() if len(rw) > 1)
-            r.update(tb41_attempts=2 if r2n else 1, tb41_scored_r1=len(first_scores), tb41_scored_r2=r2n,
-                     tb41_r2_running=bool(r2 and r2 in running))
+            r3n = sum(1 for rw in g.per_task.values() if len(rw) > 2)
+            r.update(tb41_attempts=max([1] + [len(rw) for rw in g.per_task.values()]), tb41_scored_r1=len(first_scores),
+                     tb41_scored_r2=r2n, tb41_scored_r3=r3n,
+                     tb41_r2_running=any(x == rep or x.startswith(f"{rep}-fix") for x in running for rep in repeat_names))
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
         r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"
         if ok:
@@ -135,11 +141,11 @@ def build(board, running, results: Results | None = None):
     else:
         build_txt = ("Terminal-Bench 4.1 (harborframework/terminal-bench v4.1.0), a fixed 50-task subset "
                      "(harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt), Pi 1.10.0 harness, 262,144-token context, 1x time "
-                     "limits. Up to two attempts per task (tb41-pi-<row> and tb41-pi-r2-<row>): per task the mean reward over its "
-                     "finished attempts (1 or 2; tb41_attempts says which), then the mean over the row's graded tasks x100 "
+                     "limits. Up to three attempts per task (tb41-pv-<row>, tb41-pv2-<row> or rep2-tb41-pi-<row>, and rep3-tb41-pi-<row>): "
+                     "per task the mean reward over its finished attempts (1-3; tb41_attempts is the most any task has), then the mean over the row's graded tasks x100 "
                      f"(tb41_graded_tasks of 50). {COUNTS} A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
                      "finished; before that tb41_score is null and tb41_status running, or incomplete for a finished first attempt "
-                     "under 48); its score moves as the second attempt lands (tb41_scored_r2 tasks have both). Earlier TB 4.1 runs "
+                     "under 48); its score moves as the later attempts land (tb41_scored_r2 tasks have at least two, tb41_scored_r3 three). Earlier TB 4.1 runs "
                      "with other harnesses (terminus-2, mini-swe-agent) are not on this board. Trials whose session ended on a model-server "
                      "error (llama-server crashed, a 502 from the job) are not counted: they are listed in "
                      "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt. "
@@ -181,7 +187,7 @@ if __name__ == "__main__":
     p = a.board
     for r in data["rows"]:
         s = f"{r[p + '_score']:5.1f} [{r[p + '_ci_low']:4.1f}, {r[p + '_ci_high']:4.1f}]" if r[p + "_score"] is not None else f"  {r[p + '_status']}".ljust(19)
-        extra = f"  att {r['tb41_attempts']} r1 {r['tb41_scored_r1']} r2 {r['tb41_scored_r2']}" if p == "tb41" and "tb41_attempts" in r else ""
+        extra = f"  att {r['tb41_attempts']} r1 {r['tb41_scored_r1']} r2 {r['tb41_scored_r2']} r3 {r['tb41_scored_r3']}" if p == "tb41" and "tb41_attempts" in r else ""
         print(f"{s}  {r[p + '_scored']:2d}/{r[p + '_total']}{extra}  {r['model']}  <- {r['deepswe_model'] or '-'}")
     if changes:
         print(f"\n{len(changes)} scores differ from counting ungraded tasks as 0 (the rule until 2026-12-23):")

@@ -165,6 +165,35 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(row["tb41_status"], "incomplete")
         self.assertIsNone(row["tb41_score"])
 
+    def test_third_tb41_attempt_is_read_after_the_second(self):
+        ids = (build_tb_json.ROOT / "harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt").read_text().split()
+        model = {"key": "qwen4-q8", "flavor": "h200", "env": {"GGUF_QUANT": "Q8_0"}}
+        self.runs["tb41-pv-qwen4-q8"] = {t: entry(0.0) for t in ids}
+        self.runs["tb41-pv2-qwen4-q8"] = {t: entry(1.0) for t in ids[:10]}
+        self.runs["rep3-tb41-pi-qwen4-q8"] = {t: entry(1.0) for t in ids[:5]}
+        self.runs["rep3-tb41-pi-qwen4-q8-fix"] = {t: entry(1.0) for t in ids[45:]}
+        with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", model)]), \
+             patch.object(benchmark, "load"):
+            data, _ = build_tb_json.build("tb41", {"rep3-tb41-pi-qwen4-q8-fix"}, self.results())
+        row, = data["rows"]
+        # 5 tasks 1/3 (0, 1, 1), 5 tasks 1/2 (0, 1), 5 tasks 1/2 (0, 1 from the rep3 fix), 35 tasks 0
+        self.assertEqual(row["tb41_score"], round(100 * (5 * 2 / 3 + 5 * 0.5 + 5 * 0.5) / 50, 1))
+        self.assertEqual((row["tb41_attempts"], row["tb41_scored_r2"], row["tb41_scored_r3"]), (3, 15, 5))
+        self.assertTrue(row["tb41_r2_running"])
+        self.assertEqual(row["tb41_runs"], ["tb41-pv-qwen4-q8", "tb41-pv2-qwen4-q8", "rep3-tb41-pi-qwen4-q8",
+                                            "rep3-tb41-pi-qwen4-q8-fix"])
+
+    def test_rep2_tb41_is_attempt_two_without_a_pv2_run(self):
+        ids = (build_tb_json.ROOT / "harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt").read_text().split()
+        model = {"key": "qwen4-q8", "flavor": "h200", "env": {"GGUF_QUANT": "Q8_0"}}
+        self.runs["tb41-pv-qwen4-q8"] = {t: entry(0.0) for t in ids}
+        self.runs["rep2-tb41-pi-qwen4-q8"] = {t: entry(1.0) for t in ids}
+        with patch.object(build_tb_json, "queue_rows", return_value=[("qwen4-q8", "tb41-pv-qwen4-q8", model)]), \
+             patch.object(benchmark, "load"):
+            data, _ = build_tb_json.build("tb41", set(), self.results())
+        row, = data["rows"]
+        self.assertEqual((row["tb41_score"], row["tb41_attempts"], row["tb41_scored_r3"]), (50.0, 2, 0))
+
     def test_deepswe_rows(self):
         self.runs["r"] = {"task-a": entry(1.0), "task-b": entry(0.0), "task-c": entry(errors=["RuntimeError"])}
         data = {"rows": [{"model": "M", "passed": 1, "total": 5, "pass_rate": 20.0, "org": "x"},
