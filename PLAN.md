@@ -2137,3 +2137,36 @@ serving, 60-70 tok/s per request). SWAP swap_nemogsq.sh (reorder only, same queu
 request ~224 KiB), READY, sources retired, one controller (replaced 6b2fa4fb). The 12 DeepSWE parts (rq-deepswe-pi-nemogsq-<q>-1..4)
 wait behind ab-pi-top30's RTX rows. Estimate ~24 RTX GPU-h per row (TB 2.1 4.5-5.5 h + DeepSWE 4 x 4.3-5 h, as IQ3_S / IQ2_XXS),
 ~72 RTX GPU-h for the three.
+
+**2026-12-26 ~11:40-12:10: NEUTRINO-2 FULL FIRST ATTEMPTS QUEUED (user: evaluate FermionResearch/Neutrino-2 once the probe is clean;
+n2-probe clean at 11:23).** PR #134 (claude/neutrino2-full, merged 62c647a): suites n2-deepswe-pi (all 113, 4 jobs, ROW_TASKS
+<scratchpad>/row_tasks_n2.json, 29/28/28/28) and n2-tb21-pi, row neutrino2 with the probe's settings unchanged (fermion-research
+0.3.37, --kv fp16, --parallel 4 = N_CONCURRENT, effort high, 131K context / PI_CONTEXT_WINDOW 131072, stuck detector off,
+FERMION_TOOL_ARGS_REPAIR=0, FERMION_TOOL_LOOP_CUT=0; no prebench), rtx-pro-6000, not priority. Jobs n2-tb21-pi-neutrino2 (30h),
+n2-deepswe-pi-neutrino2-1..4 (24h). TB 4.1 only if TB 2.1 >= 20% (no suite yet). Board wiring: runs.py tb21 suites + DEEPSWE_ATTEMPT1
+read n2-*; SUITE_ROWS["n2-tb21-pi"] = set() (add "neutrino2" at publish). models.yaml board: "Neutrino-2 1.45 bpw (fermion, high)",
+engine fermion, precision 1-bit (4.80 GB / ~26.4B = 1.45 bpw, as Puli's ternary), org FermionResearch, family/base Inkling 2 Mini,
+serving "fermion serve on RTX PRO 6000, 4 at a time".
+MEMORY (user rule: every local eval on the memory charts): new engine -> new field fermion_mem (scripts/fermion_memory.py, same keys
+as vllm_mem; describe() sets it on tb21/tb41 rows; `python3 scripts/fermion_memory.py RESULTS.json OUT.json` for results.json;
+space_memory_check.py fails a fermion row without it, or a page without a fermion_mem path). FIGURE CHOSEN: the measured one-request
+minimum, 19.1 GB VRAM = unified (nvidia-smi / server health at start, ONE conversation at 131,072 tokens, BF16 cache, RTX PRO 6000,
+0.3.16, 12-24 job): weights 4.8 (download) + KV 4.5 (server kv_bytes 4,462,739,456, linear in context: 1.1 at 32K) + runtime 9.8
+(rest). The highest of the one-conversation figures (0.3.37 4-conv start 29.36 GB -> ~16.0 for one; doctor 14.5 / 11.3 with 4-bit),
+so not understated; the hover note gives all of them. Max context 131,072: kv.at caps the 262K view at 131K with "Its context tops
+out at 131,072 tokens" (as Puli 1.5).
+SPACE-SIDE (do at PUBLISH only, not yet): <scratchpad>/n2space/apply_n2_space.py IN OUT (anchored edits, fail loudly if the page
+moved): ORG_COLORS FermionResearch ['#2A6478','#8CC3D6'] (white mark on dark slate-teal avatar), dsOrgName 'Fermion Research', dsLogos
+(<scratchpad>/n2space/logo/logo48.png, its Hub avatar), dsMemParts/dsVllmMem read fermion_mem through dsMemVllm (measured note,
+"fermion serve runtime" segment, no 0.0 embeddings segment), ENGINES + 'fermion', DS_ALIAS ['Neutrino-2 ', 'Neutrino-2'],
+DS_ROW_CREDITS "Neutrino-2 by Fermion Research" (licence Fermion Community 1.1: publications name Neutrino-2 and Fermion Research).
+Tested on live 497784ea (n2space/index.n2.html: JS syntax ok, card 19.1 GB at 262K/131K, 15.7 at 32K; space_memory_check ok).
+At publish also add the DeepSWE row to viz/build_rows.py RUNS (engine fermion) and run fermion_memory.py on results.json.
+SWAP (lock after aboff + nemogsq helpers; swap_n2full.sh, rebuild_submit_wt.sh backup .bak-n2full; first run killed by its 10-min
+background limit inside submit_dry before any cancel, rerun as swap_n2full2.sh without rebuild): wt built at 092b0c2 (has #134, not
+#135), n2-probe out of the submit list, n2-tb21-pi n2-deepswe-pi right after rq-tb21-pi rq-deepswe-pi (after the fix suites and
+ab-pi-top30, ahead of rep2/rep3). NEW CONTROLLER 6b2fadd1b24e6835cb6c37ef (dry 6b2fada3; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 325 specs, request ~225 KiB), READY 12:07, sources retired, one controller (replaced
+6b2fa7e2). auto-bench specs all off (ab-probe 0, ab-top30 0 sent); AutomationBench specs on are AGENT=pi only. H200 50/50, RTX 15/15.
+Ahead of n2 on RTX: ab-pi-top30's RTX rows, the 3 new rq quants (3 TB 2.1 + 12 DeepSWE parts), gap-tb41 RTX rows: first n2 launch
+likely hours out. Estimate ~12-24 + ~6-16 RTX GPU-h.
