@@ -1930,3 +1930,33 @@ dsfgsq-iq1s (dsf-q2kxl = the running probe), ~50 H200-h each -> ~250 H200-h. Tot
 of it: the probe runs 6 domains x 1 task on 4 llama.cpp slots, so 6 slots (or 2 jobs of 3 domains) would cut their wall time.
 Order: RTX rows first (cheap), then the single-H200 rows, DSF last. Requests: qwen4ora-2p6 TB 2.1 59/88, DeepSWE 4 parts running;
 sabi15-q8 TB 2.1 34/88 (mean ~0.77), DeepSWE parts 8-17 scored each; nemogsq-iq2xxs DeepSWE parts 14-20 each.
+
+06:38 CHECK (2026-12-26, helper; Space fb56a620, built from 26767a80; PR #122; scripts <scratchpad>/c0638). PUBLISHED: DeepSWE board
++ NemoChonk-Nano-95B-A7B GSQ-RCO IQ3_S 64.2% (70/109 graded; 4 tasks lost to sandbox deaths, fix queued) and IQ2_XXS 59.8% (67/112),
+Qwen4 Ora 2.6bpw 53.6% (60/112), all RTX PRO 6000, 4 jobs each (viz/build_rows.py keys PI-NEMOGSQ-IQ3_S, PI-NEMOGSQ-IQ2_XXS,
+PI-ORA-QWEN4-2P6; experts_gb 35.61 / 24.2 / 9.89 from the GGUF *_exps tensors; new costs/tokens keys only, nothing overwritten).
+Ora needs a RUNS.json for grade_results_json (rq-deepswe-pi-qwen4ora-2p6-1..4: not in SUITE_ROWS yet). results.json = live rows
+unchanged + the 3 appended (GigaChat's hand-set unscored_tasks kept). New org oracomputing ("Ora Computing", violet #5B2BE0/#A08CF7,
+logo from its Hub avatar). TB 2.1: the NemoChonk GSQ-RCO rows link to their DeepSWE rows (no score change). Index (90 ranked):
+NemoChonk GSQ-RCO IQ2_XXS joins #22 (59.8 / 81.8, 70.8); GLM-5.4 att. 2 counts (rep2 110/113 after its 429 fixes): 67.15 -> 68.0
+(#25); NemoChonk MXFP4 att. 2-3 (111 each): 76.3 -> 75.15 (#8); DeepSeek GSQ-RCO IQ2_XXS DeepSWE att. 2: 77.4 -> 75.95 (#6);
+NemoChonk UD-Q8_K_XL TB 2.1 att. 3: 74.45 -> 73.6 (#10); Qwen3.8-Flash-Next UD-Q4_K_XL TB 2.1 att. 3: 67.4 -> 67.95 (#26). index.html:
+GSQ-RCO model note updated, Qwen4 Ora model note, GSQ-RCO IQ3_S row note. Ties + speed rebuilt. Light/dark local + live: no JS errors;
+all published files equal HEAD. Not published: qwen4ora TB 2.1 (86/88, still running), sabi15-q8, Nanbeige Q4_K_M fix (parts 2-4/8 done),
+TB 4.1 rows (gap tcap-fp8-xhigh and GLM ended at 47/50 -> fix queued).
+FIXES (PR #122, overnight decision) + SWAP swap_0638.sh (rebuild_submit_wt.sh backup .bak-0638): rep2-deepswe-pi-fix += nemo-q8-gt
+(rep2 109/113: gql, kombu x2, pebble; <scratchpad>/nemo_rep2_fix.json), rep3glm-deepswe-pi-fix2 (GLM rep3 108/113 after fix-1..4:
+geo, kombu x2, scc, sqlfmt -> job rep3-deepswe-pi-api-glm54-fix-5; glm_rep3_fix2.json), rq-deepswe-pi-fix (nemogsq-iq3s, 4 tasks;
+nemogsq_iq3s_fix.json), gap-tb41-pi-fix (api-glm54: cad-model, rs-archive-clone, vf2-speedup-networkx; tcap-fp8-xhigh: cad-model,
+formal-crypto, layout-config-recreation2 -> jobs tb41-pv-<row>-fix; gap_tb41_fix.json). NEW CONTROLLER 6b2f676bb24e6835cb6ad94e (dry
+6b2f6752; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 301 specs, request ~214 KiB), READY,
+sources retired, one controller; it launched the nemo-q8-gt, GLM fix-5 and GLM TB 4.1 fixes at once. Left: Qwen4 EXL3 rep3 109 (#39).
+SCANS: H200 50/50, RTX 15/15; busy slots 68% (134/197, 50 jobs). gap-tb41 puli15 (6b2ed3a6) is NOT stuck: trial 11 ended ~06:35
+(coq-block-bound, 8 h agent time-out), 1 request in flight; 11/50, all 0; it will hit the 24h limit ~20:35 -> fix then (no cancel).
+gap-tb41 nemo-mxfp4 36/50 and rep3-tb21 quasar-q4xl 88/88 (finishing) idle but fine; hy41-tb41 43/50 (4 errored), 24h limit ~11:39.
+New ERRORs since 03:38: no queue jobs; 8 leaked cpu-basic sandboxes at the 24h limit (created 12-25 04:11-06:20), 1 sandbox evicted
+(50G ephemeral storage). TB traces: Hub 429s on live commits continue (hy41-tb41 185 lines), retried, results land. Queue pending
+~220: RTX ~186, H200 28 h200x2 + fixes: no kind runs dry within 3 h, nothing added. AUTOMATIONBENCH probes: dsf-q2kxl ~117/300 after
+~10 h (pass ~0.6), nanb43-bf16v ~92/300 (pass ~0.6). Requests: qwen4ora TB 2.1 86/88 (0.63); sabi15-q8 TB 2.1 49/88 (0.63), DeepSWE
+part 3 done, parts 1/2/4 at 19/20/16 scored. When qwen4ora / sabi TB 2.1 end: SUITE_ROWS["rq-tb21-pi"] += the row (PR); sabi needs
+org sabicap (fullname "Sabi"; avatar fetched to <scratchpad>/c0638/sabi_logo.txt) and a Qwen3.8-27B-tokenizer cost collect.
