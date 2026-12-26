@@ -2262,3 +2262,34 @@ checked (syntax tree, bash declare -f, YAML load) or shipped as is. models.yaml,
 (only the queue build and board scripts read them). Shipped: 198,376 -> 136,384 base64 chars; budget still 200,000
 (tests/test_job_archive.py now measures the real payload). Notes no longer cost budget: write comments and docstrings where
 they help, in the files themselves (nothing was moved out; no comment trimming needed). Next controller swap picks it up.
+
+15:38 CHECK (2026-12-26, helper; Space c9567e8c, built on 9d3fb5c6; PRs #140, #141; scripts <scratchpad>/c1538; yesterday's c1538 moved to
+c1538_1225). PUBLISHED: Sabi-Noema-1.5 Q8_0 (Space request #82, sabicap/sabi-noema-1.5-GGUF, llama.cpp cbe28bb3c + the card's LoopRes
+patch, one H200 per job): DeepSWE 41.4% (46/111 graded; rq-deepswe-pi-sabi15-q8-1..4, no fix job; score file final_v8_PI-SABI15-Q8_0.md;
+41.7 H200-h collected with viz/collect_pigpu_tr2.py and the Qwen3.8-27B tokenizer <scratchpad>/tok/SA27; new key PI-SABI15-Q8_0 only in
+costs_pigpu/tokens/gguf_sizes), TB 2.1 60.9 (87/88; PR #140 SUITE_ROWS rq-tb21-pi += sabi15-q8), index #67 (51.15). New org sabicap:
+logo (<scratchpad>/c0638/sabi_logo.txt), colour #5C5A3E / #CFCCB0, name "Sabi"; DS_ALIAS "Sabi-Noema 1.5". MEMORY: base_model stays
+Qwen3.8-27B, but LoopRes keeps a second KV + DeltaNet state for layers 16-47 (24 attention layers = 96 KiB/token): PR #140 adds
+gguf_memory.py --kv sabi-noema-1.5 (25.99 GB at 262k); viz/build_rows.py KV_KEY override -> 54.8 / 56.1 GB, experts_gb 0; index.html
+KV_SPLIT 'Sabi-Noema-1.5' {lin 25.77, fix 0.22} and MEM_MODEL_BASE (run-name prefix -> KV_SPLIT key, checked first in memBase):
+32k context shows 32.3 GB (Qwen3.8's slope would give 38.8). Row note: TB 2.1 28 of 87 graded trials hit the agent time limit
+(~22 tok/s per request at 4 in flight), DeepSWE 8/111. Model note: Sabi-Noema-1.5 runtime (card's patch, stock llama.cpp / vLLM run
+one pass). Repeats that ended: NemoChonk UD-Q4_K_XL DeepSWE att. 3 + its fix (68.0 -> 67.0, index 76.4 -> 75.9, #5 -> #6); Qwen4
+GSQ-RCO IQ3_XXS TB 2.1 att. 3 (64.8 -> 65.5, 60.3 -> 60.65). TB 4.1: GLM-5.4 gap fix done (30.0, 50/50), ThinkingCap FP8 xhigh fix
+done (4.1, 49/50), attempt-3 tasks so far (DeepSeek FP8 API 44.0, Muse 1.5 Q8_0 / UD-Q4_K_XL, Q38FN UD-Q2_K_XL). Index 94 ranked.
+Memory guard ok (local + --space); GigaChat unscored_tasks kept; all published files equal c9567e8c; Playwright local + live,
+light/dark desktop + iPhone 13: no JS errors, Sabi hover card 27.3 + 26.0 + 1.5 = 54.8 GB. LESSON: copy the shipped queue files
+(<scratchpad>/wt/queue/*.json) into the builder worktree BEFORE build_tb_json / build_index_json: without them the part-split rows
+(DeepSeek GSQ-RCO n3-tb21-pi-*-1..4) read no runs and show "queued".
+NOT PUBLISHED: Hy4.1-flash INT4 TB 4.1 (PR #140 SUITE_ROWS hy41-tb41-pi += hy41f-int4): 47/50 graded (12.8%); retro-console-soc and
+vf2-speedup-networkx lost to "HF sandbox unreachable" and cad-model to RewardFileNotFoundError in BOTH tb41-pv-hy41f-int4 and its -fix.
+index.html Hy4.1 note now says so ("joins that board once they are graded"). TODO next swap: a second rerun needs a new run name
+(e.g. tb41-pv-hy41f-int4-fix-2) AND runs.first_attempt_runs reading tb41-pv-<row>-fix-<n>; combine with the rep3 DeepSWE fix of
+dsfgsq-iq2xxs (part 6: koota-query-predicates VerifierTimeoutError, sqlite-utils-safe-import-checkpoints pending) once part 6 ends.
+LOW SCORES (PR #141, effective at the next swap): deferred_low tb41 += tcap-nvfp4 [3.6, 28] (gap-tb41 ThinkingCap NVFP4 1/28, over
+16 GB). Puli 1.5 TB 4.1 (1/25, 4%): small model (7.6 GB), runs to the end (24h ~20:35, fix then). No cancels.
+IDLE (coordinator ~15:45): gap-tb41 nemo-mxfp4 49/50, last task vpp-loss-divergence (sandbox 6b2f7a2b since 08:26) blocked on a long
+command, ends at its 28800 s limit ~16:26; rep3-deepswe dsfgsq-iq2xxs-6 13/14, sqlite-utils trial blocked, ends by ~16:52 (13500 s);
+rq-tb21 nemogsq-iq2s finished 88/88 (79.55%), exiting. Left to end on their own (a swap + cancel saves < 30 min).
+GPU H200 50/50, RTX 15/15 (15:44). Busy slots 68% (127/186, 45 jobs). AutomationBench with Pi (check.sh): see the 15:38 report.
+DeepSeek API TB 4.1 att. 3 rerun (rep3-tb41-pi-api-dsf-fix): 26/50, 38.5%, 0 errors, no 429s; publish when done.
