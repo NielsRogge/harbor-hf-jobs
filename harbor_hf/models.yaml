@@ -720,7 +720,7 @@
     GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF
     N_CONCURRENT: 4
     JOB_FLAVOR: rtx-pro-6000
-  board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+  board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
   rows:
     qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
 
