@@ -50,9 +50,10 @@ fi
 # list for an older commit without one). gpu_queue.py submit sends this archive with the queue in one
 # request, which HF Jobs caps at ~256 KiB, so local-only code (image builds, launchers, scoring, Space
 # and leaderboard publishing) stays out.
-ARCHIVE_LIST="$(git -C "$REPO_ROOT" show "$GIT_REF:scripts/job_archive.txt" 2>/dev/null || cat "$REPO_ROOT/scripts/job_archive.txt")"
-mapfile -t ARCHIVE_PATHS < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' <<< "$ARCHIVE_LIST")
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- "${ARCHIVE_PATHS[@]}" | xz -9e | base64 | tr -d '\n')"
+# scripts/job_archive.py (the working tree's, for any GIT_REF) builds it: git archive of those paths, comments
+# and most docstrings blanked (line numbers kept), xz -9e, base64. PYTHON: an interpreter with PyYAML.
+CODE_B64="$("${PYTHON:-python3}" "$REPO_ROOT/scripts/job_archive.py" "$GIT_REF")"
+[[ -n "$CODE_B64" ]] || { echo "scripts/job_archive.py built no archive"; exit 1; }
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
 for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
   printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"

@@ -1,5 +1,6 @@
-# What of this repo HF Jobs get: git pathspecs for `git archive` in scripts/launch_job.sh (also the
-# path of scripts/gpu_queue.py build, which runs launch_job.sh). The archive travels xz + base64 in the
+# What of this repo HF Jobs get: git pathspecs for `git archive` in scripts/job_archive.py, which
+# scripts/launch_job.sh (and so scripts/gpu_queue.py build) runs; it ships them without comments and
+# most docstrings (see its docstring), so notes in shipped files cost no budget. The archive travels xz + base64 in the
 # CODE_B64_* env vars of every job, and `gpu_queue.py submit` sends it once more to the controller job,
 # whose whole request must stay under HF Jobs' ~256 KiB limit (tests/test_job_archive.py checks the budget).
 # Code that only runs where jobs are launched or results are published (image builds, fan-out launchers,
@@ -24,6 +25,11 @@ harbor_hf
 :(exclude)harbor_hf/benchmarks/server_error_trials.json
 :(exclude)harbor_hf/benchmarks/unparsed_reply_trials.json
 :(exclude)harbor_hf/benchmarks/subsets
+# The model catalog and deferred rows: read by scripts/queue_suites.py / queue_build.py and the board scripts, which run
+# where the queue is built (each spec already holds its env and defer flag), never in a job.
+:(exclude)harbor_hf/models.py
+:(exclude)harbor_hf/models.yaml
+:(exclude)harbor_hf/benchmarks/deferred_low.json
 
 # Job entry points (ENTRY in launch_job.sh)
 scripts/run_benchmark.sh
