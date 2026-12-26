@@ -69,12 +69,40 @@ class NightFixSuitesTest(unittest.TestCase):
             ("rep3-deepswe-pi-fix", "q38fn-q2", list("abcde"), "rep3-deepswe-pi-q38fn-q2-fix"),
             ("rep2-deepswe-pi-fix", "nemo-mxfp4", list("abcd"), "rep2-deepswe-pi-nemo-mxfp4-fix"),
             ("nanb-deepswe-pi-fix", "nanb43-bf16v", list("abcdef"), "nanb-deepswe-pi-nanb43-bf16v-fix"),
+            ("rep2-deepswe-pi-fix", "nemo-q8-gt", list("abcd"), "rep2-deepswe-pi-nemo-q8-gt-fix"),
+            ("rq-deepswe-pi-fix", "nemogsq-iq3s", list("abcd"), "rq-deepswe-pi-nemogsq-iq3s-fix"),
         ]:
             cfg = SUITES[suite]
-            self.assertEqual([r[0] for r in cfg["rows"]], [row])
+            self.assertIn(row, [r[0] for r in cfg["rows"]])
             self.assertIn("HF_JOBS_TASK_FLAVORS=", cfg["env"])
             plan = list(plan_parts(suite, cfg, fix={row: tasks}))
             self.assertEqual([(p[3], p[4]) for p in plan], [(job, tasks)])
+
+
+class MorningFixSuitesTest(unittest.TestCase):
+    """2026-12-26 ~07:00: GLM-5.4's 3rd DeepSWE attempt (second fix, numbered after the first's parts) and the TB 4.1 gap
+    runs that ended at 47 of 50 (fix jobs read as part of the first attempt)."""
+
+    def test_glm_rep3_second_fix_is_part_5(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        from scripts.build_leaderboard.runs import deepswe_runs
+        from harbor_hf.run_index import RunIndex
+        cfg = SUITES["rep3glm-deepswe-pi-fix2"]
+        self.assertEqual([r[0] for r in cfg["rows"]], ["api-glm54"])
+        self.assertEqual(parse_settings(cfg["rows"][0][1]).get("N_CONCURRENT"), "4")
+        plan = list(plan_parts("rep3glm-deepswe-pi-fix2", cfg, fix={"api-glm54": list("abcde")}))
+        self.assertEqual([(p[2], p[3]) for p in plan], [("api-glm54-5", "rep3-deepswe-pi-api-glm54-fix-5")])
+        names = [f"rep3-deepswe-pi-api-glm54-{i}" for i in range(1, 9)] + [f"rep3-deepswe-pi-api-glm54-fix-{i}" for i in range(1, 6)]
+        self.assertEqual(deepswe_runs("api-glm54", 3, RunIndex(set(names)))[-1], "rep3-deepswe-pi-api-glm54-fix-5")
+
+    def test_gap_tb41_fix_jobs_are_read_by_the_board(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["gap-tb41-pi-fix"]
+        plan = list(plan_parts("gap-tb41-pi-fix", cfg, fix={"api-glm54": list("abc"), "tcap-fp8-xhigh": list("abc")}))
+        self.assertEqual([p[3] for p in plan], ["tb41-pv-api-glm54-fix", "tb41-pv-tcap-fp8-xhigh-fix"])
+        for key in ("api-glm54", "tcap-fp8-xhigh"):
+            self.assertIn(f"tb41-pv-{key}-fix", first_attempt_runs("tb41", key, f"gap-tb41-pi-{key}"))
 
 
 class NanbeigeQ4FixTest(unittest.TestCase):

@@ -405,11 +405,15 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
 # parts (runs.py). Same serving settings as its first attempt (vLLM, effort high, one H200).
 SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
-                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] == "nemo-mxfp4"],
+                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in ("nemo-mxfp4", "nemo-q8-gt")],
                                      env=SUITES["rep2-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
-                                                                 "pebble-durability-wait-apis", "langchain-request-coalescing")))
+                                                                 "pebble-durability-wait-apis", "langchain-request-coalescing",
+                                                                 "gql-incremental-graphql-delivery")))
+# 2026-12-26 ~07:00 (overnight decision): NemoChonk UD-Q8_K_XL (GGUF template)'s 2nd DeepSWE attempt ended at 109 of 113
+# graded: sandbox deaths (kombu x2 never ran, pebble "HF sandbox unreachable") and a verifier timeout (gql). Same suite,
+# FIX_TASKS += {"nemo-q8-gt": [4 tasks]} (nemo-mxfp4's fix job already ran): job rep2-deepswe-pi-nemo-q8-gt-fix, one H200.
 # 2026-12-26 ~01:30 (overnight decision): GLM-5.4's 2nd and 3rd DeepSWE attempts (16 jobs at once, 16 requests each on Modal)
 # lost 28 and 38 trials to provider 429s: Pi's last reply was the 429 error, so the verifier graded unfinished work as 0
 # (the other trials pass at 57% / 55%, as attempt 1's 55.5%). Those trials are listed in benchmarks/server_error_trials.json
@@ -419,6 +423,13 @@ for _a in (2, 3):
         SUITES[f"rep{_a}-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi", row_tasks=False, max_part=10, priority=True,
         rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p) for k, s, p in SUITES[f"rep{_a}-deepswe-pi"]["rows"]
               if k == "api-glm54"])
+# 2026-12-26 ~07:00 (overnight decision): after its fix jobs GLM-5.4's 3rd attempt has 108 of 113 graded (2 under the 110):
+# 2 sandbox deaths (geo, scc) and 3 tasks no job ran (kombu x2, sqlfmt). FIX_TASKS={"api-glm54": [5 tasks]}, one job numbered
+# after the first fix's parts: rep3-deepswe-pi-api-glm54-fix-5 (cpu-basic orchestrator, 4 requests, kombu on cpu-xl).
+SUITES["rep3glm-deepswe-pi-fix2"] = dict(SUITES["rep3glm-deepswe-pi-fix"], fix_part=5,
+                                         env=SUITES["rep3glm-deepswe-pi-fix"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                             f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                     "kombu-virtual-queue-dead-lettering")))
 SUITES["nemogt-tb41-pi"] = dict(SUITES["nemo-tb41-pi"], rows=_NEMOGT, priority=False)
 # Tencent Hy4.1-flash INT4 on vLLM (user, 2026-12-25 ~10:40): DeepSWE (all 113, 4 jobs; ROW_TASKS), TB 2.1 and TB 4.1, Pi,
 # priority. One H200 per job (the Engram tables stay in host RAM; probe: 6.4 x 262k of KV cache). Jobs hy41-<suite>-hy41f-int4[-<n>].
@@ -434,6 +445,10 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
     "dsfgsq-iq2xxs", "nemo-mxfp4", "muse15-q5km", "muse15-q5kxl", "dsfgsq-iq1m", "muse15gsq-iq3s", "muse15meta-nvfp4",
     "muse15gsq-iq3xxs", "muse15gsq-iq2xs", "muse15gsq-iq2s", "api-glm54", "dsfgsq-iq1s", "tcap-nvfp4-xhigh",
     "tcap-fp8-xhigh", "tcap-nvfp4", "muse15ac-gsqiq2xxss", "puli15")])
+# 2026-12-26 ~07:00 (overnight decision): the gap runs of GLM-5.4 (API) and ThinkingCap FP8 xhigh ended at 47 of 50 scored, one
+# under the board's 48: sandbox deaths ("HF sandbox unreachable", one missing reward file). FIX_TASKS={row: [3 tasks]}, jobs
+# tb41-pv-<row>-fix, read after the first attempt (runs.py first_attempt_runs, as the tb41-pv-fix reruns). Same serving.
+SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
 # Same message: the unranked Nanbeige4.3-3B rows with TB 2.1 >= 20% (BF16 on vLLM; Q8_0 and Q4_K_M with the f16 KV
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
@@ -447,6 +462,15 @@ SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=Tr
 _RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8")
 SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ, priority=False)
 SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ, priority=False)
+# 2026-12-26 ~07:00 (overnight decision): NemoChonk GSQ-RCO IQ3_S's DeepSWE run ended at 109 of 113 graded (kombu x2, pebble
+# and termenv: sandbox deaths, no reward). FIX_TASKS={"nemogsq-iq3s": [4 tasks]} on cpu-xl sandboxes, priority: one job,
+# rq-deepswe-pi-nemogsq-iq3s-fix (rtx-pro-6000 as the row), read after the row's parts (runs.py DEEPSWE_ATTEMPT1).
+SUITES["rq-deepswe-pi-fix"] = dict(SUITES["rq-deepswe-pi"], fix=True, fix_prefix="rq-deepswe-pi", row_tasks=False,
+                                   max_part=13, priority=True,
+                                   env=SUITES["rq-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                       f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                               "kombu-virtual-queue-dead-lettering",
+                                                               "pebble-durability-wait-apis", "termenv-preserve-ansi-resets")))
 # Space request #82, Sabi-Noema-1.5 (LoopRes R=2 on a patched llama.cpp): a probe, not an eval (user, 2026-12-25 ~21:00:
 # "probe #82"). One RTX PRO 6000 job, priority, diagnostic (no board reads it): bench_llama.py at 1 and 4 concurrent requests
 # before the run (LLAMA_PREBENCH_ARGS), then 8 TB 2.1 tasks with Pi at 4 slots (reasoning-history preflight, tool calls,
