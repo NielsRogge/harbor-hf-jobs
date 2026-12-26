@@ -2054,3 +2054,25 @@ started; parse_errors 0 on all; reasoning preflight: hy41f-int4 and nemo-mxfp4 "
 muse15meta-nvfp4 not launched (ab-top30 held, PR #126). Probes: dsf-q2kxl ~148/300 (0.61), nanb43-bf16v ~111/300 (0.59).
 
 11:01 2026-12-26: USER: AutomationBench runs with Pi ONLY ("I want to use Pi for them"). All auto-bench AutomationBench jobs (ab-top30, ab-probe) are being cancelled and switched off; ab-pi-top30 is queued ahead of the repeats once the ab-pi-probe shows the bridge works. Finished auto-bench results (api-glm54 55.67%, qwen4-q8 53.0%) stay as reference only.
+
+11:10 2026-12-26: REPEATS FIRST + TB 4.1 ATTEMPT 3 (user ~10:00: "run more repeated attempts of models on DeepSWE and TB 2.1 and 4.1"
+while the AutomationBench harness is undecided). PR #126 (merged): (1) ab-top30 held (AB_TOP30_HOLD in queue_suites.py): the 17 rows not
+launched by ~10:00 built off via OFF_KEYS; 12 launched rows (api-dsf, api-glm54, nemo-q4-gt, muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4,
+muse15-q4, q38fn-q4, q38fn-q2, dsf-iq2xxs, muse15-q5km) left on. Superseded at 11:01 by the Pi-only decision (PR #131: all auto-bench specs
+off; resume flag no longer relevant). (2) rep3-tb41-pi: TB 4.1 attempt 3 for the 13 top-30 rows (index.json of 2026-12-26) whose first TB 4.1
+attempt is on the board with a score; all already have attempt 2 (tb41-pv2-<row>), so no rep2-tb41 jobs. Rows: dsf-q2kxl, api-dsf,
+dsf-iq2xxs, dsf-iq1s, muse15-q8, muse15-nvfp4, muse15ac-q4km, muse15-q4, muse15ac-q8, muse15ac-iq3srco, q38fn-q4 (deferred: deferred_low.json),
+muse15ac-iq3xxs, q38fn-q2. Specs = first attempt (tb41-pv / new2-tb41-pi / mag-tb41-pi; checked equal, <scratchpad>/rt41/cmp41.py) except
+JOB_TIMEOUT=48h (first attempts often hit 24h). Skipped: muse15mag-iq3xxs (first attempt incomplete 47/50), rows without a published first
+attempt (gap-tb41-pi / nemogt-tb41-pi rows, hy41f-int4, nemogsq-iq2xxs: add them to REPEAT_TB41 once published). build_tb_json reads
+rep<n>-tb41-pi-<row>[-fix[-k]] as attempt n (attempt 2 only without a tb41-pv2 run), new field tb41_scored_r3; board rebuilt locally:
+identical. API: only api-dsf (one cpu-basic job, 16 requests, inferact-vllm, as its first attempt); the queue has no per-provider cap.
+Estimate from first-attempt GPU-hours (all jobs incl. relaunches/fixes): ~355 H200-h (dsf-q2kxl 100, dsf-iq2xxs 64, q38fn-q4 58, q38fn-q2 58,
+muse15-q4 54, muse15-q8 20) + ~283 RTX-h (dsf-iq1s 127 on x2, muse15-nvfp4 47, ac-q4km 37, ac-iq3srco 25, ac-q8 24, ac-iq3xxs 24).
+SWAP swap_rep41.sh (rebuild_submit_wt.sh backup .bak-rep41; build line rep3-tb41-pi; order ... n3nemo-tb41-pi rep2-deepswe-pi rep2-tb21-pi
+rep3-deepswe-pi rep3-tb21-pi rep3-tb41-pi ab-top30 gapnanb-tb41-pi tb41-pv2-rest): built from 1714b08 (before #131/#132). NEW CONTROLLER
+6b2f9f42b24e6835cb6c0768 (dry 6b2f9f18b24e6835cb6c06ca; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 295
+specs, request ~223 KiB), READY, sources retired, one controller; replaced 6b2f9b701ba84414f2964ecf. Launched rep3-tb41-pi__api-dsf
+6b2f9f76b24e6835cb6c0816 at once. H200 50/50, RTX 15/15. Pending ahead of rep3-tb41 (11:15): rep2-deepswe 69 RTX, rep2-tb21 9 RTX, rep3-deepswe
+85 RTX + 15 h200x2, rep3-tb21 15 RTX + 1 RTX x2. WARNING for the Pi-only swap: this controller still has the 12 auto-bench ab-top30 rows and
+ab-probe ON (built before #131); cancelling those jobs before swapping to a #131 build makes it relaunch them (CANCELED < 3 tries = pending).
