@@ -1850,3 +1850,46 @@ Swaps (swap_night.sh, then swap_sabi.sh; rebuild_submit_wt.sh backup .bak-night:
 submitted right after nanb-deepswe-pi / nemogt-deepswe-pi-fix): 22:26 controller 6b2eed971ba84414f294370a (dry 6b2eed6a), then
 NEW CONTROLLER 6b2ef227b24e6835cb69d372 (dry 6b2ef1fa1ba84414f2943d50; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
 6b2d55f0 + the dry; 396 specs, request ~224 KiB), READY, sources retired. H200 50/50, RTX 15/15 at 22:46.
+
+00:38 CHECK (2026-12-26, helper; Space 5ba5f2ff, built from 69ff9edc; PR #119; scripts <scratchpad>/c0038). PUBLISHED: TB 2.1
+rows Hy4.1-flash INT4 73.6 (87/88; upload landed 12-25 22:12 after the TB 429s), Nanbeige4.3-3B Q8_0 43.0 (86/88; 42 agent
+time-outs, 40 count 0, 2 passed; row note extended), Nanbeige4.3-3B Q4_K_M 43.2 (88/88). Index: Hy4.1-flash #16 (DeepSWE 70.0,
+TB 2.1 73.6, 71.8), Nanbeige Q8_0 #80 (10.8 / 43.0, 26.9); 88 ranked. Repeats that ended moved rows (e.g. NemoChonk MXFP4
+75.35 -> 76.3, Muse Unc. Q4_K_M 70.3 -> 71.4, Qwen4 NVFP4 64.6 -> 62.9, Magnitude IQ2_XXS 62.55 -> 59.8, Qwen4 Q8_0 61.25 -> 62.1
+with its rep3 TB 2.1 graded from the archive). TB 4.1: Qwen4 pi-adapted Q8_0 6.0 -> 5.0 and Inkling IQ1_S r2 landed. Ties + speed
+rebuilt; Hy4.1 model note updated. Light/dark local and live: no JS errors; all published files equal HEAD.
+NANBEIGE TB 2.1 RERUNS: nanbf16-tb21 q8 (6b2dc45d) and q4km (6b2d9d26) had finished all 88 and uploaded their archives (22:10 /
+22:14), then ended in ERROR (exit 1, old code without final_upload), so the controller relaunched both from scratch (6b2eea27,
+6b2eeb10) and their live syncs overwrote results/<run>.json. Decision: OFF_KEYS (PR #119), reruns cancelled after the swap,
+results/<run>.json restored from runs/<run>.tar.gz (harbor_hf.live.summarize on the extracted archive, model_revision kept;
+c0038/tools/restore_results.py). Same for rep3-tb21-pi-qwen4-q8 (84 -> 88 of 88). The reruns' few traces stay under traces/<run>/.
+The q4km TB 2.1 run was NOT cut by the 24h limit (88/88 graded): no TB fix needed.
+GLM-5.4 REPEATS BROKEN: rep2/rep3 DeepSWE (16 jobs x 16 requests on Modal at once) lost 28 / 38 trials to provider 429s (Pi's last
+reply = the 429 error; the verifier graded the unfinished work 0): rep2 42.7%, rep3 35.8% vs 55.5% in attempt 1; the other trials
+pass 57% / 55%. PR #119 lists them in benchmarks/server_error_trials.json (ungraded: rep2 82/113, rep3 71/113, so neither counts
+yet) and reruns them: rep2glm/rep3glm-deepswe-pi-fix (jobs rep<n>-deepswe-pi-api-glm54-fix-<k>, 3 + 4 jobs, N_CONCURRENT=4,
+cpu-basic, launched 01:33). GLM TB 2.1 repeats are clean (no 429s) and count (78.4 -> 78.8). Watch the fix runs for 429s.
+NANBEIGE Q4_K_M DEEPSWE FIX: all 4 parts hit the 24h limit (last two at 01:18): 91/113 graded (7 passed). nanbq4-deepswe-pi-fix
+(PR #119): the 22 ungraded tasks (<scratchpad>/nanb_q4km_fix.json), RTX PRO 6000, same serving, 3 jobs of <= 10 tasks
+(nanb-deepswe-pi-nanb43-q4km-fix-1..3), sandbox-death tasks on cpu-xl; part 1 launched 01:33. Nanbeige BF16 DeepSWE fix
+(6b2eedcd, h200) still running (1 trial scored at 00:40).
+SWAP swap_0038.sh (backup rebuild_submit_wt.sh.bak-0038; build lines nanbq4-deepswe-pi-fix, rep2glm/rep3glm-deepswe-pi-fix):
+NEW CONTROLLER 6b2f1948b24e6835cb6a33c7 (dry 6b2f191eb24e6835cb6a337d; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 369 specs, request ~220 KiB), READY, sources retired, one controller. H200 50/50, RTX 15/15 at 01:52.
+SCANS: busy slots 62% (130/209, 00:45). Idle > 1h: gap-tb41-pi-tcap-fp8-xhigh (6b2ed3a5, h200): vLLM busy 20:36-22:30, idle
+since ~23:27, no PROGRESS/TRIAL line ever (its live sync never committed: 429/503 at ~22:30), harbor still running; left alone
+(cancel = relaunch from scratch); if still no PROGRESS at 03:38, cancel and let it relaunch. rep3-deepswe qwen4-exl3-5,
+rep3-tb21 nemo-mxfp4, rep2-tb21 muse15mag-iq2xxs: all trials done, finishing/uploading. TB traces 429s mostly over: commits
+~1/min since 21:53, no job in final-upload retry at 01:20; hy41-tb41 and nemogt-tb41 nemo-q4-gt had 181 / 56 failed live syncs.
+New ERRORs since 21:38: the two Nanbeige TB 2.1 runs (above), Nanbeige Q4_K_M DeepSWE parts 1-4 (24h limit), 2 sandboxes
+OOMKilled (coq-block-bound TB 4.1, kombu-virtual-queue-dead-lettering DeepSWE), ~49 leaked cpu sandboxes from 12-24 21:48-
+12-25 00:38 at the 24h limit. No harmful zero-score rows (scan_all: Puli TB 4.1 gap 0/10 and small Nanbeige rows, exempt).
+AutomationBench: ab-probe qwen4-q8 DONE (job 6b2ee088): 53.0% (95% 47.3-58.6), partial credit 82.8, 300/300, 0 parse errors,
+0 tasks without tool calls, 0 step-cap, 3.07 h on one RTX PRO 6000 (~98 tasks/h); API Qwen4 row 53.3 at high effort (local runs
+use default effort, user 21:30). dsf-q2kxl (h200x2): ~45/300 after ~4.4 h (~10-12/h -> ~25-30 h, ~55 H200-h), parse_errors 0, pass
+so far ~0.65 (progress bars); nanb43-bf16v: ~36/300, parse_errors 0. Both probes clean so far. AutomationBench top-30 NOT
+queued: GPUs full, ~270 specs pending (H200 ~77 incl. 42 h200x2, RTX 200 incl. ~160 rep2/rep3 DeepSWE parts): no kind runs dry
+within ~2 h. Requests: rq-tb21 nemogsq-iq3s 67/88, nemogsq-iq2xxs 72/88, qwen4ora-2p6 39/88; sabi15-q8 TB 2.1 18 done in 2.5 h
+(16 passed, 2 agent time-outs; ~7 tasks/h -> ~12 h), DeepSWE parts 3-6 trials each in 2.5 h (~12 h per part), 17-25 tok/s per
+request at 3-4 in flight, preflight keep on all. When they publish: SUITE_ROWS["rq-tb21-pi"] += the rows; new orgs
+(oracomputing "Ora Computing", sabicap) need logo/colour/name.
