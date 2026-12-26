@@ -2118,3 +2118,22 @@ OpenEvals/automationbench-local-results; nothing deleted. Finished auto-bench re
 55.67%, ab-probe qwen4-q8 53.0% (and api-dsf, completed). Freed 19 H200 + 3 RTX filled at 11:32: 16 ab-pi-top30 rows (+2 API rows
 on cpu-basic), rep3-tb41-pi muse15-q8, and rq-tb21-pi nemogsq-iq3xxs / iq2s / iq2xs on RTX; H200 50/50, RTX 15/15; no auto-bench
 spec launched.
+
+11:45 2026-12-26: NEMOCHONK GSQ-RCO OTHER QUANTS (user: "can we queue ...NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (other quants)?").
+PR #133: models.yaml nemogsq-iq3xxs / nemogsq-iq2s / nemogsq-iq2xs (GGUF_QUANT GSQ-RCO-<ID>; files
+NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-{IQ3_XXS,IQ2_S,IQ2_XS}.gguf, 37.01 / 34.05 / 31.09 GB; 35.38 / 32.42 / 29.46 GB on the GPU
++ 1.61 GB BF16 embedding in RAM), same spec as nemogsq-iq3s / -iq2xxs (b13464 NemoChonk build, GGUF template, effort high,
+card sampling, no MTP draft, 4 slots, one RTX PRO 6000; precision from the quant: 3-bit / 2-bit). Card licence unchanged
+(mistral-5-ecosystem-open-weight-license), repo files unchanged since 2026-12-24 12:52. Added to _RQ: rq-tb21-pi (88) and
+rq-deepswe-pi (113, 4 jobs each; <scratchpad>/row_tasks_rq.json += the 3 rows, all 113). runs.py: add the keys to
+SUITE_ROWS["rq-tb21-pi"] as published. TB 4.1 later only if TB 2.1 >= 20%. viz/gguf_sizes.json += PI-NEMOGSQ-{IQ3_XXS,IQ2_S,IQ2_XS}
+(ggufsize.py, headers); build_rows.py RUNS entries are added at publish (as PI-NEMOGSQ-IQ3_S, LC_RTX), DS_ALIAS/KV_SPLIT already
+cover the base model.
+The aboff swap (controller 6b2fa4fb, built at 87f82c0) already carried the rows; its order had rq before ab-pi-top30 and it
+launched the 3 TB 2.1 jobs at 11:32 (rq-tb21-pi-nemogsq-iq3xxs 6b2fa5c7...6941, -iq2s 6b2fa5c7...6944, -iq2xs 6b2fa5c8...6948;
+serving, 60-70 tok/s per request). SWAP swap_nemogsq.sh (reorder only, same queue files; rebuild_submit_wt.sh backup
+.bak-nemogsq3): submit order now ... n3nemo-tb41-pi ab-pi-top30 rq-tb21-pi rq-deepswe-pi rep2-deepswe-pi ... NEW CONTROLLER
+6b2fa7e2b24e6835cb6c1ff0 (dry 6b2fa7b6; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 323 specs,
+request ~224 KiB), READY, sources retired, one controller (replaced 6b2fa4fb). The 12 DeepSWE parts (rq-deepswe-pi-nemogsq-<q>-1..4)
+wait behind ab-pi-top30's RTX rows. Estimate ~24 RTX GPU-h per row (TB 2.1 4.5-5.5 h + DeepSWE 4 x 4.3-5 h, as IQ3_S / IQ2_XXS),
+~72 RTX GPU-h for the three.
