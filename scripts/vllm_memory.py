@@ -87,6 +87,11 @@ CHECKPOINTS = {
     "tencent/Hy4.1-flash-INT4": dict(
         rev="511b3709fccd1889fbc2f5abb8b957fbdbaf1872", base="Hy4.1-flash", text_only=True,
         files=215_391_813_524, embed=742_391_808, ngram=126_721_231_872, mtp=1_277_709_840, vision=933_258_720),
+    # Nanbeige4.3-3B BF16, main as of the nanb-*-pi-nanb43-bf16v runs (2026-12-24/25; vLLM's snapshot path names this
+    # revision). Text only, no MTP head; lm_head is untied (counts as weights). Context 262,144 (its config allows 524,288).
+    "Nanbeige/Nanbeige4.3-3B": dict(
+        rev="1839e48bbb22c1991b1b7ff53122a26d981fc82d", base="Nanbeige4.3-3B", text_only=True,
+        files=8_339_624_728, embed=1_020_788_736, ngram=0, mtp=0),
 }
 
 # KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
@@ -98,6 +103,10 @@ KV = {
     # bf16 MLA latent (512 + 64 RoPE) on the 12 sparse-attention layers, 13,824 B/token (3.62 GB), plus their compressed
     # indexer keys (128 dims per 4 tokens, 768 B/token, 0.20 GB); the 30 sliding-window layers keep 512 tokens each (0.02 GB).
     "Hy4.1-flash": {"lin": 3.82, "fix": 0.02},
+    # Looped transformer (config.json num_loops 2): its 22 layers run twice, each pass with its own KV cache, so 44 attention
+    # layers x 8 KV heads x 128 x K,V x 2 B = 180,224 B/token (47.24 GB at 262k). vLLM's log agrees: 44 attention layers,
+    # 116.62 GiB of KV cache = 694,784 tokens (180,227 B/token). No sliding window or recurrent state.
+    "Nanbeige4.3-3B": {"lin": 47.24, "fix": 0.0},
 }
 # The MTP layer's own KV cache when the run speculates with it (NemoChonk params.json "mtp": 1 layer, bf16 KV as its
 # fp8_kv_cache is false, fp8 indexer): 1 x 256 x 2 x 2 B + 128 B = 1,152 B/token, 0.30 GB at 262k.
