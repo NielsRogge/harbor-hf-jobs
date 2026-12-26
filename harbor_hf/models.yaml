@@ -683,7 +683,8 @@
 
 # Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). Off the eval suites: on fermion-research
 # 0.3.16 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (one conversation at a time, no bytes for 5 min while queued
-# at effort high): a broken eval, not the model's level. 2026-12-26: 0.3.37 (4 at once, SSE keep-alives), suite n2-probe.
+# at effort high): a broken eval. 2026-12-26: 0.3.37 (4 at once, SSE keep-alives), n2-probe clean, then n2-*-pi.
+# Board: 1.45 bits/weight (4.80 GB / ~26.4B), the 1-bit bucket; licence and memory in scripts/fermion_memory.py.
 - rows:
     neutrino2:
       env:
@@ -693,6 +694,8 @@
         PI_CONTEXT_WINDOW: 131072
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
+      board: {name: Neutrino-2, quant: 1.45 bpw, precision: 1-bit, org: FermionResearch, family: Inkling 2 Mini,
+              base_model: Inkling 2 Mini, repo: FermionResearch/Neutrino-2}
 
 # Space request #63 (user, 2026-12-25 ~21:00: "Queue #63"): ISTA-DASLab's GSQ-RCO GGUFs of NemoChonk-Nano-95B-A7B, served like
 # the nemo-*-gt rows: the llama.cpp b13464 NemoChonk build, the GGUF's own chat template (it keeps earlier turns' reasoning;

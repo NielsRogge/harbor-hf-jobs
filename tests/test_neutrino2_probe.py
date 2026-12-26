@@ -58,9 +58,9 @@ class Neutrino2ProbeSuiteTest(unittest.TestCase):
         self.assertEqual((env["JOB_FLAVOR"], env["N_CONCURRENT"], env["FERMION_MODEL"]), ("rtx-pro-6000", "4", "neutrino-2"))
         self.assertIn("--concurrency 1,4", env["FERMION_PREBENCH_ARGS"])
         self.assertIn("JOB_TIMEOUT=10h", cfg["env"])
-        # the row stays out of every eval suite until the probe is clean
+        # the probe came back clean (2026-12-26): the row's only eval suites are its first attempts
         others = [s for s, c in SUITES.items() if s != "n2-probe" and any(r[0] == "neutrino2" for r in c.get("rows", []))]
-        self.assertEqual(others, [])
+        self.assertEqual(sorted(others), ["n2-deepswe-pi", "n2-tb21-pi"])
 
     def test_serve_script_defaults(self):
         src = open("scripts/serve_fermion.sh").read()
@@ -72,6 +72,45 @@ class Neutrino2ProbeSuiteTest(unittest.TestCase):
         launch = open("scripts/launch_job.sh").read()
         for v in ("FERMION_PREBENCH_ARGS", "FERMION_KV", "FERMION_PARALLEL", "FERMION_TOOL_ARGS_REPAIR"):
             self.assertIn(f" {v} ", launch)
+
+
+class Neutrino2FullRunTest(unittest.TestCase):
+    """2026-12-26: full first attempts on DeepSWE (4 parts) and TB 2.1 with the probe's settings."""
+
+    def test_suites_use_the_probe_settings(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        probe = parse_settings(SUITES["n2-probe"]["rows"][0][1])
+        for suite, bench in (("n2-tb21-pi", "terminal-bench-2-1"), ("n2-deepswe-pi", "deep-swe")):
+            cfg = SUITES[suite]
+            self.assertFalse(cfg.get("priority") or cfg.get("diagnostic") or cfg.get("defer"))
+            self.assertIn(f"BENCHMARK={bench} AGENT=pi", cfg["env"])
+            self.assertEqual([r[0] for r in cfg["rows"]], ["neutrino2"])
+            env = parse_settings(cfg["rows"][0][1])
+            self.assertEqual(env, {k: v for k, v in probe.items() if k not in ("TASKS", "FERMION_PREBENCH_ARGS")})
+            self.assertEqual((env["JOB_FLAVOR"], env["N_CONCURRENT"], env["REASONING_EFFORT"], env["PI_CONTEXT_WINDOW"]),
+                             ("rtx-pro-6000", "4", "high", "131072"))
+        self.assertTrue(SUITES["n2-deepswe-pi"]["row_tasks"])
+        self.assertEqual(SUITES["n2-deepswe-pi"]["max_part"], 29)   # 113 tasks -> 4 jobs
+        self.assertNotIn("n2-tb41-pi", SUITES)   # TB 4.1 only if TB 2.1 >= 20%
+
+    def test_boards_read_the_runs(self):
+        from scripts.build_leaderboard import runs
+        self.assertIn("n2-tb21-pi", runs.BOARDS["tb21"]["suites"])
+        self.assertEqual(runs.SUITE_ROWS["n2-tb21-pi"], set())   # not on the board until published
+        self.assertIn("n2-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
+
+    def test_board_row_and_memory(self):
+        from scripts.build_leaderboard.models import describe
+        r = describe("neutrino2")
+        self.assertEqual((r["model"], r["engine"], r["org"], r["base_model"], r["precision"], r["repo"]),
+                         ("Neutrino-2 1.45 bpw (fermion, high)", "fermion", "FermionResearch", "Inkling 2 Mini", "1-bit",
+                          "FermionResearch/Neutrino-2"))
+        self.assertEqual(r["serving"], "fermion serve on RTX PRO 6000, 4 at a time")
+        m = r["fermion_mem"]
+        self.assertEqual((m["vram_gb"], m["unified_gb"], m["kv"]["at"], m["max_ctx"]), (19.1, 19.1, 131072, 131072))
+        t = lambda x: round(x * 10)
+        self.assertEqual(t(m["weights_gb"]) + t(m["kv"]["lin"] + m["kv"]["fix"]) + t(m["work_gb"]), 191)
+        self.assertEqual((t(m["weights_gb"]), t(m["kv"]["lin"]), t(m["work_gb"])), (48, 45, 98))
 
 
 if __name__ == "__main__":

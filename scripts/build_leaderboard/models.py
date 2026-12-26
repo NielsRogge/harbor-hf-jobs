@@ -29,6 +29,8 @@ def serving(engine, flavor, env):
         return f"vLLM on {gpu_name}, {conc} at a time{per_job}"
     if engine == "TabbyAPI":
         return f"TabbyAPI (ExLlamaV3) on {gpu_name}, {conc} at a time"
+    if engine == "fermion":
+        return f"fermion serve on {gpu_name}, {conc} at a time{per_job}"
     prov = env.get("PROVIDER", "")
     return {"primeintellect": "PrimeIntellect via HF router", "modal": "Modal via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
@@ -50,6 +52,8 @@ def describe(key: str, entry: dict | None = None) -> dict:
         engine, quant = "vLLM", b.get("quant") or env["VLLM_MODEL"].rsplit("-", 1)[-1]
     elif env.get("EXL3_MODEL"):
         engine, quant = "TabbyAPI", "EXL3"
+    elif env.get("FERMION_MODEL"):   # Fermion Research's own format on `fermion serve` (scripts/serve_fermion.sh)
+        engine, quant = "fermion", b.get("quant")
     else:
         engine, quant = "llama.cpp", b.get("quant") or env.get("GGUF_QUANT")
     label = b.get("label") or f"{b.get('name')} {quant}"
@@ -74,4 +78,7 @@ def describe(key: str, entry: dict | None = None) -> dict:
     if engine == "vLLM":  # the page's "Minimum memory" card for a vLLM row (scripts/vllm_memory.py; results.json rows have it too)
         from scripts import vllm_memory
         r["vllm_mem"] = vllm_memory.memory(r["repo"], vllm_memory.uses_mtp(env.get("VLLM_ARGS")))
+    if engine == "fermion":  # the same card from a measured figure (scripts/fermion_memory.py)
+        from scripts import fermion_memory
+        r["fermion_mem"] = fermion_memory.memory(r["repo"])
     return r
