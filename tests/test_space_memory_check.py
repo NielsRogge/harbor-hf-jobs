@@ -54,6 +54,17 @@ class MemoryCheck(unittest.TestCase):
         self.assertEqual(len(p), 1)
         self.assertIn("vLLM row without vllm_mem", p[0])
 
+    def test_fermion_rows_need_fermion_mem_and_the_page_path(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from scripts import fermion_memory
+        fm = fermion_memory.memory("FermionResearch/Neutrino-2")
+        row = {"model": "n", "engine": "fermion", "base_model": "Inkling 2 Mini", "repo": "FermionResearch/Neutrino-2"}
+        page = HTML + "<script>const own = (r) => r.fermion_mem;</script>"
+        ranked = {"rows": [{"deepswe_model": "n"}]}
+        self.assertEqual(smc.problems({"rows": [row | {"fermion_mem": fm}]}, ranked, page), [])
+        self.assertIn("fermion row without fermion_mem", smc.problems({"rows": [row]}, ranked, page)[0])
+        self.assertIn("no fermion_mem path", smc.problems({"rows": [row | {"fermion_mem": fm}]}, ranked, HTML)[0])
+
     def test_unknown_engine_fails(self):
         self.assertIn("engine 'oMLX'", self.run_check([{"model": "m", "engine": "oMLX", "base_model": "Qwen4-35B-A3B"}])[0])
 
