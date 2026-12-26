@@ -122,6 +122,20 @@ class MorningFixSuitesTest(unittest.TestCase):
         runs = first_attempt_runs("tb41", "hy41f-int4", "hy41-tb41-pi-hy41f-int4")
         self.assertLess(runs.index("tb41-pv-hy41f-int4-fix"), runs.index("tb41-pv-hy41f-int4-fix-2"))
 
+    def test_rep3_tb41_api_dsf_second_rerun(self):
+        from scripts.queue_suites import SUITES
+        cfg = SUITES["rep3-tb41-pi-fix2"]
+        plan = list(plan_parts("rep3-tb41-pi-fix2", cfg, fix={"api-dsf": ["sound-change-cascade"]}))
+        self.assertEqual([(p[2], p[3], p[4]) for p in plan], [("api-dsf-2", "rep3-tb41-pi-api-dsf-fix-2", ["sound-change-cascade"])])
+        self.assertIn("N_CONCURRENT=4", plan[0][1])
+
+    def test_gap_tb41_fix_puli15(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        plan = list(plan_parts("gap-tb41-pi-fix", SUITES["gap-tb41-pi-fix"], fix={"puli15": list("abc")}))
+        self.assertEqual([p[3] for p in plan], ["tb41-pv-puli15-fix"])
+        self.assertIn("tb41-pv-puli15-fix", first_attempt_runs("tb41", "puli15", "gap-tb41-pi-puli15"))
+
     def test_rep3_deepswe_fix_dsfgsq_iq2xxs(self):
         from scripts.queue_suites import SUITES
         from scripts.build_leaderboard.runs import deepswe_runs
