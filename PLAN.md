@@ -2102,3 +2102,19 @@ Memory (BF16 cache, 131K): 0.3.16 1 conversation 19.1 GB at start; 0.3.37 4 conv
 (nvidia-smi, 247 samples) vs the card's "4.80 GB" (file size) / "131K in 6.3 GB" (Mac, 4-bit Compact cache); fermion doctor
 itself says 14.5 GB free for one 131K conversation (11.3 GB 4-bit). Full first attempts NOT queued (orchestrator decides):
 DeepSWE-113 in 4 parts + TB 2.1 on rtx-pro-6000, est. ~12-24 + ~6-16 RTX-h; TB 4.1 (~20 RTX-h) only if TB 2.1 >= 20%.
+
+11:36 2026-12-26 (helper): AUTO-BENCH AUTOMATIONBENCH STOPPED (user ~11:00: "I want to use Pi for them"): AutomationBench is Pi-only
+from now on. PR #131: AB_AUTOBENCH_OFF puts every ab-probe / ab-top30 spec (BENCHMARK=automationbench without AGENT=pi) in
+OFF_KEYS, so no controller launches or relaunches one. SWAP swap_aboff.sh / swap_aboff2.sh (rebuild_submit_wt.sh backup .bak-aboff;
+it now also builds ab-pi-top30 (PR #132) and submits it right before rep2-deepswe-pi, ahead of the rep2/rep3 repeats; built at
+87f82c0 with #131/#132/#133): NEW CONTROLLER 6b2fa4fbb24e6835cb6c1760 (dry 6b2fa4e2; sources peg/ac2 6b2be735, ora-puli 6b2c399f,
+puli15 TB 2.1 6b2d55f0 + the dry; 325 specs, request ~227 KiB), READY, sources retired, one controller (replaced 6b2f9f42).
+CANCELLED after the swap (progress ~ from the per-domain bars, of 300): ab-top30 muse15-nvfp4 6b2f9255 (~73), dsfgsq-iq1s 6b2f9204
+(~15), dsfgsq-iq1m 6b2f90c4 (~15), dsfgsq-iq2xxs 6b2f8f85 (~10), dsf-iq2xxs 6b2f8c58..fb64 (~16), muse15-q5km 6b2f8c58..fb62 (~93),
+q38fn-q2 6b2f8995 (~129), q38fn-q4 6b2f86c0 (~138), muse15-q4 6b2f84d5 (~154), hy41f-int4 6b2f8434..58a0 (~191), nemo-q8-gt
+6b2f8434..589d (~211), muse15-q8 6b2f83e5 (~137), nemo-q4-gt 6b2f8263..a4d6 (~236); ab-probe nanb43-bf16v 6b2edfac (~121),
+dsf-q2kxl 6b2ed90c (~163). ab-top30 api-dsf (6b2f8263..a4d0) had COMPLETED just before. Partial results stay in the private
+OpenEvals/automationbench-local-results; nothing deleted. Finished auto-bench results kept as REFERENCE ONLY: ab-top30 api-glm54
+55.67%, ab-probe qwen4-q8 53.0% (and api-dsf, completed). Freed 19 H200 + 3 RTX filled at 11:32: 16 ab-pi-top30 rows (+2 API rows
+on cpu-basic), rep3-tb41-pi muse15-q8, and rq-tb21-pi nemogsq-iq3xxs / iq2s / iq2xs on RTX; H200 50/50, RTX 15/15; no auto-bench
+spec launched.
