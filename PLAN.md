@@ -2295,3 +2295,29 @@ GPU H200 50/50, RTX 15/15 (15:44). Busy slots 68% (127/186, 45 jobs). Automation
 DeepSeek API TB 4.1 att. 3 rerun (rep3-tb41-pi-api-dsf-fix): 26/50, 38.5%, 0 errors, no 429s; publish when done.
 
 18:07 2026-12-26: AutomationBench leaderboard (separate tab, not in the index): proposed; USER: not yet, the user is reaching out to Zapier first. Do not publish AutomationBench scores anywhere until the user says so. Runs (ab-pi-top30) continue privately.
+
+18:38 CHECK (2026-12-26, helper; Space 12728611, built on c9567e8c; PR #142; scripts <scratchpad>/c1838, yesterday's c1838 moved to
+c1838_1225). PUBLISHED (results.json unchanged, not uploaded): TB 2.1 board += NemoChonk GSQ-RCO IQ3_XXS 81.8 (88/88, #8), IQ2_XS 81.6
+(87/88, #9), IQ2_S 79.5 (88/88, #14) (PR #142 SUITE_ROWS rq-tb21-pi; DeepSWE parts running, so unranked on the index; no build_rows
+RUNS yet: add PI-NEMOGSQ-IQ3_XXS/IQ2_S/IQ2_XS (gguf_sizes entries exist) when their DeepSWE is published). TB 4.1 board += NemoChonk
+MXFP4 (vLLM, high) 34.7 (49/50, gap run ended 16:30, cad-model RewardFileNotFoundError), Muse 1.5 UD-Q5_K_M 26.5 (49/50) and NemoChonk
+UD-Q4_K_XL GGUF template 26.0 (50/50): all three had ended earlier but were never on the board. Attempt-3 tasks so far (DSF Q2_K_XL
+39.3, IQ2_XXS, FP8 API 43.7). Index: DSF GSQ-RCO IQ2_XXS 75.95 -> 76.2 (#5, rep3 DeepSWE 112/113), IQ1_M 72.7 -> 73.05 (#14); 94
+ranked. index.html: NemoChonk GSQ-RCO note covers the 3 new quants. Memory guard ok (local + --space); all published files equal
+12728611; Playwright live light/dark desktop + iPhone 13: no JS errors, hover card IQ3_XXS 81.8 88/88 RTX PRO 6000. LESSON: the c1538
+tools hard-code "scratchpad/c1538" (no trailing slash): sed that whole string when copying, else filter_tb diffs against old live files.
+SWAP swap_c1838.sh (rebuild_submit_wt.sh backup .bak-c1838; rep3_fix_0938.json backup .bak-c1838): FIX_TASKS rep3_fix_0938.json +=
+dsfgsq-iq2xxs [koota-query-predicates] (attempt 3 is 112/113; sqlite-utils was graded 0 after an agent timeout), new hy41_tb41_fix2.json
+(hy41-tb41-pi-fix2: cad-model, retro-console-soc, vf2-speedup-networkx -> tb41-pv-hy41f-int4-fix-2, submitted after hy41-tb41-pi-fix),
+PR #141 deferral of gap-tb41 tcap-nvfp4 in effect. NEW CONTROLLER 6b300df21ba84414f29795a3 (dry 6b300dc4; sources peg/ac2 6b2be735,
+ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 296 specs in 26 suites, request ~160 KiB: archive 136,348 chars, the first swap
+with scripts/job_archive.py), READY 18:57, sources retired, replaced 6b2fbfe9. Archive works: first launch rq-deepswe-pi-nemogsq-iq2xs-2
+(6b300ecf, @faa9f24d) served 4 in flight at 121 tok/s with sandboxes up, no tracebacks; rep3-deepswe-pi-dsfgsq-iq2xxs-fix launched
+19:03 (6b300f74). Hy4.1 fix-2 waits for an H200 (priority). Then cancelled gap-tb41-pi tcap-nvfp4 (6b2f5934, deferred, 1/34 = 2.9%).
+NEXT: Puli 1.5 gap-tb41 (6b2ed3a6, 29/50 scored, 3.4%, small model) ends at its 24h limit ~20:35: queue its unscored tasks as a fix
+(gap-tb41-pi-fix += puli15) at the 21:38 check. rep3-tb41-pi-api-dsf-fix (43/50, 42 scored) has one trial ended on an inferact 429
+(sound-change-cascade, ungraded): rerun it once the job ends (fix-2), then publish. AutomationBench Muse Meta NVFP4 (vLLM): 13/77 pass,
+60 of 77 tasks hit the 50-step cap still calling tools (others 55-62%, ~15-25 steps); no parse/empty/server errors in the log; inspect
+its -full.json.gz traces when the job uploads them. No AutomationBench score published.
+GPU H200 50/50, RTX 15/15 (19:10). Busy slots 74% (151/204, 49 jobs, 18:45). Idle: rep3-deepswe dsfgsq-iq1m-6 (13/14, 0 in flight,
+last trial in a long command), gap-tb41 muse15gsq-iq2xs 8% / muse15meta-nvfp4 21%.
