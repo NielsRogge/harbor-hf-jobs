@@ -2339,3 +2339,5 @@ suite ab-pi-top30-r2 (priority) -> job ab-pi-top30-r2-muse15meta-nvfp4. SWAP swa
 6b3017aa1ba84414f297b5b9 spilled to one H200 (RTX was 15/15). First 5 tasks: 2 pass, 9-22 steps, all stop (same tasks before:
 0/5, 51-54 steps). Same row env in its DeepSWE/TB/TB 4.1 specs (no diffs); those traces show the same decoding only 3 times in
 18,849 calls (write content / edit given as JSON), so their scores stand. No AutomationBench score published.
+
+19:50 2026-12-26: USER: OK to keep the ab-pi-top30-r2 muse15meta-nvfp4 rerun on H200 (spilled from RTX); no RTX rerun needed.
