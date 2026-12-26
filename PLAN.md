@@ -2076,3 +2076,29 @@ specs, request ~223 KiB), READY, sources retired, one controller; replaced 6b2f9
 6b2f9f76b24e6835cb6c0816 at once. H200 50/50, RTX 15/15. Pending ahead of rep3-tb41 (11:15): rep2-deepswe 69 RTX, rep2-tb21 9 RTX, rep3-deepswe
 85 RTX + 15 h200x2, rep3-tb21 15 RTX + 1 RTX x2. WARNING for the Pi-only swap: this controller still has the 12 auto-bench ab-top30 rows and
 ab-probe ON (built before #131); cancelling those jobs before swapping to a #131 build makes it relaunch them (CANCELED < 3 tries = pending).
+
+**2026-12-26 ~09:40-11:30: NEUTRINO-2 FIX + PROBE (user 2026-12-26: evaluate FermionResearch/Neutrino-2; rule: working fix first).**
+Cause of the 12-24 "Body Timeout Error": fermion-research 0.3.16 decodes ONE conversation at a time and sends the SSE headers
+before a request waits for the GPU; with 4 Pi agents per RTX at effort high a queued request got no bytes for >5 min (undici
+300 s body timeout). FIX (PR #125, merged; no change to effort or sampling): fermion-research 0.3.37 decodes --parallel 4
+conversations at once and writes `: keep-alive` SSE comments every 15 s while a streamed request waits or prefills.
+scripts/serve_fermion.sh: 0.3.37, --kv fp16 (BF16 cache as before), --parallel N_CONCURRENT, the two tool-call rewrites new
+since 0.3.16 OFF (FERMION_TOOL_ARGS_REPAIR=0: a call missing a required arg is regenerated; FERMION_TOOL_LOOP_CUT=0: repeated
+arguments are cut back), job-long nvidia-smi peak, FERMION_PREBENCH_ARGS -> bench_openai.py --chat (new). Package checked
+before use: Python serve path makes no outbound calls except the HF weight download; the GPU engine is compiled (.so, no
+hostnames in its strings); it rewrites "Hermes Agent"/"Nous Research" system prompts and prefixes an identity line to a system
+prompt not starting with "You are" (not Pi's case). Model repo: weights unchanged since 12-23 (card-only commits); the card's
+chat_template SHA (e0246c3b, 9,552 B) is stale: the repo file and the package's bundled one are both 49a49856 (9,861 B).
+Licence still Fermion Community 1.1 (evaluation by any organisation 30 days from 12-23 -> until ~2027-01-22; publishing
+benchmark results allowed; publications must name Neutrino-2 and Fermion Research). Max context 131,072 (no 262K).
+PROBE: suite n2-probe (priority, diagnostic; swap swap_n2.sh, rebuild_submit_wt.sh backup .bak-n2, controller 6b2f92f5 at 10:12,
+dry 6b2f92c7, request ~216 KiB, READY, sources retired), job n2-probe-neutrino2 6b2f99d0b24e6835cb6bf904 (rtx-pro-6000, 10:45-11:23):
+8 TB 2.1 sabi-probe tasks 7/8 = 87.5%, 8/8 scored, 0 errored, 0 Body Timeout Errors, 0 empty replies / unparsed nudges, all 261
+requests 200; regex-log 0 (genuine fail); git-multibranch hit the agent timeout on a blocking python socket server it started
+(scored 1.0). Reasoning history: preflight cannot render on fermion (no render endpoint); offline render of the served
+(bundled, identical) template with reasoning_content (the field the server streams, Pi echoes) = keep. Speed: 1 request ~131
+tok/s decode (server log; bench 117-138 at 16K/64K), 4 requests 65-68 tok/s each; batch stats over the run 173 tok/s aggregate.
+Memory (BF16 cache, 131K): 0.3.16 1 conversation 19.1 GB at start; 0.3.37 4 conversations 29.4 GB at start, PEAK 34.7 GiB
+(nvidia-smi, 247 samples) vs the card's "4.80 GB" (file size) / "131K in 6.3 GB" (Mac, 4-bit Compact cache); fermion doctor
+itself says 14.5 GB free for one 131K conversation (11.3 GB 4-bit). Full first attempts NOT queued (orchestrator decides):
+DeepSWE-113 in 4 parts + TB 2.1 on rtx-pro-6000, est. ~12-24 + ~6-16 RTX-h; TB 4.1 (~20 RTX-h) only if TB 2.1 >= 20%.
