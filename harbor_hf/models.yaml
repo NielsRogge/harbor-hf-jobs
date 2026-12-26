@@ -625,6 +625,33 @@
       board: {name: Hy4.1-flash, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true, quant: INT4,
               precision: "4-bit"}
 
+# AngelSlim (Tencent's compression team) Hy4.1-flash GGUF (user, 2026-12-26 ~20:30; Tencent Hy License 1.0 = Apache 2.0 plus
+# MaaS terms in s.10, which don't cover evaluating or publishing scores). Needs llama.cpp PR #32517 (unmerged, model/memory
+# code only, reviewed), head 6234f7e6b5a0 built by a CPU job into the private OpenEvals/llama-cpp-hy41flash-build. Shard 2 of
+# each K/IQ build is the F8_E4M3 Engram table (59 GiB; Q8_0 inside the single SPARK file): llama.cpp reads it lazily from the
+# mmap (TENSOR_READ_LAZY), so it stays in host RAM like the INT4 row's; everything else goes to the GPU (-ngl 999). IQ2_AH /
+# IQ2_CH are recipe names (IQ2_XXS gate/up; Q4_K resp. IQ3_XXS down), not new ggml types. The GGUF's own template (same as the
+# official one, special-token tag renamed with the same ids; also allows effort low/max) and the INT4 row's settings:
+# effort high (the template default), preserved_thinking=true, card sampling (temp 0.9, top-p 1.0, no top-k / min-p), no MTP.
+- env:
+    GGUF_REPO: AngelSlim/Hy4.1-flash-GGUF
+    GGUF_REVISION: 68a67da720ac2fe79f950a713855cbf538ee4915
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-hy41flash-build
+    LLAMA_BUILD_FILE: llama-server-hy41flash-6234f7e-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true}'
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true}
+  rows:
+    hy41ag-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M}}
+    hy41ag-q3k: {env: {GGUF_QUANT: Q3_K}, board: {quant: Q3_K}}
+    hy41ag-iq2ah: {env: {GGUF_QUANT: IQ2_AH}, board: {quant: IQ2_AH}}
+    hy41ag-iq2ch: {env: {GGUF_QUANT: IQ2_CH}, board: {quant: IQ2_CH}}
+    # NVFP4 experts ("SPARK-4Bit", for DGX Spark). Hopper has no FP4 tensor cores: this build's generic NVFP4 MMQ path (Q8
+    # activations) runs it on an H200; 88.7 GiB on the GPU does not fit an RTX PRO 6000 (96 GB) with KV.
+    hy41ag-spark4: {env: {GGUF_QUANT: SPARK-4Bit}, board: {quant: SPARK-4Bit (NVFP4), precision: "4-bit"}}
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
