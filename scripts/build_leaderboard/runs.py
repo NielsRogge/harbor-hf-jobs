@@ -35,8 +35,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "puli15-tb21-pi": {"puli15"},  # Loyal Puli 1.5: its TB 2.1 run ended 2026-12-25 ~12:50 UTC
               # Hy4.1-flash INT4: TB 2.1 ended 2026-12-25 (archive uploaded 22:12); add "hy41f-int4" to hy41-tb41-pi once that run ends
               "hy41-tb21-pi": {"hy41f-int4"}, "hy41-tb41-pi": set(),
-              # Space requests #63 / #68 (2026-12-25): add "nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6" as each run is published
-              "rq-tb21-pi": set()}
+              # Space requests #63 / #68 / #82 (2026-12-25): add "qwen4ora-2p6", "sabi15-q8" as each run is published
+              # (NemoChonk GSQ-RCO IQ3_S / IQ2_XXS: TB 2.1 ended 2026-12-26 02:20-03:05 UTC)
+              "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs"}}
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
