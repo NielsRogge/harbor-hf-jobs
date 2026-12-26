@@ -619,6 +619,14 @@ SUITES["ab-pi-top30"] = dict(SUITES["ab-top30"], env=SUITES["ab-probe"]["env"] +
 # -fix runs) and writes <fix>/attempt-1/merged-summary.json. Same model, provider, effort, slots.
 SUITES["ab-pi-top30-fix"] = dict(SUITES["ab-pi-top30"], fix=True, fix_prefix="ab-pi-top30", priority=True,
                                  rows=[r for r in SUITES["ab-pi-top30"]["rows"] if r[0] == "api-dsf"])
+# 2026-12-26 ~19:30: ab-pi-top30-muse15meta-nvfp4 (Meta's NVFP4 on vLLM) scored 13/77 with 60 of 77 tasks at the 50-step
+# cap: vLLM's muse_glimmer tool parser JSON-decodes every argument, so api_fetch's params/body (JSON text by schema) reached
+# Pi as objects and failed validation on every call that had them; Pi skips the step budget's hook for calls that fail
+# validation (steps up to 84). Held (OFF_KEYS) and cancelled, results kept. It reruns from scratch in a new folder with
+# ab_pi.py restoring string arguments for that parser (DECODE_ALL_PARSERS): job ab-pi-top30-r2-muse15meta-nvfp4, same
+# settings, serving, flavor and slots as its ab-pi-top30 spec.
+SUITES["ab-pi-top30-r2"] = dict(SUITES["ab-pi-top30"], priority=True,
+                                rows=[r for r in SUITES["ab-pi-top30"]["rows"] if r[0] == "muse15meta-nvfp4"])
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
@@ -646,6 +654,7 @@ OFF_QUEUE = ("sa27-",)
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
+            "ab-pi-top30__muse15meta-nvfp4",  # string arguments decoded by vLLM's tool parser: reruns as ab-pi-top30-r2
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
