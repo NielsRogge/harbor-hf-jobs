@@ -271,7 +271,7 @@ SUITES["metanv-deepswe-pi-fix"] = dict(SUITES["metanv-deepswe-pi"], fix=True, fi
 # User request 2026-12-23 ~19:00, priority, DeepSWE (all 113, 4 jobs; ROW_TASKS) + TB 2.1, Pi.
 # LiquidAI/LFM3-1.7B-GGUF, every quant. Jobs lfm3-<suite>-<row>[-<n>].
 _LFM3 = models.rows("lfm3-q80", "lfm3-q4km", "lfm3-qadq40", "lfm3-bf16", "lfm3-nvfp4")
-# Neutrino-2 (row neutrino2) off the queue (2026-12-24 00:45): a broken eval, see models.yaml. Re-add once fixed.
+# Neutrino-2 (row neutrino2) off the queue (2026-12-24 00:45): a broken eval, see models.yaml. Probe of the fix: n2-probe.
 SUITES["lfm3-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_LFM3, priority=True)
 SUITES["lfm3-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_LFM3, priority=True)
 # AtomicChat's GLM-5.4 Uncensored GSQ-RCO IQ1_M (user, 2026-12-24 ~09:40: "queue ... (1-bit version) ... at the top of
@@ -482,6 +482,14 @@ SUITES["sabi-probe"] = dict(SUITES["mag-tb21-pi"], priority=True, diagnostic=Tru
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
      + " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
     for k, s, p in models.rows("sabi15-q8-128k")])
+# Neutrino-2 probe (2026-12-26, after the 2026-12-24 Body Timeout Errors; user: "needs a working fix first"): the row on
+# fermion-research 0.3.37 (4 conversations decoded at once, SSE keep-alives; scripts/serve_fermion.sh), the same 8 TB 2.1
+# tasks as sabi-probe on one RTX PRO 6000, bench_openai.py --chat at 1 and 4 requests first (FERMION_PREBENCH_ARGS) and
+# the job's peak GPU memory. Priority, diagnostic (no board reads it). Job n2-probe-neutrino2.
+SUITES["n2-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + " FERMION_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512", p)
+    for k, s, p in models.rows("neutrino2")])
 SUITES["ctx-ab-pi2"] = dict(env=SUITES["tb41-pi"]["env"], subset="terminal-bench-4.1-50.txt", rows=CTX_AB)
 # AutomationBench probe on our own serving (user, 2026-12-25 ~20:10: a candidate third index benchmark; probe only, no
 # board reads it). The fixed 300-task subset of evals/api/run.py (same digest, scoring and checks as the API rows in
