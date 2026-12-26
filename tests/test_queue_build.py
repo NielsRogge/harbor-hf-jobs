@@ -197,6 +197,9 @@ class NemoGsqMoreQuantsTest(unittest.TestCase):
             self.assertFalse(SUITES[suite].get("priority"))
 
 
+HELD_PI_KEYS = ("ab-pi-top30__muse15meta-nvfp4",)  # string arguments: reruns as ab-pi-top30-r2 (2026-12-26)
+
+
 class AutomationBenchPiOnlyTest(unittest.TestCase):
     """2026-12-26 ~11:00: AutomationBench runs with Pi only: no auto-bench spec (BENCHMARK=automationbench, no AGENT=pi) launches."""
 
@@ -210,6 +213,9 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
             self.assertEqual(name in AB_AUTOBENCH_SUITES, not pi, name)
             for k, s, _ in cfg["rows"]:
                 pi_row = parse_settings(s).get("AGENT", env.get("AGENT")) == "pi"
+                if f"{name}__{k}" in HELD_PI_KEYS:  # a Pi row held for a harness fix, rerun under another suite
+                    self.assertIn(f"{name}__{k}", OFF_KEYS)
+                    continue
                 self.assertEqual(f"{name}__{k}" in OFF_KEYS, not pi_row, (name, k))
         self.assertIn("ab-pi-probe", SUITES)
         self.assertIn("ab-probe__qwen4-q8", OFF_KEYS)

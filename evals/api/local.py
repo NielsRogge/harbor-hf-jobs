@@ -98,7 +98,7 @@ def health(tasks: list[dict]) -> dict:
         out["raw_tool_markup_messages"] += raw
         out["tasks_with_raw_tool_markup"] += bool(raw)
         if t.get("harness") == "pi":  # evals/api/ab_pi.py
-            for k in ("compactions", "truncated_tool_outputs", "pi_retries"):
+            for k in ("compactions", "truncated_tool_outputs", "pi_retries", "retyped_tool_calls"):
                 out[k] = out.get(k, 0) + (t.get(k) or 0)
             out["tasks_compacted"] = out.get("tasks_compacted", 0) + bool(t.get("compactions"))
             for k, v in (t.get("nudges") or {}).items():
@@ -127,7 +127,7 @@ def use_pi(api: types.ModuleType, max_tokens: int) -> dict:
 
     api.subprocess = types.SimpleNamespace(run=run, PIPE=subprocess.PIPE)
     keys = ("PI_CONTEXT_WINDOW", "PI_MAX_TOKENS", "PI_RESERVE_TOKENS", "PI_KEEP_RECENT_TOKENS", "PI_EMPTY_NUDGES",
-            "PI_UNPARSED_RETRIES", "AB_PI_TOOL_OUTPUT_CAP")
+            "PI_UNPARSED_RETRIES", "AB_PI_TOOL_OUTPUT_CAP", "AB_PI_STRING_ARGS")
     return {"harness": "pi", "pi_version": version, **{k.lower(): os.environ[k] for k in keys if os.environ.get(k)}}
 
 

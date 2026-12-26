@@ -100,6 +100,71 @@ class CommandSwapTest(unittest.TestCase):
                           h["unparsed_nudges"], h["step_cap"]), (2, 1, 1, 1, 2, 1))
 
 
+FETCH = {"properties": {"method": {"type": "string"}, "url": {"type": "string"},
+                        "params": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                        "body": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+         "required": ["method", "url", "params", "body"], "type": "object", "additionalProperties": False}
+SEARCH = {"properties": {"query": {"type": "string"}, "top_k": {"default": 5, "type": "integer"}}, "type": "object"}
+# What vLLM's muse_glimmer parser hands Pi for a GET with query params and a POST with a body (every value JSON-decoded).
+DECODED = [("api_fetch", {"method": "GET", "url": "https://x/y", "params": {"labelIds": "INBOX", "max": 5}, "body": None}),
+           ("api_fetch", {"method": "POST", "url": "https://x/z", "params": None, "body": {"subject": "Hi", "to": ["a@b.c"]}}),
+           ("api_search", {"query": 2026, "top_k": 8}),
+           ("api_fetch", {"method": "GET", "url": "https://x/y", "params": None, "body": None})]
+
+
+class StringArgsTest(unittest.TestCase):
+    def test_decoded_strings_restored(self):
+        out = [ab_pi.string_args(FETCH if n == "api_fetch" else SEARCH, a) for n, a in DECODED]
+        self.assertEqual([n for _, n in out], [1, 1, 1, 0])
+        self.assertEqual(out[0][0]["params"], '{"labelIds":"INBOX","max":5}')
+        self.assertIsNone(out[0][0]["body"])  # null: a type the schema admits
+        self.assertEqual(json.loads(out[1][0]["body"]), {"subject": "Hi", "to": ["a@b.c"]})
+        self.assertEqual(out[2][0], {"query": "2026", "top_k": 8})  # top_k: an integer by schema, kept
+        self.assertEqual(out[3][0], DECODED[3][1])
+        self.assertEqual(ab_pi.string_args(FETCH, "not a dict"), ("not a dict", 0))
+
+    def test_only_for_parsers_that_decode_everything(self):
+        vllm = {"VLLM_MODEL": "m", "VLLM_TOOL_PARSER": "muse_glimmer"}
+        self.assertTrue(ab_pi.use_string_args(vllm))
+        self.assertFalse(ab_pi.use_string_args({"VLLM_MODEL": "m", "VLLM_TOOL_PARSER": "mistral"}))
+        self.assertFalse(ab_pi.use_string_args({"GGUF_REPO": "r", "GGUF_QUANT": "Q8_0"}))  # llama.cpp: schema-aware
+        self.assertFalse(ab_pi.use_string_args(dict(vllm, AB_PI_STRING_ARGS="0")))
+        self.assertTrue(ab_pi.use_string_args({"AB_PI_STRING_ARGS": "1"}))
+
+    def test_retyped_calls_counted_from_transcript(self):
+        calls = [json.dumps({"id": str(i), "name": n, "arguments": json.dumps(a)}) for i, (n, a) in enumerate(DECODED)]
+        msgs = [{"role": "assistant", "tool_calls": calls[:2]}, {"role": "tool"}, {"role": "assistant", "tool_calls": calls[2:]}]
+        self.assertEqual(ab_pi.retyped_calls(msgs, {"api_fetch": FETCH, "api_search": SEARCH}), 3)
+
+    def test_extension_rule_matches(self):
+        """ab_pi_tools.ts's stringArgs gives what string_args gives (run with node when it is installed)."""
+        import shutil
+        import subprocess
+        import tempfile
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = (ROOT / "evals/api/ab_pi_tools.ts").read_text()
+            (Path(tmp) / "t.mts").write_text(src)
+            js = ("import {stringArgs} from './t.mts';"
+                  f"const c={json.dumps([[FETCH if n == 'api_fetch' else SEARCH, a] for n, a in DECODED])};"
+                  "console.log(JSON.stringify(c.map(([p,a])=>stringArgs(p,a))));")
+            (Path(tmp) / "run.mjs").write_text(js)
+            r = subprocess.run([node, "--experimental-strip-types", "--no-warnings", "run.mjs"], cwd=tmp,
+                               capture_output=True, text=True, timeout=60)
+            if r.returncode and "experimental-strip-types" in r.stderr:
+                self.skipTest("node cannot strip TypeScript types")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            want = [list(ab_pi.string_args(FETCH if n == "api_fetch" else SEARCH, a)) for n, a in DECODED]
+            self.assertEqual(json.loads(r.stdout), want)
+        self.assertIn('env.AB_PI_STRING_ARGS === "1"', src)
+        self.assertIn("prepareArguments: retype ?", src)
+        # The step budget also ends a run whose last response's calls fail validation (Pi runs no tool_call hook for them).
+        self.assertIn('if (steps >= maxSteps && (m.content || []).some((c: any) => c?.type === "toolCall")) ctx.abort();', src)
+
+
 class WiringTest(unittest.TestCase):
     def test_extension_matches_bridge(self):
         ts = (ROOT / "evals/api/ab_pi_tools.ts").read_text()
@@ -130,6 +195,20 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(set(rows), {"dsf-q2kxl", *AB_TOP30})
         self.assertTrue(all(rows[k] == s for k, s, _ in ref["rows"]))
         self.assertEqual(parse_settings(rows["dsf-q2kxl"])["N_CONCURRENT"], "6")
+
+    def test_meta_nvfp4_rerun(self):
+        from scripts.queue_suites import OFF_KEYS, SUITES
+
+        old = {k: s for k, s, _ in SUITES["ab-pi-top30"]["rows"]}
+        cfg = SUITES["ab-pi-top30-r2"]
+        self.assertEqual(cfg["rows"], [("muse15meta-nvfp4", old["muse15meta-nvfp4"], 1)])
+        self.assertTrue(cfg["priority"] and not cfg.get("fix"))
+        self.assertEqual(cfg["env"], SUITES["ab-pi-top30"]["env"])
+        self.assertIn("ab-pi-top30__muse15meta-nvfp4", OFF_KEYS)
+        env = dict(t.split("=", 1) for t in old["muse15meta-nvfp4"].split())
+        self.assertTrue(ab_pi.use_string_args(env))  # its vLLM parser decodes every argument
+        self.assertFalse(any(ab_pi.use_string_args(dict(t.split("=", 1) for t in s.split()))
+                             for k, s in old.items() if k != "muse15meta-nvfp4"))
 
     def test_no_port_exposed_for_automationbench(self):
         sh = (ROOT / "scripts/launch_job.sh").read_text()

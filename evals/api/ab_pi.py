@@ -25,6 +25,11 @@ from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED, U
 from harbor_hf.pi_config import text_of as _text  # noqa: E402
 
 STOP = {"toolUse": "tool_calls", "stop": "stop", "length": "length", "error": "error", "aborted": "aborted"}
+# vLLM tool parsers that JSON-decode every argument whatever the tool's schema says: muse_glimmer keeps the HF
+# response_schema's decoding (_preserve_string_parameters = False in vLLM's MuseGlimmerToolParser), so the JSON text that
+# api_fetch takes for params and body arrives as an object and fails Pi's validation. With these the extension restores
+# string arguments (AB_PI_STRING_ARGS=1, ab_pi_tools.ts), as llama.cpp and vLLM's schema-aware parsers keep them.
+DECODE_ALL_PARSERS = ("muse_glimmer",)
 PI_FLAGS = ["--no-builtin-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
             "--no-themes", "--no-mcp"]
 
@@ -36,6 +41,58 @@ def truncate(text: str, cap: int) -> tuple[str, bool]:
             " Ask for less at once (filters, fields, a smaller page) to see the rest.]"), True
 
 
+
+
+def use_string_args(env) -> bool:
+    """AB_PI_STRING_ARGS (1/0) if set, else on for a vLLM server whose tool parser decodes every argument."""
+    if env.get("AB_PI_STRING_ARGS") in ("0", "1"):
+        return env["AB_PI_STRING_ARGS"] == "1"
+    return bool(env.get("VLLM_MODEL")) and env.get("VLLM_TOOL_PARSER") in DECODE_ALL_PARSERS
+
+
+def _types(schema) -> set:
+    if not isinstance(schema, dict):
+        return set()
+    t = schema.get("type")
+    out = set(t if isinstance(t, list) else [t] if t else [])
+    for sub in (schema.get("anyOf") or []) + (schema.get("oneOf") or []):
+        out |= _types(sub)
+    return out
+
+
+def _json_type(v) -> str:
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "boolean"
+    if isinstance(v, int):
+        return "integer"
+    return {float: "number", str: "string", list: "array", dict: "object"}.get(type(v), "?")
+
+
+def string_args(parameters: dict, args) -> tuple:
+    """ab_pi_tools.ts's stringArgs: (arguments with string-typed values back as JSON text, how many were changed)."""
+    if not isinstance(args, dict):
+        return args, 0
+    props, out, n = (parameters or {}).get("properties") or {}, dict(args), 0
+    for k, v in args.items():
+        allowed = _types(props.get(k))
+        t = _json_type(v)
+        if t == "string" or "string" not in allowed or t in allowed or (t == "integer" and "number" in allowed):
+            continue
+        out[k] = json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+        n += 1
+    return out, n
+
+
+def retyped_calls(messages: list, schemas: dict) -> int:
+    """Tool calls of a transcript with an argument string_args changes."""
+    n = 0
+    for m in messages:
+        for c in m.get("tool_calls") or []:
+            c = json.loads(c)
+            n += string_args(schemas.get(c["name"]), json.loads(c["arguments"] or "{}"))[1] > 0
+    return n
 
 
 class Bridge:
@@ -173,7 +230,8 @@ def run_pi(work: Path, system: str, user: str, key: str, opts) -> Transcript:
     (work / "system.txt").write_text(system)
     env = {**os.environ, "PI_CODING_AGENT_DIR": str(work / "agent"), "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1",
            "PI_TELEMETRY": "0", "AB_PI_TOOLS": str(opts.tools_file), "AB_PI_SYSTEM": str(work / "system.txt"),
-           "AB_PI_BRIDGE": opts.bridge.url, "AB_PI_TASK": key, "AB_PI_MAX_STEPS": str(opts.max_steps)}
+           "AB_PI_BRIDGE": opts.bridge.url, "AB_PI_TASK": key, "AB_PI_MAX_STEPS": str(opts.max_steps),
+           "AB_PI_STRING_ARGS": "1" if opts.string_args else "0"}
     env.setdefault("OPENAI_API_KEY", "none")
     cmd = [opts.pi, "--mode", "json", "--print", "--session-dir", str(work / "sessions"), "--provider", PROVIDER,
            "--model", opts.model, *PI_FLAGS, "-e", str(HERE / "ab_pi_tools.ts")]
@@ -250,7 +308,8 @@ def run_task(row: dict, opts) -> dict:
            "end_state": state.get("_end_state"), "stop_reasons": tr.stop_reasons,
            "died_on_refusal": bool(tr.stop_reasons) and tr.stop_reasons[-1] == "refusal",
            "harness": "pi", "compactions": tr.compactions, "nudges": tr.nudges, "pi_retries": tr.retries,
-           "tool_calls_run": task["calls"], "truncated_tool_outputs": task["truncated"], "step_cap": tr.steps >= opts.max_steps,
+           "tool_calls_run": task["calls"],
+           "retyped_tool_calls": retyped_calls(tr.messages, opts.schemas) if opts.string_args else 0, "truncated_tool_outputs": task["truncated"], "step_cap": tr.steps >= opts.max_steps,
            "attempts": attempt, "wall_s": round(time.time() - t0, 1)}
     if tr.errors:
         out["errors"] = tr.errors
@@ -302,15 +361,16 @@ def main(argv=None) -> None:
     (work / "agent" / "settings.json").write_text(json.dumps(settings))
     (work / "tools.json").write_text(json.dumps([{"name": t.name, "description": t.description, "parameters": t.parameters}
                                                   for t in env.tool_defs]))
+    schemas = {t.name: t.parameters for t in env.tool_defs}
     opts = argparse.Namespace(
         pi=e.get("PI_BIN") or "pi", model=a.model, thinking=thinking, max_steps=a.max_steps, agent_dir=work / "agent",
         tools_file=work / "tools.json", workdir=work, bridge=Bridge(env, int(e.get("AB_PI_TOOL_OUTPUT_CAP") or 50000)),
         empty_nudges=int(e.get("PI_EMPTY_NUDGES") or 3), unparsed_retries=int(e.get("PI_UNPARSED_RETRIES") or 5),
         task_timeout=float(e.get("AB_PI_TASK_TIMEOUT") or 3 * 3600), attempts=3,
-        keep_workdirs=e.get("AB_PI_KEEP_WORKDIRS") == "1")
+        keep_workdirs=e.get("AB_PI_KEEP_WORKDIRS") == "1", string_args=use_string_args(e), schemas=schemas)
     print(f"Pi on {len(rows)} AutomationBench tasks ({a.domains}), {a.max_concurrent} at once, model {a.model} at "
           f"{a.base_url}, context {models['providers'][PROVIDER]['models'][0]['contextWindow']}, "
-          f"tool output cap {opts.bridge.cap}", flush=True)
+          f"tool output cap {opts.bridge.cap}" + (", string arguments restored" if opts.string_args else ""), flush=True)
     t0, lock, done = time.time(), threading.Lock(), []
 
     def one(row):
@@ -332,7 +392,8 @@ def main(argv=None) -> None:
     out = {"meta": {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": a.model, "toolset": "api", "domains": domains,
                     "total_tasks": len(tasks), "duration_seconds": time.time() - t0,
                     "benchmark_version": _read_benchmark_version(), "reasoning_effort": a.reasoning_effort,
-                    "max_steps": a.max_steps, "harness": "pi", "pi_settings": settings, "tool_output_cap": opts.bridge.cap},
+                    "max_steps": a.max_steps, "harness": "pi", "pi_settings": settings, "tool_output_cap": opts.bridge.cap,
+                    "string_args": opts.string_args},
            "tasks": tasks}
     Path(a.export_json).write_text(json.dumps(out))
     if not opts.keep_workdirs:
