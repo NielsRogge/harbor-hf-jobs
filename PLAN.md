@@ -1983,3 +1983,5 @@ Launched at once: api-dsf 6b2f82631ba84414f295a4d0, api-glm54 6b2f82631ba84414f2
 nemo-q4-gt 6b2f82631ba84414f295a4d6, then muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4 (H200). Only 2 RTX specs pending ahead of
 ab-top30, so the RTX rows start as RTX GPUs free up. H200 49-50/50, RTX 15/15. Watch: vLLM rows' reasoning-history preflight
 (hy41f-int4, nemo-mxfp4, muse15meta-nvfp4) with field reasoning_content; Modal/inferact 429s on the API rows.
+
+09:47 2026-12-26: RULE (user): always compute memory figures (GGUF/EXL3 min_vram_gb + min_unified_gb, vLLM vllm_mem; KV_SPLIT entry for each new base model) before publishing a local row, so every eval appears on the memory charts. Nanbeige rows were published without them (fix + publish guard in progress). AutomationBench decision: limits analysis ($S/ab_limits_report.md) shows the 50-step cap/context cost 0-1 pt per run; recommended keeping auto-bench; ab-top30 paused pending the user's call on order vs repeats.
