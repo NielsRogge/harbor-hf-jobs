@@ -120,6 +120,17 @@ class WiringTest(unittest.TestCase):
         self.assertTrue(cfg["priority"] and cfg["diagnostic"])
         self.assertEqual([(k, parse_settings(s)["JOB_FLAVOR"], p) for k, s, p in cfg["rows"]], [("qwen4-q8", "rtx-pro-6000", 1)])
 
+    def test_top30_suite(self):
+        from scripts.queue_suites import AB_TOP30, SUITES, parse_settings
+
+        cfg, ref = SUITES["ab-pi-top30"], SUITES["ab-top30"]
+        self.assertEqual(parse_settings(cfg["env"])["AGENT"], "pi")
+        self.assertFalse(cfg["priority"] or cfg["diagnostic"])
+        rows = {k: s for k, s, _ in cfg["rows"]}
+        self.assertEqual(set(rows), {"dsf-q2kxl", *AB_TOP30})
+        self.assertTrue(all(rows[k] == s for k, s, _ in ref["rows"]))
+        self.assertEqual(parse_settings(rows["dsf-q2kxl"])["N_CONCURRENT"], "6")
+
     def test_no_port_exposed_for_automationbench(self):
         sh = (ROOT / "scripts/launch_job.sh").read_text()
         self.assertIn('"$BENCHMARK" != automationbench ]]; then\n  EXPOSE_ARGS=(--expose 8080)', sh)
