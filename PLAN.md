@@ -2321,3 +2321,5 @@ NEXT: Puli 1.5 gap-tb41 (6b2ed3a6, 29/50 scored, 3.4%, small model) ends at its 
 its -full.json.gz traces when the job uploads them. No AutomationBench score published.
 GPU H200 50/50, RTX 15/15 (19:10). Busy slots 74% (151/204, 49 jobs, 18:45). Idle: rep3-deepswe dsfgsq-iq1m-6 (13/14, 0 in flight,
 last trial in a long command), gap-tb41 muse15gsq-iq2xs 8% / muse15meta-nvfp4 21%.
+
+19:42 2026-12-26: USER: keep N_CONCURRENT=4 agents per job for all rows (no raising it for small models). ~74-80% busy slots is expected (tool waits, start-up, tails).
