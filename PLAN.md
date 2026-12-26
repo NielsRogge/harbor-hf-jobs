@@ -2389,3 +2389,5 @@ AUTOMATIONBENCH (scores private: reported to the coordinator only, none here): 2
 the merged fix, r2 muse15meta-nvfp4 included). Still running: muse15ac-iq3srco 293, muse15ac-iq3xxs 293, muse15gsq-iq2s 287,
 DeepSeek h200x2 rows dsfgsq-iq1s 152, dsfgsq-iq1m 143, dsfgsq-iq2xxs 134, dsf-iq2xxs 133, dsf-q2kxl 124 (~13-15 tasks/h),
 dsf-iq1s 51 (since 17:51): the board waits for those (~12-19 h).
+
+22:24 2026-12-26: USER: AutomationBench board uses the top-30 default set like the other boards (scratchpad abboard/apply_ab.py + check_ab.js changed; dry run --early passed vs live 77ad6280). USER (going to sleep): OVERNIGHT MODE: decide autonomously within the standing rules, keep all GPUs busy and leave NO idle eval jobs: an hourly idle sweep runs besides the 3-hourly checks (stuck jobs with no requests and no trial progress for 45+ min: swap first, cancel, fix suite for the missing tasks).
