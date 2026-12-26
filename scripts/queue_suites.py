@@ -534,6 +534,30 @@ def _ab_settings(key, settings):
 
 SUITES["ab-top30"] = dict(SUITES["ab-probe"], priority=False, diagnostic=False, rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_TOP30)], key=_ab_order))
+# PAUSED (user, 2026-12-26 ~10:00: until it is decided whether AutomationBench runs with Pi instead of its own auto-bench
+# harness, "run more repeated attempts of models on DeepSWE and TB 2.1 and 4.1"): the ab-top30 rows below had launched by
+# then and keep running (their results stay as the auto-bench reference; a failed one is relaunched as before); every other
+# ab-top30 row is built "off" (OFF_KEYS below), so the queue never launches it. To resume: AB_TOP30_HOLD = False, rebuild
+# ab-top30 and swap the controller. The ab-probe jobs are not affected.
+AB_TOP30_HOLD = True
+AB_TOP30_LAUNCHED = ("api-dsf", "api-glm54", "nemo-q4-gt", "muse15-q8", "nemo-mxfp4", "nemo-q8-gt", "hy41f-int4", "muse15-q4",
+                     "q38fn-q4", "q38fn-q2", "dsf-iq2xxs", "muse15-q5km")
+AB_TOP30_PAUSED = tuple(k for k in AB_TOP30 if k not in AB_TOP30_LAUNCHED) if AB_TOP30_HOLD else ()
+# Third TB 4.1 attempt for the index top 30 (user, 2026-12-26 ~10:00, same message; Space index.json of 2026-12-26, the same
+# rows as ab-top30 + dsf-q2kxl): rows whose first TB 4.1 attempt is on the TB 4.1 board with a score. Each already has its
+# second attempt (tb41-pv2-<row>, 2026-12-21..23), so this is attempt 3: jobs rep3-tb41-pi-<row>, read as attempt 3 by
+# scripts/build_tb_json.py (runs.py BOARDS["tb41"]["repeats"]). Same settings, serving and flavor as the row's first attempt
+# (tb41-pv, new2-tb41-pi or mag-tb41-pi), except JOB_TIMEOUT=48h: first attempts often hit the 24h job limit and needed
+# tb41-res fix reruns (agent time limits per task are unchanged, 1x). Not priority; submitted after the DeepSWE / TB 2.1
+# repeats. Left out: rows whose first attempt is not on the board yet (gap-tb41-pi / nemogt-tb41-pi, running or unpublished;
+# hy41f-int4; nemogsq-iq2xxs, not queued) and muse15mag-iq3xxs (first attempt incomplete at 47/50: a repeat can't give it a
+# score). API row api-dsf: one cpu-basic job at its first attempt's request concurrency (inferact-vllm, no 429s on its TB 4.1
+# runs); api-glm54's first attempt is not on the board.
+REPEAT_TB41 = ["dsf-q2kxl", "api-dsf", "dsf-iq2xxs", "dsf-iq1s", "muse15-q8", "muse15-nvfp4", "muse15ac-q4km", "muse15-q4",
+               "muse15ac-q8", "muse15ac-iq3srco", "q38fn-q4", "muse15ac-iq3xxs", "q38fn-q2"]  # index order
+_TB41_FIRST = ("tb41-pv", "new2-tb41-pi", "mag-tb41-pi")
+SUITES["rep3-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, env=SUITES["tb41-pv"]["env"].replace(
+    "JOB_TIMEOUT=24h", "JOB_TIMEOUT=48h"), rows=[(k, _row_settings(k, _TB41_FIRST), 1) for k in REPEAT_TB41])
 # Rows at the end of the queue, not dropped: in every suite they come last and their specs are deferred and not
 # priority (scripts/queue_build.py), so they launch only when nothing else waits for that GPU kind. Submit the suites
 # holding them last.
@@ -552,7 +576,8 @@ OFF_QUEUE = ("sa27-",)
 # and uploaded their archives (22:10 / 22:14 on 12-25), but their jobs then ended in ERROR (exit 1), so the queue relaunched
 # them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
-            "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km")
+            "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
+            *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED))  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

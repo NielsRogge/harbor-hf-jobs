@@ -26,7 +26,10 @@ BOARDS = {
                             "n3nemo-tb41-pi", "nemogt-tb41-pi", "hy41-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
-                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}"),
+                 f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}",
+                 # Later attempts (gpu_queue suites rep<n>-tb41-pi, 2026-12-26): attempt n reads rep<n>-tb41-pi-<row>, then its
+                 # -fix[-<k>] reruns. Attempt 2 is the r2 run above where the row has one (every row queued so far).
+                 repeats=lambda k, n: f"rep{n}-tb41-pi-{k}", max_attempts=3),
 }
 # Suites whose rows go on the board one by one, as each is published (the others are not reviewed yet).
 SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "muse15gsq-iq2xs",
