@@ -1,24 +1,9 @@
-"""AutomationBench with the Pi agent: a drop-in for AutomationBench's `auto-bench` CLI (the flags evals/api/run.py passes,
-and the same --export-json file), that runs each task with Pi (pi.dev) instead of verifiers' tool loop.
-
-evals/api/local.py (AGENT=pi) runs it in AutomationBench's own environment, in place of auto-bench:
-    uv run --frozen python ab_pi.py --model M --base-url URL --domains finance --tasks a,b --export-json out.json ...
-so the 300-task subset, the per-domain jobs, the result files and summary.json are those of the auto-bench rows.
-
-Per task (fresh state, fresh Pi session, own temp dir):
-- the WorldState is built from the task as AutomationBenchEnv.setup_state builds it, and held here, in a bridge (a local
-  HTTP server) that runs each tool call with auto-bench's own code (AutomationBenchEnv's update_tool_args, call_tool and
-  error format), one call at a time per task;
-- Pi gets the task's 3 tools (api_search, api_fetch, base64_encode) as native tools with auto-bench's names, descriptions
-  and schemas (ab_pi_tools.ts, `pi -e`), no built-in tools (no shell, no files), the task's own system prompt word for
-  word and its user message, at the row's context window with Pi's compaction on (PI_CONTEXT_WINDOW, PI_RESERVE_TOKENS,
-  PI_KEEP_RECENT_TOKENS) and Pi's empty-reply / unparsed-reply nudges (PI_EMPTY_NUDGES, PI_UNPARSED_RETRIES);
-- the step budget is auto-bench's: at most --max-steps (50) model responses; the tool calls of the 50th are not run;
-- one tool result is at most AB_PI_TOOL_OUTPUT_CAP characters (default 50,000, 0 = no cap): a longer one is cut with a
-  marker saying so. auto-bench has no cap; the only context overflow seen on our serving was one 351k-token tool result;
-- grading is auto-bench's: rubric.partial_credit on the final WorldState (score), passed = score 1.0.
-A task whose Pi session ends on a model-server error (5xx, connection) is run again from scratch, up to 3 times.
-"""
+"""AutomationBench with Pi: a drop-in for the `auto-bench` CLI (the flags evals/api/run.py passes, the same
+--export-json file). local.py (AGENT=pi) runs it in AutomationBench's environment in place of auto-bench. Per task: a fresh
+WorldState (as AutomationBenchEnv.setup_state) held in a local HTTP bridge that runs each tool call with auto-bench's code;
+a fresh Pi session with the 3 tools as native tools (ab_pi_tools.ts), no built-in tools, the task's own prompts, Pi's
+compaction and nudges; at most --max-steps model responses; one tool result cut at AB_PI_TOOL_OUTPUT_CAP chars (50,000);
+graded with auto-bench's rubric.partial_credit. A model-server error reruns the task (up to 3 times). See PR #128."""
 from __future__ import annotations
 
 import argparse
@@ -40,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED, UNPARSED_NUDGE, config  # noqa: E402
+from harbor_hf.pi_config import text_of as _text  # noqa: E402
 
 STOP = {"toolUse": "tool_calls", "stop": "stop", "length": "length", "error": "error", "aborted": "aborted"}
 PI_FLAGS = ["--no-builtin-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
@@ -53,14 +39,9 @@ def truncate(text: str, cap: int) -> tuple[str, bool]:
             " Ask for less at once (filters, fields, a smaller page) to see the rest.]"), True
 
 
-def _text(content) -> str:
-    if isinstance(content, str):
-        return content
-    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict) and c.get("type") == "text")
 
 
 class Bridge:
-    """The tasks' WorldStates, and their tool calls run with auto-bench's code, behind a local HTTP endpoint."""
 
     def __init__(self, env, cap: int):
         self.env, self.cap, self.tasks = env, cap, {}
@@ -107,7 +88,7 @@ class Bridge:
 
 
 class Transcript:
-    """Reads Pi's JSON event stream: the messages in auto-bench's export format, steps, tokens, stop reasons."""
+    """Pi's JSON events -> auto-bench's export fields."""
 
     def __init__(self):
         self.messages, self.stop_reasons, self.errors, self.empty = [], [], [], []
@@ -191,7 +172,7 @@ class Transcript:
 
 
 def run_pi(work: Path, system: str, user: str, key: str, opts) -> Transcript:
-    """One task in one Pi session: the first prompt, then nudges after an empty or unparsed reply (as harbor_hf/pi_agent.py)."""
+    """One task in one Pi session: the prompt, then nudges after an empty or unparsed reply (as pi_agent.py)."""
     (work / "system.txt").write_text(system)
     env = {**os.environ, "PI_CODING_AGENT_DIR": str(work / "agent"), "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1",
            "PI_TELEMETRY": "0", "AB_PI_TOOLS": str(opts.tools_file), "AB_PI_SYSTEM": str(work / "system.txt"),
@@ -229,13 +210,11 @@ def run_task(row: dict, opts) -> dict:
     from automationbench.rubric import partial_credit
     from automationbench.runner import compute_allowed_services, strip_none_values
     from automationbench.schema.world import WorldState
-    from automationbench.task_contract import TASK_CONTRACT_SCHEMA, task_contract_sha256
 
     raw = json.loads(row["info"]) if isinstance(row["info"], str) else row["info"]
     prompt = [{k: v for k, v in m.items() if v is not None} for m in row["prompt"]]
     system = "\n\n".join(m["content"] for m in prompt if m["role"] == "system")
     user = "\n\n".join(m["content"] for m in prompt if m["role"] == "user")
-    contract = task_contract_sha256(example_id=row.get("example_id"), prompt=prompt, info=raw)
     t0 = time.time()
     for attempt in range(1, opts.attempts + 1):
         # As AutomationBenchEnv.setup_state: None values stripped, allowed services derived, a fresh world.
@@ -270,7 +249,7 @@ def run_task(row: dict, opts) -> dict:
            # as auto-bench: the tool calls of a response past the step budget are not run, nor counted
            "num_tool_calls": tr.tool_calls - (tr.last_calls if tr.steps >= opts.max_steps else 0), "num_model_calls": len(tr.stop_reasons),
            "model_time_s": round(tr.model_time_s, 3), "tool_time_s": round(task["tool_time_s"], 3), "steps": tr.steps,
-           "messages": prompt + tr.messages, "task_contract_schema": TASK_CONTRACT_SCHEMA, "task_contract_sha256": contract,
+           "messages": prompt + tr.messages,
            "end_state": state.get("_end_state"), "stop_reasons": tr.stop_reasons,
            "died_on_refusal": bool(tr.stop_reasons) and tr.stop_reasons[-1] == "refusal",
            "harness": "pi", "compactions": tr.compactions, "nudges": tr.nudges, "pi_retries": tr.retries,
@@ -283,12 +262,8 @@ def run_task(row: dict, opts) -> dict:
     return out
 
 
-def tool_defs(env) -> list[dict]:
-    return [{"name": t.name, "description": t.description, "parameters": t.parameters} for t in env.tool_defs]
-
-
 def main(argv=None) -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", required=True)
     p.add_argument("--base-url", required=True)
     p.add_argument("--domains", required=True)
@@ -299,11 +274,7 @@ def main(argv=None) -> None:
     p.add_argument("--reasoning-effort")
     p.add_argument("--api-key-var", default="OPENAI_API_KEY")
     p.add_argument("--headers", action="append", default=[], metavar="KEY=VALUE")
-    # auto-bench flags run.py passes that mean nothing here (Pi sets its own max tokens: PI_MAX_TOKENS).
-    p.add_argument("--api")
-    p.add_argument("--toolset", default="api", choices=["api"])
-    p.add_argument("--extra-body")
-    a = p.parse_args(argv)
+    a, _ = p.parse_known_args(argv)  # auto-bench flags with no meaning here (--api, --toolset api, --extra-body)
 
     from datasets import Dataset
     from automationbench.domains import get_combined_dataset
@@ -330,7 +301,8 @@ def main(argv=None) -> None:
     (work / "agent").mkdir()
     (work / "agent" / "models.json").write_text(json.dumps(models))
     (work / "agent" / "settings.json").write_text(json.dumps(settings))
-    (work / "tools.json").write_text(json.dumps(tool_defs(env)))
+    (work / "tools.json").write_text(json.dumps([{"name": t.name, "description": t.description, "parameters": t.parameters}
+                                                  for t in env.tool_defs]))
     opts = argparse.Namespace(
         pi=e.get("PI_BIN") or "pi", model=a.model, thinking=thinking, max_steps=a.max_steps, agent_dir=work / "agent",
         tools_file=work / "tools.json", workdir=work, bridge=Bridge(env, int(e.get("AB_PI_TOOL_OUTPUT_CAP") or 50000)),
@@ -358,16 +330,10 @@ def main(argv=None) -> None:
     with ThreadPoolExecutor(max(1, a.max_concurrent)) as pool:
         results = list(pool.map(one, rows))
     tasks = [dict(r, id=i + 1) for i, r in enumerate(r for r in results if r)]
-    n = len(tasks) or 1
     out = {"meta": {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": a.model, "toolset": "api", "domains": domains,
                     "total_tasks": len(tasks), "duration_seconds": time.time() - t0,
                     "benchmark_version": _read_benchmark_version(), "reasoning_effort": a.reasoning_effort,
-                    "max_steps": a.max_steps, "harness": "pi", "pi_settings": settings,
-                    "pi_model": models["providers"][PROVIDER]["models"][0], "tool_output_cap": opts.bridge.cap},
-           "summary": {"avg_score": sum(t["score"] for t in tasks) / n, "pass_rate": sum(t["passed"] for t in tasks) / n,
-                       "passed_count": sum(t["passed"] for t in tasks), "failed_count": sum(not t["passed"] for t in tasks),
-                       "total_compactions": sum(t["compactions"] for t in tasks),
-                       "step_cap_hits": sum(t["step_cap"] for t in tasks)},
+                    "max_steps": a.max_steps, "harness": "pi", "pi_settings": settings, "tool_output_cap": opts.bridge.cap},
            "tasks": tasks}
     Path(a.export_json).write_text(json.dumps(out))
     if not opts.keep_workdirs:

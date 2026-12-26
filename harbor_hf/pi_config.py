@@ -1,5 +1,4 @@
-"""Pi's config (models.json, settings.json) and nudge texts, without Harbor: harbor_hf/pi_agent.py (DeepSWE, Terminal-Bench)
-and evals/api/ab_pi.py (AutomationBench with Pi, run in the GPU job itself) both use them."""
+"""Pi's config and nudge texts, without Harbor (harbor_hf/pi_agent.py, evals/api/ab_pi.py)."""
 from __future__ import annotations
 
 import re
@@ -23,8 +22,7 @@ SERVER_ERROR = re.compile(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service 
 def config(model_id: str, base_url: str, effort: str = "", context_window: int = 262144, max_tokens: int = 32768,
            reserve_tokens: int = 16384, keep_recent_tokens: int = 20000, images: bool = False,
            api_key: str = "OPENAI_API_KEY", headers: dict | None = None) -> tuple[dict, dict, str | None]:
-    """(models.json, settings.json, --thinking level or None) for one OpenAI Chat Completions model. Pi compacts the
-    conversation on its own when it nears context_window (summarising older turns, keeping keep_recent_tokens)."""
+    """(models.json, settings.json, --thinking level or None) for one OpenAI Chat Completions model."""
     model: dict = {"id": model_id, "reasoning": True, "contextWindow": int(context_window),
                    "maxTokens": int(max_tokens), "input": ["text", "image"] if images else ["text"]}
     compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
@@ -48,3 +46,10 @@ def config(model_id: str, base_url: str, effort: str = "", context_window: int =
                                "keepRecentTokens": int(keep_recent_tokens)},
                 "enableInstallTelemetry": False}
     return models, settings, thinking
+
+
+def text_of(content) -> str:
+    """The text of a Pi message's content (a string or a list of blocks)."""
+    if isinstance(content, str):
+        return content
+    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict) and c.get("type") == "text")

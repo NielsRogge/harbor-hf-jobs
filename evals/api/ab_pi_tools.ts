@@ -1,11 +1,6 @@
-// AutomationBench's API tools as native Pi tools (evals/api/ab_pi.py loads this with `pi -e`).
-//
-// The tools (api_search, api_fetch, base64_encode) are declared with auto-bench's own names, descriptions and JSON
-// schemas (AB_PI_TOOLS, written by ab_pi.py from AutomationBenchEnv.tool_defs). Each call goes to ab_pi.py's bridge
-// (AB_PI_BRIDGE), which runs it on the task's WorldState with auto-bench's code and returns the tool message text.
-// The system prompt is the task's own (AB_PI_SYSTEM), word for word, instead of Pi's coding-agent prompt.
-// Step budget, as auto-bench's --max-steps: at most AB_PI_MAX_STEPS model responses (AB_PI_STEPS_DONE already used by
-// earlier invocations of the same session); the tool calls of a response past the budget are not run and the run ends.
+// AutomationBench's API tools as native Pi tools (evals/api/ab_pi.py: `pi -e`), with auto-bench's names, descriptions and
+// schemas (AB_PI_TOOLS). Calls go to ab_pi.py's bridge (AB_PI_BRIDGE). The system prompt is the task's (AB_PI_SYSTEM).
+// At most AB_PI_MAX_STEPS model responses: the tool calls of the last one are not run and the run ends.
 import { readFileSync } from "node:fs";
 
 export default function (pi: any) {
