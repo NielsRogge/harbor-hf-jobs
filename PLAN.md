@@ -2251,3 +2251,6 @@ SWAP swap_abfix.sh (rebuild_submit_wt.sh backup .bak-abfix: build ab-pi-top30-fi
 NEW CONTROLLER 6b2fbfe91ba84414f296b5a1 (dry 6b2fbfbb; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 +
 the dry; 334 specs, request ~225 KiB), READY 13:24, sources retired, replaced 6b2fbaa4. Fix job 6b2fc022b24e6835cb6c685b
 launched 13:24.
+13:45 2026-12-26: ab-pi-top30-api-dsf-fix (6b2fc022) COMPLETED: 11/11 tasks, all ended on a model stop (3 rode out 429s on the
+new retries), 8/11 passed. Merged (evals/api/ab_merge.py --upload -> ab-pi-top30-api-dsf-fix/attempt-1/merged-summary.json):
+api-dsf AutomationBench with Pi = 63.3% (190/300, CI 57.7-68.6, partial credit 89.8; was 61.0% with the 429 losses).
