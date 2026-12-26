@@ -2254,3 +2254,11 @@ launched 13:24.
 13:45 2026-12-26: ab-pi-top30-api-dsf-fix (6b2fc022) COMPLETED: 11/11 tasks, all ended on a model stop (3 rode out 429s on the
 new retries), 8/11 passed. Merged (evals/api/ab_merge.py --upload -> ab-pi-top30-api-dsf-fix/attempt-1/merged-summary.json):
 api-dsf AutomationBench with Pi = 63.3% (190/300, CI 57.7-68.6, partial credit 89.8; was 61.0% with the 429 losses).
+14:30 2026-12-26: JOB ARCHIVE HEADROOM (PR, branch claude/archive-budget-headroom). Jobs' code archive (CODE_B64_*, also sent
+once in the controller request) is now built by scripts/job_archive.py (launch_job.sh runs it): the same git archive of
+scripts/job_archive.txt, with Python comments / function+method docstrings / module docstrings of modules that don't read
+__doc__ blanked, and whole-line shell (outside heredocs) and YAML comments blanked; line numbers and columns unchanged, each file
+checked (syntax tree, bash declare -f, YAML load) or shipped as is. models.yaml, models.py and deferred_low.json no longer ship
+(only the queue build and board scripts read them). Shipped: 198,376 -> 136,384 base64 chars; budget still 200,000
+(tests/test_job_archive.py now measures the real payload). Notes no longer cost budget: write comments and docstrings where
+they help, in the files themselves (nothing was moved out; no comment trimming needed). Next controller swap picks it up.
