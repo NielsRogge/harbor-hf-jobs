@@ -76,6 +76,43 @@ class NightFixSuitesTest(unittest.TestCase):
             self.assertEqual([(p[3], p[4]) for p in plan], [(job, tasks)])
 
 
+class NanbeigeQ4FixTest(unittest.TestCase):
+    """2026-12-26: Nanbeige Q4_K_M DeepSWE fix parts, and the two Nanbeige TB 2.1 reruns taken off the queue."""
+
+    def test_q4km_fix_parts_are_read_after_the_row(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        from scripts.build_leaderboard.runs import DEEPSWE_ATTEMPT1
+        cfg = SUITES["nanbq4-deepswe-pi-fix"]
+        self.assertEqual([r[0] for r in cfg["rows"]], ["nanb43-q4km"])
+        self.assertEqual(parse_settings(cfg["rows"][0][1]).get("JOB_FLAVOR"), "rtx-pro-6000")
+        tasks = [f"t{i}" for i in range(25)]
+        plan = list(plan_parts("nanbq4-deepswe-pi-fix", cfg, fix={"nanb43-q4km": tasks}))
+        self.assertEqual([p[3] for p in plan], [f"nanb-deepswe-pi-nanb43-q4km-fix-{i}" for i in (1, 2, 3)])
+        self.assertEqual(sorted(t for p in plan for t in p[4]), sorted(tasks))
+        self.assertTrue(all(len(p[4]) <= 10 for p in plan))
+        self.assertIn("nanb-deepswe-pi-{k}-fix[n]", DEEPSWE_ATTEMPT1)
+
+    def test_nanbeige_tb21_reruns_are_off(self):
+        from scripts.queue_suites import OFF_KEYS
+        self.assertIn("nanbf16-tb21-pi__nanb43-q8", OFF_KEYS)
+        self.assertIn("nanbf16-tb21-pi__nanb43-q4km", OFF_KEYS)
+
+
+class GlmRepFixTest(unittest.TestCase):
+    """2026-12-26: GLM-5.4's repeat DeepSWE trials lost to provider 429s are ungraded and rerun as rep<n>-...-fix."""
+
+    def test_glm_rep_fix_suites(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        from harbor_hf import grading
+        for a in (2, 3):
+            cfg = SUITES[f"rep{a}glm-deepswe-pi-fix"]
+            self.assertEqual([r[0] for r in cfg["rows"]], ["api-glm54"])
+            self.assertEqual(parse_settings(cfg["rows"][0][1])["N_CONCURRENT"], "4")
+            plan = list(plan_parts(f"rep{a}glm-deepswe-pi-fix", cfg, fix={"api-glm54": list("abcdefghijkl")}))
+            self.assertEqual([p[3] for p in plan], [f"rep{a}-deepswe-pi-api-glm54-fix-1", f"rep{a}-deepswe-pi-api-glm54-fix-2"])
+            self.assertTrue(grading.server_error_trials()[f"rep{a}-deepswe-pi-api-glm54-1"])
+
+
 class SabiNoemaTest(unittest.TestCase):
     def test_full_evals_run_on_one_h200_at_full_context(self):
         from scripts.queue_suites import SUITES, parse_settings
