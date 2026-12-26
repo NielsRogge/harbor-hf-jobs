@@ -2341,3 +2341,5 @@ suite ab-pi-top30-r2 (priority) -> job ab-pi-top30-r2-muse15meta-nvfp4. SWAP swa
 18,849 calls (write content / edit given as JSON), so their scores stand. No AutomationBench score published.
 
 19:50 2026-12-26: USER: OK to keep the ab-pi-top30-r2 muse15meta-nvfp4 rerun on H200 (spilled from RTX); no RTX rerun needed.
+
+21:35 2026-12-26: USER: publish an AutomationBench leaderboard (separate tab, NOT in the index) once ALL ab-pi-top30 rows have finished 300/300 (incl. r2 muse15meta-nvfp4 and the merged api-dsf fix). Board being prepared (claude/automationbench-board; publish script in <scratchpad>/abboard/). USER: queue AngelSlim/Hy4.1-flash-GGUF (supersedes the earlier "official INT4 only" note for these files): needs llama.cpp PR #32517 build; probe Q4_K_M first.
