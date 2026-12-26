@@ -521,6 +521,15 @@ SUITES["n2-probe"] = dict(SUITES["sabi-probe"], rows=[
 # both tool-call rewrites off; serve_fermion.sh defaults), one RTX PRO 6000 per job. DeepSWE (all 113, 4 jobs; ROW_TASKS) and
 # TB 2.1, not priority: submitted with the rq rows, after the fix suites and AutomationBench with Pi, ahead of the repeats.
 # TB 4.1 only if TB 2.1 >= 20%. Jobs n2-<suite>-neutrino2[-<n>].
+# AngelSlim Hy4.1-flash GGUF (user, 2026-12-26 ~20:30: "queue AngelSlim/Hy4.1-flash-GGUF"; llama.cpp PR #32517 build, see
+# models.yaml): a probe before any eval, like sabi-probe: Q4_K_M on one H200 (97.8 GiB of weights on the GPU, the 59 GiB Engram
+# table read lazily from host RAM), bench_llama.py at 1 and 4 requests first, then the 8 TB 2.1 tasks of sabi-probe with Pi.
+# Pass: loads, preflight keep, no empty/unparsed replies, a sane score next to the INT4 row, >= ~20 tok/s per request at 4.
+# Priority, diagnostic. Job hy41ag-probe-hy41ag-q4km.
+SUITES["hy41ag-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
+    for k, s, p in models.rows("hy41ag-q4km")])
 _N2 = models.rows("neutrino2")
 SUITES["n2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_N2, priority=False)
 SUITES["n2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_N2, priority=False)
