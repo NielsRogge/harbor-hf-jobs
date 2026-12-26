@@ -2385,7 +2385,7 @@ LOW SCORES: no deferral. gap-tb41 tcap-nvfp4-xhigh 2/37 = 5.4% (first attempt, o
 2/41); muse15ac-gsqiq2xxss 1/20 = 5.0% (small model, runs to the end); rep3-tb41 q38fn-q2 1/14 (later attempt, < 25 tasks). No cancels.
 GPU H200 50/50, RTX 15/15 (22:20). Busy slots 73% (158/216, 56 jobs, 21:40); idle tails: rep3-deepswe dsfgsq-iq1s-6 14/14 done,
 uploaded, exiting; gap-tb41 rows 21-33% (long TB 4.1 tasks).
-AUTOMATIONBENCH (scores private: reported to the coordinator only, none here): 22 of 30 ab-pi-top30 rows at 300/300 (api-dsf via
+AUTOMATIONBENCH (scores private: reported to the coordinator only, none here): 21 of 30 ab-pi-top30 rows at 300/300 (api-dsf via
 the merged fix, r2 muse15meta-nvfp4 included). Still running: muse15ac-iq3srco 293, muse15ac-iq3xxs 293, muse15gsq-iq2s 287,
 DeepSeek h200x2 rows dsfgsq-iq1s 152, dsfgsq-iq1m 143, dsfgsq-iq2xxs 134, dsf-iq2xxs 133, dsf-q2kxl 124 (~13-15 tasks/h),
 dsf-iq1s 51 (since 17:51): the board waits for those (~12-19 h).
