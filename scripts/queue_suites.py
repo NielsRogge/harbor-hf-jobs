@@ -467,7 +467,11 @@ SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=Tr
 # >= 20%. Jobs rq-<suite>-<row>[-<n>].
 # 2026-12-25 ~22:30 (overnight decision, pre-approved by the user if the #82 probe was clean): Sabi-Noema-1.5 Q8_0 (sabicap,
 # LoopRes R=2, patched llama.cpp) joins them after the probe (sabi-probe) came back clean, on one H200 per job.
-_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8")
+# 2026-12-26 ~11:10 (user: "can we queue ...NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (other quants)?"): the repo's other three
+# builds, IQ3_XXS / IQ2_S / IQ2_XS, join as first attempts with the same spec as nemogsq-iq3s / -iq2xxs (one RTX PRO 6000,
+# 4 DeepSWE jobs each; TB 4.1 only if TB 2.1 >= 20%). They follow the fix suites and AutomationBench with Pi, ahead of the
+# repeats (submit order).
+_RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs")
 SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ, priority=False)
 SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ, priority=False)
 # 2026-12-26 ~07:00 (overnight decision): NemoChonk GSQ-RCO IQ3_S's DeepSWE run ended at 109 of 113 graded (kombu x2, pebble
