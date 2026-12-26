@@ -738,7 +738,8 @@
 # served by llama.cpp cbe28bb3c + the repo's llama_cpp_loopres.patch (reviewed: <scratchpad>/sabi_patch_review.md), built by
 # a CPU job into the private OpenEvals/llama-cpp-loopres-build; the log must show `loopres = R=2`. KV: 24 attention layers,
 # 96 KiB/token at f16, so 4 x 262144 does not fit next to the weights on an RTX PRO 6000: the probe row uses 4 x 131072.
-# Card sampling (temp 1.0, top-p 0.95, top-k 20: the default). Probe only (suite sabi-probe), no board yet.
+# Card sampling (temp 1.0, top-p 0.95, top-k 20: the default). Probe: suite sabi-probe; full evals: row sabi15-q8 (on the boards
+# from 2026-12-26; min. memory: scripts/gguf_memory.py --kv sabi-noema-1.5).
 - env:
     GGUF_REPO: sabicap/sabi-noema-1.5-GGUF
     LLAMA_BUILD_REPO: OpenEvals/llama-cpp-loopres-build
