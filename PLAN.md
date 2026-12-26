@@ -2323,3 +2323,19 @@ GPU H200 50/50, RTX 15/15 (19:10). Busy slots 74% (151/204, 49 jobs, 18:45). Idl
 last trial in a long command), gap-tb41 muse15gsq-iq2xs 8% / muse15meta-nvfp4 21%.
 
 19:42 2026-12-26: USER: keep N_CONCURRENT=4 agents per job for all rows (no raising it for small models). ~74-80% busy slots is expected (tool waits, start-up, tails).
+
+19:40 AB META NVFP4 FIX (2026-12-26, helper; PR #143 merged ee04505). ab-pi-top30-muse15meta-nvfp4 (6b2fee9c, 20/110 pass, 18%;
+60 of the first 77 at the 50-step cap, 48 past it, up to 84 steps): NOT the model. vLLM's MuseGlimmerToolParser (PR #75696 head
+ae66c5e) has _preserve_string_parameters = False, so it JSON-decodes every argument whatever the schema says. AutomationBench's
+api_fetch takes params/body as JSON text (anyOf string|null), so they reached Pi as objects and every call with them failed Pi's
+validation ("params: expected string, got object"). Pi runs no tool_call hook for a call that fails validation, so the step
+budget leaked. Reproduced with Pi 1.10.0 + a mock server (0/2 calls run -> 2/2 with the fix). Fix: ab_pi_tools.ts
+prepareArguments restores string args (vLLM's convert_value rule) when AB_PI_STRING_ARGS=1, set by ab_pi.py for vLLM rows whose
+parser is in DECODE_ALL_PARSERS (muse_glimmer); the step budget also aborts at message_end; per-task retyped_tool_calls.
+Queue: ab-pi-top30__muse15meta-nvfp4 in OFF_KEYS (results kept in ab-pi-top30-muse15meta-nvfp4/, never deleted); rerun as new
+suite ab-pi-top30-r2 (priority) -> job ab-pi-top30-r2-muse15meta-nvfp4. SWAP swap_abr2.sh (rebuild_submit_wt.sh backup
+.bak-abr2: + build ab-pi-top30-r2, submitted after nemotpl-deepswe-pi): NEW CONTROLLER 6b301770b24e6835cb6d743e (dry 6b301742,
+291 specs, ~161 KiB), READY 19:37, sources retired, replaced 6b300df2; old AB job cancelled 19:38 after the swap. Rerun
+6b3017aa1ba84414f297b5b9 spilled to one H200 (RTX was 15/15). First 5 tasks: 2 pass, 9-22 steps, all stop (same tasks before:
+0/5, 51-54 steps). Same row env in its DeepSWE/TB/TB 4.1 specs (no diffs); those traces show the same decoding only 3 times in
+18,849 calls (write content / edit given as JSON), so their scores stand. No AutomationBench score published.
