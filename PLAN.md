@@ -1893,3 +1893,40 @@ within ~2 h. Requests: rq-tb21 nemogsq-iq3s 67/88, nemogsq-iq2xxs 72/88, qwen4or
 (16 passed, 2 agent time-outs; ~7 tasks/h -> ~12 h), DeepSWE parts 3-6 trials each in 2.5 h (~12 h per part), 17-25 tok/s per
 request at 3-4 in flight, preflight keep on all. When they publish: SUITE_ROWS["rq-tb21-pi"] += the rows; new orgs
 (oracomputing "Ora Computing", sabicap) need logo/colour/name.
+
+03:38 CHECK (2026-12-26, helper; Space 26767a80, built from 5ba5f2ff; PRs #120, #121; scripts <scratchpad>/c0338). PUBLISHED:
+DeepSWE Nanbeige4.3-3B BF16 (vLLM) with its fix run (6b2eedcd): 19/113 = 16.8%, 113/113 graded (29 agent time-outs, all graded 0),
+80.9 H200-h incl. the fix job (costs_pigpu/tokens key PI-NANB43-BF16 recollected over all 5 jobs; no other key changed); live
+results.json kept except that row (grade_results_json would have reset GigaChat's hand-set unscored_tasks). TB 2.1 (PR #120,
+SUITE_ROWS rq-tb21-pi += nemogsq-iq3s, nemogsq-iq2xxs): NemoChonk GSQ-RCO IQ3_S 86.4 (#3 on the board), IQ2_XXS 81.8, 88/88 each,
+ISTA-DASLab (logo/colour already there); board only, DeepSWE still running (iq3s part 4, iq2xxs parts 1-4). Index: Nanbeige BF16
+#78 (16.8 / 47.1, 31.95); NemoChonk UD-Q4_K_XL 75.95 -> 76.4 (#6; DeepSWE att. 2, TB 2.1 att. 2-3), UD-Q8_K_XL 74.15 -> 74.45 (#9,
+TB 2.1 att. 2); 89 ranked. index.html: Nanbeige BF16 row note (113/113), NemoChonk GSQ-RCO model note. Ties + speed rebuilt; light/dark
+local and live: no JS errors; all published files equal HEAD. NOTE for builders: copy <scratchpad>/wt/queue into the build worktree
+first (without it the dsfgsq TB 2.1 rows lose their runs). Not published yet: Nanbeige Q4_K_M DeepSWE (fix parts 1-3 running), GLM
+rep2/rep3 fixes (rep2 91/113, rep3 90/113 graded; 2 + 2 fix jobs running), q38fn-q2 rep3 (already counted at 00:38), qwen4ora-2p6 /
+sabi15-q8 TB 2.1 (59 / 34 of 88), TB 4.1 gaps (all running).
+FIX (PR #121): NemoChonk MXFP4 rep2 DeepSWE ended at 109/113 graded (kombu x2 + pebble sandbox deaths, langchain verifier timeout):
+suite rep2-deepswe-pi-fix, job rep2-deepswe-pi-nemo-mxfp4-fix (h200, vLLM high, 4 tasks on cpu-xl, priority;
+<scratchpad>/nemo_mxfp4_rep2_fix.json). Swap swap_0338.sh (rebuild_submit_wt.sh backup .bak-0338: build line + submit after
+rep3-deepswe-pi-fix): NEW CONTROLLER 6b2f3f82b24e6835cb6a890a (dry 6b2f3f581ba84414f294e86b; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 340 specs, request ~219 KiB), READY, sources retired, one controller. Other ended
+repeats under the minimum: qwen4-exl3 rep3 DeepSWE 109 and gsq-iq3xxs rep3 TB 2.1 78 (outside the top 30: left).
+SCANS: H200 50/50, RTX 15/15; busy slots 61% (140/229, 56 jobs). gap-tb41 tcap-fp8-xhigh (6b2ed3a5) is NOT stuck: 48/50 trials
+done (45 scored, 4.4%), idle at the end: left to finish (no cancel). Idle > 1h: gap-tb41-pi-puli15 (6b2ed3a6): 10/50 done (all 0),
+4 trials started ~00:10 with no model request since (vLLM 0 running): watch; if still no trial by 06:38, cancel and let it relaunch.
+hy41-tb41 (6b2e55e2): 34/50 after 16 h, 24h limit at ~11:39 -> may be cut (needs a fix suite then). rep2-deepswe dsfgsq-iq2xxs-6:
+13 done, idle (finishing). New ERRORs since 00:38: none in queue jobs beyond the known Nanbeige Q4_K_M parts 3-4 (24h); 21
+leaked cpu-basic TB sandboxes from 12-25 00:46-03:39 at the 24h limit; one DeepSWE sandbox OOMKilled (pebble-durability-wait-apis).
+GLM fix runs: no provider 429s (3 ended fix runs: every trial's last reply is stop/length; only Hub 429s on live sync). Queue
+pending ~248 (H200: 19 h200 + 38 h200x2 jobs; RTX ~195): no kind runs dry within 3 h, nothing added.
+AUTOMATIONBENCH probes: dsf-q2kxl (h200x2) ~78/300 after ~6.5 h (~12/h -> ~25 h wall, ~50 H200-h), pass ~0.65 so far; nanb43-bf16v
+(RTX) ~58/300 (~9.5/h -> ~31 h), pass ~0.6; parse_errors 0 on both. qwen4-q8 done 53.0% (3.07 RTX-h). TOP-30 PLAN (recommendation,
+NOT queued): API rows api-dsf, api-glm54 at default effort (no GPU). RTX PRO 6000, one per job: the 14 Muse/ThinkingCap rows
+(muse15-q5km, -nvfp4, -q5kxl, gsq-iq3s/iq3xxs/iq2xs/iq2s, meta-nvfp4, ac-q4km/q8/iq3srco/iq3xxs, mag-iq3xxs, tcap-nvfp4-xhigh),
+~3-5 RTX-h each (qwen4-q8 probe: 3.1) -> ~45-70 RTX-h. One H200 each: nemo-q4-gt, nemo-q8-gt, nemo-mxfp4, hy41f-int4, muse15-q8,
+muse15-q4, q38fn-q4, q38fn-q2, ~3-10 H200-h each -> ~40-60 H200-h. h200x2: dsf-iq2xxs, dsf-iq1s, dsfgsq-iq2xxs, dsfgsq-iq1m,
+dsfgsq-iq1s (dsf-q2kxl = the running probe), ~50 H200-h each -> ~250 H200-h. Total ~300 H200-h + ~60 RTX-h; the DSF rows are 80%
+of it: the probe runs 6 domains x 1 task on 4 llama.cpp slots, so 6 slots (or 2 jobs of 3 domains) would cut their wall time.
+Order: RTX rows first (cheap), then the single-H200 rows, DSF last. Requests: qwen4ora-2p6 TB 2.1 59/88, DeepSWE 4 parts running;
+sabi15-q8 TB 2.1 34/88 (mean ~0.77), DeepSWE parts 8-17 scored each; nemogsq-iq2xxs DeepSWE parts 14-20 each.
