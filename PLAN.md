@@ -2093,8 +2093,8 @@ Licence still Fermion Community 1.1 (evaluation by any organisation 30 days from
 benchmark results allowed; publications must name Neutrino-2 and Fermion Research). Max context 131,072 (no 262K).
 PROBE: suite n2-probe (priority, diagnostic; swap swap_n2.sh, rebuild_submit_wt.sh backup .bak-n2, controller 6b2f92f5 at 10:12,
 dry 6b2f92c7, request ~216 KiB, READY, sources retired), job n2-probe-neutrino2 6b2f99d0b24e6835cb6bf904 (rtx-pro-6000, 10:45-11:23):
-8 TB 2.1 sabi-probe tasks 7/8 = 87.5%, 8/8 scored, 0 errored, 0 Body Timeout Errors, 0 empty replies / unparsed nudges, all 261
-requests 200; regex-log 0 (genuine fail); git-multibranch hit the agent timeout on a blocking python socket server it started
+8 TB 2.1 sabi-probe tasks 7/8 = 87.5%, 8/8 scored, 0 errored, 0 Body Timeout Errors, 0 empty replies / unparsed nudges, 261 requests
+served with no error lines in the server log; regex-log 0 (genuine fail); git-multibranch hit the agent timeout on a blocking python socket server it started
 (scored 1.0). Reasoning history: preflight cannot render on fermion (no render endpoint); offline render of the served
 (bundled, identical) template with reasoning_content (the field the server streams, Pi echoes) = keep. Speed: 1 request ~131
 tok/s decode (server log; bench 117-138 at 16K/64K), 4 requests 65-68 tok/s each; batch stats over the run 173 tok/s aggregate.
