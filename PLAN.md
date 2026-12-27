@@ -2693,3 +2693,38 @@ GPU H200 50/50, RTX 15/15 (09:46, 10:32). Busy slots 52% (113/216, 57 jobs). QUE
 DISK: the container disk was full at 09:50 (cp failed); freed 12 GB by deleting day-old blobs of the local HF cache of
 OpenEvals/deep-swe-harbor-traces (re-downloadable). Watch disk use.
 AUTOMATIONBENCH: publish_ab.sh exit 3 (25 of 31 rows at 300/300). Scores not here.
+
+11:30 2026-12-27 VERIFY FINDINGS ACTED ON (first live run of the verify check; PRs #159 and #160, merged into this branch at 1f18b68e
+/ 4cbf3b74; PR #158 (verify skill) merged by the coordinator at 823eae59).
+TOP-30 RULE (live index.json of the 10:02 publish): OFF_KEYS += rep3-tb21-pi__nvfp4 (Qwen4 NVFP4 vLLM, #37), rep3-tb21-pi__tcap-nvfp4-xhigh
+and rep3-deepswe-pi__tcap-nvfp4-xhigh-1..8 (ThinkingCap NVFP4 xhigh, #42). All were pending; nothing cancelled. rep3-deepswe nvfp4 had
+already completed (kept). Still queued at #32-35 (verify WARN, not FAIL): muse15ac-iq3srco #32, q38fn-q4 #33, q38fn-q2 #34,
+muse15ac-iq3xxs #35.
+USER DECISION (2026-12-27 ~11:45, "Ok"): DROP the tb41-pv2-rest specs of muse15ac-iq2xxsrm (#40, parts -1/-2) and qwen4-piad-q8 (#68), both
+outside the top 30 and approved before the top-30 rule. OFF_KEYS += the three keys (PR #160). None was running; nothing cancelled. The other
+tb41-pv2-rest specs (qwen4-q2, inkling-iq1-1..3, deferred) are unchanged.
+TB 4.1 GAP ROWS CUT BY THE 24 H LIMIT: gap-tb41-pi-dsfgsq-iq1s (6b2ed3a5, 23/50 scored, 4.35%) and -iq1m (6b2ed3a4, 28/50, 21.4%) ended in
+ERROR "Job timeout" at ~20:35 on 12-26 with no fix run; TB 2.1 67.0% / 75.0% (>= 20%). New suite gap-tb41-res-fix (= gap-tb41-pi-fix with
+prefix tb41-res, max_part=12; FIX_TASKS <scratchpad>/gap_tb41_res_fix.json: iq1s 27 tasks, iq1m 22): jobs tb41-res-<row>-fix-1..3 / -1..2
+(9 / 11 tasks each, h200x2, priority), read after the first attempt by runs.py first_attempt_runs. Split because one job finished only 23-28
+tasks in 24 h. Launched 11:54-11:59 (iq1m-1 6b30fc67, iq1m-2 6b30fcb7, iq1s-1 6b30fd8c; the rest follow as H200s free). WATCH: dsfgsq-iq1s
+TB 4.1 is at 1/23 = 4.35%; rule (a) defers the rest if it is still under 5% once >= 25 of 50 are scored.
+H200 QUEUE: spill confirmed working (controller 11:04-11:31 launched rtx-flavoured rep2-deepswe muse15ora-2p5 / nemogsq-iq3xxs parts on
+h200); the new fix jobs add ~10 H200s of H200-flavoured work. No filler invented.
+REP2-TB21 muse15gsq-iq2xs (6b3084f8): two llama-server segfaults (exit 139) at 10:43:11 and 10:43:26, restarted by the supervisor;
+circuit-fibsqrt and install-windows-3.11 ended on ModelServerError (500), large-scale-text-editing on a sandbox death. Finished 88/88 at
+11:24, 85 scored = the TB 2.1 minimum (85; install-windows-3.11 is excluded from the board anyway): the attempt counts, NO FIX RUN NEEDED.
+At 11:52 the job was still RUNNING with no upload line since 11:24: if it has not completed by ~12:10, it is idle under rule 3 (cancel,
+OFF_KEYS, as muse15meta-nvfp4 at 10:20).
+AB-PI-TOP30 dsfgsq-iq1s: 14.7 tok/s per request (informational).
+SWAPS: swap_c1130.sh (= swap_c1020.sh; rep3 off assertion += nvfp4, tcap-nvfp4-xhigh and the 8 DeepSWE parts; gap-tb41-res-fix spec checks;
+cmp_new30_c1130.py allows those off changes; run script swap_c1130_run.sh adds the build line and the submit entry after gap-tb41-pi-fix to
+rebuild_submit_wt.sh, backup .bak-c1130): NEW CONTROLLER 6b30fa17b24e6835cb6fad6e (dry 6b30f9ebb24e6835cb6fad16; 162 KiB, head 1f18b68e),
+READY 11:44, sources retired, replaced 6b30e8ca. Then swap_c1150.sh (= swap_c1130.sh, tb41-pv2-rest assertion now expects the three keys off,
++ verify-code check): NEW CONTROLLER 6b30fd06b24e6835cb6fb4ba (dry 6b30fcd9b24e6835cb6fb488; ~162 KiB, head 4cbf3b74), READY 11:57, sources
+retired, one controller (replaced 6b30fa17); 137 pending. H200 48-50/50, RTX 15/15.
+VERIFY after the swap (python -m scripts.verify --only worth, 12:01): 2.2 repeats WARN only (the #32-35 rows above), no FAIL; worth section
+PASS 6 WARN 2 FAIL 0.
+DISK: scratchpad 40.6 -> 16.8 GB (23.7 GB freed): unreferenced dirs with no file newer than 12-26 00:00, the 12-24/12-25 flow dirs
+(c*_1224, c*_1225), and the worktrees wt-memguard (branch merged, deleted), wt-merge, wt-tbs, wt_tbs. Kept: every dir a swap/rebuild
+script, flow, running process or this PLAN names, the venvs hvenv/monvenv, and the 12-26 flow dirs (c0038_1226 4.7 GB, c0338_1226).
