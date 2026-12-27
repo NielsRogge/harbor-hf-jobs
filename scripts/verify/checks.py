@@ -409,15 +409,15 @@ def check_repeats(ctx: Ctx) -> Check:
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
         if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
-            (excepted if L.top30_exception(suite, row) else rows)[row].add(f"{suite} running")
+            (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
     for s in ctx.pending_or_live():
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
         if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
-            (excepted if L.top30_exception(suite, row) else rows)[row].add(
+            (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(
                 f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else ""))
     for row in sorted(excepted):
         r = L.top_rank(row, ranked)
-        why = L.top30_exception(min(excepted[row]).split()[0], row)
+        why = L.top30_exception(min(excepted[row]).split()[0], row, ranked)
         c.add(L.INFO, f"{row} ({'#%d' % r if r else 'unranked'}): {why}; {', '.join(sorted(excepted[row])[:4])}")
     for row in sorted(rows):
         st, why = L.repeat_verdict(row, ranked, pending=any(" pending" in x for x in rows[row]))
@@ -525,7 +525,8 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 
 def check_order(ctx: Ctx) -> Check:
-    c = Check("2 Worth running", "2.8", "Queue order: fix suites, ab-pi-top30, requests, rep2, TB 4.1 gaps, ab-pi-frontier, rep3")
+    c = Check("2 Worth running", "2.8", "Queue order: fix suites, ab-pi-top30, requests, rep2, TB 4.1 gaps, ab-pi-frontier, rep3, "
+              "ab-pi-rest")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     v = L.order_violations(pending)
     for x in v[:8]:

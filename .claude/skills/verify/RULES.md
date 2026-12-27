@@ -48,6 +48,10 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   (`rules.TOP30_EXCEPTIONS`). Only those rows in that suite; LFM3 1.7B is not approved. The suite also runs the two
   top-30 frontier rows Ora 3.1bpw / 2.5bpw (`muse15ora-3p1` #10, `muse15ora-2p5` #15; user, 2026-12-27 ~14:05): they
   pass by rank like any top-30 row and are not in the exception list.
+  Exception (user-approved, 2026-12-27 ~19:50: "AutomationBench for the remaining rows, then new models"): `ab-pi-rest`,
+  AutomationBench with Pi for every other ranked local index row (`AB_REST`, 57 rows, low scorers included): INFO for
+  any row ranked on the live index (`rules.TOP30_EXCEPTIONS["ab-pi-rest"] = "*"`); a row there that is unranked follows
+  the normal rule. API rows and rows off the queue (sa27-*, OFF_KEYS, licence holds) are not in it.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -62,8 +66,8 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
-- **Queue order** (2026-12-27 10:00, 13:40): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows >
-  ab-pi-frontier > rep3.
+- **Queue order** (2026-12-27 10:00, 13:40, 19:50): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows >
+  ab-pi-frontier > rep3 > ab-pi-rest (submitted last, end of the approved queue).
   Deferred specs launch last by design.
 
 ## 3. Setup is right
