@@ -555,7 +555,9 @@ _RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8",
 # on long tasks, so smaller parts finish inside the 24 h limit) and TB 2.1. Gated on its probe (hy41ac-probe below): while
 # HY41ACU_PROBE_GATE is True the specs are built "off" (OFF_KEYS) and never launch. TB 4.1 follows only if TB 2.1 >= 20%.
 HY41ACU = "hy41acu-adq5q4"
-HY41ACU_PROBE_GATE = True
+# Probe passed 2026-12-27 22:54 (hy41ac-probe-hy41acu-adq5q4, PLAN.md): 29.2 tok/s per request at 4 (16k; 15.3 at 64k), 29-39
+# in the agent run, both preflights keep / high, 8/8 TB 2.1 (the INT4 row's 8/8). Gate open: the full runs launch.
+HY41ACU_PROBE_GATE = False
 SUITES["rq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_RQ + models.rows(HY41ACU), priority=False)
 SUITES["rq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_RQ + [(k, s, 8) for k, s, _ in models.rows(HY41ACU)],
                                priority=False)
@@ -861,6 +863,11 @@ AB_REST_DROPPED = ("tcap-nvfp4",)
 AB_REST_EFFORT = {k: t for t, k in EFFORT_BASE.items()
                   if k in AB_REST and k not in AB_REST_LAUNCHED_HIGH and not k.startswith("api-")}
 AB_REST = [AB_REST_EFFORT.get(k, k) for k in AB_REST if k not in AB_REST_DROPPED] + ["api-qwen4-xhigh2", "api-inkling-xhigh"]
+# New request rows (user, 2026-12-27 ~21:15, AtomicChat Hy4.1-flash Uncensored: "AutomationBench (Pi, top effort) in
+# ab-pi-rest"): at Hy4.1's top level (high), queued with their first attempts; verify 2.2 excepts them (rules.AB_REST_REQUESTS)
+# until they are ranked. Held by the same probe gate as their rq-* specs.
+AB_REST_REQUESTS = (HY41ACU,)
+AB_REST += list(AB_REST_REQUESTS)
 SUITES["ab-pi-rest"] = dict(SUITES["ab-pi-top30"], rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_REST)], key=_ab_order))
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
@@ -926,7 +933,7 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # PR #32517. Its probe spec is taken off (the controller kept relaunching the failed job).
             "hy41ac-probe__hy41agb-q4km",
             # Hy4.1-flash Uncensored full runs wait for their probe (HY41ACU_PROBE_GATE, above).
-            *((f"rq-tb21-pi__{HY41ACU}", *(f"rq-deepswe-pi__{HY41ACU}-{i}" for i in range(1, 9)))
+            *((f"rq-tb21-pi__{HY41ACU}", *(f"rq-deepswe-pi__{HY41ACU}-{i}" for i in range(1, 9)), f"ab-pi-rest__{HY41ACU}")
               if HY41ACU_PROBE_GATE else ()))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)

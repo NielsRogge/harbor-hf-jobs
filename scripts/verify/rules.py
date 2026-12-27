@@ -75,6 +75,10 @@ TOP30_EXCEPTIONS = {
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
 }
+# New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
+AB_REST_REQUESTS = {
+    "hy41acu-adq5q4": "AtomicChat Hy4.1-flash Uncensored: user request 2026-12-27 ~21:15 (DeepSWE + TB 2.1 + AutomationBench)",
+}
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)

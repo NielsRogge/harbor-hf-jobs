@@ -56,6 +56,8 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   one TB 2.1 attempt at the model's top reasoning effort for the ranked NemoChonk, DeepSeek-V4.1-Flash, Qwen4 and Inkling
   rows. Their rows are effort twins (`<row>-max`, `<row>-xhigh`, `api-qwen4-xhigh2`): INFO when the BASE row is ranked
   on the live index, whatever its rank. In `ab-pi-rest` the same holds for a twin of a ranked row.
+  Exception (user request, 2026-12-27 ~21:15): new request rows whose AutomationBench run is queued in `ab-pi-rest` with
+  their first attempts (`rules.AB_REST_REQUESTS`: AtomicChat Hy4.1-flash Uncensored `hy41acu-adq5q4`): INFO while unranked.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
