@@ -414,10 +414,14 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
 # parts (runs.py). Same serving settings as its first attempt (vLLM, effort high, one H200).
 # 2026-12-27 ~00:55 idle sweep: + muse15-q5km (3 tasks of parts 5 and 6, plus part 6's pwntools verifier timeout, on cpu-xl) and muse15-q5kxl (1 task of part 1), whose parts sat
 # idle on those tasks (OFF_KEYS); jobs rep2-deepswe-pi-<row>-fix, same serving as the rows.
+# 2026-12-27 ~07:30 (overnight decision): Muse 1.5 NVFP4 (vLLM)'s 2nd DeepSWE attempt ended at 109 of 113 graded, one under
+# the 110 a repeat needs (expr-try-catch-errors, gql-incremental-graphql-delivery, koota-composite-trait-aspects,
+# pwntools-tube-multiplexing ungraded): + muse15meta-nvfp4, job rep2-deepswe-pi-muse15meta-nvfp4-fix, same serving as the row.
 SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"]
-                                           if r[0] in ("nemo-mxfp4", "nemo-q8-gt", "muse15-q5km", "muse15-q5kxl")],
+                                           if r[0] in ("nemo-mxfp4", "nemo-q8-gt", "muse15-q5km", "muse15-q5kxl",
+                                                       "muse15meta-nvfp4")],
                                      env=SUITES["rep2-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
