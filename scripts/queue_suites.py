@@ -682,6 +682,17 @@ SUITES["ab-pi-top30-fix"] = dict(SUITES["ab-pi-top30"], fix=True, fix_prefix="ab
 # settings, serving, flavor and slots as its ab-pi-top30 spec.
 SUITES["ab-pi-top30-r2"] = dict(SUITES["ab-pi-top30"], priority=True,
                                 rows=[r for r in SUITES["ab-pi-top30"]["rows"] if r[0] == "muse15meta-nvfp4"])
+# AutomationBench with Pi for the index-vs-VRAM Pareto frontier rows outside the index top 30 (user, 2026-12-27 ~13:40:
+# "yes, queue them and keep tonight's publish"; live Space index.json/memory of the 12:56 publish). LFM3 1.7B (two
+# frontier rows) is left out (user agreed: too small to score). Same terms as ab-pi-top30 (AGENT=pi, the 300-task subset,
+# the 50-response cap, string arguments where the vLLM tool parser needs them, private OpenEvals/automationbench-local-results),
+# each row on its own engine, build and flavor from models.yaml = its index runs (Puli 1.5: the patched vLLM on one H200;
+# the Muse GGUFs: one RTX PRO 6000). Normal priority, submitted after rep2/gap2-tb41 and ahead of the rep3 specs.
+# The AutomationBench board's first publish does not wait for these rows (scripts/build_ab_json.py reads ab-pi-top30
+# and the probe only). Jobs ab-pi-frontier-<row>.
+AB_FRONTIER = ["puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"]  # by minimum VRAM
+SUITES["ab-pi-frontier"] = dict(SUITES["ab-pi-top30"], rows=sorted(
+    [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_FRONTIER)], key=_ab_order))
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
