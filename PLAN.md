@@ -2744,3 +2744,41 @@ llama.cpp gets serve_llama.sh's default flags --temp 1.0 --top-p 0.95 --top-k 20
 (unchanged since 2026-12-09) = the card's thinking-mode settings. Recorded in verify rules.SAMPLING_CHECKED (models.yaml has no sampling
 field: comments on the rows only, so job specs are unchanged and no controller swap is needed); 3.3 accepts these rows while the default
 still applies (no --generation-config / LLAMA_SAMPLING added).
+
+12:38 CHECK (2026-12-27, user awake; Space 4777ce54, built on 6e427aef (index.html and methodology.html not republished: chart
+image exporter cf534cb4 and the 30-min shell-limit line a0c50eab kept); PRs #162 (merged, fcd76864) and this note; scripts
+<scratchpad>/c1238 (yesterday's 12-26 c1238 moved to c1238_1226; its detached wt worktree was lost and pruned, re-derivable)).
+VERIFY (python -m scripts.verify, 12:38): PASS 18, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep3-tb41-pi q38fn-q2 (Qwen3.8-Flash-Next
+UD-Q2_K_XL, index #34) attempt 3 at 2/41 scored (4.9%), 45/50 finished -> rule (b). WARN 2.2: rows #32-35 (muse15ac-iq3srco,
+q38fn-q4, q38fn-q2, muse15ac-iq3xxs) keep their queued repeats (rule: 31-35 keep, >= #36 dropped; no pending repeat for a row
+at #36 or lower). WARN 2.6: ab-pi-top30 dsfgsq-iq2xxs 19.4 tok/s per request at 4 in flight (informational, already running).
+WARN 3.3: puli15, q38fn-q2, tcap-nvfp4-xhigh set no sampling (resolved by the merged verify follow-up #161: recorded in
+SAMPLING_CHECKED; the 13:00 --only setup run passes 3.3). WARN 3.5: jobs launched before 09:26 lack the Pi bash limit (by design)
+and ab-pi-top30 dsf-q2kxl predates the AB 429 retries.
+LOW SCORE ACTED ON (PR #162): deferred_low.json tb41 += q38fn-q2 [6.0, 50, 4.9, 41]. SWAP swap_c1250.sh (= swap_c1150.sh +
+assertion that the rep3-tb41 q38fn-q2 and q38fn-q4 specs are deferred; run script swap_c1250_run.sh): NEW CONTROLLER
+6b310ae8b24e6835cb6fc879 (dry 6b310acfb24e6835cb6fc86e; ~158 KiB, head fcd76864), READY 12:56, sources retired, one controller
+(replaced 6b30fd06). Then CANCELLED rep3-tb41-pi q38fn-q2 (6b2fbf201ba84414f296b3fb, 46/50 finished, 2/42 scored = 4.8% at
+the cancel) and its 3 in-flight trial sandboxes (6b30f092, 6b30f842, 6b31069c: lake-temp-glm, rs-archive-clone,
+data-anonymization). Its finished tasks stay on the TB 4.1 board as attempt-3 tasks so far (row 8.3 -> 8.0).
+PUBLISHED (4777ce54: index.json, ties.json, speed.json, tb41.json). TB 4.1: Muse 1.5 GSQ-RCO IQ2_XS joins at 14.6 (48/50, #23 of
+78, rerunning: gap fix 3 of 5 scored) and Loyal Puli 1.5 at 2.1 (48/50, #66, rerunning; small model, runs to the end), as
+ThinkingCap NVFP4 xhigh at 09:38 (>= 48/50 rule); attempt-3 tasks so far: DSF UD-Q2_K_XL 39.7 -> 39.3, Muse 1.5 UD-Q4_K_XL 27.7
+-> 27.3, Q38FN Q2 8.3 -> 8.0. Index (2nd/3rd attempts whose runs all ended; running runs left out by index_ended.py): Ora 3.1bpw
+DeepSWE att. 2 (75.65 -> 75.0, #7 -> #10); UD-Q5_K_M TB 2.1 att. 2 (74.1 -> 74.95, #15 -> #11); UD-Q5_K_XL DeepSWE att. 3 + TB
+2.1 att. 2 (74.25 -> 74.8, #14 -> #12); GSQ-RCO IQ3_S (71.75 -> 72.25, #21 -> #19); NVFP4 vLLM (72.15 -> 71.4, #19 -> #21);
+GSQ-RCO IQ3_XXS (71.55 -> 70.85, #22 -> #25); GSQ-RCO IQ2_XS incl. rep2-tb21 (85/88 scored, counts) (70.1 -> 69.8, #28); GSQ-RCO
+IQ2_S (69.6 -> 69.0, #29 -> #30); Uncensored IQ3_XXS (64.3 -> 64.2, #35). Top-30 membership and ranks 31-36 unchanged. 99
+ranked. DeepSWE board unchanged (grade_results_json 0 pass-rate changes; live results.json kept, GigaChat unscored_tasks
+untouched); TB 2.1 board unchanged. verify --only setup --publish-dir: PASS 7 WARN 1 (3.5 above) FAIL 0; memory guard ok.
+page_check.js (light/dark desktop + iPhone 13): no JS errors, 38/42 hovers confirmed, the 4 others frontier-scatter overlaps
+(neighbour's card, expected); chart downloads carry no description text.
+NOTE: the Space build needs the generated queue/ dir in the build worktree (runs.py suite_entries); without it the n3-tb21-pi
+parted rows (dsfgsq-*) lose TB 2.1 and drop to unranked. Copy queue/ from <scratchpad>/wt after a swap's rebuild.
+HELD: TB 4.1 gap fixes still running: muse15ac-gsqiq2xxss (fix 0/5 scored, row < 48/50), tcap-nvfp4-xhigh (live, fix 0/1),
+muse15gsq-iq2xs and puli15 (published above, fixes running). dsfgsq iq1s / iq1m TB 4.1 res-fix parts running: iq1s 2/24 (8.3%,
+rule (a) at 25+ scored), iq1m 28+1 scored; not on the board until >= 48/50. rep3-tb41 dsf-q2kxl, dsf-iq2xxs, muse15-q4 still
+running. NEUTRINO-2 TB 2.1 (6b30252f) still running: 76/88 finished, 10 of 74 scored passed; /health ok. Not published
+(apply_n2_space.py + fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording).
+GPU H200 50/50, RTX 15/15 (12:38 verify; controller 13:15). Busy slots 53% (117/222, 54 jobs). QUEUE 112 pending at 13:15
+(RTX ~73 h at 15; H200 fed by spill). AUTOMATIONBENCH: publish_ab.sh exit 3 (28 of 31 rows at 300/300). Scores not here.
