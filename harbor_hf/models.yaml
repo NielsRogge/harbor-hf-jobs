@@ -22,6 +22,8 @@
     q38fn-q4: {env: {GGUF_QUANT: UD-Q4_K_XL}}
     q38fn-iq1: {env: {GGUF_QUANT: UD-IQ1_S}}
     q38fn-q2: {env: {GGUF_QUANT: UD-Q2_K_XL}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: 4, JOB_FLAVOR: h200}
   board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
@@ -480,6 +482,8 @@
         JOB_FLAVOR: rtx-pro-6000
       board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
     tcap-nvfp4-xhigh:
+      # Sampling: no flags, so vLLM's --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95,
+      # top_k 20; min_p 0 by default) = the main card's settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
       env:
         VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
         REASONING_EFFORT: xhigh
@@ -587,6 +591,8 @@
 # don't match SHA256SUMS, so unpack.py would refuse them.
 - rows:
     puli15:
+      # Sampling: no flags, so vLLM's --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95,
+      # top_k 64; unpack.py copies it) = the card's stated defaults; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
       env:
         VLLM_MODEL: nielsr/Loyal-Puli-1.5-30B
         VLLM_REVISION: afd364d368f56e19ed7da748d27979fa8e6dd508

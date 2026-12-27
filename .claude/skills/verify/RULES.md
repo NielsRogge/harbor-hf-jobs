@@ -37,8 +37,11 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   - (b) a 2nd/3rd attempt under 5% after 25+ scored tasks (no size exemption).
   Record deferrals in `harbor_hf/benchmarks/deferred_low.json`.
 - **Repeats only for the live top 30**: 2nd/3rd attempts and AutomationBench only for rows in the live `index.json`
-  top 30 (2026-12-25 20:40). Ranks move: a pending spec for a row now well outside is a FAIL (defer it); a running one,
-  or a row at #31-35, is a WARN.
+  top 30 (2026-12-25 20:40). New repeats are queued only for the top 30. Ranks move, so there is a margin (user
+  delegated; decision 2026-12-27 12:04): a row that dropped to #31-35 after its repeats were queued keeps them (INFO),
+  since those repeats decide whether it belongs in the top 30. At #36 or lower (or unranked), its pending repeats are a
+  FAIL (defer them); running ones are a WARN (let them finish). The margin is by rank alone: verify can't tell a new
+  pending spec from one queued while the row was in the top 30.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -69,7 +72,11 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
   - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
   - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.
-- **Sampling**: the card's recommended settings, or the server default known and recorded in models.yaml.
+- **Sampling**: the card's recommended settings, or the server default known and recorded. A row that sets no flags
+  passes 3.3 once its engine default (vLLM `--generation-config auto` reading generation_config.json, or
+  `scripts/serve_llama.sh`'s default flags) was checked against the card and listed in `rules.SAMPLING_CHECKED`, with
+  a comment on the row in models.yaml (it has no sampling field). If the card differs from what ran, report it: don't
+  change sampling mid-row.
 - **Job env**: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`; `TRACES_REPO` under `OpenEvals/` and private;
   `GIT_REF` committed and pushed (on the work branch); code archive under 200,000 base64 chars;
   `PI_BASH_TIMEOUT_S=1800`; Pi retries provider 429s. Jobs launched before a fix keep their old code (WARN);

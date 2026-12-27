@@ -2728,3 +2728,19 @@ PASS 6 WARN 2 FAIL 0.
 DISK: scratchpad 40.6 -> 16.8 GB (23.7 GB freed): unreferenced dirs with no file newer than 12-26 00:00, the 12-24/12-25 flow dirs
 (c*_1224, c*_1225), and the worktrees wt-memguard (branch merged, deleted), wt-merge, wt-tbs, wt_tbs. Kept: every dir a swap/rebuild
 script, flow, running process or this PLAN names, the venvs hvenv/monvenv, and the 12-26 flow dirs (c0038_1226 4.7 GB, c0338_1226).
+12:20 2026-12-27 VERIFY FOLLOW-UPS (verify run 12:04; PR claude/verify-followups).
+TOP-30 MARGIN: user delegated ("Do whatever you think is best"); decision: margin 31-35 keeps queued repeats. A row that dropped to
+#31-35 after its repeats were queued keeps them (repeats near the cutoff decide whether it belongs in the top 30); at #36 or lower its
+pending (not running) repeats are deferred, as done at 11:30 for #37/#42; NEW repeats are still queued only for the top 30. So
+muse15ac-iq3srco #32, q38fn-q4 #33, q38fn-q2 #34 and muse15ac-iq3xxs #35 keep theirs; queue unchanged. Verify 2.2 (rules.TOP_MARGIN,
+logic.repeat_verdict): #31-35 INFO, pending at #36+ FAIL, running at #36+ WARN. By rank alone: verify can't tell a new pending repeat
+spec from one queued while the row was in the top 30.
+SAMPLING (verify 3.3 WARN for puli15, q38fn-q2, tcap-nvfp4-xhigh): cards read; each row's engine default equals the card's
+recommendation, so nothing to report as a mismatch and nothing changed or requeued. Pi sends no sampling parameters, so the server
+default runs. puli15: vLLM --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95, top_k 64; unpack.py copies it
+into the served dir) = the card's stated defaults. tcap-nvfp4-xhigh: generation_config.json temp 1.0, top_p 0.95, top_k 20 (min_p 0 is
+vLLM's default) = the main card's temp 1.0 / top_p 0.95 / top_k 20 / min_p 0.0. q38fn-q2 (and q38fn-q4/-iq1, same card and server):
+llama.cpp gets serve_llama.sh's default flags --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0
+(unchanged since 2026-12-09) = the card's thinking-mode settings. Recorded in verify rules.SAMPLING_CHECKED (models.yaml has no sampling
+field: comments on the rows only, so job specs are unchanged and no controller swap is needed); 3.3 accepts these rows while the default
+still applies (no --generation-config / LLAMA_SAMPLING added).
