@@ -495,6 +495,11 @@ SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb
 # jobs of <=12 tasks, since one job did about 23-28 tasks in 24h. FIX_TASKS={row: [tasks]}; jobs tb41-res-<row>-fix-<n>,
 # read after the first attempt (runs.py first_attempt_runs). Same serving as the gap rows (models.yaml), priority.
 SUITES["gap-tb41-res-fix"] = dict(SUITES["gap-tb41-pi-fix"], fix_prefix="tb41-res", max_part=12)
+# 2026-12-27 17:08 check: part 1 of the IQ1_M rerun (tb41-res-dsfgsq-iq1m-fix-1) ended with 4 of its 11 tasks on a model-server
+# error (llama-server segfault at 15:00, then 503 "Loading model"), so the row can reach at most 46 of 50 scored, under the
+# board's 48. Those 4 tasks rerun as part 3 (FIX_TASKS={"dsfgsq-iq1m": [4 tasks]}): job tb41-res-dsfgsq-iq1m-fix-3, read after
+# parts 1-2 (runs.py first_attempt_runs reads tb41-res-<row>-fix-1..4). Same serving (h200x2), priority.
+SUITES["gap-tb41-res-fix2"] = dict(SUITES["gap-tb41-res-fix"], fix_part=3)
 # 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
 # deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
 # replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first

@@ -182,6 +182,17 @@ class MorningFixSuitesTest(unittest.TestCase):
             for i in range(1, n + 1):
                 self.assertIn(f"tb41-res-{key}-fix-{i}", runs)
 
+    def test_gap_tb41_res_fix2_reruns_server_errors_as_part_3(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["gap-tb41-res-fix2"]
+        self.assertTrue(cfg["priority"])
+        plan = list(plan_parts("gap-tb41-res-fix2", cfg, fix={"dsfgsq-iq1m": list("abcd")}))
+        self.assertEqual([(p[2], p[3], p[4]) for p in plan], [("dsfgsq-iq1m-3", "tb41-res-dsfgsq-iq1m-fix-3", list("abcd"))])
+        self.assertEqual(plan[0][1], next(plan_parts("gap-tb41-res-fix", SUITES["gap-tb41-res-fix"], fix={"dsfgsq-iq1m": ["a"]}))[1])
+        runs = first_attempt_runs("tb41", "dsfgsq-iq1m", "gap-tb41-pi-dsfgsq-iq1m")
+        self.assertLess(runs.index("tb41-res-dsfgsq-iq1m-fix-2"), runs.index("tb41-res-dsfgsq-iq1m-fix-3"))
+
     def test_rows_out_of_the_top30_have_their_pending_3rd_attempts_off(self):
         from scripts.queue_suites import OFF_KEYS
         for k in ("rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
