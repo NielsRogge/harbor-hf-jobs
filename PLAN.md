@@ -2480,3 +2480,20 @@ Recommendation for the user: run to the end (small-model rule); expect DeepSWE ~
 the 24 h limit with ~24 of 28-29 tasks). User decisions, NOT taken: (a) whether to cancel DeepSWE early to free 2 H200 + 2 RTX for
 ~19 h; (b) whether to add a separately labelled "vendor loop breaker" row (stuck detector or FERMION_TOOL_LOOP_CUT on), which changes the
 harness for one model. Scripts: <scratchpad>/n2tools/livetest.py, loopscan.py; data <scratchpad>/n2inv.
+01:45 HANGS CHECKED (2026-12-27, overnight; PR claude/sandbox-exec-hang). The 00:38 hypothesis (hf_exec transport hang past both
+timeouts) is NOT what idled the cancelled jobs. Their leftover sandboxes were still running (ps inside them, pi.txt timestamps):
+quill-shared-toolbar-focus (6b3031a8, DeepSWE) and sqlite-utils-safe-import-checkpoints (6b3021c9): the agent's own bash tool call hung
+(a Playwright `node run_shared.js | tail`, 21:46 -> 01:42 still running; a `python3 -` heredoc, 22:54 -> 01:45) and pi's bash tool has
+no per-call timeout, so no model requests; both jobs were cancelled ~00:55, BEFORE their 13,500 s agent limits (~01:17 / ~02:34) would
+have ended the trials. wdm-design (6b2f3cdd, TB 4.1): the agent was working, sleeping 600-900 s per tool call between requests
+(hill-climb runs), and ended on its own at 00:38 (rc 0, 5h21m of its 8h limit). pwntools' VerifierTimeoutError shows the verifier
+limit firing. The three orphaned sandboxes (cpu) were cancelled at 01:46. Open question for the user (not changed): a per-call timeout
+on pi's bash tool, or a shorter idle cut, would end such trials earlier, but changes agent behaviour.
+The transport hang is still real in the code, so it is fixed anyway (harbor_hf/hf_exec.py): every sandbox exec / poll / kill / read-back
+runs under a hard wall-clock deadline (asyncio.wait_for around the thread, and the /exec stream itself raises SandboxCallTimeout at
+the first chunk past the deadline, so 15 s pings can't extend it and the thread is freed); kill after a timeout or cancel is bounded at
+120 s; a timed-out detached command no longer reads its output back. Scoring unchanged: agent timeout still 0
+(AgentTimeoutError via Harbor's wait_for), verifier timeout still unscored; SandboxCallTimeout is a RuntimeError, never read as a
+Harbor timeout. Tests: tests/test_hf_exec_deadline.py (fake sandbox pinging forever). Archive 138,760 / 200,000 chars.
+APPLIES FROM THE NEXT CONTROLLER SWAP (no swap made for it). Also fixed: test_off_keys_name_existing_specs_only_in_their_suite now
+accepts part keys (<row>-<n>) of row_tasks suites, still fails on a missing row or a part of a single-job suite.

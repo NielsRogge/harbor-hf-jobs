@@ -54,12 +54,27 @@ class TB41GapSuitesTest(unittest.TestCase):
 class NightFixSuitesTest(unittest.TestCase):
     """2026-12-25: off keys for one suite of a row, and the two DeepSWE fix suites."""
 
+    @staticmethod
+    def spec_key_exists(suite, key):
+        """A queue spec key: the row key, or <row>-<n> for one of its parts. A row_tasks suite splits a row by its
+        ROW_TASKS file (any part count, e.g. rep2-deepswe-pi__muse15-q5km-5); other suites exactly as plan_parts."""
+        import re
+        from scripts.queue_suites import SUITES
+        cfg = SUITES[suite]
+        if key in {p[2] for p in plan_parts(suite, cfg)}:
+            return True
+        m = re.fullmatch(r"(.+)-([1-9][0-9]*)", key)
+        return bool(cfg.get("row_tasks") and m and m[1] in [r[0] for r in cfg["rows"]])
+
     def test_off_keys_name_existing_specs_only_in_their_suite(self):
-        from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, SUITES
+        from scripts.queue_suites import OFF_KEYS, OFF_QUEUE
         for q in OFF_KEYS:
             suite, key = q.split("__")
-            self.assertIn(key, [r[0] for r in SUITES[suite]["rows"]])
+            self.assertTrue(self.spec_key_exists(suite, key), q)
             self.assertFalse(key.startswith(OFF_QUEUE))
+        for bad in ("rep2-deepswe-pi__no-such-row-5", "rep2-deepswe-pi__muse15-q5km-0", "rep2-deepswe-pi__muse15-q5km-x",
+                    "gap-tb41-pi__muse15gsq-iq3s-2", "gap-tb41-pi__no-such-row"):
+            self.assertFalse(self.spec_key_exists(*bad.split("__")), bad)
         # the same rows' DeepSWE repeats stay on the queue (OFF_KEYS are exact queue keys)
         self.assertNotIn("rep3-deepswe-pi__gsq-q3kxl", OFF_KEYS)
 
