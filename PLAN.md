@@ -2933,3 +2933,37 @@ LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
 GPU H200 50/50, RTX 15/15. Busy slots 64% (148/230, 57 jobs) at 18:39.
 AUTOMATIONBENCH: publish_ab.sh exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S at 269/300 in its log at ~19:30, ~8 tasks/h). ab-pi-frontier:
 puli15, muse15ora-3p1, muse15mag-iq2xxs, muse15ac-gsqiq2xxss at 300/300; muse15ora-2p5 287, muse15ac-iq2xxsrm 276. Scores not here.
+
+19:55 TB 4.1 FIX RUNS FOR THREE FIRST ATTEMPTS SHORT OF 48/50 (2026-12-27; PR #177 and this note; scripts <scratchpad>/tb41fix,
+swap_c1955.sh / swap_c1955_run.sh).
+WHY THESE ARE STANDING-RULE FIXES, NOT NEW WORK: the standing rule "Jobs that hit their 24 h limit: queue their unscored tasks as a fix
+suite" covers them. The 18:38 check skipped them because verify 1.6 wrongly passed nemo-q8-gt's and dsfgsq-iq2xxs's TB 4.1 timeouts:
+it matched them to the rows' DeepSWE fixes. Each rerun covers only the tasks that the board (build_tb_json grading, first attempt) leaves
+without a grade. Tasks graded 0 are not rerun, including agent timeouts. Serving is the row's first attempt, and the board reads the
+reruns after that attempt (runs.first_attempt_runs).
+- nemo-q8-gt: nemogt-tb41-pi-nemo-q8-gt hit the 24 h limit at 41/50 (6 never finished, 3 "HF sandbox unreachable"). Suite
+  nemogt-tb41-res-fix (FIX_TASKS <scratchpad>/nemogt_tb41_res_fix.json, 9 tasks), job tb41-res-nemo-q8-gt-fix on one H200, launched
+  20:05 (6b316f87).
+- dsfgsq-iq2xxs: gap-tb41-pi-dsfgsq-iq2xxs hit the 24 h limit at 38/50 (11 never finished, cad-model RewardFileNotFoundError). Suite
+  late-tb41-res-fix (= gap-tb41-res-fix; <scratchpad>/late_tb41_res_fix.json, 12 tasks), job tb41-res-dsfgsq-iq2xxs-fix on h200x2,
+  launched 20:13 (6b317151).
+- muse15gsq-iq2s: gap-tb41-pi-muse15gsq-iq2s completed with 45/50 graded. Its results file says 44 scored / 6 errored; the 6th error,
+  retro-console-soc AgentTimeoutError, is graded 0 and is not rerun. Suite late-tb41-pv-fix (= gap-tb41-pi-fix;
+  <scratchpad>/late_tb41_pv_fix.json, 5 tasks: 2 sandbox deaths, 3 ModelServerError 502), job tb41-pv-muse15gsq-iq2s-fix on one
+  RTX PRO 6000. Pending: RTX is at 15/15.
+The two gap rows got their own suites, so the gap-tb41-res-fix / gap-tb41-pi-fix specs and FIX_TASKS files are unchanged. All three
+are priority and N_CONCURRENT=4 as their first attempts. At each row's first-attempt pace (44, 39 and ~50 tasks per ~22-24 h), each
+fits one job. Expected cost is ~5 H200-h, ~15 H200-h and ~3-8 RTX-h; the ceiling is the 24 h limit (24 + 48 + 24 GPU-h).
+NEXT: once a row is at >= 48/50 on the TB 4.1 board, its TB 4.1 attempts 2 and 3 can follow. Add the row to REPEAT_TB41_B
+(rep2-tb41-pi / rep3-tb41-pi, same settings as its first attempt, JOB_TIMEOUT=48h) if it is still in the index top 30.
+dsfgsq-iq1m is the same case once its res-fix parts land.
+VERIFY 1.6 FIX (PR #177): logic.timeout_fixes now requires the same benchmark (bench_of_name, read from the suite or job name) and
+the exact row. Before, any fix whose key started with the row matched: DeepSWE fixes passed TB 4.1 timeouts, and nemo-q8 matched
+nemo-q8-gt. Tests are in test_verify.TimeoutFixes. Live `verify --only gpus` at 20:15: 1.6 PASS, with each TB 4.1 timeout matched only
+to its TB 4.1 fix (nemogt-tb41-pi__nemo-q8-gt -> nemogt-tb41-res-fix / tb41-res-nemo-q8-gt-fix; gap-tb41-pi__dsfgsq-iq2xxs ->
+late-tb41-res-fix / tb41-res-dsfgsq-iq2xxs-fix). 1.1 showed H200 49/50 for one cycle, then 50/50; 1.4 8.0 h combined.
+SWAP swap_c1955.sh (= swap_c1838b.sh with every entry and assertion kept; head must contain 4b333c02; adds a check that each new fix
+spec equals its row's first-attempt spec apart from TASKS / JOB_NAME / GIT_REF and appears once in build and submit; the run
+script builds the three after gap-tb41-res-fix2 and submits them after nemogt-tb21-pi; backup rebuild_submit_wt.sh.bak-c1955).
+NEW CONTROLLER 6b316f5316600d2fc6eb6b45 (dry 6b316f3816600d2fc6eb6b34; ~151 KiB, 124 specs), READY 20:04:57, sources retired 20:05:13,
+one controller (replaced 6b316865).
