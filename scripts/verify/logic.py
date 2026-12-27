@@ -591,6 +591,39 @@ def engine_findings(row: str, env: dict, model_env: dict | None) -> list[tuple[s
     return out
 
 
+# Effort labels a board name can carry inside its serving parenthetical (scripts/build_leaderboard/models.py relabel):
+# "X (llama.cpp, default, Pi)" before the 2026-12-27 relabel, "X (llama.cpp, high, Pi)" or "X (llama.cpp, Pi)" after.
+EFFORT_WORDS = {"default", "provider default", "GGUF template", "tools template", "none", "minimal", "low", "medium",
+                "high", "xhigh", "max"}
+
+
+def effort_free(name: str) -> str:
+    """The name without its effort label: "X (llama.cpp, high, Pi)" -> "X (llama.cpp, Pi)"."""
+    if not name.endswith(")") or " (" not in name:
+        return name
+    head, inner = name[:-1].rsplit(" (", 1)
+    return f"{head} ({', '.join(p for p in inner.split(', ') if p not in EFFORT_WORDS)})"
+
+
+def match_rows(old: list[str], new: list[str], rename: dict[str, str] | None = None) -> dict[str, str | None]:
+    """Each old board row name -> its row in the new file (None: not there). Results rows carry no row or job key, so
+    match by name: the same name, else the name scripts/effort_relabel.py renames it to, else the one new row with the
+    same name once effort labels are dropped (ambiguous, e.g. a high row and its xhigh twin: no match)."""
+    new_set, rename = set(new), rename or {}
+    free = Counter(effort_free(n) for n in new)
+    by_free = {effort_free(n): n for n in new}
+    out = {}
+    for m in old:
+        if m in new_set:
+            out[m] = m
+        elif rename.get(m) in new_set:
+            out[m] = rename[m]
+        else:
+            k = effort_free(rename.get(m, m))
+            out[m] = by_free[k] if free[k] == 1 and k in by_free else None
+    return out
+
+
 def sampling_known(env: dict, model_env: dict | None, row: str | None = None) -> bool:
     """Sampling set explicitly, or the row's engine default checked against the card (rules.SAMPLING_CHECKED) and still
     the one in effect: a recorded generation_config row must not turn it off (--generation-config vllm) or override it,

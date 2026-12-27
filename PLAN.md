@@ -3161,3 +3161,17 @@ LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
 GPU H200 50/50, RTX 15/15. Busy slots 62% (133/214, 53 jobs) at 21:40.
 AUTOMATIONBENCH: publish not run (publish_ab.sh would exit 3): 30 of 31 rows done; DSF UD-IQ1_S at 288/300 in its log at 21:47 (~8
 tasks/h, due ~23:30). Scores not here. Board due at the next check: publish_ab.sh with EFFORT_LABELS=1, then the analysis.
+
+VERIFY FOLLOW-UPS (2026-12-27 ~23:00, user asleep; branch claude/verify-relabel-sampling; scripts <scratchpad>/vrs). Both from the 21:38 check.
+3.8 RELABEL-SAFE: results.json rows carry no row/job key, so check_publish now matches each live row to its new row with
+logic.match_rows: same name, else scripts/effort_relabel.py's rename table, else the one new row with the same effort-free name
+(logic.effort_free drops "default"/"provider default"/"GGUF template"/"tools template"/levels; an ambiguous twin gets no match).
+A live row with no new row: WARN (FAIL for GigaChat). Tests: a pure rename passes (with and without the table); unscored_tasks
+changed and gpu_hours dropped behind a rename both FAIL. Replay of the 21:38 case (live b0427e0f vs the relabelled build
+c2138_1227/new): PASS, 148/148 matched, 137 by a relabelled name. Live (d89de49b files): verify --only setup 3.8 PASS.
+3.3: the 11 rows (ab-pi-rest Qwen4-family + muse15meta-nvfp4) checked against their cards at the repos' current heads (no
+GGUF_REVISION pinned), all OK, added to rules.SAMPLING_CHECKED (+ models.yaml comments): qwen4-q4/-q2 (unsloth card thinking
+mode = serve_llama defaults), quasar-q4km/-q4xl/-q8 (card: temp 1.0, top_p 0.95, top_k 20), gsq-iq3s/-iq3xxs/-q2kxl (card: GGUFs
+embed temp 1.0, top-p 0.95, top-k 20), ablit-q4/-q2 (card names no sampling; base = serve_llama defaults), muse15meta-nvfp4
+(vLLM generation_config auto: temp 1.0, top_p 0.95, top_k 64 = card). No mismatches, no job changes. verify --only setup after:
+PASS 7, WARN 2 (3.5 by design, 3.10 provisional), FAIL 0, SKIP 1.

@@ -791,13 +791,8 @@ def check_publish(ctx: Ctx, publish_dir: str | None) -> Check:
     if (d / "results.json").exists():
         new = {r["model"]: r for r in json.loads((d / "results.json").read_text())["rows"]}
         old = {r["model"]: r for r in live.space_json("results.json", ctx.space_sha)["rows"]}
-        for m, r in old.items():
-            if "GigaChat" in m and r.get("unscored_tasks") != (new.get(m) or {}).get("unscored_tasks"):
-                c.add(L.FAIL, f"{m}: unscored_tasks {r.get('unscored_tasks')} live vs {(new.get(m) or {}).get('unscored_tasks')} new "
-                      "(hand-set: restore from live)")
-            for k in ("total_cost", "cost_per_task", "gpu_hours", "output_tokens_m"):
-                if r.get(k) is not None and m in new and new[m].get(k) is None:
-                    c.add(L.FAIL, f"{m}: {k} dropped (merge costs/tokens, never overwrite)")
+        for status, text in results_findings(old, new, _rename_map()):
+            c.add(status, text)
     pc = d / "PARENT_COMMIT"
     if pc.exists():
         c.add(L.PASS if pc.read_text().strip() == ctx.space_sha else L.FAIL,
@@ -805,6 +800,38 @@ def check_publish(ctx: Ctx, publish_dir: str | None) -> Check:
     else:
         c.add(L.WARN, f"no {pc.name} file: record the live sha the files were built on and upload with parent_commit")
     return c
+
+
+def _rename_map() -> dict:
+    """scripts/effort_relabel.py's {old name: new name}, so a row renamed by the relabel is still compared with itself."""
+    try:
+        from scripts.effort_relabel import rename_map
+        return rename_map()
+    except (Exception, SystemExit):  # noqa: BLE001 (fall back to the effort-free name match in logic.match_rows)
+        return {}
+
+
+def results_findings(old: dict, new: dict, rename: dict | None = None) -> list:
+    """3.8 on results.json: live rows (old) vs the rows about to be published (new), each live row matched to its new row
+    through renames (logic.match_rows), so a relabel neither raises a false FAIL nor hides a dropped field."""
+    out, match = [], L.match_rows(list(old), list(new), rename)
+    renamed = sum(1 for m, n in match.items() if n and n != m)
+    for m, r in old.items():
+        n = match[m]
+        if n is None:
+            out.append((L.FAIL if "GigaChat" in m else L.WARN, f"{m}: live row has no row in the new results.json"))
+            continue
+        tag = m if n == m else f"{m} (now {n})"
+        if "GigaChat" in m and r.get("unscored_tasks") != new[n].get("unscored_tasks"):
+            out.append((L.FAIL, f"{tag}: unscored_tasks {r.get('unscored_tasks')} live vs {new[n].get('unscored_tasks')} new "
+                        "(hand-set: restore from live)"))
+        for k in ("total_cost", "cost_per_task", "gpu_hours", "output_tokens_m"):
+            if r.get(k) is not None and new[n].get(k) is None:
+                out.append((L.FAIL, f"{tag}: {k} dropped (merge costs/tokens, never overwrite)"))
+    if not any(s == L.FAIL for s, _ in out):
+        out.append((L.PASS, f"results.json: {sum(1 for n in match.values() if n)} of {len(old)} live rows matched ({renamed} by a relabelled name), GigaChat "
+                            "unscored_tasks and costs/tokens kept"))
+    return out
 
 
 def check_page(ctx: Ctx, models_re: str | None, base: str | None) -> Check:

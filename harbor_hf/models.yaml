@@ -71,6 +71,8 @@
     quasar-q2kxl: {env: {GGUF_QUANT: Q2_K_XL}}
     quasar-iq2s: {env: {GGUF_QUANT: IQ2_S}}
     quasar-iq1s: {env: {GGUF_QUANT: IQ1_S}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's Qwen4 recommendation (temp 1.0, top_p 0.95, top_k 20); checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - env:
     GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
@@ -86,6 +88,8 @@
     gsq-iq2s: {env: {GGUF_QUANT: IQ2_S, JOB_FLAVOR: h200}}
     gsq-q3kxxs: {env: {GGUF_QUANT: Q3_K_XXS, JOB_FLAVOR: rtx-pro-6000}}
     gsq-q3k: {env: {GGUF_QUANT: Q3_K, JOB_FLAVOR: rtx-pro-6000}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode defaults the GGUFs embed; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: 4}
   board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
@@ -96,6 +100,8 @@
     qwen4-iq1: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: h200}}
     qwen4-ud-q4-k-xl: {env: {GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: rtx-pro-6000}}
     qwen4-ud-iq1-s: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - rows:
     nvfp4:
@@ -126,6 +132,8 @@
   rows:
     ablit-q4: {env: {GGUF_QUANT: UD-Q4_K_XL}}
     ablit-q2: {env: {GGUF_QUANT: UD-Q2_K_XL}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's base (unsloth Qwen4) thinking-mode settings; the abliterated card names none; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - rows:
     unbound-q4km:
@@ -413,7 +421,8 @@
     nemo-mxfp4-max: {env: {REASONING_EFFORT: max}}
 
 # Meta's official ModelOpt NVFP4 on vLLM with Muse support from vllm-project/vllm PR #75696 (not upstream yet), Dec 21 nightly
-# image and kernels, one Blackwell GPU (native FP4). Sampling from the checkpoint's generation_config.
+# image and kernels, one Blackwell GPU (native FP4). Sampling from the checkpoint's generation_config (vLLM --generation-config
+# auto: temp 1.0, top_p 0.95, top_k 64 = the card's settings; checked 2026-12-27, verify rules.SAMPLING_CHECKED).
 - rows:
     muse15meta-nvfp4:
       env:

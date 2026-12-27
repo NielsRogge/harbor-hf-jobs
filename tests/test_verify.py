@@ -441,6 +441,33 @@ class Setup(unittest.TestCase):
             self.assertTrue(L.sampling_known({}, gguf, "rl"))
             self.assertFalse(L.sampling_known({}, vllm, "rl"))
 
+    def test_publish_match_through_relabel(self):
+        from scripts.verify import checks as C
+        g_old, g_new = "GigaChat4-37B-A4B Q8_0 (llama.cpp, default, Pi)", "GigaChat4-37B-A4B Q8_0 (llama.cpp, Pi)"
+        d_old, d_new = "DSF UD-IQ1_S (llama.cpp, default, Pi)", "DSF UD-IQ1_S (llama.cpp, high, Pi)"
+        self.assertEqual(L.effort_free(d_new), "DSF UD-IQ1_S (llama.cpp, Pi)")
+        self.assertEqual(L.effort_free("Q (API, provider default)"), "Q (API)")
+        old = {g_old: {"model": g_old, "unscored_tasks": 0, "total_cost": 110.6},
+               d_old: {"model": d_old, "total_cost": 5.0, "gpu_hours": 9.0}}
+        new = {g_new: {"model": g_new, "unscored_tasks": 0, "total_cost": 110.6},
+               d_new: {"model": d_new, "total_cost": 5.0, "gpu_hours": 9.0}}
+        rename = {g_old: g_new, d_old: d_new}
+        # a pure rename: every row matched (through the rename table, or without it by the effort-free name), no FAIL
+        for mp in (rename, {}):
+            self.assertEqual(L.match_rows(list(old), list(new), mp), {g_old: g_new, d_old: d_new})
+            self.assertEqual([s for s, _ in C.results_findings(old, new, mp)], [L.PASS])
+        # a field really dropped behind the rename, and a hand-set GigaChat value lost: both FAIL
+        bad = {g_new: dict(new[g_new], unscored_tasks=3), d_new: {"model": d_new, "total_cost": 5.0}}
+        f = C.results_findings(old, bad, rename)
+        self.assertEqual([s for s, _ in f], [L.FAIL, L.FAIL])
+        self.assertIn("unscored_tasks 0 live vs 3 new", f[0][1])
+        self.assertIn("gpu_hours dropped", f[1][1])
+        # an effort twin makes the effort-free name ambiguous: no guess; a missing GigaChat row FAILs
+        twins = [d_new, "DSF UD-IQ1_S (llama.cpp, max, Pi)"]
+        self.assertEqual(L.match_rows([d_old], twins, {}), {d_old: None})
+        self.assertEqual(L.match_rows([d_old], twins, rename), {d_old: d_new})
+        self.assertEqual([s for s, _ in C.results_findings({g_old: old[g_old]}, {}, rename)], [L.FAIL])
+
     def test_loop_run(self):
         call = {"toolCalls": [{"function": {"name": "bash", "arguments": "sed -n '700,800p' f"}}], "reasoningContent": "r"}
         msgs = [{"role": "assistant", "toolCalls": [{"function": {"name": "bash", "arguments": "ls"}}]}, {"role": "tool"}]
