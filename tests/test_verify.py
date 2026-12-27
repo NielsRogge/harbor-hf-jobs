@@ -282,7 +282,9 @@ class Eligibility(unittest.TestCase):
         from scripts import queue_suites as q
         from scripts.build_leaderboard.models import describe
         keys = [k for ks in q.AB_KEPT_HIGH.values() for k in ks] + list(q.AB_REST_LAUNCHED_HIGH)
-        self.assertEqual(len(keys), 23)
+        self.assertEqual(len(keys), 24)
+        self.assertIn("gsq-q2kxl", q.AB_REST)  # kept at high (user, 2026-12-27 ~21:55)
+        self.assertNotIn("gsq-q2kxl-xhigh", q.AB_REST)
         for s, ks in q.AB_KEPT_HIGH.items():
             self.assertTrue(set(ks) <= {r[0] for r in q.SUITES[s]["rows"]}, s)
         with mock.patch.dict(os.environ, {"EFFORT_LABELS": "1"}):

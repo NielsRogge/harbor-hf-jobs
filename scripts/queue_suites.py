@@ -814,7 +814,9 @@ AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "n
 # api-qwen4-xhigh both ran at high, so this one AutomationBench run stands for both) and api-inkling-xhigh, ~$2-10 each.
 AB_REST_LAUNCHED_HIGH = ("quasar-q8", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "quasar-q4xl", "gsq-iq3s",
                          # launched 20:57-21:06, while the switch was being merged (PR #182)
-                         "swift-fp8", "ablit-q4", "quasar-q4km", "qwen4-q4", "qwen4-q2")
+                         "swift-fp8", "ablit-q4", "quasar-q4km", "qwen4-q4", "qwen4-q2",
+                         # ran at high; kept (user, 2026-12-27 ~21:55), so its queued xhigh twin is dropped
+                         "gsq-q2kxl")
 # AutomationBench rows that ran or launched at high stay as they are, with no reruns at top effort (user, 2026-12-27
 # ~21:45: "keep the AutomationBench high rows"); their boards label them "high" (EFFORT_LABELS=1; api-dsf sent no effort:
 # "provider default"). ab-pi-top30 and the ab-pi-probe row; ab-pi-rest's are AB_REST_LAUNCHED_HIGH.
