@@ -412,14 +412,18 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
 # a repeat needs: 3 sandbox deaths ("Your endpoint is in error": kombu x2, pebble) and 1 verifier timeout (langchain).
 # FIX_TASKS={"nemo-mxfp4": [4 tasks]}, all on cpu-xl sandboxes; one job, rep2-deepswe-pi-nemo-mxfp4-fix, read after the rep2
 # parts (runs.py). Same serving settings as its first attempt (vLLM, effort high, one H200).
+# 2026-12-27 ~00:55 idle sweep: + muse15-q5km (3 tasks of parts 5 and 6, plus part 6's pwntools verifier timeout, on cpu-xl) and muse15-q5kxl (1 task of part 1), whose parts sat
+# idle on those tasks (OFF_KEYS); jobs rep2-deepswe-pi-<row>-fix, same serving as the rows.
 SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
-                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in ("nemo-mxfp4", "nemo-q8-gt")],
+                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"]
+                                           if r[0] in ("nemo-mxfp4", "nemo-q8-gt", "muse15-q5km", "muse15-q5kxl")],
                                      env=SUITES["rep2-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "pebble-durability-wait-apis", "langchain-request-coalescing",
-                                                                 "gql-incremental-graphql-delivery")))
+                                                                 "gql-incremental-graphql-delivery",
+                                                                 "pwntools-tube-multiplexing")))
 # 2026-12-26 ~07:00 (overnight decision): NemoChonk UD-Q8_K_XL (GGUF template)'s 2nd DeepSWE attempt ended at 109 of 113
 # graded: sandbox deaths (kombu x2 never ran, pebble "HF sandbox unreachable") and a verifier timeout (gql). Same suite,
 # FIX_TASKS += {"nemo-q8-gt": [4 tasks]} (nemo-mxfp4's fix job already ran): job rep2-deepswe-pi-nemo-q8-gt-fix, one H200.
@@ -675,6 +679,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
             "ab-pi-top30__muse15meta-nvfp4",  # string arguments decoded by vLLM's tool parser: reruns as ab-pi-top30-r2
+            # 2026-12-27 ~00:55 idle sweep: DeepSWE parts on their last task(s) with every slot empty and no model requests
+            # for 70-105 min (past the 75-min verifier limit for most); cancelled, results kept, unscored tasks rerun as
+            # rep2-deepswe-pi-<row>-fix / rq-deepswe-pi-<row>-fix (FIX_TASKS += muse15-q5km, muse15-q5kxl, muse15ora-3p1).
+            "rep2-deepswe-pi__muse15-q5km-5", "rep2-deepswe-pi__muse15-q5km-6", "rep2-deepswe-pi__muse15-q5kxl-1",
+            "rq-deepswe-pi__muse15ora-3p1-1", "rq-deepswe-pi__muse15ora-3p1-4",
             "gap-tb41-pi__muse15gsq-iq3s", "gap-tb41-pi__muse15meta-nvfp4",  # idle on wdm-design: tb41-pv-<row>-fix
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
