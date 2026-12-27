@@ -203,11 +203,13 @@ class MorningFixSuitesTest(unittest.TestCase):
         self.assertEqual([(p[2], p[3], len(p[4])) for p in plan], [("nemo-q8-gt", "tb41-res-nemo-q8-gt-fix", 9)])
         first = next(plan_parts("nemogt-tb41-pi", SUITES["nemogt-tb41-pi"], only=["nemo-q8-gt"]))
         self.assertEqual(plan[0][1], first[1])
-        # dsfgsq-iq2xxs: 12 tasks, one tb41-res job; muse15gsq-iq2s: one tb41-pv job (gap-tb41-pi serving)
-        plan = list(plan_parts("gap-tb41-res-fix", SUITES["gap-tb41-res-fix"], fix={"dsfgsq-iq2xxs": [f"t{i}" for i in range(12)]}))
-        self.assertEqual([(p[3], len(p[4])) for p in plan], [("tb41-res-dsfgsq-iq2xxs-fix", 12)])
-        plan = list(plan_parts("gap-tb41-pi-fix", SUITES["gap-tb41-pi-fix"], fix={"muse15gsq-iq2s": list("abcde")}))
-        self.assertEqual([p[3] for p in plan], ["tb41-pv-muse15gsq-iq2s-fix"])
+        # dsfgsq-iq2xxs: 12 tasks, one tb41-res job; muse15gsq-iq2s: one tb41-pv job; both the gap-tb41-pi serving
+        for suite, key, n, job in (("late-tb41-res-fix", "dsfgsq-iq2xxs", 12, "tb41-res-dsfgsq-iq2xxs-fix"),
+                                   ("late-tb41-pv-fix", "muse15gsq-iq2s", 5, "tb41-pv-muse15gsq-iq2s-fix")):
+            self.assertTrue(SUITES[suite]["priority"])
+            plan = list(plan_parts(suite, SUITES[suite], fix={key: [f"t{i}" for i in range(n)]}))
+            self.assertEqual([(p[2], p[3], len(p[4])) for p in plan], [(key, job, n)])
+            self.assertEqual(plan[0][1], next(plan_parts("gap-tb41-pi", SUITES["gap-tb41-pi"], only=[key]))[1])
         # the TB 4.1 board reads them after the first attempt
         for key, first, job in (("nemo-q8-gt", "nemogt-tb41-pi-nemo-q8-gt", "tb41-res-nemo-q8-gt-fix"),
                                 ("dsfgsq-iq2xxs", "gap-tb41-pi-dsfgsq-iq2xxs", "tb41-res-dsfgsq-iq2xxs-fix"),
