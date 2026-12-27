@@ -73,6 +73,7 @@ TOP30_EXCEPTIONS = {
     "effort-inkling-deepswe-pi": "*", "effort-inkling-tb21-pi": "*",
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
+    "effort-dsf-tb21-pi-fix": "*",
 }
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)

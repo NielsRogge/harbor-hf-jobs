@@ -825,6 +825,12 @@ SUITES["effort-dsf-deepswe-pi-fix"] = dict(SUITES["effort-dsf-deepswe-pi"], fix=
                                            row_tasks=False, max_part=53, priority=True,
                                            rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
                                                  for k, s, p in SUITES["effort-dsf-deepswe-pi"]["rows"] if k == "api-dsf-max"])
+# Same check: api-dsf-max's TB 2.1 job (16 requests) finished 88/88 with 67 graded; 21 trials ended on the same provider
+# 429s (ungraded), below the 85 the board needs. They rerun at 4 requests: FIX_TASKS={"api-dsf-max": [21 tasks]}, one job
+# effort-dsf-tb21-pi-api-dsf-max-fix (cpu-basic), read last (runs.first_attempt_runs). Priority (fix tier).
+SUITES["effort-dsf-tb21-pi-fix"] = dict(SUITES["effort-dsf-tb21-pi"], fix=True, fix_prefix="effort-dsf-tb21-pi", priority=True,
+                                        rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
+                                              for k, s, p in SUITES["effort-dsf-tb21-pi"]["rows"] if k == "api-dsf-max"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
