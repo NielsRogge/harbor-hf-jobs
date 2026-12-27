@@ -26,7 +26,8 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
-from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE, config, text_of
+from harbor_hf.pi_config import (BASH_TIMEOUT_S, EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE,
+                                 bash_timeout_extension, config, text_of)
 from harbor_hf.pi_config import UNPARSED as _UNPARSED
 
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
@@ -47,7 +48,7 @@ class PreinstalledPi(Pi):
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
                  mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3,
-                 unparsed_retries: int = 5, **kwargs):
+                 unparsed_retries: int = 5, bash_timeout_s: int = BASH_TIMEOUT_S, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -60,6 +61,7 @@ class PreinstalledPi(Pi):
         self._images = bool(images)
         self._empty_nudges = int(empty_nudges)
         self._unparsed_retries = int(unparsed_retries)
+        self._bash_timeout_ext = bash_timeout_extension(bash_timeout_s)
 
     @override
     def get_version_command(self) -> str | None:
@@ -101,6 +103,9 @@ class PreinstalledPi(Pi):
         mcp = self._mcp_config()
         if mcp:
             setup += f" && printf %s {shlex.quote(json.dumps(mcp))} > {AGENT_DIR}/mcp.json"
+        if self._bash_timeout_ext:  # Pi loads <agent dir>/extensions/*.js on start
+            setup += (f" && mkdir -p {AGENT_DIR}/extensions && printf %s {shlex.quote(self._bash_timeout_ext)}"
+                      f" > {AGENT_DIR}/extensions/bash-timeout.js")
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
         # Pi's CLI has no "--": a message starting with "-" is read as an option and one starting

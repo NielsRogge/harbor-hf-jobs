@@ -56,7 +56,9 @@ Harnesses:
               PI_IMAGES=1 declares image input. A run that ends on an empty
               assistant turn (reasoning only) is continued with a nudge, up to PI_EMPTY_NUDGES (3) times, and one
               that ends on a reply llama-server cannot parse up to PI_UNPARSED_RETRIES (5) times. REASONING_EFFORT maps to --thinking (default: none sent;
-              a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit.
+              a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit. A single bash tool
+              call is stopped after PI_BASH_TIMEOUT_S (default 1800 s, 0 = off; from 2026-12-27): Pi kills
+              its process group and the agent gets "Command timed out" with the output tail.
 """
 
 from __future__ import annotations
@@ -451,7 +453,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
                   "images": _env("PI_IMAGES", "") == "1",
                   "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3))),
-                  "unparsed_retries": int(_env("PI_UNPARSED_RETRIES", d.get("unparsed_retries", 5)))}
+                  "unparsed_retries": int(_env("PI_UNPARSED_RETRIES", d.get("unparsed_retries", 5))),
+                  "bash_timeout_s": int(float(_env("PI_BASH_TIMEOUT_S", d.get("bash_timeout_s", 1800))))}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"

@@ -18,6 +18,27 @@ LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 SERVER_ERROR = re.compile(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
                           r"ECONNRESET|socket hang up|fetch failed|Connection error", re.I)
 
+# Per-call limit of Pi's bash tool (user, 2026-12-27: hung commands such as a headless browser script that never exits
+# held trials for hours). Pi 1.10 has a per-call `timeout` argument (it kills the command's process group and returns
+# "Command timed out after N seconds" with the output tail; the agent goes on) but no default, so this extension sets it
+# on every bash call without one, and lowers a longer one to the limit. PI_BASH_TIMEOUT_S (seconds, 0 = off).
+BASH_TIMEOUT_S = 1800
+BASH_TIMEOUT_EXT = """export default function (pi) {
+  const limit = %d;
+  pi.on("tool_call", (event) => {
+    if (event.toolName !== "bash" || !event.input) return;
+    const t = event.input.timeout;
+    if (t === undefined || t === null || (typeof t === "number" && t > limit)) event.input.timeout = limit;
+  });
+}
+"""
+
+
+def bash_timeout_extension(limit_s) -> str | None:
+    """Pi extension source that caps every bash tool call at ``limit_s`` seconds; None when the limit is off (<= 0)."""
+    limit = int(float(limit_s or 0))
+    return BASH_TIMEOUT_EXT % limit if limit > 0 else None
+
 
 def config(model_id: str, base_url: str, effort: str = "", context_window: int = 262144, max_tokens: int = 32768,
            reserve_tokens: int = 16384, keep_recent_tokens: int = 20000, images: bool = False,
