@@ -675,6 +675,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
             "ab-pi-top30__muse15meta-nvfp4",  # string arguments decoded by vLLM's tool parser: reruns as ab-pi-top30-r2
+            # 2026-12-27 ~00:55 idle sweep: DeepSWE parts on their last task(s) with every slot empty and no model requests
+            # for 70-105 min (past the 75-min verifier limit for most); cancelled, results kept, unscored tasks rerun as
+            # rep2-deepswe-pi-<row>-fix / rq-deepswe-pi-<row>-fix (FIX_TASKS += muse15-q5km, muse15-q5kxl, muse15ora-3p1).
+            "rep2-deepswe-pi__muse15-q5km-5", "rep2-deepswe-pi__muse15-q5km-6", "rep2-deepswe-pi__muse15-q5kxl-1",
+            "rq-deepswe-pi__muse15ora-3p1-1", "rq-deepswe-pi__muse15ora-3p1-4",
             "gap-tb41-pi__muse15gsq-iq3s", "gap-tb41-pi__muse15meta-nvfp4",  # idle on wdm-design: tb41-pv-<row>-fix
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
