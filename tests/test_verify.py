@@ -331,3 +331,33 @@ class Setup(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimeoutFixes(unittest.TestCase):
+    """verify 1.6: a timed-out job's fix must be on the same benchmark AND row (2026-12-27: TB 4.1 timeouts of nemo-q8-gt and
+    dsfgsq-iq2xxs were matched to their DeepSWE fixes)."""
+    ROWS = {"nemo-q8-gt", "nemo-q8", "dsfgsq-iq2xxs", "dsfgsq-iq1m"}
+
+    def test_deepswe_fix_does_not_cover_a_tb41_timeout(self):
+        keys = {"nemogt-deepswe-pi-fix__nemo-q8-gt-1", "nemogt-deepswe-pi-nemo-q8-gt-fix-1",
+                "n3-deepswe-pi-fix__dsfgsq-iq2xxs", "n3-deepswe-pi-dsfgsq-iq2xxs-fix", "rep2-tb21-pi-dsfgsq-iq2xxs-fix"}
+        self.assertEqual(L.timeout_fixes("nemogt-tb41-pi__nemo-q8-gt", "nemo-q8-gt", keys, self.ROWS), [])
+        self.assertEqual(L.timeout_fixes("gap-tb41-pi__dsfgsq-iq2xxs", "dsfgsq-iq2xxs", keys, self.ROWS), [])
+
+    def test_tb41_fix_of_the_same_row_matches(self):
+        keys = {"nemogt-tb41-res-fix__nemo-q8-gt-1", "tb41-res-nemo-q8-gt-fix-1", "gap-tb41-res-fix__dsfgsq-iq2xxs-1",
+                "tb41-res-dsfgsq-iq1m-fix-3", "nemogt-deepswe-pi-fix__nemo-q8-gt-1"}
+        self.assertEqual(L.timeout_fixes("nemogt-tb41-pi__nemo-q8-gt", "nemo-q8-gt", keys, self.ROWS),
+                         ["nemogt-tb41-res-fix__nemo-q8-gt-1", "tb41-res-nemo-q8-gt-fix-1"])
+        self.assertEqual(L.timeout_fixes("gap-tb41-pi__dsfgsq-iq2xxs", "dsfgsq-iq2xxs", keys, self.ROWS),
+                         ["gap-tb41-res-fix__dsfgsq-iq2xxs-1"])
+
+    def test_row_prefix_is_not_the_row(self):
+        keys = {"tb41-res-fix__nemo-q8-gt-1", "tb41-res-nemo-q8-gt-fix-1"}
+        self.assertEqual(L.timeout_fixes("tb41-pv__nemo-q8", "nemo-q8", keys, self.ROWS), [])
+
+    def test_bench_of_name(self):
+        for name, b in (("gap-tb41-res-fix__x", "tb41"), ("tb41-pv-x-fix", "tb41"), ("rep3-deepswe-pi-fix__x-1", "deepswe"),
+                        ("tb21-pi2-x-fix", "tb21"), ("peg-tb21-pi-x-fix", "tb21"), ("ab-pi-top30-fix__x", "ab"),
+                        ("deepswe-pi-migfix-x-fix", "deepswe"), ("gap-tb41-pi__muse15ab-x", "tb41")):
+            self.assertEqual(L.bench_of_name(name), b, name)

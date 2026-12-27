@@ -291,8 +291,7 @@ def check_timeouts(ctx: Ctx, hours: int = 36) -> Check:
     keys = set(ctx.states) | {x for j in ctx.jobs + ended for x in (j["labels"].get("queue", ""), j["env"].get("JOB_NAME", ""))}
     for j in hit:
         suite, row, _ = ctx.row_of(j["labels"]["queue"])
-        fixes = sorted(k for k in keys if k and "fix" in k
-                       and (k.split("__")[-1].startswith(row) or re.search(rf"-{re.escape(row)}-fix", k)))
+        fixes = L.timeout_fixes(j["labels"]["queue"], row, keys, ctx.models)  # same benchmark AND row
         if fixes:
             c.add(L.PASS, f"{j['labels']['queue']} timed out; fix: {', '.join(fixes[:3])}")
         else:
