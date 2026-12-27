@@ -2532,3 +2532,16 @@ IDLE (01:55 rule): none cancelled. 0-busy jobs all have a trial inside its agent
 meta-nvfp4-6, q5km fix; gap-tb41 iq3xxs 48/50 (24 h limit 05:07), tcap 48/50; TB 4.1 fixes). GPU H200 50/50, RTX 15/15 (03:40). Busy slots
 49% (103/212, 57 jobs) + Neutrino-2 (no metrics). Controller unchanged 6b30854e (dry 6b30851e).
 AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
+
+05:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (05:08 and 05:56). Busy slots 60% (127/212, 57 jobs)
++ Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0508.txt. By the 01:55 rule no running job is idle (0-busy jobs: rep2-deepswe
+iq2s-6/iq2xs-6/iq3xxs-6/tcap-nvfp4-xhigh-1/-6 and the gap-tb41 iq3s fix all have a trial inside its agent limit; earliest limit+30 min ~06:38).
+GAP TB 4.1 ROWS THAT ENDED: muse15gsq-iq3xxs COMPLETED 04:55 (50/50 finished, 49 scored; uploaded); muse15gsq-iq2xs (6b2f4cd1) and
+tcap-nvfp4-xhigh (6b2f52e4) hit the 24 h limit at 05:13 / 05:39 (ERROR "Job timeout", key ended; 45/50 and 48/50 scored in the live results).
+gap_tb41_fix.json (backup .bak-c0508) += muse15gsq-iq3xxs [fin-saccr-rwa (RewardFileNotFoundError)], muse15gsq-iq2xs [batched-eval-parity
+(sandbox unreachable), takens-embedding-lean, uefi-bootkit, vpp-loss-divergence, wdm-design (cut)], tcap-nvfp4-xhigh [music-harmony (sandbox
+unreachable), wdm-design (cut)] -> tb41-pv-<row>-fix (rtx-pro-6000, priority). SWAP swap_c0508.sh (from swap_c0308.sh + assertion on the three
+new fixes, keys in <scratchpad>/gap_c0508_new.json): NEW CONTROLLER 6b30a6bf1ba84414f2994a52 (dry 6b30a6921ba84414f2994a25; 176 specs, ~154 KiB,
+work-branch head b111c631), READY 05:49, sources retired, one controller (replaced 6b30854e); 86 pending. Orphaned sandboxes cancelled (parent
+timed out): 6b3047bb takens, 6b3057ae uefi, 6b306a91 vpp, 6b308c0f wdm (iq2xs); 6b3068ef wdm (tcap). NEXT: gap-tb41 muse15ac-gsqiq2xxss
+(6b2f5b0e) hits its 24 h limit at ~06:14: queue its unscored tasks the same way.
