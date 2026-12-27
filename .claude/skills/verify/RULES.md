@@ -45,7 +45,9 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   Exception (user-approved, 2026-12-27 ~13:40): `ab-pi-frontier`, AutomationBench with Pi for the index-vs-VRAM Pareto
   frontier rows outside the top 30 (Loyal Puli 1.5 `puli15`, Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S `muse15ac-gsqiq2xxss`,
   Magnitude IQ2_XXS `muse15mag-iq2xxs`, Uncensored IQ2_XXS_RM `muse15ac-iq2xxsrm`): INFO, whatever their rank
-  (`rules.TOP30_EXCEPTIONS`). Only those rows in that suite; LFM3 1.7B is not approved.
+  (`rules.TOP30_EXCEPTIONS`). Only those rows in that suite; LFM3 1.7B is not approved. The suite also runs the two
+  top-30 frontier rows Ora 3.1bpw / 2.5bpw (`muse15ora-3p1` #10, `muse15ora-2p5` #15; user, 2026-12-27 ~14:05): they
+  pass by rank like any top-30 row and are not in the exception list.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

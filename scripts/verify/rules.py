@@ -58,7 +58,8 @@ TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 3
 # Exceptions to the top-30 rule, by suite: rows the user approved outside the top 30 (verify 2.2 shows them as INFO).
 TOP30_EXCEPTIONS = {
     # AutomationBench for the index-vs-VRAM Pareto frontier rows outside the top 30 (user, 2026-12-27 ~13:40: "yes, queue
-    # them"; scripts/queue_suites.py AB_FRONTIER). LFM3 1.7B (also on the frontier) is not approved.
+    # them"; scripts/queue_suites.py AB_FRONTIER). LFM3 1.7B (also on the frontier) is not approved. The suite's Ora rows
+    # (muse15ora-3p1 / -2p5, added ~14:05) are top-30 rows and pass by rank, so they are not listed here.
     "ab-pi-frontier": ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"),
 }
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
