@@ -3073,4 +3073,21 @@ BOARD — FOR THE NEXT PUBLISHING CHECK (code merged; the check only runs it, to
    ranks the twin and moves the base row (and any other lower-effort row of that quant) to `unranked` with status "extra" and
    superseded_by; the DeepSWE/TB board rows stay, labelled with their level.
 OPEN: what effort API providers apply when none is sent (labelled "provider default"); the oMLX submission's level.
+SWAP swap_effort.sh (= swap_abrest.sh with every entry and assertion kept; submit-list greps now end at effort-inkling-deepswe-pi; head
+must contain 47d5f53a (PR #181) and a0052018 (PR #182); the ab-pi-rest check now expects 58 rows incl. the two API rows (cpu-basic, 6
+slots) and each row at its model's top effort unless in AB_REST_LAUNCHED_HIGH; new checks: the 8 effort suites exist once in build and
+submit, every spec at the family's top REASONING_EFFORT (= reasoning_effort.top), REASONING_EFFORT_MODE fail, GIT_REF = head, not
+priority, base row's N_CONCURRENT, env = its Pi DeepSWE / TB 2.1 spec apart from REASONING_EFFORT / JOB_NAME / GIT_REF / TASKS /
+HF_JOBS_TASK_FLAVORS, 113 distinct DeepSWE tasks per row, only api-inkling-xhigh off, nemo-mxfp4-max first; order rep3 < effort-nemo <
+ab-pi-rest < effort-dsf < effort-qwen4 < effort-inkling; every launched ab-pi-rest row still has its spec; run script swap_effort_run.sh
+adds the 8 build lines after ab-pi-rest (ROW_TASKS <scratchpad>/effort/row_tasks_effort.json) and the submit tail, backup
+rebuild_submit_wt.sh.bak-effort; under swap.lock 21:15-21:25): NEW CONTROLLER 6b31822d16600d2fc6eb8798 (dry 6b3181fede475a52db2dad20;
+~177 KiB, 419 specs, head a0052018), READY 21:25:26, sources retired 21:25:41, one controller (replaced 6b3171a8).
+FIRST LAUNCHES 21:25: effort-nemo-tb21-pi nemo-mxfp4-max (h200, 6b318262), the API rows ab-pi-rest api-qwen4-xhigh2 / api-inkling-xhigh,
+effort-dsf api-dsf-max (TB 2.1 + DeepSWE x4), effort-qwen4 api-qwen4-xhigh2 (TB 2.1 + DeepSWE x4). Effort preflight on the API jobs:
+"Reasoning effort: the provider accepts reasoning_effort='max'" (inferact-vllm) / 'xhigh' (primeintellect, Qwen4 and Inkling).
+verify --only worth 21:31: PASS 8, WARN 0, FAIL 0 (2.2: effort twins INFO as twins of ranked rows; 2.8: rep3 > effort-nemo > ab-pi-rest >
+effort-dsf > effort-qwen4 > effort-inkling; 2.7 largest pending row dsf-*-max ~97 GPU-h by verify's estimate). verify --only gpus
+(no logs) 21:33: H200 50/50, RTX 15/15, one controller cycling; 1.4 317 pending: H200 2487 GPU-h (49.7 h at 50), RTX 1590 GPU-h (106 h
+at 15), combined 62.7 h.
 
