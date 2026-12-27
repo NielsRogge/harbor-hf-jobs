@@ -10,7 +10,7 @@ ROWS: list[tuple[str, str, int]] = models.rows(
     "qwen4-q4", "gsq-q4ks", "gsq-q3kxl", "nvfp4", "quasar-q4km", "gsq-iq3xxs", "qwen4-q8", "gsq-q2kxl", "swift-fp8",
     "qwen4-q2", "swift-q4", "gsq-iq2s", "gsq-q3kxxs", "ablit-q4", "gsq-q3k", "quasar-q8", "quasar-iq3s",
     "unbound-q4km", "ablit-q2", "quasar-q2kxl", "quasar-iq2s", "inkling-q4", "inkling-q8", "inkling-q2", "sa27-q8",
-    "qwen4-iq1", "flint-q8", "quasar-iq1s", "inkling-iq1", "flint-q4", "flint-q2", "flint-iq1m",
+    "sa27-q4km", "qwen4-iq1", "flint-q8", "quasar-iq1s", "inkling-iq1", "flint-q4", "flint-q2", "flint-iq1m",
     "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "qwen4-piad-q8", "qwen4-exl3-16gb", "muse15-q8", "muse15-q4",
     "muse15-nvfp4", "nemo-q8", "nemo-q4", "api-qwen4", "api-qwen4-xhigh", "api-inkling", "api-dsf",
 )
@@ -815,6 +815,16 @@ for _f, _keys in EFFORT_FAMILIES.items():
     SUITES[f"effort-{_f}-deepswe-pi"] = dict(SUITES["rep2-deepswe-pi"], priority=False, rows=_rows)
     SUITES[f"effort-{_f}-tb21-pi"] = dict(SUITES["rep2-tb21-pi"], priority=False, rows=_rows)
 EFFORT_SUITES = tuple(f"effort-{f}-{b}-pi" for f in EFFORT_FAMILIES for b in ("tb21", "deepswe"))
+# 2026-12-27 21:38 check: api-dsf-max's four DeepSWE parts (effort-dsf-deepswe-pi-api-dsf-max-1..4, 16 requests each on
+# inferact-vllm, launched together with its TB 2.1 job at 21:25) ended within 5-10 min: 105 of 113 trials stopped on provider
+# 429s ("temporarily rate-limited upstream"; ModelServerError, ungraded), 8 graded. The 105 rerun here at 4 requests per job,
+# as the earlier api-dsf 429 reruns (rep3-tb41-pi-fix): FIX_TASKS={"api-dsf-max": [105 tasks]}, 2 jobs
+# effort-dsf-deepswe-pi-api-dsf-max-fix-1/-2 (cpu-basic), read after the parts (runs.DEEPSWE_ATTEMPT1). Same model, provider,
+# effort (max) and time limits; priority (fix tier).
+SUITES["effort-dsf-deepswe-pi-fix"] = dict(SUITES["effort-dsf-deepswe-pi"], fix=True, fix_prefix="effort-dsf-deepswe-pi",
+                                           row_tasks=False, max_part=53, priority=True,
+                                           rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
+                                                 for k, s, p in SUITES["effort-dsf-deepswe-pi"]["rows"] if k == "api-dsf-max"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
