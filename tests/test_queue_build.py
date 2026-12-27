@@ -164,6 +164,30 @@ class MorningFixSuitesTest(unittest.TestCase):
         self.assertEqual([p[3] for p in plan], ["tb41-pv-puli15-fix"])
         self.assertIn("tb41-pv-puli15-fix", first_attempt_runs("tb41", "puli15", "gap-tb41-pi-puli15"))
 
+    def test_gap_tb41_res_fix_splits_rows_killed_by_the_job_limit(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        cfg = SUITES["gap-tb41-res-fix"]
+        self.assertTrue(cfg["priority"])
+        fix = {"dsfgsq-iq1s": [f"s{i}" for i in range(27)], "dsfgsq-iq1m": [f"m{i}" for i in range(22)]}
+        plan = list(plan_parts("gap-tb41-res-fix", cfg, fix=fix))
+        self.assertEqual([(p[3], len(p[4])) for p in plan],
+                         [("tb41-res-dsfgsq-iq1m-fix-1", 11), ("tb41-res-dsfgsq-iq1m-fix-2", 11),
+                          ("tb41-res-dsfgsq-iq1s-fix-1", 9), ("tb41-res-dsfgsq-iq1s-fix-2", 9), ("tb41-res-dsfgsq-iq1s-fix-3", 9)])
+        self.assertEqual(sorted(t for p in plan if p[0] == "dsfgsq-iq1s" for t in p[4]), sorted(fix["dsfgsq-iq1s"]))
+        for key, n in (("dsfgsq-iq1s", 3), ("dsfgsq-iq1m", 2)):
+            runs = first_attempt_runs("tb41", key, f"gap-tb41-pi-{key}")
+            for i in range(1, n + 1):
+                self.assertIn(f"tb41-res-{key}-fix-{i}", runs)
+
+    def test_rows_out_of_the_top30_have_their_pending_3rd_attempts_off(self):
+        from scripts.queue_suites import OFF_KEYS
+        for k in ("rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
+                  *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9))):
+            self.assertIn(k, OFF_KEYS)
+        # approved before the top-30 rule: stay queued
+        self.assertFalse([k for k in OFF_KEYS if k.startswith("tb41-pv2-rest__")])
+
     def test_rep3_deepswe_fix_dsfgsq_iq2xxs(self):
         from scripts.queue_suites import SUITES
         from scripts.build_leaderboard.runs import deepswe_runs
