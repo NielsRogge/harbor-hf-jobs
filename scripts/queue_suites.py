@@ -483,6 +483,12 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # ~20h into their 24h limit. Both taken off the queue (OFF_KEYS) and cancelled, results kept; their unscored tasks rerun as
 # tb41-pv-<row>-fix (FIX_TASKS += both rows), same serving (one RTX PRO 6000 each).
 SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
+# 2026-12-27 ~11:30 (first verify run): the gap runs of DeepSeek-V4.1-Flash GSQ-RCO IQ1_S and IQ1_M (gap-tb41-pi-dsfgsq-iq1s
+# / -iq1m, h200x2) hit the 24h job limit at 23 and 28 of 50 scored, with no fix run (TB 2.1 67.0% / 75.0%, so TB 4.1 applies).
+# Their unscored tasks (27 / 22) rerun like the other first attempts killed by the job limit (tb41-res-fix): split into
+# jobs of <=12 tasks, since one job did about 23-28 tasks in 24h. FIX_TASKS={row: [tasks]}; jobs tb41-res-<row>-fix-<n>,
+# read after the first attempt (runs.py first_attempt_runs). Same serving as the gap rows (models.yaml), priority.
+SUITES["gap-tb41-res-fix"] = dict(SUITES["gap-tb41-pi-fix"], fix_prefix="tb41-res", max_part=12)
 # 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
 # deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
 # replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first
@@ -718,6 +724,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # trials at 09:33 and its live sync uploaded results/<run>.json (88 finished, 87 scored), then the job sat 45+ min
             # with no requests and no final upload. Cancelled; a relaunch would rerun all 88 and overwrite those results.
             "rep2-tb21-pi__muse15meta-nvfp4",
+            # 2026-12-27 ~11:30 (first verify run, top-30 rule): rows that fell out of the index top 30 (live index.json of
+            # the 10:02 publish: Qwen4 NVFP4 (vLLM) #37, ThinkingCap NVFP4 xhigh #42). Their pending 3rd attempts are taken
+            # off; their earlier attempts stay on the boards. Nothing was running, so nothing was cancelled.
+            "rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
+            *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9)),
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
