@@ -405,10 +405,13 @@ SUITES["nemogt-tb21-pi"] = dict(SUITES["nemo-tb21-pi"], rows=_NEMOGT, priority=T
 # VerifierTimeoutError; sqlite-utils-safe-import-checkpoints was graded 0 after an agent time-out). FIX_TASKS +=
 # {"dsfgsq-iq2xxs": ["koota-query-predicates"]} (the other two rows' fix jobs already ran): job
 # rep3-deepswe-pi-dsfgsq-iq2xxs-fix, served as the row (two H200s).
+# 2026-12-27 ~16:10 (scheduled check): Hy4.1-flash INT4's 3rd attempt ended at 108 of 113 graded (pebble-durability-wait-apis,
+# kombu-single-active-consumer-priority, koota-composite-trait-aspects, pwntools-tube-multiplexing, termenv-preserve-ansi-resets
+# ungraded): + hy41f-int4, job rep3-deepswe-pi-hy41f-int4-fix, same serving as the row (vLLM, one H200).
 SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_prefix="rep3-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
                                      rows=[r for r in SUITES["rep3-deepswe-pi"]["rows"]
-                                           if r[0] in ("q38fn-q2", "nemo-q4-gt", "dsfgsq-iq2xxs")],
+                                           if r[0] in ("q38fn-q2", "nemo-q4-gt", "dsfgsq-iq2xxs", "hy41f-int4")],
                                      env=SUITES["rep3-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
@@ -427,11 +430,14 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
 # the 110 a repeat needs (3 sandbox deaths: kombu-single-active-consumer-priority, scriggo-method-declarations,
 # pebble-durability-wait-apis; 1 verifier timeout: koota-composite-trait-aspects): + tcap-nvfp4-xhigh,
 # job rep2-deepswe-pi-tcap-nvfp4-xhigh-fix, same serving as the row.
+# 2026-12-27 ~16:10 (scheduled check): Hy4.1-flash INT4's 2nd attempt ended at 108 of 113 graded (anko-default-function-arguments,
+# pebble-durability-wait-apis, kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering,
+# pwntools-tube-multiplexing ungraded): + hy41f-int4, job rep2-deepswe-pi-hy41f-int4-fix, same serving as the row.
 SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"]
                                            if r[0] in ("nemo-mxfp4", "nemo-q8-gt", "muse15-q5km", "muse15-q5kxl",
-                                                       "muse15meta-nvfp4", "tcap-nvfp4-xhigh")],
+                                                       "muse15meta-nvfp4", "tcap-nvfp4-xhigh", "hy41f-int4")],
                                      env=SUITES["rep2-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
