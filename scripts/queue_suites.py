@@ -506,7 +506,12 @@ SUITES["rq-deepswe-pi-fix"] = dict(SUITES["rq-deepswe-pi"], fix=True, fix_prefix
                                    env=SUITES["rq-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
                                        f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                "kombu-virtual-queue-dead-lettering",
-                                                               "pebble-durability-wait-apis", "termenv-preserve-ansi-resets")))
+                                                               "pebble-durability-wait-apis", "termenv-preserve-ansi-resets",
+                                                               "gql-incremental-graphql-delivery", "langchain-request-coalescing",
+                                                               "pwntools-tube-multiplexing")))
+# 2026-12-27 00:38 check: NemoChonk GSQ-RCO IQ2_XS's DeepSWE first attempt ended at 109 of 113 graded (gql, langchain and pwntools:
+# verifier timeouts; kombu-single-active-consumer-priority: sandbox death), under the 110 a row needs to rank. FIX_TASKS +=
+# {"nemogsq-iq2xs": [those 4]}, on cpu-xl sandboxes: job rq-deepswe-pi-nemogsq-iq2xs-fix (rtx-pro-6000 as the row).
 # Space request #82, Sabi-Noema-1.5 (LoopRes R=2 on a patched llama.cpp): a probe, not an eval (user, 2026-12-25 ~21:00:
 # "probe #82"). One RTX PRO 6000 job, priority, diagnostic (no board reads it): bench_llama.py at 1 and 4 concurrent requests
 # before the run (LLAMA_PREBENCH_ARGS), then 8 TB 2.1 tasks with Pi at 4 slots (reasoning-history preflight, tool calls,
