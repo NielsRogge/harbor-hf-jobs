@@ -157,6 +157,19 @@ SAMPLING_CHECKED = {
                          "top_p 0.95, top_k 20, min_p 0.0"),
     **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; card "
            "(thinking mode): the same") for k in ("q38fn-q4", "q38fn-iq1", "q38fn-q2")},
+    # Checked 2026-12-27 night (PLAN.md; cards at the repos' current heads, as these rows pin no GGUF_REVISION). The
+    # serve_llama flags are on the command line, so they win over any sampling defaults embedded in the GGUF.
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "unsloth Qwen4 card (thinking mode): the same") for k in ("qwen4-q4", "qwen4-q2")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card: Qwen4 "
+           "recommended temp 1.0, top_p 0.95, top_k 20") for k in ("quasar-q4km", "quasar-q4xl", "quasar-q8")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card: the "
+           "GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20") for k in ("gsq-iq3s", "gsq-iq3xxs",
+                                                                                                    "gsq-q2kxl")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "abliterated card recommends none (base unsloth/Qwen4 thinking mode: the same)") for k in ("ablit-q4", "ablit-q2")},
+    "muse15meta-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (vLLM --generation-config auto); card: "
+                         "the same"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
