@@ -249,7 +249,7 @@ class Eligibility(unittest.TestCase):
             elif re_.top(bm):
                 self.assertEqual(got, re_.top(bm), k)
         self.assertNotIn("tcap-nvfp4", q.AB_REST)  # its xhigh twin is in the list
-        for k in ("quasar-q4km-xhigh", "nemogsq-iq2s-max", "inkling-iq1-xhigh", "q38fn-iq1", "muse15ac-iq2xxs"):
+        for k in ("gsq-q3kxl-xhigh", "nemogsq-iq2s-max", "inkling-iq1-xhigh", "q38fn-iq1", "muse15ac-iq2xxs", "quasar-q4km"):
             self.assertIn(k, q.AB_REST)
 
     def test_effort_suites(self):
