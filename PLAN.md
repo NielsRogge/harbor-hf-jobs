@@ -3175,3 +3175,51 @@ mode = serve_llama defaults), quasar-q4km/-q4xl/-q8 (card: temp 1.0, top_p 0.95,
 embed temp 1.0, top-p 0.95, top-k 20), ablit-q4/-q2 (card names no sampling; base = serve_llama defaults), muse15meta-nvfp4
 (vLLM generation_config auto: temp 1.0, top_p 0.95, top_k 64 = card). No mismatches, no job changes. verify --only setup after:
 PASS 7, WARN 2 (3.5 by design, 3.10 provisional), FAIL 0, SKIP 1.
+
+21:15 2026-12-27 USER REQUEST: "Can you queue these too? https://huggingface.co/AtomicChat/Hy4.1-flash-Uncensored-GGUF" (helper;
+PRs #186, #190, #193). Repo @ 6e3b6383, Tencent Hy License 1.0 (evals OK, earlier ruling). One quant, AD-Q5_K-Q4_K (files say
+Q4_K_M; routed experts Q5_K down / Q4_K gate+up): part 1 97.78 GB of weights, part 2 the 35.64 GB IQ4_NL Engram table. A rank-one
+refusal edit of AtomicChat's own Hy4.1-flash-GGUF @ b22a1aaa (126 Q8_0 matrices; the other 1,254 tensors, Engram included, are
+byte-identical; the GGUF templates are identical). Card: tested on llama.cpp b13681 with the embedded template; the edit is much
+less effective in thinking mode (`high`: 23/30 English refusals vs 30/30 unedited; `no_think` 0/66). Irrelevant for our evals:
+we run `high`, Hy4.1's top official level (the template accepts only high / no_think). Board note should say so.
+LLAMA.CPP: upstream master supports Hy4.1-flash (arch hy_v4_flash, Engram modules, per_layer_token_embd TENSOR_READ_LAZY, DSA
++ SWA cache); b13681 = 1d113fe, on master. None of our builds was at it: CPU job 6b318508 (cpu-xl, 12.6 min) -> private
+OpenEvals/llama-cpp-b13681-build/llama-server-b13681-1d113fe-sm80-90-120.tgz (sha256 4b45d841...). AngelSlim's GGUF does NOT
+load upstream: "tensor 'per_layer_token_embd.weight' of type f8_e4m3 requires a weight scale, but 'per_layer_token_embd.scale' is
+missing ... re-convert" -- it only runs on PR #32517 (7 tok/s), so the AngelSlim wait is NOT over (needs a re-converted GGUF).
+ROWS (models.yaml): hy41acu-adq5q4 (board "Hy4.1-flash Uncensored", org AtomicChat, family/base_model Hy4.1-flash, quant
+AD-Q5_K-Q4_K, label "Hy4.1-flash Uncensored AD-Q5_K-Q4_K (llama.cpp, high, Pi)"), comparison rows hy41ac-adq5q4 (AtomicChat
+unedited @ b22a1aaa) and hy41agb-q4km (AngelSlim Q4_K_M @ 68a67da7 on b13681). All: GGUF_REVISION pinned, hy41ag settings
+(template's preserved_thinking=true, temp 0.9 / top-p 1.0), + card's -ot per_layer_token_embd[.]weight=CPU, REASONING_EFFORT=high
+(effort preflight on; Hy4.1-flash already in TOP_EFFORT/LEVELS = high), one H200, 4 slots. verify: ENGINE_RULES needs the
+b13681 build; OFF_KEYS_EXTRA holds hy41ac-/hy41agb- outside hy41ac-probe (full runs need the user).
+MEMORY: weights on GPU 97.38 GB; token_embd + Engram 36.03 GB in host RAM; experts 89.77 GB. KV (hy_v4_flash, MLA K-only):
+12 full-attention layers x (576 x f16 latent + 2 x 128 f16 pooled-indexer) = 19,968 B/token -> 5.27 GB per 262k request (+30
+SWA layers x 512 window, ~0.04 GB). Board: min_vram_gb 104.1 (97.38 + 5.27 + 1.5), min_unified_gb 140.2, experts_gb 89.77
+(gguf_memory.py --kv-gb 5.27; Engram excluded as the board's "embedding and n-gram tables stay in RAM"). Job: 97.4 + 21.1 GB KV
+(4 x 262k; llama.cpp makes the cache unified for hy_v4_flash, n_ctx_slot 1,048,576 shared) fits one H200; RTX PRO 6000 (96 GB)
+cannot hold the weights. At publish: KV_SPLIT entry for base model Hy4.1-flash in index.html (first llama.cpp Hy4.1 row).
+PROBE hy41ac-probe (3 H200 jobs, 22:09, priority, diagnostic; bench_llama 1 / 4 requests, then sabi-probe's 8 TB 2.1 tasks):
+- hy41acu-adq5q4 (6b318c80 16600d2fc6eb9d25): 56.7 / 29.2 tok/s per request at 1 / 4 (16k), 35.4 / 15.3 (64k); prefill ~1,980;
+  agent run 29-39 per request; reasoning history keep; effort line 'high' rendered by the server + accepted; 8/8 TB 2.1 (0
+  errors, 37 min), 0 unparsed replies. PASS (INT4 row: 8/8 on the same tasks).
+- hy41ac-adq5q4 (6b318c80de475a52db2dc1fc): 55.3 / 29.0 (16k), 34.9 / 15.1 (64k); agent 29-44; keep / high; 8/8, 0 unparsed.
+  The uncensoring edit costs no speed and nothing on these 8 tasks. NOT queued further (user decides).
+- hy41agb-q4km: fails to load (above); relaunched by the controller 3x (22:09, 22:11, 22:22) until PR #190 put its probe spec off.
+  Compare PR #32517 on the same files: 12.8 / 7.4 (16k). Upstream is ~4x faster on the AtomicChat files, but AngelSlim needs a
+  GGUF re-converted for upstream (F8 Engram with a scale tensor, or another type).
+FULL RUNS (PR #193, gate HY41ACU_PROBE_GATE = False): rq-deepswe-pi (all 113 in 8 parts of <= 15, one H200 each) + rq-tb21-pi
+(requests tier), AutomationBench with Pi at high in ab-pi-rest (AB_REST_REQUESTS; verify 2.2 excepts it while unranked,
+rules.AB_REST_REQUESTS). Jobs rq-deepswe-pi-hy41acu-adq5q4-1..8, rq-tb21-pi-hy41acu-adq5q4, ab-pi-rest-hy41acu-adq5q4.
+Estimate (INT4 vLLM DeepSWE 19.3 H200-h at ~70 tok/s; this row ~30-35): DeepSWE ~40-50 H200-h, TB 2.1 ~15-20, AutomationBench
+~5-8: ~60-80 H200-h (ceiling 8 x 24 + 30 + 48 = 270, < 300). TB 4.1: NOT queued; add it (gap-tb41-pi terms) once the row's TB
+2.1 is >= 20%. ROW_TASKS <scratchpad>/row_tasks_rq.json += hy41acu-adq5q4 (113; backup .bak-hy41ac).
+SWAPS (swap.lock): swap_hy41ac.sh (= swap_abq2.sh + hy41ac-probe build/submit after hy41ag-probe, probe/rq/gate checks; carried
+PRs #185/#187): NEW CONTROLLER 6b318ba7de475a52db2dc0f7 (dry 6b318b79; ~176 KiB), READY 22:05:54, sources retired, one
+controller. swap_abq2 had stopped (before any cancel) on the rq-deepswe-pi off-key assertion my gated specs broke; swap_c2138.sh
+(patched in my block for PR #190) then ran (6b3193eb). swap_hy41acu.sh (= swap_c2138.sh, head b3ac6442, ab-pi-rest 59 = 58 +
+hy41acu, gate-open and launchability checks): NEW CONTROLLER 6b319c35de475a52db2ddde7 (dry 6b319c08; ~180 KiB), READY 23:16:28,
+sources retired 23:16:43, one controller. Later swap scripts: start from swap_hy41acu.sh.
+FOR THE USER: AtomicChat base (hy41ac-adq5q4) full runs for a like-for-like comparison (~same cost as the uncensored row);
+AngelSlim stays on hold (incompatible with upstream; PR #32517 too slow).
