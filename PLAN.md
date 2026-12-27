@@ -2583,3 +2583,19 @@ q4km-6; rep3-tb41 muse15-q8 and the iq3s / q5kxl TB 4.1 fixes on wdm-design); re
 RTX 15/15 (06:40, 07:37). Busy slots 58% (126/216, 57 jobs) + Neutrino-2 (no metrics).
 NEUTRINO-2: TB 2.1 42/88 finished (6 pass); DeepSWE parts 9/9/9/8 finished, 0 pass. Not published.
 AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
+
+08:08 SWEEP (2026-12-27, overnight, autonomous). GPU H200 50/50, RTX 15/15 (08:10; controller 08:28-08:34 the same). Busy slots 53% (113/212,
+57 jobs) + Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0808.txt. IDLE (01:55 rule): none. 0-busy jobs all have a trial
+inside its agent limit (DeepSWE 5400 s x 2.5 = 3.75 h): rep3-deepswe iq3srco-5/-6/-7 and q4km-6 (last trial starts 05:11-05:35, limits end
+~08:56-09:20, +30 min), q5km-6 / q5kxl-6 (starts to 06:13 / 06:31); gap-tb41 muse15-q5kxl fix on wdm-design (started 03:29, 8 h limit ~11:30)
+and the ThinkingCap NVFP4 xhigh TB 4.1 fix (started 06:18).
+AB-PI-TOP30 DSF UD-IQ1_S (job 6b2ffeba, h200x2, created 17:51 12-26): running and progressing, not idle (160/300 tasks in the log, 6 domains at
+22-29/50 each, 6/6 slots busy, no job timeout set). Nothing in OpenEvals/automationbench-local-results yet: the run uploads per domain when a
+domain finishes ("<domain> done" commits), and no domain has. check.sh missed it because its job list is hard-coded from the first batch
+(6b2fa5..) and never had this requeued job: added "6b2ffeba... dsf-iq1s" to <scratchpad>/abpi_test/check.sh. At ~11 tasks/h it needs ~13 h more.
+REP2 DEEPSWE: Muse 1.5 NVFP4 (vLLM) fix done, 113/113 graded. ThinkingCap NVFP4 xhigh parts -1/-6 ended at 109/113 graded (sandbox deaths:
+kombu-single-active-consumer-priority, scriggo-method-declarations, pebble-durability-wait-apis; verifier timeout: koota-composite-trait-aspects):
+PR #153 (rep2-deepswe-pi-fix rows += tcap-nvfp4-xhigh), nemo_rep2_fix.json += it (backup .bak-c0808).
+SWAP swap_c0808.sh (= swap_c0638.sh, rep2 fix assertion incl. the new row): NEW CONTROLLER 6b30cbb4b24e6835cb6f5c13 (dry
+6b30cb72b24e6835cb6f5bbe; 152 KiB, work-branch head 50619680), READY 08:27, sources retired, one controller (replaced 6b30bef5); 55 pending.
+The fix launched 08:27 on rtx (6b30cbf9).
