@@ -714,6 +714,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # passed, every one ran to the agent limit repeating identical tool calls. Cancelled, traces kept, row unranked.
             # n2-tb21-pi runs to the end.
             *(f"n2-deepswe-pi__neutrino2-{i}" for i in (1, 2, 3, 4)),
+            # 2026-12-27 ~10:20 (09:38 check, idle rule): the 2nd TB 2.1 attempt of Muse 1.5 NVFP4 (vLLM) finished all 88
+            # trials at 09:33 and its live sync uploaded results/<run>.json (88 finished, 87 scored), then the job sat 45+ min
+            # with no requests and no final upload. Cancelled; a relaunch would rerun all 88 and overwrite those results.
+            "rep2-tb21-pi__muse15meta-nvfp4",
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
