@@ -406,15 +406,20 @@ def check_repeats(ctx: Ctx) -> Check:
     if not ranked:
         c.add(L.FAIL, "live index.json not read")
         return c
-    rows = defaultdict(set)
+    rows, excepted = defaultdict(set), defaultdict(set)
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
-        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-top30"):
-            rows[row].add(f"{suite} running")
+        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
+            (excepted if L.top30_exception(suite, row) else rows)[row].add(f"{suite} running")
     for s in ctx.pending_or_live():
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
-        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-top30"):
-            rows[row].add(f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else ""))
+        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
+            (excepted if L.top30_exception(suite, row) else rows)[row].add(
+                f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else ""))
+    for row in sorted(excepted):
+        r = L.top_rank(row, ranked)
+        why = L.top30_exception(min(excepted[row]).split()[0], row)
+        c.add(L.INFO, f"{row} ({'#%d' % r if r else 'unranked'}): {why}; {', '.join(sorted(excepted[row])[:4])}")
     for row in sorted(rows):
         st, why = L.repeat_verdict(row, ranked, pending=any(" pending" in x for x in rows[row]))
         if st != L.PASS:
@@ -474,8 +479,8 @@ def check_harness(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.5", f"AutomationBench with AGENT=pi only; N_CONCURRENT={R.N_CONCURRENT} "
               f"(AutomationBench {R.AB_SLOTS})")
     bad = 0
-    for env, name in [(j["env"], ctx.label(j)) for j in ctx.evals] + \
-                     [(s["env"], s["labels"]["queue"] + " (spec)") for s in ctx.pending_or_live()]:
+    for env, name in [({"JOB_FLAVOR": j.get("flavor"), **j["env"]}, ctx.label(j)) for j in ctx.evals] + \
+                     [({"JOB_FLAVOR": s.get("flavor"), **s["env"]}, s["labels"]["queue"] + " (spec)") for s in ctx.pending_or_live()]:
         model_env = (ctx.models.get(ctx.row_of(name.split(" ")[0])[1]) or {}).get("env")
         for st, why in (L.ab_harness_verdict(env), L.concurrency_verdict(env, model_env)):
             if st != L.PASS:
@@ -521,7 +526,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 
 def check_order(ctx: Ctx) -> Check:
-    c = Check("2 Worth running", "2.8", "Queue order: fix suites, ab-pi-top30, requests, rep2, TB 4.1 gaps, rep3")
+    c = Check("2 Worth running", "2.8", "Queue order: fix suites, ab-pi-top30, requests, rep2, TB 4.1 gaps, ab-pi-frontier, rep3")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     v = L.order_violations(pending)
     for x in v[:8]:
