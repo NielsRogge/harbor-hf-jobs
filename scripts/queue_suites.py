@@ -698,6 +698,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep2-deepswe-pi__muse15-q5km-5", "rep2-deepswe-pi__muse15-q5km-6", "rep2-deepswe-pi__muse15-q5kxl-1",
             "rq-deepswe-pi__muse15ora-3p1-1", "rq-deepswe-pi__muse15ora-3p1-4",
             "gap-tb41-pi__muse15gsq-iq3s", "gap-tb41-pi__muse15meta-nvfp4",  # idle on wdm-design: tb41-pv-<row>-fix
+            # 2026-12-27 ~09:20 (user: "Yes cancel it"): Neutrino-2's DeepSWE parts stopped early, 0 of 35 finished trials
+            # passed, every one ran to the agent limit repeating identical tool calls. Cancelled, traces kept, row unranked.
+            # n2-tb21-pi runs to the end.
+            *(f"n2-deepswe-pi__neutrino2-{i}" for i in (1, 2, 3, 4)),
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
