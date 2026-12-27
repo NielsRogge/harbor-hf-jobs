@@ -1,0 +1,287 @@
+"""Offline tests of the verify rules (scripts/verify/logic.py): GPU counting, the idle rule, the low-score rules, top-30 and
+TB 4.1 eligibility, off-queue keys, engine rules, queue order and depth, log parsing. No network."""
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from scripts.verify import logic as L, rules as R
+
+FIX = Path(__file__).parent / "fixtures" / "verify"
+T = lambda s: datetime.fromisoformat(s).replace(tzinfo=timezone.utc)  # noqa: E731
+
+
+def job(flavor, stage="RUNNING", **labels):
+    return {"id": "x", "flavor": flavor, "stage": stage, "labels": labels, "env": {}}
+
+
+class GpuCount(unittest.TestCase):
+    def test_counts_gpus_not_jobs_and_skips_farm_cpu_and_ended(self):
+        jobs = [job("h200"), job("h200x2"), job("h200x4", stage="SCHEDULING"), job("rtx-pro-6000"), job("rtx-pro-6000x4"),
+                job("rtx-pro-6000x4", project="farm"), job("cpu-basic"), job("h200", stage="COMPLETED"), job("l40sx1")]
+        used, other = L.count_gpus(jobs)
+        self.assertEqual(used, {"h200": 7, "rtx-pro-6000": 5})
+        self.assertEqual([j["flavor"] for j in other], ["l40sx1"])
+
+    def test_cap_status(self):
+        self.assertEqual(L.cap_status({"h200": 50, "rtx-pro-6000": 15})[0], L.PASS)
+        self.assertEqual(L.cap_status({"h200": 48, "rtx-pro-6000": 15})[0], L.WARN)
+        self.assertEqual(L.cap_status({"h200": 50, "rtx-pro-6000": 16})[0], L.FAIL)
+
+    def test_gpus(self):
+        self.assertEqual(L.gpus("h200x2"), ("h200", 2))
+        self.assertEqual(L.gpus("rtx-pro-6000"), ("rtx-pro-6000", 1))
+        self.assertEqual(L.gpus("cpu-xl"), (None, 0))
+
+
+class LogParse(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lines = (FIX / "llama_deepswe.log").read_text().splitlines()
+        cls.info = L.parse_log(cls.lines)
+
+    def test_fields(self):
+        i = self.info
+        self.assertEqual(i.n_tasks, 14)
+        self.assertEqual(i.progress, (13, 13, 0, 0.6154))
+        self.assertTrue(i.preflight.startswith("keep"))
+        self.assertEqual(i.model_gb, 11.0)
+        self.assertEqual(i.model_revision, "910b6e20c9764098ef08b708df2e2be98a3c8394")
+        self.assertEqual(i.git_ref, "506196808aec38b915b279ac44630dd017a5ee19")
+        self.assertEqual(len(i.trials), 13)
+        self.assertEqual(i.busy[-1][1], 0)
+        self.assertGreaterEqual(len(i.agent_starts), 14)
+
+    def test_trial_errors(self):
+        i = L.LogInfo(trials=[(None, "a__1", "0.0", "AgentTimeoutError", "Agent execution timed out"),
+                              (None, "b__1", "None", "RuntimeError", "HF sandbox unreachable while polling"),
+                              (None, "c__1", "0.0", "RuntimeError", "model-server error: 503"),
+                              (None, "d__1", "None", "RuntimeError", "429: admission_queue_full"),
+                              (None, "e__1", "1.0", None, "")])
+        c = L.trial_errors(i)
+        self.assertEqual((c["agent_timeout"], c["sandbox"], c["server_error"], c["provider_429"]), (1, 1, 1, 1))
+
+    def test_health_patterns(self):
+        i = L.parse_log(["2026-12-27T01:00:00Z Body Timeout Error from the model",
+                         "2026-12-27T01:00:01Z params: expected string, got object",
+                         "2026-12-27T01:00:02Z SERVER_HEALTH llama.cpp parse_errors=3",
+                         "2026-12-27T01:00:03Z TASK sales.x score=1.000 passed=True steps=50 tool_calls=9 compactions=0 last_stop=tool_use (1/50, pass 1/1)"])
+        self.assertEqual(i.health["body_timeout"], 1)
+        self.assertEqual(i.health["tool_arg_validation"], 1)
+        self.assertEqual(i.ab_parse_errors, 3)
+        self.assertEqual(i.ab_tasks[0][1:], (50, "tool_use"))
+
+
+class IdleRule(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.info = L.parse_log((FIX / "llama_deepswe.log").read_text().splitlines())
+        cls.last_start = max(cls.info.agent_starts)
+
+    def v(self, now, **kw):
+        kw.setdefault("n_tasks", 14)
+        kw.setdefault("limit_s", 13500)
+        return L.idle_verdict(now, self.info, **kw)
+
+    def test_recent_trial_is_not_idle(self):
+        idle, why = self.v(T("2026-12-27T10:40:00"))
+        self.assertFalse(idle, why)
+
+    def test_zero_busy_inside_agent_limit_is_not_idle(self):
+        # the 00:08 sweep wrongly cancelled jobs like this: 0 busy for 45+ min, but a trial still inside its limit
+        idle, why = self.v(T("2026-12-27T11:30:00"), live_busy=0)
+        self.assertFalse(idle)
+        self.assertIn("inside its agent limit", why)
+
+    def test_zero_busy_past_limit_plus_30_is_idle(self):
+        now = self.last_start + timedelta(seconds=13500, minutes=31)
+        idle, why = self.v(now, live_busy=0)
+        self.assertTrue(idle, why)
+        self.assertFalse(self.v(now - timedelta(minutes=2), live_busy=0)[0])
+
+    def test_requests_in_flight_never_idle(self):
+        now = self.last_start + timedelta(hours=10)
+        self.assertFalse(self.v(now, live_busy=2)[0])
+
+    def test_dead_server_is_idle(self):
+        self.assertTrue(self.v(T("2026-12-27T10:40:00"), server_ok=False)[0])
+
+    def test_finished_job_with_stopped_server_is_not_idle(self):
+        lines = ["2026-12-27T08:00:00Z ===== Job started =====",
+                 "2026-12-27T09:50:00Z PROGRESS finished=2 scored=2 errored=0 mean=0.5",
+                 "2026-12-27T09:55:00Z Uploaded 2 trace(s) to OpenEvals/x"]
+        info = L.parse_log(lines)
+        self.assertFalse(L.idle_verdict(T("2026-12-27T10:00:00"), info, n_tasks=2, limit_s=900, server_ok=False)[0])
+
+    def test_orphan_sandboxes(self):
+        sbx = [{"id": "a", "labels": {"harbor-session": "sqlite-utils-safe-import-checkpo__zPHvnQN__env"}},
+               {"id": "b", "labels": {"harbor-session": "fix-git__Ab12Cd3__env"}},
+               {"id": "c", "labels": {"harbor-session": "uefi-bootkit__Zz99Yy8__env"}}]
+        done = {"sqlite-utils-safe-import-checkpo__zPHvnQN": T("2026-12-27T09:00:00"),
+                "fix-git__Ab12Cd3": T("2026-12-27T09:50:00")}
+        got = L.orphan_sandboxes(sbx, done, T("2026-12-27T10:00:00"))
+        self.assertEqual([j["id"] for j, _ in got], ["a"])  # b finished 10 min ago, c still running
+
+    def test_young_job_is_not_idle(self):
+        info = L.parse_log(["2026-12-27T10:00:00Z ===== Job started ====="])
+        self.assertFalse(L.idle_verdict(T("2026-12-27T10:30:00"), info, n_tasks=10, limit_s=900, live_busy=0)[0])
+
+    def test_all_done_uploading_vs_silent(self):
+        lines = ["2026-12-27T08:00:00Z ===== Job started =====",
+                 "2026-12-27T09:00:00Z PROGRESS finished=2 scored=2 errored=0 mean=0.5",
+                 "2026-12-27T09:50:00Z Final upload step failed; retrying in 5 min"]
+        info = L.parse_log(lines)
+        self.assertFalse(L.idle_verdict(T("2026-12-27T10:00:00"), info, n_tasks=2, limit_s=900)[0])  # retrying its upload
+        self.assertTrue(L.idle_verdict(T("2026-12-27T11:00:00"), info, n_tasks=2, limit_s=900)[0])   # silent 45+ min
+
+    def test_unfinished_limit_uses_remaining_tb21_tasks(self):
+        info = L.parse_log(["2026-12-27T09:00:00Z TRIAL bn-fit-modify__abc reward=1.0 error=None"])
+        lim = L.unfinished_limit("terminal-bench-2-1", ["bn-fit-modify", "build-pov-ray", "fix-git"], info, 2.5)
+        self.assertEqual(lim, 12000 * 2.5)
+        lim = L.unfinished_limit("terminal-bench-2-1", ["bn-fit-modify", "fix-git"], info, 2.5)
+        self.assertEqual(lim, R.agent_limit("terminal-bench-2-1", "fix-git") * 2.5)
+        self.assertIsNone(L.unfinished_limit("automationbench", None, info, 1.0))
+
+    def test_agent_limits_table(self):
+        self.assertEqual(R.agent_limit("deep-swe"), 5400)
+        self.assertEqual(R.agent_limit("terminal-bench"), 28800)
+        self.assertEqual(R.agent_limit("terminal-bench-2-1", "build-pov-ray"), 12000)
+
+
+class LowScore(unittest.TestCase):
+    def test_first_attempt_rule(self):
+        self.assertEqual(L.low_score_verdict(1, 63, 2 / 63, "deep-swe", 40.0)[0], L.FAIL)     # GigaChat4 Q8_0, 12-25
+        self.assertEqual(L.low_score_verdict(1, 63, 2 / 63, "deep-swe", 9.0)[0], L.INFO)      # small model runs on
+        self.assertEqual(L.low_score_verdict(1, 40, 0.0, "deep-swe", 40.0)[0], L.INFO)        # under half scored
+        self.assertEqual(L.low_score_verdict(1, 25, 0.0, "terminal-bench", 40.0)[0], L.FAIL)  # 25 of 50 = half
+        self.assertEqual(L.low_score_verdict(1, 63, 0.06, "deep-swe", 40.0)[0], L.PASS)
+
+    def test_later_attempt_rule(self):
+        self.assertEqual(L.low_score_verdict(2, 39, 1 / 39, "terminal-bench", 40.0)[0], L.FAIL)  # qwen4-q2, 12-23 16:10
+        self.assertEqual(L.low_score_verdict(3, 15, 0.0, "terminal-bench", 40.0)[0], L.INFO)  # < 25 tasks
+        self.assertEqual(L.low_score_verdict(2, 39, 1 / 39, "terminal-bench", 5.0)[0], L.FAIL)   # no small exemption
+
+    def test_attempt_of(self):
+        self.assertEqual(L.attempt_of("rep2-deepswe-pi"), 2)
+        self.assertEqual(L.attempt_of("rep3-tb41-pi-fix2"), 3)
+        self.assertEqual(L.attempt_of("tb41-pv2-rest"), 2)
+        self.assertEqual(L.attempt_of("gap-tb41-pi"), 1)
+        self.assertEqual(L.attempt_of("ab-pi-top30-r2"), 1)
+
+
+class Eligibility(unittest.TestCase):
+    RANKED = [f"row{i}" for i in range(1, 41)]
+
+    def test_top30_repeats(self):
+        self.assertEqual(L.repeat_verdict("row5", self.RANKED)[0], L.PASS)
+        self.assertEqual(L.repeat_verdict("row30", self.RANKED)[0], L.PASS)
+        self.assertEqual(L.repeat_verdict("row33", self.RANKED)[0], L.WARN)
+        self.assertEqual(L.repeat_verdict("row40", self.RANKED)[0], L.FAIL)
+        self.assertEqual(L.repeat_verdict("row40", self.RANKED, pending=False)[0], L.WARN)  # running only: let it finish
+        self.assertEqual(L.repeat_verdict("unranked", self.RANKED)[0], L.FAIL)
+
+    def test_tb41_needs_tb21_20(self):
+        self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
+        self.assertEqual(L.tb41_verdict(19.9)[0], L.FAIL)
+        self.assertEqual(L.tb41_verdict(None)[0], L.WARN)
+
+    def test_off_reasons(self):
+        off = {"rep2-tb21-pi__muse15meta-nvfp4"}
+        self.assertTrue(L.off_reasons("rep2-tb21-pi__muse15meta-nvfp4", "muse15meta-nvfp4", off, ()))
+        self.assertTrue(L.off_reasons("glm-tb21-pi__glm54ac-iq1m", "glm54ac-iq1m", set(), ()))
+        self.assertTrue(L.off_reasons("rq-tb21-pi__hy41ag-q4km", "hy41ag-q4km", set(), ()))
+        self.assertTrue(L.off_reasons("ora-puli-tb21-pi__puli30b", "puli30b", set(), ()))
+        self.assertTrue(L.off_reasons("n2-deepswe-pi__neutrino2-1", "neutrino2", set(), ()))
+        self.assertTrue(L.off_reasons("x__sa27-q8", "sa27-q8", set(), ("sa27-",)))
+        self.assertFalse(L.off_reasons("rep2-deepswe-pi__hy41f-int4-1", "hy41f-int4", off, ("sa27-",)))
+
+    def test_concurrency_and_harness(self):
+        self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "4"})[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "8"})[0], L.FAIL)
+        self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "3"}, {"N_CONCURRENT": 3})[0], L.PASS)  # f16 KV row
+        self.assertEqual(L.concurrency_verdict({"BENCHMARK": "automationbench", "N_CONCURRENT": "6"})[0], L.PASS)
+        self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench", "AGENT": "pi"})[0], L.PASS)
+        self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench"})[0], L.FAIL)
+
+    def test_split_row(self):
+        rows = {"hy41f-int4", "muse15ora-3p1", "nemo-q4-gt"}
+        self.assertEqual(L.split_row("hy41f-int4-5", rows), ("hy41f-int4", 5))
+        self.assertEqual(L.split_row("muse15ora-3p1", rows), ("muse15ora-3p1", None))
+        self.assertEqual(L.split_row("nemo-q4-gt-fix", rows), ("nemo-q4-gt", None))
+
+
+def spec(key, flavor="h200", bench="deep-swe", tasks=15, **kw):
+    env = {"BENCHMARK": bench, "N_CONCURRENT": "4", "TASKS": ",".join(f"t{i}" for i in range(tasks))}
+    return {"labels": {"queue": key, "harbor-orchestrator": bench}, "flavor": flavor, "env": env, **kw}
+
+
+class Queue(unittest.TestCase):
+    def test_order(self):
+        good = [spec("rep2-tb21-pi-fix__a", priority=True), spec("ab-pi-top30__b"), spec("rq-tb21-pi__c"),
+                spec("rep2-deepswe-pi__d-1"), spec("gap2-tb41-pi__e"), spec("rep3-deepswe-pi__f-1")]
+        self.assertEqual(L.order_violations(good), [])
+        bad = [spec("rep3-deepswe-pi__f-1"), spec("rep2-deepswe-pi__d-1")]
+        self.assertEqual(len(L.order_violations(bad)), 1)
+        # deferred specs launch last by design and don't count
+        self.assertEqual(L.order_violations([spec("rep3-deepswe-pi__f-1"), spec("rep2-deepswe-pi__d-1", defer=True)]), [])
+
+    def test_depth(self):
+        pending = [spec(f"rep3-deepswe-pi__r-{i}", "rtx-pro-6000") for i in range(10)]  # 4 rounds x 1.2 h = 4.8 GPU-h
+        d = L.queue_depth(pending)
+        self.assertAlmostEqual(d["gpu_h"]["rtx-pro-6000"], 48.0)
+        self.assertEqual(L.depth_verdict(d)[0], L.WARN)  # 3.2 h at 15 RTX
+        many = pending * 5 + [spec(f"x__h-{i}", "h200x2") for i in range(60)]
+        self.assertEqual(L.depth_verdict(L.queue_depth(many))[0], L.PASS)
+
+
+class Setup(unittest.TestCase):
+    def test_card_builds(self):
+        f = L.engine_findings("sabi15-q8-128k", {"LLAMA_BUILD_FILE": "llama-server-b13119.tgz"}, None)
+        self.assertEqual(f[0][0], L.FAIL)
+        self.assertEqual(L.engine_findings("sabi15-q8-128k", {"LLAMA_BUILD_FILE": "llama-server-loopres-cbe28bb-sm80-90-120.tgz",
+                                                               "GGUF_REPO": "x", "GGUF_REVISION": "abc"}, None), [])
+        f = L.engine_findings("hy41f-int4", {"VLLM_ARGS": '--speculative-config {"method":"dfly"}'}, None)
+        self.assertEqual(f[0][0], L.FAIL)
+        self.assertEqual(L.engine_findings("hy41f-int4", {"VLLM_ARGS": "--reasoning-parser hy_v4"}, None), [])
+
+    def test_gguf_revision_and_drift(self):
+        self.assertEqual(L.engine_findings("qwen4-q8", {"GGUF_REPO": "u/Q"}, {"GGUF_REPO": "u/Q"}), [])  # row pins none
+        f = L.engine_findings("hy41ag-q4km", {"GGUF_REPO": "u/Q", "LLAMA_BUILD_FILE": "hy41flash-6234f7e.tgz"},
+                              {"GGUF_REPO": "u/Q", "GGUF_REVISION": "abc", "LLAMA_BUILD_FILE": "hy41flash-6234f7e.tgz"})
+        self.assertEqual([s for s, _ in f], [L.FAIL, L.WARN])  # pinned in models.yaml, not passed (+ drift)
+        f = L.engine_findings("qwen4-q8", {"GGUF_REPO": "u/Q", "GGUF_REVISION": "a", "LLAMA_SAMPLING": "--temp 0.6"},
+                              {"GGUF_REPO": "u/Q", "LLAMA_SAMPLING": "--temp 1.0"})
+        self.assertEqual([s for s, _ in f], [L.WARN])
+
+    def test_fermion_flags(self):
+        env = {"FERMION_MODEL": "neutrino-2", "FERMION_TOOL_LOOP_CUT": "1"}
+        self.assertEqual([s for s, _ in L.engine_findings("neutrino2", env, None)], [L.FAIL])
+        self.assertEqual(L.engine_findings("neutrino2", {"FERMION_MODEL": "neutrino-2"}, None), [])
+
+    def test_preflight(self):
+        keep = L.LogInfo(preflight="keep (expected keep; earlier reasoning sent as reasoning; markers seen: early)")
+        self.assertEqual(L.preflight_verdict(keep, {}, 60)[0], L.PASS)
+        self.assertEqual(L.preflight_verdict(keep, {"REASONING_HISTORY_MODE": "warn"}, 60)[0], L.FAIL)
+        self.assertEqual(L.preflight_verdict(L.LogInfo(preflight="last-turn (expected keep ...)"), {}, 60)[0], L.FAIL)
+        self.assertEqual(L.preflight_verdict(L.LogInfo(preflight="not checked (fermion has no ...)"), {}, 60)[0], L.INFO)
+        self.assertEqual(L.preflight_verdict(L.LogInfo(), {}, 90)[0], L.WARN)
+
+    def test_sampling(self):
+        self.assertTrue(L.sampling_known({"LLAMA_SAMPLING": "--temp 1.0 --top-p 0.95"}, None))
+        self.assertTrue(L.sampling_known({}, {"VLLM_ARGS": '--override-generation-config {"temperature":0.9}'}))
+        self.assertFalse(L.sampling_known({"LLAMA_ARGS": "--jinja"}, {}))
+
+    def test_loop_run(self):
+        call = {"toolCalls": [{"function": {"name": "bash", "arguments": "sed -n '700,800p' f"}}], "reasoningContent": "r"}
+        msgs = [{"role": "assistant", "toolCalls": [{"function": {"name": "bash", "arguments": "ls"}}]}, {"role": "tool"}]
+        msgs += [dict(call, role="assistant"), {"role": "tool"}] * 30
+        run, at, top = L.loop_run(msgs)
+        self.assertEqual((run, at, top), (30, 1, 30))
+
+    def test_worst(self):
+        self.assertEqual(L.worst([L.PASS, L.INFO, L.WARN]), L.WARN)
+        self.assertEqual(L.worst([L.PASS, L.FAIL, L.WARN]), L.FAIL)
+        self.assertEqual(L.worst([L.INFO]), L.PASS)
+
+
+if __name__ == "__main__":
+    unittest.main()

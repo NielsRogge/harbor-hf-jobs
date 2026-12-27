@@ -94,6 +94,12 @@ HF_HUB_OFFLINE=1 uv run --no-sync python -m pytest -q tests
 
 The tests use local fixtures and mocks. They require no Hub token or GPU.
 
+## Verify
+
+`python -m scripts.verify` checks, read-only, that every GPU in our caps is busy with no idle eval jobs, that every
+running or queued eval is worth running by our rules, and that each job's setup is right; it prints PASS/WARN/FAIL per
+check and exits 1 on a FAIL. It is the `verify` skill (`.claude/skills/verify/SKILL.md`, rules in `RULES.md` there).
+
 ## Run
 
 Token (`HF_TOKEN`) needs: read access to public gated repos (and PLE access), Inference
