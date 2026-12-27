@@ -915,6 +915,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *(f"effort-inkling-{b}-pi__{k}{p}" for k in EFFORT_OFF
               for b, parts in (("tb21", ("",)), ("deepswe", ("-1", "-2", "-3", "-4"))) for p in parts),
             *AB_AUTOBENCH_OFF,
+            # 2026-12-27 22:10: AngelSlim's GGUF does not load on upstream b13681 ("tensor 'per_layer_token_embd.weight' of type
+            # f8_e4m3 requires a weight scale, but 'per_layer_token_embd.scale' is missing ... re-convert"): it only runs on
+            # PR #32517. Its probe spec is taken off (the controller kept relaunching the failed job).
+            "hy41ac-probe__hy41agb-q4km",
             # Hy4.1-flash Uncensored full runs wait for their probe (HY41ACU_PROBE_GATE, above).
             *((f"rq-tb21-pi__{HY41ACU}", *(f"rq-deepswe-pi__{HY41ACU}-{i}" for i in range(1, 9)))
               if HY41ACU_PROBE_GATE else ()))
