@@ -10,7 +10,7 @@ ROWS: list[tuple[str, str, int]] = models.rows(
     "qwen4-q4", "gsq-q4ks", "gsq-q3kxl", "nvfp4", "quasar-q4km", "gsq-iq3xxs", "qwen4-q8", "gsq-q2kxl", "swift-fp8",
     "qwen4-q2", "swift-q4", "gsq-iq2s", "gsq-q3kxxs", "ablit-q4", "gsq-q3k", "quasar-q8", "quasar-iq3s",
     "unbound-q4km", "ablit-q2", "quasar-q2kxl", "quasar-iq2s", "inkling-q4", "inkling-q8", "inkling-q2", "sa27-q8",
-    "sa27-q4km", "qwen4-iq1", "flint-q8", "quasar-iq1s", "inkling-iq1", "flint-q4", "flint-q2", "flint-iq1m",
+    "qwen4-iq1", "flint-q8", "quasar-iq1s", "inkling-iq1", "flint-q4", "flint-q2", "flint-iq1m",
     "dsf-q2kxl", "dsf-iq2xxs", "dsf-iq1s", "qwen4-piad-q8", "qwen4-exl3-16gb", "muse15-q8", "muse15-q4",
     "muse15-nvfp4", "nemo-q8", "nemo-q4", "api-qwen4", "api-qwen4-xhigh", "api-inkling", "api-dsf",
 )
@@ -745,6 +745,29 @@ AB_FRONTIER = ["puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq
                "muse15ora-2p5", "muse15ora-3p1"]
 SUITES["ab-pi-frontier"] = dict(SUITES["ab-pi-top30"], rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_FRONTIER)], key=_ab_order))
+# AutomationBench with Pi for every other RANKED local index row (user, 2026-12-27 ~19:50: "AutomationBench for the remaining
+# rows, then new models"; considering AutomationBench for the index, which needs a score for every row). Live Space
+# index.json of 2026-12-27 evening (99 ranked rows), minus the rows already in ab-pi-top30 (30 + the ab-pi-probe row) or
+# ab-pi-frontier (6), minus the API rows (api-qwen4-xhigh, api-qwen4, api-inkling: provider cost, asked separately).
+# Low scorers are included (LFM3 1.7B, Puli-class rows) so every ranked row gets a score. Not here: unranked rows
+# (Neutrino-2, GigaChat4, glm54ac-iq1m, nanb43-q6k) and rows off the queue (OFF_KEYS / licence holds; OFF_QUEUE: the
+# ranked Qwen3.8-27B super-adapter rows sa27-q8 / sa27-q4km, user 2026-12-25 "model is no longer relevant"). Same terms as
+# ab-pi-frontier: the ab-pi-top30 AutomationBench terms (AGENT=pi, the 300-task subset, the 50-response cap, string
+# arguments where the vLLM tool parser needs them, private OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not
+# priority), each row on its index serving from models.yaml (engine, build, flavor, slots, card patches; checked equal to
+# its Pi DeepSWE / TB 2.1 specs), N_CONCURRENT = the row's server slots. Submitted LAST (after rep3 and the other
+# end-of-queue suites), so the repeats and TB 4.1 attempts go first. The AutomationBench board's first publish does not
+# wait for these rows (scripts/build_ab_json.py reads ab-pi-top30 and the probe only). Jobs ab-pi-rest-<row>.
+AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
+           "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
+           "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
+           "qwen4-q2", "gsq-q3k", "gsq-q2kxl", "tcap-q4km", "quasar-iq3s", "tcap-q8", "q38fn-iq1", "qwen4-piad-q8",
+           "swift-q4", "quasar-iq2s", "gsq-iq2s", "sabi15-q8", "unbound-q4km", "gsq-q3kxxs", "quasar-q2kxl",
+           "inkling-q4", "inkling-q8", "qwen4-iq1", "inkling-q2", "flint-q4", "inkling-iq1", "quasar-iq1s",
+           "nanb43-bf16v", "flint-q8", "flint-q2", "nanb43-q8", "flint-iq1m", "nanb43-q4km", "lfm3-q80", "muse15ac-iq2xxs",
+           "lfm3-bf16", "lfm3-qadq40", "lfm3-nvfp4", "lfm3-q4km"]  # index order
+SUITES["ab-pi-rest"] = dict(SUITES["ab-pi-top30"], rows=sorted(
+    [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_REST)], key=_ab_order))
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs

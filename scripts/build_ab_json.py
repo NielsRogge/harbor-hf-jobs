@@ -6,7 +6,9 @@
 
 Rows: the ab-pi-top30 suite (scripts/queue_suites.py) plus qwen4-q8, whose Pi run is the probe ab-pi-probe-qwen4-q8.
 These 31 rows are what --require-done waits for. The ab-pi-frontier suite (frontier rows outside the top 30, 2026-12-27)
-is not read here: its rows join the board later, once finished, without holding back the first publish.
+is not read here: its rows join the board later, once finished, without holding back the first publish. The same holds
+for ab-pi-rest (every other ranked index row, 2026-12-27 ~19:50): after the first publish its finished rows (300/300) join
+the board like the frontier rows; --require-done never waits for them.
 Only Pi runs (AGENT=pi, summary harness "pi"); the auto-bench runs (ab-top30-*, ab-probe-*) in the same dataset are never
 read. Per row the run folders of the private OpenEvals/automationbench-local-results, read at one pinned revision:
   ab-pi-top30-<row>/attempt-1/ (evals/api/local.py: <domain>.json per finished domain, <domain>-full.json.gz, summary.json);

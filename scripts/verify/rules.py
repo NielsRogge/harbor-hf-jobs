@@ -61,6 +61,10 @@ TOP30_EXCEPTIONS = {
     # them"; scripts/queue_suites.py AB_FRONTIER). LFM3 1.7B (also on the frontier) is not approved. The suite's Ora rows
     # (muse15ora-3p1 / -2p5, added ~14:05) are top-30 rows and pass by rank, so they are not listed here.
     "ab-pi-frontier": ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"),
+    # AutomationBench for every other RANKED local index row (user, 2026-12-27 ~19:50: "AutomationBench for the remaining
+    # rows, then new models"; scripts/queue_suites.py AB_REST). "*" = any row ranked on the live index; an unranked row
+    # (or one that drops off the ranking) is not excepted.
+    "ab-pi-rest": "*",
 }
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
@@ -87,11 +91,11 @@ LICENCE_NOTES = {
 }
 NEUTRINO_EVAL_UNTIL = "2027-01-22"
 
-# Queue order (PLAN 2026-12-27 10:00, 13:40): fix suites, ab-pi-top30, request rows, rep2, TB 4.1 gap rows,
-# ab-pi-frontier, rep3.
+# Queue order (PLAN 2026-12-27 10:00, 13:40, 19:50): fix suites, ab-pi-top30, request rows, rep2, TB 4.1 gap rows,
+# ab-pi-frontier, rep3, ab-pi-rest (end of the approved queue).
 QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-pi-top30", r"^ab-pi-top30"), ("requests", r"^rq-"),
                ("rep2", r"^rep2"), ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("ab-pi-frontier", r"^ab-pi-frontier"),
-               ("rep3", r"^rep3"))
+               ("rep3", r"^rep3"), ("ab-pi-rest", r"^ab-pi-rest"))
 
 # --- 3. Setup (engine per row: PLAN 2026-12-25 21:00, 2026-12-26 22:45, 2026-12-26 19:40, 2026-12-26 ~12:00) ----------
 # Card-mandated builds: (row regex, env key, required substring, why). A job of such a row without it runs a stock build.

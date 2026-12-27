@@ -205,6 +205,32 @@ class Eligibility(unittest.TestCase):
             self.assertEqual(L.repeat_verdict(row, ranked)[0], L.PASS)
         self.assertEqual(L.repeat_verdict("muse15ora-3p1", ranked)[1], "#10")
 
+    def test_ab_rest_exception(self):
+        # user 2026-12-27 ~19:50: AutomationBench for every other ranked index row (ab-pi-rest), low scorers included
+        ranked = ["x%d" % i for i in range(1, 94)] + ["lfm3-q80", "muse15ac-iq2xxs", "lfm3-q4km"]
+        for row in ("lfm3-q80", "lfm3-q4km", "x40"):
+            self.assertTrue(L.top30_exception("ab-pi-rest", row, ranked))
+        self.assertIsNone(L.top30_exception("ab-pi-rest", "neutrino2", ranked))  # unranked: not excepted
+        self.assertIsNone(L.top30_exception("ab-pi-rest", "lfm3-q80"))  # no live ranking read: not excepted
+        self.assertIsNone(L.top30_exception("rep3-deepswe-pi", "lfm3-q80", ranked))
+        self.assertIsNone(L.top30_exception("ab-pi-frontier", "lfm3-q80", ranked))
+
+    def test_ab_rest_suite(self):
+        # the ab-pi-rest suite: AB terms of ab-pi-top30 / ab-pi-frontier, each row on its index serving, no overlap
+        from scripts import queue_suites as q
+        from harbor_hf import models
+        s, f = q.SUITES["ab-pi-rest"], q.SUITES["ab-pi-frontier"]
+        self.assertEqual({k: v for k, v in s.items() if k != "rows"}, {k: v for k, v in f.items() if k != "rows"})
+        self.assertIn("AGENT=pi", s["env"])
+        self.assertFalse(s.get("priority"))
+        keys = [r[0] for r in s["rows"]]
+        self.assertEqual(sorted(keys), sorted(q.AB_REST))
+        self.assertFalse(set(keys) & set(q.AB_TOP30 + q.AB_FRONTIER + ["dsf-q2kxl", "qwen4-q8"]))
+        self.assertFalse([k for k in keys if k.startswith("api-") or k.startswith(tuple(q.OFF_QUEUE))])
+        m = dict((k, st) for k, st, _ in models.rows(*keys))
+        for k, st, _ in s["rows"]:
+            self.assertEqual(st, m[k])  # one-GPU rows: models.yaml settings unchanged (server slots kept)
+
     def test_tb41_needs_tb21_20(self):
         self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
         self.assertEqual(L.tb41_verdict(19.9)[0], L.FAIL)
@@ -255,6 +281,10 @@ class Queue(unittest.TestCase):
         self.assertEqual(L.queue_category("ab-pi-frontier"), "ab-pi-frontier")
         self.assertEqual(len(L.order_violations([spec("ab-pi-frontier__g"), spec("gap2-tb41-pi__e")])), 1)
         self.assertEqual(len(L.order_violations([spec("rep3-deepswe-pi__f-1"), spec("ab-pi-frontier__g")])), 1)
+        # ab-pi-rest goes after rep3 (user 2026-12-27 ~19:50: end of the approved queue)
+        self.assertEqual(L.queue_category("ab-pi-rest"), "ab-pi-rest")
+        self.assertEqual(L.order_violations(good + [spec("ab-pi-rest__h"), spec("ab-pi-rest__i", "rtx-pro-6000")]), [])
+        self.assertEqual(len(L.order_violations([spec("ab-pi-rest__h"), spec("rep3-deepswe-pi__f-1")])), 1)
         bad = [spec("rep3-deepswe-pi__f-1"), spec("rep2-deepswe-pi__d-1")]
         self.assertEqual(len(L.order_violations(bad)), 1)
         # deferred specs launch last by design and don't count

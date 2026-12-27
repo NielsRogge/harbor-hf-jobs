@@ -378,10 +378,16 @@ def top_rank(row: str, ranked: list[str]) -> int | None:
     return ranked.index(row) + 1 if row in ranked else None
 
 
-def top30_exception(suite: str, row: str) -> str | None:
-    """Why a suite may run this row outside the top 30 (rules.TOP30_EXCEPTIONS: user-approved), else None."""
+def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> str | None:
+    """Why a suite may run this row outside the top 30 (rules.TOP30_EXCEPTIONS: user-approved), else None. A "*" entry
+    (ab-pi-rest) covers every row ranked on the live index: `ranked` (index.json's ranked keys) must hold the row."""
     for s, rows in R.TOP30_EXCEPTIONS.items():
-        if suite == s and row in rows:
+        if suite != s:
+            continue
+        if rows == "*":
+            if ranked is not None and top_rank(row, ranked) is not None:
+                return f"{s}: user-approved for every ranked index row (2026-12-27)"
+        elif row in rows:
             return f"{s}: user-approved outside the top {R.TOP_N} (2026-12-27)"
     return None
 
