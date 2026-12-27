@@ -2558,3 +2558,28 @@ uefi-bootkit, vf2-speedup-networkx, vllm-deepseek-streaming, vpp-loss-divergence
 6b30ae8cb24e6835cb6f27ac (dry 6b30ae5eb24e6835cb6f2777; 172 specs, ~153 KiB, work-branch head c76e8fd7), READY 06:22, one controller
 (replaced 6b30a6bf); 84 pending. The fix launched 06:23 on rtx (6b30aecd). Orphaned sandboxes cancelled (parent timed out): 6b3065ed protein,
 6b306c31 risk-scorer, 6b308c4b shadow-relay, 6b3091de sound-change.
+
+06:38 CHECK (2026-12-27, overnight, autonomous; Space c4dcd788, built on 242bff99; PR #152; scripts <scratchpad>/c0638 (note: yesterday's
+c0638 dir was reused, not moved; its live/new/tools files were overwritten)). PUBLISHED (index.json, ties.json, speed.json, tb41.json; results.json,
+tb21.json, index.html unchanged): TB 4.1 gap rows Muse 1.5 GSQ-RCO IQ3_XXS 20.0 (50/50; fix done), NVFP4 vLLM 32.7 (49/50; fix done),
+GSQ-RCO IQ3_S 24.5 (49/50, status set to rerunning: its fix only waits on wdm-design) and UD-Q5_K_XL 34.7 (49/50, fix only waits on
+wdm-design: published now by the >=48/50 rule); TB 4.1 attempt-3 tasks so far (DSF UD-IQ2_XXS 35.0, Muse UD-Q4_K_XL 28.3, Q38FN Q2 9.0).
+HELD BACK: ThinkingCap NVFP4 xhigh TB 4.1 gap (48/50, 8.3): its fix still runs music-harmony + wdm-design. Index: completed 2nd DeepSWE
+attempts averaged in (UD-Q5_K_M 74.15 -> 73.95 #15, GSQ-RCO IQ3_S 72.85 -> 71.75 #18 -> #21, IQ2_XS 71.4 -> 70.1 #23 -> #28, IQ2_S 67.85 -> 69.6
+#33 -> #29, Uncensored IQ3_XXS 65.4 -> 64.3 #34 -> #35, GSQ-RCO IQ3_XXS CI only); 99 ranked. DeepSWE board: no changes (GigaChat hand-set
+unscored_tasks kept: live results.json republished as is). Memory guard ok. Playwright live (static URL), desktop dark + iPhone 13 light/dark:
+no JS errors; HOVER CONFIRMED (fixed script <scratchpad>/c0638/tools/chk0638.js: charts are SVG, not <tr>; it hovers marks found by their
+d3 datum and requires the visible .ds-tip to contain the model name) on lbTb41 for the 4 new rows and on scoreChart; frontier scatter marks
+of overlapping points show the nearest neighbour's card (expected).
+REP2 DEEPSWE NVFP4 (vLLM) ended at 109/113 graded (expr-try-catch-errors, gql-incremental-graphql-delivery, koota-composite-trait-aspects,
+pwntools-tube-multiplexing): PR #152 (rep2-deepswe-pi-fix rows += muse15meta-nvfp4), nemo_rep2_fix.json += it (backup .bak-c0638).
+SWAP swap_c0638.sh (= swap_c0608.sh, rep2 fix assertion by key incl. the new row): NEW CONTROLLER 6b30bef5b24e6835cb6f4471 (dry
+6b30bec8b24e6835cb6f4432; 153 KiB, work-branch head c15cb6d9), READY 07:32, sources retired, one controller (replaced 6b30ae8c); 64 pending.
+The fix launched 07:33 on h200 (6b30bf35). NEXT: rep2-deepswe ThinkingCap NVFP4 xhigh is at 108/113 with parts -1/-6 still running: fix
+suite for what stays ungraded once they end.
+LOW SCORES: no deferral, no cancels (rep3-tb41 q38fn-q2 2/31 = 6.5% after 25+: above 5%, runs on; Puli 1.5 TB 4.1 fix 0/9, small model).
+IDLE (01:55 rule): none. 0-busy jobs all have a trial inside its agent limit (rep2-deepswe iq2s-6, tcap-1/-6; rep3-deepswe iq3srco-5/6/7,
+q4km-6; rep3-tb41 muse15-q8 and the iq3s / q5kxl TB 4.1 fixes on wdm-design); rep2-deepswe iq2xs-6 finished and uploaded. GPU H200 50/50,
+RTX 15/15 (06:40, 07:37). Busy slots 58% (126/216, 57 jobs) + Neutrino-2 (no metrics).
+NEUTRINO-2: TB 2.1 42/88 finished (6 pass); DeepSWE parts 9/9/9/8 finished, 0 pass. Not published.
+AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
