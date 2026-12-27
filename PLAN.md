@@ -2861,3 +2861,19 @@ fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording). 
 dsfgsq iq1s / iq1m res-fix parts running (34 / 35 of 50 scored). rep3-tb41 dsf-q2kxl / dsf-iq2xxs running.
 GPU H200 50/50, RTX 15/15 (15:39 verify; controller 16:24). Busy slots 69% (156/226, 56 jobs) at 15:39. AUTOMATIONBENCH: publish_ab.sh
 exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S running, 239/300 in its log at ~16:00). ab-pi-frontier: all 6 rows running. Scores not here.
+
+17:08 CHECK (2026-12-27, scheduled; PRs #170 (merged, f9c5ac10) and this note; scripts <scratchpad>/c1708, swap_c1708.sh / swap_c1708_run.sh).
+VERIFY (python -m scripts.verify, 17:08): PASS 22, WARN 1, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit (by
+design: gap-tb41-pi-fix muse15ac-gsqiq2xxss, n2-tb21-pi neutrino2, rep3-tb41 dsf-iq2xxs / dsf-q2kxl). 1.1 H200 50/50, RTX 15/15; 1.4 9.0 h
+combined (RTX 38.8 h, H200 fed by spill); 1.5 none idle; 2.1 none under 5%; 2.2 ranks 31-35 keep their repeats, no pending repeat at #36
+or lower, ab-pi-frontier rows accepted; 3.7 no model-side failure pattern.
+DSFGSQ-IQ1M TB 4.1: res-fix part 1 (6b30fc67) COMPLETED with 7 of 11 scored; hof-topology-interpenetration, ks-solver-cpp,
+takens-embedding-lean, uefi-bootkit ended on ModelServerError (llama-server segfault at 15:00, then 503 "Loading model"). Row at 40/50
+scored with part 2 (6b30fcb7, 4/11 done) running: at most 46/50, under 48. PR #170: suite gap-tb41-res-fix2 (= gap-tb41-res-fix,
+fix_part=3; FIX_TASKS <scratchpad>/gap_tb41_res_fix2.json, the 4 tasks): job tb41-res-dsfgsq-iq1m-fix-3, h200x2 as the row, priority,
+read after parts 1-2. Built after gap-tb41-res-fix, submitted after hy41-tb41-pi-fix2 (rebuild_submit_wt.sh backup .bak-c1708).
+SWAP swap_c1708.sh (= swap_c1538.sh, head must contain f9c5ac10, + check of the fix2 spec against the row's gap-tb41-pi spec; the run
+script's res-fix build-line count now uses grep -w): NEW CONTROLLER 6b314bfbde475a52db2d6915 (dry 6b314bcdde475a52db2d68f3; ~151 KiB,
+head f9c5ac10), READY 17:34:08, sources retired 17:34:23, one controller (replaced 6b313b25). Launched tb41-res-dsfgsq-iq1m-fix-3 at
+17:37 (6b314ccade475a52db2d699a). verify --only gpus,worth --no-logs --no-probe 17:42: FAIL 0 (1.1 49/50 for one cycle, back to 50/50
+at 17:42; 1.4 8.4 h combined).
