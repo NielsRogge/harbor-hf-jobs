@@ -2455,3 +2455,28 @@ asyncio.shield(kill_session()), and every poll/kill is an uncancellable asyncio.
 the trial) waiting past both timeouts. Not changed.
 Pre-existing test failure on the work branch since #148: test_off_keys_name_existing_specs_only_in_their_suite (part keys in OFF_KEYS).
 GPU H200 50/50, RTX 15/15 (01:30). Busy slots 65% (141/216, 57 jobs; Neutrino-2 fermion has no metrics). rq-deepswe-pi-nemogsq-iq2xs-fix launched on H200 (01:2x). 0-busy tails for the hourly sweep to judge (not yet 45 min verified): rep2 muse15-q5kxl-6, rq muse15ora-2p5-2; gap-tb41 muse15-q5kxl and the muse15gsq-iq3s fix at ~4%.
+
+**2026-12-27 ~01:45-02:30: NEUTRINO-2 LOOP INVESTIGATION (helper; verdict GENUINE MODEL BEHAVIOUR, eval not broken; no action).**
+Jobs (all GIT_REF ee04505): n2-deepswe-pi-neutrino2-1 6b3025301ba84414f297e561 (h200), -2 6b302530b24e6835cb6da442 (h200),
+-3 6b302b401ba84414f297f35d (rtx), -4 6b302e9b1ba84414f297fc4f (rtx); n2-tb21-pi-neutrino2 6b30252f1ba84414f297e557 (h200).
+Evidence: (1) CONTEXT GROWS AND IS SEEN. Pi's traces: per-message bytes grow linearly and Pi compacts normally (kombu 42 compactions,
+first at message 225), but in 12 of 14 finished DeepSWE trials the loop starts at turn 34-83, BEFORE the first compaction, at ~40-60K
+prompt tokens (far under 131,072). Live replays against part 1's server (its port 8080 via the jobs proxy, the kombu trace re-sent
+with Pi's system prompt + 4 tools, fresh requests: cached_tokens 8,192 = system prefix only, so no slot/KV reuse): prompt_tokens
+47,911 at msg 107 -> 49,049 at 109 -> 58,153 at 125 (+~1.1K per call/result pair, exactly the appended turns). Asked at msg 125
+(tool_choice none) it quotes the last tool output's first line correctly (count of repeats wrong: "4", actual 9). Fresh requests
+reproduce the loop: from msg 109 it re-emits the identical `sed -n '700,800p'` call with the identical reasoning 2/3 at the default
+temperature and 1/2 at T=1.0; at msg 125 3/3, also with ALL reasoning_content removed from the history (one sample reasons "I'm getting
+repeated output" and repeats anyway). Server health: 13,222 requests, 30.6M prefill tokens (incremental), no errors.
+(2) PROBE vs FULL: the 8 probe trials were short (7-88 turns, 0 compactions, max 1.6M summed prompt tokens), so the probe never reached
+the loop-prone regime. TB 2.1 full-run timeouts loop the same way: circuit-fibsqrt 416 identical calls from turn 11 ("The algorithm is
+wrong" then the same python3 -c again), code-from-image 411 from turn 21, compile-compcert 1,856 from 92, count-dataset-tokens 251,
+caffe-cifar-10 609 (scored 1.0 anyway). TB 2.1 now 3/19 scored (15.8%).
+(3) SAMPLING: no greedy. Pi sends no temperature; the server default (and fermion's documented neutrino-2 default) is temp 0.6 /
+top-p 0.95 (/health: "temperature": 0.6); the card gives no other agent sampling. The vendor ships a serve-side stuck detector ON by
+default (fermion/_stuck.py: same call hashed >=3 times -> loop break) and FERMION_TOOL_LOOP_CUT, i.e. it knows the model loops on tool
+calls; both are OFF here by design (harness parity with every other row).
+Recommendation for the user: run to the end (small-model rule); expect DeepSWE ~0% (every trial burns the full 13,500 s; parts end at
+the 24 h limit with ~24 of 28-29 tasks). User decisions, NOT taken: (a) whether to cancel DeepSWE early to free 2 H200 + 2 RTX for
+~19 h; (b) whether to add a separately labelled "vendor loop breaker" row (stuck detector or FERMION_TOOL_LOOP_CUT on), which changes the
+harness for one model. Scripts: <scratchpad>/n2tools/livetest.py, loopscan.py; data <scratchpad>/n2inv.
