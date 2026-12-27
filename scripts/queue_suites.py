@@ -412,7 +412,7 @@ SUITES["rep3-deepswe-pi-fix"] = dict(SUITES["rep3-deepswe-pi"], fix=True, fix_pr
 # a repeat needs: 3 sandbox deaths ("Your endpoint is in error": kombu x2, pebble) and 1 verifier timeout (langchain).
 # FIX_TASKS={"nemo-mxfp4": [4 tasks]}, all on cpu-xl sandboxes; one job, rep2-deepswe-pi-nemo-mxfp4-fix, read after the rep2
 # parts (runs.py). Same serving settings as its first attempt (vLLM, effort high, one H200).
-# 2026-12-27 ~00:55 idle sweep: + muse15-q5km (3 tasks of parts 5 and 6) and muse15-q5kxl (1 task of part 1), whose parts sat
+# 2026-12-27 ~00:55 idle sweep: + muse15-q5km (3 tasks of parts 5 and 6, plus part 6's pwntools verifier timeout, on cpu-xl) and muse15-q5kxl (1 task of part 1), whose parts sat
 # idle on those tasks (OFF_KEYS); jobs rep2-deepswe-pi-<row>-fix, same serving as the rows.
 SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
                                      max_part=13, priority=True,
@@ -422,7 +422,8 @@ SUITES["rep2-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi"], fix=True, fix_pr
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "pebble-durability-wait-apis", "langchain-request-coalescing",
-                                                                 "gql-incremental-graphql-delivery")))
+                                                                 "gql-incremental-graphql-delivery",
+                                                                 "pwntools-tube-multiplexing")))
 # 2026-12-26 ~07:00 (overnight decision): NemoChonk UD-Q8_K_XL (GGUF template)'s 2nd DeepSWE attempt ended at 109 of 113
 # graded: sandbox deaths (kombu x2 never ran, pebble "HF sandbox unreachable") and a verifier timeout (gql). Same suite,
 # FIX_TASKS += {"nemo-q8-gt": [4 tasks]} (nemo-mxfp4's fix job already ran): job rep2-deepswe-pi-nemo-q8-gt-fix, one H200.
