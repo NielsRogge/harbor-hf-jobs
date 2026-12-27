@@ -3116,3 +3116,48 @@ api-inkling-xhigh effort specs launched 22:06 (effort-inkling-tb21-pi + deepswe 
 reasoning_effort='xhigh'" (primeintellect). verify --only worth 22:15: PASS 8, WARN 0, FAIL 0. Swap-script fix: a double-quoted comment inside the
 ab-pi-rest python -c block ended the shell string early, so that block's checks after it were skipped in the 22:05 swap; fixed in swap_abq2.sh,
 swap_hy41ac.sh and swap_c2138.sh.
+
+21:38 CHECK (2026-12-27, scheduled, user asleep; Space d89de49b, built on b0427e0f; PRs #188, #191 and this note; scripts
+<scratchpad>/c2138_1227 (fresh; tools/publish.py, tools/page.py, tools/build_all.sh), swap_c2138.sh / swap_c2138_run.sh).
+VERIFY (21:40): PASS 20, WARN 4, FAIL 0, SKIP 2. WARN 1.7: orphaned sandbox 6b314225 (freecad trial finished 18:27) -> cancelled. WARN 3.3:
+11 running rows set no sampling (the ab-pi-rest Qwen4-family rows + muse15meta-nvfp4; same serving as their index runs): not yet in
+SAMPLING_CHECKED, open. WARN 3.5: 3 jobs launched before 09:26 (by design). WARN 3.10: 55 ranked rows below their top effort (provisional,
+expected). No "REASONING EFFORT MISMATCH" anywhere.
+BROKEN EVAL, api-dsf-max (effort-dsf): its 4 DeepSWE parts (16 requests each on inferact-vllm, launched with its TB 2.1 job at 21:25)
+ended in 5-10 min with 105 of 113 trials on provider 429s ("temporarily rate-limited upstream"; ungraded), 8 graded. Its TB 2.1 job
+finished 88/88 with 67 graded, 21 on the same 429s. Fixes at 4 requests per job (as the earlier api-dsf 429 reruns), priority:
+effort-dsf-deepswe-pi-fix (PR #188; FIX_TASKS <scratchpad>/effort_dsf_deepswe_fix.json, 2 jobs -fix-1/-2, 53+52 tasks) and
+effort-dsf-tb21-pi-fix (PR #191; <scratchpad>/effort_dsf_tb21_fix.json, 21 tasks, job effort-dsf-tb21-pi-api-dsf-max-fix). Launched 22:41.
+BUG FIXED (PR #188): PR #178 had dropped "sa27-q4km" from queue_suites.ROWS, so the builders silently dropped the ranked row (#81) from the
+index and its DeepSWE coverage; put back (OFF_QUEUE, never launched; 6 off specs). grade_results_json.BOARD_RUNS is keyed by api-dsf's name
+with and without effort labels (otherwise EFFORT_LABELS=1 loses its coverage).
+PUBLISHED d89de49b (parent b0427e0f): index.json, ties.json, speed.json, tb21.json, tb41.json, results.json, ple.json, index.html,
+methodology.html. EFFORT RELABEL (PLAN 20:45 publish item): builders run with EFFORT_LABELS=1; scripts/effort_relabel.py dry run on copies
+of the live files matched PLAN's counts exactly (index 192, results 137, tb21 189, tb41 145; also ple 43, speed 192, ties 357), then applied
+to the files that are not rebuilt (results.json, ple.json). ple.json's two DSF "(llama.cpp, default, 5× timeout)" PLE rows (not in
+models.yaml) renamed by hand to "high". Left with "default": only "Qwen4 oQ4h-mtp (oMLX, default)" in results.json (OPEN: its level).
+index.json: 97 ranked, 53 provisional (effort_top), version meta kept at v0.1 (no top-effort rerun ranked yet; switch with --version v0.2
+when the first one is). supersede: ThinkingCap FP8 / NVFP4 at high moved to unranked "extra" (superseded_by tcap-fp8-xhigh /
+tcap-nvfp4-xhigh, already ranked). Page (tools/page.py): table "prov." also for effort-provisional rows, count under the index chart,
+EFFORT_NOTE paragraph in the index description and as a "Reasoning effort" principle on methodology.html, TB 2.1 board text names the level,
+the NemoChonk -gt note regex matches the new "(llama.cpp, high)" names. Effort suites: none finished, so SUITE_ROWS unchanged.
+Index changes (ended repeats): NemoChonk GSQ-RCO IQ3_S 73.75 -> 75.15 (#13 -> #9), IQ3_XXS 72.8 -> 73.85 (#18 -> #14), IQ2_XS 74.0 ->
+74.15 (#12 -> #13), IQ2_S 70.4 -> 70.55 (#27 -> #26), IQ2_XXS 71.7 -> 70.55 (#20 -> #27); Ora 3.1bpw 73.35 -> 72.85 (#16 -> #18); Hy4.1-flash
+INT4 71.0 -> 71.3 (#24 -> #21). Rows #44+ move up 2 (the two ThinkingCap extras). Top-30 set unchanged (#31-35 api-glm54, muse15ac-iq3srco,
+q38fn-q4, q38fn-q2, dsfgsq-iq1s; muse15ac-iq3xxs still #36, its repeats already off). TB 4.1: attempt-2/3 tasks so far (DSF UD-IQ2_XXS 34.0
+-> 35.3, NemoChonk Q4 26.0 -> 28.7, Muse UD-Q5_K_M 26.5 -> 23.5, ...). TB 2.1, DeepSWE: no score changes.
+Checks: space_memory_check ok (97 rows); verify --only setup --publish-dir: 3.8 FAILed GigaChat unscored_tasks only because it matches the
+live (old) names; restored from live and re-checked by relabelled name (GigaChat, costs/tokens: ok; note for verify: 3.8 compares by
+name, so a relabel hides dropped fields). page_check.js local and live (light/dark/iPhone 13): no errors, downloads carry no description;
+rendered text: no "(... default)" or "GGUF template" labels, 53 "prov." marks, "Index v0.1" only.
+SWAP swap_c2138.sh = swap_hy41ac.sh (newest, incl. PR #190 and the quoting fix) + head checks dd1971d4 / 3da11c10 + checks for both fix
+suites (spec = the row's effort spec apart from JOB_NAME/TASKS/GIT_REF/N_CONCURRENT=4, priority, tasks = FIX file) and sa27-q4km off;
+the effort order check treats *-fix suites as the fix tier. Run script: build lines "build  effort-dsf-*-fix" (two spaces: grep -w "build
+effort-dsf-deepswe-pi" matched the -fix line and the effort block rolled the rebuild script back), submitted after hy41-tb41-pi (keeps the
+earlier blocks' submit-list greps). Two failed attempts before any cancel (order assertion; rebuild-script rollback, restored from
+.bak-hy41ac). Dry run (STOP_BEFORE_SUBMIT) passed, then NEW CONTROLLER 6b3193ebde475a52db2dcceb (dry 6b3193bd16600d2fc6eba8eb; ~178 KiB,
+407 specs, head 3da11c10), READY 22:41:18, sources retired 22:41:33, one controller (replaced 6b318ba7).
+LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
+GPU H200 50/50, RTX 15/15. Busy slots 62% (133/214, 53 jobs) at 21:40.
+AUTOMATIONBENCH: publish not run (publish_ab.sh would exit 3): 30 of 31 rows done; DSF UD-IQ1_S at 288/300 in its log at 21:47 (~8
+tasks/h, due ~23:30). Scores not here. Board due at the next check: publish_ab.sh with EFFORT_LABELS=1, then the analysis.
