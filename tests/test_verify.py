@@ -1,6 +1,7 @@
 """Offline tests of the verify rules (scripts/verify/logic.py): GPU counting, the idle rule, the low-score rules, top-30 and
 TB 4.1 eligibility, off-queue keys, engine rules, queue order and depth, log parsing. No network."""
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -174,10 +175,18 @@ class Eligibility(unittest.TestCase):
     def test_top30_repeats(self):
         self.assertEqual(L.repeat_verdict("row5", self.RANKED)[0], L.PASS)
         self.assertEqual(L.repeat_verdict("row30", self.RANKED)[0], L.PASS)
-        self.assertEqual(L.repeat_verdict("row33", self.RANKED)[0], L.WARN)
+        self.assertEqual(L.repeat_verdict("row33", self.RANKED)[0], L.INFO)
         self.assertEqual(L.repeat_verdict("row40", self.RANKED)[0], L.FAIL)
         self.assertEqual(L.repeat_verdict("row40", self.RANKED, pending=False)[0], L.WARN)  # running only: let it finish
         self.assertEqual(L.repeat_verdict("unranked", self.RANKED)[0], L.FAIL)
+
+    def test_top30_margin_keeps_queued_repeats(self):
+        # PLAN 2026-12-27 12:04: #31-35 keep queued repeats (INFO), #36+ lose pending ones (FAIL), running ones WARN
+        for row in ("row31", "row35"):
+            self.assertEqual(L.repeat_verdict(row, self.RANKED)[0], L.INFO)
+            self.assertEqual(L.repeat_verdict(row, self.RANKED, pending=False)[0], L.INFO)
+        self.assertEqual(L.repeat_verdict("row36", self.RANKED)[0], L.FAIL)
+        self.assertEqual(L.repeat_verdict("row36", self.RANKED, pending=False)[0], L.WARN)
 
     def test_tb41_needs_tb21_20(self):
         self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
@@ -269,6 +278,16 @@ class Setup(unittest.TestCase):
         self.assertTrue(L.sampling_known({"LLAMA_SAMPLING": "--temp 1.0 --top-p 0.95"}, None))
         self.assertTrue(L.sampling_known({}, {"VLLM_ARGS": '--override-generation-config {"temperature":0.9}'}))
         self.assertFalse(L.sampling_known({"LLAMA_ARGS": "--jinja"}, {}))
+
+    def test_sampling_checked_engine_default(self):
+        # rows whose engine default was checked against the card (rules.SAMPLING_CHECKED) pass while it still applies
+        vllm, gguf = {"VLLM_MODEL": "org/m", "VLLM_ARGS": "--reasoning-parser x"}, {"GGUF_REPO": "org/m-GGUF"}
+        with mock.patch.dict(R.SAMPLING_CHECKED, {"rv": ("generation_config", ""), "rl": ("serve_llama", "")}, clear=True):
+            self.assertTrue(L.sampling_known({}, vllm, "rv"))
+            self.assertFalse(L.sampling_known({}, vllm, "other"))
+            self.assertFalse(L.sampling_known({"VLLM_ARGS": "--generation-config vllm"}, vllm, "rv"))
+            self.assertTrue(L.sampling_known({}, gguf, "rl"))
+            self.assertFalse(L.sampling_known({}, vllm, "rl"))
 
     def test_loop_run(self):
         call = {"toolCalls": [{"function": {"name": "bash", "arguments": "sed -n '700,800p' f"}}], "reasoningContent": "r"}

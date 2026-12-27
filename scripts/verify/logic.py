@@ -353,15 +353,18 @@ def top_rank(row: str, ranked: list[str]) -> int | None:
 
 def repeat_verdict(row: str, ranked: list[str], pending: bool = True) -> tuple[str, str]:
     """Repeats (2nd/3rd attempts) and AutomationBench only for the live index top 30 (PLAN 2026-12-25 20:40).
-    Ranks move as results land: a row a few places out (TOP_MARGIN) or one that is only still running is a WARN (let it
-    finish); a pending spec well outside the top 30 is a FAIL (defer it before it takes a GPU)."""
+    Ranks move as results land. Margin (PLAN 2026-12-27 12:04): a row at #31-35 (TOP_MARGIN) keeps repeats queued while it
+    was in the top 30 (INFO), since they decide whether it belongs there; a row at #36 or lower, or unranked, loses its
+    pending repeats (FAIL: defer them before they take a GPU); running ones there only WARN (let them finish)."""
     r = top_rank(row, ranked)
     if r is not None and r <= R.TOP_N:
         return PASS, f"#{r}"
     where = "not ranked on the live index" if r is None else f"#{r}"
     if r is not None and r <= R.TOP_N + R.TOP_MARGIN:
-        return WARN, f"{where}: just out of the top {R.TOP_N} (ranks moved since it was queued)"
-    return (FAIL if pending else WARN), f"{where}: outside the top {R.TOP_N}" + ("" if pending else " (running only: let it finish)")
+        return INFO, (f"{where}: in the #{R.TOP_N + 1}-{R.TOP_N + R.TOP_MARGIN} margin, keeps its queued repeats "
+                      f"(queue no new ones until it is back in the top {R.TOP_N})")
+    return (FAIL if pending else WARN), f"{where}: outside the top {R.TOP_N} + {R.TOP_MARGIN} margin" + (
+        " (defer its pending repeats)" if pending else " (running only: let it finish)")
 
 
 def tb41_verdict(tb21: float | None) -> tuple[str, str]:
@@ -504,10 +507,21 @@ def engine_findings(row: str, env: dict, model_env: dict | None) -> list[tuple[s
     return out
 
 
-def sampling_known(env: dict, model_env: dict | None) -> bool:
-    blob = " ".join(f"{k}={v}" for k, v in {**(model_env or {}), **env}.items()
+def sampling_known(env: dict, model_env: dict | None, row: str | None = None) -> bool:
+    """Sampling set explicitly, or the row's engine default checked against the card (rules.SAMPLING_CHECKED) and still
+    the one in effect: a recorded generation_config row must not turn it off (--generation-config vllm) or override it,
+    and a recorded serve_llama row must still leave LLAMA_SAMPLING unset."""
+    merged = {**(model_env or {}), **env}
+    blob = " ".join(f"{k}={v}" for k, v in merged.items()
                     if k in ("LLAMA_SAMPLING", "LLAMA_ARGS", "VLLM_ARGS", "TABBY_ARGS", "FERMION_ARGS", "SAMPLING"))
-    return bool(re.search(R.SAMPLING_RE, blob)) or bool(env.get("FERMION_MODEL"))  # fermion: documented default 0.6/0.95
+    if re.search(R.SAMPLING_RE, blob) or merged.get("FERMION_MODEL"):  # fermion: documented default 0.6/0.95
+        return True
+    src = (R.SAMPLING_CHECKED.get(row or "") or ("",))[0]
+    if src == "generation_config":
+        return bool(merged.get("VLLM_MODEL")) and "--generation-config" not in str(merged.get("VLLM_ARGS") or "")
+    if src == "serve_llama":
+        return bool(merged.get("GGUF_REPO")) and not merged.get("LLAMA_SAMPLING")
+    return False
 
 
 def preflight_verdict(info: LogInfo, env: dict, age_min: float | None) -> tuple[str, str]:

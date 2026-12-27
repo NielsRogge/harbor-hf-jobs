@@ -600,13 +600,16 @@ def check_sampling(ctx: Ctx) -> Check:
         _, row, _ = ctx.row_of(ctx.label(j))
         if _engine(j["env"]) in ("api",) or row in rows:
             continue
-        rows[row] = L.sampling_known(j["env"], (ctx.models.get(row) or {}).get("env"))
+        rows[row] = L.sampling_known(j["env"], (ctx.models.get(row) or {}).get("env"), row)
     missing = sorted(r for r, ok in rows.items() if not ok)
+    recorded = sorted(r for r, ok in rows.items() if ok and r in R.SAMPLING_CHECKED)
+    for r in recorded:
+        c.add(L.INFO, f"{r}: engine default checked against the card ({R.SAMPLING_CHECKED[r][0]}): {R.SAMPLING_CHECKED[r][1]}")
     if missing:
         c.add(L.WARN, f"{len(missing)} running row(s) set no sampling (server/template default): {', '.join(missing[:12])}; "
-              "confirm the card recommends none, or record the default in models.yaml")
+              "confirm the card recommends none, or record the checked default in rules.SAMPLING_CHECKED (+ models.yaml comment)")
     else:
-        c.add(L.PASS, f"all {len(rows)} running rows set sampling explicitly")
+        c.add(L.PASS, f"all {len(rows)} running rows set sampling explicitly or use a card-checked engine default")
     return c
 
 

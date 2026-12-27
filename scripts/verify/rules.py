@@ -51,7 +51,10 @@ LATER_ATTEMPT_MIN_TASKS = 25  # ... after 25+ scored tasks (later attempts)
 SMALL_MODEL_GB = 16.0     # weights <= ~16 GB: small model, its first attempt runs to the end
 BENCH_TASKS = {"deep-swe": 113, "terminal-bench-2-1": 88, "terminal-bench": 50}
 TOP_N = 30                # repeats and AutomationBench only for the live index top 30
-TOP_MARGIN = 5            # ranks 31-35: WARN (dropped out since queued), beyond: FAIL
+TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 36: pending repeats FAIL (PLAN 2026-12-27 12:04)
+#   Repeats for a row near the cutoff are what decide whether it belongs in the top 30, so a row that slipped to 31-35
+#   after its repeats were queued keeps them. New repeats are still queued only for the top 30; verify can't tell a new
+#   pending spec from one queued while the row was in, so the margin is by rank alone.
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
@@ -103,6 +106,19 @@ ENGINE_KEYS = ("GGUF_REPO", "GGUF_QUANT", "GGUF_REVISION", "LLAMA_BUILD_REPO", "
                "LLAMA_SAMPLING", "VLLM_MODEL", "VLLM_REVISION", "VLLM_IMAGE", "VLLM_GIT_REF", "VLLM_ARGS", "VLLM_TOOL_PARSER",
                "EXL3_MODEL", "FERMION_MODEL", "FERMION_VERSION", "REASONING_EFFORT", "REASONING_HISTORY")
 SAMPLING_RE = r"--temp\b|temperature|LLAMA_SAMPLING|top_p|--top-p"
+# Rows that set no sampling flags, whose engine default was checked against the model card (verify 3.3 accepts them;
+# models.yaml has no sampling field, so each row there carries a comment pointing here). Pi sends no sampling
+# parameters, so the server default is what runs. vLLM rows: no --generation-config / --override-generation-config in
+# VLLM_ARGS, so vLLM's default `--generation-config auto` applies the repo's generation_config.json. llama.cpp rows: no
+# LLAMA_SAMPLING, so scripts/serve_llama.sh passes its default flags (Qwen's thinking-mode recommendation).
+# Checked 2026-12-27 12:04 (PLAN.md). row -> (engine source, what it applies; the card's recommendation)
+SAMPLING_CHECKED = {
+    "puli15": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (unpack.py copies generation_config.json); card: the same"),
+    "tcap-nvfp4-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20, min_p 0 (vLLM default); main card: temp 1.0, "
+                         "top_p 0.95, top_k 20, min_p 0.0"),
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; card "
+           "(thinking mode): the same") for k in ("q38fn-q4", "q38fn-iq1", "q38fn-q2")},
+}
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
     ("harbor_hf/pi_config.py", "PI_BASH_TIMEOUT_S", "pi", "Pi bash calls stop after PI_BASH_TIMEOUT_S=1800 (from 2026-12-27 09:26)", "WARN"),
