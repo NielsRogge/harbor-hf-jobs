@@ -2877,3 +2877,16 @@ script's res-fix build-line count now uses grep -w): NEW CONTROLLER 6b314bfbde47
 head f9c5ac10), READY 17:34:08, sources retired 17:34:23, one controller (replaced 6b313b25). Launched tb41-res-dsfgsq-iq1m-fix-3 at
 17:37 (6b314ccade475a52db2d699a). verify --only gpus,worth --no-logs --no-probe 17:42: FAIL 0 (1.1 49/50 for one cycle, back to 50/50
 at 17:42; 1.4 8.4 h combined).
+
+18:08 CHECK (2026-12-27, scheduled; this note only; scripts <scratchpad>/c1808).
+VERIFY (python -m scripts.verify, 18:08-18:19): PASS 22, WARN 1, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit
+(by design: gap-tb41-pi-fix muse15ac-gsqiq2xxss, rep3-tb41 dsf-iq2xxs / dsf-q2kxl). 1.1 H200 50/50, RTX 15/15; 1.4 PASS at 8.2 h combined
+(46 pending: RTX 530 GPU-h = 35.3 h at 15, H200 0 GPU-h of its own, fed by spill; 6 deferred not counted); 1.5 none idle; 1.6 every 24 h
+timeout has its fix; 2.1 none under 5%; 2.2 ranks 31-35 keep their repeats, ab-pi-frontier rows accepted; 3.7 no failure pattern. One
+controller 6b314bfbde475a52db2d6915 (unchanged). No filler added (1.4 not under 8 h), no cancel, no swap.
+FILLER CANDIDATES FOR WHEN 1.4 DROPS UNDER 8 H (queue state 18:15 vs Space index.json @ 830f34d5): every top-30 row has its DeepSWE and
+TB 2.1 attempts 2 and 3 done, running or queued (dsfgsq-* TB 2.1: 4 attempts from n3-tb21-pi). The gaps are TB 4.1 only. Top-30 rows
+with a TB 4.1 first attempt and NO 2nd/3rd attempt spec: nemo-q4-gt, nemo-mxfp4 (vLLM), muse15-q5km, muse15-q5kxl, muse15gsq-iq3s,
+muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15gsq-iq2s, muse15meta-nvfp4 (vLLM), hy41f-int4 (vLLM, H200); nemo-q8-gt and dsfgsq-iq2xxs (first
+attempts ended in the 24 h limit, not on the TB 4.1 board: check before queueing) and dsfgsq-iq1m (res-fix parts still running). The gap2
+rows' first attempts are running. H200-own candidates: hy41f-int4, dsfgsq-* (h200x2), nemo-mxfp4 if its index runs used H200.
