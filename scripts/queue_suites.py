@@ -778,6 +778,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # 2026-12-27 ~11:45 (user: "Ok"): the TB 4.1 2nd-attempt remainders of two rows outside the index top 30
             # (Uncensored IQ2_XXS_RM #40, Qwen4 PIAD Q8_0 #68), queued before the top-30 rule, are dropped. Neither was running.
             "tb41-pv2-rest__qwen4-piad-q8", "tb41-pv2-rest__muse15ac-iq2xxsrm-1", "tb41-pv2-rest__muse15ac-iq2xxsrm-2",
+            # 2026-12-27 18:38 check (verify 2.2, top-30 rule with the #31-35 margin): Muse 1.5 Uncensored IQ3_XXS fell to #36 in
+            # the 18:38 publish (Space b0427e0f; DeepSWE attempt 3 ended, 64.2 -> 63.7). Its pending 3rd TB 2.1 / TB 4.1 attempts are
+            # taken off; nothing of them was running. Its earlier attempts stay on the boards.
+            "rep3-tb21-pi__muse15ac-iq3xxs", "rep3-tb41-pi__muse15ac-iq3xxs",
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
