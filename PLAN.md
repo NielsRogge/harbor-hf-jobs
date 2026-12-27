@@ -2626,3 +2626,21 @@ swap.lock): NEW CONTROLLER 6b30d98bb24e6835cb6f6e10 (dry 6b30d959b24e6835cb6f6de
 sources retired, one controller (replaced 6b30cbb4); 45 pending. H200 50/50, RTX 15/15 at 09:26.
 ALSO: AngelSlim Hy4.1-flash GGUF waits for dedicated (merged) llama.cpp support; do not retry before that (user). The hourly overnight idle
 sweep is switched OFF (user back); the 3-hourly checks continue.
+
+09:08 SWEEP (2026-12-27, overnight, autonomous). GPU H200 50/50, RTX 14->15/15 (09:08, transient; controller filled it next cycle; 09:36
+50/50, 15/15). Busy slots 51% (109/212, 56 jobs) + Neutrino-2 (no metrics; /health not checked this time, logs: TB 2.1 61/88 finished,
+still writing at 09:22; DeepSWE parts taken off the queue by PR #154, left to the coordinator). Scan: <scratchpad>/idle_0908.txt.
+IDLE (01:55 rule): none. The 08:08 tails rep3-deepswe muse15ac-iq3srco-5/-7 and muse15ac-q4km-6 COMPLETED on their own; iq3srco-6 waits
+on pwntools (no requests since 05:46; its last trial started <= 05:39, limit+30 min ~09:54: re-judge next sweep). Other 0-busy jobs
+(rep3-deepswe q5km-6 ~10:32, q5kxl-6 ~10:59, muse15gsq-iq3s-5/-6/-7 and muse15meta-nvfp4-3/-6 ~12:00-12:22, conservative last-start =
+10th finish; gap-tb41 q5kxl / tcap fixes on wdm-design, 8 h limit) are inside their limits. Timestamped logs: <scratchpad>/tslogs.py.
+QUEUE DEPTH (09:10, controller 6b30cbb4): 46 pending, 9 of them deferred; 37 launchable, ALL RTX-flavoured (15 rep3-deepswe parts,
+16+1 rep3-tb21, 5+1 rep3-tb41; ~370 GPU-h), H200 fed only by spill -> both flavors dry in ~3-4 h at ~10-13 launches/h.
+ADDED (PR #155, approved top-30 repeats): REPEAT_TOP30_B = the 8 index top-30 rows (live index.json 07:13) without repeats: muse15ora-3p1,
+-2p5, nemogsq-iq3xxs, -iq2s, -iq2xs, -iq3s, hy41f-int4, nemogsq-iq2xxs -> rep2/rep3-deepswe-pi (8 parts <=15 tasks each, all 113;
+row_tasks_rep.json + fine_rows.json updated, backups .bak-c0908) and rep2/rep3-tb21-pi. 132 specs (~420 GPU-h; hy41f-int4 on H200, the rest
+RTX + spill). Checked by <scratchpad>/top30/cmp_new30.py: new specs = first attempt (rq-* / hy41-*) except TASKS/JOB_NAME/GIT_REF; old rep
+specs unchanged. NOT added (next fill-up if needed): TB 4.1 gaps for these rows (TB 2.1 >= 20%).
+SWAP swap_c0930.sh (= swap_c0920.sh incl. n2-deepswe-off check, rep2-deepswe len 328, cmp_new30 check): NEW CONTROLLER
+6b30db82de475a52db2cbada (dry 6b30db54de475a52db2cbac2; 164 KiB, work-branch head abf6793e), READY 09:34, sources retired, one controller
+(replaced 6b30d98b); 184 pending. First launch rep2-deepswe-pi hy41f-int4-1 (h200, 09:34).
