@@ -2599,3 +2599,30 @@ PR #153 (rep2-deepswe-pi-fix rows += tcap-nvfp4-xhigh), nemo_rep2_fix.json += it
 SWAP swap_c0808.sh (= swap_c0638.sh, rep2 fix assertion incl. the new row): NEW CONTROLLER 6b30cbb4b24e6835cb6f5c13 (dry
 6b30cb72b24e6835cb6f5bbe; 152 KiB, work-branch head 50619680), READY 08:27, sources retired, one controller (replaced 6b30bef5); 55 pending.
 The fix launched 08:27 on rtx (6b30cbf9).
+
+09:20 2026-12-27 USER DECISIONS (user back; PR #154, merged into this branch at 1fe06588).
+1. NEUTRINO-2 DEEPSWE STOPPED EARLY (user: "Yes cancel it"). OFF_KEYS += n2-deepswe-pi__neutrino2-1..4, swapped first, then the four
+parts were cancelled at 09:29 (6b3025301ba84414f297e561, 6b302530b24e6835cb6da442, 6b302b401ba84414f297f35d, 6b302e9b1ba84414f297fc4f) with their 16 still-running
+sandboxes (cpu-basic, harbor-env = their DeepSWE tasks). At the cancel: 51 of 113 trials finished, 0 passed; 47 ended in AgentTimeoutError
+at the 13,500 s limit and 4 ended inside it with reward 0 (dynamodb-toolbox-lazy-recursive, happy-dom-deterministic-intersec..., ink-grid-box-layout,
+koota-query-predicates). The looping (identical tool calls repeated) is genuine model behaviour (01:45 note). DeepSWE traces already uploaded stay;
+nothing deleted. The Neutrino-2 DeepSWE row stays UNRANKED (not on the DeepSWE board, no index). n2-tb21-pi (6b30252f1ba84414f297e557) keeps
+running to the end. WHEN TB 2.1 PUBLISHES, the board note for Neutrino-2 says (factually): DeepSWE was stopped early by the user's decision after
+51 of 113 trials, none passed, 47 of them ran to the agent time limit repeating identical tool calls. (Check the 4 that ended inside the limit
+before writing "every trial"; as of 09:29 not every trial hit the limit.) The freed 2 H200 + 2 RTX were refilled at 09:30 by rep3-deepswe-pi
+muse15ac-iq3xxs-3/-4 (rtx) and -5/-6 (h200), the first jobs launched with the bash limit. n2 parts not relaunched.
+2. PI BASH TOOL CALLS STOP AFTER 30 MIN (user: "Ok"). Pi 1.10 has a per-call `timeout` on its bash tool but no default; harbor_hf/pi_agent.py
+now writes /tmp/.pi-agent/extensions/bash-timeout.js at setup, which sets timeout=PI_BASH_TIMEOUT_S (default 1800, 0 = off) on every bash
+call without one and lowers a longer one. Pi kills the command's process group and the agent gets "Command timed out after 1800 seconds" with
+the output tail, then carries on (not a trial failure). Agent/verifier timeouts and scoring unchanged; sub-30-min commands (wdm-design's
+600-900 s sleeps) unaffected. AutomationBench Pi runs use no built-in tools (no bash), unaffected. Tests tests/test_pi_bash_timeout.py (incl.
+a real Pi 1.10.0 end to end against a fake model: hung command killed, background child too, timeout message + output seen). Archive 139,160 /
+200,000 chars. APPLIES TO JOBS LAUNCHED FROM 2026-12-27 09:26 UTC (controller 6b30d98b, GIT_REF 1fe06588); jobs launched before keep no limit.
+For board methodology: "From 2026-12-27, a single shell command in an agent's run is stopped after 30 minutes."
+NOTE FOR THE 3-HOURLY CHECK: at the next Space publish, add that line to the methodology note (methodology.html, <scratchpad>/meth/body.html
+-> publish_v01.py). Do not publish for it separately.
+SWAP swap_c0920.sh (= swap_c0808.sh + n2-deepswe-pi all-off assertion + bash-limit code check; run script swap_c0920_run.sh waits on
+swap.lock): NEW CONTROLLER 6b30d98bb24e6835cb6f6e10 (dry 6b30d959b24e6835cb6f6de6; ~149 KiB, work-branch head 1fe06588), READY 09:26,
+sources retired, one controller (replaced 6b30cbb4); 45 pending. H200 50/50, RTX 15/15 at 09:26.
+ALSO: AngelSlim Hy4.1-flash GGUF waits for dedicated (merged) llama.cpp support; do not retry before that (user). The hourly overnight idle
+sweep is switched OFF (user back); the 3-hourly checks continue.
