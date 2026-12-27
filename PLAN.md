@@ -2967,3 +2967,31 @@ spec equals its row's first-attempt spec apart from TASKS / JOB_NAME / GIT_REF a
 script builds the three after gap-tb41-res-fix2 and submits them after nemogt-tb21-pi; backup rebuild_submit_wt.sh.bak-c1955).
 NEW CONTROLLER 6b316f5316600d2fc6eb6b45 (dry 6b316f3816600d2fc6eb6b34; ~151 KiB, 124 specs), READY 20:04:57, sources retired 20:05:13,
 one controller (replaced 6b316865).
+
+19:50 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR EVERY OTHER RANKED INDEX ROW (user: "AutomationBench for the remaining rows,
+then new models", after the TB 4.1 attempts; PR #178, merged at 18ea9b5e). Live Space index.json (b0427e0f, 99 ranked) minus the rows
+with an AutomationBench run (ab-pi-top30 30 + ab-pi-probe qwen4-q8 = the board's 31; ab-pi-frontier 6) = 62 rows. NEW SUITE ab-pi-rest
+(scripts/queue_suites.py AB_REST, 57 rows, index order, low scorers included: LFM3 1.7B x5, Nanbeige, Flint, Inkling, QUASAR IQ1_S ...).
+LEFT OUT: the 3 API rows api-qwen4-xhigh, api-qwen4, api-inkling (provider cost, asked separately: est. ~$2-10 per row at primeintellect
+list prices with cache-read pricing, <= ~$35 per row with none, from the api-dsf / api-glm54 / qwen4-q8 AB token usage); sa27-q8, sa27-q4km
+(OFF_QUEUE, user 2026-12-25). No ranked row is on a licence hold or in OFF_KEYS; unranked rows (Neutrino-2, GigaChat4, glm54ac-iq1m,
+nanb43-q6k) are not in it. TERMS = ab-pi-frontier (Pi, 300 tasks, 50-response cap, string args where the vLLM parser needs them, private
+OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not priority); serving = models.yaml = each row's index runs (checked equal to
+its Pi DeepSWE / TB 2.1 specs, tb41-pv for qwen4-exl3-16gb / qwen4-piad-q8), N_CONCURRENT = the row's server slots (4; tcap-fp8(-xhigh)
+/ swift-fp8 16, LFM3 8, nanb43-q4km 3). 40 rows on one H200, 17 on one RTX PRO 6000. Estimate (ab-pi-top30 one-GPU rows 1.0-5.2 GPU-h):
+~3.5 h per H200 row = ~140 H200 GPU-h, ~4.5 h per RTX row = ~75 RTX GPU-h; no row near 300 GPU-h. Jobs ab-pi-rest-<row>.
+ORDER: built after rep2-tb41-pi, submitted LAST (... ab-top30 gapnanb-tb41-pi tb41-pv2-rest ab-pi-rest). Controller sort: ab-pi-rest at
+1439-1495 of 1496 (non-deferred), after the last rep3 spec. H200 rows give H200 its own queued work (first launch: ab-pi-rest quasar-q8 on
+h200 20:15, 6b3171e4).
+VERIFY (PR #178): 2.2 accepts ab-pi-rest for any row ranked on the live index (rules.TOP30_EXCEPTIONS["ab-pi-rest"] = "*"; unranked
+rows are not excepted); 2.8 orders ab-pi-rest after rep3. RULES.md + tests updated.
+BOARD: build_ab_json.py --require-done (publish_ab.sh) still reads ab-pi-top30 + the probe only: rows_spec() = 31, none from ab-pi-rest.
+NOTE FOR THE 3-HOURLY CHECK: after the AB board's first publish, add each FINISHED ab-pi-rest row (300/300) to the AutomationBench board
+as for the ab-pi-frontier rows (never gate on them; top-30 default view). Scores stay out of PLAN and git.
+SWAP swap_abrest.sh (= swap_c1955.sh with every entry and assertion kept, submit-list greps extended to "... tb41-pv2-rest ab-pi-rest";
+head must contain 18ea9b5e; + check that the 57 ab-pi-rest specs exist with AB terms, models.yaml env, the index spec's serving and image,
+and sort last; run script swap_abrest_run.sh adds the build/submit lines, backup rebuild_submit_wt.sh.bak-abrest; under swap.lock
+20:05-20:14, after the TB 4.1 fix helper's swap): NEW CONTROLLER 6b3171a8de475a52db2d96a3 (dry 6b31717d16600d2fc6eb6dd2; ~155 KiB,
+180 specs, head 18ea9b5e; PR #179 is PLAN-only), READY 20:14:57, sources retired 20:15:13, one controller (replaced 6b316f53).
+verify --only worth 20:16: PASS 8, WARN 0, FAIL 0. verify --only gpus: H200 50/50, RTX 15/15; 1.4 91 pending, H200 841 GPU-h (16.8 h),
+RTX 916 GPU-h (61.1 h), combined 27.0 h (verify's rough per-round estimate; AB rows count high).
