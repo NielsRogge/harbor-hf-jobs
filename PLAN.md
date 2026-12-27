@@ -3091,3 +3091,19 @@ effort-dsf > effort-qwen4 > effort-inkling; 2.7 largest pending row dsf-*-max ~9
 (no logs) 21:33: H200 50/50, RTX 15/15, one controller cycling; 1.4 317 pending: H200 2487 GPU-h (49.7 h at 50), RTX 1590 GPU-h (106 h
 at 15), combined 62.7 h.
 
+
+21:45 2026-12-27 USER DECISIONS: INKLING API AT XHIGH QUEUED; AUTOMATIONBENCH HIGH ROWS KEPT (user: "yes queue Inkling API, keep the
+AutomationBench high rows"; PR claude/effort-inkling-api).
+1. api-inkling-xhigh's effort specs (effort-inkling-tb21-pi + effort-inkling-deepswe-pi parts -1..-4, built OFF by PR #181) are ON:
+   scripts/queue_suites.py EFFORT_OFF = (), so no effort-* key is in OFF_KEYS. Cost estimate ~$85-110 in provider tokens (DeepSWE at
+   high cost $44.43, $0.39/task), above the ~$100-per-row line, approved by the user. Place unchanged: effort-inkling, last in the
+   order (... effort-dsf > effort-qwen4 > effort-inkling), api-inkling-xhigh first in its family. Effort preflight before the swap
+   (harbor_hf/reasoning_effort.preflight, FAIL mode, through the router billed to huggingface): "the provider accepts
+   reasoning_effort='xhigh'" (primeintellect); every job repeats it at start-up.
+2. AutomationBench rows that ran or launched at high stay as they are: NO reruns at top effort. scripts/queue_suites.py AB_KEPT_HIGH:
+   ab-pi-top30 api-dsf, nemogsq-iq2xxs, dsf-iq1s, nemo-q4-gt, nemo-mxfp4, nemo-q8-gt, dsf-q2kxl, dsf-iq2xxs, dsfgsq-iq2xxs,
+   dsfgsq-iq1m, dsfgsq-iq1s; ab-pi-probe qwen4-q8; plus ab-pi-rest AB_REST_LAUNCHED_HIGH (quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8,
+   quasar-q4xl, gsq-iq3s, swift-fp8, ablit-q4, quasar-q4km, qwen4-q4, qwen4-q2: the 6 launched by 20:51 and the 5 PR #182 kept).
+   BOARD: with EFFORT_LABELS=1 (next publishing check) the AutomationBench board names these rows "high" (describe(); test
+   test_ab_kept_high_rows_labelled_high). Exception: api-dsf sent no REASONING_EFFORT, so it is labelled "provider default", not
+   "high" (what the provider applies is still OPEN; not claimed as high).

@@ -271,9 +271,26 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(q.EFFORT_FAMILIES["nemo"][0], "nemo-mxfp4-max")
         self.assertEqual(len(q.EFFORT_FAMILIES["qwen4"]), 32)  # 31 GPU rows + api-qwen4-xhigh2
         self.assertNotIn("tcap-fp8-xhigh", q.EFFORT_FAMILIES["qwen4"])
-        off = [k for k in q.OFF_KEYS if k.startswith("effort-")]
-        self.assertEqual(sorted(off), sorted(["effort-inkling-tb21-pi__api-inkling-xhigh"]
-                                             + [f"effort-inkling-deepswe-pi__api-inkling-xhigh-{i}" for i in range(1, 5)]))
+        # api-inkling-xhigh on (user, 2026-12-27 ~21:45: "yes queue Inkling API"): no effort spec is off
+        self.assertEqual([k for k in q.OFF_KEYS if k.startswith("effort-")], [])
+        self.assertEqual(q.EFFORT_FAMILIES["inkling"][0], "api-inkling-xhigh")
+
+    def test_ab_kept_high_rows_labelled_high(self):
+        # AutomationBench rows that ran at high stay (user, 2026-12-27 ~21:45); the boards name the level they got
+        import os
+        from unittest import mock
+        from scripts import queue_suites as q
+        from scripts.build_leaderboard.models import describe
+        keys = [k for ks in q.AB_KEPT_HIGH.values() for k in ks] + list(q.AB_REST_LAUNCHED_HIGH)
+        self.assertEqual(len(keys), 23)
+        for s, ks in q.AB_KEPT_HIGH.items():
+            self.assertTrue(set(ks) <= {r[0] for r in q.SUITES[s]["rows"]}, s)
+        with mock.patch.dict(os.environ, {"EFFORT_LABELS": "1"}):
+            for k in keys:
+                want = "provider default" if k == "api-dsf" else "high"  # api-dsf sent no effort
+                self.assertEqual(describe(k)["reasoning_effort"], want, k)
+                if want == "high":
+                    self.assertIn(", high", describe(k)["model"], k)
 
     def test_effort_twins_excepted_by_ranked_base(self):
         ranked = ["nemogsq-iq2s", "quasar-q8", "api-qwen4"]
