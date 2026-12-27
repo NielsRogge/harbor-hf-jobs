@@ -3108,3 +3108,11 @@ AutomationBench high rows"; PR claude/effort-inkling-api).
    test_ab_kept_high_rows_labelled_high). Exception: api-dsf sent no REASONING_EFFORT, so it is labelled "provider default", not
    "high" (what the provider applies is still OPEN; not claimed as high).
 21:55 2026-12-27 USER DECISION: ab-pi-rest gsq-q2kxl (ran at high) is a kept high row (AB_REST_LAUNCHED_HIGH; user: "Yes to all"), so its queued xhigh twin gsq-q2kxl-xhigh leaves ab-pi-rest (PR claude/ab-keep-gsq-q2kxl).
+22:15 2026-12-27 SWAP AFTER PR #185/#187 (user 21:55: "Yes to all"): the Hy4.1 AtomicChat swap (swap_hy41ac.sh under swap.lock, head d450311e,
+includes PR #185 and #187) replaced controller 6b31822d16600d2fc6eb8798 with 6b318ba7de475a52db2dc0f7 (dry 6b318b79de475a52db2dc0d7, ~176 KiB,
+414 specs), READY 22:05:54, sources retired 22:06:09, one controller; no second swap was needed. gsq-q2kxl stays an ab-pi-rest row at high
+(AB_REST_LAUNCHED_HIGH) with no gsq-q2kxl-xhigh AutomationBench spec (checked on the dd1971d4 build: ab-pi-rest 58 rows, h200 40 / rtx 16 / cpu 2).
+api-inkling-xhigh effort specs launched 22:06 (effort-inkling-tb21-pi + deepswe -1..-4, cpu-basic); preflight on all 5: "the provider accepts
+reasoning_effort='xhigh'" (primeintellect). verify --only worth 22:15: PASS 8, WARN 0, FAIL 0. Swap-script fix: a double-quoted comment inside the
+ab-pi-rest python -c block ended the shell string early, so that block's checks after it were skipped in the 22:05 swap; fixed in swap_abq2.sh,
+swap_hy41ac.sh and swap_c2138.sh.
