@@ -773,8 +773,9 @@ SUITES["ab-pi-frontier"] = dict(SUITES["ab-pi-top30"], rows=sorted(
 #   twins tcap-fp8-xhigh / tcap-nvfp4-xhigh already ran); qwen4-exl3 rows: TabbyAPI passes reasoning_effort to the template
 #   (pinned 9c601088, checked in its source) and the preflight confirms it live. api-qwen4-xhigh2 is Qwen4 at real xhigh
 #   (api-qwen4 and api-qwen4-xhigh both ran at high), ~$20.
-# - Inkling 2 Mini at xhigh (0.99; high = 0.9). api-inkling-xhigh is built "off" (OFF_KEYS): ~$85-110 for both
-#   benchmarks (its DeepSWE run cost $44 at high), above the ~$100 per row the user allowed without asking.
+# - Inkling 2 Mini at xhigh (0.99; high = 0.9). api-inkling-xhigh was built "off" (~$85-110 for both benchmarks, its
+#   DeepSWE run cost $44.43 at high, above the ~$100 per row the user allowed without asking); turned ON by the user on
+#   2026-12-27 ~21:45 ("yes queue Inkling API"), at effort-inkling's usual place in the order.
 EFFORT_FAMILIES = {
     "nemo": ["nemo-mxfp4-max", "nemo-q4-gt-max", "nemo-q8-gt-max", "nemogsq-iq2xs-max", "nemogsq-iq3s-max",
              "nemogsq-iq3xxs-max", "nemogsq-iq2xxs-max", "nemogsq-iq2s-max"],
@@ -787,7 +788,7 @@ EFFORT_FAMILIES = {
         "gsq-iq2s", "unbound-q4km", "gsq-q3kxxs", "quasar-q2kxl", "qwen4-iq1", "quasar-iq1s")],  # index order
     "inkling": ["api-inkling-xhigh", "inkling-q4-xhigh", "inkling-q8-xhigh", "inkling-q2-xhigh", "inkling-iq1-xhigh"],
 }
-EFFORT_OFF = ("api-inkling-xhigh",)  # API cost above the agreed ~$100 per row: listed for the user
+EFFORT_OFF = ()  # none: api-inkling-xhigh turned on by the user (2026-12-27 ~21:45)
 # Effort twin -> base row (the model's earlier, lower-effort row).
 EFFORT_BASE = {k: {"api-qwen4-xhigh2": "api-qwen4"}.get(k, k.rsplit("-", 1)[0])
                for ks in EFFORT_FAMILIES.values() for k in ks}
@@ -814,6 +815,12 @@ AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "n
 AB_REST_LAUNCHED_HIGH = ("quasar-q8", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "quasar-q4xl", "gsq-iq3s",
                          # launched 20:57-21:06, while the switch was being merged (PR #182)
                          "swift-fp8", "ablit-q4", "quasar-q4km", "qwen4-q4", "qwen4-q2")
+# AutomationBench rows that ran or launched at high stay as they are, with no reruns at top effort (user, 2026-12-27
+# ~21:45: "keep the AutomationBench high rows"); their boards label them "high" (EFFORT_LABELS=1; api-dsf sent no effort:
+# "provider default"). ab-pi-top30 and the ab-pi-probe row; ab-pi-rest's are AB_REST_LAUNCHED_HIGH.
+AB_KEPT_HIGH = {"ab-pi-top30": ("api-dsf", "nemogsq-iq2xxs", "dsf-iq1s", "nemo-q4-gt", "nemo-mxfp4", "nemo-q8-gt", "dsf-q2kxl",
+                                "dsf-iq2xxs", "dsfgsq-iq2xxs", "dsfgsq-iq1m", "dsfgsq-iq1s"),
+                "ab-pi-probe": ("qwen4-q8",)}
 AB_REST_DROPPED = ("tcap-nvfp4",)
 AB_REST_EFFORT = {k: t for t, k in EFFORT_BASE.items()
                   if k in AB_REST and k not in AB_REST_LAUNCHED_HIGH and not k.startswith("api-")}
@@ -874,7 +881,7 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # the 18:38 publish (Space b0427e0f; DeepSWE attempt 3 ended, 64.2 -> 63.7). Its pending 3rd TB 2.1 / TB 4.1 attempts are
             # taken off; nothing of them was running. Its earlier attempts stay on the boards.
             "rep3-tb21-pi__muse15ac-iq3xxs", "rep3-tb41-pi__muse15ac-iq3xxs",
-            # API row over ~$100: for the user to decide (DeepSWE: 4 parts of the 113 tasks)
+            # effort API rows over ~$100 held for the user (none now; DeepSWE: 4 parts of the 113 tasks)
             *(f"effort-inkling-{b}-pi__{k}{p}" for k in EFFORT_OFF
               for b, parts in (("tb21", ("",)), ("deepswe", ("-1", "-2", "-3", "-4"))) for p in parts),
             *AB_AUTOBENCH_OFF)
