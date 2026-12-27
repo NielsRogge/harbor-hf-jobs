@@ -2813,3 +2813,20 @@ swap.lock): NEW CONTROLLER 6b311411de475a52db2d17b9 (dry 6b3113f8de475a52db2d17a
 retired 13:35, one controller (replaced 6b310ae8). FIRST LAUNCH: ab-pi-frontier puli15 on h200 at 13:37 (6b311493). The three RTX rows
 wait for the remaining rep2/gap2 RTX specs (or an H200 spill slot). verify --only worth 13:37: PASS 8, WARN 0, FAIL 0. H200 50/50,
 RTX 15/15.
+
+14:05 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR THE TWO TOP-30 ORA FRONTIER ROWS (user: "Yeah"; PR #166, merged into this
+branch at a1c21c53). Muse 1.5 Ora 3.1bpw (muse15ora-3p1, #10) and Ora 2.5bpw (muse15ora-2p5, #15): top-30 frontier rows with no
+AutomationBench run (AB_TOP30 predates them). They join ab-pi-frontier (AB_FRONTIER, now 6 rows), NOT ab-pi-top30: same AB terms as
+the other ab-pi-frontier rows (Pi, 300 tasks, 50-response cap, private OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not
+priority); serving identical to their index specs (rq-tb21-pi: llama.cpp, one RTX PRO 6000, N_CONCURRENT 4 = server slots). Jobs
+ab-pi-frontier-muse15ora-*. Same position: controller sort ab-pi-frontier at 984-989 of 1417 (last rep2/gap2/rq/fix 983, first rep3 990).
+VERIFY: 2.2 passes them by rank (in "26 rows ... checked against index.json"); NOT added to rules.TOP30_EXCEPTIONS (that list is for
+rows outside the top 30); test test_ab_frontier_top30_rows + RULES.md note. BOARD: build_ab_json.py rows_spec() still 31 (neither Ora
+row), so publish_ab.sh --require-done is unchanged; tonight's publish does not wait for them. The 3-hourly note above (add finished
+ab-pi-frontier rows to the board later) covers them too.
+SWAP swap_c1410.sh (= swap_c1340.sh, head must contain a1c21c53, ab-pi-frontier spec check extended to 6 specs with the Ora rows'
+serving compared to their rq-tb21-pi specs, order check 6 specs; run script swap_c1410_run.sh, rebuild script unchanged; under
+swap.lock 13:52-14:01): NEW CONTROLLER 6b311a2db24e6835cb6fdc5d (dry 6b3119fede475a52db2d1db3; ~157 KiB, head a1c21c53), READY 14:01:43,
+sources retired 14:01:59, one controller (replaced 6b311411). First launch after the swap: rep2-tb21-pi nemogsq-iq2xxs on h200 14:03
+(6b311abb). The Ora rows wait behind the remaining rep2/gap2 specs. verify --only worth 14:0x: PASS 8, WARN 0, FAIL 0. H200 50/50,
+RTX 15/15 (controller 14:02).
