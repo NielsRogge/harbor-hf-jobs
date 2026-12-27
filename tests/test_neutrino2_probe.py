@@ -96,7 +96,7 @@ class Neutrino2FullRunTest(unittest.TestCase):
     def test_boards_read_the_runs(self):
         from scripts.build_leaderboard import runs
         self.assertIn("n2-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["n2-tb21-pi"], set())   # not on the board until published
+        self.assertEqual(runs.SUITE_ROWS["n2-tb21-pi"], {"neutrino2"})   # on the TB 2.1 board since the 2026-12-27 18:38 publish
         self.assertIn("n2-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
 
     def test_board_row_and_memory(self):
