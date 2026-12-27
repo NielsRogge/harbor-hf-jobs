@@ -3107,3 +3107,4 @@ AutomationBench high rows"; PR claude/effort-inkling-api).
    BOARD: with EFFORT_LABELS=1 (next publishing check) the AutomationBench board names these rows "high" (describe(); test
    test_ab_kept_high_rows_labelled_high). Exception: api-dsf sent no REASONING_EFFORT, so it is labelled "provider default", not
    "high" (what the provider applies is still OPEN; not claimed as high).
+21:55 2026-12-27 USER DECISION: ab-pi-rest gsq-q2kxl (ran at high) is a kept high row (AB_REST_LAUNCHED_HIGH; user: "Yes to all"), so its queued xhigh twin gsq-q2kxl-xhigh leaves ab-pi-rest (PR claude/ab-keep-gsq-q2kxl).
