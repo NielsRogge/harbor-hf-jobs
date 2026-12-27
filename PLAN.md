@@ -2411,3 +2411,18 @@ and every graph op has a CUDA kernel: likely launch-bound/unoptimised CUDA path 
 per request at 4; estimate at this speed ~150-250 H200-h per quant, ~600-1000 for four, with many agent timeouts).
 
 22:45 2026-12-26: DECISION (overnight, autonomous): AngelSlim Hy4.1 GGUF probe (6b303993) runs to the end of its 8 TB 2.1 tasks for the quality check, then nothing more is queued: llama.cpp PR #32517 serves ~7 tok/s per request at 4 slots (target >=20), est. 600-1000 H200-h for 4 quants. Retry (newer PR revision or a verbose-logging diagnostic) is for the user to decide in the morning. Checks: do not cancel the probe as idle unless it is truly stuck.
+
+00:08-01:15 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 throughout. Busy slots 61% (129/212 llama/vLLM
+slots, 57 jobs) + Neutrino-2 20/20 (all 5 fermion /health: busy_slots 4/4; TB 2.1 13/88 scored, DeepSWE parts no trial yet). Scan:
+<scratchpad>/idle_0008.txt. rq-deepswe nemogsq-iq3xxs-2 (23:08 flag) ended by itself: 28/28, pwntools VerifierTimeoutError (unscored), archive
+uploaded. IDLE (0 slots, no trial result, no model requests for 70-105 min) -> OFF_KEYS + fix suite + cancel:
+(a) PR #147 (0a6fde7), swap_c0008.sh: gap-tb41 muse15gsq-iq3s 6b2f3cdd (49/50) and muse15meta-nvfp4 6b2f4534 (46/50 + 3 sandbox losses),
+both on wdm-design (agent idle 70+ min, 20h in). Fix: gap_tb41_fix.json += iq3s [wdm-design], meta-nvfp4 [layout-config-recreation,
+rs-archive-clone, uefi-bootkit, wdm-design] -> tb41-pv-<row>-fix (RTX, launched 00:38). Controller 6b305cc7 (dry 6b305c99), since replaced.
+(b) PR #148 (b59de1b), swap_c0055.sh: rep2-deepswe muse15-q5km-5 6b3031a8 (quill), -6 6b303824 (langchain, sqlite-utils; pwntools
+VerifierTimeout), muse15-q5kxl-1 6b303c5d (scc), rq-deepswe muse15ora-3p1-1 6b301a14 (quill), -3p1-4 6b3021c9 (sqlite-utils).
+rep2-deepswe-pi-fix rows += muse15-q5km/-q5kxl (pwntools on cpu-xl); nemo_rep2_fix.json += muse15-q5km [quill, langchain, sqlite-utils,
+pwntools], muse15-q5kxl [scc]; nemogsq_iq3s_fix.json += muse15ora-3p1 [quill, sqlite-utils]. Launched 01:07-01:11.
+NEW CONTROLLER 6b3064b0b24e6835cb6e6c89 (dry 6b306483; same 4 sources recovered), READY 01:07, 245 specs (submit sends only unfinished
+specs, so the count falls as rows end). Later swap scripts: start from swap_c0055.sh (keeps hy41ag-probe and every earlier assertion).
+Watch: quill-shared-toolbar-focus and sqlite-utils-safe-import-checkpoints hung in several runs; wdm-design may hang again in its reruns.
