@@ -50,8 +50,21 @@ class Hy41B13681Test(unittest.TestCase):
         self.assertIn(q.HY41ACU, [r[0] for r in q.SUITES["rq-tb21-pi"]["rows"]])
         rows = {r[0]: r[2] for r in q.SUITES["rq-deepswe-pi"]["rows"]}
         self.assertEqual(rows[q.HY41ACU], 8)
-        held = {f"rq-tb21-pi__{q.HY41ACU}", *(f"rq-deepswe-pi__{q.HY41ACU}-{i}" for i in range(1, 9))}
+        held = {f"rq-tb21-pi__{q.HY41ACU}", *(f"rq-deepswe-pi__{q.HY41ACU}-{i}" for i in range(1, 9)),
+                f"ab-pi-rest__{q.HY41ACU}"}
         self.assertEqual(held <= set(q.OFF_KEYS), q.HY41ACU_PROBE_GATE)
+        if not q.HY41ACU_PROBE_GATE:
+            self.assertFalse(held & set(q.OFF_KEYS))
+
+    def test_automationbench_in_ab_pi_rest_at_top_effort_and_excepted_by_verify(self):
+        import scripts.queue_suites as q
+        from scripts.verify import logic as L, rules as R
+        rows = {k: q.parse_settings(s) for k, s, _ in q.SUITES["ab-pi-rest"]["rows"]}
+        self.assertIn(q.HY41ACU, rows)
+        self.assertEqual((rows[q.HY41ACU]["REASONING_EFFORT"], rows[q.HY41ACU]["JOB_FLAVOR"]), ("high", "h200"))
+        self.assertEqual(set(q.AB_REST_REQUESTS), set(R.AB_REST_REQUESTS))
+        self.assertTrue(L.top30_exception("ab-pi-rest", q.HY41ACU, []))
+        self.assertIsNone(L.top30_exception("ab-pi-rest", "hy41ac-adq5q4", []))
 
     def test_angelslim_probe_is_off_it_does_not_load_upstream(self):
         import scripts.queue_suites as q
