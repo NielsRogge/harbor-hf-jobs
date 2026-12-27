@@ -18,6 +18,9 @@
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
 #                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
 #                     on no branch (a pull request's head commit) is fetched by name
+#   VLLM_START        start command that comes with VLLM_IMAGE, run instead of `vllm serve`: for a quant whose vLLM needs its
+#                     own patches and settings, e.g. ds41-start. It fetches its weights itself and gets PORT, SERVED,
+#                     MAX_MODEL_LEN and MAX_NUM_SEQS, and in EXTRA_ARGS the chat template defaults above plus VLLM_ARGS
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${VLLM_MODEL:?Set VLLM_MODEL}"
@@ -85,9 +88,16 @@ python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
 # shellcheck disable=SC2086
-vllm serve "$SERVE_PATH" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
-  --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
-  --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
+if [[ -n "${VLLM_START:-}" ]]; then
+  START_ARGS="${VLLM_ARGS:-}"
+  if [[ -n "${KW:-}" ]]; then START_ARGS="$START_ARGS --default-chat-template-kwargs {$KW}"; fi
+  PORT="$PORT" SERVED="$ALIAS" MAX_MODEL_LEN="$MAX_LEN" MAX_NUM_SEQS="$MAX_SEQS" EXTRA_ARGS="$START_ARGS" \
+    $VLLM_START >"$LOG" 2>&1 &
+else
+  vllm serve "$SERVE_PATH" --host "$HOST" --port "$PORT" --served-model-name "$ALIAS" \
+    --max-model-len "$MAX_LEN" --max-num-seqs "$MAX_SEQS" --gpu-memory-utilization 0.92 \
+    --enable-prefix-caching $ARGS >"$LOG" 2>&1 &
+fi
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
