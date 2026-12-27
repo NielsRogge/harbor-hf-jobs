@@ -226,10 +226,78 @@ class Eligibility(unittest.TestCase):
         keys = [r[0] for r in s["rows"]]
         self.assertEqual(sorted(keys), sorted(q.AB_REST))
         self.assertFalse(set(keys) & set(q.AB_TOP30 + q.AB_FRONTIER + ["dsf-q2kxl", "qwen4-q8"]))
-        self.assertFalse([k for k in keys if k.startswith("api-") or k.startswith(tuple(q.OFF_QUEUE))])
+        # API rows: only the two at real xhigh (user, 2026-12-27 ~20:45), with ab-pi-top30's API terms (6 slots)
+        self.assertEqual([k for k in keys if k.startswith("api-")], ["api-qwen4-xhigh2", "api-inkling-xhigh"])
+        self.assertFalse([k for k in keys if k.startswith(tuple(q.OFF_QUEUE))])
         m = dict((k, st) for k, st, _ in models.rows(*keys))
         for k, st, _ in s["rows"]:
+            if k.startswith("api-"):
+                self.assertEqual(st, m[k] + f" N_CONCURRENT={q.AB_SLOTS}")
+                continue
             self.assertEqual(st, m[k])  # one-GPU rows: models.yaml settings unchanged (server slots kept)
+
+    def test_ab_rest_follows_effort_policy(self):
+        # rows not launched by 2026-12-27 ~20:45 run as their top-effort twin; launched ones (at high) stay as they are
+        from scripts import queue_suites as q
+        from harbor_hf import models, reasoning_effort as re_
+        m = models.load()
+        for k in q.AB_REST:
+            bm = m[k]["board"].get("base_model")
+            got = re_.received(bm, m[k]["env"].get("REASONING_EFFORT"), api=k.startswith("api-"))
+            if k in q.AB_REST_LAUNCHED_HIGH:
+                self.assertEqual(got, "high", k)
+            elif re_.top(bm):
+                self.assertEqual(got, re_.top(bm), k)
+        self.assertNotIn("tcap-nvfp4", q.AB_REST)  # its xhigh twin is in the list
+        for k in ("quasar-q4km-xhigh", "nemogsq-iq2s-max", "inkling-iq1-xhigh", "q38fn-iq1", "muse15ac-iq2xxs"):
+            self.assertIn(k, q.AB_REST)
+
+    def test_effort_suites(self):
+        from scripts import queue_suites as q
+        from harbor_hf import models
+        m = models.load()
+        for f, keys in q.EFFORT_FAMILIES.items():
+            for b, base in (("deepswe", "rep2-deepswe-pi"), ("tb21", "rep2-tb21-pi")):
+                s = q.SUITES[f"effort-{f}-{b}-pi"]
+                self.assertEqual(s["env"], q.SUITES[base]["env"])
+                self.assertFalse(s.get("priority"))
+                self.assertEqual([r[0] for r in s["rows"]], keys)
+                for k, st, parts in s["rows"]:
+                    self.assertEqual(parts, 1)
+                    base_env = dict(m[q.EFFORT_BASE[k]]["env"])
+                    want = "max" if f in ("nemo", "dsf") else "xhigh"
+                    self.assertEqual(dict(m[k]["env"], REASONING_EFFORT=None), dict(base_env, REASONING_EFFORT=None), k)
+                    self.assertEqual(m[k]["env"]["REASONING_EFFORT"], want, k)
+        self.assertEqual(q.EFFORT_FAMILIES["nemo"][0], "nemo-mxfp4-max")
+        self.assertEqual(len(q.EFFORT_FAMILIES["qwen4"]), 32)  # 31 GPU rows + api-qwen4-xhigh2
+        self.assertNotIn("tcap-fp8-xhigh", q.EFFORT_FAMILIES["qwen4"])
+        off = [k for k in q.OFF_KEYS if k.startswith("effort-")]
+        self.assertEqual(sorted(off), sorted(["effort-inkling-tb21-pi__api-inkling-xhigh"]
+                                             + [f"effort-inkling-deepswe-pi__api-inkling-xhigh-{i}" for i in range(1, 5)]))
+
+    def test_effort_twins_excepted_by_ranked_base(self):
+        ranked = ["nemogsq-iq2s", "quasar-q8", "api-qwen4"]
+        self.assertTrue(L.top30_exception("effort-nemo-deepswe-pi", "nemogsq-iq2s-max", ranked))
+        self.assertTrue(L.top30_exception("effort-qwen4-tb21-pi", "api-qwen4-xhigh2", ranked))
+        self.assertTrue(L.top30_exception("ab-pi-rest", "quasar-q8-xhigh", ranked))
+        self.assertIsNone(L.top30_exception("effort-qwen4-tb21-pi", "gsq-iq2s-xhigh", ranked))  # base unranked
+        self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "nemogsq-iq2s-max", ranked))
+        self.assertEqual(L.effort_base("api-qwen4-xhigh2"), "api-qwen4")
+        self.assertEqual(L.effort_base("muse15-q8"), "muse15-q8")
+
+    def test_effort_verdict(self):
+        from harbor_hf import models
+        m = models.load()
+        self.assertEqual(L.effort_verdict("nemogsq-iq2s-max", m["nemogsq-iq2s-max"]["env"], m)[0], L.PASS)
+        self.assertEqual(L.effort_verdict("muse15-q8", m["muse15-q8"]["env"], m)[0], L.PASS)  # default = xhigh = top
+        st, why = L.effort_verdict("quasar-q8", m["quasar-q8"]["env"], m)
+        self.assertEqual(st, L.INFO)
+        self.assertIn("quasar-q8-xhigh", why)
+        self.assertEqual(L.effort_verdict("api-qwen4-xhigh", m["api-qwen4-xhigh"]["env"], m)[0], L.INFO)
+        self.assertEqual(L.effort_verdict("lfm3-q80", m["lfm3-q80"]["env"], m)[0], L.PASS)  # no effort setting
+        fake = dict(m, **{"x-q4": {"env": {}, "board": {"base_model": "Qwen4-35B-A3B"}}})
+        self.assertEqual(L.effort_verdict("x-q4", {}, fake)[0], L.FAIL)  # below top, no twin
+        self.assertEqual(L.preflight_verdict(L.parse_log([]), {"REASONING_EFFORT_MODE": "warn"}, 0)[0], L.FAIL)
 
     def test_tb41_needs_tb21_20(self):
         self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
@@ -285,6 +353,14 @@ class Queue(unittest.TestCase):
         self.assertEqual(L.queue_category("ab-pi-rest"), "ab-pi-rest")
         self.assertEqual(L.order_violations(good + [spec("ab-pi-rest__h"), spec("ab-pi-rest__i", "rtx-pro-6000")]), [])
         self.assertEqual(len(L.order_violations([spec("ab-pi-rest__h"), spec("rep3-deepswe-pi__f-1")])), 1)
+        # effort reruns (user 2026-12-27 ~20:45): rep3 > effort-nemo > ab-pi-rest > effort-dsf > effort-qwen4 > effort-inkling
+        eff = good + [spec("effort-nemo-tb21-pi__nemo-mxfp4-max"), spec("effort-nemo-deepswe-pi__nemo-q4-gt-max-1"),
+                      spec("ab-pi-rest__h"), spec("effort-dsf-tb21-pi__dsf-q2kxl-max"),
+                      spec("effort-qwen4-deepswe-pi__nvfp4-xhigh-1"), spec("effort-inkling-tb21-pi__inkling-q4-xhigh")]
+        self.assertEqual(L.order_violations(eff), [])
+        self.assertEqual(len(L.order_violations([spec("ab-pi-rest__h"), spec("effort-nemo-tb21-pi__x-max")])), 1)
+        self.assertEqual(len(L.order_violations([spec("effort-dsf-tb21-pi__x-max"), spec("ab-pi-rest__h")])), 1)
+        self.assertEqual(len(L.order_violations([spec("effort-inkling-tb21-pi__x"), spec("effort-qwen4-tb21-pi__y")])), 1)
         bad = [spec("rep3-deepswe-pi__f-1"), spec("rep2-deepswe-pi__d-1")]
         self.assertEqual(len(L.order_violations(bad)), 1)
         # deferred specs launch last by design and don't count

@@ -1,8 +1,45 @@
 """Model names, cross-board links and serving metadata for the Local LLM Leaderboard."""
 
+import os
 import re
 
 from harbor_hf import models
+from harbor_hf import reasoning_effort
+
+# Index v0.2 labels (effort policy, user 2026-12-27): every row names the reasoning effort it actually ran at. Rows without
+# REASONING_EFFORT said "default" (and the NemoChonk GGUF-template rows "GGUF template"); with EFFORT_LABELS=1 they name
+# their template's default level instead (harbor_hf/reasoning_effort.py LEVELS: Muse / Qwen3.8 xhigh, NemoChonk /
+# DeepSeek / Qwen4 / Inkling high), API rows without one "provider default", and rows served with one of our own NemoChonk
+# templates (harbor_hf/templates/nemochonk_tools*.jinja) add "tools template". The switch is an environment variable so
+# that the publishing check turns it on for every builder at once, together with scripts/effort_relabel.py, which renames
+# the same rows in the Space files it does not rebuild (PLAN.md 2026-12-27 21:xx).
+
+
+def effort_labels() -> bool:
+    return os.environ.get("EFFORT_LABELS", "") == "1"
+
+
+def relabel(name: str, effort: str, tags=()) -> str:
+    """A board name with the effort it ran at: "X (llama.cpp, default)" -> "X (llama.cpp, high)", "X (llama.cpp, GGUF
+    template, Pi)" -> "X (llama.cpp, high, Pi)"; effort "default" (a template without an effort setting: LFM3, Flint,
+    Nanbeige, GigaChat4) drops the word: "X (llama.cpp)". `tags` go before a closing ", Pi"."""
+    if not name.endswith(")") or " (" not in name:
+        return name
+    effort = "" if effort == "default" else effort  # a template with no effort setting: no level in the name
+    head, inner = name[:-1].rsplit(" (", 1)
+    parts, out = inner.split(", "), []
+    for p in parts:
+        if p in ("default", "GGUF template"):
+            if effort and effort not in out and effort not in parts:
+                out.append(effort)
+            continue
+        out.append(p)
+    if effort and effort not in out:
+        out.insert(1, effort)
+    for t in tags:
+        if t not in out:
+            out.insert(len(out) - 1 if out[-1] == "Pi" else len(out), t)
+    return f"{head} ({', '.join(out)})"
 
 
 def precision(quant):
@@ -40,7 +77,7 @@ def pi_name(name: str) -> str:
     return name if name.endswith(", Pi)") else name[:-1] + ", Pi)"
 
 
-def describe(key: str, entry: dict | None = None) -> dict:
+def describe(key: str, entry: dict | None = None, labels: bool | None = None) -> dict:
     """The row's leaderboard fields: names from harbor_hf/models.yaml (`board`), serving from the queue entry."""
     catalog = models.load().get(key, {}).get("env", {})
     env = entry["env"] if entry is not None else catalog
@@ -75,6 +112,14 @@ def describe(key: str, entry: dict | None = None) -> dict:
     # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
     # board has the quant with Pi (deepswe_pi), or another name (Muse is "Muse Glimmer 1.5" there, without "-30B").
     r["deepswe_model"] = b.get("deepswe_name") or (pi_name(r["model"]) if b.get("deepswe_pi") else r["model"])
+    if labels if labels is not None else effort_labels():
+        got = reasoning_effort.received(b.get("base_model"), None if effort == "default" else effort, api=engine == "API")
+        tags = ("tools template",) if "harbor_hf/templates/" in env.get("LLAMA_CHAT_TEMPLATE", "") else ()
+        r["model"], r["deepswe_model"] = relabel(r["model"], got, tags), relabel(r["deepswe_model"], got, tags)
+        r["reasoning_effort"] = got
+        top = reasoning_effort.top(b.get("base_model"))
+        if top and got != top:  # ranked provisionally until the row's top-effort rerun lands (scripts/build_index_json.py)
+            r["effort_top"] = top
     if engine == "vLLM":  # the page's "Minimum memory" card for a vLLM row (scripts/vllm_memory.py; results.json rows have it too)
         from scripts import vllm_memory
         r["vllm_mem"] = vllm_memory.memory(r["repo"], vllm_memory.uses_mtp(env.get("VLLM_ARGS")))

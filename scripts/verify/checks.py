@@ -408,11 +408,11 @@ def check_repeats(ctx: Ctx) -> Check:
     rows, excepted = defaultdict(set), defaultdict(set)
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
-        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
+        if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
     for s in ctx.pending_or_live():
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
-        if L.attempt_of(suite) > 1 or suite.startswith("ab-pi-"):
+        if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(
                 f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else ""))
     for row in sorted(excepted):
@@ -526,7 +526,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites, ab-pi-top30, requests, rep2, TB 4.1 gaps, ab-pi-frontier, rep3, "
-              "ab-pi-rest")
+              "effort-nemo, ab-pi-rest, effort-dsf, effort-qwen4, effort-inkling")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     v = L.order_violations(pending)
     for x in v[:8]:
@@ -555,9 +555,54 @@ def check_preflight(ctx: Ctx) -> Check:
     for s in ctx.pending_or_live():
         if (s["env"].get("REASONING_HISTORY_MODE") or "fail") != "fail":
             c.add(L.FAIL, f"spec {s['labels']['queue']}: REASONING_HISTORY_MODE={s['env']['REASONING_HISTORY_MODE']}")
+        if (s["env"].get("REASONING_EFFORT_MODE") or "fail") != "fail":
+            c.add(L.FAIL, f"spec {s['labels']['queue']}: REASONING_EFFORT_MODE={s['env']['REASONING_EFFORT_MODE']}")
     if c.status == L.PASS:
         c.add(L.PASS, "every running local job that reached the preflight logged keep; no spec sets warn mode")
     c.add(L.INFO, "new rows: run `python scripts/check_template.py --row <key>` before queueing (offline render)")
+    return c
+
+
+def check_effort(ctx: Ctx) -> Check:
+    c = Check("3 Setup", "3.10", "Reasoning effort: each running or queued row at its model's top level (rules.TOP_EFFORT) "
+              "or a labelled extra; board rows below it are provisional")
+    seen, extras = {}, []
+    for j in ctx.evals:
+        seen.setdefault(ctx.row_of(ctx.label(j))[1], (j["env"], f"{ctx.label(j)} running"))
+    for s in ctx.pending_or_live():
+        seen.setdefault(ctx.row_of(s["labels"]["queue"])[1], (s["env"], f"{s['labels']['queue']} {ctx.states[s['labels']['queue']]}"))
+    n_top = 0
+    for row, (env, where) in sorted(seen.items()):
+        st, why = L.effort_verdict(row, env, ctx.models)
+        if st == L.FAIL:
+            c.add(st, f"{row}: {why} ({where})")
+        elif st == L.INFO:
+            extras.append(row)
+        elif "top" in why:
+            n_top += 1
+        # the effort lines in running logs: the preflight's own verdict (harbor_hf/reasoning_effort.py)
+    for j in ctx.evals:
+        lines = ctx.logs.get(j["id"]) or []
+        bad = [x for x in lines if "REASONING EFFORT MISMATCH" in x]
+        if bad:
+            c.add(L.FAIL, f"{ctx.label(j)}: {bad[-1][:160]}")
+    if extras:
+        c.add(L.INFO, f"{len(extras)} rows below their top level with a top-effort twin (labelled extras): "
+              + ", ".join(extras[:12]) + (" ..." if len(extras) > 12 else ""))
+    prov = []
+    for r in (ctx.index or {}).get("rows") or []:
+        m = ctx.models.get(r.get("key") or "")
+        if not m:
+            continue
+        bm = (m.get("board") or {}).get("base_model")
+        top = R.TOP_EFFORT.get(bm or "")
+        if top and L.effort_received(bm, m.get("env") or {}, api=r["key"].startswith("api-")) != top:
+            prov.append(f"{r['key']} #{r.get('rank')}")
+    if prov:
+        c.add(L.WARN, f"{len(prov)} ranked index rows below their model's top effort, provisional until rerun: "
+              + ", ".join(prov[:10]) + (" ..." if len(prov) > 10 else ""))
+    if c.status == L.PASS:
+        c.add(L.PASS, f"{n_top} running/queued rows at their model's top effort")
     return c
 
 
@@ -781,4 +826,5 @@ def check_page(ctx: Ctx, models_re: str | None, base: str | None) -> Check:
 
 ALL = {"gpus": [check_caps, check_flavors, check_controller, check_depth, check_idle, check_timeouts, check_orphans, check_busy],
        "worth": [check_low, check_repeats, check_tb41, check_off, check_harness, check_speed, check_gpu_hours, check_order],
-       "setup": [check_preflight, check_engine, check_sampling, check_env, check_code, check_budget, check_health]}
+       "setup": [check_preflight, check_engine, check_sampling, check_env, check_code, check_budget, check_health,
+                 check_effort]}

@@ -29,6 +29,11 @@ A row is ranked (in `rows`, status official) once its first attempt has >= 110 o
 TB 2.1 tasks scored. The others are in `unranked` (status incomplete, index null), which the page doesn't read.
 A row in RANK_EXCEPTIONS is ranked below the DeepSWE minimum (the TB 2.1 one still applies); its `rank_exception`
 field says why.
+Reasoning effort (index v0.2, user 2026-12-27): each model is ranked at the highest reasoning effort its developer
+officially supports. Once a row's top-effort twin (models.yaml <row>-max / <row>-xhigh) is ranked, the base row and any
+other lower-effort row of the same quant (same twin_base) move to `unranked` with status "extra" and `superseded_by`
+naming the twin. A ranked row below its model's top level carries `provisional` (and `effort_top`) until then. With
+EFFORT_LABELS=1 (scripts/build_leaderboard/models.py) rows name the level they ran at and meta carries version v0.2.
 
 Field names are the ones the page reads (index, status, rank, deepswe, deepswe_passed, tb21, ...). The page lays a row
 over its DeepSWE board row (deepswe_model), so a new field here must not reuse a results.json name (base_model does: same value).
@@ -50,7 +55,8 @@ from harbor_hf.task_ids import TaskIds  # noqa: E402
 from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
-from scripts.build_leaderboard.models import describe, pi_name  # noqa: E402
+from harbor_hf import models, reasoning_effort  # noqa: E402
+from scripts.build_leaderboard.models import describe, effort_labels, pi_name  # noqa: E402
 from scripts.build_leaderboard.runs import BOARDS, COUNTS, deepswe_runs, queue_rows, tb21_runs  # noqa: E402
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
@@ -62,6 +68,45 @@ MAX_ATTEMPTS = 3
 # DeepSWE minimum is waived; TB 2.1's still applies. Remove an entry once the row reaches the minimum.
 # (puli15, 2026-12-25 17:50-21:38: removed once its DeepSWE fix run brought it to 113 of 113 graded.)
 RANK_EXCEPTIONS: dict[str, str] = {}
+
+INDEX_VERSION = "v0.2"
+EFFORT_NOTE = (
+    "Each model is ranked at the highest reasoning effort its developer officially supports, and every quant of a model at "
+    "the same level: Qwen4 (and its fine-tunes) and Inkling 2 Mini at xhigh, NemoChonk-Nano and DeepSeek-V4.1-Flash at "
+    "max, Muse Glimmer 1.5 and Qwen3.8 at xhigh (their default), Hy4.1 at high, GLM-5.4 at max. Pi sends the level as the "
+    "request's reasoning_effort and the chat template writes it into the prompt; every run checks at start-up that the "
+    "served prompt carries it. Each row's name says the level it ran at. Rows marked provisional ran at a lower level "
+    "(their template's default, high) and are ranked until their top-effort rerun lands; then the rerun is ranked and "
+    "the earlier run stays listed as an unranked extra.")
+
+
+def _level(key: str) -> tuple[str | None, str | None]:
+    """(level the row ran at, its model's top level), from models.yaml."""
+    m = models.load().get(key) or {}
+    bm = (m.get("board") or {}).get("base_model")
+    return (reasoning_effort.received(bm, (m.get("env") or {}).get("REASONING_EFFORT"), api=key.startswith("api-")),
+            reasoning_effort.top(bm))
+
+
+def supersede(rows: list[dict]) -> None:
+    """Effort policy: a ranked row at its model's top level takes the ranking of every lower-effort row of the same quant
+    (same twin_base): those become unranked extras (status "extra", superseded_by). Ranked rows below the top level with no
+    ranked top-level twin are marked provisional."""
+    top_rows = {}
+    for r in rows:
+        got, top = _level(r["key"])
+        if r["index"] is not None and top is not None and got == top:
+            top_rows.setdefault(reasoning_effort.twin_base(r["key"]), r["key"])
+    for r in rows:
+        got, top = _level(r["key"])
+        if top is None or got == top:
+            continue
+        by = top_rows.get(reasoning_effort.twin_base(r["key"]))
+        if by:
+            r.update(index=None, index_ci_low=None, index_ci_high=None, status="extra", superseded_by=by)
+        elif r["index"] is not None:
+            r.update(provisional=True, effort_top=top)
+
 
 # ---------------------------------------------------------------- scoring
 
@@ -165,6 +210,7 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         name = r["deepswe_model"]  # the DeepSWE board has a terminus-2 row too for most quants; this is the Pi one
         r = {"key": key, "model": r["model"], "base_model": r["base_model"],
              "deepswe_model": pi_name(name), "deepswe_harness": "Pi",
+             **({"reasoning_effort": r["reasoning_effort"]} if effort_labels() else {}),  # = its results.json row's
              **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True, row=d_row),
              **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False, row=t_row)}
         waived = key in RANK_EXCEPTIONS and r["deepswe_scored"] < MIN_DEEPSWE
@@ -178,6 +224,7 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         rows.append(r)
         outcomes[r["model"]] = {"deep-swe": d_row.per_task if d_row else per_task(counted(d, MIN_DEEPSWE)),
                                "terminal-bench-2-1": t_row.per_task if t_row else per_task(counted(t, MIN_TB21))}
+    supersede(rows)
     unranked = [r for r in rows if r["index"] is None]
     rows = sorted((r for r in rows if r["index"] is not None), key=lambda r: (-r["index"], r["model"]))
     for i, r in enumerate(rows, 1):
@@ -195,6 +242,8 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
         {"label": "source", "value": f"{deepswe.repo}@{deepswe.revision}, {tb21.repo}@{tb21.revision}"},
         updated(),
     ]
+    if effort_labels():
+        meta[1:1] = [{"label": "version", "value": INDEX_VERSION}, {"label": "reasoning effort", "value": EFFORT_NOTE}]
     return {"rows": rows, "unranked": unranked, "meta": meta}, outcomes
 
 

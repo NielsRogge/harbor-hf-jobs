@@ -52,6 +52,10 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   AutomationBench with Pi for every other ranked local index row (`AB_REST`, 57 rows, low scorers included): INFO for
   any row ranked on the live index (`rules.TOP30_EXCEPTIONS["ab-pi-rest"] = "*"`); a row there that is unranked follows
   the normal rule. API rows and rows off the queue (sa27-*, OFF_KEYS, licence holds) are not in it.
+  Exception (user-approved, 2026-12-27 ~20:45, effort policy): the `effort-*` suites (`EFFORT_FAMILIES`), one DeepSWE and
+  one TB 2.1 attempt at the model's top reasoning effort for the ranked NemoChonk, DeepSeek-V4.1-Flash, Qwen4 and Inkling
+  rows. Their rows are effort twins (`<row>-max`, `<row>-xhigh`, `api-qwen4-xhigh2`): INFO when the BASE row is ranked
+  on the live index, whatever its rank. In `ab-pi-rest` the same holds for a twin of a ranked row.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -66,8 +70,9 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
-- **Queue order** (2026-12-27 10:00, 13:40, 19:50): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows >
-  ab-pi-frontier > rep3 > ab-pi-rest (submitted last, end of the approved queue).
+- **Queue order** (2026-12-27 10:00, 13:40, 19:50, 20:45): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap
+  rows > ab-pi-frontier > rep3 > effort-nemo > ab-pi-rest > effort-dsf > effort-qwen4 > effort-inkling (end of the
+  approved queue; new models are not queued yet).
   Deferred specs launch last by design.
 
 ## 3. Setup is right
@@ -104,6 +109,20 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   - upload with `parent_commit` = the live sha the files were built on;
   - Playwright hover check (light, dark, iPhone): the card names the hovered model;
   - chart "Download image" PNGs contain no description text.
+
+- **Reasoning effort** (index v0.2; user, 2026-12-27 ~20:45): every model is ranked at the HIGHEST reasoning effort its
+  developer officially supports, every quant of a model at the same level (`rules.TOP_EFFORT`, the same table as
+  `harbor_hf/reasoning_effort.py` LEVELS): Qwen4 and fine-tunes xhigh, Inkling 2 Mini xhigh, NemoChonk max,
+  DeepSeek-V4.1-Flash max, Muse Glimmer 1.5 xhigh (its default), Qwen3.8 xhigh (its default), Hy4.1 high, GLM-5.4 max.
+  - Every job that sets `REASONING_EFFORT` runs the effort preflight in FAIL mode (`REASONING_EFFORT_MODE` unset or
+    `fail`; a spec with warn = FAIL in 3.1): it renders a prompt with that effort through the running server and checks
+    the template's effort line ("Reasoning Effort: 100", `"reasoning_effort": "max"`, "Reasoning effort is set to
+    xhigh", "Thinking effort level: 0.99"), and that a chat request with it is accepted. A log with "REASONING EFFORT
+    MISMATCH" = FAIL (3.10).
+  - 3.10: a running or queued row below its model's top level is INFO when a top-effort twin exists in models.yaml (it is
+    a labelled extra: its board label names the level it got); with no twin it is a FAIL. Ranked index rows below their
+    model's top level are a WARN: provisional until their top-effort rerun lands (then the twin is ranked and the old row
+    becomes an unranked extra).
 
 ## Not automated (judgment)
 
