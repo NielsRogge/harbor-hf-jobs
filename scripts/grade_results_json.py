@@ -34,7 +34,9 @@ assert REPO.startswith("OpenEvals/"), REPO
 
 # Rows whose board score comes from other runs than deepswe_runs gives: 87 of 113 passed here, where the
 # index reads later runs (85 of 111 graded).
-BOARD_RUNS = {"DeepSeek-V4.1-Flash FP8 (API, default, Pi)": ["pi-deepswe-deepseek", "pi-deepswe-deepseek-rerun2"]}
+# Keyed by the row's name with and without the effort labels (EFFORT_LABELS=1 renames it to "provider default").
+BOARD_RUNS = {pi_name(describe("api-dsf", labels=lab)["model"]): ["pi-deepswe-deepseek", "pi-deepswe-deepseek-rerun2"]
+              for lab in (False, True)}
 
 
 def pi_runs(rows, have):
