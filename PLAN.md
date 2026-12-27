@@ -2497,3 +2497,5 @@ the first chunk past the deadline, so 15 s pings can't extend it and the thread 
 Harbor timeout. Tests: tests/test_hf_exec_deadline.py (fake sandbox pinging forever). Archive 138,760 / 200,000 chars.
 APPLIES FROM THE NEXT CONTROLLER SWAP (no swap made for it). Also fixed: test_off_keys_name_existing_specs_only_in_their_suite now
 accepts part keys (<row>-<n>) of row_tasks suites, still fails on a missing row or a part of a single-job suite.
+
+01:55 2026-12-27: IDLE RULE REFINED (orchestrator): the 00:08 sweep cancelled 7 jobs whose trials were still inside their agent limits (agents waiting on their own long/hung tool calls: a Playwright script, a python heredoc, 600-900 s sleeps in wdm-design). From now on a job counts as idle only if its server is dead, or it has 0 busy slots / no requests for 45+ min AND every running trial is past its agent timeout + 30 min (or all trials are done and it is not uploading). Long tool calls inside the agent limit are left to the agent timeout. Sweep trigger and 3-hourly check use this rule. Open for the user: a per-call timeout for Pi bash tool calls (changes agent behaviour).
