@@ -2545,3 +2545,16 @@ new fixes, keys in <scratchpad>/gap_c0508_new.json): NEW CONTROLLER 6b30a6bf1ba8
 work-branch head b111c631), READY 05:49, sources retired, one controller (replaced 6b30854e); 86 pending. Orphaned sandboxes cancelled (parent
 timed out): 6b3047bb takens, 6b3057ae uefi, 6b306a91 vpp, 6b308c0f wdm (iq2xs); 6b3068ef wdm (tcap). NEXT: gap-tb41 muse15ac-gsqiq2xxss
 (6b2f5b0e) hits its 24 h limit at ~06:14: queue its unscored tasks the same way.
+
+06:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (06:08 and 06:24). Busy slots 58% (126/216, 57 jobs)
++ Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0608.txt. By the 01:55 rule no running job is idle: every 0-busy job has a
+trial inside its agent limit (rep2-deepswe iq2xs-6 limit+30 min ~07:09, iq2s-6 ~07:28, tcap-nvfp4-xhigh-1 ~07:17, -6 ~08:17 (iq3xxs-6 done);
+rep3-deepswe muse15ac-iq3srco-5/-6/-7 and q4km-6 started 03:50-05:20; rep3-tb41 muse15-q8 49/50 waits on wdm-design (8 h limit ~10:25); the
+iq3s / q5kxl TB 4.1 fixes wait on wdm-design). gap-tb41 muse15ac-gsqiq2xxss (6b2f5b0e) hit its 24 h limit at 06:13 (ERROR "Job timeout"; 38/50
+finished, 37 scored, 2 pass): gap_tb41_fix.json (backup .bak-c0608) += muse15ac-gsqiq2xxss [batched-eval-parity (sandbox unreachable) + 12
+unfinished: protein-autointerp-disulfide, risk-scorer-replay, shadow-relay, sound-change-cascade, takens-embedding-lean, telecom-entity-resolution,
+uefi-bootkit, vf2-speedup-networkx, vllm-deepseek-streaming, vpp-loss-divergence, wal-recovery-ordering, wdm-design] -> tb41-pv-<row>-fix
+(rtx-pro-6000, priority). SWAP swap_c0608.sh (= swap_c0508.sh, NEW keys in <scratchpad>/gap_c0608_new.json): NEW CONTROLLER
+6b30ae8cb24e6835cb6f27ac (dry 6b30ae5eb24e6835cb6f2777; 172 specs, ~153 KiB, work-branch head c76e8fd7), READY 06:22, one controller
+(replaced 6b30a6bf); 84 pending. The fix launched 06:23 on rtx (6b30aecd). Orphaned sandboxes cancelled (parent timed out): 6b3065ed protein,
+6b306c31 risk-scorer, 6b308c4b shadow-relay, 6b3091de sound-change.
