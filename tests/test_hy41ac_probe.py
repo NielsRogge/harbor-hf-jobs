@@ -53,6 +53,11 @@ class Hy41B13681Test(unittest.TestCase):
         held = {f"rq-tb21-pi__{q.HY41ACU}", *(f"rq-deepswe-pi__{q.HY41ACU}-{i}" for i in range(1, 9))}
         self.assertEqual(held <= set(q.OFF_KEYS), q.HY41ACU_PROBE_GATE)
 
+    def test_angelslim_probe_is_off_it_does_not_load_upstream(self):
+        import scripts.queue_suites as q
+        self.assertIn("hy41ac-probe__hy41agb-q4km", q.OFF_KEYS)
+        self.assertNotIn("hy41ac-probe__hy41acu-adq5q4", q.OFF_KEYS)
+
     def test_verify_holds_the_comparison_rows_outside_the_probe(self):
         from scripts.verify import logic as L
         self.assertFalse(L.off_reasons("hy41ac-probe__hy41ac-adq5q4", "hy41ac-adq5q4", set(), ()))

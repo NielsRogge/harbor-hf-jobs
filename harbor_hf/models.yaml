@@ -700,6 +700,8 @@
             GGUF_QUANT: AD-Q5_K-Q4_K_M}
       board: {name: Hy4.1-flash, org: AtomicChat, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
               quant: AD-Q5_K-Q4_K, precision: "4-bit"}
+    # Does not load on b13681: its F8_E4M3 Engram table lacks the per_layer_token_embd.scale tensor upstream needs (the GGUF
+    # was converted for PR #32517). Probe spec off since 2026-12-27 22:10.
     hy41agb-q4km:
       env: {GGUF_REPO: AngelSlim/Hy4.1-flash-GGUF, GGUF_REVISION: 68a67da720ac2fe79f950a713855cbf538ee4915, GGUF_QUANT: Q4_K_M}
       board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
