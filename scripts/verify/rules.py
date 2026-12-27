@@ -89,6 +89,8 @@ OFF_KEYS_EXTRA = {
     r"^ora-puli-(tb21|deepswe)-pi__puli30b": "Loyal-Puli-30B later revision (No Anthropic Licence): never relaunch",
     r"^n2-deepswe-pi__": "Neutrino-2 DeepSWE stopped by the user (2026-12-27 09:20)",
     r"^ab-top30__": "AutomationBench runs with Pi only (ab-pi-top30); auto-bench is off (user 2026-12-26 11:01)",
+    # AtomicChat's unedited Hy4.1 GGUF and AngelSlim's on b13681: comparison probes (hy41ac-probe) only (2026-12-27 ~21:15)
+    r"^(?!hy41ac-probe__).+__hy41(ac|agb)-": "Hy4.1 b13681 comparison rows: probe only, full runs need the user (2026-12-27)",
 }
 LICENCE_NOTES = {
     r"^puli30b": "Loyal-Puli-30B 1.0: never publish (licence)",
@@ -121,6 +123,8 @@ TOP_EFFORT = {
 ENGINE_RULES = (
     (r"^sabi15-", "LLAMA_BUILD_FILE", "loopres-cbe28bb", "Sabi-Noema 1.5 needs llama.cpp cbe28bb3c + the card's LoopRes patch"),
     (r"^hy41ag-", "LLAMA_BUILD_FILE", "hy41flash-6234f7e", "AngelSlim Hy4.1 GGUF needs llama.cpp PR #32517 (head 6234f7e)"),
+    (r"^hy41(acu?|agb)-", "LLAMA_BUILD_FILE", "b13681-1d113fe",
+     "Hy4.1 GGUFs on upstream llama.cpp b13681 (1d113fe; AtomicChat's tested build), not the image's b13119"),
     (r"^puli15", "VLLM_GIT_REF", "ae66c5e", "Puli 1.5 needs the patched vLLM (PR #75696) with Loyal's unpack/middleware"),
     (r"^puli15", "VLLM_UNPACK", "1", "Puli 1.5 packed weights need Loyal's unpack (VLLM_UNPACK=1)"),
     (r"^muse15meta-nvfp4", "VLLM_GIT_REF", "ae66c5e", "Meta Muse NVFP4 needs vLLM PR #75696 (muse_glimmer parsers)"),

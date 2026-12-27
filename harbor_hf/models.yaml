@@ -658,6 +658,53 @@
     # activations) runs it on an H200; 88.7 GiB on the GPU does not fit an RTX PRO 6000 (96 GB) with KV.
     hy41ag-spark4: {env: {GGUF_QUANT: SPARK-4Bit}, board: {quant: SPARK-4Bit (NVFP4), precision: "4-bit"}}
 
+# Hy4.1-flash GGUFs on UPSTREAM llama.cpp (user, 2026-12-27 ~21:15: "Can you queue these too?" AtomicChat's uncensored build).
+# llama.cpp master has the hy_v4_flash arch with Engram since mid-December; b13681 (1d113fe, the commit AtomicChat's card was
+# tested on) built by a CPU job into the private OpenEvals/llama-cpp-b13681-build. Settings as the hy41ag rows (the GGUF's own
+# template: effort only high / no_think, preserved_thinking=true; Tencent's card sampling 0.9 / 1.0, no top-k / min-p), plus
+# the card's `-ot per_layer_token_embd[.]weight=CPU` (the Engram table also reads lazily from the mmap) and REASONING_EFFORT=high
+# (Hy4.1's top official level = its default; sent so the effort preflight checks it). One H200: 97.4 GB of weights on the GPU,
+# the 35.6 GB IQ4_NL Engram table in host RAM. GGUF_QUANT is the file infix (the files say Q4_K_M; the quant is AD-Q5_K-Q4_K:
+# routed experts Q5_K down, Q4_K gate/up). Probe first (hy41ac-probe); numbers in PLAN.md 2026-12-27 21:15.
+# The uncensored build: a rank-one refusal edit of AtomicChat's own GGUF below (126 Q8_0 matrices; the other 1,254 tensors,
+# Engram included, byte-identical). Its card says the edit is much less effective in thinking mode (`high`); we run `high`.
+- env:
+    GGUF_REPO: AtomicChat/Hy4.1-flash-Uncensored-GGUF
+    GGUF_REVISION: 6e3b6383ebcbf9e2465ca5bcb08f0a08996c342c
+    GGUF_QUANT: AD-Q5_K-Q4_K_M
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-b13681-build
+    LLAMA_BUILD_FILE: llama-server-b13681-1d113fe-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true} -ot per_layer_token_embd[.]weight=CPU'
+    REASONING_EFFORT: high
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: Hy4.1-flash Uncensored, org: AtomicChat, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true}
+  rows:
+    hy41acu-adq5q4:
+      board: {quant: AD-Q5_K-Q4_K, precision: "4-bit",
+              deepswe_name: "Hy4.1-flash Uncensored AD-Q5_K-Q4_K (llama.cpp, high, Pi)"}
+# Comparison probes only (no full runs without the user; OFF_KEYS_EXTRA holds every other suite): AtomicChat's unedited
+# GGUF (same files apart from the 126 edited matrices) and AngelSlim's Q4_K_M (hy41ag-q4km's pinned files) on b13681.
+- env:
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-b13681-build
+    LLAMA_BUILD_FILE: llama-server-b13681-1d113fe-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true} -ot per_layer_token_embd[.]weight=CPU'
+    REASONING_EFFORT: high
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  rows:
+    hy41ac-adq5q4:
+      env: {GGUF_REPO: AtomicChat/Hy4.1-flash-GGUF, GGUF_REVISION: b22a1aaad92116643b0030d05df921f334f6b49b,
+            GGUF_QUANT: AD-Q5_K-Q4_K_M}
+      board: {name: Hy4.1-flash, org: AtomicChat, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
+              quant: AD-Q5_K-Q4_K, precision: "4-bit"}
+    hy41agb-q4km:
+      env: {GGUF_REPO: AngelSlim/Hy4.1-flash-GGUF, GGUF_REVISION: 68a67da720ac2fe79f950a713855cbf538ee4915, GGUF_QUANT: Q4_K_M}
+      board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
+              quant: Q4_K_M, label: Hy4.1-flash AngelSlim Q4_K_M b13681}
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
