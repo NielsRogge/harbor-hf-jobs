@@ -787,3 +787,278 @@
     # 4 x 262144 like the other rows: 96 GiB of f16 KV + 27 GiB of weights fit one H200 (never an RTX PRO 6000; the queue
     # only spills RTX -> H200). Apache 2.0.
     sabi15-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}, board: {quant: Q8_0}}
+
+# ---- Effort reruns (user, 2026-12-27 ~20:45: rank each model at the HIGHEST reasoning effort its developer officially
+# supports, every quant of a model at the same level; index v0.2). Each row below is its base row (named in the
+# comment) with REASONING_EFFORT at the model's top level and nothing else changed: same files, engine, build, flavor,
+# slots, template, sampling. Levels (harbor_hf/reasoning_effort.py LEVELS): NemoChonk and DeepSeek-V4.1-Flash max,
+# Qwen4 (and its fine-tunes) and Inkling 2 Mini xhigh. nemo-mxfp4-max (above) is NemoChonk MXFP4's. The base rows
+# (high, their template default) stay on the boards as unranked extras once these land. api-qwen4-xhigh2 is
+# Qwen4 at real xhigh: api-qwen4 and api-qwen4-xhigh both ran at high (see tcap-fp8). Board labels come out as
+# "(<engine>, max)" / "(<engine>, xhigh)" (scripts/build_leaderboard/models.py). Suites effort-* (queue_suites.py).
+# NemoChonk at max
+# nemo-q4-gt-max: nemo-q4-gt at max
+- rows:
+    nemo-q4-gt-max:
+      env: {GGUF_REPO: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_SUBDIR: UD-Q4_K_XL, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: unsloth, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, label: NemoChonk-Nano-95B-A7B UD-Q4_K_XL, deepswe_pi: true}
+# nemo-q8-gt-max: nemo-q8-gt at max
+- rows:
+    nemo-q8-gt-max:
+      env: {GGUF_REPO: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_SUBDIR: UD-Q8_K_XL, GGUF_QUANT: UD-Q8_K_XL, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: unsloth, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL, deepswe_pi: true}
+# nemogsq-iq2xs-max: nemogsq-iq2xs at max
+- rows:
+    nemogsq-iq2xs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_XS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_XS, deepswe_pi: true}
+# nemogsq-iq3s-max: nemogsq-iq3s at max
+- rows:
+    nemogsq-iq3s-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ3_S, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ3_S, deepswe_pi: true}
+# nemogsq-iq3xxs-max: nemogsq-iq3xxs at max
+- rows:
+    nemogsq-iq3xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ3_XXS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ3_XXS, deepswe_pi: true}
+# nemogsq-iq2xxs-max: nemogsq-iq2xxs at max
+- rows:
+    nemogsq-iq2xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_XXS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_XXS, deepswe_pi: true}
+# nemogsq-iq2s-max: nemogsq-iq2s at max
+- rows:
+    nemogsq-iq2s-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_S, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_S, deepswe_pi: true}
+# DeepSeek-V4.1-Flash at max
+# dsf-q2kxl-max: dsf-q2kxl at max
+- rows:
+    dsf-q2kxl-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsf-iq2xxs-max: dsf-iq2xxs at max
+- rows:
+    dsf-iq2xxs-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-IQ2_XXS, JOB_FLAVOR: h200x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsf-iq1s-max: dsf-iq1s at max
+- rows:
+    dsf-iq1s-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq2xxs-max: dsfgsq-iq2xxs at max
+- rows:
+    dsfgsq-iq2xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ2_XXS, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ2_XXS, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq1m-max: dsfgsq-iq1m at max
+- rows:
+    dsfgsq-iq1m-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ1_M, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ1_M, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq1s-max: dsfgsq-iq1s at max
+- rows:
+    dsfgsq-iq1s-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ1_S, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ1_S, deepswe_pi: true}
+      parts: 4
+# Qwen4 family at xhigh
+# nvfp4-xhigh: nvfp4 at xhigh
+- rows:
+    nvfp4-xhigh:
+      env: {VLLM_MODEL: nvidia/Qwen4-35B-NVFP4, INTERLEAVED_THINKING: 'false', N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {label: Qwen4 NVFP4, org: nvidia, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, precision: FP4}
+# quasar-q8-xhigh: quasar-q8 at xhigh
+- rows:
+    quasar-q8-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q8_0, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-q8-xhigh: qwen4-q8 at xhigh
+- rows:
+    qwen4-q8-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: Q8_0, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-exl3-xhigh: qwen4-exl3 at xhigh
+- rows:
+    qwen4-exl3-xhigh:
+      env: {EXL3_MODEL: Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {org: Mia-AiLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, label: Qwen4 EXL3 4.04 bpw, precision: 4-bit}
+# gsq-iq3xxs-xhigh: gsq-iq3xxs at xhigh
+- rows:
+    gsq-iq3xxs-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ3_XXS, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# ablit-q2-xhigh: ablit-q2 at xhigh
+- rows:
+    ablit-q2-xhigh:
+      env: {GGUF_REPO: SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: UD-Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Abliterated, org: SC117, family: Abliterated Qwen4, base_model: Qwen4-35B-A3B}
+# gsq-q3kxl-xhigh: gsq-q3kxl at xhigh
+- rows:
+    gsq-q3kxl-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K_XL, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-q4xl-xhigh: quasar-q4xl at xhigh
+- rows:
+    quasar-q4xl-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-iq3s-xhigh: gsq-iq3s at xhigh
+- rows:
+    gsq-iq3s-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ3_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# swift-fp8-xhigh: swift-fp8 at xhigh
+- rows:
+    swift-fp8-xhigh:
+      env: {VLLM_MODEL: ukisai/Swift-Qwen4-35B-A3B-FP8, REASONING_EFFORT: xhigh, INTERLEAVED_THINKING: 'true', N_CONCURRENT: '16', JOB_FLAVOR: h200}
+      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+# quasar-q4km-xhigh: quasar-q4km at xhigh
+- rows:
+    quasar-q4km-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_M, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# ablit-q4-xhigh: ablit-q4 at xhigh
+- rows:
+    ablit-q4-xhigh:
+      env: {GGUF_REPO: SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Abliterated, org: SC117, family: Abliterated Qwen4, base_model: Qwen4-35B-A3B}
+# qwen4-q4-xhigh: qwen4-q4 at xhigh
+- rows:
+    qwen4-q4-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q4ks-xhigh: gsq-q4ks at xhigh
+- rows:
+    gsq-q4ks-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q4_K_S, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4ora-2p6-xhigh: qwen4ora-2p6 at xhigh
+- rows:
+    qwen4ora-2p6-xhigh:
+      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: 2.6bpw, precision: 2-bit, deepswe_pi: true}
+# qwen4-exl3-16gb-xhigh: qwen4-exl3-16gb at xhigh
+- rows:
+    qwen4-exl3-16gb-xhigh:
+      env: {EXL3_MODEL: Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {org: Mia-AiLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, label: Qwen4 EXL3 2.61 bpw, precision: 2-bit, deepswe_pi: true}
+# qwen4-q2-xhigh: qwen4-q2 at xhigh
+- rows:
+    qwen4-q2-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q3k-xhigh: gsq-q3k at xhigh
+- rows:
+    gsq-q3k-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q2kxl-xhigh: gsq-q2kxl at xhigh
+- rows:
+    gsq-q2kxl-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q2_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# tcap-q4km-xhigh: tcap-q4km at xhigh
+- rows:
+    tcap-q4km-xhigh:
+      env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_M, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+# quasar-iq3s-xhigh: quasar-iq3s at xhigh
+- rows:
+    quasar-iq3s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ3_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# tcap-q8-xhigh: tcap-q8 at xhigh
+- rows:
+    tcap-q8-xhigh:
+      env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q8_0, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+# qwen4-piad-q8-xhigh: qwen4-piad-q8 at xhigh
+- rows:
+    qwen4-piad-q8-xhigh:
+      env: {GGUF_REPO: harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF, GGUF_QUANT: Q8_0, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {org: harness-hub, family: Qwen4 pi-adapted, base_model: Qwen4-35B-A3B, label: Qwen4 pi-adapted Q8_0, deepswe_pi: true}
+# swift-q4-xhigh: swift-q4 at xhigh
+- rows:
+    swift-q4-xhigh:
+      env: {GGUF_REPO: ukisai/Swift-Qwen4-35B-A3B-GGUF, GGUF_QUANT: Q4_K_XL, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B}
+# quasar-iq2s-xhigh: quasar-iq2s at xhigh
+- rows:
+    quasar-iq2s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ2_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-iq2s-xhigh: gsq-iq2s at xhigh
+- rows:
+    gsq-iq2s-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ2_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# unbound-q4km-xhigh: unbound-q4km at xhigh
+- rows:
+    unbound-q4km-xhigh:
+      env: {GGUF_REPO: nokeepai/Qwen4-35B-A3B-Unbound-GGUF, GGUF_SUBDIR: Q4_K_M, GGUF_QUANT: Q4_K_M, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Unbound, org: nokeepai, family: Unbound, base_model: Qwen4-35B-A3B}
+# gsq-q3kxxs-xhigh: gsq-q3kxxs at xhigh
+- rows:
+    gsq-q3kxxs-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K_XXS, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-q2kxl-xhigh: quasar-q2kxl at xhigh
+- rows:
+    quasar-q2kxl-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-iq1-xhigh: qwen4-iq1 at xhigh
+- rows:
+    qwen4-iq1-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-iq1s-xhigh: quasar-iq1s at xhigh
+- rows:
+    quasar-iq1s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ1_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# Inkling 2 Mini at xhigh
+# inkling-q4-xhigh: inkling-q4 at xhigh
+- rows:
+    inkling-q4-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-q8-xhigh: inkling-q8 at xhigh
+- rows:
+    inkling-q8-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q8_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-q2-xhigh: inkling-q2 at xhigh
+- rows:
+    inkling-q2-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-iq1-xhigh: inkling-iq1 at xhigh
+- rows:
+    inkling-iq1-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-IQ1_S, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# API rows
+# api-dsf-max: api-dsf at max
+- rows:
+    api-dsf-max:
+      env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: '16', PRICE_IN: '1.8e-08', PRICE_OUT: '4.5e-07', REASONING_EFFORT: max}
+      board: {org: deepseek-ai, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, precision: FP8, label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
+# api-qwen4-xhigh2: api-qwen4 at xhigh
+- rows:
+    api-qwen4-xhigh2:
+      env: {MODEL_ID: Qwen/Qwen4-35B-A3B, PROVIDER: primeintellect, PRICE_IN: 6e-08, PRICE_OUT: '3.6e-07', N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
+      board: {label: Qwen4 FP8, org: Qwen, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, precision: FP8, deepswe_pi: true}
+# api-inkling-xhigh: api-inkling at xhigh
+- rows:
+    api-inkling-xhigh:
+      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
+      board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4}

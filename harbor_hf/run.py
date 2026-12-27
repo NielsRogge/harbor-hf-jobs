@@ -623,6 +623,12 @@ def main(argv: list[str] | None = None) -> int:
 
             reasoning_history.preflight(provider if a.model_base_url else None, a.model_base_url, model,
                                         field=None if a.agent == "pi" else "reasoning_content")
+        # The effort the model receives: REASONING_EFFORT's line in the prompt the running server renders, and a chat
+        # request with it accepted (harbor_hf/reasoning_effort.py; policy 2026-12-27: each model at its top level).
+        if a.agent in ("pi", "terminus-2"):
+            from harbor_hf import reasoning_effort
+
+            reasoning_effort.preflight(provider, a.model_base_url, model, router=ROUTER)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)

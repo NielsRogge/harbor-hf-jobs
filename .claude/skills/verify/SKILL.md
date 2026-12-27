@@ -28,7 +28,8 @@ PLAN.md sources, are in `.claude/skills/verify/RULES.md`; their constants are in
    2.3 TB 4.1 only at TB 2.1 >= 20%, 2.4 OFF_KEYS and licence holds, 2.5 Pi for AutomationBench and N_CONCURRENT,
    2.6 tok/s per request, 2.7 GPU-hours per row, 2.8 queue order); **3 Setup** (3.1 reasoning-history preflight keep,
    3.2 engine/build per row, 3.3 sampling, 3.4 env, TRACES_REPO private, GIT_REF pushed, 3.5 code markers at each
-   GIT_REF, 3.6 archive budget, 3.7 log health). Exit status 1 means at least one FAIL.
+   GIT_REF, 3.6 archive budget, 3.7 log health, 3.10 reasoning effort at the model's top level). Exit status 1 means at
+   least one FAIL.
    Quick pass without logs or probes: `python -m scripts.verify --no-logs --no-probe --only gpus,worth`.
 
 3. For each WARN/FAIL, look before you act:

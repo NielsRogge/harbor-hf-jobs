@@ -1757,6 +1757,8 @@ comparators (same digest): DSF 63.0, Qwen4 53.3, Hy4.1 58.7, Muse 57.3. A CPU jo
 tok/s); local.py was checked end to end against a mock server instead.
 
 21:30: DECISION (user): AutomationBench local runs use each model's DEFAULT reasoning effort, same as the Pi evals (not the API runs' high/xhigh/max). The API rows in OpenEvals/automationbench-results ran at higher effort, so local-vs-API gaps partly reflect effort; note this wherever they're compared.
+(SUPERSEDED for new runs on 2026-12-27 ~20:45: AutomationBench follows the effort policy, each model at its top level; see the
+2026-12-27 20:45 entry at the end.)
 
 DECISION (user, 2026-12-25 ~20:40): "I would only queue second and third attempts for the current top 30 on the index. After
 that, we can start doing AutomationBench quant evaluations (again, starting with the current top 30 on the index)." Repeats
@@ -2995,3 +2997,80 @@ and sort last; run script swap_abrest_run.sh adds the build/submit lines, backup
 180 specs, head 18ea9b5e; PR #179 is PLAN-only), READY 20:14:57, sources retired 20:15:13, one controller (replaced 6b316f53).
 verify --only worth 20:16: PASS 8, WARN 0, FAIL 0. verify --only gpus: H200 50/50, RTX 15/15; 1.4 91 pending, H200 841 GPU-h (16.8 h),
 RTX 916 GPU-h (61.1 h), combined 27.0 h (verify's rough per-round estimate; AB rows count high).
+
+20:45 2026-12-27 USER DECISION: REASONING EFFORT POLICY, INDEX v0.2 (Space discussion #111, "we definitely also need to standardize the
+reasoning efforts for fair comparisons"; user: "yes to all three, go ahead"). RULE: each model is ranked at the HIGHEST reasoning effort its
+developer officially supports; every quant of a model at the same level; board labels name the level each row actually got; runs at other
+levels stay on the boards as unranked extras. LEVELS (read-only audit, offline renders of every row's template + the engines' source;
+harbor_hf/reasoning_effort.py LEVELS = verify rules.TOP_EFFORT): Qwen4-35B-A3B and its fine-tunes (QUASAR, GSQ-RCO, ThinkingCap, Swift,
+Unbound, abliterated, pi-adapted, Ora) default high ("Reasoning effort is set to high"), top xhigh ("max" errors); Inkling 2 Mini default
+high (0.9), top xhigh (0.99); NemoChonk-Nano default high, top max ("xhigh" errors: "must be low, high or max"); DeepSeek-V4.1-Flash
+default high ("Reasoning Effort: 75"), top max (100; "xhigh" also gives 75, so it must be max); Muse Glimmer 1.5 (all GGUFs, Puli vLLM,
+meta NVFP4) default = top = xhigh ("Reasoning strength: 512"); Qwen3.8 (Flash-Next, 27B, Sabi-Noema) default = top = xhigh; Hy4.1 top
+high (official card: high / no_think); GLM-5.4 max (API). LFM3, Nanbeige, Flint, GigaChat4, Neutrino: no effort setting. So Muse,
+Puli, Qwen3.8, Hy4.1, GLM need no reruns; NemoChonk, DeepSeek-V4.1-Flash, Qwen4 family and Inkling do. ENGINES: Pi sends REASONING_EFFORT
+as the request's reasoning_effort; llama.cpp (b13119/b13464/loopres/hy41 builds) copies it into the template kwargs; vLLM: the request's
+overrides the server default (the NemoChonk fork too, top-level field in mistral tokenizer mode); TabbyAPI (pinned 9c601088): top-level
+reasoning_effort -> template var reasoning_effort (serve_tabby.sh forces only enable_thinking), and the EXL3 quant uses the official
+Qwen4 template (xhigh supported), so the qwen4-exl3 rows are included. API providers: not verifiable offline; the preflight checks they
+accept the value.
+EFFORT PREFLIGHT (harbor_hf/reasoning_effort.py; run.py for Pi / terminus-2 and evals/api/local.py, right after the reasoning-history
+preflight): with REASONING_EFFORT set (not "default"), render a short tool conversation with that effort through the RUNNING server
+(llama.cpp /apply-template with top-level reasoning_effort; vLLM /tokenize + /detokenize with top-level reasoning_effort; TabbyAPI
+/v1/token/encode with template_vars + /v1/token/decode), read the template's effort line (Reasoning Effort: N / "reasoning_effort":
+"max" / Reasoning effort is set to X / Thinking effort level: F / Reasoning strength: N / reasoning_effort:X) and compare it with what the
+effort should give (max -> 100 for DeepSeek, xhigh -> 0.99 for Inkling, ...); then one 16-token chat request with the effort must be
+accepted (API rows: through the router, billed to HF_BILL_TO). Fermion and API providers: acceptance only. Mismatch, missing line, render
+error or refused value -> SystemExit "REASONING EFFORT MISMATCH" before Harbor starts (REASONING_EFFORT_MODE=warn only logs; passed by
+launch_job.sh; verify 3.1 FAILs a spec with warn). Offline check of the verdict on every row's template: the top level passes for
+DeepSeek (unsloth + GSQ), NemoChonk (unsloth + GSQ), Qwen4 (all 9 templates), Inkling; Muse and Qwen3.8 at xhigh.
+NEW ROWS (models.yaml, end section): <row>-max / <row>-xhigh = the base row with REASONING_EFFORT at the top level and nothing else changed
+(checked: env differs only in REASONING_EFFORT); board labels "(<engine>, max)" / "(<engine>, xhigh)"; nemo-mxfp4-max existed already.
+api-qwen4-xhigh2 = Qwen4 API at real xhigh: api-qwen4 (none sent) and api-qwen4-xhigh (REASONING_EFFORT=high, despite its key) both ran
+at high, so the AutomationBench run of api-qwen4-xhigh2 stands for both. api-dsf-max, api-inkling-xhigh.
+EFFORT RERUN SUITES (scripts/queue_suites.py EFFORT_FAMILIES; one new attempt each, DeepSWE-113 = rep2-deepswe-pi terms, 113 tasks in 4
+jobs via ROW_TASKS <scratchpad>/effort/row_tasks_effort.json, and TB 2.1 = rep2-tb21-pi terms, 88 tasks in one job; not priority; jobs
+effort-<family>-{deepswe,tb21}-pi-<row>[-<n>]):
+- effort-nemo (8): nemo-mxfp4-max FIRST, then nemo-q4-gt, nemo-q8-gt, nemogsq-iq2xs, -iq3s, -iq3xxs, -iq2xxs, -iq2s at max.
+- effort-dsf (7): api-dsf-max (~$25), dsf-q2kxl, dsf-iq2xxs, dsf-iq1s, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s at max.
+- effort-qwen4 (32): api-qwen4-xhigh2 (~$20) + the 31 Qwen4-family GPU rows in index order at xhigh (nvfp4, quasar-q8, qwen4-q8,
+  qwen4-exl3, gsq-iq3xxs, ablit-q2, gsq-q3kxl, quasar-q4xl, gsq-iq3s, swift-fp8, quasar-q4km, ablit-q4, qwen4-q4, gsq-q4ks, qwen4ora-2p6,
+  qwen4-exl3-16gb, qwen4-q2, gsq-q3k, gsq-q2kxl, tcap-q4km, quasar-iq3s, tcap-q8, qwen4-piad-q8, swift-q4, quasar-iq2s, gsq-iq2s,
+  unbound-q4km, gsq-q3kxxs, quasar-q2kxl, qwen4-iq1, quasar-iq1s). tcap-fp8 / tcap-nvfp4 skipped: their xhigh twins already ran.
+- effort-inkling (5): inkling-q4, -q8, -q2, -iq1 at xhigh. api-inkling-xhigh is built OFF (OFF_KEYS): DeepSWE at high cost $44.43
+  ($0.39/task), so xhigh on DeepSWE + TB 2.1 is ~$85-110, above the ~$100 per row the user allowed without asking. FOR THE USER.
+GPU-h estimate (the base rows' first attempts, <scratchpad>/effort/gpuh_a1.json; dsfgsq TB 2.1 counted once, not its 4 parallel
+attempts; higher effort will add some): effort-nemo ~115 H200 + ~76 RTX; effort-dsf ~350 H200 + ~76 RTX; effort-qwen4 ~820 H200 + ~276
+RTX; effort-inkling ~308 H200. Total ~1,600 H200-h (~32 h at 50) + ~430 RTX-h (~29 h at 15). Largest row dsfgsq-iq1s ~80 GPU-h (< 300).
+ORDER (user): fix > ab-pi-top30 > requests > rep2 > tb41-gap > ab-pi-frontier > rep3 > effort-nemo > ab-pi-rest > effort-dsf >
+effort-qwen4 > effort-inkling (verify QUEUE_ORDER). Submit list: ... tb41-pv2-rest effort-nemo-tb21-pi effort-nemo-deepswe-pi ab-pi-rest
+effort-dsf-* effort-qwen4-* effort-inkling-* (TB 2.1 suite of each family before its DeepSWE one). No new models queued now.
+AUTOMATIONBENCH AT TOP EFFORT (supersedes the 2026-12-25 21:30 default-effort decision for new runs): every ab-pi-rest row not launched by
+20:51 runs as its top-effort twin (NemoChonk GSQ max; Qwen4 family and Inkling xhigh); Muse, Qwen3.8 (q38fn-iq1), Sabi, Flint, Nanbeige,
+LFM3 unchanged. Already launched at high and left running: quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8, quasar-q4xl, gsq-iq3s
+(tcap-fp8-xhigh at xhigh). tcap-nvfp4 dropped from ab-pi-rest (its xhigh twin is there). AutomationBench runs that ran at high before
+the policy stay as they are (reruns at top effort are for the user to decide): ab-pi-top30 api-dsf (provider default), nemogsq-iq2xxs,
+dsf-iq1s, nemo-q4-gt, nemo-mxfp4, nemo-q8-gt, dsf-q2kxl, dsf-iq2xxs, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s (all high), ab-pi-probe
+qwen4-q8 (high). ab-pi-frontier rows are all Muse (xhigh = top). API AB rows (user):
+api-qwen4-xhigh2 and api-inkling-xhigh at xhigh in ab-pi-rest, 6 slots, ab-pi-top30's API terms (~$2-10 each, worst ~$35).
+VERIFY: 2.2 accepts effort-* suites (and twins in ab-pi-rest) when the BASE row is ranked (logic.effort_base); 2.8 new order; NEW 3.10:
+every running/queued row of a model with effort levels runs at rules.TOP_EFFORT or is a labelled extra (lower level with a top-effort
+twin in models.yaml: INFO; no twin: FAIL); a log line "REASONING EFFORT MISMATCH" = FAIL; ranked index rows below their top level WARN
+"provisional until rerun". 3.1 FAILs specs with REASONING_EFFORT_MODE != fail. RULES.md, SKILL.md, tests updated.
+BOARD — FOR THE NEXT PUBLISHING CHECK (code merged; the check only runs it, together, in one publish):
+1. export EFFORT_LABELS=1 for every builder (build_tb_json, build_index_json, grade_results_json, the AB board, ...). Rows then name the
+   level they got: Muse / Qwen3.8 "xhigh"; NemoChonk / DeepSeek / Qwen4 / Inkling "high" until rerun; NemoChonk GGUF-template rows lose
+   "GGUF template" (-> "high"); the old nemo-q*-max rows (our tools template, TB 4.1 board) get "max, tools template"; models without an
+   effort setting (LFM3, Flint, Nanbeige, GigaChat4) drop "default"; API rows without REASONING_EFFORT say "provider default".
+2. Rename the same rows in the Space files that are not rebuilt (results.json first: grade_results_json matches by name):
+   `python3 scripts/effort_relabel.py <downloaded Space JSON files>` (map: `--map`; ~205 names; refuses collisions). Dry run on the
+   live files 2026-12-27 21:00: index 192, results 137, tb21 189, tb41 145 names renamed; only "Qwen4 oQ4h-mtp (oMLX, default)" (not in
+   models.yaml) keeps "default". `--version v0.2 index.html` turns the page's "Index v0.1" labels into "Index v0.2".
+3. Add the methodology paragraph (build_index_json EFFORT_NOTE; meta "reasoning effort" + version v0.2 with EFFORT_LABELS=1) to the page's
+   About/methodology text.
+4. index.json then marks rows below their model's top level `provisional: true` (+ effort_top): show them as provisional on the page.
+   When a top-effort twin lands and is published (add it to runs.SUITE_ROWS["effort-<family>-tb21-pi"]), build_index_json.supersede
+   ranks the twin and moves the base row (and any other lower-effort row of that quant) to `unranked` with status "extra" and
+   superseded_by; the DeepSWE/TB board rows stay, labelled with their level.
+OPEN: what effort API providers apply when none is sent (labelled "provider default"); the oMLX submission's level.
+

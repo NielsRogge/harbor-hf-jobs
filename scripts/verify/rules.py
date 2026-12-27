@@ -65,6 +65,12 @@ TOP30_EXCEPTIONS = {
     # rows, then new models"; scripts/queue_suites.py AB_REST). "*" = any row ranked on the live index; an unranked row
     # (or one that drops off the ranking) is not excepted.
     "ab-pi-rest": "*",
+    # Effort reruns (user, 2026-12-27 ~20:45; scripts/queue_suites.py EFFORT_FAMILIES): one attempt at the model's top
+    # reasoning effort for every ranked row of NemoChonk, DeepSeek-V4.1-Flash, Qwen4 and Inkling 2 Mini. Their rows are
+    # effort twins (<row>-max / -xhigh, api-qwen4-xhigh2): excepted when the BASE row is ranked on the live index.
+    "effort-nemo-deepswe-pi": "*", "effort-nemo-tb21-pi": "*", "effort-dsf-deepswe-pi": "*", "effort-dsf-tb21-pi": "*",
+    "effort-qwen4-deepswe-pi": "*", "effort-qwen4-tb21-pi": "*",
+    "effort-inkling-deepswe-pi": "*", "effort-inkling-tb21-pi": "*",
 }
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
@@ -95,7 +101,20 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # ab-pi-frontier, rep3, ab-pi-rest (end of the approved queue).
 QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-pi-top30", r"^ab-pi-top30"), ("requests", r"^rq-"),
                ("rep2", r"^rep2"), ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("ab-pi-frontier", r"^ab-pi-frontier"),
-               ("rep3", r"^rep3"), ("ab-pi-rest", r"^ab-pi-rest"))
+               ("rep3", r"^rep3"), ("effort-nemo", r"^effort-nemo-"), ("ab-pi-rest", r"^ab-pi-rest"),
+               ("effort-dsf", r"^effort-dsf-"), ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"))
+# (effort-* order: user, 2026-12-27 ~20:45.)
+
+# --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
+# supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
+# harbor_hf/reasoning_effort.py LEVELS (tests/test_reasoning_effort.py keeps them equal). Models without an effort setting
+# in their template (LFM3, Flint, Nanbeige, GigaChat4, Neutrino) are not listed and not checked (3.10).
+TOP_EFFORT = {
+    "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
+    "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
+    "GLM-5.4": "max",
+}
+# Effort twin -> base row: harbor_hf/reasoning_effort.py twin_base (a twin key is its base row's key + -max / -xhigh).
 
 # --- 3. Setup (engine per row: PLAN 2026-12-25 21:00, 2026-12-26 22:45, 2026-12-26 19:40, 2026-12-26 ~12:00) ----------
 # Card-mandated builds: (row regex, env key, required substring, why). A job of such a row without it runs a stock build.

@@ -387,9 +387,46 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
         if rows == "*":
             if ranked is not None and top_rank(row, ranked) is not None:
                 return f"{s}: user-approved for every ranked index row (2026-12-27)"
+            base = effort_base(row)  # an effort twin (<row>-max / -xhigh) of a ranked row
+            if ranked is not None and base != row and top_rank(base, ranked) is not None:
+                return f"{s}: top-effort twin of ranked {base} (effort policy, user 2026-12-27)"
         elif row in rows:
             return f"{s}: user-approved outside the top {R.TOP_N} (2026-12-27)"
     return None
+
+
+def effort_base(row: str) -> str:
+    """The row an effort twin reruns at the model's top level: nemogsq-iq2s-max -> nemogsq-iq2s, quasar-q8-xhigh ->
+    quasar-q8, api-qwen4-xhigh2 -> api-qwen4. Other rows map to themselves."""
+    from harbor_hf import reasoning_effort
+
+    return reasoning_effort.twin_base(row)
+
+
+def effort_received(base_model: str | None, env: dict, api: bool = False) -> str:
+    """The level a row runs at (harbor_hf/reasoning_effort.py received): REASONING_EFFORT, else its template's default."""
+    from harbor_hf import reasoning_effort
+
+    return reasoning_effort.received(base_model, env.get("REASONING_EFFORT"), api=api)
+
+
+def effort_verdict(row: str, env: dict, models: dict) -> tuple[str, str]:
+    """3.10: a running or queued row runs at its model's top effort (R.TOP_EFFORT), or is a labelled extra: a lower-effort
+    row whose top-effort twin exists in models.yaml (its board label names the level it got; the twin is ranked once it
+    lands). A lower-effort row with no twin FAILs: nothing would rank that model at its top level."""
+    base_model = ((models.get(row) or {}).get("board") or {}).get("base_model")
+    top = R.TOP_EFFORT.get(base_model or "")
+    if top is None:
+        return PASS, "no effort setting"
+    got = effort_received(base_model, env, api=row.startswith("api-"))
+    if got == top:
+        return PASS, f"{got} (top)"
+    base = effort_base(row)
+    twins = [k for k, m in models.items() if k != row and effort_base(k) == base
+             and effort_received(base_model, m.get("env") or {}, api=k.startswith("api-")) == top]
+    if twins:
+        return INFO, f"{got}, below the top level {top}: labelled extra (top-effort twin {twins[0]})"
+    return FAIL, f"{got}, below {base_model}'s top level {top}, and no top-effort twin in models.yaml"
 
 
 def repeat_verdict(row: str, ranked: list[str], pending: bool = True) -> tuple[str, str]:
@@ -572,6 +609,8 @@ def sampling_known(env: dict, model_env: dict | None, row: str | None = None) ->
 def preflight_verdict(info: LogInfo, env: dict, age_min: float | None) -> tuple[str, str]:
     if (env.get("REASONING_HISTORY_MODE") or "fail").lower() != "fail":
         return FAIL, f"REASONING_HISTORY_MODE={env.get('REASONING_HISTORY_MODE')} (must be fail)"
+    if (env.get("REASONING_EFFORT_MODE") or "fail").lower() != "fail":
+        return FAIL, f"REASONING_EFFORT_MODE={env.get('REASONING_EFFORT_MODE')} (must be fail)"
     p = info.preflight
     if p is None:
         return (WARN if (age_min or 0) > 30 else INFO), "no 'Reasoning history:' line in the log yet"

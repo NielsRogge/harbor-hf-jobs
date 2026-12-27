@@ -175,6 +175,11 @@ def main() -> int:
     # Pi sends earlier reasoning back in the field the server streams it in (field None), as in the Pi evals.
     reasoning_history.preflight(provider if base_url else None, base_url, model,
                                 field=None if agent == "pi" else "reasoning_content")
+    # The effort the model receives (harbor_hf/reasoning_effort.py): REASONING_EFFORT's line in the served prompt.
+    from harbor_hf import reasoning_effort
+    from harbor_hf.run import ROUTER
+
+    reasoning_effort.preflight(provider, base_url, model, router=ROUTER)
 
     api = load_api_run()
     if base_url:
