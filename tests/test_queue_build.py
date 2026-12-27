@@ -88,6 +88,7 @@ class NightFixSuitesTest(unittest.TestCase):
             ("rq-deepswe-pi-fix", "nemogsq-iq3s", list("abcd"), "rq-deepswe-pi-nemogsq-iq3s-fix"),
             ("rep3-deepswe-pi-fix", "nemo-q4-gt", list("abcd"), "rep3-deepswe-pi-nemo-q4-gt-fix"),
             ("rep2-deepswe-pi-fix", "muse15meta-nvfp4", list("abcd"), "rep2-deepswe-pi-muse15meta-nvfp4-fix"),
+            ("rep2-deepswe-pi-fix", "tcap-nvfp4-xhigh", list("abcd"), "rep2-deepswe-pi-tcap-nvfp4-xhigh-fix"),
         ]:
             cfg = SUITES[suite]
             self.assertIn(row, [r[0] for r in cfg["rows"]])
