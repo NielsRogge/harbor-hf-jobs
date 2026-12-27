@@ -2644,3 +2644,23 @@ specs unchanged. NOT added (next fill-up if needed): TB 4.1 gaps for these rows 
 SWAP swap_c0930.sh (= swap_c0920.sh incl. n2-deepswe-off check, rep2-deepswe len 328, cmp_new30 check): NEW CONTROLLER
 6b30db82de475a52db2cbada (dry 6b30db54de475a52db2cbac2; 164 KiB, work-branch head abf6793e), READY 09:34, sources retired, one controller
 (replaced 6b30d98b); 184 pending. First launch rep2-deepswe-pi hy41f-int4-1 (h200, 09:34).
+
+10:00 2026-12-27 USER DECISION: TB 4.1 FIRST ATTEMPTS FOR THE NEW TOP-30 ROWS (user: "queue them ahead of the 3rd attempts"; PR #156, merged
+into this branch at 1bd7ffa8). New suite gap2-tb41-pi (same terms as gap-tb41-pi: models.yaml settings, the 50-task TB 4.1 subset, 1x agent
+limits, 24h job limit, one job each, not priority, N_CONCURRENT=4, traces OpenEvals/terminal-bench-harbor-traces; jobs gap2-tb41-pi-<row>,
+read by the TB 4.1 board via runs.py BOARDS["tb41"]["suites"]; fix reruns are tb41-pv-<row>-fix as usual): the 7 REPEAT_TOP30_B rows with no
+TB 4.1 run, all TB 2.1 >= 20% on the live tb21.json (79.5-86.4%): muse15ora-3p1, muse15ora-2p5, nemogsq-iq3xxs, -iq2s, -iq2xs, -iq3s,
+-iq2xxs. SKIPPED hy41f-int4 (its hy41-tb41-pi run is on the live tb41.json, 12.5%, 48/50). All 7 are rtx-pro-6000 (as their TB 2.1 runs;
+spill to H200 per the usual rule), ~7 x 22-24 h = ~160 GPU-h (RTX TB 4.1 first attempts ran 22-24 h). Specs differ from each row's
+rq-tb21-pi spec only in BENCHMARK/TB_REVISION/TIMEOUT_MULTIPLIER/TASKS/JOB_NAME.
+ORDER: submit line ... rep2-deepswe-pi rep2-tb21-pi gap2-tb41-pi rep3-deepswe-pi rep3-tb21-pi rep3-tb41-pi ... (rebuild_submit_wt.sh, + build
+line; backup rebuild_submit_wt.sh.bak-c1000). In the controller's (defer, not priority) stable sort, non-deferred: gap2 at 977-983 of 1422,
+after every fix / ab-pi-top30 / rq / rep2 spec (last 976), before the first rep3 spec (984). Deferred specs (e.g. old tb41-srv/res fixes)
+stay last by design. So on RTX they launch once the remaining rep2 RTX specs are out; H200 slots can still take H200-flavoured rep3 specs
+(e.g. rep3-deepswe hy41f-int4) while RTX is full, as before.
+SWAP swap_c1000.sh (= swap_c0930.sh + gap2-tb41-pi spec checks + submit-order and sorted-order checks; run script swap_c1000_run.sh edits
+rebuild_submit_wt.sh under swap.lock; no count assertion changed): NEW CONTROLLER 6b30e5c9de475a52db2ccc4d (dry 6b30e59dde475a52db2ccba9;
+~165 KiB, work-branch head 1bd7ffa8), READY 10:18 (269 specs), sources retired, one controller (replaced 6b30db82); 180 pending. First
+launches: rep2-tb21-pi hy41f-int4 (h200, 10:18), rep2-deepswe-pi muse15ora-3p1-4 (rtx, 10:20), rep3-deepswe-pi hy41f-int4-1 (h200, 10:20).
+H200 49/50, RTX 15/15 at 10:18. (A first swap attempt at 10:01 was stopped in the rebuild phase, and one at 10:09 failed its own order check
+on deferred specs before any cancel; the old controller ran throughout.)
