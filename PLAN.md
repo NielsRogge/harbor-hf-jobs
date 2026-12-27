@@ -2664,3 +2664,32 @@ rebuild_submit_wt.sh under swap.lock; no count assertion changed): NEW CONTROLLE
 launches: rep2-tb21-pi hy41f-int4 (h200, 10:18), rep2-deepswe-pi muse15ora-3p1-4 (rtx, 10:20), rep3-deepswe-pi hy41f-int4-1 (h200, 10:20).
 H200 49/50, RTX 15/15 at 10:18. (A first swap attempt at 10:01 was stopped in the rebuild phase, and one at 10:09 failed its own order check
 on deferred specs before any cancel; the old controller ran throughout.)
+
+09:38 CHECK (2026-12-27, user awake; Space a0c50eab + 6e427aef, built on cf534cb4 (chart image exporter kept: index.html not republished);
+PR #157; scripts <scratchpad>/c0938 (note: an old 12-26 c0938 dir was reused; tools/live/new/out are this check's)).
+PUBLISHED 1 (a0c50eab: index.json, ties.json, speed.json, tb41.json, methodology.html): TB 4.1 gap rows complete: Muse 1.5 UD-Q5_K_XL 34.0
+(50/50) and GSQ-RCO IQ3_S 26.0 (50/50); Qwen4 ThinkingCap NVFP4 (vLLM, xhigh) joins TB 4.1 at 8.2 (49/50, rerunning: its gap fix only waits on
+wdm-design, the >=48/50 rule); attempt-3 tasks so far (DSF Q2_K_XL 39.7, IQ2_XXS 34.7, Muse Q8_0 29.7 (rep3 complete), Q4_K_XL 27.7, Q38FN Q2
+8.3). Index: Muse 1.5 NVFP4 vLLM DeepSWE att. 2 fix (71.95 -> 72.15, #19), ThinkingCap NVFP4 xhigh DeepSWE att. 2 fix (63.55 -> 63.05),
+Uncensored Q4_K_M DeepSWE att. 3 (71.4 -> 71.1, #23 -> #24). METHODOLOGY: "From 2026-12-27, a single shell command in an agent's run is
+stopped after 30 minutes." appended to Testing parameters > Time limits (methodology.html).
+PUBLISHED 2 (6e427aef: index.json, ties.json, speed.json): repeats that ended at 09:56-09:58: Muse 1.5 UD-Q5_K_M DeepSWE att. 3 (73.95 -> 74.1,
+#15), Uncensored IQ3_S_RCO DeepSWE att. 3 (68.8 -> 68.25, #31 -> #32), ThinkingCap NVFP4 xhigh TB 2.1 att. 2 (-> 61.6, #37 -> #42). 99 ranked.
+DeepSWE board unchanged (grade_results_json: 0 pass-rate changes; live results.json kept, GigaChat unscored_tasks untouched). TB 2.1 board
+unchanged. Memory guard ok both times. Playwright live (static URL) light/dark desktop + iPhone 13: no JS errors, hover confirmed on new TB 4.1 /
+index rows (frontier scatter overlaps show the neighbour's card, expected; ThinkingCap NVFP4 xhigh is outside the TB 4.1 top-30 default view).
+HELD: TB 4.1 gaps muse15gsq-iq2xs (45/50, fix 1/5 done), muse15ac-gsqiq2xxss (37/50, fix 5/13). Neutrino-2 TB 2.1 still running (66/88 at
+09:42, 10 pass of 64 scored): not published.
+IDLE: rep3-deepswe muse15ac-iq3srco-6 was NOT idle: its pwntools trial hit the agent limit at 08:39 and sat in the verifier (1800 s x 2.5 =
+75 min, to ~09:54); the job ended on its own 09:56 (13/14 scored, pwntools ungraded; rep3 attempt 112/113, no fix needed). rep2-tb21-pi
+muse15meta-nvfp4 finished 88/88 at 09:33 (results synced live: 88 finished, 87 scored) then sat 45 min with no requests: PR #157 OFF_KEYS +=
+rep2-tb21-pi__muse15meta-nvfp4, swapped; the job then COMPLETED on its own (~10:30) before any cancel, so nothing was cancelled.
+SWAP swap_c1020.sh (= swap_c1000.sh + rep2-tb21-pi off check; cmp_new30_c1020.py allows that one off change; run script swap_c1020_run.sh
+checks the gap2 rebuild edits): NEW CONTROLLER 6b30e8cab24e6835cb6f872d (dry 6b30e89cde475a52db2ccfee; 164 KiB, work-branch head fa960364),
+READY 10:31, sources retired, one controller (replaced 6b30e5c9); 174 pending. (A first c1020 attempt built from swap_c0930.sh was stopped in
+its rebuild phase when 6b30e5c9 appeared; nothing cancelled.)
+LOW SCORES: no deferral, no cancels (rep3-tb41 q38fn-q2 2/35 = 5.7%, above 5%; Puli fix small model; gap fix gsqiq2xxss 0/5, fix run).
+GPU H200 50/50, RTX 15/15 (09:46, 10:32). Busy slots 52% (113/216, 57 jobs). QUEUE: 184 pending after the 09:30 top-up; 174 at 10:32.
+DISK: the container disk was full at 09:50 (cp failed); freed 12 GB by deleting day-old blobs of the local HF cache of
+OpenEvals/deep-swe-harbor-traces (re-downloadable). Watch disk use.
+AUTOMATIONBENCH: publish_ab.sh exit 3 (25 of 31 rows at 300/300). Scores not here.
