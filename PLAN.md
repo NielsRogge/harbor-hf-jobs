@@ -2890,3 +2890,46 @@ with a TB 4.1 first attempt and NO 2nd/3rd attempt spec: nemo-q4-gt, nemo-mxfp4 
 muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15gsq-iq2s, muse15meta-nvfp4 (vLLM), hy41f-int4 (vLLM, H200); nemo-q8-gt and dsfgsq-iq2xxs (first
 attempts ended in the 24 h limit, not on the TB 4.1 board: check before queueing) and dsfgsq-iq1m (res-fix parts still running). The gap2
 rows' first attempts are running. H200-own candidates: hy41f-int4, dsfgsq-* (h200x2), nemo-mxfp4 if its index runs used H200.
+
+18:38 CHECK (2026-12-27, scheduled, user awake; PRs #173-#175 and this note; Space b0427e0f; scripts <scratchpad>/c1838x (fresh, from c1538b),
+swap_c1838.sh / swap_c1838_run.sh, then swap_c1838b.sh / swap_c1838b_run.sh).
+VERIFY (python -m scripts.verify, 18:39): PASS 21, WARN 2, FAIL 0, SKIP 2. WARN 1.4: 7.6 h combined (RTX 33.1 h, H200 0) -> filler below.
+WARN 3.5: by design (gap-tb41-pi-fix muse15ac-gsqiq2xxss, rep3-tb41 dsf-iq2xxs / dsf-q2kxl launched before 09:26). 1.6 PASSED but is
+too lenient: it matched nemo-q8-gt's and dsfgsq-iq2xxs's TB 4.1 24 h timeouts to their DeepSWE fix suites; neither has a TB 4.1 fix.
+FILLER (user-approved TB 4.1 repeats for the top 30; PR #173): rep2-tb41-pi (new; attempt 2, these rows have no tb41-pv2 run) and
++9 rows in rep3-tb41-pi, for nemo-q4-gt, nemo-mxfp4, hy41f-int4 (one H200 each) and muse15-q5km, muse15-q5kxl, muse15gsq-iq3s,
+muse15meta-nvfp4, muse15gsq-iq3xxs, muse15gsq-iq2xs (one RTX PRO 6000 each): first-attempt settings (nemogt-/gap-/hy41-tb41-pi),
+JOB_TIMEOUT=48h as rep3-tb41-pi; 18 jobs, ~23 h each = ~414 GPU-h (H200 ~138, RTX ~276; ~46 per row). rep2-tb41-pi is submitted right
+after rep2-tb21-pi (rep2 tier, ahead of gap2/ab-pi-frontier/rep3). SKIPPED: first attempts short of the board's 48 scored with NO TB 4.1
+fix: nemo-q8-gt 41/50 and dsfgsq-iq2xxs 38/50 (24 h limit), muse15gsq-iq2s 44/50 (6 errored; not on the TB 4.1 board); dsfgsq-iq1m
+(res-fix parts running). Fixes for those three are NOT queued (left for the user).
+SWAP swap_c1838.sh (= swap_c1708.sh, head must contain 858f02a8; rep3-tb41 22 specs; cmp41b.py also compares rep2-tb41-pi and the new
+rep3 rows with their first attempt; rep2-tb41 spec + order checks; run script adds the rep2-tb41-pi build/submit lines, backup
+rebuild_submit_wt.sh.bak-c1838x). First run failed its own JOB_TIMEOUT check (env key not in specs; fixed) before any cancel.
+NEW CONTROLLER 6b31626bde475a52db2d8458 (dry 6b316253de475a52db2d8440; ~152 KiB), READY 19:09:52, sources retired, one controller
+(replaced 6b314bfb). The H200 rep2/rep3 jobs launched within minutes.
+PUBLISHED (b0427e0f, parent 830f34d5: index.json, ties.json, speed.json, tb21.json, tb41.json, index.html from the live page: N2 edits
+only, CSS and chart exporter kept). PR #174 SUITE_ROWS["n2-tb21-pi"] = {"neutrino2"}.
+- TB 2.1: Neutrino-2 1.45 bpw (fermion, high) 12.8 [5.6, 20.0], 86/88 scored (2 infra errors), #96 of 102. apply_n2_space.py applied
+  (credit "Neutrino-2 by Fermion Research", fermion_mem 19.1 GB measured at 131K via describe()); DS_ROW_NOTES: DeepSWE stopped early by
+  our decision after 51 of 113 trials, none passed, 47 ran to the agent time limit repeating identical tool calls; no DeepSWE score or
+  index rank (index.json lists it under unranked).
+- Index (runs whose jobs all ended; index_ended.py with --compare live/index.json, NOT --compare-space, whose as-of hides new runs):
+  NemoChonk GSQ-RCO IQ3_S TB 2.1 + DeepSWE att. 2 (74.6 -> 73.75, #13); NemoChonk GSQ-RCO IQ2_XXS DeepSWE att. 2 (70.8 -> 71.7, #26 -> #20);
+  Ora 3.1bpw DeepSWE att. 3 (75.0 -> 73.35, #10 -> #16); Ora 2.5bpw DeepSWE att. 3 (74.0 -> 73.4, #14 -> #15); Hy4.1-flash INT4 DeepSWE
+  att. 2/3 after PR #168's fixes (112/112 graded) + TB 2.1 att. 2 (71.8 -> 71.0, #20 -> #24); Muse 1.5 Uncensored IQ3_XXS DeepSWE att. 3
+  (64.2 -> 63.7, #35 -> #36). Top-30 membership unchanged; 99 ranked.
+- TB 4.1: Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S joins at 6.2 (48/50, #49 of 79, fix still running); attempt-3 tasks so far: DSF UD-Q2_K_XL
+  38.7 -> 38.3 (#4), UD-IQ2_XXS 33.3 -> 34.0 (#6). dsfgsq-iq1s / -iq1m not published (41/50 each, res-fix parts running).
+verify --only setup --publish-dir: PASS 7 WARN 1 (3.5) FAIL 0; memory guard ok. page_check.js live (light/dark + iPhone 13): no errors,
+23/29 hovers confirmed (the rest frontier-scatter overlaps), downloads carry no description text.
+TOP-30 RULE AFTER THE PUBLISH (verify 2.2 FAIL): Muse 1.5 Uncensored IQ3_XXS at #36 (outside #31-35): PR #175 OFF_KEYS +=
+rep3-tb21-pi__muse15ac-iq3xxs, rep3-tb41-pi__muse15ac-iq3xxs (both pending, nothing cancelled). SWAP swap_c1838b.sh (= swap_c1838.sh +
+head a5017727, the off counts, cmp_new30_c1838.py): NEW CONTROLLER 6b316865de475a52db2d8a8f (dry 6b316837de475a52db2d8a6f; ~151 KiB),
+READY 19:35:35, sources retired 19:35:51, one controller (replaced 6b31626b). verify --only gpus,worth 19:37: FAIL 0; 1.4 9.4 h combined
+(38 pending: RTX 613 GPU-h = 40.9 h at 15, H200 0 GPU-h of its own, fed by spill). No other approved work is left to add (user asked
+what comes next).
+LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
+GPU H200 50/50, RTX 15/15. Busy slots 64% (148/230, 57 jobs) at 18:39.
+AUTOMATIONBENCH: publish_ab.sh exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S at 269/300 in its log at ~19:30, ~8 tasks/h). ab-pi-frontier:
+puli15, muse15ora-3p1, muse15mag-iq2xxs, muse15ac-gsqiq2xxss at 300/300; muse15ora-2p5 287, muse15ac-iq2xxsrm 276. Scores not here.
