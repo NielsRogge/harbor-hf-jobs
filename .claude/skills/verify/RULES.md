@@ -42,6 +42,10 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   since those repeats decide whether it belongs in the top 30. At #36 or lower (or unranked), its pending repeats are a
   FAIL (defer them); running ones are a WARN (let them finish). The margin is by rank alone: verify can't tell a new
   pending spec from one queued while the row was in the top 30.
+  Exception (user-approved, 2026-12-27 ~13:40): `ab-pi-frontier`, AutomationBench with Pi for the index-vs-VRAM Pareto
+  frontier rows outside the top 30 (Loyal Puli 1.5 `puli15`, Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S `muse15ac-gsqiq2xxss`,
+  Magnitude IQ2_XXS `muse15mag-iq2xxs`, Uncensored IQ2_XXS_RM `muse15ac-iq2xxsrm`): INFO, whatever their rank
+  (`rules.TOP30_EXCEPTIONS`). Only those rows in that suite; LFM3 1.7B is not approved.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -49,13 +53,15 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **Licences**: Omko waits on a licence answer. Loyal-Puli-30B 1.0 is never published, and its later revision is never
   relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
   Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
-- **AutomationBench** runs with `AGENT=pi` only, 6 slots; scores stay private until the user says so (never print them).
+- **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows; a one-GPU row keeps its server's slots,
+  models.yaml or 4, as in `ab-pi-top30`); scores stay private until the user says so (never print them).
 - **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
   memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
-- **Queue order** (2026-12-27 10:00): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows > rep3.
+- **Queue order** (2026-12-27 10:00, 13:40): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows >
+  ab-pi-frontier > rep3.
   Deferred specs launch last by design.
 
 ## 3. Setup is right

@@ -351,6 +351,14 @@ def top_rank(row: str, ranked: list[str]) -> int | None:
     return ranked.index(row) + 1 if row in ranked else None
 
 
+def top30_exception(suite: str, row: str) -> str | None:
+    """Why a suite may run this row outside the top 30 (rules.TOP30_EXCEPTIONS: user-approved), else None."""
+    for s, rows in R.TOP30_EXCEPTIONS.items():
+        if suite == s and row in rows:
+            return f"{s}: user-approved outside the top {R.TOP_N} (2026-12-27)"
+    return None
+
+
 def repeat_verdict(row: str, ranked: list[str], pending: bool = True) -> tuple[str, str]:
     """Repeats (2nd/3rd attempts) and AutomationBench only for the live index top 30 (PLAN 2026-12-25 20:40).
     Ranks move as results land. Margin (PLAN 2026-12-27 12:04): a row at #31-35 (TOP_MARGIN) keeps repeats queued while it
@@ -387,12 +395,16 @@ def off_reasons(key: str, row: str, off_keys, off_queue) -> list[str]:
 
 def concurrency_verdict(env: dict, model_env: dict | None = None) -> tuple[str, str]:
     """N_CONCURRENT=4 (AutomationBench: AB_SLOTS); a row whose models.yaml entry sets fewer slots (memory: e.g. an f16 KV
-    cache that fits 3 x 128K) keeps that value."""
+    cache that fits 3 x 128K) keeps that value. AutomationBench on one GPU keeps the row's server slots (models.yaml, else
+    4), as ab-pi-top30 does (scripts/queue_suites.py _ab_settings: 6 only for API rows and the 2-GPU DeepSeek rows)."""
     want = R.AB_SLOTS if env.get("BENCHMARK") == "automationbench" else R.N_CONCURRENT
     got = env.get("N_CONCURRENT")
     if str(got) == str(want):
         return PASS, f"N_CONCURRENT={got}"
     card = (model_env or {}).get("N_CONCURRENT")
+    if env.get("BENCHMARK") == "automationbench" and not re.search(r"x\d+$", str(env.get("JOB_FLAVOR") or "")) \
+            and str(got) == str(card if card is not None else R.N_CONCURRENT):
+        return PASS, f"N_CONCURRENT={got}: one-GPU AutomationBench row keeps its server slots"
     if card is not None and str(got) == str(card) and env.get("BENCHMARK") != "automationbench":
         return PASS, f"N_CONCURRENT={got} as set for this row in models.yaml"
     return FAIL, f"N_CONCURRENT={got}, want {want}"

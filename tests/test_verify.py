@@ -188,6 +188,14 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(L.repeat_verdict("row36", self.RANKED)[0], L.FAIL)
         self.assertEqual(L.repeat_verdict("row36", self.RANKED, pending=False)[0], L.WARN)
 
+    def test_ab_frontier_exception(self):
+        # user 2026-12-27 ~13:40: AutomationBench for the four non-top-30 index-vs-VRAM frontier rows
+        for row in ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"):
+            self.assertTrue(L.top30_exception("ab-pi-frontier", row))
+        self.assertIsNone(L.top30_exception("ab-pi-frontier", "lfm3-q80"))  # not approved
+        self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "puli15"))  # only AutomationBench is excepted
+        self.assertIsNone(L.top30_exception("ab-pi-top30", "puli15"))
+
     def test_tb41_needs_tb21_20(self):
         self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
         self.assertEqual(L.tb41_verdict(19.9)[0], L.FAIL)
@@ -208,6 +216,12 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "8"})[0], L.FAIL)
         self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "3"}, {"N_CONCURRENT": 3})[0], L.PASS)  # f16 KV row
         self.assertEqual(L.concurrency_verdict({"BENCHMARK": "automationbench", "N_CONCURRENT": "6"})[0], L.PASS)
+        # one-GPU AutomationBench rows keep their server slots (ab-pi-top30 / ab-pi-frontier), 2-GPU rows run 6
+        ab4 = {"BENCHMARK": "automationbench", "N_CONCURRENT": "4", "JOB_FLAVOR": "rtx-pro-6000"}
+        self.assertEqual(L.concurrency_verdict(ab4)[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict(dict(ab4, JOB_FLAVOR="h200"), {"N_CONCURRENT": 4})[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict(dict(ab4, JOB_FLAVOR="h200x2"))[0], L.FAIL)
+        self.assertEqual(L.concurrency_verdict(dict(ab4, N_CONCURRENT="3"))[0], L.FAIL)
         self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench", "AGENT": "pi"})[0], L.PASS)
         self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench"})[0], L.FAIL)
 
@@ -226,8 +240,12 @@ def spec(key, flavor="h200", bench="deep-swe", tasks=15, **kw):
 class Queue(unittest.TestCase):
     def test_order(self):
         good = [spec("rep2-tb21-pi-fix__a", priority=True), spec("ab-pi-top30__b"), spec("rq-tb21-pi__c"),
-                spec("rep2-deepswe-pi__d-1"), spec("gap2-tb41-pi__e"), spec("rep3-deepswe-pi__f-1")]
+                spec("rep2-deepswe-pi__d-1"), spec("gap2-tb41-pi__e"), spec("ab-pi-frontier__g", "rtx-pro-6000"),
+                spec("rep3-deepswe-pi__f-1")]
         self.assertEqual(L.order_violations(good), [])
+        self.assertEqual(L.queue_category("ab-pi-frontier"), "ab-pi-frontier")
+        self.assertEqual(len(L.order_violations([spec("ab-pi-frontier__g"), spec("gap2-tb41-pi__e")])), 1)
+        self.assertEqual(len(L.order_violations([spec("rep3-deepswe-pi__f-1"), spec("ab-pi-frontier__g")])), 1)
         bad = [spec("rep3-deepswe-pi__f-1"), spec("rep2-deepswe-pi__d-1")]
         self.assertEqual(len(L.order_violations(bad)), 1)
         # deferred specs launch last by design and don't count

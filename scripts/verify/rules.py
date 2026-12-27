@@ -55,6 +55,12 @@ TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 3
 #   Repeats for a row near the cutoff are what decide whether it belongs in the top 30, so a row that slipped to 31-35
 #   after its repeats were queued keeps them. New repeats are still queued only for the top 30; verify can't tell a new
 #   pending spec from one queued while the row was in, so the margin is by rank alone.
+# Exceptions to the top-30 rule, by suite: rows the user approved outside the top 30 (verify 2.2 shows them as INFO).
+TOP30_EXCEPTIONS = {
+    # AutomationBench for the index-vs-VRAM Pareto frontier rows outside the top 30 (user, 2026-12-27 ~13:40: "yes, queue
+    # them"; scripts/queue_suites.py AB_FRONTIER). LFM3 1.7B (also on the frontier) is not approved.
+    "ab-pi-frontier": ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"),
+}
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
@@ -80,9 +86,11 @@ LICENCE_NOTES = {
 }
 NEUTRINO_EVAL_UNTIL = "2027-01-22"
 
-# Queue order (PLAN 2026-12-27 10:00): fix suites, ab-pi-top30, request rows, rep2, TB 4.1 gap rows, rep3.
+# Queue order (PLAN 2026-12-27 10:00, 13:40): fix suites, ab-pi-top30, request rows, rep2, TB 4.1 gap rows,
+# ab-pi-frontier, rep3.
 QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-pi-top30", r"^ab-pi-top30"), ("requests", r"^rq-"),
-               ("rep2", r"^rep2"), ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("rep3", r"^rep3"))
+               ("rep2", r"^rep2"), ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("ab-pi-frontier", r"^ab-pi-frontier"),
+               ("rep3", r"^rep3"))
 
 # --- 3. Setup (engine per row: PLAN 2026-12-25 21:00, 2026-12-26 22:45, 2026-12-26 19:40, 2026-12-26 ~12:00) ----------
 # Card-mandated builds: (row regex, env key, required substring, why). A job of such a row without it runs a stock build.
