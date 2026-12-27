@@ -690,7 +690,11 @@ SUITES["ab-pi-top30-r2"] = dict(SUITES["ab-pi-top30"], priority=True,
 # the Muse GGUFs: one RTX PRO 6000). Normal priority, submitted after rep2/gap2-tb41 and ahead of the rep3 specs.
 # The AutomationBench board's first publish does not wait for these rows (scripts/build_ab_json.py reads ab-pi-top30
 # and the probe only). Jobs ab-pi-frontier-<row>.
-AB_FRONTIER = ["puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"]  # by minimum VRAM
+# 2026-12-27 ~14:05 (user: "Yeah"): the two top-30 frontier rows with no AutomationBench run (AB_TOP30 predates them),
+# Ora 3.1bpw (#10) and Ora 2.5bpw (#15), join here, on their index serving (one RTX PRO 6000 each). They are not in
+# AB_TOP30, so the board's first publish (31 rows) does not wait for them either.
+AB_FRONTIER = ["puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm",  # by minimum VRAM
+               "muse15ora-2p5", "muse15ora-3p1"]
 SUITES["ab-pi-frontier"] = dict(SUITES["ab-pi-top30"], rows=sorted(
     [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_FRONTIER)], key=_ab_order))
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom

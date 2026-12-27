@@ -196,6 +196,15 @@ class Eligibility(unittest.TestCase):
         self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "puli15"))  # only AutomationBench is excepted
         self.assertIsNone(L.top30_exception("ab-pi-top30", "puli15"))
 
+    def test_ab_frontier_top30_rows(self):
+        # user 2026-12-27 ~14:05: the Ora rows (index #10, #15) joined ab-pi-frontier; they are top-30 rows, so the
+        # normal rule passes them by rank and the outside-the-top-30 exception does not list them
+        ranked = ["x%d" % i for i in range(1, 10)] + ["muse15ora-3p1"] + ["y%d" % i for i in range(11, 15)] + ["muse15ora-2p5"]
+        for row in ("muse15ora-3p1", "muse15ora-2p5"):
+            self.assertIsNone(L.top30_exception("ab-pi-frontier", row))
+            self.assertEqual(L.repeat_verdict(row, ranked)[0], L.PASS)
+        self.assertEqual(L.repeat_verdict("muse15ora-3p1", ranked)[1], "#10")
+
     def test_tb41_needs_tb21_20(self):
         self.assertEqual(L.tb41_verdict(20.0)[0], L.PASS)
         self.assertEqual(L.tb41_verdict(19.9)[0], L.FAIL)
