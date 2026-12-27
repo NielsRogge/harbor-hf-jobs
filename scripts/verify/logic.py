@@ -107,6 +107,33 @@ def bench_of(env: dict, labels: dict | None = None) -> str | None:
     return (env or {}).get("BENCHMARK") or (labels or {}).get("harbor-orchestrator")
 
 
+def bench_of_name(name: str) -> str | None:
+    """Benchmark a suite, queue key or job name runs, from its name: 'gap-tb41-res-fix__x' / 'tb41-res-x-fix-1' -> 'tb41',
+    'nemogt-deepswe-pi-fix__x' -> 'deepswe', 'tb21-pi2-x-fix' -> 'tb21', 'ab-pi-top30-fix__x' -> 'ab'; None if unknown."""
+    suite = name.split("__")[0]
+    for b in ("tb41", "tb21", "deepswe", "ple", "lhtb"):
+        if re.search(rf"(^|-){b}(-|$)", suite):
+            return b
+    return "ab" if suite.startswith("ab-") else None
+
+
+def timeout_fixes(hit_key: str, row: str, keys, known_rows) -> list[str]:
+    """Fix runs (controller keys '<suite>__<row>[-<n>]' or job names '...-<row>-fix[-<n>]') that cover a timed-out
+    queue job '<suite>__<row>': same benchmark AND same row. (Until 2026-12-27 a TB 4.1 timeout matched the row's DeepSWE
+    fixes, and a row matched any row it is a prefix of, e.g. nemo-q8 for nemo-q8-gt.)"""
+    bench = bench_of_name(hit_key)
+    out = []
+    for k in keys:
+        if not k or "fix" not in k or bench_of_name(k) != bench:
+            continue
+        if "__" in k:
+            if split_row(k.split("__", 1)[1], known_rows)[0] == row:
+                out.append(k)
+        elif re.search(rf"-{re.escape(row)}-fix(-\d+)?$", k):
+            out.append(k)
+    return sorted(out)
+
+
 # ------------------------------------------------------------------------------------------------------------- logs
 
 _TS = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z?\s(.*)$")

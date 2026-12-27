@@ -193,6 +193,28 @@ class MorningFixSuitesTest(unittest.TestCase):
         runs = first_attempt_runs("tb41", "dsfgsq-iq1m", "gap-tb41-pi-dsfgsq-iq1m")
         self.assertLess(runs.index("tb41-res-dsfgsq-iq1m-fix-2"), runs.index("tb41-res-dsfgsq-iq1m-fix-3"))
 
+    def test_tb41_fixes_for_first_attempts_short_of_48_after_the_24h_limit(self):
+        from scripts.queue_suites import SUITES
+        from scripts.build_leaderboard.runs import first_attempt_runs
+        # nemo-q8-gt: its own suite, same serving as nemogt-tb41-pi, one job of <=12 tasks (a single part has no -<n>)
+        cfg = SUITES["nemogt-tb41-res-fix"]
+        self.assertTrue(cfg["priority"])
+        plan = list(plan_parts("nemogt-tb41-res-fix", cfg, fix={"nemo-q8-gt": list("abcdefghi")}))
+        self.assertEqual([(p[2], p[3], len(p[4])) for p in plan], [("nemo-q8-gt", "tb41-res-nemo-q8-gt-fix", 9)])
+        first = next(plan_parts("nemogt-tb41-pi", SUITES["nemogt-tb41-pi"], only=["nemo-q8-gt"]))
+        self.assertEqual(plan[0][1], first[1])
+        # dsfgsq-iq2xxs: 12 tasks, one tb41-res job; muse15gsq-iq2s: one tb41-pv job (gap-tb41-pi serving)
+        plan = list(plan_parts("gap-tb41-res-fix", SUITES["gap-tb41-res-fix"], fix={"dsfgsq-iq2xxs": [f"t{i}" for i in range(12)]}))
+        self.assertEqual([(p[3], len(p[4])) for p in plan], [("tb41-res-dsfgsq-iq2xxs-fix", 12)])
+        plan = list(plan_parts("gap-tb41-pi-fix", SUITES["gap-tb41-pi-fix"], fix={"muse15gsq-iq2s": list("abcde")}))
+        self.assertEqual([p[3] for p in plan], ["tb41-pv-muse15gsq-iq2s-fix"])
+        # the TB 4.1 board reads them after the first attempt
+        for key, first, job in (("nemo-q8-gt", "nemogt-tb41-pi-nemo-q8-gt", "tb41-res-nemo-q8-gt-fix"),
+                                ("dsfgsq-iq2xxs", "gap-tb41-pi-dsfgsq-iq2xxs", "tb41-res-dsfgsq-iq2xxs-fix"),
+                                ("muse15gsq-iq2s", "gap-tb41-pi-muse15gsq-iq2s", "tb41-pv-muse15gsq-iq2s-fix")):
+            runs = first_attempt_runs("tb41", key, first)
+            self.assertLess(runs.index(first), runs.index(job))
+
     def test_rows_out_of_the_top30_have_their_pending_3rd_attempts_off(self):
         from scripts.queue_suites import OFF_KEYS
         for k in ("rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",

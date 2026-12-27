@@ -500,6 +500,19 @@ SUITES["gap-tb41-res-fix"] = dict(SUITES["gap-tb41-pi-fix"], fix_prefix="tb41-re
 # board's 48. Those 4 tasks rerun as part 3 (FIX_TASKS={"dsfgsq-iq1m": [4 tasks]}): job tb41-res-dsfgsq-iq1m-fix-3, read after
 # parts 1-2 (runs.py first_attempt_runs reads tb41-res-<row>-fix-1..4). Same serving (h200x2), priority.
 SUITES["gap-tb41-res-fix2"] = dict(SUITES["gap-tb41-res-fix"], fix_part=3)
+# 2026-12-27 (standing rule "Jobs that hit their 24 h limit: queue their unscored tasks as a fix suite"): three top-30 first
+# attempts ended short of the board's 48 of 50 scored with no TB 4.1 fix (verify 1.6 had matched them to DeepSWE fixes):
+# - gap-tb41-pi-dsfgsq-iq2xxs hit the 24h limit at 38/50 (11 tasks never finished, cad-model RewardFileNotFoundError):
+#   FIX_TASKS gap-tb41-res-fix += {"dsfgsq-iq2xxs": [12 tasks]}, job tb41-res-dsfgsq-iq2xxs-fix (h200x2 as the row; the
+#   first attempt did 39 tasks in 24h, so 12 fit one job).
+# - gap-tb41-pi-muse15gsq-iq2s ended at 45/50 graded: 2 "HF sandbox unreachable", 3 ModelServerError (502). FIX_TASKS
+#   gap-tb41-pi-fix += {"muse15gsq-iq2s": [5 tasks]}, job tb41-pv-muse15gsq-iq2s-fix (one RTX PRO 6000 as the row). Its
+#   retro-console-soc AgentTimeoutError is graded 0 (the model ran out of time) and is not rerun.
+# - nemogt-tb41-pi-nemo-q8-gt hit the 24h limit at 41/50 (6 never finished, 3 "HF sandbox unreachable"): this suite,
+#   FIX_TASKS={"nemo-q8-gt": [9 tasks]}, job tb41-res-nemo-q8-gt-fix (one H200, llama.cpp, the GGUF's own chat template, as
+#   the row; 44 tasks finished in 24h, so 9 fit one job).
+# All read after the first attempt (runs.py first_attempt_runs: tb41-res-<row>-fix[-<n>], tb41-pv-<row>-fix). Priority.
+SUITES["nemogt-tb41-res-fix"] = dict(SUITES["nemogt-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=True, max_part=12)
 # 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
 # deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
 # replay). FIX_TASKS={"hy41f-int4": [4 tasks]}, job tb41-pv-hy41f-int4-fix (one H200, vLLM, as the row), read after the first
