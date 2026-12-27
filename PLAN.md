@@ -2511,3 +2511,24 @@ SWAP swap_c0308.sh (from swap_c0038.sh + q5kxl fix assertion; hy41ag-probe kept)
 (sandbox call deadlines) applies to jobs it launches from now on. The fix launched 03:27 on h200 (6b30858b). Orphaned sandboxes
 cancelled (parent ended): 6b301cdf wdm + 6b3012d2 vpp (q5kxl), 6b3038d7 (nemogt-tb41 nemo-q8-gt, timed out), 6b302416 (cancelled
 gap muse15meta-nvfp4).
+
+03:38 CHECK (2026-12-27, overnight; Space 242bff99, built on 92616346; PR #151; scripts <scratchpad>/c0338, yesterday's c0338 moved to
+c0338_1226). PUBLISHED: DeepSWE board + index: Muse Glimmer 1.5 Ora 3.1bpw 70.8% (113/113; rq-deepswe-pi-muse15ora-3p1-1..4 + -fix,
+17.3 GPU-h; index 75.65, #7) and 2.5bpw 68.1% (113/113; -2p5-1..4 on H200, 18.1 H200-h; index 74.4, #13); NemoChonk GSQ-RCO IQ2_XS
+67.9% (112/113: kombu-single-active-consumer-priority lost to "HF sandbox unreachable" again in the fix run; 19.7 GPU-h; experts_gb
+27.12; index 74.75, #11). TB 2.1 board: Ora 3.1bpw 80.5 (87/88), 2.5bpw 80.7 (88/88). PR #151 (a0cc29b): runs.py SUITE_ROWS rq-tb21-pi
++= muse15ora-3p1/-2p5; models.yaml deepswe_name "Muse Glimmer 1.5 Ora <q> (llama.cpp, default, Pi)". build_rows.py += PI-NEMOGSQ-IQ2_XS,
+PI-ORA-MUSE15-3P1/-2P5 (cancelled 3p1-1/-4 GPU time to ~00:55); experts_gb 0 for the dense Ora rows. Index: Muse 1.5 UD-Q5_K_XL DeepSWE
+attempt 2 complete (73.45 -> 74.25). TB 4.1: DeepSeek API attempt 3 complete (48/50; 43.7 -> 43.3) + attempt-3 tasks so far (DSF Q2_K_XL
+39.3, IQ2_XXS 34.7, Muse Q8_0 29.0 / Q4_K_XL 27.3, Q38FN Q2 8.7). HELD BACK (fix runs still running): TB 4.1 gap rows Muse 1.5 GSQ-RCO
+IQ3_S and Muse 1.5 NVFP4 (vLLM). index.html: NemoChonk GSQ-RCO note updated, new Muse 1.5 Ora note. 99 ranked. GigaChat unscored_tasks
+restored from live. Memory guard ok; Playwright live (static URL) light/dark desktop + iPhone 13: no JS errors, new rows present
+(hover card not captured by the script's selector). No deferred trace uploads (fallback dataset absent).
+NOT YET: Puli 1.5 TB 4.1 fix (6/18, 0 pass, small model), q5kxl/iq3s/meta-nvfp4 TB 4.1 fixes running. Neutrino-2 (run to the end,
+loop cut off): TB 2.1 30/88 finished (6 pass, 20%), DeepSWE parts 4/4/4/5 trials finished, all 0.
+LOW SCORES: no deferral, no cancels (gap-tb41 muse15ac-gsqiq2xxss 1/35 small model; rep3-tb41 q38fn-q2 1/23 later attempt, < 25 tasks:
+defer if still < 5% after 25; tcap-nvfp4-xhigh 4/48 8.3%).
+IDLE (01:55 rule): none cancelled. 0-busy jobs all have a trial inside its agent limit (rep2-deepswe iq3s-6/-8, iq2xs-3/-6, iq3xxs-6,
+meta-nvfp4-6, q5km fix; gap-tb41 iq3xxs 48/50 (24 h limit 05:07), tcap 48/50; TB 4.1 fixes). GPU H200 50/50, RTX 15/15 (03:40). Busy slots
+49% (103/212, 57 jobs) + Neutrino-2 (no metrics). Controller unchanged 6b30854e (dry 6b30851e).
+AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
