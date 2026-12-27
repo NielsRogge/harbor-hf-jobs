@@ -183,6 +183,26 @@
     dsf-iq2xxs: {env: {GGUF_QUANT: UD-IQ2_XXS, JOB_FLAVOR: h200x2}}
     dsf-iq1s: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000x2}}
 
+# 3-bit EXL3 experts, the rest in DeepSeek's FP8. vLLM with the quant's own patches, all in its image (VLLM_START).
+- rows:
+    dsf-diffbot-exl3:
+      env:
+        VLLM_MODEL: diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000
+        VLLM_IMAGE: cr.hf.co/diffbot/deepseek-v4.1-flash-1214-3bit:v4
+        VLLM_START: ds41-start
+        VLLM_MAX_LEN: 1048576   # twice the KV pool of a 262144 setup; Pi still compacts at 262144
+        REASONING_EFFORT: max
+        INTERLEAVED_THINKING: "false"
+        N_CONCURRENT: 8
+        JOB_FLAVOR: rtx-pro-6000x2
+      board:
+        org: diffbot
+        family: DeepSeek-V4.1-Flash
+        base_model: DeepSeek-V4.1-Flash
+        label: DeepSeek-V4.1-Flash EXL3 3.0 bpw
+        precision: "3-bit"
+        deepswe_pi: true
+
 - rows:
     qwen4-piad-q8:
       env: {GGUF_REPO: harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF, GGUF_QUANT: Q8_0, N_CONCURRENT: 4, JOB_FLAVOR: h200}
