@@ -1,0 +1,94 @@
+# Rules the verify skill checks
+
+Sources: AGENTS.md, PLAN.md (timestamps below are its entries), README.md, docs/HANDOFF.md. Constants live in
+`scripts/verify/rules.py`, the decisions in `scripts/verify/logic.py` (unit-tested in `tests/test_verify.py`). When the
+user changes a rule, change it in rules.py and here, with the PLAN.md entry.
+
+## 1. All GPUs busy, no idle jobs
+
+- **Caps, exactly full** (AGENTS.md): H200 <= 50 and RTX PRO 6000 <= 15, both a ceiling and a target. Count GPUs, not
+  jobs (`h200x2` = 2), over RUNNING + SCHEDULING jobs from `hf jobs ps --namespace huggingface --limit 0` (without
+  `--limit 0` sandboxes hide GPU jobs). Jobs labelled `project=farm` don't count (user, 2026-12-24 08:40).
+- **Flavors**: only `h200*` and `rtx-pro-6000*` GPUs. llama.cpp/vLLM builds run on `cpu-performance` or `cpu-xl`.
+  Jobs that aren't ours (no Harbor/queue labels) are reported, not counted against us.
+- **One consolidated controller** (label `gpu-queue-controller=1`, `queue-suites=consolidated`) with 4 sources:
+  peg/ac2, ora-puli, puli15 TB 2.1 and our own dry source. No source controller may still be running. Its last cycle
+  line must be recent (<= 15 min).
+- **Queue depth**: >= ~8 h of launchable (pending, not deferred) work per GPU kind at the full cap (2026-12-27 09:08).
+  The estimate is rough (rules.py ROUND_H per 4-task round). When short, queue an approved filler without asking
+  (AGENTS.md "Use all allowed compute"): 2nd/3rd attempts for top-30 rows, TB 4.1 gap rows, fix suites, rep3 TB 4.1,
+  missing benchmark/quant pairs, ab-pi-top30. Ask first before changing the benchmark mix or anything the user paused.
+- **Idle rule** (2026-12-27 01:55, after the 00:08 sweep cancelled jobs whose agents were only inside long tool calls).
+  A job is idle only if:
+  1. its model server is dead or not serving (live `/metrics`; fermion: `/health`), or
+  2. it had 0 busy slots and no requests for 45+ min **and** every running trial is past its agent limit + 30 min
+     (DeepSWE 5,400 s x TIMEOUT_MULTIPLIER 2.5 = 13,500 s; TB 2.1 per task, 600-12,000 s x 2.5; TB 4.1 28,800 s), or
+  3. all its trials are done and it is not uploading or exiting.
+  A finished job retrying its upload is never idle. An idle job is cancelled and its GPU refilled.
+- **24 h limit**: a job that hit it needs a fix suite (FIX_TASKS) for its unscored tasks, or a note why not.
+- **Orphaned sandboxes**: a sandbox whose trial already logged its TRIAL line (30+ min ago) is an orphan; cancel it.
+- **Busy-slot share**: 60-80% is normal for agentic evals (agents spend time in tool calls); well below that, look.
+
+## 2. Every running eval is worth running
+
+- **Low scores** (2026-12-23 15:00 / 16:10, 2026-12-24 09:10). Defer (don't cancel what's done; stop the rest):
+  - (a) a first attempt under 5% once >= 50% of the benchmark's tasks are scored. Small models (weights <= ~16 GB) are
+    exempt and run to the end;
+  - (b) a 2nd/3rd attempt under 5% after 25+ scored tasks (no size exemption).
+  Record deferrals in `harbor_hf/benchmarks/deferred_low.json`.
+- **Repeats only for the live top 30**: 2nd/3rd attempts and AutomationBench only for rows in the live `index.json`
+  top 30 (2026-12-25 20:40). Ranks move: a pending spec for a row now well outside is a FAIL (defer it); a running one,
+  or a row at #31-35, is a WARN.
+- **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
+- **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
+  netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
+  (`ab-top30`, Pi only now).
+- **Licences**: Omko waits on a licence answer. Loyal-Puli-30B 1.0 is never published, and its later revision is never
+  relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
+  Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
+- **AutomationBench** runs with `AGENT=pi` only, 6 slots; scores stay private until the user says so (never print them).
+- **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
+  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
+- **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
+  request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
+- **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
+- **Queue order** (2026-12-27 10:00): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap rows > rep3.
+  Deferred specs launch last by design.
+
+## 3. Setup is right
+
+- **Interleaved thinking**: the reasoning-history preflight runs in FAIL mode (`REASONING_HISTORY_MODE` unset or
+  `fail`) and logs `Reasoning history: keep`. For a new row, run `python scripts/check_template.py --row <key>` first.
+  Fermion has no render endpoint: its keep comes from the offline render at the probe.
+- **Engine and build per row** (model cards; 2026-12-25 21:00, 2026-12-26 19:40 / 22:45):
+  - Sabi-Noema 1.5: llama.cpp cbe28bb3c with the card's LoopRes patch (`loopres-cbe28bb` build);
+  - Puli 1.5: the patched vLLM (`VLLM_GIT_REF` ae66c5e) with `VLLM_UNPACK=1` and the patched chat handling;
+  - Hy4.1 INT4: vLLM with DFly speculation off;
+  - AngelSlim Hy4.1 GGUF (when allowed): llama.cpp PR #32517 build;
+  - Muse Glimmer on vLLM for AutomationBench: `AB_PI_STRING_ARGS` in `evals/api/ab_pi.py`;
+  - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
+  - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
+  - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.
+- **Sampling**: the card's recommended settings, or the server default known and recorded in models.yaml.
+- **Job env**: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`; `TRACES_REPO` under `OpenEvals/` and private;
+  `GIT_REF` committed and pushed (on the work branch); code archive under 200,000 base64 chars;
+  `PI_BASH_TIMEOUT_S=1800`; Pi retries provider 429s. Jobs launched before a fix keep their old code (WARN);
+  a pending spec at an old ref is a FAIL.
+- **Health from logs**: empty or unparsed replies, Body Timeouts, server errors or crashes, provider 429s, tool-argument
+  validation errors, step-cap outliers (AutomationBench at 50 steps), loops of identical tool calls (from traces:
+  `python -m scripts.verify.loopscan`). A loop where prompt tokens grow turn over turn is the model's own behaviour.
+- **Suspiciously high scores**: read some passing traces before publishing.
+- **Before any publish** (README "Memory figures before every publish"):
+  - `scripts/space_memory_check.py` exits 0;
+  - GigaChat's hand-set `unscored_tasks` restored from the live file;
+  - costs and tokens merged, never overwritten;
+  - upload with `parent_commit` = the live sha the files were built on;
+  - Playwright hover check (light, dark, iPhone): the card names the hovered model;
+  - chart "Download image" PNGs contain no description text.
+
+## Not automated (judgment)
+
+- Whether a loop or a low score is the model or the harness: read traces.
+- Whether a high score is real: read traces.
+- Whether a probe's tok/s and score are "sane" for a new engine.
+- Whether the card's sampling matches what models.yaml sets: read the card.

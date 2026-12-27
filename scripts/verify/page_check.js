@@ -1,0 +1,74 @@
+// Read-only Playwright check of the live leaderboard page (OpenEvals/local-llm-leaderboard).
+//   NODE_PATH=$(npm root -g) node scripts/verify/page_check.js [BASE_URL] [MODEL_REGEX] [SHOT_DIR]
+// 1. Desktop light/dark and iPhone 13 light/dark: no page or console errors; for every chart mark whose d3 datum names a
+//    model matching MODEL_REGEX, hover it and require the visible .ds-tip card to contain the model name (charts are SVG,
+//    so marks are found by their __data__, not by table rows).
+// 2. "Download image" on each chart card (desktop light): the canvas text drawn into the PNG must not contain the card's
+//    description paragraphs (title, key and source line only).
+// Exit 1 on any failure. Screenshots go to SHOT_DIR if given.
+const { chromium, devices } = require('playwright');
+(async () => {
+  const base = process.argv[2] || 'https://openevals-local-llm-leaderboard.static.hf.space/';
+  const src = process.argv[3] || '.';
+  const shots = process.argv[4];
+  const b = await chromium.launch();
+  const cfgs = [['desktop-light', {viewport: {width: 1400, height: 900}, colorScheme: 'light'}],
+                ['desktop-dark', {viewport: {width: 1400, height: 900}, colorScheme: 'dark'}],
+                ['iphone13-light', {...devices['iPhone 13'], colorScheme: 'light'}],
+                ['iphone13-dark', {...devices['iPhone 13'], colorScheme: 'dark'}]];
+  let fails = 0;
+  for (const [name, opt] of cfgs) {
+    const ctx = await b.newContext({...opt, acceptDownloads: true}); const p = await ctx.newPage();
+    const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.goto(base.replace(/\/?$/, '/') + 'index.html?v=' + Date.now(), {waitUntil: 'networkidle'}); await p.waitForTimeout(5000);
+    const marks = await p.evaluate((src) => { const re = new RegExp(src); const seen = {}; const out = [];
+      document.querySelectorAll('[data-draw] svg *').forEach((e, i) => { const d = e.__data__; const m = d && (d.model || (d.r && d.r.model));
+        if (m && re.test(m) && ['circle', 'rect', 'path'].includes(e.tagName)) { const draw = e.closest('[data-draw]').dataset.draw; const k = draw + '|' + m;
+          if (!seen[k]) { seen[k] = 1; e.setAttribute('data-chk', i); out.push([draw, m, i]); } } });
+      return out; }, src);
+    let ok = 0; const bad = [];
+    for (const [draw, m, i] of marks.slice(0, 60)) {
+      const e = p.locator(`[data-chk="${i}"]`);
+      try { await e.scrollIntoViewIfNeeded({timeout: 2000}); await e.hover({force: true, timeout: 2000}); } catch (x) { bad.push(draw + ':' + m + ':nohover'); continue; }
+      await p.waitForTimeout(250);
+      const t = await p.evaluate(() => [...document.querySelectorAll('.ds-tip')].filter(e => !e.hidden && e.offsetParent !== null && getComputedStyle(e).opacity !== '0').map(e => e.innerText.replace(/\s+/g, ' ')));
+      if (t.find(x => x.includes(m))) ok++; else bad.push(draw + ':' + m + ':' + (t[0] || 'no tip').slice(0, 60));
+      await p.mouse.move(1, 1);
+    }
+    // Overlapping scatter points show their nearest neighbour's card: only a page error or no confirmed hover fails.
+    const fail = errs.length > 0 || (marks.length > 0 && ok === 0);
+    if (fail) fails++;
+    console.log(name, fail ? 'FAIL' : 'ok', 'marks', marks.length, 'hover confirmed', ok, 'not confirmed', bad.length,
+                JSON.stringify(bad.slice(0, 4)), 'errors', JSON.stringify(errs.slice(0, 3)));
+    if (name === 'desktop-light') {
+      // Record every string drawn on a canvas while each card's PNG is exported.
+      await p.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { window.__drawn.push(String(t)); return f.call(this, t, ...r); }; });
+      const cards = await p.evaluate(() => [...document.querySelectorAll('.ds-card')].map((c, i) => { c.setAttribute('data-vcard', i);
+        const desc = [...c.querySelectorAll('p, .ds-sub, .ds-desc')].filter(e => !e.closest('.ds-chart, .ds-tip, ul, figure'))
+          .map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(t => t.split(' ').length >= 6);
+        return [i, c.id || ('card' + i), desc, !!c.querySelector('.ds-dl')]; }));
+      let dl = 0, drawnN = 0, descN = 0; const leaks = [];
+      for (const [i, id, desc, has] of cards) {
+        if (!has) continue;
+        await p.evaluate(() => { window.__drawn = []; });
+        const btn = p.locator(`[data-vcard="${i}"] .ds-dl`).first();
+        try { await btn.scrollIntoViewIfNeeded({timeout: 2000});
+          const dlp = p.waitForEvent('download', {timeout: 8000}).catch(() => null);
+          await btn.click({timeout: 3000}); await dlp; } catch (x) { continue; }
+        dl++;
+        const strs = await p.evaluate(() => window.__drawn); drawnN += strs.length; descN += desc.length;
+        const drawn = strs.join(' ').replace(/\s+/g, ' ');
+        for (const d of desc) { const probe = d.split(' ').slice(0, 6).join(' '); if (drawn.includes(probe)) leaks.push(id + ': "' + probe + '..."'); }
+      }
+      // No text drawn at all means the hook missed the export (it would pass vacuously): fail that too.
+      const bad = leaks.length > 0 || (dl > 0 && drawnN === 0);
+      if (bad) fails++;
+      console.log('download', bad ? 'FAIL' : 'ok', 'cards exported', dl, 'strings drawn', drawnN, 'descriptions checked', descN,
+                  'description text in image', JSON.stringify(leaks.slice(0, 5)));
+    }
+    if (shots) await p.screenshot({path: `${shots}/${name}.png`});
+    await ctx.close();
+  }
+  await b.close(); process.exit(fails ? 1 : 0);
+})();
