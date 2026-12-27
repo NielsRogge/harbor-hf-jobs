@@ -811,7 +811,9 @@ AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "n
 # tcap-nvfp4-xhigh is in the list. Muse, Qwen3.8 (q38fn), Sabi, Flint, Nanbeige and LFM3 rows are unchanged (at their top
 # level or without an effort setting). API rows (user, same message): api-qwen4-xhigh2 (Qwen4 at real xhigh; api-qwen4 and
 # api-qwen4-xhigh both ran at high, so this one AutomationBench run stands for both) and api-inkling-xhigh, ~$2-10 each.
-AB_REST_LAUNCHED_HIGH = ("quasar-q8", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "quasar-q4xl", "gsq-iq3s")
+AB_REST_LAUNCHED_HIGH = ("quasar-q8", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "quasar-q4xl", "gsq-iq3s",
+                         # launched 20:57-21:06, while the switch was being merged (PR #182)
+                         "swift-fp8", "ablit-q4", "quasar-q4km", "qwen4-q4", "qwen4-q2")
 AB_REST_DROPPED = ("tcap-nvfp4",)
 AB_REST_EFFORT = {k: t for t, k in EFFORT_BASE.items()
                   if k in AB_REST and k not in AB_REST_LAUNCHED_HIGH and not k.startswith("api-")}

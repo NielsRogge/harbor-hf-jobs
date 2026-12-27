@@ -3046,9 +3046,9 @@ ORDER (user): fix > ab-pi-top30 > requests > rep2 > tb41-gap > ab-pi-frontier > 
 effort-qwen4 > effort-inkling (verify QUEUE_ORDER). Submit list: ... tb41-pv2-rest effort-nemo-tb21-pi effort-nemo-deepswe-pi ab-pi-rest
 effort-dsf-* effort-qwen4-* effort-inkling-* (TB 2.1 suite of each family before its DeepSWE one). No new models queued now.
 AUTOMATIONBENCH AT TOP EFFORT (supersedes the 2026-12-25 21:30 default-effort decision for new runs): every ab-pi-rest row not launched by
-20:51 runs as its top-effort twin (NemoChonk GSQ max; Qwen4 family and Inkling xhigh); Muse, Qwen3.8 (q38fn-iq1), Sabi, Flint, Nanbeige,
-LFM3 unchanged. Already launched at high and left running: quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8, quasar-q4xl, gsq-iq3s
-(tcap-fp8-xhigh at xhigh). tcap-nvfp4 dropped from ab-pi-rest (its xhigh twin is there). AutomationBench runs that ran at high before
+the swap runs as its top-effort twin (NemoChonk GSQ max; Qwen4 family and Inkling xhigh); Muse, Qwen3.8 (q38fn-iq1), Sabi, Flint, Nanbeige,
+LFM3 unchanged. Already launched at high and left running (AB_REST_LAUNCHED_HIGH): quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8, quasar-q4xl,
+gsq-iq3s (by 20:51), swift-fp8, ablit-q4, quasar-q4km, qwen4-q4, qwen4-q2 (20:57-21:06, PR #182); tcap-fp8-xhigh finished at xhigh. tcap-nvfp4 dropped from ab-pi-rest (its xhigh twin is there). AutomationBench runs that ran at high before
 the policy stay as they are (reruns at top effort are for the user to decide): ab-pi-top30 api-dsf (provider default), nemogsq-iq2xxs,
 dsf-iq1s, nemo-q4-gt, nemo-mxfp4, nemo-q8-gt, dsf-q2kxl, dsf-iq2xxs, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s (all high), ab-pi-probe
 qwen4-q8 (high). ab-pi-frontier rows are all Muse (xhigh = top). API AB rows (user):
