@@ -497,6 +497,12 @@ SUITES["hy41-tb41-pi-fix2"] = dict(SUITES["hy41-tb41-pi-fix"], fix_part=2)
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
                                  rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"))
+# TB 4.1 first attempts for the rows that entered the index top 30 since (REPEAT_TOP30_B) and have no TB 4.1 run yet (user,
+# 2026-12-27 ~09:55: "queue them ahead of the 3rd attempts"); all have TB 2.1 >= 20%. Hy4.1-flash INT4 is left out (its
+# hy41-tb41-pi run is on the board). Same terms as gap-tb41-pi (models.yaml settings, one job each, not priority);
+# submitted after the rep2 suites and before the rep3 ones, so they launch ahead of the 3rd attempts. Jobs gap2-tb41-pi-<row>.
+SUITES["gap2-tb41-pi"] = dict(SUITES["gap-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows(
+    "muse15ora-3p1", "muse15ora-2p5", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq2xxs")])
 # Space model requests #63 and #68 (user, 2026-12-25 ~21:00: "Queue #63 and #68"): first attempts on DeepSWE (all 113, 4 jobs
 # each; ROW_TASKS) and TB 2.1 with Pi, not priority (like the current first attempts), submitted ahead of the top-30 repeats.
 # ISTA-DASLab NemoChonk GSQ-RCO IQ3_S / IQ2_XXS and Ora Computing's Qwen4 2.6bpw, all on rtx-pro-6000. TB 4.1 only if TB 2.1

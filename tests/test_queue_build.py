@@ -50,6 +50,17 @@ class TB41GapSuitesTest(unittest.TestCase):
         self.assertEqual(gap["subset"], "terminal-bench-4.1-50.txt")
         self.assertTrue({"gap-tb41-pi", "gapnanb-tb41-pi"} <= set(BOARDS["tb41"]["suites"]))
 
+    def test_gap2_suite_is_the_new_top30_rows_without_tb41(self):
+        """2026-12-27: TB 4.1 first attempts for the REPEAT_TOP30_B rows, as gap-tb41-pi, minus Hy4.1 (already run)."""
+        from scripts.build_leaderboard.runs import BOARDS
+        from scripts.queue_suites import REPEAT_TOP30_B, SUITES
+        gap, gap2 = SUITES["gap-tb41-pi"], SUITES["gap2-tb41-pi"]
+        self.assertEqual([k for k, _, _ in gap2["rows"]], [k for k in REPEAT_TOP30_B if k != "hy41f-int4"])
+        self.assertTrue(all(p == 1 for _, _, p in gap2["rows"]))
+        self.assertFalse(gap2["priority"] or gap2.get("defer"))
+        self.assertEqual({k: v for k, v in gap2.items() if k != "rows"}, {k: v for k, v in gap.items() if k != "rows"})
+        self.assertIn("gap2-tb41-pi", BOARDS["tb41"]["suites"])
+
 
 class NightFixSuitesTest(unittest.TestCase):
     """2026-12-25: off keys for one suite of a row, and the two DeepSWE fix suites."""
