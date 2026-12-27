@@ -75,7 +75,9 @@ class NightFixSuitesTest(unittest.TestCase):
         if key in {p[2] for p in plan_parts(suite, cfg)}:
             return True
         m = re.fullmatch(r"(.+)-([1-9][0-9]*)", key)
-        return bool(cfg.get("row_tasks") and m and m[1] in [r[0] for r in cfg["rows"]])
+        # a fix suite with max_part splits a row by its FIX_TASKS file the same way (e.g. tb41-pv2-rest__<row>-2)
+        split = cfg.get("row_tasks") or (cfg.get("fix") and cfg.get("max_part"))
+        return bool(split and m and m[1] in [r[0] for r in cfg["rows"]])
 
     def test_off_keys_name_existing_specs_only_in_their_suite(self):
         from scripts.queue_suites import OFF_KEYS, OFF_QUEUE
@@ -185,8 +187,10 @@ class MorningFixSuitesTest(unittest.TestCase):
         for k in ("rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
                   *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9))):
             self.assertIn(k, OFF_KEYS)
-        # approved before the top-30 rule: stay queued
-        self.assertFalse([k for k in OFF_KEYS if k.startswith("tb41-pv2-rest__")])
+        # approved before the top-30 rule, then dropped by the user (2026-12-27): off too
+        for k in ("tb41-pv2-rest__qwen4-piad-q8", "tb41-pv2-rest__muse15ac-iq2xxsrm-1", "tb41-pv2-rest__muse15ac-iq2xxsrm-2"):
+            self.assertIn(k, OFF_KEYS)
+        self.assertNotIn("tb41-pv2-rest__qwen4-q2", OFF_KEYS)
 
     def test_rep3_deepswe_fix_dsfgsq_iq2xxs(self):
         from scripts.queue_suites import SUITES

@@ -729,6 +729,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # off; their earlier attempts stay on the boards. Nothing was running, so nothing was cancelled.
             "rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
             *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9)),
+            # 2026-12-27 ~11:45 (user: "Ok"): the TB 4.1 2nd-attempt remainders of two rows outside the index top 30
+            # (Uncensored IQ2_XXS_RM #40, Qwen4 PIAD Q8_0 #68), queued before the top-30 rule, are dropped. Neither was running.
+            "tb41-pv2-rest__qwen4-piad-q8", "tb41-pv2-rest__muse15ac-iq2xxsrm-1", "tb41-pv2-rest__muse15ac-iq2xxsrm-2",
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
