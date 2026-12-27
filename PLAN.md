@@ -2426,3 +2426,32 @@ pwntools], muse15-q5kxl [scc]; nemogsq_iq3s_fix.json += muse15ora-3p1 [quill, sq
 NEW CONTROLLER 6b3064b0b24e6835cb6e6c89 (dry 6b306483; same 4 sources recovered), READY 01:07, 245 specs (submit sends only unfinished
 specs, so the count falls as rows end). Later swap scripts: start from swap_c0055.sh (keeps hy41ag-probe and every earlier assertion).
 Watch: quill-shared-toolbar-focus and sqlite-utils-safe-import-checkpoints hung in several runs; wdm-design may hang again in its reruns.
+
+00:38 CHECK (2026-12-27, overnight; Space 92616346, built on 77ad6280; PR #149; scripts <scratchpad>/c0038, yesterday's c0038 moved to
+c0038_1226). PUBLISHED: NemoChonk GSQ-RCO IQ3_XXS DeepSWE 63.1% (111/113; rq-deepswe-pi-nemogsq-iq3xxs-1..4 on H200, 19.6 H200-h;
+score file final_v8_PI-NEMOGSQ-IQ3_XXS.md; experts_gb 32.74) and IQ2_S 61.3% (111/113; 18.4 H200-h; experts_gb 29.91); index
+#16 (72.45) and #25 (70.4), both in the top 30 (repeat candidates). viz/build_rows.py += PI-NEMOGSQ-IQ3_XXS / -IQ2_S (LC: H200), costs
+via collect_pigpu_tr2.py (NemoChonk tokenizer). DeepSeek GSQ-RCO IQ1_S DeepSWE attempt 3 complete (61.1; index 65.15 -> 64.05, #33).
+TB 4.1 attempt-3 tasks so far (DSF Q2_K_XL 39.7, Muse 1.5 Q8_0 30.0 / UD-Q4_K_XL 27.7, Q38FN Q2 10.0); Muse 1.5 GSQ-RCO IQ3_S TB 4.1
+(49/50, 24.5) held back until tb41-pv-muse15gsq-iq3s-fix ends. index.html: NemoChonk GSQ-RCO note updated. GigaChat unscored_tasks
+kept (grade_results_json overwrote them: restored from live). Memory guard ok; Playwright live (static URL) light/dark desktop +
+iPhone 13: no JS errors, both rows on the DeepSWE default set (hover card not captured by the script's selector).
+IQ2_XS: 109/113 (gql, langchain, pwntools verifier timeouts; kombu-single-active sandbox death) -> fix suite: PR #149 (rq-deepswe-pi-fix
+cpu-xl for those tasks) + <scratchpad>/nemogsq_iq3s_fix.json += nemogsq-iq2xs (backup .bak-c0038). SWAP swap_c0038.sh (from swap_c0055.sh,
+rq fix assertion by key): NEW CONTROLLER 6b30678d1ba84414f298aa66 (dry 6b3067611ba84414f298a9ff; 240 specs, ~159 KiB), READY 01:19,
+sources retired, one controller (replaced 6b3064b0). Job rq-deepswe-pi-nemogsq-iq2xs-fix (rtx-pro-6000, priority) waits for a GPU.
+NOT PUBLISHED: AngelSlim Hy4.1 Q4_K_M probe (8/8 TB 2.1, same 8/8 as the INT4 row on those tasks; probe only). api-dsf rep3 TB 4.1:
+fix 49/50, vpp-loss-divergence still in its agent run (8h limit, ~03:00); fix-2 done. Puli 1.5 TB 4.1 fix running (4 done). Muse 1.5 Ora:
+TB 2.1 3.1bpw 81/88, 2.5bpw 73/88 running; DeepSWE 3.1bpw waits for rq-deepswe-pi-muse15ora-3p1-fix. Neutrino-2: TB 2.1 18/88 scored (3
+pass, 8 agent timeouts), no server errors.
+NEUTRINO-2 DEEPSWE LOOPS (proposal for the user, no action): 12 trials finished, all 0 and all at the 13,500 s agent limit; traces show
+the model repeating one identical tool call + reasoning for thousands of turns (kombu: 3,235 identical calls from turn 53; obsidian: 1,473
+from turn 110) although the tool results come back. Served with FERMION_TOOL_LOOP_CUT=0. At ~3.75 h per round of 4 the 24 h parts end at
+~24 of 28 tasks. Small model (4.8 GB): low-score rule says run to the end; not cancelled.
+LOW SCORES: no deferral, no cancels (tcap-nvfp4-xhigh 4/41 = 9.8%; muse15ac-gsqiq2xxss 1/24 small; rep3-tb41 q38fn-q2 1/15 < 25 tasks).
+HANGS (quill / sqlite-utils / wdm-design, to verify): harbor_hf/hf_exec.py _detached_exec: on the agent timeout's CancelledError it awaits
+asyncio.shield(kill_session()), and every poll/kill is an uncancellable asyncio.to_thread(sbx.run, ...). Sandbox.run streams NDJSON with a
+70 s read timeout that the server's 15 s pings keep resetting, so a sandbox whose command never reports an exit keeps the thread (and
+the trial) waiting past both timeouts. Not changed.
+Pre-existing test failure on the work branch since #148: test_off_keys_name_existing_specs_only_in_their_suite (part keys in OFF_KEYS).
+GPU H200 50/50, RTX 15/15 (01:30). Busy slots 65% (141/216, 57 jobs; Neutrino-2 fermion has no metrics). rq-deepswe-pi-nemogsq-iq2xs-fix launched on H200 (01:2x). 0-busy tails for the hourly sweep to judge (not yet 45 min verified): rep2 muse15-q5kxl-6, rq muse15ora-2p5-2; gap-tb41 muse15-q5kxl and the muse15gsq-iq3s fix at ~4%.
