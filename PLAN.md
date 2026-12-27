@@ -2782,3 +2782,34 @@ running. NEUTRINO-2 TB 2.1 (6b30252f) still running: 76/88 finished, 10 of 74 sc
 (apply_n2_space.py + fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording).
 GPU H200 50/50, RTX 15/15 (12:38 verify; controller 13:15). Busy slots 53% (117/222, 54 jobs). QUEUE 112 pending at 13:15
 (RTX ~73 h at 15; H200 fed by spill). AUTOMATIONBENCH: publish_ab.sh exit 3 (28 of 31 rows at 300/300). Scores not here.
+
+13:40 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR THE NON-TOP-30 FRONTIER ROWS (user: "yes, queue them and keep tonight's
+publish"; PR #164, merged into this branch at dfc36653). Frontier = index vs minimum VRAM, local runs, broken quants out, as the
+Space draws it (live page of the 12:56 publish, 4777ce54; script <scratchpad>/abfr/tools/front.js). Its rows outside the top 30:
+LFM3 1.7B QAD-Q4_0 and Q8_0 (#97, #94; SKIPPED, user agreed: too small to score), Loyal Puli 1.5 Ternary (puli15, #93), Muse 1.5
+Uncensored GSQ-RCO IQ2_XXS_S (muse15ac-gsqiq2xxss, #80), Magnitude IQ2_XXS (muse15mag-iq2xxs, #50), Uncensored IQ2_XXS_RM
+(muse15ac-iq2xxsrm, #40); then the frontier enters the top 30 (GSQ-RCO IQ2_XS #28, Ora 2.5bpw #15, ...). No other non-top-30 row.
+None of the four was in any AutomationBench suite. NOTE: Ora 3.1bpw (#10) and Ora 2.5bpw (#15) are top-30 frontier rows with NO
+AutomationBench run (AB_TOP30 predates them); not queued, not asked.
+NEW SUITE ab-pi-frontier (scripts/queue_suites.py AB_FRONTIER): same terms as ab-pi-top30 (AGENT=pi, the 300-task subset, 50-response
+cap, string arguments where the vLLM parser decodes all (Puli: muse_glimmer, automatic), private OpenEvals/automationbench-local-results,
+JOB_TIMEOUT 48h, not priority); serving = each row's index spec (env equal to puli15-deepswe-pi / mag-tb21-pi / gap-tb41-pi except
+benchmark keys): puli15 on one H200 (patched vLLM ae66c5e, VLLM_UNPACK, puli_credit middleware), the three Muse GGUFs on one RTX PRO
+6000; N_CONCURRENT 4 = the row's server slots, as ab-pi-top30's one-GPU rows (6 only for API / 2-GPU rows). Estimate ~4-5 h per row
+on one GPU (ab-pi-top30 one-GPU Muse rows took 3.8-5.2 h): ~13-15 RTX GPU-h + ~5 H200 GPU-h. Jobs ab-pi-frontier-<row>.
+ORDER: submit line ... rep2-deepswe-pi rep2-tb21-pi gap2-tb41-pi ab-pi-frontier rep3-deepswe-pi ... (rebuild_submit_wt.sh + build line,
+backup .bak-c1340). Controller sort (non-deferred): ab-pi-frontier at 984-987 of 1415, after the last rep2/gap2/rq/fix spec (983),
+before the first rep3 spec (988). verify 2.8 on the live queue: "rep2 > tb41-gap > ab-pi-frontier > rep3".
+VERIFY (PR #164): 2.2 accepts exactly these four rows in ab-pi-frontier outside the top 30 (rules.TOP30_EXCEPTIONS, INFO; LFM3 not);
+2.8 has the ab-pi-frontier category; 2.5 accepts a one-GPU AutomationBench row at its server slots. RULES.md + tests updated.
+BOARD: tonight's AutomationBench publish does NOT wait for these rows: build_ab_json.py --require-done reads ab-pi-top30 + the
+ab-pi-probe row (31 rows) only (checked: rows_spec() = 31, none of the four); publish_ab.sh unchanged.
+NOTE FOR THE 3-HOURLY CHECK: after the AB board's first publish, add each FINISHED ab-pi-frontier row (300/300) to the AutomationBench
+board (build_ab_json.py: read ab-pi-frontier rows that are done, never gate on them), keeping the top-30 default view (frontier rows
+outside the default selection, as on the index charts). Scores stay out of PLAN and git.
+SWAP swap_c1340.sh (= swap_c1250.sh, gap2 submit-order assertion now with ab-pi-frontier, + check that the 4 ab-pi-frontier specs exist
+with the right flavor/terms/serving and sort between rep2/gap2 and rep3; run script swap_c1340_run.sh edits rebuild_submit_wt.sh under
+swap.lock): NEW CONTROLLER 6b311411de475a52db2d17b9 (dry 6b3113f8de475a52db2d17a8; ~158 KiB, head dfc36653), READY 13:35, sources
+retired 13:35, one controller (replaced 6b310ae8). FIRST LAUNCH: ab-pi-frontier puli15 on h200 at 13:37 (6b311493). The three RTX rows
+wait for the remaining rep2/gap2 RTX specs (or an H200 spill slot). verify --only worth 13:37: PASS 8, WARN 0, FAIL 0. H200 50/50,
+RTX 15/15.
