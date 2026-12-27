@@ -2499,3 +2499,15 @@ APPLIES FROM THE NEXT CONTROLLER SWAP (no swap made for it). Also fixed: test_of
 accepts part keys (<row>-<n>) of row_tasks suites, still fails on a missing row or a part of a single-job suite.
 
 01:55 2026-12-27: IDLE RULE REFINED (orchestrator): the 00:08 sweep cancelled 7 jobs whose trials were still inside their agent limits (agents waiting on their own long/hung tool calls: a Playwright script, a python heredoc, 600-900 s sleeps in wdm-design). From now on a job counts as idle only if its server is dead, or it has 0 busy slots / no requests for 45+ min AND every running trial is past its agent timeout + 30 min (or all trials are done and it is not uploading). Long tool calls inside the agent limit are left to the agent timeout. Sweep trigger and 3-hourly check use this rule. Open for the user: a per-call timeout for Pi bash tool calls (changes agent behaviour).
+
+03:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (one other team's l40s job not ours). Busy slots 57%
+(122/212, 57 jobs) + Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0308.txt. By the 01:55 rule no running job is idle
+(every 0-busy job still has a trial inside its agent limit: rep2 muse15gsq-iq3s-6/7/8, meta-nvfp4-6, q5kxl-6 at 13/14; gap-tb41 iq3xxs
+49/50; the iq3s/meta-nvfp4/puli15 TB 4.1 fixes; rep2-deepswe-pi-fix muse15-q5km). gap-tb41 muse15-q5kxl (6b2f2ff6) hit its 24 h limit
+at 03:09 (ERROR "Job timeout", key ended; 48/50, 46 scored, live results in the traces repo): gap_tb41_fix.json += muse15-q5kxl
+[interleaved-vigenere (RuntimeError), mvcc-lsm-compaction (VerifierTimeout), vpp-loss-divergence, wdm-design (cut)] -> tb41-pv-muse15-q5kxl-fix.
+SWAP swap_c0308.sh (from swap_c0038.sh + q5kxl fix assertion; hy41ag-probe kept): NEW CONTROLLER 6b30854eb24e6835cb6ec379 (dry
+6b30851e1ba84414f298f642; 211 specs, ~158 KiB), READY 03:26, sources retired, replaced 6b30678d. It runs the work-branch head, so PR #150
+(sandbox call deadlines) applies to jobs it launches from now on. The fix launched 03:27 on h200 (6b30858b). Orphaned sandboxes
+cancelled (parent ended): 6b301cdf wdm + 6b3012d2 vpp (q5kxl), 6b3038d7 (nemogt-tb41 nemo-q8-gt, timed out), 6b302416 (cancelled
+gap muse15meta-nvfp4).
