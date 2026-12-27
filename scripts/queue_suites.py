@@ -226,6 +226,12 @@ REPEAT_ROWS = ["api-dsf", "dsf-q2kxl", "dsf-iq2xxs", "muse15-q8", "dsf-iq1s", "m
 REPEAT_TOP30 = ["dsfgsq-iq2xxs", "nemo-q4-gt", "nemo-mxfp4", "muse15-q5km", "nemo-q8-gt", "muse15-q5kxl", "dsfgsq-iq1m",
                 "muse15gsq-iq3s", "muse15meta-nvfp4", "muse15gsq-iq3xxs", "muse15gsq-iq2xs", "muse15gsq-iq2s", "api-glm54",
                 "dsfgsq-iq1s", "muse15ac-iq3xxs", "tcap-nvfp4-xhigh"]
+# Rows that entered the index top 30 since (Space index.json of 2026-12-27 07:13, overnight queue fill-up within the same
+# approval): attempts 2 and 3 on both benchmarks, first-attempt settings (rq-* / hy41-* suites, models.rows). Index order
+# after the rows the overnight brief named first (Muse 1.5 Ora 3.1/2.5bpw, NemoChonk GSQ-RCO IQ3_XXS/IQ2_S/IQ2_XS).
+REPEAT_TOP30_B = ["muse15ora-3p1", "muse15ora-2p5", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs", "nemogsq-iq3s",
+                  "hy41f-int4", "nemogsq-iq2xxs"]
+REPEAT_TOP30 = REPEAT_TOP30 + REPEAT_TOP30_B
 _TOP30_SETTINGS = {k: s for k, s, _ in models.rows(*REPEAT_TOP30)}
 REPEAT_ROWS = REPEAT_ROWS + REPEAT_TOP30
 # Their TB 2.1 first attempt (n3-tb21-pi, parts 4 from models.yaml, no task subset) ran all 88 tasks in each of its 4
