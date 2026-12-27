@@ -460,6 +460,10 @@ SUITES["gap-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, rows=[(k, s,
 # 2026-12-26 21:38 check: Puli 1.5's gap run (gap-tb41-pi-puli15) hit the 24h job limit at 32 of 50 scored (16 tasks never
 # started, 2 lost to "HF sandbox unreachable"); small model (7.6 GB), so it runs to the end: those 18 tasks rerun as
 # tb41-pv-puli15-fix (FIX_TASKS += "puli15"), same serving (one H200).
+# 2026-12-27 00:08 idle sweep (overnight decision): gap-tb41-pi-muse15gsq-iq3s (49/50 scored) and -muse15meta-nvfp4 (46/50:
+# 3 "HF sandbox unreachable") sat on their last task, wdm-design, with 0 model requests for 70+ min (all other slots empty),
+# ~20h into their 24h limit. Both taken off the queue (OFF_KEYS) and cancelled, results kept; their unscored tasks rerun as
+# tb41-pv-<row>-fix (FIX_TASKS += both rows), same serving (one RTX PRO 6000 each).
 SUITES["gap-tb41-pi-fix"] = dict(SUITES["gap-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True)
 # 2026-12-26 ~09:50: Hy4.1-flash INT4's TB 4.1 run (hy41-tb41-pi) ended at 46 of 50 scored, two under the board's 48: sandbox
 # deaths ("HF sandbox unreachable" x2, a missing reward file) and an environment build that failed (atrx-vep-crispr's Dockerfile
@@ -671,6 +675,7 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
             "ab-pi-top30__muse15meta-nvfp4",  # string arguments decoded by vLLM's tool parser: reruns as ab-pi-top30-r2
+            "gap-tb41-pi__muse15gsq-iq3s", "gap-tb41-pi__muse15meta-nvfp4",  # idle on wdm-design: tb41-pv-<row>-fix
             *AB_AUTOBENCH_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
