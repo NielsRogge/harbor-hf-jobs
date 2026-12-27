@@ -34,7 +34,7 @@ FILLERS = (
     "2nd/3rd attempts (DeepSWE-113 + TB 2.1) for index top-30 rows that lack them (REPEAT_TOP30*, scripts/queue_suites.py)",
     "TB 4.1 first attempts for index rows with TB 2.1 >= 20% and no TB 4.1 run (gap-tb41-pi / gap2-tb41-pi)",
     "fix suites for unscored tasks (24 h limits, sandbox deaths, verifier timeouts)",
-    "TB 4.1 3rd attempts (rep3-tb41-pi) for top rows",
+    "TB 4.1 2nd/3rd attempts (rep2-tb41-pi / rep3-tb41-pi) for top rows",
     "missing benchmark/quant pairs of rows already on the boards",
     "AutomationBench with Pi (ab-pi-top30) for top-30 rows without it",
 )

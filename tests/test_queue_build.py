@@ -316,15 +316,33 @@ class PauseAbAndTB41RepeatsTest(unittest.TestCase):
 
 
     def test_rep3_tb41_rows_take_their_first_attempt_settings(self):
-        from scripts.queue_suites import REPEAT_TB41, SUITES
+        from scripts.queue_suites import REPEAT_TB41, REPEAT_TB41_B, SUITES
         cfg = SUITES["rep3-tb41-pi"]
         self.assertEqual(cfg["subset"], "terminal-bench-4.1-50.txt")
         self.assertFalse(cfg["priority"])
         self.assertIn("JOB_TIMEOUT=48h", cfg["env"])
         self.assertEqual(cfg["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"), SUITES["tb41-pv"]["env"])
-        self.assertEqual([k for k, _, _ in cfg["rows"]], REPEAT_TB41)
+        self.assertEqual([k for k, _, _ in cfg["rows"]], REPEAT_TB41 + REPEAT_TB41_B)
         first = {k: s for suite in ("mag-tb41-pi", "new2-tb41-pi", "tb41-pv") for k, s, _ in SUITES[suite]["rows"]}
+        first_b = {k: s for suite in ("nemogt-tb41-pi", "gap-tb41-pi", "hy41-tb41-pi") for k, s, _ in SUITES[suite]["rows"]}
+        for k, s, parts in cfg["rows"]:
+            self.assertEqual((s, parts), ((first if k in REPEAT_TB41 else first_b)[k], 1), k)
+        self.assertEqual([p[3] for p in plan_parts("rep3-tb41-pi", cfg)],
+                         [f"rep3-tb41-pi-{k}" for k in REPEAT_TB41 + REPEAT_TB41_B])
+        self.assertNotIn("muse15mag-iq3xxs", REPEAT_TB41)
+
+    def test_rep2_tb41_rows_have_no_second_attempt_and_take_first_attempt_settings(self):
+        from scripts.queue_suites import REPEAT_TB41, REPEAT_TB41_B, SUITES
+        cfg = SUITES["rep2-tb41-pi"]
+        self.assertEqual({k: v for k, v in cfg.items() if k != "rows"},
+                         {k: v for k, v in SUITES["rep3-tb41-pi"].items() if k != "rows"})
+        self.assertEqual([k for k, _, _ in cfg["rows"]], REPEAT_TB41_B)
+        self.assertFalse(set(REPEAT_TB41_B) & set(REPEAT_TB41))
+        pv2 = {k for k, _, _ in SUITES["tb41-pv2"]["rows"]}
+        self.assertFalse(set(REPEAT_TB41_B) & pv2)  # attempt 2 is rep2-tb41-pi only where there is no tb41-pv2 run
+        first = {k: s for suite in ("nemogt-tb41-pi", "gap-tb41-pi", "hy41-tb41-pi") for k, s, _ in SUITES[suite]["rows"]}
         for k, s, parts in cfg["rows"]:
             self.assertEqual((s, parts), (first[k], 1), k)
-        self.assertEqual([p[3] for p in plan_parts("rep3-tb41-pi", cfg)], [f"rep3-tb41-pi-{k}" for k in REPEAT_TB41])
-        self.assertNotIn("muse15mag-iq3xxs", REPEAT_TB41)
+        self.assertEqual([p[3] for p in plan_parts("rep2-tb41-pi", cfg)], [f"rep2-tb41-pi-{k}" for k in REPEAT_TB41_B])
+        for k in ("nemo-q8-gt", "dsfgsq-iq2xxs", "dsfgsq-iq1m", "muse15gsq-iq2s"):
+            self.assertNotIn(k, REPEAT_TB41_B)
