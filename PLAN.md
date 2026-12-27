@@ -2830,3 +2830,34 @@ swap.lock 13:52-14:01): NEW CONTROLLER 6b311a2db24e6835cb6fdc5d (dry 6b3119fede4
 sources retired 14:01:59, one controller (replaced 6b311411). First launch after the swap: rep2-tb21-pi nemogsq-iq2xxs on h200 14:03
 (6b311abb). The Ora rows wait behind the remaining rep2/gap2 specs. verify --only worth 14:0x: PASS 8, WARN 0, FAIL 0. H200 50/50,
 RTX 15/15 (controller 14:02).
+
+15:38 CHECK (2026-12-27, user awake; Space 830f34d5, built on 0a8d6df1 (link-colour CSS and chart image exporter kept: no HTML
+republished); PRs #168 (merged, c52725e2) and this note; scripts <scratchpad>/c1538b (a 12-26 c1538 dir already existed, left as is)).
+VERIFY (python -m scripts.verify, 15:39): PASS 21, WARN 2, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit
+(by design). WARN 3.7: gap-tb41-res-fix dsfgsq-iq1m-1: server crash x1 (15:00 segfault), 4 trials ended on server_error; still running:
+when it ends, check whether the row reaches 48/50 and queue a small fix for its server-error tasks if not. 1.4: 10.4 h combined (RTX
+45 h, H200 fed by spill): no filler. 2.2: ranks 31-35 keep their repeats; no pending repeat at #36 or lower.
+PUBLISHED (830f34d5: index.json, ties.json, speed.json (meta only), tb41.json). Index (runs whose jobs all ended): NemoChonk GSQ-RCO
+IQ2_XS DeepSWE att. 2 (74.75 -> 74.0, #13 -> #15); GSQ-RCO IQ3_XXS DeepSWE att. 2 (72.45 -> 72.8, #18); Muse 1.5 Ora 2.5bpw DeepSWE att. 2
+(74.4 -> 74.0, #15 -> #14); Muse 1.5 GSQ-RCO IQ2_S DeepSWE att. 3 (69.0 -> 69.3, #30 -> #29; Magnitude QAD IQ3_XXS #29 -> #30); NemoChonk
+GSQ-RCO IQ3_S #14 -> #13 (unchanged score). Top-30 membership unchanged; 99 ranked. TB 4.1: Muse 1.5 GSQ-RCO IQ2_XS 50/50 14.0 (#23 of 78),
+ThinkingCap NVFP4 xhigh 50/50 8.0 (#42), Loyal Puli 1.5 49/50 2.0 (#73) complete after their gap fixes; attempt 3: DSF UD-Q2_K_XL 38.7
+(#4) and UD-IQ2_XXS 33.3 (#7) tasks so far (still running), Muse 1.5 UD-Q4_K_XL 27.0 (#13; rep3 job completed, 38 of 50 scored in
+attempt 3). DeepSWE and TB 2.1 boards unchanged (live results.json kept: GigaChat unscored_tasks untouched). verify --only setup
+--publish-dir: PASS 6 WARN 2 (3.5, 3.7) FAIL 0; memory guard ok. page_check.js live (light/dark desktop + iPhone 13): no JS errors,
+44/60 hovers confirmed, the others frontier-scatter overlaps (neighbour's card); downloads carry no description text.
+HY4.1-FLASH INT4 (#20) DEEPSWE ATTEMPTS 2 AND 3 ended at 108/113 graded each (< 110): PR #168, rep2-deepswe-pi-fix and
+rep3-deepswe-pi-fix += hy41f-int4 (5 tasks each: rep2 anko-default-function-arguments, pebble, kombu x2, pwntools; rep3 pebble,
+kombu-single-active-consumer-priority, koota-composite-trait-aspects, pwntools, termenv-preserve-ansi-resets), one H200 as the row,
+priority. FIX_TASKS files <scratchpad>/nemo_rep2_fix.json and rep3_fix_0938.json += hy41f-int4 (backups .bak-c1538).
+SWAP swap_c1538.sh (= swap_c1410.sh, head must contain c52725e2, rep2/rep3 fix key lists + hy41f-int4, + check of the two hy41 fix
+specs against their rows; run script swap_c1538_run.sh): NEW CONTROLLER 6b313b25b24e6835cb701008 (dry 6b313af6de475a52db2d4d65;
+~153 KiB, head c52725e2), READY 16:21:57, sources retired, one controller (replaced 6b311a2d); 69 pending. verify --only gpus,worth
+after the swap: PASS (1.8 with probes: busy 67%, Neutrino-2 /health ok); 1.4 9.8 h combined.
+LOW SCORES: no deferral, no cancels. dsfgsq-iq1s TB 4.1 3/34 = 8.8% (>= 5%), runs on; dsfgsq-iq1m 7/35 = 20%; Muse 1.5 Uncensored
+GSQ-RCO IQ2_XXS_S TB 4.1 2/44 = 4.5% (small model, exempt; fix running).
+HELD: Neutrino-2 TB 2.1 (6b30252f) still running: 85/88 finished, 83 scored, 13.25% so far; not published (apply_n2_space.py +
+fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording). TB 4.1 gap fix muse15ac-gsqiq2xxss running (row 44/50).
+dsfgsq iq1s / iq1m res-fix parts running (34 / 35 of 50 scored). rep3-tb41 dsf-q2kxl / dsf-iq2xxs running.
+GPU H200 50/50, RTX 15/15 (15:39 verify; controller 16:24). Busy slots 69% (156/226, 56 jobs) at 15:39. AUTOMATIONBENCH: publish_ab.sh
+exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S running, 239/300 in its log at ~16:00). ab-pi-frontier: all 6 rows running. Scores not here.
