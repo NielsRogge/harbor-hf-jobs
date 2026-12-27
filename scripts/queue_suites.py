@@ -667,6 +667,26 @@ SUITES["rep3-tb41-pi-fix"] = dict(SUITES["rep3-tb41-pi"], fix=True, fix_prefix="
 # (ModelServerError, ungraded). A second rerun of it (FIX_TASKS={"api-dsf": ["sound-change-cascade"]}): job
 # rep3-tb41-pi-api-dsf-fix-2 (fix_part=2), read after rep3-tb41-pi-api-dsf-fix by scripts/build_tb_json.py. Same serving.
 SUITES["rep3-tb41-pi-fix2"] = dict(SUITES["rep3-tb41-pi-fix"], fix_part=2)
+# TB 4.1 2nd and 3rd attempts for the index top-30 rows whose first TB 4.1 attempt is complete on the board (>= 48 of 50
+# scored) and that have no 2nd/3rd attempt yet (user-approved queue filler, 2026-12-27 18:38 check; Space index.json / tb41.json
+# @ 830f34d5, all with TB 2.1 >= 20%). Same settings, serving and flavor as the row's first attempt (nemogt-tb41-pi, gap-tb41-pi,
+# hy41-tb41-pi; NemoChonk -gt, NemoChonk MXFP4 and Hy4.1-flash INT4 on one H200, the Muse rows on one RTX PRO 6000), one job
+# per attempt like the first, JOB_TIMEOUT=48h as rep3-tb41-pi (agent limits per task unchanged). These rows have no tb41-pv2 run,
+# so attempt 2 is rep2-tb41-pi-<row> and attempt 3 rep3-tb41-pi-<row> (scripts/build_tb_json.py, runs.py BOARDS["tb41"]
+# ["repeats"]). Not priority: rep2-tb41-pi is submitted with the rep2 suites, the attempt-3 rows go at the end of rep3-tb41-pi.
+# Left out: first attempts short of 48 scored (nemo-q8-gt 41/50 and dsfgsq-iq2xxs 38/50 after the 24h limit, muse15gsq-iq2s
+# 44/50) and dsfgsq-iq1m (its tb41-res fix parts are still running).
+REPEAT_TB41_B = ["nemo-q4-gt", "nemo-mxfp4", "muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "hy41f-int4", "muse15meta-nvfp4",
+                 "muse15gsq-iq3xxs", "muse15gsq-iq2xs"]  # index order
+_TB41_FIRST_B = ("nemogt-tb41-pi", "gap-tb41-pi", "hy41-tb41-pi")
+
+
+def _first_tb41_settings(key):
+    return next(s for suite in _TB41_FIRST_B for k, s, _ in SUITES[suite]["rows"] if k == key)
+
+
+SUITES["rep2-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], rows=[(k, _first_tb41_settings(k), 1) for k in REPEAT_TB41_B])
+SUITES["rep3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], rows=SUITES["rep3-tb41-pi"]["rows"] + SUITES["rep2-tb41-pi"]["rows"])
 # AutomationBench with Pi (user, 2026-12-26: "I'd prefer to run AutomationBench with pi too"): a diagnostic probe of
 # evals/api/ab_pi.py (AGENT=pi), qwen4-q8 on one RTX PRO 6000 as its ab-probe auto-bench run (53.0% in 3.07 h), the same
 # subset, serving and 50-response cap, Pi's compaction at the row's context. Job ab-pi-probe-qwen4-q8, results next to the
