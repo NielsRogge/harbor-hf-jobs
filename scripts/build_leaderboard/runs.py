@@ -44,7 +44,7 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Sabi-Noema-1.5 Q8_0 (#82): published 2026-12-26 15:38 check; NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS (queued
               # 2026-12-26 ~11:10): TB 2.1 ended 15:57-17:27 UTC, 88/88 each, their DeepSWE parts still running)
               "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s",
-                             "nemogsq-iq2xs"},
+                             "nemogsq-iq2xs", "muse15ora-3p1", "muse15ora-2p5"},  # Muse 1.5 Ora: TB 2.1 ended 2026-12-27 before 03:38 UTC
               # Neutrino-2 (queued 2026-12-26 ~11:40): add "neutrino2" once its run is published
               "n2-tb21-pi": set()}
 
