@@ -59,8 +59,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # DeepSWE parts ended 01:22, 110/113 graded; TB 2.1 01:29) and Inkling API at xhigh (api-inkling-xhigh; DeepSWE
               # 23:02, 111/113; TB 2.1 01:46): published at the 2026-12-28 03:38 check. NemoChonk UD-Q4_K_XL at max
               # (nemo-q4-gt-max; TB 2.1 88/88 after effort-nemo-tb21-pi-fix, DeepSWE parts ended by 08:08, 110/113 graded):
-              # published at the 2026-12-28 09:38 check.
-              "effort-nemo-tb21-pi": {"nemo-mxfp4-max", "nemo-q4-gt-max"}, "effort-dsf-tb21-pi": {"api-dsf-max"},
+              # published at the 2026-12-28 09:38 check. NemoChonk UD-Q8_K_XL at max (nemo-q8-gt-max; TB 2.1 89/89, DeepSWE parts
+              # + effort-nemo-deepswe-pi-fix 113/113 graded): published at the 2026-12-28 15:38 check.
+              "effort-nemo-tb21-pi": {"nemo-mxfp4-max", "nemo-q4-gt-max", "nemo-q8-gt-max"}, "effort-dsf-tb21-pi": {"api-dsf-max"},
               "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"}}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
