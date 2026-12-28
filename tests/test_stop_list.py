@@ -83,22 +83,22 @@ class StopListTest(unittest.TestCase):
         st.refresh(force=True)  # fails
         self.assertFalse(st.read_ok)
         self.assertTrue(st.why(spec("s__x-2")))
-        self.assertFalse(st.blocking())
+        self.assertTrue(st.blocking())
         st.refresh(force=True)  # unchanged revision: no download, same list
         self.assertTrue(st.read_ok and st.why(spec("s__x")))
         self.assertTrue(any("keeping the last good list" in x for x in self.logs))
 
-    def test_cold_start_blocks_then_gives_up_loudly(self):
+    def test_cold_start_blocks_indefinitely(self):
         fetch = Mock(side_effect=RuntimeError("401"))
         st = self.make(fetch)
         st.refresh(force=True)
         self.assertTrue(st.blocking())
-        self.clock.t += q.STOP_COLD_WAIT - 1
+        self.clock.t += 3600
         st.refresh(force=True)
         self.assertTrue(st.blocking())
         self.clock.t += 2
-        self.assertFalse(st.blocking())
-        self.assertTrue(any("STOP LIST UNREADABLE" in x for x in self.logs))
+        self.assertTrue(st.blocking())
+        self.assertFalse(st.loaded)
         self.assertIsNone(st.why(spec("s__x")))
 
     def test_cold_start_ends_on_first_good_read(self):

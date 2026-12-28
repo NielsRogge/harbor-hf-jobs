@@ -54,3 +54,87 @@ active, then use `python scripts/consolidate_queue.py recover ID1 ID2 ID3` with 
 original IDs. Check the original digest and counts. Recovery uses the same queue keys and
 reconciles attempts from HF Jobs. It requires the source metadata and logs to remain readable.
 A combined job has no single worker archive and cannot itself replace the original IDs.
+
+## Live controls for new controller jobs
+
+Merging code leaves running controllers and workers unchanged. At the next planned
+controller start, use a fresh build for submit or the existing staged handoff procedure.
+A standby checks the manifest in its dry run and never acknowledges a revision.
+Keep the original worker jobs running during handoff.
+
+The private dataset `OpenEvals/eval-queue-control` must contain a valid `stop.json`.
+Use `python scripts/stop_list.py show` to check it. Only for a new dataset, use
+`python scripts/stop_list.py init` to seed an empty file. Restore a lost list from
+dataset history. A missing, malformed or unreadable list pauses new launches until
+the controller can read it. Existing workers continue.
+
+### Stop or release work
+
+```bash
+python scripts/stop_list.py add --row ROW --reason "requested pause"
+python scripts/stop_list.py wait --timeout 180
+python scripts/stop_list.py cancel --row ROW --dry-run
+python scripts/stop_list.py remove --row ROW
+```
+
+Adding an entry suppresses launches, retries and automatic reruns. Cancellation is a
+separate, explicit operation. A real cancel waits for the sole active controller to
+log the current revision, then rechecks ownership and revision before cancelling
+each worker. Older controllers cannot acknowledge and the command will time out.
+The log acknowledgement means the controller has loaded the revision. An earlier
+submission may still be propagating through Jobs. Recheck with the dry run.
+Keep permanent drops in the suite definitions at the next rebuild.
+
+### Priorities and new jobs
+
+The mutable file is `queues/<channel>.json` at the same dataset revision as the
+stop list. By default the channel is the controller job ID and the controller exits
+when the queue drains. For a persistent queue, set a unique `QUEUE_CHANNEL` before
+submit or stage. This keeps the CPU controller polling while idle until its job
+timeout. Reuse the same channel, public key and original worker revisions for recovery.
+A fresh channel starts without additions or priority overrides. Stop entries apply
+across channels. The external monitor's embedded QUEUE_B64 view covers the original
+manifest. Use the repository verification checks to include live changes.
+
+```bash
+python scripts/queue_control.py priority CONTROLLER_ID SUITE__KEY high
+python scripts/stop_list.py wait
+```
+
+Use `normal` to demote or `reset` to restore the spec's priority. Priority changes
+preserve deferred status and GPU limits. They never preempt running work.
+
+To enable additions, provision an Ed25519 signing key outside the checkout. For
+example, run the following once on a trusted operator machine with OpenSSL 3.
+
+```bash
+umask 077
+openssl genpkey -algorithm ED25519 -out "$HOME/queue-signing.pem"
+export QUEUE_PUBLIC_KEY=$(openssl pkey -in "$HOME/queue-signing.pem" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')
+```
+
+Pass only the 64-character hex public key through `QUEUE_PUBLIC_KEY` at submit or stage.
+Keep the private key local. Signing authorizes a worker command that will receive
+HF_TOKEN. Inspect the spec and only sign trusted builds from reviewed code.
+
+```bash
+python scripts/gpu_queue.py build SUITE ROW
+python scripts/queue_control.py append CONTROLLER_ID queue/SUITE.json \
+  --key SUITE__KEY --signing-key "$HOME/queue-signing.pem"
+python scripts/stop_list.py wait
+```
+
+Repeat `--key` to add several jobs atomically. Build at a GIT_REF present in the
+controller's base manifest. The controller supplies the pinned archive, checks
+the channel-bound signature and rejects duplicate keys, result names, invalid
+hardware and unsupported destinations. Additions support capped GPUs and cpu-basic
+provider jobs. Check provider budgets and concurrency before signing an API job.
+The helper rejects specs marked off and does not release held API rows. A new code revision requires a handoff.
+Use stop entries to withdraw work. Avoid editing the manifest by hand.
+Both commands use parent-commit checks to preserve concurrent edits.
+
+The default cycle sleeps 20 seconds after each pass. The controller rechecks
+controls before dispatch if the read is at least 15 seconds old. These intervals
+exclude API and planning time. Active GPU usage is checked every cycle and before
+GPU launches. History is reconciled on startup, changes to the key set, uncertain
+submissions and every 15 minutes. A disappearing active job is inspected by ID.

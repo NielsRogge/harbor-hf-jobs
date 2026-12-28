@@ -6,7 +6,7 @@ import sys
 import tempfile
 from types import SimpleNamespace as Obj
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import consolidate_queue as c
@@ -80,7 +80,7 @@ class TestHandoff(unittest.TestCase):
                 patch.object(c, "read_sources", return_value=[active]), patch.object(c.time, "sleep", side_effect=StopIteration):
             with self.assertRaises(StopIteration):
                 c.serve(api)
-            cycle.assert_called_once_with(api, [], dry=True, planner=None)
+            cycle.assert_called_once_with(api, [], dry=True, planner=None, rt=ANY)
             api.cancel_job.assert_not_called()
 
     def test_capacity(self):

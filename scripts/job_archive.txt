@@ -59,3 +59,4 @@ scripts/gguf_revision.py
 scripts/puli_credit.py
 # The queue controller job (gpu_queue.py submit) runs gpu_queue.py from this archive
 scripts/gpu_queue.py
+scripts/live_queue.py

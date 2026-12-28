@@ -63,8 +63,16 @@ class Ctx:
         self.queue, self.specs, self.states, self.by_queue = {}, [], {}, {}
         if len(self.controllers) == 1 and self.controllers[0]["env"].get("QUEUE_B64"):
             try:
-                self.queue = live.controller_queue(self.controllers[0]["env"])
-                self.specs = [s for v in self.queue.values() for s in v]
+                controller = self.controllers[0]
+                if controller["env"].get("QUEUE_CONTROL_VERSION") == "1":
+                    from scripts.queue_control import effective
+                    self.specs = effective(self.api, controller["id"])
+                    for spec in self.specs:
+                        suite = spec["labels"]["queue"].partition("__")[0]
+                        self.queue.setdefault(suite, []).append(spec)
+                else:
+                    self.queue = live.controller_queue(controller["env"])
+                    self.specs = [s for v in self.queue.values() for s in v]
                 self.states = live.spec_states(self.api, self.specs)
             except Exception as e:  # noqa: BLE001
                 self.errors.append(f"controller queue: {type(e).__name__}: {e}")
