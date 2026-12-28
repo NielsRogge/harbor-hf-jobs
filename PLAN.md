@@ -3661,3 +3661,16 @@ REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 96/67, ab-eff 
 486/326, ab-rep2 350/323, ab-rep3 350/323, TB 4.1 141/215. ETAs (65 GPUs, RTX spill onto H200): AB attempt 1 for all kept
 rows ~Dec 29 late to Dec 30 morning (3 ab-pi-eff pending, ~24-35 h jobs); DeepSWE/TB 2.1 at 3 attempts for the top 30
 ~Dec 30; AB at 3 attempts ~Dec 31; TB 4.1 after.
+
+### 2026-12-28 ~15:40 UTC: tied-quant correction: nemogsq-iq3s kept (PR #240; controller 6b3282f3)
+MISTAKE (chain domination): NemoChonk GSQ IQ3_S was dropped for a tie with GSQ IQ3_XXS, itself dropped. Against the only kept
+smaller GSQ-RCO quant, GSQ IQ2_XXS, it is significantly better: +4.43 [0.59, 8.37]. Rule fixed: L counts as dominated only by a
+smaller row in the FINAL kept set (analysis settles rows in ascending min memory; checked as a fixed point, plain iteration
+agrees). Same bootstrap and numbers; re-run drops exactly the other 20 rows (each tied with or worse than a kept smaller row).
+Per-pair table with S_kept / L_kept columns: scratchpad tiedquant_1228.csv.
+APPLIED (PR #240): TIED_1228_ROWS 20, TIED_1228 145 specs. nemogsq-iq3s's 18 pending specs back on: effort-nemo-tb21-pi -max,
+effort-nemo-deepswe-pi -max-1..4, rep3-tb21-pi, rep2top/rep3top TB 2.1 -max and DeepSWE -max-1..4, ab-pi-rep2/3 -max (its
+TB 4.1 had finished).
+SWAP (scratchpad swap_tiedfix1228.sh + _run): controller 6b3282f3de475a52db2f4dec (dry 6b3282c516600d2fc6ed4aae) replaced
+6b3279fa16600d2fc6ed36ee: READY 273 specs, Sources retired, one controller, request ~170 KiB. After: H200 50/50, RTX 15/15,
+no other GPU flavors.
