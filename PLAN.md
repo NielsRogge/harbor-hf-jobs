@@ -3981,10 +3981,10 @@ QUEUE (PR #254; swap scratchpad swap_c1838_1228.sh + _run, a copy of swap_offq12
 fix: the dsf hold count and the dsfrep order filter now treat -fix2 suites as fixes. Controller 6b32b6f407e612fe866f08c2, dry
 6b32b6c686e388ed32e68f5a, replaced 6b32ada2: READY 257, Sources retired, request ~171 KiB):
 - effort-qwen4-deepswe-pi-fix2: swift-fp8-xhigh's DeepSWE parts ended at 109/113 graded (4 sandbox deaths). The 4 tasks
-  rerun on one H200 with cpu-xl sandboxes; job effort-qwen4-deepswe-pi-swift-fp8-xhigh-fix (6b32b731), launched 19:23. Its
+  rerun on one H200 with cpu-xl sandboxes; job effort-qwen4-deepswe-pi-swift-fp8-xhigh-fix (6b32b73107e6), launched 19:23. Its
   TB 2.1 at xhigh has ended. Once the fix lands, add it to SUITE_ROWS effort-qwen4-tb21-pi and rank it in place of swift-fp8.
 - api-dsf-max: the attempt-3 DeepSWE fix ended (17:05 to ~18:3x). rq-rep2dsf-deepswe-pi-fix2 was released and launched 19:23
-  (6b32b731..fd4, cpu-basic, 25 tasks). The other 3 stay held. Main session ~19:40: paid API spend is paused. The stored
+  (6b32b73186e3, cpu-basic, 25 tasks). The other 3 stay held. Main session ~19:40: paid API spend is paused. The stored
   DeepSeek price is far below inferact-vllm's list price, so release nothing more; a separate helper owns the $250 plan.
   Repeat tokens through the rep3 fix: 1,205.6 M prompt, 22.13 M completion.
 NOT FIXED (no new work for these rows): 7 TB 2.1 effort jobs lost 3-24 trials each while npm could not install Pi
