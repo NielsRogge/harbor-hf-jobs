@@ -3873,3 +3873,71 @@ USER (~19:35): "yes, build the stop list".
   OFF_QUEUE (scripts/queue_suites.py) and remove it from the stop list.
 - VERIFY: stopped pending specs are OFF in verify's view (2.2 and 2.8 ignore them). 2.4 FAILs a running job created more than
   3 min after its entry was added, and shows older ones as INFO with the cancel command. An unreadable list is a 2.4 WARN.
+
+### 2026-12-28 ~20:30 UTC: the $250 plan: api-dsf-max fixes on inferact-vllm, its AutomationBench on Prime Intellect, API AB attempts 2-3
+USER (~19:55): "yes go ahead with the $250 plan". About $250 more at router list prices, on top of the ~$200 already spent on
+api-dsf-max's repeats:
+- (a) api-dsf-max's three held DeepSWE / TB 2.1 repeat fixes run on the CURRENT provider, inferact-vllm, so they stay comparable
+  with its other attempts. ~$45 at list. Still one at a time (RQ_REP_DSF_HELD, unchanged).
+- (b) api-dsf-max AutomationBench attempts 1-3 (ab-pi-api, ab-pi-rep2, ab-pi-rep3) run on primeintellect, not inferact-vllm.
+  Same model id, REASONING_EFFORT=max. Router list $0.12 in / $0.0024 cached / $0.48 out per M (inferact-vllm: $0.90 / $0.085 /
+  $3.65). ~$10-20 per attempt.
+  - CHECK (12-28 ~20:05): the router lists primeintellect for this model as live, with tools and reasoning_effort, 1M context
+    and 131072 max completion tokens (Pi sends 65536 on AutomationBench). A tool request at reasoning_effort=max returned a
+    structured tool call with reasoning. The router rejects unknown efforts (enum max|xhigh|high|medium|low|minimal|none), and
+    harbor_hf.reasoning_effort.preflight passes for max.
+  - queue_suites.AB_API_PROVIDER overrides PROVIDER, PRICE_IN and PRICE_OUT in those AutomationBench specs only. The row's
+    DeepSWE / TB specs keep inferact-vllm (tests/test_ab_api_1228.py).
+  - Where the provider is recorded: the job env (PROVIDER=primeintellect), the job's model string (...:primeintellect), and
+    the run's summary.json "provider" / "model". build_ab_json writes ab_provider for API rows, so the board and index can
+    note "AutomationBench via Prime Intellect".
+- (c) AutomationBench attempts 2-3 for api-glm54 (modal, ~$54 each), api-qwen4-xhigh2 and api-inkling-xhigh (primeintellect,
+  ~$2-3 each): AB_API_REPS_APPROVED = True. The API rows sit in ab-pi-rep2 / ab-pi-rep3 before the ud35 rows.
+PRICES (router.huggingface.co/v1/models, 12-28 ~20:00; models.yaml PRICE_IN / PRICE_OUT, $ per token):
+- api-dsf and api-dsf-max (inferact-vllm) were 1.8e-08 / 4.5e-07; now 9e-07 / 3.65e-06 (they were 50x / 8x low). The same fix
+  is in tbs_aa.sh / tbs_fanout.sh / tbs_followup.sh.
+- api-inkling and api-inkling-xhigh had no price; now 6e-08 / 2.4e-07.
+- api-qwen4* (6e-08 / 3.6e-07) and api-glm54 (1.4e-06 / 4.4e-06) match the router.
+- Cached-read prices are not stored: Harbor's cost estimate takes input/output only.
+- build_ab_json.API_PRICES is now keyed by (model, provider), with all three prices for every API row's provider. The DeepSeek
+  price there was (0.049, 0.008, 0.44); it is now inferact-vllm's (0.90, 0.085, 3.65), or primeintellect's for its AB runs.
+- NOT FIXED HERE: the leaderboard Space's results.json embeds PRICES "deepseek": (0.049, 0.008, 0.44) "# deepseek:
+  inferact-vllm". That is about 18x below today's inferact-vllm list price, so the board's DeepSeek cost/task is understated.
+  Changing it means publishing the leaderboard Space: the user decides.
+ONE RUNNING JOB PER PROVIDER. Holds are in OFF_KEYS: AB_API_HELD (built from AB_API_ORDER minus AB_API_RELEASED) and
+RQ_REP_DSF_HELD. At 20:05 no job ran on primeintellect or modal, and inferact-vllm had only 6b32b731
+(rep2-deepswe-pi-api-dsf-max-fix-2).
+- RELEASED NOW: ab-pi-api__api-dsf-max (primeintellect) and ab-pi-rep2__api-glm54 (modal).
+- HELD, in release order per provider:
+  - primeintellect: ab-pi-rep2__api-dsf-max, ab-pi-rep3__api-dsf-max, ab-pi-rep2__api-qwen4-xhigh2,
+    ab-pi-rep3__api-qwen4-xhigh2, ab-pi-rep2__api-inkling-xhigh, ab-pi-rep3__api-inkling-xhigh
+  - modal: ab-pi-rep3__api-glm54
+  - inferact-vllm: rq-rep2dsf-tb21-pi-fix__api-dsf-max, then rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2, then
+    rq-rep3dsf-tb21-pi-fix__api-dsf-max
+- RELEASE RULE for each scheduled check, per provider, independently:
+  1. A provider is FREE when `hf jobs ps --namespace huggingface --limit 0` shows no RUNNING / SCHEDULING job whose env
+     PROVIDER is that provider. The controller must also not be about to retry its last released spec: that spec's job
+     ended COMPLETED, or ERROR / CANCELED with its tries used. A job still uploading counts as running.
+  2. Check the job that just ended:
+     - AutomationBench: <job>/attempt-1/summary.json in OpenEvals/automationbench-local-results has tasks == 300.
+     - DeepSWE / TB fixes: the traces/results show the fix's tasks scored.
+     - If it is incomplete (provider 429s, errors), queue its fix BEFORE releasing the next spec, as for the earlier
+       api-dsf-max fixes.
+  3. BUDGET GUARD: run `python $S/plan250/spend.py` (exit 3 above $300; method in its docstring: AutomationBench tokens
+     from summary.json, fix tokens from the trace session lines at 96% cached, all at the list prices above). If the
+     running total for this plan is above $300, release nothing more and report to the user. Also stop if one finished
+     AutomationBench attempt cost more than 2x its estimate (dsf-pi > $40, glm > $110, qwen4/inkling > $10) and report.
+  4. Release the NEXT key of that provider only:
+     - AutomationBench: move it from AB_API_HELD to AB_API_RELEASED (keep only the newest released key per provider there,
+       or keep all and let the tests check order).
+     - inferact-vllm: drop the key from RQ_REP_DSF_HELD and add it to RQ_REP_DSF_RELEASED.
+     - Then rebuild and swap.
+  5. Never release two keys of one provider in one check, and never release while that provider has a running job.
+- ESTIMATES: (a) ~$45 (3 fixes, 67 tasks); (b) ~$30-55 (3 attempts at 1-2x api-dsf's default-effort AB tokens of 506M in,
+  94% cached, 8.7M out); (c) glm ~$108, qwen4 ~$4, inkling ~$7. Total ~$195-220. Spend so far for this plan: $0 (20:30).
+- ETAs (one job per provider, released at the 3-hourly checks; an AutomationBench API attempt takes ~1-3 h):
+  - primeintellect: 7 jobs, ~one per check, so done ~Dec 29 evening to Dec 30 morning.
+  - modal: glm attempt 2 now, attempt 3 at the first check after it ends (~Dec 29 03:00).
+  - inferact-vllm: 6b32b731 ends ~21:30; then the 3 fixes, one per check, done ~Dec 29 morning.
+- Not published: no AutomationBench scores and nothing to the leaderboard. scripts/build_ab_json.py does not read ab-pi-api /
+  the API ab-pi-rep runs yet (EXTRA_SUITES); add them when the AutomationBench index build is done. AUTO_RERUN stays off.

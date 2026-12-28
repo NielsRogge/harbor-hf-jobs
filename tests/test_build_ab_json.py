@@ -92,8 +92,10 @@ class BuildAbTest(unittest.TestCase):
         r = self.build(["api-dsf"])["rows"][0]
         self.assertEqual((r["ab_status"], r["ab_passed"], r["ab_domains"]["hr"]), ("done", 130, 60.0))
         self.assertEqual(r["cost_basis"], "API tokens at router list prices")
-        # 400 uncached + 600 cached input, 100 output tokens per task at (0.049, 0.008, 0.44) $/M
-        self.assertAlmostEqual(r["cost_per_task"], round((400 * 0.049 + 600 * 0.008 + 100 * 0.44) / 1e6, 4))
+        # 400 uncached + 600 cached input, 100 output tokens per task at inferact-vllm's (0.90, 0.085, 3.65) $/M (the queue entry's
+        # PROVIDER: the summary here records none)
+        self.assertEqual(r["ab_provider"], "inferact-vllm")
+        self.assertAlmostEqual(r["cost_per_task"], round((400 * 0.90 + 600 * 0.085 + 100 * 3.65) / 1e6, 4))
         (self.base / "ab-pi-top30-api-dsf-fix/attempt-1/merged-summary.json").write_text(json.dumps({"tasks": 300, "pass_rate": 61.0}))
         with self.assertRaises(SystemExit):
             self.build(["api-dsf"])

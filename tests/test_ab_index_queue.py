@@ -12,10 +12,13 @@ def env(s):
 class AbIndexQueue(unittest.TestCase):
     def test_rows_at_top_effort_and_exclusions(self):
         keys = [r[0] for r in q.SUITES["ab-pi-rep2"]["rows"]]
-        # the Unsloth Dynamic v3.5 Qwen4 rows (user, 2026-12-28 ~17:40) follow the index rows
-        self.assertEqual(keys, q.AB_IDX_TOP + list(q.UD35_ROWS))
+        # the Unsloth Dynamic v3.5 Qwen4 rows (user, 2026-12-28 ~17:40) follow the index rows; the ranked API rows' attempts 2/3
+        # (user, 2026-12-28 ~19:55, the $250 plan) come before them
+        self.assertEqual(keys, q.AB_IDX_TOP + q.AB_API_REPS + list(q.UD35_ROWS))
         self.assertEqual(len(keys), len(set(keys)))
         for k in keys:
+            if k in q.AB_API_REPS:
+                continue
             self.assertFalse(k.startswith(("api-", "unbound-", "sa27-", "neutrino2", "breadchonk")), k)
         self.assertEqual([r[0] for r in q.SUITES["ab-pi-rep3"]["rows"]], keys)
         # a twin is used where the base ran below its top level
@@ -41,7 +44,7 @@ class AbIndexQueue(unittest.TestCase):
             self.assertFalse(c.get("priority"))
             for k, settings, parts in c["rows"]:
                 self.assertEqual(parts, 1)
-                want = q._ab_settings(k, models.rows(k)[0][1])
+                want = (q._ab_api_settings if k in q.AB_API_REPS else q._ab_settings)(k, models.rows(k)[0][1])
                 self.assertEqual(settings, want, k)
                 e = env(settings)
                 if e.get("REASONING_EFFORT"):
