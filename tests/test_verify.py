@@ -196,6 +196,13 @@ class Eligibility(unittest.TestCase):
             self.assertTrue(L.top30_exception("ab-pi-frontier", row))
         self.assertIsNone(L.top30_exception("ab-pi-frontier", "lfm3-q80"))  # not approved
         self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "puli15"))  # only AutomationBench is excepted
+        # top-effort repeats (2026-12-28): the effort twin of a top-30 row only
+        ranked = ["a"] * 29 + ["nemogsq-iq2s", "dsf-q2kxl"]
+        self.assertTrue(L.top30_exception("rep2top-deepswe-pi", "nemogsq-iq2s-max", ranked))
+        self.assertTrue(L.top30_exception("rep3top-tb21-pi", "nemogsq-iq2s-max", ranked))
+        self.assertIsNone(L.top30_exception("rep2top-deepswe-pi", "dsf-q2kxl-max", ranked))  # #31
+        self.assertIsNone(L.top30_exception("rep2top-deepswe-pi", "nemogsq-iq2s", ranked))  # not a twin
+        self.assertIsNone(L.top30_exception("rep2top-tb21-pi", "nemogsq-iq2s-max", None))
         self.assertIsNone(L.top30_exception("ab-pi-top30", "puli15"))
 
     def test_ab_frontier_top30_rows(self):

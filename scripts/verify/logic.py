@@ -396,6 +396,11 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
             base = effort_base(row)  # an effort twin (<row>-max / -xhigh) of a ranked row
             if ranked is not None and base != row and top_rank(base, ranked) is not None:
                 return f"{s}: top-effort twin of ranked {base} (effort policy, user 2026-12-27)"
+        elif rows == "top30-twin":
+            base = effort_base(row)
+            r = top_rank(base, ranked) if ranked is not None and base != row else None
+            if r is not None and r <= R.TOP_N:
+                return f"{s}: top-effort repeat of #{r} {base} (user 2026-12-28)"
         elif row in rows:
             return f"{s}: user-approved outside the top {R.TOP_N} (2026-12-27)"
     return None

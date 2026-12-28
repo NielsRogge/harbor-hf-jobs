@@ -71,6 +71,11 @@ TOP30_EXCEPTIONS = {
     "effort-nemo-deepswe-pi": "*", "effort-nemo-tb21-pi": "*", "effort-dsf-deepswe-pi": "*", "effort-dsf-tb21-pi": "*",
     "effort-qwen4-deepswe-pi": "*", "effort-qwen4-tb21-pi": "*",
     "effort-inkling-deepswe-pi": "*", "effort-inkling-tb21-pi": "*",
+    # Attempts 2 and 3 on DeepSWE / TB 2.1 at the top effort (user, 2026-12-28 ~13:35: "we want repeated attempts of models
+    # on DeepSWE + TB 2.1 before we want repeated attempts on AutomationBench"; scripts/queue_suites.py REPEAT_TOP30_EFF):
+    # effort twins whose BASE row is in the live top 30 ("top30-twin"; not every ranked row).
+    "rep2top-deepswe-pi": "top30-twin", "rep2top-tb21-pi": "top30-twin",
+    "rep3top-deepswe-pi": "top30-twin", "rep3top-tb21-pi": "top30-twin",
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
