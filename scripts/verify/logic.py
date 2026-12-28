@@ -689,3 +689,33 @@ def loop_run(messages: list[dict]) -> tuple[int, int, int]:
         i = j + 1
     top = Counter(c for c in calls if c != "[]").most_common(1)
     return best[0], best[1], (top[0][1] if top else 0)
+
+
+# ------------------------------------------------------------------------------------------------- live queue controls
+
+def controls_verdict(lines, now: datetime, max_min: int = 10) -> list[tuple[str, str]]:
+    """WARN when the controller's latest cycle lines are PAUSED lines (stop list or live queue file unreadable) and the
+    pause has lasted more than max_min minutes, judged from the first PAUSED line of the current streak."""
+    rx = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (PAUSED: .*|H200 \d+/\d+.*)$")
+    marks = [(m.group(1), m.group(2)) for x in lines if (m := rx.search(x.rstrip()))]
+    streak = []
+    for t, text in reversed(marks):
+        if not text.startswith("PAUSED"):
+            break
+        streak.append((t, text))
+    if not streak:
+        return []
+    first = datetime.strptime(streak[-1][0], "%Y-%m-%d %H:%M:%S").replace(tzinfo=now.tzinfo)
+    age = (now - first).total_seconds() / 60
+    st = WARN if age > max_min else INFO
+    return [(st, f"dispatch PAUSED for {age:.0f} min ({len(streak)} cycles): {streak[0][1][:160]}")]
+
+
+def ack_verdict(lines, job_id: str, sha: str, committed: datetime | None, now: datetime, grace_min: int = 3) -> tuple[str, str]:
+    """PASS if the controller logged QUEUE_ACK for the current control-dataset revision; WARN if not (INFO while the
+    revision is younger than grace_min minutes: the controller acknowledges at its next cycle)."""
+    if any(x.rstrip().endswith(f"QUEUE_ACK {job_id} {sha}") for x in lines):
+        return PASS, f"QUEUE_ACK for the current stop.json/queues revision {sha[:8]}"
+    if committed is not None and (now - committed).total_seconds() < grace_min * 60:
+        return INFO, f"revision {sha[:8]} committed {(now - committed).total_seconds():.0f} s ago, not acknowledged yet"
+    return WARN, f"no QUEUE_ACK for the current control revision {sha[:8]}: the controller has not loaded it (paused or stuck?)"

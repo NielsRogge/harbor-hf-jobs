@@ -22,7 +22,9 @@ part before "__"; a prefix matches the start of the key part or of the whole lab
 that finished its trials and is uploading or retrying its upload (unless --force), and lists the Harbor sandboxes each one
 started (--sandboxes cancels them too).
 
-Use queue_control.py for signed additions and priority changes. At the next rebuild fold the entries into queue_suites.OFF_KEYS / OFF_QUEUE and remove
+Priority changes: scripts/queue_control.py priority. Signed additions stay off until a signing key has a durable home, so
+rebuilds are still needed to ADD work (docs/QUEUE_HANDOFF.md). At the next rebuild fold the entries into queue_suites.OFF_KEYS /
+OFF_QUEUE and remove
 them here. Every entry carries a reason and the UTC time it was added; uploads use parent_commit (no lost update).
 """
 from __future__ import annotations
