@@ -4058,3 +4058,23 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   `python scripts/queue_control.py priority <CONTROLLER_ID> <suite>__<key> high|normal|reset`, then `stop_list.py wait`.
 - The monitor Space still reads the embedded QUEUE_B64 manifest (no stop entries, priorities or additions); verify reads
   the effective queue (scripts/queue_control.effective).
+
+### 2026-12-28 ~21:05 UTC: stop list and live controls deployed (controllers 6b32c24a, then 6b32cd3c)
+- Stop list (PR #258), deployed at 20:11 in controller 6b32c24a86e388ed32e6ad63 (240 specs; the stop-list block was patched
+  into $S/cons/gpu_queue.py). Live test on the far-back pending spec ud35-tb41-pi__qwen4ud35-q4kxl: the entry was added at
+  20:13:45 and picked up at 20:14:30 ("STOP skip", 1 stopped); it was removed at 20:14:50 and released at 20:15:52.
+- Live controls (PR #261 + follow-up #263), deployed at 20:58 in CONTROLLER 6b32cd3c86e388ed32e6c3d0. One swap
+  (swap_livectl1228*.sh, built on swap_plan250_1228.sh after that helper's swap 6b32c9b4):
+  - 237 specs, 4 sources, request ~171 KiB, READY, "Sources retired", one controller;
+  - first time with the REPO's controller code: CONTROLLER_FILES = gpu_queue.py, consolidate_queue.py, live_queue.py;
+    env QUEUE_CONTROL_VERSION=1, CYCLE=60, STOP_LIST_REPO=OpenEvals/eval-queue-control; no QUEUE_PUBLIC_KEY (additions off);
+    no AUTO_RERUN;
+  - caps after the swap: H200 50/50, RTX 15/15; other flavors are only CPU (controllers, sandboxes, API rows).
+  - LIVE TEST (spec ud35-tb41-pi__qwen4ud35-q4kxl, far back in the TB 4.1 stage):
+    - stop entry added 21:00:43, QUEUE_ACK and "STOP skip" at 21:00:53, `stop_list.py wait` returned;
+    - `queue_control.py priority 6b32cd3c... <key> normal` acknowledged at 21:01:53, then `reset` at 21:02:54. The spec was
+      already non-priority, so nothing changed in the launch order; queues/6b32cd3c86e388ed32e6c3d0.json is now
+      {"priority": {}};
+    - the entry was removed 21:03:12; QUEUE_ACK and "STOP released" came at 21:04:06; the list is empty again.
+- NEXT SWAPS: build on swap_livectl1228*.sh. It runs `consolidate_queue.py recover` from $S/wt (repo code at HEAD), no
+  longer from $S/cons.
