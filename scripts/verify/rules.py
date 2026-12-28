@@ -203,6 +203,9 @@ SAMPLING_RE = r"--temp\b|temperature|LLAMA_SAMPLING|top_p|--top-p"
 # Checked 2026-12-27 12:04 (PLAN.md). row -> (engine source, what it applies; the card's recommendation)
 SAMPLING_CHECKED = {
     "puli15": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (unpack.py copies generation_config.json); card: the same"),
+    # Checked 2026-12-28 21:38 check: bottlecapai ThinkingCap FP8 @ 4aba5d78 generation_config.json, no VLLM_ARGS override.
+    "tcap-fp8-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (min_p 0, vLLM default); main card: temp 1.0, "
+                       "top_p 0.95, top_k 20, min_p 0.0"),
     "tcap-nvfp4-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20, min_p 0 (vLLM default); main card: temp 1.0, "
                          "top_p 0.95, top_k 20, min_p 0.0"),
     **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; card "

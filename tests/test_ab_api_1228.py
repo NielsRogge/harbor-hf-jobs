@@ -67,13 +67,16 @@ class AbApiTest(unittest.TestCase):
         self.assertEqual(sorted(keys), sorted(["ab-pi-api__api-dsf-max"] + [f"ab-pi-rep{a}__{r}" for a in (2, 3) for r in q.AB_API_REPS]))
         for prov, ks in order.items():
             released = [k for k in ks if k in q.AB_API_RELEASED]
+            done = [k for k in ks if k in q.AB_API_DONE]
             self.assertLessEqual(len(released), 1, prov)  # one running job per provider
-            self.assertEqual(released, list(ks[:len(released)]), prov)  # released in order
+            self.assertEqual(done + released, list(ks[:len(done) + len(released)]), prov)  # finished, then released, in order
         for k in q.AB_API_HELD:
             self.assertIn(k, q.OFF_KEYS)
         for k in q.AB_API_RELEASED:
             self.assertNotIn(k, q.OFF_KEYS)
-        self.assertEqual(set(q.AB_API_HELD) | set(q.AB_API_RELEASED), set(keys))
+        for k in q.AB_API_DONE:
+            self.assertNotIn(k, q.OFF_KEYS)
+        self.assertEqual(set(q.AB_API_HELD) | set(q.AB_API_RELEASED) | set(q.AB_API_DONE), set(keys))
         self.assertEqual(len(q.RQ_REP_DSF_HELD), 3)  # inferact-vllm: api-dsf-max repeat fixes one at a time
 
     def test_ab_prices(self):

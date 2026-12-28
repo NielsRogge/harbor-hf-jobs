@@ -20,7 +20,7 @@ class C1838Test(unittest.TestCase):
 
     def test_one_dsf_fix_released_three_held(self):
         from scripts import queue_suites as q
-        self.assertEqual(q.RQ_REP_DSF_RELEASED, ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2",))
+        self.assertEqual(q.RQ_REP_DSF_RELEASED[0], "rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2")  # 21:38 adds its -fix3
         self.assertEqual(len(q.RQ_REP_DSF_HELD), 3)
         self.assertNotIn("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2", q.OFF_KEYS)
         self.assertTrue(all(k in q.OFF_KEYS for k in q.RQ_REP_DSF_HELD))

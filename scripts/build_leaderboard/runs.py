@@ -64,7 +64,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # published at the 2026-12-28 09:38 check. NemoChonk UD-Q8_K_XL at max (nemo-q8-gt-max; TB 2.1 89/89, DeepSWE parts
               # + effort-nemo-deepswe-pi-fix 113/113 graded): published at the 2026-12-28 15:38 check.
               "effort-nemo-tb21-pi": {"nemo-mxfp4-max", "nemo-q4-gt-max", "nemo-q8-gt-max"}, "effort-dsf-tb21-pi": {"api-dsf-max"},
-              "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"},
+              # Qwen4 Swift FP8 at xhigh (swift-fp8-xhigh; TB 2.1 ended 12-28, DeepSWE parts + effort-qwen4-deepswe-pi-fix2 111/113
+              # graded, the fix ended 20:18): published at the 2026-12-28 21:38 check.
+              "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2", "swift-fp8-xhigh"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"},
               # Unsloth Dynamic v3.5 Qwen4 quants (queued 2026-12-28 ~18:00, user request): rows join as each is published.
               "ud35-tb21-pi": set(), "ud35-tb41-pi": set()}
 
