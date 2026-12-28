@@ -57,7 +57,10 @@ API_PRICES = {"zai-org/GLM-5.4": (1.40, 0.26, 4.40), "deepseek-ai/DeepSeek-V4.1-
 
 
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
-EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest")
+# ab-pi-eff (2026-12-28 15:38 check): top-effort reruns of rows whose AutomationBench ran at high; once done, each REPLACES its
+# high row (queue_suites.EFFORT_BASE) on the board, as the index ranks a row at its top effort.
+EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff")
+EFFORT_SUITE = "ab-pi-eff"
 # EXTRA_SUITES rows kept off the board until the user decides (PLAN.md 00:38 / 03:38 notes, 2026-12-28): the xhigh run may
 # use other weights than its high row (unpinned GGUF revision) and its sampling is unresolved.
 HOLD_ROWS = frozenset({"unbound-q4km-xhigh"})
@@ -203,12 +206,17 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
 
 
 def build(local: Path, jobs: dict | None, revision: str | None = None) -> dict:
-    rows = []
+    from scripts.queue_suites import EFFORT_BASE
+    rows, keys, replaced = [], [], set()
     for k, e, runs in rows_spec():
         r = build_row(k, {x: v for x, v in e.items() if x != "extra"}, runs, local, jobs)
         if e.get("extra") and r["ab_status"] != "done":
             continue  # an EXTRA_SUITES row joins once finished
+        if runs == [f"{EFFORT_SUITE}-{k}"]:
+            replaced.add(EFFORT_BASE[k])  # its high row leaves the board
         rows.append(r)
+        keys.append(k)
+    rows = [r for k, r in zip(keys, rows) if k not in replaced]
     rows.sort(key=lambda r: (r["ab_score"] is None, -(r["ab_score"] or 0), -r["ab_scored"], r["model"]))
     meta = [
         {"label": "build", "value": (
@@ -221,6 +229,9 @@ def build(local: Path, jobs: dict | None, revision: str | None = None) -> dict:
             "done (ab_status done), else ab_status running, incomplete or queued and ab_score null. Not comparable to "
             "AutomationBench's official leaderboard (a private task set) or Artificial Analysis's AutomationBench-AA. "
             f"From the private {REPO} at revision {revision or 'local'}. Built by scripts/build_ab_json.py in harbor-hf-jobs.")},
+        {"label": "effort", "value": (
+            "Each model is run at its top reasoning effort where it has one (max / xhigh): a row run at high is replaced by its "
+            "top-effort run once that has finished all 300 tasks.")},
         {"label": "interval", "value": "ab_ci_low/ab_ci_high: 95% Wilson score interval of the pass rate over the 300 tasks, x100."},
         {"label": "fields", "value": (
             "ab_domains: pass rate per domain (50 tasks each); ab_partial: mean partial credit (share of a task's assertions "
