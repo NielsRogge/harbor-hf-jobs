@@ -3674,3 +3674,30 @@ TB 4.1 had finished).
 SWAP (scratchpad swap_tiedfix1228.sh + _run): controller 6b3282f3de475a52db2f4dec (dry 6b3282c516600d2fc6ed4aae) replaced
 6b3279fa16600d2fc6ed36ee: READY 273 specs, Sources retired, one controller, request ~170 KiB. After: H200 50/50, RTX 15/15,
 no other GPU flavors.
+
+### 2026-12-28 15:38 UTC check (helper; published ~17:20)
+PUBLISHED (Space d23f7975, parent 2ab90c4f; index.html and methodology.html unchanged):
+- nemo-q8-gt-max is ranked #4 at 77.8. DeepSWE 68.1 (113/113 graded, 4 parts + fix); TB 2.1 87.5 (88/88).
+  - It replaces its high row (was #10 at 75.4), which is now an unranked extra.
+  - PR #246 added it to SUITE_ROWS effort-nemo-tb21-pi; viz key PI-NEMO-GT-Q8-MAX.
+- TB 2.1 attempt 3 finished for four Muse rows:
+  - meta-nvfp4: 71.4 to 72.95
+  - gsq-iq3xxs: 70.85 to 71.45
+  - gsq-iq2xs: 69.8 to 70.05
+  - gsq-iq2s: 69.3 to 69.5
+- Every other row moves only in rank. api-dsf-max keeps its live row until its repeats are complete.
+- TB 4.1: the gap2 nemogsq-iq3xxs and -iq3s first attempts join, plus later-attempt tasks.
+- AB board (Space 2ab90c4f, PR #244): ab-pi-eff top-effort rows replace their high rows. 73 rows.
+- Checks: page_check, check_ab and check_fam live; only the 3 known stale scatter-chip FAILs.
+  - Memory guard ok; verify setup PASS 6, WARN 3, FAIL 0.
+  - effort_table.json is unchanged, so not uploaded.
+QUEUE (PR #242; it went live in the diversity helper's single swap, controller 6b3296bd, GIT_REF 6ce2fcc3):
+- RQ_REP_DSF_SERIAL is off: the attempt-3 api-dsf-max DeepSWE fix is released (running).
+- Four more dsf fixes are defined but held in RQ_REP_DSF_HELD. Release them one per check:
+  - attempt-2 DeepSWE part 2 (25 tasks)
+  - attempt-3 DeepSWE part 1 (29)
+  - attempt-2 TB 2.1 (19)
+  - attempt-3 TB 2.1 (19)
+- api-dsf-max repeat spend so far: ~1.04 B prompt tokens (~96% cached), 19.9 M completion. About $19-40 so far; ~$43-63 with all fixes, under $70.
+- gap2-tb41-res-fix (stage 8, max_part 12) covers the 24 h timeouts of the gap2 nemogsq-iq2xs / -iq2xxs / -iq2s TB 4.1 runs.
+- hy41acu-adq5q4 DeepSWE: 109/113 graded (below 110). Its 4-task fix is in the same swap.
