@@ -78,6 +78,11 @@ TOP30_EXCEPTIONS = {
     "effort-nemo-tb21-pi-fix": "*",
     # nemo-q8-gt-max's DeepSWE rerun of the 5 tasks lost to a sandbox death and the 04:35 llama-server segfault (2026-12-28).
     "effort-nemo-deepswe-pi-fix": "*",
+    # AutomationBench into the index (user, 2026-12-28 ~12:05; scripts/queue_suites.py AB_IDX_TOP / AB_EFF): top-effort reruns of
+    # the rows that ran at high, and attempts 2 and 3, for every ranked row (twins excepted when their base row is ranked).
+    "ab-pi-eff": "*", "ab-pi-rep2": "*", "ab-pi-rep3": "*",
+    # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
+    "gap3-tb41-pi": "*",
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
@@ -95,6 +100,11 @@ OFF_ROWS = {
     r"^muse15np-lfq5km$": "netprojects Muse LayerFit-Q5_K_M: user, 2026-12-24 10:25 (off the queue)",
     r"^hy41ag-": "AngelSlim Hy4.1 GGUF: wait for merged llama.cpp support (user, 2026-12-27 09:20)",
     r"omko": "Omko: waits on a licence answer",
+    # User 2026-12-28 ~12:05: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
+    # (absolutely no need to evaluate that one)": the 2026-12-28 request rows are off (scripts/queue_suites.py RQ_1228_OFF).
+    r"^breadchonk-": "breadchonk-nano-95b: dropped by the user (2026-12-28 ~12:05, no need to evaluate it)",
+    r"^(sabi15-q4km|qwen4ora-3p5|muse15hadrian-iq3s|qwen4sl-nvfp4|qwen4gqx-nvfp4fp8)$":
+        "2026-12-28 request rows: off, no new models (user 2026-12-28 ~12:05)",
 }
 OFF_KEYS_EXTRA = {
     r"^ora-puli-(tb21|deepswe)-pi__puli30b": "Loyal-Puli-30B later revision (No Anthropic Licence): never relaunch",
@@ -110,13 +120,17 @@ LICENCE_NOTES = {
 }
 NEUTRINO_EVAL_UNTIL = "2027-01-22"
 
-# Queue order (PLAN 2026-12-27 10:00, 13:40, 19:50): fix suites, ab-pi-top30, request rows, rep2, TB 4.1 gap rows,
-# ab-pi-frontier, rep3, ab-pi-rest (end of the approved queue).
-QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-pi-top30", r"^ab-pi-top30"), ("requests", r"^rq-"),
-               ("rep2", r"^rep2"), ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("ab-pi-frontier", r"^ab-pi-frontier"),
-               ("rep3", r"^rep3"), ("effort-nemo", r"^effort-nemo-"), ("ab-pi-rest", r"^ab-pi-rest"),
-               ("effort-dsf", r"^effort-dsf-"), ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"))
-# (effort-* order: user, 2026-12-27 ~20:45.)
+# Queue order (user, 2026-12-28 ~12:05: "we need to evaluate all existing models on the benchmarks we have, ensure we can
+# include AutomationBench in the index. That should be our main priority right now"; PLAN.md 2026-12-28 note): fix suites,
+# AutomationBench coverage at top effort for ranked rows without it (ab-pi-rest; ab-pi-top30 / ab-pi-frontier are finished),
+# AutomationBench top-effort reruns of rows that ran at high (ab-pi-eff), the effort reruns (effort-nemo, -dsf, -qwen4, -inkling),
+# AutomationBench attempts 2 and 3 (ab-pi-rep2, ab-pi-rep3), TB 4.1 gaps, the DeepSWE/TB 2.1/TB 4.1 repeats (rep2, rep3), then
+# the rest (requests: the api-dsf-max repeats rq-rep*dsf and the Hy4.1 Uncensored rows; the RQ_1228 rows are off).
+QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"), ("ab-effort", r"^ab-pi-eff$"),
+               ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"), ("effort-qwen4", r"^effort-qwen4-"),
+               ("effort-inkling", r"^effort-inkling-"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
+               ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("rep2", r"^rep2"), ("rep3", r"^rep3"), ("requests", r"^rq-"))
+# (effort-* order among themselves: user, 2026-12-27 ~20:45.)
 
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
 # supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
