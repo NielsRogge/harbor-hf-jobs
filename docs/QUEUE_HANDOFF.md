@@ -42,7 +42,7 @@ handoff:
    `AUTO_RERUN=1 python scripts/gpu_queue.py submit SUITE...` works the same way.
 3. To turn it off, hand off again without `AUTO_RERUN`. Running rerun jobs finish; no new ones start.
 
-Paid API rows and rows off or held (OFF_KEYS, PRUNED_1228_ROWS, RQ_1228, breadchonk, HOLD_ROWS) are never rerun; stage and submit
+Paid API rows and rows off or held (OFF_KEYS, PRUNED_1228_ROWS, TIED_1228_ROWS, RQ_1228, breadchonk, HOLD_ROWS) are never rerun; stage and submit
 send that list as `AUTO_RERUN_SKIP`. A rerun job's queue label is the original's plus `-auto<n>`. It is not in `QUEUE_B64`, so it is extra to the manifest's count.
 With `recover`, pass `AUTO_RERUN=1` again.
 

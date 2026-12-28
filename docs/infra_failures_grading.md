@@ -55,7 +55,7 @@ Never rerun, whatever their tasks (safeguards, user 2026-12-28; checked before a
   an OpenRouter or `router.huggingface.co` setting, or a `*BASE_URL` that is not local; if its key starts with `api-`; or if
   its flavor is not a capped GPU (`h200*`, `rtx-pro-6000*`), e.g. `cpu-basic`.
 - **(b) Specs that are off or held**: the spec's `off` flag, a queue key in `queue_suites.OFF_KEYS`, a row in
-  `PRUNED_1228_ROWS`, `RQ_1228` (breadchonk among them) or `OFF_QUEUE`, any `breadchonk` row, and `build_ab_json.HOLD_ROWS`
+  `PRUNED_1228_ROWS`, `TIED_1228_ROWS`, `RQ_1228` (breadchonk among them) or `OFF_QUEUE`, any `breadchonk` row, and `build_ab_json.HOLD_ROWS`
   (`unbound-q4km-xhigh`). Rows match on a `-` boundary (a row's parts and its `-xhigh`/`-max` twin). The list is computed
   at `stage` / `submit` and sent to the controller as `AUTO_RERUN_SKIP`; a controller without it plans no rerun.
 
