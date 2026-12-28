@@ -16,7 +16,7 @@ Two safeguards (user, 2026-12-28), checked before any results file is read:
       OpenRouter / router.huggingface.co setting in its env, a non-local *BASE_URL, an api- key) or a spec without a
       capped GPU (cpu-basic and the like).
   (b) never a spec that is off or held (`Skip`): the spec's own "off" flag, a queue key in queue_suites.OFF_KEYS, a row in
-      queue_suites.PRUNED_1228_ROWS / TIED_1228_ROWS / RQ_1228 / OFF_QUEUE, breadchonk, or build_ab_json.HOLD_ROWS
+      queue_suites.PRUNED_1228_ROWS / TIED_1228_ROWS / SKIP_1228_ROWS / RQ_1228 / OFF_QUEUE, breadchonk, or build_ab_json.HOLD_ROWS
       (unbound-q4km-xhigh).
       The list is computed where the queue is staged (queue_suites is not in the controller) and travels in
       AUTO_RERUN_SKIP; a controller without it plans no rerun at all.
@@ -100,11 +100,11 @@ class Skip:
 
     @classmethod
     def from_queue_suites(cls) -> "Skip":
-        """Where the queue is built: OFF_KEYS, PRUNED_1228_ROWS, TIED_1228_ROWS, RQ_1228 (breadchonk among them), OFF_QUEUE,
+        """Where the queue is built: OFF_KEYS, PRUNED_1228_ROWS, TIED_1228_ROWS, SKIP_1228_ROWS, RQ_1228 (breadchonk among them), OFF_QUEUE,
         HOLD_ROWS."""
         from scripts import queue_suites as qs
         from scripts.build_ab_json import HOLD_ROWS
-        return cls(qs.OFF_KEYS, {*qs.PRUNED_1228_ROWS, *qs.TIED_1228_ROWS, *qs.RQ_1228, *HOLD_ROWS}, (*qs.OFF_QUEUE, "breadchonk"))
+        return cls(qs.OFF_KEYS, {*qs.PRUNED_1228_ROWS, *qs.TIED_1228_ROWS, *qs.SKIP_1228_ROWS, *qs.RQ_1228, *HOLD_ROWS}, (*qs.OFF_QUEUE, "breadchonk"))
 
     def pack(self) -> str:
         return base64.b64encode(zlib.compress(json.dumps(self.to_json()).encode(), 9)).decode()

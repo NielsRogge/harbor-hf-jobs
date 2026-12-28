@@ -49,9 +49,11 @@ class Ctx:
         except Exception as e:  # noqa: BLE001
             self.models, _ = {}, self.errors.append(f"models.yaml: {e}")
         try:
-            from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, PRUNED_1228, TIED_1228, TIED_1228_ROWS
+            from scripts.queue_suites import (OFF_KEYS, OFF_QUEUE, PRUNED_1228, SKIP_1228, SKIP_1228_ROWS, TIED_1228,
+                                              TIED_1228_ROWS)
             self.off_keys, self.off_queue, self.pruned = set(OFF_KEYS), tuple(OFF_QUEUE), set(PRUNED_1228)
-            self.tied, self.tied_rows = set(TIED_1228), set(TIED_1228_ROWS)
+            # SKIP_1228 (user 2026-12-28 ~16:15, Magnitude's quants get no new work) is checked like TIED_1228
+            self.tied, self.tied_rows = {*TIED_1228, *SKIP_1228}, {*TIED_1228_ROWS, *SKIP_1228_ROWS}
         except Exception as e:  # noqa: BLE001
             self.off_keys, self.off_queue, self.pruned = set(), (), set()
             self.tied, self.tied_rows = set(), set()
@@ -430,9 +432,9 @@ def check_repeats(ctx: Ctx) -> Check:
     for row in sorted(tied):
         pend = sorted(x for x in tied[row] if " pending" in x)
         if pend:
-            c.add(L.FAIL, f"{row}: tied quant (TIED_1228) but would launch {', '.join(pend[:4])}")
+            c.add(L.FAIL, f"{row}: tied/skipped quant (TIED_1228/SKIP_1228) but would launch {', '.join(pend[:4])}")
         else:
-            c.add(L.INFO, f"{row}: tied quant (TIED_1228), left to finish: {', '.join(sorted(tied[row])[:4])}")
+            c.add(L.INFO, f"{row}: tied/skipped quant (TIED_1228/SKIP_1228), left to finish: {', '.join(sorted(tied[row])[:4])}")
     for row in sorted(excepted):
         r = L.top_rank(row, ranked)
         why = L.top30_exception(min(excepted[row]).split()[0], row, ranked)
@@ -478,7 +480,7 @@ def check_off(ctx: Ctx) -> Check:
             c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): pruned 2026-12-28 (PRUNED_1228), left to finish")
         elif why and key in getattr(ctx, "tied", ()) and not L.off_reasons(key, row, ctx.off_keys - ctx.tied, ctx.off_queue):
             # tied quant 2026-12-28 ~14:40 (TIED_1228: a smaller quant of the same model is statistically tied): same
-            c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): tied quant 2026-12-28 (TIED_1228), left to finish")
+            c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): tied/skipped quant 2026-12-28 (TIED_1228/SKIP_1228), left to finish")
         elif why:
             c.add(L.FAIL, f"RUNNING {key} ({j['id'][:8]}): {'; '.join(why)}")
         for _p, note in R.matches(R.LICENCE_NOTES, row):
@@ -557,10 +559,10 @@ def check_order(ctx: Ctx) -> Check:
     # tied quants (TIED_1228, 2026-12-28 ~14:40) are off: none of their specs may sit in the launch order
     tied = getattr(ctx, "tied", set())
     for s in [s for s in pending if s["labels"]["queue"] in tied][:8]:
-        c.add(L.WARN, f"{s['labels']['queue']}: tied quant (TIED_1228) pending in the controller (should be off)")
+        c.add(L.WARN, f"{s['labels']['queue']}: tied/skipped quant (TIED_1228/SKIP_1228) pending in the controller (should be off)")
     if tied and ctx.specs:
         n_off = sum(1 for s in ctx.specs if s["labels"]["queue"] in tied and ctx.states.get(s["labels"]["queue"]) == "off")
-        c.add(L.INFO, f"TIED_1228: {n_off} of {len(tied)} tied-quant specs off in the controller")
+        c.add(L.INFO, f"TIED_1228: {n_off} of {len(tied)} tied/skipped-quant specs off in the controller (incl. SKIP_1228)")
     v = L.order_violations(pending)
     for x in v[:8]:
         c.add(L.WARN, x)
