@@ -3787,3 +3787,57 @@ Controllers: 6b32a79486e388ed32e67aa8 (ud35 swap, replacing 6b32a0c0), then 6b32
 - Scripts: $S/swap_ud35_1228*.sh and $S/swap_offq1228*.sh.
 - ETA: ~490 RTX GPU-hours are queued ahead of the tier, so the first ud35 launches are around 12-30 03:00 UTC and the first
   TB 2.1 results around 12-30 evening.
+
+### 2026-12-28 ~19:40 UTC: AutomationBench for the ranked API rows (PR #255): attempt 1 queued, held for its provider
+USER (~19:15): "yes we can queue CPU jobs for the API ones (you have my OK)". AutomationBench will join the index with equal
+weight, so every ranked API row needs it at its ranked effort, 3 attempts, like the kept local rows.
+- Ranked API rows (live index.json): api-dsf-max #2 (max), api-glm54 #31 (max, the router's default), api-qwen4-xhigh2 #35
+  (xhigh), api-inkling-xhigh #68 (xhigh). None is in OFF_KEYS, pruned, tied or off the queue. sa27-* and unbound are excluded.
+- Attempt 1 with Pi at the ranked effort already exists (private OpenEvals/automationbench-local-results, 300/300 each):
+  - api-glm54: ab-pi-top30-api-glm54 (no effort sent, so the router's default, max);
+  - api-qwen4-xhigh2: ab-pi-rest-api-qwen4-xhigh2;
+  - api-inkling-xhigh: ab-pi-rest-api-inkling-xhigh.
+  - api-dsf-max has none: ab-pi-top30-api-dsf sent no effort (provider default). The old auto-bench ab-top30 runs do not count.
+- COST per attempt: the token counts of each row's earlier AutomationBench run, priced at the router's list prices of 12-28.
+  | Row | Provider | List price per M (input / cached / output) | Per attempt |
+  |---|---|---|---|
+  | api-dsf-max | inferact-vllm | $0.90 / $0.085 / $3.65 | ~$100 at api-dsf's default-effort tokens (506M in, 94% cached, 8.7M out); ~$150-200 at max (max used ~2x the input on TB 2.1) |
+  | api-glm54 | modal | $1.40 / $0.26 / $4.40 | ~$54 (85M in, 5.0M out) |
+  | api-qwen4-xhigh2 | primeintellect | | ~$1.9 (77M in, 3.1M out) |
+  | api-inkling-xhigh | primeintellect | | ~$3.4 (183M in, 2.9M out) |
+  - Still needed: api-dsf-max x3, the other three rows x2 each. That totals ~$420 (1x tokens) to ~$720 (2x on DeepSeek), above
+    the $400 the helper could queue without asking.
+  - The models.yaml / tbs_aa.sh DeepSeek price (PRICE_IN 1.8e-08, PRICE_OUT 4.5e-07, the basis of the earlier "~$21-30 per
+    api-dsf-max attempt" estimates) is 50x / 8x below today's inferact-vllm list price. At that price the total would be
+    ~$190. Which price is billed is not checked: the billing API is not reachable from here.
+  - So ONLY ATTEMPT 1 IS QUEUED (api-dsf-max, ~$100-200 at list price). Attempts 2/3 for all four rows (~$320-520 more) wait for
+    the user.
+- APPLIED (PR #255): suite ab-pi-api, job ab-pi-api-api-dsf-max.
+  - Same terms as ab-pi-rest: Pi, the 300-task subset, the 50-response cap, the private results repo, JOB_TIMEOUT 48h, not
+    priority.
+  - cpu-basic orchestrator, inferact-vllm at REASONING_EFFORT=max (the effort-dsf spec's model, provider, effort and prices).
+  - 6 requests, as the earlier API AutomationBench runs (verify 2.5 wants AB_SLOTS for AutomationBench). PR #222's Pi 429
+    retries are in the code.
+  - It sits in the AutomationBench coverage stage: rules.QUEUE_ORDER "ab-coverage" = ^ab-pi-(top30|frontier|rest|api)$,
+    verify 2.2 TOP30_EXCEPTIONS "ab-pi-api", and check 2.8's text.
+  - Attempts 2/3 are defined (AB_API_REPS, jobs ab-pi-rep{2,3}-<row>). They join ab-pi-rep2 / ab-pi-rep3 when
+    AB_API_REPS_APPROVED = True (rebuild, swap).
+- ONE JOB PER PROVIDER: the controller has no per-provider limit, and CPU specs launch at once. The live controller code is
+  $S/cons/gpu_queue.py, not the repo's, so the limit is kept by hand, as with RQ_REP_DSF_HELD.
+  - ab-pi-api__api-dsf-max is held in AB_API_HELD (OFF_KEYS) while rq-rep2dsf-deepswe-pi-fix2 (job 6b32b731, inferact-vllm,
+    launched 19:23) runs.
+  - NEXT CHECK, once 6b32b731 has ended: release ab-pi-api__api-dsf-max (empty AB_API_HELD, rebuild, swap) BEFORE the
+    three remaining RQ_REP_DSF_HELD fixes (AutomationBench coverage first, user 12-28). Release no inferact-vllm fix while it
+    runs.
+  - If attempts 2/3 are approved, release them one per provider at a time: inferact-vllm (api-dsf-max), modal (api-glm54),
+    primeintellect (api-qwen4-xhigh2, then api-inkling-xhigh).
+- SWAP: ab-pi-api went live in the drop1228 helper's swap (its scripts copy swap_abapi1228*.sh with the "abapi ok" check), so
+  my own swap_abapi1228 was not run for real. Its dry run stopped on PR #256's newly dropped rows, which that swap handles.
+  - Controller 6b32bb2586e388ed32e69bb8 (dry 6b32baf407e612fe866f1346) replaced 6b32b6f407e612fe866f08c2.
+  - Checks: READY 245, Sources retired, one controller, request ~167 KiB, "abapi ok ... held".
+  - After the swap: H200 50/50, RTX PRO 6000 15/15, no other GPU flavors. The only live API job is 6b32b731.
+- MONITOR: SUITE_NOTES "ab-pi-api" -> "AutomationBench for API rows (user OK 12-28)" (Space commit f5d492ec).
+- ETA: fix2 ends ~21:30 -> release at the 21:38 check. The ab-pi-api run then takes ~1-3 h, so the first api-dsf-max
+  AutomationBench result is ~23:00-01:00 UTC.
+  - For the index, scripts/build_ab_json.py does not read ab-pi-api yet (EXTRA_SUITES). Add it when the AutomationBench index
+    build is done. No AutomationBench scores are published.
