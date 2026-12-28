@@ -274,7 +274,8 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(len(q.EFFORT_FAMILIES["qwen4"]), 32)  # 31 GPU rows + api-qwen4-xhigh2
         self.assertNotIn("tcap-fp8-xhigh", q.EFFORT_FAMILIES["qwen4"])
         # api-inkling-xhigh on (user, 2026-12-27 ~21:45: "yes queue Inkling API"): no effort spec is off
-        self.assertEqual([k for k in q.OFF_KEYS if k.startswith("effort-")], [])
+        # (2026-12-28 ~13:10: pending effort reruns of pruned rows are off: PRUNED_1228, tests/test_pruned_1228.py)
+        self.assertEqual([k for k in q.OFF_KEYS if k.startswith("effort-") and k not in q.PRUNED_1228], [])
         self.assertEqual(q.EFFORT_FAMILIES["inkling"][0], "api-inkling-xhigh")
 
     def test_ab_kept_high_rows_labelled_high(self):

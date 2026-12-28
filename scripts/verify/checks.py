@@ -49,10 +49,10 @@ class Ctx:
         except Exception as e:  # noqa: BLE001
             self.models, _ = {}, self.errors.append(f"models.yaml: {e}")
         try:
-            from scripts.queue_suites import OFF_KEYS, OFF_QUEUE
-            self.off_keys, self.off_queue = set(OFF_KEYS), tuple(OFF_QUEUE)
+            from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, PRUNED_1228
+            self.off_keys, self.off_queue, self.pruned = set(OFF_KEYS), tuple(OFF_QUEUE), set(PRUNED_1228)
         except Exception as e:  # noqa: BLE001
-            self.off_keys, self.off_queue = set(), ()
+            self.off_keys, self.off_queue, self.pruned = set(), (), set()
             self.errors.append(f"scripts/queue_suites.py: {e}")
         step(f"{len(self.jobs)} active jobs listed")
         self.controllers = [j for j in self.jobs if j["labels"].get("gpu-queue-controller") == "1"]
@@ -455,7 +455,11 @@ def check_off(ctx: Ctx) -> Check:
         key = ctx.label(j)
         _, row, _ = ctx.row_of(key)
         why = L.off_reasons(key, row, ctx.off_keys, ctx.off_queue)
-        if why:
+        if why and key in getattr(ctx, "pruned", ()) and not L.off_reasons(key, row, ctx.off_keys - ctx.pruned, ctx.off_queue):
+            # pruned 2026-12-28 (PRUNED_1228: off the Pareto frontiers, outside the top 30): a job that launched before the
+            # controller swap finishes; only its relaunch is off
+            c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): pruned 2026-12-28 (PRUNED_1228), left to finish")
+        elif why:
             c.add(L.FAIL, f"RUNNING {key} ({j['id'][:8]}): {'; '.join(why)}")
         for _p, note in R.matches(R.LICENCE_NOTES, row):
             c.add(L.INFO, f"{key}: {note}")
