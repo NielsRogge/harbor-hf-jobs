@@ -3973,6 +3973,34 @@ RQ_REP_DSF_HELD. At 20:05 no job ran on primeintellect or modal, and inferact-vl
 - Not published: no AutomationBench scores and nothing to the leaderboard. scripts/build_ab_json.py does not read ab-pi-api /
   the API ab-pi-rep runs yet (EXTRA_SUITES); add them when the AutomationBench index build is done. AUTO_RERUN stays off.
 
+### 2026-12-28 18:38 UTC check (helper; Space 802ac6dc + ec486f0a; controller swap 19:22, PR #254)
+VERIFY (18:39): 15 PASS, 8 WARN, 1 FAIL. The FAIL was nanb-tb21-pi__nanb43-q6k pending in controller 6b32a794; the UD3.5
+helper's 18:42 swap (6b32ada2) took it off, and verify --only gpus,worth at 18:45 had no FAIL. After this check (~19:50,
+controller 6b32bb25 from a later helper swap): 13 PASS, 3 WARN, 0 FAIL. H200 50/50, RTX PRO 6000 15/15, busy slots 67%.
+QUEUE (PR #254; swap scratchpad swap_c1838_1228.sh + _run, a copy of swap_offq1228.sh. Two legacy asserts relaxed for the released
+fix: the dsf hold count and the dsfrep order filter now treat -fix2 suites as fixes. Controller 6b32b6f407e612fe866f08c2, dry
+6b32b6c686e388ed32e68f5a, replaced 6b32ada2: READY 257, Sources retired, request ~171 KiB):
+- effort-qwen4-deepswe-pi-fix2: swift-fp8-xhigh's DeepSWE parts ended at 109/113 graded (4 sandbox deaths). The 4 tasks
+  rerun on one H200 with cpu-xl sandboxes; job effort-qwen4-deepswe-pi-swift-fp8-xhigh-fix (6b32b73107e6), launched 19:23. Its
+  TB 2.1 at xhigh has ended. Once the fix lands, add it to SUITE_ROWS effort-qwen4-tb21-pi and rank it in place of swift-fp8.
+- api-dsf-max: the attempt-3 DeepSWE fix ended (17:05 to ~18:3x). rq-rep2dsf-deepswe-pi-fix2 was released and launched 19:23
+  (6b32b73186e3, cpu-basic, 25 tasks). The other 3 stay held. Main session ~19:40: paid API spend is paused. The stored
+  DeepSeek price is far below inferact-vllm's list price, so release nothing more; a separate helper owns the $250 plan.
+  Repeat tokens through the rep3 fix: 1,205.6 M prompt, 22.13 M completion.
+NOT FIXED (no new work for these rows): 7 TB 2.1 effort jobs lost 3-24 trials each while npm could not install Pi
+(`Preinstalling pi@1.10.0 failed: npm error ETARGET No matching version found for @smithy/core@^3.44.0`). It happened in one
+contiguous block per job and recovered; DeepSWE and AutomationBench jobs were not hit. The rows are tied or pruned
+(nemogsq-iq3xxs-max 24, nemogsq-iq2xs-max 21, gsq-iq2s-xhigh 18, quasar-q2kxl-xhigh 16, ablit-q4-xhigh 10, gsq-iq3s-xhigh 9,
+quasar-iq3s-xhigh 3), so they get no fix suites.
+LEFT RUNNING: effort-nemo-tb21-pi nemogsq-iq3xxs-max / -iq2xs-max (tied rows, started before the 14:45 rule, near the end).
+Their DeepSWE max parts are off, so the max twins cannot complete. Unlike nemogsq-iq3s, they were not cancelled.
+quasar-q8-xhigh (pruned): DeepSWE 107/113 + TB 2.1 done, so no fix and it is not ranked.
+PUBLISHED: tb41.json only (Space 802ac6dc). The index rebuild had 0 differences, TB 2.1 and DeepSWE were unchanged apart from
+GigaChat's restored unscored_tasks, and ties/speed were not rebuilt (index unchanged). The AutomationBench board (ec486f0a) is
+at 75 rows: NemoChonk MXFP4 max and Abliterated Q2 xhigh replace their high rows; Nanbeige BF16 and LFM3 NVFP4 join.
+Checks: page_check live ok, check_ab ok, check_fam only the 3 known stale FAILs. Monitor Space dbec9957: -fix2 suites get the
+fix note. effort_table.json is unchanged.
+LOW SCORES: scan_all found nothing under 5%; no cancellations.
 ### 2026-12-28 ~20:30 UTC: live queue controls (PR #261 + follow-up): acknowledged stop list, priorities, 60 s cycle
 USER (~20:10): "yes, merge #261 with those changes and deploy".
 - PR #261 (another coding agent, on top of the stop list, PR #258):
