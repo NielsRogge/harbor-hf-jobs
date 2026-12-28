@@ -177,6 +177,20 @@ SAMPLING_CHECKED = {
     # Checked 2026-12-28 00:20 (GGUF repo @ 0b8f56d3: "Use the sampling settings from the main model card").
     "tcap-q4km-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 (+ presence 0, repeat 1.0); "
                         "ThinkingCap main card: temp 1.0, top_p 0.95, top_k 20, min_p 0.0"),
+    # Checked 2026-12-28 00:50 against the cards at the repos' current heads (these rows pin no GGUF_REVISION): effort twins
+    # served like their base rows, and sabi15-q8's AutomationBench run.
+    "tcap-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 (+ presence 0, repeat 1.0); "
+                      "ThinkingCap GGUF card @ 0b8f56d3 defers to the main card: temp 1.0, top_p 0.95, top_k 20, min_p 0.0"),
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card @ 894b53b5: "
+           "Qwen4 recommended temp 1.0, top_p 0.95, top_k 20") for k in ("quasar-iq3s-xhigh", "quasar-iq2s-xhigh", "quasar-q8-xhigh")},
+    "gsq-iq2s-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+                       "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20"),
+    "swift-q4-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "Swift GGUF card @ 13978aa0: the same"),
+    "qwen4-piad-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); pi-adapted "
+                            "card @ 11626771: temperature 1.0 under the pi harness, nothing else (base Qwen4 thinking mode)"),
+    "sabi15-q8": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
+                  "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
