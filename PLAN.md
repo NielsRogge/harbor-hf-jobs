@@ -3364,3 +3364,28 @@ nemo-q8-gt-max DeepSWE: parts 1-3 ended (28+24+28 = 80), part 4 (6b31a72d) still
 ModelServerError): at most 108/113 -> once it ends, queue effort-nemo-deepswe-pi-fix for its unscored tasks (part 1
 pebble-durability-wait-apis; part 2 numba-stencil-boundary-modes, pest-character-class-coalescing, pwntools-tube-multiplexing,
 returns-validated-error-accumula*; plus any in part 4). No new NemoChonk llama-server segfault. No swap, no cancels.
+
+2026-12-28 ~08:00-08:50 USER DECISION: NEUTRINO-2 IN THE INDEX WITH DEEPSWE 0 (user: "Give it a score of 0 and include it in
+the index"; helper, scripts <scratchpad>/cn2_1228). OVERRIDE (PR #211): scripts/build_leaderboard/runs.py
+DEEPSWE_UNGRADED_AS_FAILED = {"neutrino2": reason}; grading.ungraded_as_failed counts the 61 ungraded DeepSWE tasks as 0, so
+DeepSWE is 0.0 over 113, Wilson [0.0, 3.3] (as LFM3's 0/113); deepswe_graded_tasks stays 52, deepswe_counted_failed 61.
+build_index_json ranks such a row past the 110-task DeepSWE gate (rank_exception = the reason; TB 2.1's 85 still applies);
+grade_results_json gives the DeepSWE board row the same rule. Only neutrino2; a user decision per row, never a default.
+n2-deepswe stays off the queue (never relaunch). models.yaml neutrino2 deepswe_pi: true (TB rows link to its Pi board row).
+PUBLISHED 8de249dd (parent 3a18b206; index.json, ties.json, results.json, tb21.json, index.html from the live files, Neutrino-2
+only, every other row/field/note kept): Neutrino-2 1.45 bpw (fermion, high) index 6.4 [2.8, 10.4], #91 of 97 ranked (11
+unranked); DeepSWE 0.0 [0.0, 3.3], TB 2.1 12.8 [5.6, 20.0]. PROVISIONAL with effort_top xhigh: the existing effort logic reads
+its base model Inkling 2 Mini (top xhigh) while it ran at high; TOP_EFFORT unchanged (the 20:45 note lists Neutrino as having
+no effort setting: left for the user). Moved down one rank: Muse Uncensored IQ2_XXS 92 -> 93, LFM3 Q8_0 91 -> 92, BF16 93 -> 94,
+QAD-Q4_0 94 -> 95, NVFP4 95 -> 96, Q4_K_M 96 -> 97. DEEPSWE BOARD: row added (the page lays an index row over its DeepSWE board
+row, so without it the index row would not show; scored-0 rows such as LFM3's 0/113 are on the board): "Neutrino-2 1.45 bpw
+(fermion, high, Pi)", 0 passed, pass rate 0.0 [0.0, 3.3] over 113, graded 52, counted_failed 61, cost $196.55 = 50.4 GPU-h
+(2 H200 + 2 RTX PRO 6000 to the 09:29 cancel), $3.854 per task over the 51 tasks the run finished, 206.6 agent min, 431,858
+output tokens per task (46 traces, Inkling 2 Mini tokenizer: 58.6% reasoning), context_tokens 131072, fermion_mem from its TB
+row. Row note (DS_ROW_NOTES): "DeepSWE scored 0: the run was stopped early by our decision at 52 of the 113 tasks graded, with
+0 passed (47 of them ran to the agent time limit repeating identical tool calls); the remaining 61 tasks are counted as
+failed." Credit "Neutrino-2 by Fermion Research" kept. ties rebuilt from the 06:38 build's outcomes (which made the live index)
++ Neutrino-2's; only the 9 rows next to it changed. Memory guard ok; verify --only setup FAIL 0; page_check.js local + live
+('Neutrino'): no errors, hover 5/5 confirmed, no description text in downloads.
+NOTE: a full index rebuild at 08:24 also showed 3 DSF GSQ-RCO rows (iq2xxs, iq1m, iq1s) with TB 2.1 0/88 (unranked) and
+Muse Uncensored IQ3_S_RCO TB 2.1 77.8 -> 78.4; not published here (Neutrino-2 only), for the next check to look at.
