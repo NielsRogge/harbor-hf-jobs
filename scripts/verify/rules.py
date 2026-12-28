@@ -121,15 +121,18 @@ LICENCE_NOTES = {
 NEUTRINO_EVAL_UNTIL = "2027-01-22"
 
 # Queue order (user, 2026-12-28 ~12:05: "we need to evaluate all existing models on the benchmarks we have, ensure we can
-# include AutomationBench in the index. That should be our main priority right now"; PLAN.md 2026-12-28 note): fix suites,
-# AutomationBench coverage at top effort for ranked rows without it (ab-pi-rest; ab-pi-top30 / ab-pi-frontier are finished),
-# AutomationBench top-effort reruns of rows that ran at high (ab-pi-eff), the effort reruns (effort-nemo, -dsf, -qwen4, -inkling),
-# AutomationBench attempts 2 and 3 (ab-pi-rep2, ab-pi-rep3), TB 4.1 gaps, the DeepSWE/TB 2.1/TB 4.1 repeats (rep2, rep3), then
-# the rest (requests: the api-dsf-max repeats rq-rep*dsf and the Hy4.1 Uncensored rows; the RQ_1228 rows are off).
-QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"), ("ab-effort", r"^ab-pi-eff$"),
-               ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"), ("effort-qwen4", r"^effort-qwen4-"),
-               ("effort-inkling", r"^effort-inkling-"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
-               ("tb41-gap", r"^gap\d?-tb41|^gapnanb-tb41"), ("rep2", r"^rep2"), ("rep3", r"^rep3"), ("requests", r"^rq-"))
+# include AutomationBench in the index. That should be our main priority right now"; ~13:35: "given that the index will consist
+# of DeepSWE, TB 2.1 and AutomationBench, I'd move TB 4.1 evals to the last in the priority list" and "we want repeated attempts
+# of models on DeepSWE + TB 2.1 before we want repeated attempts on AutomationBench (and TB 4.1 lastly)"): fix suites (TB 4.1
+# fixes excepted), AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest), ab-pi-eff, the effort reruns
+# (effort-nemo, -dsf, -qwen4, -inkling; DeepSWE + TB 2.1), the index repeats on DeepSWE + TB 2.1 (rep2/rep3-deepswe and -tb21,
+# rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
+# the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
+QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"),
+               ("ab-effort", r"^ab-pi-eff$"), ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
+               ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
+               ("tb41", r"tb41"), ("requests", r"^rq-"))
 # (effort-* order among themselves: user, 2026-12-27 ~20:45.)
 
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially

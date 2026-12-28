@@ -530,8 +530,9 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 
 def check_order(ctx: Ctx) -> Check:
-    c = Check("2 Worth running", "2.8", "Queue order: fix suites, AutomationBench coverage (ab-pi-rest), ab-pi-eff, effort-nemo, "
-              "effort-dsf, effort-qwen4, effort-inkling, ab-pi-rep2, ab-pi-rep3, TB 4.1 gaps, rep2, rep3, requests")
+    c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), AutomationBench coverage (ab-pi-rest), ab-pi-eff, "
+              "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, ab-pi-rep2, ab-pi-rep3, all TB 4.1, "
+              "requests")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     v = L.order_violations(pending)
     for x in v[:8]:

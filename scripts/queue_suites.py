@@ -899,6 +899,23 @@ for _a in (2, 3):
             **({"max_part": 57} if _b == "deepswe" else {}),
             rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
                   for k, s, p in SUITES[f"effort-dsf-{_b}-pi"]["rows"] if k == "api-dsf-max"])
+# Index repeats at top effort (user, 2026-12-28 ~13:35: "we want repeated attempts of models on DeepSWE + TB 2.1 before we want
+# repeated attempts on AutomationBench (and TB 4.1 lastly)"; approved filler): every kept index top-30 row with fewer than 3
+# attempts on DeepSWE or TB 2.1 at the effort it will be ranked at. Those are the effort twins: the 11 provisional top-30 rows
+# (ranked at high until their max rerun in effort-nemo / effort-dsf lands, after which they have 1 attempt) and the two NemoChonk
+# rows already ranked at max with 1 attempt. Each gets attempts 2 and 3 on DeepSWE-113 and TB 2.1 with exactly its effort
+# rerun's spec (models.yaml twin, top effort; DeepSWE parts from ROW_TASKS effort/row_tasks_effort.json), queued after the
+# effort reruns. Jobs keep the names the boards read for repeats (job_prefix): rep<n>-deepswe-pi-<twin>-<part>,
+# rep<n>-tb21-pi-<twin>. The other top-30 rows have their 3 attempts done, running or queued (rep2/rep3-*); api-dsf-max's are
+# rq-rep{2,3}dsf (CPU only). Index order.
+REPEAT_TOP30_EFF = ["dsf-q2kxl-max", "dsf-iq1s-max", "dsf-iq2xxs-max", "nemo-q4-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max",
+                    "nemo-q8-gt-max", "nemogsq-iq3s-max", "nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "dsfgsq-iq1m-max",
+                    "nemogsq-iq2s-max", "nemogsq-iq2xxs-max"]
+for _a in (2, 3):
+    for _b in ("tb21", "deepswe"):
+        _eff = {k: (s, p) for f in ("nemo", "dsf") for k, s, p in SUITES[f"effort-{f}-{_b}-pi"]["rows"]}
+        SUITES[f"rep{_a}top-{_b}-pi"] = dict(SUITES[f"effort-nemo-{_b}-pi"], priority=False, job_prefix=f"rep{_a}-{_b}-pi",
+                                             rows=[(k, *_eff[k]) for k in REPEAT_TOP30_EFF])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
