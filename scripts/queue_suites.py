@@ -842,6 +842,14 @@ SUITES["effort-qwen4-deepswe-pi-fix"] = dict(SUITES["effort-qwen4-deepswe-pi"], 
                                              row_tasks=False, max_part=53, priority=True,
                                              rows=[(k, s, p) for k, s, p in SUITES["effort-qwen4-deepswe-pi"]["rows"]
                                                    if k == "api-qwen4-xhigh2"])
+# 2026-12-28 06:08 verify: nemo-q4-gt-max's TB 2.1 job (effort-nemo-tb21-pi-nemo-q4-gt-max, 6b318301) ended with 84 of the
+# 88 board tasks scored: llama-server (b13119, max effort) segfaulted at 02:31 and 4 trials ended on ModelServerError ("503
+# Loading model") while it restarted, below the 85 the board needs. The 4 rerun here: FIX_TASKS={"nemo-q4-gt-max": [4 tasks]},
+# one job effort-nemo-tb21-pi-nemo-q4-gt-max-fix (one H200, same serving, effort and time limits), read last
+# (runs.first_attempt_runs). Priority (fix tier).
+SUITES["effort-nemo-tb21-pi-fix"] = dict(SUITES["effort-nemo-tb21-pi"], fix=True, fix_prefix="effort-nemo-tb21-pi", priority=True,
+                                         rows=[(k, s, p) for k, s, p in SUITES["effort-nemo-tb21-pi"]["rows"]
+                                               if k == "nemo-q4-gt-max"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
