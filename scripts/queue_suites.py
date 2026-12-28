@@ -1221,7 +1221,14 @@ LAST_ROWS = ("nanb43-q6k",)
 # Q6_K row the pruning missed (nanb43-q6k: unranked, only deferred by LAST_ROWS; its Q8_0 / Q4_K_M siblings were pruned and only
 # BF16 is kept) are off. puli30b's own suites (puli-*-pi) are not submitted; its consolidated ora-puli-* keys come from another
 # source controller's immutable queue (scripts/consolidate_queue.py has no override) and have used their MAX_TRIES.
-OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k")
+# 2026-12-28 ~19:25 (user: "yes drop both and cancel their jobs"): two Qwen4 fine-tunes that score no better than the Unsloth
+# quants get no new work of any kind, as PRUNED_1228 (published scores stay on the boards): nokeepai's Unbound Q4_K_M
+# (unbound-q4km, unbound-q4km-xhigh; the xhigh twin stays off every board, build_ab_json.HOLD_ROWS) and SC117's abliterated UD
+# quants (ablit-q2, ablit-q4 and their -xhigh twins). They join OFF_QUEUE, so every spec of every suite (effort-qwen4, repeats,
+# rep*top, ab-pi-*, TB 4.1 and fix suites) is built off and the auto-rerun skip list covers them; their running jobs were
+# cancelled. To reverse: empty DROP_1228_ROWS, rebuild, swap.
+DROP_1228_ROWS = ("unbound-q4km", "ablit-q2", "ablit-q4")
+OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k", *DROP_1228_ROWS)
 # Exact queue keys ("<suite>__<spec key>") off the queue, for one suite of a row whose other suites stay queued.
 # 3rd TB 2.1 attempts of rows outside the index top 30, queued before the top-30 rule (user, 2026-12-25 ~22:00: "Yes").
 # rep3-tb21-pi__qwen4-q8 (also outside the top 30) finished all 88 tasks and uploaded its archive, but its job ended in

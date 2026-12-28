@@ -80,11 +80,12 @@ class NightFixSuitesTest(unittest.TestCase):
         return bool(split and m and m[1] in [r[0] for r in cfg["rows"]])
 
     def test_off_keys_name_existing_specs_only_in_their_suite(self):
-        from scripts.queue_suites import OFF_KEYS, OFF_QUEUE
+        from scripts.queue_suites import DROP_1228_ROWS, OFF_KEYS, OFF_QUEUE
         for q in OFF_KEYS:
             suite, key = q.split("__")
             self.assertTrue(self.spec_key_exists(suite, key), q)
-            self.assertFalse(key.startswith(OFF_QUEUE))
+            # rows dropped 2026-12-28 ~19:25 (DROP_1228_ROWS) keep their earlier OFF_KEYS entries (PRUNED_1228 ablit-q4)
+            self.assertFalse(key.startswith(OFF_QUEUE) and not key.startswith(DROP_1228_ROWS), q)
         for bad in ("rep2-deepswe-pi__no-such-row-5", "rep2-deepswe-pi__muse15-q5km-0", "rep2-deepswe-pi__muse15-q5km-x",
                     "gap-tb41-pi__muse15gsq-iq3s-2", "gap-tb41-pi__no-such-row"):
             self.assertFalse(self.spec_key_exists(*bad.split("__")), bad)
