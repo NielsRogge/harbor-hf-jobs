@@ -3873,3 +3873,35 @@ USER (~19:35): "yes, build the stop list".
   OFF_QUEUE (scripts/queue_suites.py) and remove it from the stop list.
 - VERIFY: stopped pending specs are OFF in verify's view (2.2 and 2.8 ignore them). 2.4 FAILs a running job created more than
   3 min after its entry was added, and shows older ones as INFO with the cancel command. An unreadable list is a 2.4 WARN.
+
+### 2026-12-28 ~19:45 UTC: two Qwen4 fine-tunes dropped, their jobs cancelled (DROP_1228_ROWS, PR #256; controller 6b32bb25)
+
+USER (~19:25): "yes drop both and cancel their jobs" (both score no better than the Unsloth quants).
+- ROWS: unbound-q4km, unbound-q4km-xhigh, ablit-q2, ablit-q2-xhigh, ablit-q4, ablit-q4-xhigh. No new work of any kind, as
+  PRUNED_1228. Published scores stay on the boards; unbound-q4km-xhigh stays off every board (build_ab_json.HOLD_ROWS).
+- CODE (PR #256): DROP_1228_ROWS = ("unbound-q4km", "ablit-q2", "ablit-q4") joins OFF_QUEUE (the PR #252 pattern), so every
+  spec of these rows and their -xhigh twins in every suite (effort-qwen4, rep*, rep*top, ab-pi-*, TB 4.1, fix suites) is
+  built off. auto_rerun.Skip covers them (OFF_QUEUE prefixes). Verify 2.4 FAILs a running job of theirs. Tests in
+  tests/test_drop_1228.py.
+- SWAP (scratchpad swap_drop1228.sh + _run, built on swap_abapi1228): the legacy checks run on a view with the specs that are
+  off only by the drop switched back on (49 specs; restored with the tied view). A new block asserts all 56 dropped-row specs
+  of the 15 submitted suites that hold them are off. It also carries the abapi swap's ab-pi-api, and fixes that swap's
+  assertion: the 48h limit is the spec's `timeout`, not a JOB_TIMEOUT env.
+  - Controller 6b32bb2586e388ed32e69bb8 (dry 6b32baf407e612fe866f1346) replaced 6b32b6f407e612fe866f08c2.
+  - READY 245, Sources retired, one controller, request ~167 KiB.
+- CANCELLED after the swap (all h200, DeepSWE effort reruns), job (key):
+  - 6b32a70b07e612fe866ef55b (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-4)
+  - 6b32a3f007e612fe866ef363 (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-3)
+  - 6b32a25786e388ed32e674ed (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-2)
+  - 6b32a10007e612fe866ef019 (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-1)
+  - 6b32854dde475a52db2f5425 (effort-qwen4-deepswe-pi__ablit-q2-xhigh-4)
+  - 6b32813716600d2fc6ed4783 (effort-qwen4-deepswe-pi__ablit-q2-xhigh-3)
+  - Not cancelled: 6b32163a16600d2fc6ec8d00 (effort-qwen4-tb21-pi__ablit-q4-xhigh). It had finished all its trials and
+    uploaded its archive, then COMPLETED on its own at 19:38.
+  - 24 orphaned sandboxes (cpu-basic, harbor-session) cancelled. They were found by the "HF sandbox ready" IDs in the
+    cancelled jobs' logs.
+  - A watcher cancelled any new job of these rows from 19:13 until the swap was live; it found none.
+- FREED: about 85 H200 GPU-hours. That is about 37 left on the 6 cancelled jobs, plus 48 for the two pending AutomationBench
+  attempts (ab-pi-rep2/rep3__ablit-q2-xhigh). It does not count the from-scratch relaunches the controller would have made of
+  the cancelled keys. The controller refilled the 7 freed H200s within minutes. After the swap: H200 50/50, RTX PRO 6000
+  15/15, no other GPU flavors; verify --only gpus: PASS 8, WARN 0, FAIL 0.
