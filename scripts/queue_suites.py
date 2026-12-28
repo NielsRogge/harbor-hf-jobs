@@ -869,6 +869,19 @@ SUITES["effort-qwen4-deepswe-pi-fix"] = dict(SUITES["effort-qwen4-deepswe-pi"], 
 SUITES["effort-nemo-tb21-pi-fix"] = dict(SUITES["effort-nemo-tb21-pi"], fix=True, fix_prefix="effort-nemo-tb21-pi", priority=True,
                                          rows=[(k, s, p) for k, s, p in SUITES["effort-nemo-tb21-pi"]["rows"]
                                                if k == "nemo-q4-gt-max"])
+# 2026-12-28 ~11:10 (helper for the 09:38 check's NEXT CHECK note): nemo-q8-gt-max's DeepSWE parts 1-4
+# (effort-nemo-deepswe-pi-nemo-q8-gt-max-1..4) all ended with 108 of 113 scored: pebble-durability-wait-apis (part 1, sandbox
+# death) and the 4 trials of part 2 that ended on ModelServerError while llama-server restarted after its 04:35 segfault
+# (numba-stencil-boundary-modes, pest-character-class-coalescing, pwntools-tube-multiplexing,
+# returns-validated-error-accumulation), below the 110 the board needs. The 5 rerun here: FIX_TASKS={"nemo-q8-gt-max": [5
+# tasks]}, one job effort-nemo-deepswe-pi-nemo-q8-gt-max-fix (one H200, same serving, effort and time limits; pebble and
+# pwntools on cpu-xl sandboxes as in rq-deepswe-pi-fix), read after the parts (runs.DEEPSWE_ATTEMPT1). Priority (fix tier).
+SUITES["effort-nemo-deepswe-pi-fix"] = dict(SUITES["effort-nemo-deepswe-pi"], fix=True, fix_prefix="effort-nemo-deepswe-pi",
+                                            row_tasks=False, max_part=53, priority=True,
+                                            env=SUITES["effort-nemo-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS="
+                                            "pebble-durability-wait-apis=cpu-xl,pwntools-tube-multiplexing=cpu-xl",
+                                            rows=[(k, s, p) for k, s, p in SUITES["effort-nemo-deepswe-pi"]["rows"]
+                                                  if k == "nemo-q8-gt-max"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",

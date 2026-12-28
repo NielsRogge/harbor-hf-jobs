@@ -76,6 +76,8 @@ TOP30_EXCEPTIONS = {
     "effort-dsf-tb21-pi-fix": "*",
     # nemo-q4-gt-max's TB 2.1 rerun of the 4 tasks lost to the 02:31 llama-server segfault (2026-12-28 06:08 verify).
     "effort-nemo-tb21-pi-fix": "*",
+    # nemo-q8-gt-max's DeepSWE rerun of the 5 tasks lost to a sandbox death and the 04:35 llama-server segfault (2026-12-28).
+    "effort-nemo-deepswe-pi-fix": "*",
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
