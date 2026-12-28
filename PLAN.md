@@ -4078,3 +4078,13 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
     - the entry was removed 21:03:12; QUEUE_ACK and "STOP released" came at 21:04:06; the list is empty again.
 - NEXT SWAPS: build on swap_livectl1228*.sh. It runs `consolidate_queue.py recover` from $S/wt (repo code at HEAD), no
   longer from $S/cons.
+
+### 2026-12-28 ~21:35 UTC: all PRs straight into main; integration branch retired
+- User, verbatim: "Straight to main" (answer to "daily sync PR, or PRs straight into main?").
+- The integration branch `claude/local-ai-index-pi-evals` is retired: PR #265 merged it into main at 63f8ab15 (the branch
+  was fast-forwarded to the same commit). Don't push to it or open PRs against it.
+- From now on every change goes on a dedicated `claude/<topic>` branch cut from `main`, its PR targets `main`, and we merge
+  it ourselves once CI is green. Swaps, the AutomationBench publisher and `scripts/verify` (`rules.WORK_BRANCH`) take code
+  from `origin/main`.
+- No controller swap was needed: controller 6b32cd3c86e388ed32e6c3d0 runs code identical to 63f8ab15.
+- NEXT SWAPS: build on swap_main1228*.sh (copies of swap_livectl1228*.sh that fetch `main` and assert 63f8ab15 is an ancestor).
