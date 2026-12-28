@@ -1,0 +1,138 @@
+# Rules the verify skill checks
+
+Sources: AGENTS.md, PLAN.md (timestamps below are its entries), README.md, docs/HANDOFF.md. Constants live in
+`scripts/verify/rules.py`, the decisions in `scripts/verify/logic.py` (unit-tested in `tests/test_verify.py`). When the
+user changes a rule, change it in rules.py and here, with the PLAN.md entry.
+
+## 1. All GPUs busy, no idle jobs
+
+- **Caps, exactly full** (AGENTS.md): H200 <= 50 and RTX PRO 6000 <= 15, both a ceiling and a target. Count GPUs, not
+  jobs (`h200x2` = 2), over RUNNING + SCHEDULING jobs from `hf jobs ps --namespace huggingface --limit 0` (without
+  `--limit 0` sandboxes hide GPU jobs). Jobs labelled `project=farm` don't count (user, 2026-12-24 08:40).
+- **Flavors**: only `h200*` and `rtx-pro-6000*` GPUs. llama.cpp/vLLM builds run on `cpu-performance` or `cpu-xl`.
+  Jobs that aren't ours (no Harbor/queue labels) are reported, not counted against us.
+- **One consolidated controller** (label `gpu-queue-controller=1`, `queue-suites=consolidated`) with 4 sources:
+  peg/ac2, ora-puli, puli15 TB 2.1 and our own dry source. No source controller may still be running. Its last cycle
+  line must be recent (<= 15 min).
+- **Queue depth**: >= ~8 h of launchable (pending, not deferred) work per GPU kind at the full cap (2026-12-27 09:08).
+  The estimate is rough (rules.py ROUND_H per 4-task round). When short, queue an approved filler without asking
+  (AGENTS.md "Use all allowed compute"): 2nd/3rd attempts for top-30 rows, TB 4.1 gap rows, fix suites, rep3 TB 4.1,
+  missing benchmark/quant pairs, ab-pi-top30. Ask first before changing the benchmark mix or anything the user paused.
+- **Idle rule** (2026-12-27 01:55, after the 00:08 sweep cancelled jobs whose agents were only inside long tool calls).
+  A job is idle only if:
+  1. its model server is dead or not serving (live `/metrics`; fermion: `/health`), or
+  2. it had 0 busy slots and no requests for 45+ min **and** every running trial is past its agent limit + 30 min
+     (DeepSWE 5,400 s x TIMEOUT_MULTIPLIER 2.5 = 13,500 s; TB 2.1 per task, 600-12,000 s x 2.5; TB 4.1 28,800 s), or
+  3. all its trials are done and it is not uploading or exiting.
+  A finished job retrying its upload is never idle. An idle job is cancelled and its GPU refilled.
+- **24 h limit**: a job that hit it needs a fix suite (FIX_TASKS) for its unscored tasks, or a note why not.
+- **Orphaned sandboxes**: a sandbox whose trial already logged its TRIAL line (30+ min ago) is an orphan; cancel it.
+- **Busy-slot share**: 60-80% is normal for agentic evals (agents spend time in tool calls); well below that, look.
+
+## 2. Every running eval is worth running
+
+- **Low scores** (2026-12-23 15:00 / 16:10, 2026-12-24 09:10). Defer (don't cancel what's done; stop the rest):
+  - (a) a first attempt under 5% once >= 50% of the benchmark's tasks are scored. Small models (weights <= ~16 GB) are
+    exempt and run to the end;
+  - (b) a 2nd/3rd attempt under 5% after 25+ scored tasks (no size exemption).
+  Record deferrals in `harbor_hf/benchmarks/deferred_low.json`.
+- **Repeats only for the live top 30**: 2nd/3rd attempts and AutomationBench only for rows in the live `index.json`
+  top 30 (2026-12-25 20:40). New repeats are queued only for the top 30. Ranks move, so there is a margin (user
+  delegated; decision 2026-12-27 12:04): a row that dropped to #31-35 after its repeats were queued keeps them (INFO),
+  since those repeats decide whether it belongs in the top 30. At #36 or lower (or unranked), its pending repeats are a
+  FAIL (defer them); running ones are a WARN (let them finish). The margin is by rank alone: verify can't tell a new
+  pending spec from one queued while the row was in the top 30.
+  Exception (user-approved, 2026-12-27 ~13:40): `ab-pi-frontier`, AutomationBench with Pi for the index-vs-VRAM Pareto
+  frontier rows outside the top 30 (Loyal Puli 1.5 `puli15`, Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S `muse15ac-gsqiq2xxss`,
+  Magnitude IQ2_XXS `muse15mag-iq2xxs`, Uncensored IQ2_XXS_RM `muse15ac-iq2xxsrm`): INFO, whatever their rank
+  (`rules.TOP30_EXCEPTIONS`). Only those rows in that suite; LFM3 1.7B is not approved. The suite also runs the two
+  top-30 frontier rows Ora 3.1bpw / 2.5bpw (`muse15ora-3p1` #10, `muse15ora-2p5` #15; user, 2026-12-27 ~14:05): they
+  pass by rank like any top-30 row and are not in the exception list.
+  Exception (user-approved, 2026-12-27 ~19:50: "AutomationBench for the remaining rows, then new models"): `ab-pi-rest`,
+  AutomationBench with Pi for every other ranked local index row (`AB_REST`, 57 rows, low scorers included): INFO for
+  any row ranked on the live index (`rules.TOP30_EXCEPTIONS["ab-pi-rest"] = "*"`); a row there that is unranked follows
+  the normal rule. API rows and rows off the queue (sa27-*, OFF_KEYS, licence holds) are not in it.
+  Exception (user-approved, 2026-12-27 ~20:45, effort policy): the `effort-*` suites (`EFFORT_FAMILIES`), one DeepSWE and
+  one TB 2.1 attempt at the model's top reasoning effort for the ranked NemoChonk, DeepSeek-V4.1-Flash, Qwen4 and Inkling
+  rows. Their rows are effort twins (`<row>-max`, `<row>-xhigh`, `api-qwen4-xhigh2`): INFO when the BASE row is ranked
+  on the live index, whatever its rank. In `ab-pi-rest` the same holds for a twin of a ranked row.
+  Exception (user request, 2026-12-27 ~21:15): new request rows whose AutomationBench run is queued in `ab-pi-rest` with
+  their first attempts (`rules.AB_REST_REQUESTS`: AtomicChat Hy4.1-flash Uncensored `hy41acu-adq5q4`): INFO while unranked.
+  Exception (user request, 2026-12-28 ~17:40): the Unsloth Dynamic v3.5 Qwen4 rows (`rules.UD35_ROWS`, `qwen4ud35-*`):
+  AutomationBench attempts 1-3 (`ab-pi-ud35`, `ab-pi-rep2/3`) and TB 4.1 (`ud35-tb41-pi`, queued before their TB 2.1
+  lands: 2.3 INFO) are approved while unranked. Their tier `ud35` (DeepSWE + TB 2.1 + AB attempt 1) comes right after the
+  fix suites in `rules.QUEUE_ORDER`.
+- **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
+- **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
+  netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
+  (`ab-top30`, Pi only now).
+- **Licences**: Omko waits on a licence answer. Loyal-Puli-30B 1.0 is never published, and its later revision is never
+  relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
+  Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
+- **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows; a one-GPU row keeps its server's slots,
+  models.yaml or 4, as in `ab-pi-top30`); scores stay private until the user says so (never print them).
+- **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
+  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
+- **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
+  request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
+- **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
+- **Queue order** (2026-12-27 10:00, 13:40, 19:50, 20:45): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap
+  rows > ab-pi-frontier > rep3 > effort-nemo > ab-pi-rest > effort-dsf > effort-qwen4 > effort-inkling (end of the
+  approved queue; new models are not queued yet).
+  Deferred specs launch last by design.
+
+## 3. Setup is right
+
+- **Interleaved thinking**: the reasoning-history preflight runs in FAIL mode (`REASONING_HISTORY_MODE` unset or
+  `fail`) and logs `Reasoning history: keep`. For a new row, run `python scripts/check_template.py --row <key>` first.
+  Fermion has no render endpoint: its keep comes from the offline render at the probe.
+- **Engine and build per row** (model cards; 2026-12-25 21:00, 2026-12-26 19:40 / 22:45):
+  - Sabi-Noema 1.5: llama.cpp cbe28bb3c with the card's LoopRes patch (`loopres-cbe28bb` build);
+  - Puli 1.5: the patched vLLM (`VLLM_GIT_REF` ae66c5e) with `VLLM_UNPACK=1` and the patched chat handling;
+  - Hy4.1 INT4: vLLM with DFly speculation off;
+  - AngelSlim Hy4.1 GGUF (when allowed): llama.cpp PR #32517 build;
+  - Muse Glimmer on vLLM for AutomationBench: `AB_PI_STRING_ARGS` in `evals/api/ab_pi.py`;
+  - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
+  - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
+  - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.
+- **Sampling**: the card's recommended settings, or the server default known and recorded. A row that sets no flags
+  passes 3.3 once its engine default (vLLM `--generation-config auto` reading generation_config.json, or
+  `scripts/serve_llama.sh`'s default flags) was checked against the card and listed in `rules.SAMPLING_CHECKED`, with
+  a comment on the row in models.yaml (it has no sampling field). If the card differs from what ran, report it: don't
+  change sampling mid-row.
+- **Job env**: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`; `TRACES_REPO` under `OpenEvals/` and private;
+  `GIT_REF` committed and pushed (on the work branch); code archive under 200,000 base64 chars;
+  `PI_BASH_TIMEOUT_S=1800`; Pi retries provider 429s. Jobs launched before a fix keep their old code (WARN);
+  a pending spec at an old ref is a FAIL.
+- **Health from logs**: empty or unparsed replies, Body Timeouts, server errors or crashes, provider 429s, tool-argument
+  validation errors, step-cap outliers (AutomationBench at 50 steps), loops of identical tool calls (from traces:
+  `python -m scripts.verify.loopscan`). A loop where prompt tokens grow turn over turn is the model's own behaviour.
+- **Suspiciously high scores**: read some passing traces before publishing.
+- **Before any publish** (README "Memory figures before every publish"):
+  - `scripts/space_memory_check.py` exits 0;
+  - GigaChat's hand-set `unscored_tasks` restored from the live file;
+  - costs and tokens merged, never overwritten;
+  - upload with `parent_commit` = the live sha the files were built on;
+  - Playwright hover check (light, dark, iPhone): the card names the hovered model;
+  - chart "Download image" PNGs contain no description text.
+
+- **Reasoning effort** (index v0.2; user, 2026-12-27 ~20:45): every model is ranked at the HIGHEST reasoning effort its
+  developer officially supports, every quant of a model at the same level (`rules.TOP_EFFORT`, the same table as
+  `harbor_hf/reasoning_effort.py` LEVELS): Qwen4 and fine-tunes xhigh, Inkling 2 Mini xhigh, NemoChonk max,
+  DeepSeek-V4.1-Flash max, Muse Glimmer 1.5 xhigh (its default), Qwen3.8 xhigh (its default), Hy4.1 high, GLM-5.4 max.
+  - Every job that sets `REASONING_EFFORT` runs the effort preflight in FAIL mode (`REASONING_EFFORT_MODE` unset or
+    `fail`; a spec with warn = FAIL in 3.1): it renders a prompt with that effort through the running server and checks
+    the template's effort line ("Reasoning Effort: 100", `"reasoning_effort": "max"`, "Reasoning effort is set to
+    xhigh", "Thinking effort level: 0.99"), and that a chat request with it is accepted. A log with "REASONING EFFORT
+    MISMATCH" = FAIL (3.10).
+  - 3.10: a running or queued row below its model's top level is INFO when a top-effort twin exists in models.yaml (it is
+    a labelled extra: its board label names the level it got); with no twin it is a FAIL. Ranked index rows below their
+    model's top level are a WARN: provisional until their top-effort rerun lands (then the twin is ranked and the old row
+    becomes an unranked extra).
+
+## Not automated (judgment)
+
+- Whether a loop or a low score is the model or the harness: read traces.
+- Whether a high score is real: read traces.
+- Whether a probe's tok/s and score are "sane" for a new engine.
+- Whether the card's sampling matches what models.yaml sets: read the card.

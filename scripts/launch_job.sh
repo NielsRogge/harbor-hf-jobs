@@ -46,14 +46,14 @@ fi
 # Code only, xz-compressed, in 100 KB pieces CODE_B64_0, CODE_B64_1, ... in an env file: Jobs
 # refuses an env var over 128 KiB (and Linux an argument that long). pyproject.toml declares no
 # readme, so the install does not need README.md.
-# Code that only runs where jobs are launched (image builds, fan-out launchers, local probes,
-# scoring and its trace audit) stays out of the archive.
-# scripts/probe_chat.py and scripts/bench_openai.py stay in: LLAMA_BENCH runs them in the job.
-LOCAL_ONLY=(':(exclude)scripts/build_*' ':(exclude)scripts/copy_images.sh' ':(exclude)scripts/mirror_base_images.sh'
-            ':(exclude)scripts/sandbox_start_bench.py' ':(exclude)scripts/tbs_*.sh' ':(exclude)scripts/gguf_memory.py'
-            ':(exclude)scripts/status.sh' ':(exclude)harbor_hf/scoring.py' ':(exclude)harbor_hf/score.py'
-            ':(exclude)harbor_hf/audit.py')
-CODE_B64="$(git -C "$REPO_ROOT" archive --format=tar "$GIT_REF" -- harbor_hf scripts pyproject.toml "${LOCAL_ONLY[@]}" | xz -9e | base64 | tr -d '\n')"
+# Only what jobs run goes in: the pathspecs of scripts/job_archive.txt (at GIT_REF; the working tree's
+# list for an older commit without one). gpu_queue.py submit sends this archive with the queue in one
+# request, which HF Jobs caps at ~256 KiB, so local-only code (image builds, launchers, scoring, Space
+# and leaderboard publishing) stays out.
+# scripts/job_archive.py (the working tree's, for any GIT_REF) builds it: git archive of those paths, comments
+# and most docstrings blanked (line numbers kept), xz -9e, base64. PYTHON: an interpreter with PyYAML.
+CODE_B64="$("${PYTHON:-python3}" "$REPO_ROOT/scripts/job_archive.py" "$GIT_REF")"
+[[ -n "$CODE_B64" ]] || { echo "scripts/job_archive.py built no archive"; exit 1; }
 code_env_file=$(mktemp); trap 'rm -f "$code_env_file"' EXIT
 for ((i = 0; i * 100000 < ${#CODE_B64}; i++)); do
   printf 'CODE_B64_%d=%s\n' "$i" "${CODE_B64:i*100000:100000}" >> "$code_env_file"
@@ -106,29 +106,32 @@ esac
 # sandboxes are other jobs, so the server's port is exposed on the jobs domain (HF-token auth) and
 # each sandbox's relay reaches it there (scripts/serve_*.sh, harbor_hf/run.py).
 EXPOSE_ARGS=()
-if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent|pi)$ ]]; then
+# AutomationBench with Pi (AGENT=pi) runs Pi inside this job, next to the server: nothing to expose.
+if [[ "$ENTRY" == scripts/serve_* && "${AGENT:-terminus-2}" =~ ^(codex|claude-code|mini-swe-agent|pi)$ && "$BENCHMARK" != automationbench ]]; then
   EXPOSE_ARGS=(--expose 8080); ENV_ARGS+=(-e "SERVE_EXPOSED=1")
 fi
+# AutomationBench (evals/api/local.py) calls the served model with native tool calls: vLLM needs its tool-call parser.
+[[ "$BENCHMARK" == automationbench ]] && ENV_ARGS+=(-e "SERVE_TOOLS=1")
 ENV_ARGS+=(-e "ENTRY=$ENTRY" -e "CODE_DIR=$CODE_DIR")
 ENV_ARGS+=(-e "BENCHMARK=$BENCHMARK")
 for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TRACES_REPO \
          RUN ARCHIVE ERROR_TYPE JUDGE_BASE_URL JUDGE_MODEL DATASET_REVISION WORLD_IMAGE_TAG \
          HF_JOBS_IMAGE_TEMPLATE HF_JOBS_REPLAY_IMAGE_TEMPLATE HF_JOBS_BASE_IMAGES HF_JOBS_SERVICE_PORTS HF_JOBS_FLAVOR HF_JOBS_TASK_FLAVORS \
-         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION PI_VERSION PI_CONTEXT_WINDOW PI_MAX_TOKENS PI_RESERVE_TOKENS PI_KEEP_RECENT_TOKENS PI_EMPTY_NUDGES PI_UNPARSED_RETRIES STRIP_GIT_HISTORY CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
+         AGENT CODEX_VERSION MSWEA_VERSION CC_VERSION PI_VERSION PI_CONTEXT_WINDOW PI_MAX_TOKENS PI_RESERVE_TOKENS PI_KEEP_RECENT_TOKENS PI_EMPTY_NUDGES PI_UNPARSED_RETRIES STRIP_GIT_HISTORY CC_MAX_OUTPUT_TOKENS CC_AUTO_COMPACT_WINDOW REASONING_EFFORT INTERLEAVED_THINKING REASONING_HISTORY REASONING_HISTORY_MODE REASONING_EFFORT_MODE TB_REVISION TBS_REVISION BUILD_TIMEOUT_MULTIPLIER JOB_NAME \
          AGENT_TIMEOUT LHTB_CHECKPOINT_INTERVAL_SEC LHTB_DATASET MAX_INPUT_TOKENS PRICE_IN PRICE_OUT \
          HF_JOBS_NETWORK_FALSE HF_JOBS_VERIFIER_NETWORK HF_JOBS_MAX_PARALLEL_STARTS \
          HF_JOBS_START_ATTEMPTS MAX_TOKENS LHTB_CONTINUATION LB_REPO HF_JOBS_URL_DENYLIST \
          LHTB_URL_FILTER SKIP_UNSUPPORTED HF_RELAY_REASONING_PASSBACK LHTB_TASK_IMAGES \
-         HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE GGUF_REPO GGUF_QUANT GGUF_SUBDIR LLAMA_BUILD_REPO LLAMA_BUILD_FILE LLAMA_CHAT_TEMPLATE \
+         HF_JOBS_TASK_IMAGE_TEMPLATE HF_JOBS_PREFIX_IMAGE_TEMPLATE GGUF_REPO GGUF_REVISION GGUF_QUANT GGUF_SUBDIR LLAMA_BUILD_REPO LLAMA_BUILD_FILE LLAMA_CHAT_TEMPLATE \
          GGUF_NGRAM GGUF_PLE VLLM_DOWNLOAD VLLM_REVISION VLLM_UNPACK VLLM_GIT_REPO VLLM_GIT_REF VLLM_PRECOMPILED_COMMIT VLLM_MODEL VLLM_MAX_LEN VLLM_MAX_SEQS VLLM_ARGS VLLM_METRICS_INTERVAL LLAMA_CTX \
          LLAMA_PARALLEL LLAMA_SAMPLING LLAMA_ARGS VLLM_TOOL_PARSER TIMEOUT_MULTIPLIER LLAMA_BENCH \
-         LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES \
+         LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT LLAMA_PREBENCH_ARGS DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES \
          DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS \
-         LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS SGLANG_MODEL \
+         LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS FERMION_KV FERMION_PARALLEL FERMION_PREBENCH_ARGS VLLM_PREBENCH_ARGS FERMION_TOOL_ARGS_REPAIR FERMION_TOOL_LOOP_CUT FERMION_SSE_KEEPALIVE_S SGLANG_MODEL \
          SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE \
          EXL3_WHEEL TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF SANDBOX \
          E2B_SANDBOX_TIMEOUT_SEC HF_JOBS_PRIVATE_PULL MODAL_SANDBOX_TIMEOUT_SEC \
-         MODAL_SANDBOX_IDLE_TIMEOUT_SEC HF_RELAY_TEXT_ONLY MODAL_COST_SINCE HF_JOBS_RUN_ATTEMPTS HF_JOBS_IDLE_TIMEOUT; do
+         MODAL_SANDBOX_IDLE_TIMEOUT_SEC HF_RELAY_TEXT_ONLY MODAL_COST_SINCE HF_JOBS_RUN_ATTEMPTS HF_JOBS_IDLE_TIMEOUT LIMIT AB_MAX_TOKENS; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi

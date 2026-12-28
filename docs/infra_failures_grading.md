@@ -38,6 +38,43 @@ the two columns beside it; the page says so. One row also differs in its first a
 (API, default, Pi) the DeepSWE board uses `pi-deepswe-deepseek` with its rerun2 (87 passed, 113 graded), the index
 later runs (85 passed, 111 graded).
 
+## Automatic reruns
+
+The queue controller can rerun ungraded tasks by itself (`scripts/auto_rerun.py`). It is off unless the controller is
+started with `AUTO_RERUN=1`; docs/QUEUE_HANDOFF.md says how. Once a queued job has ended:
+
+1. Its ungraded tasks, by the rule above, run again as `<job>-auto1` with the job's own spec: same code, model
+   settings, GPU flavor and priority. What is still ungraded runs once more as `<job>-auto2`, then it stops
+   (`AUTO_RERUN_ROUNDS`, default 2). Tasks with a grade are never rerun, so a rerun can't replace a score.
+2. The builders read `-auto<n>` right after the run it belongs to, in every attempt. A row that was one task short of the
+   minimum is ranked at the next build.
+
+Never rerun, whatever their tasks (safeguards, user 2026-12-28; checked before any results file is read):
+
+- **(a) Specs that cost money**: API rows served by an inference provider. A spec counts as one if its env has `PROVIDER`,
+  an OpenRouter or `router.huggingface.co` setting, or a `*BASE_URL` that is not local; if its key starts with `api-`; or if
+  its flavor is not a capped GPU (`h200*`, `rtx-pro-6000*`), e.g. `cpu-basic`.
+- **(b) Specs that are off or held**: the spec's `off` flag, a queue key in `queue_suites.OFF_KEYS`, a row in
+  `PRUNED_1228_ROWS`, `TIED_1228_ROWS`, `RQ_1228` (breadchonk among them) or `OFF_QUEUE`, any `breadchonk` row, and `build_ab_json.HOLD_ROWS`
+  (`unbound-q4km-xhigh`). Rows match on a `-` boundary (a row's parts and its `-xhigh`/`-max` twin). The list is computed
+  at `stage` / `submit` and sent to the controller as `AUTO_RERUN_SKIP`; a controller without it plans no rerun.
+
+A rerun launches at its parent job's place in the queue (so the queue order, TB 4.1 last, holds) and counts against the
+GPU caps like any launch. AutomationBench specs carry no task list, so they are never rerun (logged `HELD`).
+
+Left to a person:
+
+- **Jobs that failed as a whole**, logged once as `HELD`: no task finished; at least 4 tasks crashed and they are more
+  than half of the finished ones; or the job used up its tries with under half of its tasks graded.
+- **Jobs that ended cancelled**, and suites marked `diagnostic`.
+- **Deferred rows (under 5%) whose job solved nothing**, in line with dropping such rows' TB 4.1 gap fills (PLAN.md,
+  2026-12-25 09:50). Other deferred rows get reruns, which stay deferred: they start only on GPUs nothing else waits for.
+- **Tasks a `-fix` suite covers**: one in the same queue (its own crashed tasks get reruns), or an earlier `-fix` result
+  that graded them. It can't see a `-fix` job launched outside the queue until that job has written its results.
+
+Sandboxes keep their flavor. The `cpu-xl` sandboxes used for the kombu and pebble tasks in some manual reruns still
+died in 11 of 21 reruns, against 170 of 681 first runs of those tasks (results files, 2026-12-25).
+
 ## What was wrong before
 
 - `scripts/build_tb_json.py` filled every task without a reward with 0 and divided by 88 or 50.

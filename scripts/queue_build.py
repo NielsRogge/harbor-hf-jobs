@@ -8,7 +8,7 @@ import tempfile
 from math import ceil
 from pathlib import Path
 
-from scripts.queue_suites import ROWS, SUITES, parse_settings
+from scripts.queue_suites import LAST_ROWS, OFF_KEYS, OFF_QUEUE, ROWS, SUITES, parse_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SUBSETS = ROOT / "harbor_hf" / "benchmarks" / "subsets"
@@ -46,7 +46,9 @@ DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_tex
 
 
 def _bench(cfg: dict) -> str | None:
-    return "tb41" if str(cfg.get("subset") or "").startswith("terminal-bench-4.1") else None
+    if str(cfg.get("subset") or "").startswith("terminal-bench-4.1"):
+        return "tb41"
+    return "deepswe" if "BENCHMARK=deep-swe" in str(cfg.get("env") or "") else None
 
 
 def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fine=(), fine_part=15):
@@ -55,7 +57,7 @@ def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fin
         if only and key not in only:
             continue
         selected = tasks
-        name = f"{suite}-{key}"
+        name = f"{cfg.get('job_prefix', suite)}-{key}"  # job_prefix: jobs named as another suite's (e.g. rep2-deepswe-pi)
         if row_tasks is not None:
             selected = row_tasks.get(key)
             if not selected:
@@ -70,8 +72,11 @@ def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fin
                 continue
             parts = ceil(len(selected) / cfg["max_part"]) if cfg.get("max_part") else 1
             name = f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix"
+        # fix_part: number of the first part, for a second fix run that must be read after an earlier one's parts
+        # (<prefix>-<row>-fix-1..4 -> -5); numbered even when there is one part.
+        first = cfg.get("fix_part", 1) if fix is not None else 1
         for i in range(parts):
-            suffix = f"-{i + 1}" if parts > 1 else ""
+            suffix = f"-{i + first}" if parts > 1 or first > 1 else ""
             part = selected if selected is None or parts == 1 else selected[i::parts]
             yield key, settings, key + suffix, name + suffix, part
 
@@ -110,8 +115,13 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
             spec = json.loads(lines[0])
             spec["key"] = spec_key
             spec["labels"]["queue"] = f"{suite}__{spec['key']}"
-            spec["priority"] = bool(cfg.get("priority"))
-            spec["defer"] = key in DEFERRED.get(_bench(cfg), {})
+            spec["priority"] = bool(cfg.get("priority")) and not key.startswith(LAST_ROWS)
+            # defer (suite option): every spec of the suite only takes GPUs that nothing else waits for.
+            spec["defer"] = bool(cfg.get("defer")) or key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
+            if key.startswith(OFF_QUEUE) or spec["labels"]["queue"] in OFF_KEYS:
+                spec["off"] = True  # never launched (gpu_queue state "off"); kept so the boards still read the row
+            if cfg.get("diagnostic"):  # no board reads it: crashed tasks are not worth a rerun (scripts/auto_rerun.py)
+                spec["auto_rerun"] = False
             specs.append(spec)
             print(spec["key"], spec.get("flavor"), len(part) if part is not None else "all", "tasks")
     queue_dir.mkdir(exist_ok=True)

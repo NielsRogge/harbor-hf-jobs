@@ -55,6 +55,11 @@ Using all of them is as important as not exceeding them.
 
   Sum the H200 and RTX GPUs over RUNNING + SCHEDULING jobs. If usage is under the caps and
   nothing is queued, queue the next phase below.
+- When a check publishes a new index.json, it also rebuilds speed.json (the Space's "Speed (tok/s)" and "Timeouts (%)"
+  columns) from that index.json and commits it in the same Space commit:
+  `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`
+  (wrapper: `<scratchpad>/c1238/tools/speed.sh <check> [<worktree>]`; c1238/tools/publish.py adds new/speed.json to the
+  commit when it exists). The cache keys each run archive by its sha256, so only new or changed archives are streamed.
 - Cancelling a job frees its GPUs for the controller at its next pass. Count again right
   before launching by hand. On 2026-12-18 two cancelled RTX runs were refilled within minutes,
   and a hand launch then made RTX 16/15; one run moved to an H200 to fix it.
@@ -1347,9 +1352,2729 @@ queue-suites puli-tb21-pi_puli-deepswe-pi), which runs beside it by design.
 IQ2_XXS/IQ1_M/IQ1_S) stay: removed by mistake at 10:17 (11 running jobs cancelled: dsfgsq-iq1s-1..5,
 dsfgsq-iq1m-6..8, dsfgsq-iq2xxs-4, muse15-q5kxl-7/-8), restored in 17d048d and requeued with a controller swap. Publish
 them per STEP 1 when they finish.
+~10:46 controller 6b2cf7c61ba84414f28e678b (sources 6b2be735 / our dry 6b2cf6c5678fdb80a24941e5 / 6b2c399f): the
+restored n3 rows are queued again (46 n3-deepswe-pi specs pending). Since the PR 47/48/49 merge the code archive at HEAD
+(227 KB) plus the queue exceeds Jobs' ~256 KiB request limit ("request entity too large"), so the spec files were
+built at HEAD (rows) and then given the code archive + GIT_REF of 68a0bd2 (212 KB, same runtime code the controller ran):
+<scratchpad>/code_old.b64 / code_old.ref, swapped in by a short script before submit_dry. Lasting fix needed: drop
+publishing-only scripts (space_*.py, grade_results_json.py, harbor_hf/ties.py, ...) from launch_job.sh's archive, or
+send fewer specs. Helper adding memory figures/breakdown for vLLM rows (NemoChonk MXFP4 etc.), user request ~10:40.
+~11:12 controller 6b2cfdf3b24e6835cb63c2df (sources 6b2be735 / our dry 6b2cfcc0b24e6835cb63c0b3 / 6b2c399f): adds
+glm-tb21-pi glm-deepswe-pi req-tb21-pi req-deepswe-pi (priority; builds OpenEvals/llama-cpp-glm54-build and
+OpenEvals/llama-cpp-gigachat4-build uploaded by CPU jobs). GLM-5.4 had no GPU probe: its first jobs are the probe (watch
+the logs). Submitting a dry source now needs ALLOW_DRY_SOURCE=1 with the worktree's gpu_queue.py submit checks patched
+(PR 50 refuses submit while a controller runs) plus the 68a0bd2 code archive (request size). vLLM rows got memory
+breakdowns (Space 4e7a0861; field vllm_mem; PR #58 keeps it across build_tb_json rebuilds, not merged yet).
+12:38 check: GLM-5.4 IQ1_M TB 2.1 job 6b2d1035 runs (model loaded on h200x4, 4x262k, Pi trials going, ~14 tok/s per
+request); ThinkingCap NVFP4 TB 2.1 77% after 13; GigaChat4 Q8_0/Q4_K_M scoring. No row under 5% at half, nothing broken,
+nothing cancelled. H200 47/50 (3 held for the next h200x4 GLM job), RTX 15/15; busy slots 67% (new jobs warming up).
+Published (Space 9e0d2844/6989722f/9e4973e7): Meta Muse Glimmer 1.5 NVFP4 vLLM DeepSWE 65.5 (113/113) -> index 71.95 #9;
+rep2/rep3 updates: Muse Q8_0 74.95 #6, UD-Q4_K_XL 71.25 #10, NemoChonk UD-Q8_K_XL 66.9 #16, Swift FP8 58.85 #36.
+Held the unranked-rows thread's rows (nemo-q4, api-qwen4, quasar-q2kxl) as live. TB 4.1: AtomicChat Q4_K_M 17.0 #13,
+Magnitude IQ2_XXS 9.0 #26; Magnitude IQ3_XXS 47/50 attempt 1 (2 infra errors) and AtomicChat IQ2_XXS_RM 42/50 need
+gap fills: add to tb41_res_fix.json at the next queue change (muse15ac-iq2xxs stays excluded). n3 rows: TB 2.1 done,
+DeepSWE parts pending. Page: org logo colours on memory/time/cost/token plots, vLLM rows on memory plots, hollow API
+dots, discrete-GPU wording (Space 2768ff4e/c2623e23/23e37280). Loyal-Puli trace diagnosis requested (helper running).
+~13:36 GLM-5.4 IQ1_M OFF THE QUEUE (broken eval: too slow, not the model's level): TB 2.1 job 6b2d1035 ran ~11 tok/s per
+request at 4 slots on h200x4; its first 3 trials hit the agent time limit, 4th passed (1/4), cancelled 13:36. Diagnosis
+(helper): real CUDA build, no CPU fallback, KV ~100 GB fits; the model is heavy per token (~40B active, 28 of 78 layers
+run twice) and llama.cpp layer split uses one GPU at a time; -sm tensor is disabled for GLM_LOOP in the fork; estimate
+15-28 tok/s/request at best with 4 slots. Probe script (not launched): <scratchpad>/glm54/probe2/run.sh. Options for the
+user: fewer slots, longer agent limits (comparability), patch the fork, or leave it off. Controller 6b2d1f701ba84414f28ec1b4
+(dry source 6b2d1ea91ba84414f28ebede; glm suites not submitted; tb41-res-fix gains muse15ac-iq2xxsrm's 8 unscored tasks).
+~14:11 GLM-5.4 API (zai-org/GLM-5.4 via Modal, PR #59 merged; apiglm-tb21-pi 1 job + apiglm-deepswe-pi 4 jobs, cpu-basic,
+priority) launched by controller 6b2d27bfb24e6835cb642bb0 (dry source 6b2d26fdb24e6835cb642956). consolidate_queue.py's merge()
+refused CPU (API) workers ("Unsupported worker"); <scratchpad>/cons/consolidate_queue.py now allows cpu-basic/cpu-upgrade
+specs (repo copy still lacks it: needs a PR). PR #58 (vllm_mem in build_tb_json) merged at the user's OK. Loyal-Puli-1.5-30B
+NOT queued: its licence (No Anthropic License v1.0, Section 11) forbids integrating it with Claude / Claude Code in an
+automated workflow or using it to evaluate Anthropic products; this pipeline is Claude-driven. User informed; don't queue it.
+~14:20 Cancelled the 4 glm-deepswe-pi h200x4 jobs (6b2d132e, 6b2d13c6, 6b2d1852, 6b2d1e23) launched 12:40-13:30 before GLM left the queue; none had a scored task. Missed at 13:36 (only the TB 2.1 job was cancelled): ~16 H200 for up to ~1.7 h.
+~14:25 User: leave GLM-5.4 Uncensored IQ1_M (glm54ac-iq1m) off the queue for now; keep any results it already has (TB 2.1 job 6b2d1035: 1 of 4 scored tasks passed; DeepSWE jobs: none scored). Don't delete its traces/results; it stays unranked.
+
+15:38 check (2026-12-24): PRs #60-#63 (codex refactors) reviewed and merged into main, main merged into the work branch
+(983675d); #64 adds apiglm to DEEPSWE_ATTEMPT1. NemoChonk GGUF diagnosis: Unsloth's quants are lossless (MXFP4 experts
+bit-identical, BF16 elsewhere); our nemochonk_tools.jinja dropped earlier reasoning (llama-server moves reasoning_content
+into a `thinking` part the template ignored) -> 3.6x tokens, 27% agent timeouts on DeepSWE. Note on the rows (Space
+d174bdc0). A/B: nemo-q8-tpl (GGUF's own template) on the 29 tasks of n3nemo-deepswe-pi-nemo-mxfp4-1 (MXFP4 22/29,
+nemo-q8 15/28), suite nemotpl-deepswe-pi, PR #65; controller swapped 16:00: NEW CONTROLLER 6b2d41a5b24e6835cb647d9f
+(sources 6b2be735 / our dry 6b2d3f9eb24e6835cb6478ce / 6b2c399f). User: check reasoning history (preserve_thinking=true
+where templates take it) before evals: helper building an audit of all rows + a preflight (PR pending). Publish: no new
+rows (all candidates still running); index/ties republished (Space d1393ddd) dropping two repeats whose jobs still run
+(dsf-q2kxl rep2 -> 83.4 #1; qwen4-q8 61.35). ThinkingCap NVFP4 added to vllm_memory.py (0688d64). No low-score
+cancellations. H200 50/50, RTX 15/15, busy slots 69%. GLM-5.4 API: TB 2.1 83/88 (~81%), DeepSWE parts 2-3 running.
+User asked to queue Loyal-Puli-1.5-30B citing permission from Anthropic: NOT queued: the restriction is LoyalAI's licence
+(NAL s.11), which only LoyalAI can waive. Nanbeige4.3-3B-GGUF (4 quants) being added at the top, Qwen3.8-27B
+super-adapter rows to the end (helper, PR pending).
 
 **2026-12-24 ~16:15 (user): Pi runs asked for xhigh ran at high.** Space discussion 12; fixed in PR #66 (25f985d). Rows
 tcap-fp8, swift-fp8, api-qwen4-xhigh and tcap-nvfp4 are relabelled "high" (keys and run names unchanged); their pending rep3
 jobs, built at 68a0bd2, also run at high, so they still count as repeats of the same rows. Real xhigh runs are new rows,
 tcap-nvfp4-xhigh and tcap-fp8-xhigh, suites xh-tb21-pi and xh-deepswe-pi (priority; ROW_TASKS = all 113 per row). Build
 xh-* only from a commit that has PR #66. The old terminus-2 DeepSWE rows did run at xhigh and keep that label.
+16:35 (2026-12-24): merged PR #71 (reasoning-history preflight + check_template.py; audit: only nemo-q8/q4 and their -max
+rows dropped earlier reasoning; no row ran without preserve_thinking), #72 (index test skips diagnostic suites), #73
+(nemo-q4/q8 off rep2/rep3), #74 (Nanbeige4.3-3B: nanb-tb21-pi + nanb-deepswe-pi, priority; Q4_K_M/Q6_K on RTX, Q8_0/BF16
+on H200; super-adapter sa27 rows last), #70 + main (Pi xhigh fix PR #66; Pi rows tcap-fp8/swift-fp8/api-qwen4-xhigh
+relabelled high; Space 0a713659 with the methodology correction). NEW CONTROLLER 6b2d490c1ba84414f28f3dcb (sources
+6b2be735 / our dry 6b2d484c1ba84414f28f3a09 / 6b2c399f). Cancelled the 15 running rep3-deepswe-pi nemo-q8/q4 jobs (broken
+template). nemotpl A/B job 6b2d42f3b24e6835cb648216 running since 16:06. Nanbeige: 10 H200 jobs launched 16:34, RTX
+parts pending. xh-tb21-pi / xh-deepswe-pi (real xhigh reruns, user-approved 16:15) NOT queued yet: they need the trimmed
+code archive (helper, branch claude/trim-job-archive) so PR #66 reaches the jobs (swap_code.py ships 68a0bd2).
+16:56 (2026-12-24): PR #75 (trimmed job archive, scripts/job_archive.txt; submit prints the request size) and #76
+(nanb43-q6k to the end with the sa27 rows, user ~17:00) merged. NEW CONTROLLER 6b2d4e841ba84414f28f5559 (sources 6b2be735 /
+our dry 6b2d4e63b24e6835cb64adb5 / 6b2c399f): first queue shipping current code (1bc8b0a; request ~211 KiB; no
+swap_code.py). Every spec has REASONING_HISTORY_MODE=warn for the first rollout of the preflight (set by editing the
+built queue/*.json: gpu_queue build doesn't take it from the environment); switch to fail once real jobs show correct
+verdicts. xh-tb21-pi + xh-deepswe-pi (tcap-nvfp4-xhigh, tcap-fp8-xhigh; 10 jobs, priority) queued: check the first Pi
+log shows thinkingLevel xhigh. Swift FP8 / API xhigh reruns: user "We can do those later". Loyal-Puli-1.5-30B: not
+queued (NAL s.11 in every revision incl. the first, a3a0fa4d; its Apache LICENSE covers Meta's base model only).
+Loyal-Puli-30B (1.0) was also under NAL since 2026-12-22 when we ran it (my licence check missed it); user: keep its
+traces, don't publish.
+17:30 (2026-12-24): user asked to review codex refactor PRs #67-#69: all correct, merged into main (#67 offline CI,
+#69 hf_jobs split into hf_exec/hf_network/hf_flavors/dockerfile_replay/agent_install, #68 suite catalog moved to
+scripts/queue_suites.py + spec building to scripts/queue_build.py; gpu_queue.py is controller-only; _REP is now
+REPEAT_ROWS). main merged into the work branch via PR #77 (dc92294): 114 tests pass; specs of 12 suites identical apart
+from GIT_REF/archive; archive 177,920 chars. New suites/rows now go in scripts/queue_suites.py. The submit checks for the
+ALLOW_DRY_SOURCE worktree patch are unchanged in scripts/gpu_queue.py. The next queue rebuild ships the split hf_jobs code
+to every new job: watch the first launches for sandbox errors.
+17:29 (2026-12-24): Loyal Puli 1.5 30B QUEUED (user), replacing the "not queued" notes above: the user confirmed that Loyal AI
+itself, not Anthropic, gave permission for this Claude-driven pipeline. Row puli15, suite puli15-tb21-pi (1 H200, priority,
+after the other priority suites), PR #78, built at 29b2462 with REASONING_HISTORY_MODE=warn. puli15-deepswe-pi is NOT queued:
+add it only once TB 2.1 solves something. NEW CONTROLLER 6b2d55fbb24e6835cb64cfba (replaces 6b2d4e84, same code, 383 specs;
+sources 6b2be735 / 6b2d4e63b24e6835cb64adb5 / 6b2c399f / 6b2d55f0b24e6835cb64cf85). Keep the last source at the next swap.
+17:29 (2026-12-24): another session swapped the controller at the user's request: NEW CONTROLLER 6b2d55fbb24e6835cb64cfba
+(sources 6b2be735 / 6b2d4e63 / 6b2c399f / 6b2d55f0b24e6835cb64cf85). The last source holds puli15-tb21-pi__puli15 (Loyal
+Puli 1.5, TB 2.1, 1 H200), from PR #78 (open, not merged by this session). That session says the user confirmed Loyal AI
+gave permission; this session has asked the user to confirm. Until confirmed here: keep that source on controller swaps
+(don't drop another session's queued work) but don't read puli15 traces, score or publish them; leave PR #78 to that session.
+17:40 (2026-12-24): user confirmed in this session that Loyal AI (the licensor) gave permission to run and publish Loyal
+Puli 1.5 with this pipeline ("Yes they did"). puli15 is now a normal row: low-score rules apply, publish when done with
+the licence's credit "Powered by Loyal Puli 1.5 by Loyal" (s.10); org LoyalAI needs logo/colour/name. PR #78 stays with
+the session that opened it. Scheduled-check prompt updated (controller 6b2d55fb, four sources, puli15, PR #77 layout).
+17:50 (2026-12-24) follow-up on the 16:56 queue: 10 new-code jobs (1bc8b0a) launched (5 tcap-fp8-xhigh H200, 2 nanb43-q4km
+RTX, rep3 q38fn-q4, puli15 by the 6b2d55fb controller); none failed early, no import errors (the only "errors" are the
+usual gitee URL-filter probe timeouts). Reasoning-history preflight: every job that ran it logged "keep" (vLLM and
+llama.cpp; no TabbyAPI job yet). xhigh: jobs run 1bc8b0a, whose pi_agent writes thinkingLevelMap {"xhigh":"xhigh"} for
+REASONING_EFFORT=xhigh (spec env checked); Pi traces don't record the level itself. tcap-fp8-xhigh TB 2.1: 30/36 (83%)
+at 17:42. Proposed to the user: preflight to fail mode at the next queue change.
+17:58 (2026-12-24): reasoning-history preflight switched to FAIL mode (user 17:55 "yes, switch it to fail mode"): queue
+rebuilt from 88d13b8 without REASONING_HISTORY_MODE (default fail); request ~200 KiB. NEW CONTROLLER 6b2d5d2fb24e6835cb64e3f7
+(sources 6b2be735 / our dry 6b2d5d031ba84414f28f8842 / 6b2c399f / puli15 6b2d55f0b24e6835cb64cf85), 375 specs. First
+launches (rep3 dsf-q2kxl-3/-4) run the split hf_jobs code: preflight "keep", sandboxes start fine.
+18:47 (2026-12-24): PR #78 (puli15 row/suites/credit) reviewed and merged. Loyal Puli 1.5 TB 2.1 solved 3/9 by 18:28, so
+puli15-deepswe-pi queued (4 h200 parts, all 113 tasks, priority, fail-mode preflight; ROW_TASKS $S/row_tasks_puli15.json;
+added to rebuild_submit*.sh). NEW CONTROLLER 6b2d68961ba84414f28fab9b (sources 6b2be735 / our dry 6b2d687cb24e6835cb6507ae /
+6b2c399f / puli15 6b2d55f0), 367 specs, H200 50/50 RTX 15/15. The other session handed puli15 over to us and won't touch
+the queue. Before publishing puli15: add `board` fields in models.yaml and puli15-tb21-pi to build_tb_json.py (BOARDS,
+SUITE_PREFIX, first_attempt_runs prefixes); credit "Powered by Loyal Puli 1.5 by Loyal" linked to https://loyal.ai.
+18:38 CHECK (2026-12-24): published Space 45dcb733 (helper; results/tb21/index/ties + Z.ai logo/colour/name). DeepSWE:
+GLM-5.4 MXFP8 API 61/110 55.5% ($3.73/task); ThinkingCap NVFP4 high 59/110 53.6%; DSF GSQ-RCO IQ1_M 81/113 71.7%. TB 2.1:
+GLM-5.4 78.4; DSF GSQ IQ2_XXS 80.7, IQ1_M 75.0, IQ1_S 67.0; Muse GSQ IQ3_XXS 77.6 (85/88), IQ2_S 77.3, IQ3_S 76.1, IQ2_XS
+74.7; Muse UD-Q5_K_XL 77.3. Index: DSF GSQ IQ1_M #8 (73.35), GLM-5.4 API #19 (66.95); 75 ranked rows. PR #79 (TB board
+fields for n3 rows, part-split TB rows, req-tb21-pi) merged (a09ef7b): rebuilds before it would drop those rows. No
+deferral candidates. Broken-eval suspects under diagnosis (helper): GigaChat4 DeepSWE 0/35 while TB 2.1 33-39% (agent works,
+every reward 0: verifier/repo state?), Nanbeige DeepSWE 0 scored after 2h10m. Busy slots 61%. No new errors, no preflight
+failures. nemotpl A/B still running (9/16). TB 4.1: 65 rows complete, 3 not; phase 8 rep2 DeepSWE 105 done/35 pending,
+rep3 DeepSWE 25 done/15 running/167 pending.
+20:33 (2026-12-24): NANBEIGE ON vLLM (user "Yes sounds good"): llama.cpp b13119 serves the looped nanbeige arch at 6-8
+tok/s per request (4 in flight, H200), so DeepSWE trials would time out; vLLM BF16 bench (one H200, nightly-5abeebdb,
+Transformers backend + repo code) 180 tok/s at 2k, 146 at 32k, 103 at 100k (1 request). PR #80: row nanb43-bf16v (vLLM)
+replaces nanb43-bf16 on TB 2.1 + DeepSWE; GGUF quants' DeepSWE paused (TB 2.1 stays). NEW CONTROLLER 6b2d7ffab24e6835cb654484
+(sources 6b2be735 / our dry 6b2d7fe11ba84414f28fe489 / 6b2c399f / puli15 6b2d55f0). Cancelled 13 llama.cpp Nanbeige jobs
+(DeepSWE q8 x4, bf16 x4, q4km x4; TB 2.1 bf16). bf16v jobs launched 20:32. Corrected llama.cpp speed test (fa on/off, KV
+q8_0 vs f16, llama-bench, server log) job 6b2d8132b24e6835cb6547ed (h200, 90 min, label project=nanbbench; files
+$S/nbench). GigaChat4 DeepSWE 0/35: diagnosed weak model (2 trials replayed: hidden tests fail on real gaps), eval works.
+21:24 (2026-12-24): Nanbeige speed test (job 6b2d8132, Q8_0, one H200): flash attention over a quantized KV cache is the
+bottleneck (4 requests at 100k: q8_0 KV 9.6 tok/s per request, f16 KV 42.8; 32k: 26 vs 83; fa off no better). User
+approved: PR #81 gives nanb43-q8 / nanb43-q4km f16 KV, 131072 ctx per slot (Q4_K_M 3 slots on RTX) and resumes their
+DeepSWE runs (nanb-deepswe-pi: bf16v + q8 + q4km; ROW_TASKS row_tasks_nanb.json maps all three to 113 tasks). Their
+running TB 2.1 jobs keep quantized KV at 262k. NEW CONTROLLER 6b2d8d57b24e6835cb6576b4 (sources 6b2be735 / our dry
+6b2d8d2ab24e6835cb6575c3 / 6b2c399f / puli15 6b2d55f0).
+21:38 CHECK (2026-12-24, helper; Space ed719e5c): published DeepSWE ThinkingCap FP8 xhigh 58.6% (65/111), DSF GSQ-RCO
+IQ1_S 66.4%, IQ2_XXS 74.1%; TB 2.1 ThinkingCap NVFP4 high 69.0, FP8 xhigh 64.8. Index 79 rows: GSQ IQ2_XXS #4 (77.40),
+IQ1_S #21, TCap FP8 xhigh #27, TCap NVFP4 high #31; rep attempts moved UD-Q2_K_XL to 81.25 (#1), UD-IQ2_XXS 77.65 (#3).
+Blocked: Muse UD-Q5_K_XL DeepSWE 98/113 (part 8 cancelled 08:38, not relaunched since). No deferrals; GigaChat4 q8
+DeepSWE 2/42 (rule at 57), q4km 1/28; Puli 1.5 TB 2.1 45.2% (31), DeepSWE 2/26. Busy slots 60%. NemoChonk A/B done: GGUF
+template 18/29, 85k tokens/task, 0 timeouts (MXFP4 22/29 88k; nemo-q8 15/28 247k 7 timeouts; nemo-q4 20/27): reported
+to the user. Nanbeige: q8 DeepSWE (f16 KV) 35-56 tok/s per request; bf16v vLLM KV cache fills (711k tokens = 2.7 x 262k),
+some 5-min windows at 0.6 tok/s, TB 2.1 3/7 hit the agent time limit; q4km TB 2.1 (old quantized KV) 4.4 tok/s per
+request. Asked the user about requeueing q4km TB 2.1 with f16 KV. TB 4.1 65/68 complete.
+22:30 (2026-12-24): user "Yes to both" + "I'm going to sleep, so make sure to take autonomous decisions for the night (like
+for the ones above, make your own recommended decisions)". PR #82: (1) NemoChonk Unsloth reruns with the GGUF's own
+template: rows nemo-q8-gt / nemo-q4-gt (check_template keep), suites nemogt-deepswe-pi (priority, 4 parts each, ROW_TASKS
+row_tasks_nemogt.json), nemogt-tb21-pi (priority), nemogt-tb41-pi; they replace nemo-q8 / nemo-q4 on the boards once
+scored (hide the old rows then). (2) Nanbeige Q4_K_M TB 2.1 moved to suite nanbf16-tb21-pi (f16 KV, 131k, 3 slots);
+cancelled old job 6b2d53e51ba84414f28f6ce8 (11 tasks, quantized KV, 4.4 tok/s per request). NEW CONTROLLER
+6b2d9cb01ba84414f2904cad (sources 6b2be735 / our dry 6b2d9c981ba84414f2904c8d / 6b2c399f / puli15 6b2d55f0), 348 specs,
+H200 50/50 RTX 15/15. Muse UD-Q5_K_XL DeepSWE part 8: requeued, pending (n3-deepswe-pi is not priority).
+NIGHT 12-24/25 DECISIONS (user 22:25: "take autonomous decisions for the night ... make your own recommended decisions"):
+01:15 (00:38 check, Space 4c78b089: index/ties only; UD-IQ2_XXS 78.50 #3, Qwen3.8-Flash-Next UD-Q4_K_XL 67.40 #19 from
+repeat attempts; no new rows ended). Decisions, PRs #84/#85, controller 6b2dc2f7b24e6835cb664400 (dry 6b2dc2cd1ba84414f290d9a6):
+- DEFERRED (user rule: first attempt <5% at half): Puli 1.5 DeepSWE 2/61 (3.3%; 63 traces checked: long normal runs
+  failing hidden tests, 2 stopped early; weak model, eval works) and GigaChat4 Q8_0 DeepSWE 2/63 (3.2%). deferred_low.json
+  now has a "deepswe" section (queue_build._bench maps DeepSWE suites). Cancelled their 8 running parts. Partial rows get
+  published with a note. GigaChat4 Q4_K_M DeepSWE (1/42) continues to 57.
+- Nanbeige Q8_0 TB 2.1 (quantized KV 262k, 18 tok/s per request): 20 agent timeouts / 38 trials -> moved to
+  nanbf16-tb21-pi (f16 KV, 131k) like Q4_K_M; cancelled job 6b2d4984. (Alternative: keep it; rejected, timeouts dominate.)
+- Hub 429s: rep3 tcap-fp8-8 lost 14 trials when its final upload hit 429 on all ~6 tries (266 429s in logs). PR #85:
+  harbor_hf/hub_retry.py (Retry-After, backoff to 5 min, ~75 min budget) for the final upload/sync; jobs launched from
+  0693331 on have it.
+- Labels (PR #85): nemo-*-gt / -tpl no longer doubled; nanb43-bf16v quant BF16.
+- Not changed: Nanbeige bf16v vLLM (2/15 DeepSWE timeouts, 1/6 TB: acceptable, keep 4 slots); Q4_K_M TB 2.1 on f16 KV
+  (3/7 timeouts, 32 tok/s): watch. NemoChonk -max TB 4.1 rows (our max template drops earlier reasoning; 21.4 / 11.2,
+  note already matches them): keep on the board with the note, no rerun tonight (TB 4.1 is outside the index; GPU time
+  goes to the -gt reruns); revisit when -gt rows finish.
+- Seen: several vLLM jobs restarted from scratch ~22:50 (same job id; Puli 1.5 TB 2.1 31 -> 9 trials, bf16v parts,
+  rep3 tcap-fp8-6/7): platform restart, no action. Busy slots 53%: rep3 tcap-fp8-1/6/7, xh nvfp4-xhigh 2/3 each have one
+  trial left. NemoChonk -gt early: q8 DeepSWE 26/38, TB 2.1 23/26; q4 DeepSWE 18/33, TB 2.1 26/28; 0 agent timeouts.
+04:40 (03:38 check, helper; Space 59903777 + 4be7a6f4; PR #86 board fields giga4/puli15): published DeepSWE Muse UD-Q5_K_XL
+69.6% (78/112; index #9, 73.45), ThinkingCap NVFP4 xhigh 53.2% (TB 2.1 still running), deferred partial rows GigaChat4 Q8_0
+2/70 (2.9%) and Loyal Puli 1.5 3/66 (4.5%; credit "Powered by Loyal Puli 1.5 by Loyal" -> loyal.ai shown), GigaChat4 Q8_0
+TB 2.1 31.8. Repeats: DSF UD-IQ2_XXS 77.65 (#3), Qwen4 Q8_0 61.25 (#32). Orgs ai-sage, LoyalAI, Nanbeige added; KV_SPLIT
+GigaChat4 (from config) + Nanbeige. Busy slots 59%. No new errors, no 429 losses.
+NIGHT DECISIONS (04:40):
+- DEFERRED GigaChat4 Q4_K_M DeepSWE 1/57 (1.8%) (PR #87); queue swap running, then its parts get cancelled.
+- Nanbeige agent timeouts: bf16v vLLM DeepSWE 9/36 (25%), q8 f16-KV DeepSWE 8/31, TB 2.1 q4km 6/18, q8 4/11, bf16v
+  5/19. KEEP (no change): restarting would rerun every finished task (a relaunch overwrites the run), the speeds are
+  27-47 tok/s per request (no stalls on llama.cpp), and the solved counts are low anyway; note the timeouts on the board.
+  Alternative (3 slots / 131k cap for bf16v) rejected for that reason.
+- rep3 tcap-fp8-8 (6b2db4c6) idle ~3.4 h with 2 tasks stuck in the verifier: leave it (a cancel relaunches and reruns all
+  14 tasks); it ends at the verifier timeout.
+04:45: NEW CONTROLLER 6b2df3021ba84414f2915bac (our dry 6b2df2ea1ba84414f2915b77; code 38bcc6e), 286 specs. Cancelled GigaChat4 Q4_K_M DeepSWE parts: 6b2dc45fb24e6835cb66486f 6b2d406bb24e6835cb647a30 6b2d406ab24e6835cb647a2d 6b2d406ab24e6835cb647a2b 
+07:45 (06:38 check, helper; Space f322e9cc; PR #88 retired list + giga4-q4km): published NemoChonk UD-Q8_K_XL GGUF template
+DeepSWE 63.1% (70/111), TB 2.1 85.2, index #9 (74.15), replacing nemo-q8; NemoChonk UD-Q4_K_XL GGUF template TB 2.1 86.4
+(DeepSWE 109/113, blocked; old nemo-q4 DeepSWE row stays until the fix); GigaChat4 Q4_K_M DeepSWE partial 1/65 + TB 2.1
+29.9. Busy slots 51%. GPUs 50/50, 15/15.
+NIGHT DECISIONS (07:45):
+- rep2-tb21-pi-dsf-q2kxl (6b2d47c5, old code) finished 89/89 (mean 0.8202, results file intact at dataset commit 6154b4a6)
+  but exited ERROR on a final-upload 429 (runs/ archive missing); the controller relaunched it from scratch (6b2e142c),
+  which would overwrite the complete results and redo ~14 h of 2xH200. Cancelled 6b2e142c at 07:22; watcher
+  <scratchpad>/watch_q2.py cancels the 3rd (last, MAX_TRIES=3) launch if one comes. Copy:
+  <scratchpad>/c0638/rep2-tb21-pi-dsf-q2kxl.complete89.json.
+- nemo-q4-gt DeepSWE fix (PR #89): suite nemogt-deepswe-pi-fix reruns its 4 infra-error tasks (kombu tasks on cpu-xl);
+  queue swap running.
+- Nanbeige (DeepSWE bf16v 10/56 with 13 agent timeouts, q8 4/49 13 timeouts, q4km 2/22 9 timeouts; TB 2.1 bf16v 27/46,
+  q4km 12/28, q8 12/25): keep running; weak model plus timeouts, not a broken eval (verifier rewards, reasoning kept).
+07:36: NEW CONTROLLER 6b2e1ce4b24e6835cb67555f (our dry 6b2e1cb71ba84414f291df60; code after PR #89) with nemogt-deepswe-pi-fix.
+09:10 Puli 1.5 (PR #90/#91): DeepSWE fix suite queued (47 tasks; small-model exemption in deferred_low.json). vllm_mem 60.8 GB at
+262k (vLLM loads the bf16-unpacked weights, 53 GB + 2.7 GB embeddings + 3.6 GB KV + 1.5 GB). NEXT PUBLISH: run
+scripts/vllm_memory.py on results.json; in index.html dsMemVllm make the "vision encoder" sentence conditional on !m.text_only
+and add an "unpacked to bf16 (packed download 6.6 GB)" note for m.unpacked.
+08:59: NEW CONTROLLER 6b2e304eb24e6835cb678897 (our dry 6b2e30211ba84414f2920eea; code after PR #90/#91) with puli15-deepswe-pi-fix (47 tasks).
+10:20 Puli 1.5 memory (PR #92, supersedes the 09:10 #91 figure): packed TQ1_G GGUF footprint, 10.2 GB VRAM / 11.0 GB unified at
+its 131k max context (runs used 131k; KV capped via at:131072). NEXT PUBLISH: run scripts/vllm_memory.py on results.json and
+apply <scratchpad>/puli15_space_patch.diff to the freshly downloaded index.html (dsMemVllm; vision-encoder sentence only when
+!m.text_only). Open question for the user: TQ1_G has CPU + Metal kernels only (no CUDA), yet the VRAM chart plots it.
+09:07: user: plot Puli 1.5 on BOTH memory charts with the no-CUDA caveat (added to the hover note in puli15_space_patch.diff).
+09:50 (user "Yes please"): dropped TB 4.1 second-attempt gap fills (tb41-pv2-rest) for rows whose first TB 4.1 attempt scored
+~0%: cancelled sa27-q8 x2, sa27-q4km x2, qwen4-iq1 x2, quasar-iq1s x2 (all deferred specs, so not relaunched; finished tasks
+kept). <scratchpad>/tb41_pv2_rest.json now holds only qwen4-q2, inkling-iq1, qwen4-piad-q8, muse15ac-iq2xxsrm (backup
+.bak-0945). No swap needed (no pending specs of the dropped rows). Overnight mode ended; trigger prompt updated.
+10:03: NEW CONTROLLER 6b2e3eed1ba84414f2924052 (our dry 6b2e3ed4b24e6835cb67bbf7; PR #95: RTX->H200 spill with 2 H200 kept free, sa27 off the queue; cons/gpu_queue.py patched the same way, backup .bak-spill). H200 48/50 right after. Monitor Space ddd5073c: queued table leaves out deferred cancels and 24h-timeout keys.
+10:08 (09:38 check, helper; Space 3ce83994, built from f322e9cc; scripts <scratchpad>/c0938): published DeepSWE NemoChonk
+UD-Q4_K_XL GGUF template 65.5% (72/110 after the -fix job; 3 tasks still infra errors: 2 kombu + pebble), replacing the
+old nemo-q4 DeepSWE row; index #6 (75.95, TB 2.1 86.4). Muse GSQ-RCO IQ3_S DeepSWE 69.6% (78/112), index #13 (72.85).
+TB 2.1 ThinkingCap NVFP4 xhigh 73.9 (88/88; job ended), index #27 (63.55). Repeats that ended: DSF UD-Q2_K_XL TB 2.1 att 2
+(the complete 89/89 results file, identical to the 07:20 copy) -> 80.95 #2 (FP8 API now #1, 81.05); ablit-q2 60.40 (was
+61.65), quasar-q8 62.00, swift-fp8 59.55, tcap-fp8 high 60.15. Puli 1.5 packed vllm_mem (10.2/11.0 GB) + hover patch
+applied; note: memory charts plot index rows only, so Puli shows there once it has an index row (TB 2.1 77/88 running,
+DeepSWE fix running); its hover note renders (checked via dsMemParts), light/dark no JS errors. Index 82 ranked rows.
+Scans: no new <5% first attempt at half (Puli/Nanbeige exempt: small). Busy slots 63%. Idle >1 h, one task left in the
+verifier each: n3 muse15gsq-iq2s-1 (~2.7 h), -3 (~2.3 h), -6 (~1.1 h), iq3xxs-6 (~2.8 h) = 4 RTX idle. New ERRORs: hy41probe
+tb21 x2 (vLLM engine init failed; other session), 1 sandbox OOM, 24h sandbox timeouts. Nanbeige agent timeouts high
+(TB 2.1 bf16v 22/70, q4km 18/44, q8 19/45; DeepSWE 18/70, 14/31, 16/66); Puli 1.5 TB 2.1 29/77 timeouts. H200 37/50 at
+09:40-09:57 (old controller), 47/50 after the 10:03 swap; RTX 15/15. TB 4.1 65/68 complete; phase 8: index rows with
+DeepSWE att 2/3: 21/15, TB 2.1 att 2/3: 15/4.
+10:40: Hy4.1-flash INT4 (PR #96): 1x H200 per job without DFly speculation (DFly crashes on TP1/TP2: illegal memory access);
+89.7 GiB weights on GPU, Engram tables in host RAM; ~70 tok/s per request x4. Suites hy41-deepswe-pi (4), hy41-tb21-pi,
+hy41-tb41-pi (priority). Board needs a tencent org logo/colour/name at first publish.
+10:40: EXL3 (TabbyAPI) Pi jobs all failed the reasoning-history preflight (HTTP 422 "Enable the OAI server"): TabbyAPI's
+default api_servers isn't lowercased. PR #97 sets it explicitly; the 8 rep2-deepswe-pi qwen4-exl3 keys burned 3 tries each
+(10:02-10:09, after the H200 spill made them launchable): cons/gpu_queue.py RESET_KEYS default forgets their ERROR jobs
+before 11:15 UTC. Swap swap_1040.sh running (hy41 suites + PR #97 code).
+DECISION (user, 2026-12-25 ~10:50): ACCEPT the agent timeouts of Nanbeige4.3-3B (all rows; 25-45% of trials) and Loyal Puli 1.5
+(TB 2.1: 29 of 77): no rerun with longer limits or fewer slots. When publishing these rows, add a board note per row and
+benchmark, e.g. "N of M trials hit the agent time limit (slow serving / long reasoning); they count as 0." using the
+row's <bench>_agent_timeouts count.
+10:28: NEW CONTROLLER 6b2e4501b24e6835cb67d131 (our dry 6b2e44e51ba84414f2925449; code after PR #96/#97; hy41 suites; cons RESET_KEYS for rep2 qwen4-exl3). Launched hy41 DeepSWE parts 1-2 at once; the other 4 hy41 jobs are priority and take H200s as they free.
+11:30: PR #94 (codex refactor, based on main) ported onto the work branch as PR #98 (scripts/build_leaderboard/{io,models,runs}.py);
+outputs byte-identical to the pre-port code on the live traces commits; #94 closed. Publish helpers: use
+<scratchpad>/c0938/tools_port/tb_build.py (old tb_build.py reads tb.SUITE_ROWS, gone). PR #99: OFF_QUEUE rows (sa27) are built
+with "off": true (never launched) so the TB boards/index keep their published rows; cons/gpu_queue.py patched the same way;
+monitor Space 2a07235d skips off specs. $S/wt queue files being rebuilt (rebuild_1130.log).
+13:20 (12:38 check, helper; Space d5c01137, built from 3ce83994; PR #100; scripts <scratchpad>/c1238): published DeepSWE Muse Glimmer
+1.5 GSQ-RCO IQ3_XXS 65.5% (74/113) and IQ2_S 58.4% (66/113) (113/113 graded each; their TB 2.1 rows now link), index #16 (71.55) and
+#22 (67.85). TB 2.1 Loyal Puli 1.5 30.7 (27/88; job 6b2d585e ended ~12:50; PR #100 adds "puli15" to SUITE_ROWS): unranked (DeepSWE
+fix parts running). Accepted timeouts: tb21_agent_timeouts is 0 because the verifier still graded every timed-out trial, so the note
+counts trials from the results file instead: "34 of 88 trials hit the agent time limit ... 33 count as 0 and 1 passed", appended to
+Puli's existing DS_ROW_NOTES entry (one note per row, shared by all boards). Use the same count for Nanbeige. Repeats that ended: TB 2.1 att 3 DSF UD-Q2_K_XL -> 81.40, now #1
+(FP8 API #2, 81.05), UD-IQ2_XXS 77.65 (#3, CI only), Muse Q8_0 75.30 (#8). 84 ranked rows. Light/dark hover checks: no JS errors before
+and after (Puli checked on TB 2.1 through the picker); all published files identical to HEAD. Not published: Muse GSQ IQ2_XS DeepSWE
+(parts 6/7 idle with tasks in the verifier ~100 min), Nanbeige (all running), Puli DeepSWE fix (1/38), TB 4.1 attempt-2 changes
+(tb41-pv2-rest *-fix still running).
+Scans: no new first attempt <5% at half (Puli/Nanbeige exempt). Later attempts: TB 4.1 att 2 qwen4-q2 0/9 and inkling-iq1 0/8, both
+under 25 tasks so far. hy41 (6 jobs on 1 H200 each): preflight keep, 68-85 tok/s per request, ~2.3 of 4 slots busy, tool calls work,
+DeepSWE 16/20, 13/19, 3/7, 6/7, TB 2.1 12/12, TB 4.1 1/4, 0 agent timeouts, 2 sandbox errors ("endpoint is in error") + 1
+DockerfileReplayError (infra). Qwen4 EXL3 rep2 DeepSWE: NOT relaunched. Its 8 keys were not among the specs sent to controller
+6b2e4501 (the sender's scripts/gpu_queue.py has RESET_KEYS default ""), so they stay ended until a swap sends them with RESET_KEYS.
+No new orchestrator ERRORs since 10:09. Busy slots 53%. Idle >1 h, each waiting for its last tasks in the verifier: n3 iq2xs-6 (~105
+min), -7 (~95), rep2 muse15ac-q4km-3 (~80), q8-3 (~70), q8-5 (~60), plus q8-6/7/8 at 45-55 min. Most of these are RTX specs spilled
+onto H200s. H200 48/50, RTX 15/15 (12:43). Spill works: muse15ac-iq3srco-4/5/6 launched on H200. Nanbeige DeepSWE
+(log): bf16v 15 solved / 95 trials, 25 timeouts; q8 10/84, 20; q4km 5/48, 18. TB 2.1 bf16v 40/82, 27; q4km 26/56, 25; q8 30/65, 28.
+TB 4.1 65/70 rows done (3 incomplete, nemo-gt x2 running). Phase 8 (index rows with >= 2 / 3 full attempts): DeepSWE 20/14, TB 2.1
+15/7.
+13:22: another session (user-requested) runs CPU-only API evals (AutomationBench, AA-Omniscience) as cpu-basic jobs labelled api-eval=1, no queue label: leave them running; they don't count toward the caps. They share provider rate limits (primeintellect Qwen4, inferact-vllm DeepSeek): if our API rows see 429s, message session_011AHARRon3uzevAZGaWDfH7.
+13:32: NEW CONTROLLER 6b2e701eb24e6835cb6866c3 (our dry 6b2e70061ba84414f292e428; PR #101 spill keep 0, PR #102 RESET_DEFAULT for rep2 qwen4-exl3): exl3 rep2 parts relaunched. 14:00: speed analysis in <scratchpad>/speed/ (per-row tok/s spread 30-280; Puli timeouts mostly verbosity + hung commands).
+14:05 (user: "As columns to the table at the bottom of the Space? Sure"): Space 34f67867 adds "Speed (tok/s)" and "Timeouts (%)"
+to the All runs table, from speed.json (scripts/build_speed_json.py, PR "speed-timeout-columns"). Speed: median per-response
+output tokens / request time (prefill and queueing included) over the row's first TB 2.1 attempt (Pi logs, responses >= 256
+tokens), at the eval's concurrency on its hardware. Timeouts: TB 2.1 · DeepSWE, first attempt, trials the scores use, counted
+from each trial's result.json in the run archives (AgentTimeoutError, graded or not); results files before 12-25 have no
+graded_errors, so <bench>_agent_timeouts (ungraded only) is ~0. 88 of 89 index rows have both (GLM-5.4 Unc. IQ1_M: 4 TB tasks,
+no DeepSWE yet). Speeds 32-358 tok/s (llama.cpp DeepSeek GGUFs 32-36 on 2x H200, Qwen4 GGUFs 73-104, vLLM FP8 145-156, APIs
+198-277, LFM3 306-358). TB 2.1 timeouts 1-48% (median 15%), DeepSWE 0-23% (median 2%): highest Muse 1.5 Unc. IQ2_XXS 48/21, GigaChat4
+44, Inkling 2 Mini GGUFs 35-40 (DeepSWE 11-23), Puli 1.5 39. A full cold build streams ~10 GB of archives (~15 min, 8 threads).
+16:10 (15:38 check, helper; Space cf265577, built from 34f67867; no code changes; scripts <scratchpad>/c1538): published DeepSWE Muse
+Glimmer 1.5 GSQ-RCO IQ2_XS 68.1% (77/113, 113 graded; TB 2.1 74.7, row now linked), index #17 (71.40). Loyal Puli 1.5 DeepSWE with
+the fix suite (puli15-deepswe-pi-fix, all 4 parts ended): 3.7% (4/109 graded, 4 infra losses), GPU time over all 8 jobs (the 4
+cancelled first parts no longer have finished_at in the Jobs API: c0338's hours used, <scratchpad>/c1538/tools/col_puli.py;
+cancelled runs have no runs/ archive, so tokens = c0338's 66 trials + the fix runs' 43). 109 < 110: Puli stays UNRANKED, so not
+on the memory charts yet (all 4 lost tasks would need a rerun). Its row note now says the 47 tasks ran afterwards, 109 of 113, and
+"12 of the 109 trials hit the agent time limit ...; they count as 0". TB 2.1 Nanbeige4.3-3B BF16 (vLLM) 47.1 (87/88), unranked
+(DeepSWE bf16v parts 1/2 running), note "TB 2.1: 31 of 88 trials hit the agent time limit ...; 26 count as 0 and 5 passed" (counted
+from results/<run>.json graded_errors; same method reproduces Puli's 34/33/1). TB 4.1 att 2 Qwen4 UD-Q2_K_XL complete (4.0); the
+pi-adapted Q8_0 and Inkling UD-IQ1_S att-2 changes NOT published (tb41-pv2-rest jobs still running). Repeats ended: TB 2.1 att 3 Muse
+UD-Q4_K_XL 71.2, Q3.8-FN UD-Q2_K_XL 65.6, QUASAR Q8_0 62.75; DeepSWE att 2 GSQ-RCO Q3_K_XL 60.35 (#40), Muse Unc. Q8_0. 85 ranked
+rows; speed.json rebuilt (Nanbeige BF16 added). Light/dark hover + picker checks: no JS errors; all published files equal HEAD.
+Not published: Hy4.1 (no benchmark fully ended: no SUITE_ROWS PR yet), Nanbeige other rows, rep2 EXL3 (parts 6-8 running).
+Scans: no new first attempt <5% at half (Nanbeige exempt). Later attempts <5% after 25+: TB 4.1 att 2 Inkling UD-IQ1_S (~0/31, att 1
+2.0%), pi-adapted Q8_0 (att 1 8.2), Qwen4 UD-Q2_K_XL (att 1 6.0): weak rows, not broken. Busy slots 59% (142/239, 62 jobs). Idle:
+hy41-deepswe-1 28/29, 0 requests since 13:28 (~2.5 h, 1 task stuck); rep2 muse15ac-iq3srco-1/5/6 and q4km-6 0 busy (last task in the
+verifier; q4km-6 a VerifierTimeout); rep3-tb21 q38fn-q4 and quasar-q4xl finished all trials but their final traces commit keeps
+failing with Hub 429 (retry 11); HF Hub 429s on both traces datasets in most job logs. No new orchestrator ERRORs since 12:38 (1
+OOMKilled sandbox). Hy4.1: DeepSWE parts 2/4 done, ~77/108 solved; TB 2.1 40/88 (0.75), TB 4.1 8/50 (1/7), ~1.3 of 4 slots busy,
+68-79 tok/s per request, 3 agent timeouts, sandbox "endpoint in error" x5, 1 DockerfileReplayError. Qwen4 EXL3 rep2 DeepSWE: 98/113
+finished (96 scored, mean ~0.53, 2 RuntimeErrors), parts 1-5 done, 6-8 running. H200 50/50, RTX 15/15 (controller 15:49).
+TB 4.1 65/68 rows done. Phase 8: DeepSWE 22/14, TB 2.1 15/10. No API rows of ours ran since 12:38 (no provider-429 exposure).
+16:35: Loyal Puli 1.5 DeepSWE second fix (broken evals: cancel, fix, requeue). Its 4 ungraded tasks were all sandbox deaths ("HF
+sandbox unreachable ... Your endpoint is in error"): dateutil-rfc5545-timezone-interop and pebble-durability-wait-apis (both
+died in the first attempt and again in the fix run), pwntools-tube-multiplexing and textual-kitty-key-phases (fix run only).
+pebble dies on cpu-basic in about half of all runs (104 of ~250 trials across rows; 6 of 6 graded on cpu-xl in
+deepswe-pi-mig-fix): it and dateutil now run on cpu-xl. PR #105: suite puli15-deepswe-pi-fix2 (FIX_TASKS=<scratchpad>/puli15_fix2.json,
+one job) and queue_build option fix_part (first part number), so the job is puli15-deepswe-pi-puli15-fix-5 and DEEPSWE_ATTEMPT1
+reads it after fix-1..4 with no board change. Swap <scratchpad>/swap_1630.sh (rebuild_submit_wt.sh has the fix2 build line and
+submit entry; backup .bak1630): NEW CONTROLLER 6b2e97c51ba84414f293418b (our dry 6b2e97ad1ba84414f293417c; sources peg/ac2
+6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 165 specs, request ~196 KiB), READY, sources retired. Launched
+16:26 job 6b2e9921b24e6835cb68cbb2 (1 H200): reasoning-history preflight keep, 4 sandboxes up (pebble + dateutil on cpu-xl).
+Next check: once it ends run <scratchpad>/c1538/tools/puli_fix2.sh (scores all 9 runs into final_v8_PI-PULI15.md, GPU
+time/tokens of fix-5 to add to costs_pigpu/tokens); Puli ranks if >= 110/113 graded.
+17:50 Loyal Puli 1.5 RANKED on the index by a per-row exception (user, ~17:00: "Can we put Puli on the leaderboard already?").
+PR #106 (merged): RANK_EXCEPTIONS in scripts/build_index_json.py, {"puli15": ...}, waives only the DeepSWE first-attempt minimum
+(110/113) for that row (TB 2.1's 85/88 still applies); a ranked row it applies to gets a rank_exception field. Space 6ca3737c (built
+from cf265577; scripts <scratchpad>/c1700): index.json = the live one + Puli's row (8-run scoring as published at 15:38, fix-5 still
+running), every other row unchanged; ties.json rebuilt (only Puli's neighbours changed); speed.json rebuilt, rows identical, not
+republished. Puli: #80 of 86, index 17.20 (DeepSWE 3.7, 4/109 graded; TB 2.1 30.7, 88/88). Row note now says the 4 tasks lost to
+sandbox failures are being rerun and it is ranked by exception; the index notes' ranking sentence names the exception. On both
+memory charts at 10.2 GB (VRAM; unified 10.2 with tables on SSD, the default, 11.0 in RAM), packed TQ1_G hover with the no-CUDA
+caveat and the credit; on the Pareto frontier of both (between LFM3-1.7B Q8_0 9.6 GB/5.7 and Muse IQ2_XXS_S 12.6 GB/44.4).
+Light/dark checks: no JS errors; all published files equal HEAD. Not published: the rep2 repeats of Muse Unc. IQ3_S_RCO (70.35 -> 69.0)
+and Q4_K_M (70.05 -> 70.3), which ended after 15:38 (next check). NEXT: once fix-5 (job 6b2e9921) ends, run
+<scratchpad>/c1538/tools/puli_fix2.sh and republish Puli with the 9-run score; if it reaches >= 110/113 graded, remove the puli15
+entry from RANK_EXCEPTIONS (PR) and the exception sentences from the row note and the index notes.
+
+19:10: CORRECTION (user asked): the Puli 1.5 'No CUDA kernels yet ... not reachable on NVIDIA' caveat was wrong. Only Loyal's llama.cpp TQ1_G patch lacks CUDA kernels; Loyal's chat.py runs the packed weights on one CUDA GPU (7.4 GB peak on H200 per the model card). Space 62cf46bb rewords the hover note; <scratchpad>/puli15_space_patch.diff updated. Don't call it 'no-CUDA' anymore.
+19:20 (18:38 check, helper; Space b55d8faf, built from 6ca3737c; no code changes; scripts <scratchpad>/c1838): published DeepSWE rows
+Hy4.1-flash INT4 (tencent, vLLM on H200, 4 parts hy41-deepswe-pi-hy41f-int4-1..4, all ended; the part-1 task stuck since ~13:28
+finished, job completed 16:17) 70.0% (77/110 graded, 3 infra), #9 on the DeepSWE board; not on the index (TB 2.1/4.1 running);
+tencent colour (sky #0369A1/#7DD3FC: its royal blue is ISTA's), logo, name 'Tencent'; vllm_mem 91.7 GB VRAM / 218.4 unified; a notes
+<li>. No speed.json entry yet (speed comes from the first TB 2.1 attempt). Nanbeige4.3-3B BF16 (vLLM) DeepSWE 16.8% (18/107 graded,
+6 infra), unranked (<110); its note now starts "DeepSWE: 28 of 113 trials hit the agent time limit ...; 26 were graded and count
+as 0, 2 were left ungraded"; TB 2.1 row now links. Scratchpad viz/build_rows.py: PI-HY41F-INT4, PI-NANB43-BF16 (INT4 -> 4-bit,
+orgs tencent/Nanbeige); costs_pigpu/tokens collected (Hy4.1 19.3 H200-h, $0.85/task; Nanbeige 76.9 H200-h). Index repeats: rep2
+DeepSWE Muse Unc. IQ3_S_RCO 70.35 -> 69.0 (#22), Q4_K_M 70.05 -> 70.3 (#20), Qwen4 EXL3 4.04 bpw 60.5 -> 60.05 (#43); ties and
+speed rebuilt; 86 ranked. Light/dark checks: no JS errors; Puli still on both memory charts (10.2 GB, frontier); all files equal HEAD.
+(Coordinator then committed 62cf46bb on top: Puli CUDA wording.) Puli fix-5 (6b2e9921) still RUNNING: 2/4 trials done (both 0), so
+Puli unchanged; note grade_results_json now picks up its partial results (111/113) - don't publish that until the job ends.
+BLOCKER: OpenEvals/terminal-bench-harbor-traces has taken NO commit since 14:45 UTC (every live and final upload gets 429); DeepSWE
+traces commit fine. TB runs that finished (rep3-tb21 q38fn-q4, quasar-q4xl, ablit-q2, gsq-iq3xxs, qwen4-q8; nanbf16 q8) sit idle on
+H200s retrying (q38fn-q4 spent its 17-try budget and started over); hy41 TB 2.1 has started all 88 tasks but nothing newer than 40
+trials is on the Hub. Busy slots 45% (101/223, 58 jobs); H200 50/50, RTX 15/15 (controller 6b2e97c5, 19:04). No new ERROR jobs since
+15:38. TB 4.1: 65 of 70 rows done. Phase 8: DeepSWE 25/14, TB 2.1 15/10. No API rows ran.
+
+19:50: TB traces dataset squashed (22,736 -> 1 commit, user OK) but 429s continue: cause is the commit RATE (~25 TB jobs live-syncing every 60 s), not history. PR #107: live uploads every 15 min (LIVE_UPLOAD_INTERVAL) with backoff+jitter; applies to newly launched jobs only.
+20:40 DECISION (user, 2026-12-25 ~20:10): TB 4.1 gaps only for TB 2.1 >= 20%: queue TB 4.1 first attempts only for rows with no
+TB 4.1 row whose TB 2.1 score is >= 20% (LFM3 all < 20: skipped; Flint stays off TB 4.1; nemo-q4-gt / nemo-q8-gt already run
+nemogt-tb41-pi). PR #108: suite gap-tb41-pi (17 index rows, one job each, not priority, same serving settings as their TB 2.1 runs:
+dsfgsq-iq2xxs/iq1m/iq1s h200x2; nemo-mxfp4 (high) h200; muse15-q5km, muse15-q5kxl, muse15gsq-iq3s/iq3xxs/iq2xs/iq2s,
+muse15meta-nvfp4, tcap-nvfp4-xhigh, tcap-nvfp4 (high; its TB 2.1 job env said xhigh but ran at high, pre-PR #66),
+muse15ac-gsqiq2xxss rtx-pro-6000; tcap-fp8-xhigh, puli15 h200; api-glm54 cpu-basic) and gapnanb-tb41-pi (nanb43-bf16v h200,
+nanb43-q8 h200, nanb43-q4km rtx-pro-6000, f16 KV like nanbf16-tb21-pi; TB 2.1 47.1 / ~45 / ~48), deferred via the new suite option
+`defer` (queue_build). Both suites on the tb41 board (runs.py). Jobs gap-tb41-pi-<row> / gapnanb-tb41-pi-<row>.
+Swap <scratchpad>/swap_2015.sh (rebuild_submit_wt.sh backup .bak2015): NEW CONTROLLER 6b2ed365b24e6835cb699a08 (our dry
+6b2ed1d0b24e6835cb6993b7; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 138 specs, request ~195
+KiB), READY, sources retired. (The first recover ran before the old controller's cancel showed in the Jobs API and refused;
+rerun by hand ~6 min later; swap_2015.sh now waits for it.) Launched 20:35 at once (H200 41 -> 50/50): gap dsfgsq-iq2xxs, iq1m, iq1s,
+nemo-mxfp4, tcap-fp8-xhigh, puli15, api-glm54; reasoning-history preflight keep on all GPU rows that reached it (GLM API: not
+checked, as its TB 2.1). Note: the dsfgsq TB 2.1 rows (n3-tb21-pi, parts 4, no subset) ran all 88 tasks in each of their 4 parts.
+21:00 DECISION (user, 2026-12-25 ~21:00: "Queue #63 and #68, probe #82"; assessment <scratchpad>/requests_top10.md). PR "requests-nemogsq-ora-sabi":
+- #63 ISTA-DASLab NemoChonk-Nano-95B-A7B GSQ-RCO GGUF, rows nemogsq-iq3s / nemogsq-iq2xxs (board: NemoChonk-Nano-95B-A7B, quant
+  "GSQ-RCO IQ3_S" / "GSQ-RCO IQ2_XXS", org ISTA-DASLab), served like nemo-*-gt (b13464 NemoChonk build, the GGUF's own template,
+  effort high, card sampling, no MTP draft), rtx-pro-6000. #68 Ora Computing Qwen4-35B-A3B 2.6bpw, row qwen4ora-2p6 (board
+  "Qwen4 Ora 2.6bpw", org oracomputing), stock b13119 image, both split-GGUF shards (n-gram table = shard 2), rtx-pro-6000.
+  Suites rq-tb21-pi / rq-deepswe-pi (ROW_TASKS <scratchpad>/row_tasks_rq.json: all 113; 4 parts), not priority, submitted
+  ahead of the top-30 repeats. Jobs rq-<suite>-<row>[-<n>]. On the boards via runs.py (rq-tb21-pi in tb21 suites, SUITE_ROWS
+  "rq-tb21-pi" empty: add each row as it is published; "rq" in DEEPSWE_ATTEMPT1). TB 4.1 only if TB 2.1 >= 20%.
+  PUBLISH HELPER: oracomputing is a new org: index.html needs its logo, colour and display name ("Ora Computing") at first publish.
+- #82 sabicap Sabi-Noema-1.5 (LoopRes R=2 on Qwen3.8-27B): probe only. Patch reviewed (<scratchpad>/sabi_patch_review.md: clean;
+  model/arch/KV/recurrent/quant code only). Build: CPU job (cpu-performance) llama.cpp cbe28bb3c + llama_cpp_loopres.patch
+  (sha256 c350f12b...) -> private OpenEvals/llama-cpp-loopres-build/llama-server-loopres-cbe28bb-sm80-90-120.tgz. Row
+  sabi15-q8-128k (Q8_0, 4 x 131072: 24 attention layers = 96 KiB/token of f16 KV, so 4 x 262k does not fit an RTX PRO 6000).
+  Suite sabi-probe (priority, diagnostic): one RTX job: LLAMA_PREBENCH_ARGS (new serve_llama.sh option: bench_llama.py at 1 and 4
+  concurrent requests before the run), then 8 TB 2.1 tasks with Pi. Full sabi evals NOT queued.
+21:25 Swap <scratchpad>/swap_req.sh (rebuild_submit_wt.sh: build lines rq-deepswe-pi (ROW_TASKS <scratchpad>/row_tasks_rq.json),
+rq-tb21-pi, sabi-probe; submit sabi-probe after ab-probe, rq-tb21-pi rq-deepswe-pi after metanv-tb21-pi, i.e. ahead of every
+TB 4.1 gap and top-30 repeat; backup .bak-req): NEW CONTROLLER 6b2edea11ba84414f2941906 (our dry 6b2ede891ba84414f29418da;
+sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 170 specs, request ~206 KiB), READY, sources
+retired; it replaced 6b2ed83fb24e6835cb69a192 (the AutomationBench-probe swap of 20:55). LoopRes build: CPU job
+6b2edb2b1ba84414f294143d (cpu-xl: the cpu-performance job sat 13 min in SCHEDULING and was cancelled), 8.4 min, patch sha256
+verified in the job, tgz sha256 319a110d..., private OpenEvals/llama-cpp-loopres-build.
+
+20:45-21:40 AutomationBench probe on our own serving (user ~20:10: candidate third index benchmark; PROBE ONLY, nothing
+published). PR #109 (merged): BENCHMARK=automationbench makes scripts/run_benchmark.sh run evals/api/local.py after the row's
+serve script (llama.cpp / vLLM / TabbyAPI, served exactly as for Pi). local.py loads evals/api/run.py of PR #103 (pinned
+commit 161bf45 + sha256, or the local file once #103 is in the branch), points its base URL at the local server and calls
+run_automationbench: same 300-task subset (digest 16f725b25a1b, = the API rows), 50-step cap, scoring and checks. Also runs the
+reasoning-history preflight (FAIL mode, field reasoning_content = what auto-bench sends back), logs SERVER_HEALTH parse-error
+counts every 10 min, writes health.json. vLLM gets its tool parser via SERVE_TOOLS=1. Concurrency: 6 domains x 1 task on the
+row's 4 slots; max_tokens 65536; effort = the row's REASONING_EFFORT (none of the 3 rows sets one: template default; the API
+rows used high/xhigh). Results: private OpenEvals/automationbench-local-results/<job>/attempt-1/. Suite ab-probe (priority,
+diagnostic, 48h): nanb43-bf16v (vLLM) + qwen4-q8 (llama.cpp) on RTX PRO 6000, dsf-q2kxl (llama.cpp) on h200x2.
+Swap swap_2045.sh: NEW CONTROLLER 6b2ed83fb24e6835cb69a192 (our dry 6b2ed812b24e6835cb69a15d; 164 specs, request ~202 KiB;
+READY, sources retired, all 4 sources referenced). It also shipped PR #110's top-30 rep2/rep3 rows (merged before the
+rebuild). Launched ab-probe__dsf-q2kxl 20:58 job 6b2ed90cb24e6835cb69a282: preflight keep, ~19 tasks/h -> ~16 h / ~32
+H200-h for 300; 0 parse errors. The two RTX probes wait for RTX GPUs (15/15; Nanbeige q4km jobs end within ~3 h). API
+comparators (same digest): DSF 63.0, Qwen4 53.3, Hy4.1 58.7, Muse 57.3. A CPU job can't smoke-test llama.cpp (6.7 prompt
+tok/s); local.py was checked end to end against a mock server instead.
+
+21:30: DECISION (user): AutomationBench local runs use each model's DEFAULT reasoning effort, same as the Pi evals (not the API runs' high/xhigh/max). The API rows in OpenEvals/automationbench-results ran at higher effort, so local-vs-API gaps partly reflect effort; note this wherever they're compared.
+(SUPERSEDED for new runs on 2026-12-27 ~20:45: AutomationBench follows the effort policy, each model at its top level; see the
+2026-12-27 20:45 entry at the end.)
+
+DECISION (user, 2026-12-25 ~20:40): "I would only queue second and third attempts for the current top 30 on the index. After
+that, we can start doing AutomationBench quant evaluations (again, starting with the current top 30 on the index)." Repeats
+(DeepSWE-113 + TB 2.1, Pi) only for the index top 30 (Space index.json of the 18:38 publish); AutomationBench quant evals for
+the same top 30 come next. 21:45 (helper): PR #110 adds the 16 top-30 rows not yet in REPEAT_ROWS (REPEAT_TOP30, index order:
+dsfgsq-iq2xxs, nemo-q4-gt, nemo-mxfp4, muse15-q5km, nemo-q8-gt, muse15-q5kxl, dsfgsq-iq1m, muse15gsq-iq3s, muse15meta-nvfp4,
+muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15gsq-iq2s, api-glm54, dsfgsq-iq1s, muse15ac-iq3xxs, tcap-nvfp4-xhigh) to rep2/rep3,
+settings = their first attempt's (models.rows; checked flavor + env equal to n3/n3nemo/nemogt/metanv/apiglm/xh/mag specs: -gt
+rows GGUF template, tcap xhigh, GLM-5.4 on cpu-basic/Modal). PR #111: no TB 2.1 repeats for the 3 dsfgsq rows: n3-tb21-pi gave
+them parts 4 (models.yaml) with no task subset, so each of their 4 TB 2.1 jobs ran all 88 tasks (= 4 attempts already; the board
+reads them as 1, last trial wins). TODO (builder, not done): read n3-tb21-pi-dsfgsq-<q>-1/-2/-3 as TB 2.1 attempts 1/2/3.
+DeepSWE split <=15 tasks (FINE_ROWS rep2/rep3, ROW_TASKS row_tasks_rep.json now has all 16 rows). Queued: DeepSWE 16 rows x 2
+attempts x 8 parts = 256 jobs + TB 2.1 13 rows x 2 = 26 jobs (282): H200 = 3 dsfgsq (h200x2) + 3 NemoChonk (h200): 96 DeepSWE
++ 6 TB jobs; RTX PRO 6000 (spill to H200) = 9 Muse/ThinkingCap rows: 144 + 18; cpu-basic API = GLM-5.4: 16 + 2 (all 18 GLM
+jobs run at once, 16 requests each on Modal: watch for provider 429s). Not priority, not deferred, after the existing rep specs.
+Estimate from the rows' first attempts: ~230 H200-h + ~250 RTX-h per attempt -> ~460 H200-h + ~500 RTX-h (~960 GPU-h) for
+both; at the full 50 + 15 caps alone ~15 h, realistically 1.5-2 days with the priority work ahead (requests, probes, TB 4.1
+gaps) and straggler tails. The 14 top-30 rows already in REPEAT_ROWS: every rep key completed, running or pending (none
+missing). Rep3 DeepSWE muse15-nvfp4 (111 scored) and muse15mag-iq3xxs (113) ended after the 18:38 build: 3 full attempts.
+q38fn-q2 rep3 DeepSWE ended at 108/113 scored (5 errors): below the 110 repeat minimum, so the index ignores it until its 5
+tasks are rerun (not queued). rep3-tb21 q38fn-q4 hit ERROR on the TB-traces 429s and was relaunched by the controller (reruns
+all 88). Rows outside the top 30 still in REPEAT_ROWS with pending specs (rep3-tb21 gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3):
+left as is, ask the user whether to drop them. Swap swap_top30.sh (backup rebuild_submit_wt.sh.bak-top30): NEW CONTROLLER
+6b2ee39bb24e6835cb69b69a (our dry 6b2ee36e1ba84414f2942305; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 419 specs, request ~223 KiB), READY, sources retired; it replaced 6b2edea11ba84414f2941906. H200 50/50, RTX
+15/15 at 21:44; the 16 GLM DeepSWE parts launched at once. Monitor Space: queued_runs reads the controller's QUEUE_B64, so the
+new specs show as Attempt 2/3 with the rep note.
+
+22:00: OVERNIGHT MODE (user, 2026-12-25 ~22:00: "I'm going to sleep, ensure GPUs are kept busy, and take autonomous decisions"): take the recommended decision yourself for anything with a clear default (publishing, fix suites, broken-eval requeues, queue fill-ups within approved work: top-30 repeats, TB 4.1 gaps (TB 2.1 >= 20%), requests #63/#68; AutomationBench top-30 runs once the probes show tool calls work and the cost is sane; the #82 sabi full evals if its probe is clean and fast enough). Still never: raise caps, other GPU flavors, publish outside OpenEvals, make traces public, change the index definition/benchmark mix, publish Puli-30B 1.0, relaunch off-queue rows, post on Space discussions. Dropped (user OK): rep3-tb21 gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3 (outside top 30).
+22:15 (21:38 check, helper; Space 69ff9edc, built from 62cf46bb; PR #114; scripts <scratchpad>/c2138): published DeepSWE
+Nanbeige4.3-3B Q8_0 (llama.cpp, H200, 4 slots, 131072 ctx; nanb-deepswe-pi-nanb43-q8-1..4 all ended by 18:43) 10.8% (12/111
+graded, 2 infra), 77.5 H200-h; note "31 of 113 trials hit the agent time limit ...; 30 count as 0 and 1 passed (111 of 113 tasks
+graded)"; unranked (TB 2.1 nanbf16-tb21-pi-nanb43-q8 finished but its upload is stuck on TB 429s). viz/build_rows.py:
+PI-NANB43-Q8 (no min. memory: no KV_GB for Nanbeige, like BF16). Loyal Puli 1.5 fix-5 (6b2e9921) ended: 113/113 graded, DeepSWE
+3.5 (4/113), 9 jobs 50.2 H200-h (costs_pigpu/tokens = 18:38 values + fix-5; NOTE collect_pigpu.py OVERWRITES the key, merge by
+hand), 13/113 timeouts. PR #114 (merged): RANK_EXCEPTIONS emptied; index notes' exception sentence and its row-note sentences
+removed; Puli #80, 17.1, no rank_exception, still on both memory charts (frontier), credit and corrected CUDA note intact.
+Index: rep3 DeepSWE ended: Muse NVFP4 (llama.cpp) 72.35 -> 72.75 (#14), Magnitude QAD IQ3_XXS 69.3 -> 69.45 (#21), Qwen4 NVFP4
+65.15 -> 64.6 (#29); ranks unchanged; ties/speed rebuilt; 86 ranked. Light/dark checks (local and live): no JS errors; all files
+equal HEAD. TB boards NOT republished: nothing new on the Hub (rebuild shows only partial tb41-pv2 att-2 changes).
+TB traces: 0 commits 19:37-21:53, then ~1/min since 21:53 (final uploads of rep3-tb21 qwen4-q8, tb41-pv2-inkling-iq1-fix-1/2,
+live syncs). Still 429 for most: hy41-tb21 (all 88 done ~19:41) at final-sync retry 17 at 22:07; nanbf16-tb21-q8 idle ~5 h;
+rep2/rep3 TB jobs idle on upload. 4 orchestrators ERRORed after exhausting upload retries since 18:38 (rep3-tb21 q38fn-q4 20:08,
+quasar-q4xl 20:38, ablit-q2 20:56, tb41-pv2-qwen4-piad-q8-fix 21:18); the controller reran the 3 rep3-tb21 rows from scratch.
+48 cpu-basic HF sandboxes (harbor TB sessions created 12-24 19:23-21:40) died of the 24h job timeout 19:22-21:40 today (leaked).
+24h limit next: nanbf16-tb21-q4km at 22:31 (63/88 finished), nanb-deepswe-q4km parts at 23:36 / 00:30 / 01:18 / 01:18 (84/113
+finished, 77 scored now; ~90 at the limit) -> both need fix suites for their unscored tasks to reach 85/88 and 110/113.
+AutomationBench ab-probe (~22:00, from progress bars, approximate): dsf-q2kxl ~8 done in 52 min (~9/h -> ~30 h for 300, not 16),
+qwen4-q8 ~40 done in 28 min (~80/h, pass ~50%), nanb43-bf16v ~5 in 30 min (~9/h); parse_errors 0 on all three; preflight keep
+(qwen4-q8). Requests: rq-tb21 nemogsq-iq3s (preflight keep), nemogsq-iq2xxs, qwen4ora-2p6, rq-deepswe nemogsq-iq3s-1 launched;
+sabi-probe running on an H200 (bench: 45 tok/s at 1 request, 32 per request x4 at 16k). H200 50/50, RTX 15/15 (controller
+6b2ee39b, 22:06). Busy slots 42% (92/219).
+22:30 #82 Sabi-Noema-1.5 PROBE RESULT (job 6b2ee1fdb24e6835cb69af8e, sabi-probe-sabi15-q8-128k; the controller spilled the RTX spec
+onto an H200, so all numbers are H200): Q8_0 loaded with the LoopRes build (b11577 = cbe28bb3c + patch); the GGUF has
+qwen35.loopres.num_loops = 2 (L16..48, 7 FP32 loopres.* tensors), and the patched loader creates those tensors only when LoopRes
+is on (llama.cpp refuses a model with unused tensors), so R=2 ran. The `loopres = R=2` print_info line is NOT in the log: this
+build logs model info only at -lv 4 (the card says so); add a one-off -lv 4 check if a log line is required. Reasoning-history
+preflight keep. bench_llama.py (cached prompt, 256 tokens): 1 request 45.4 / 43.2 tok/s at 16k / 64k; 4 concurrent 31.9 /
+27.4 tok/s per request (103 aggregate at 16k); prefill ~800-850 tok/s per request. During the agent run 24-45 tok/s per request
+(1-3 in flight). TB 2.1, 8 tasks with Pi: 6/8 (fix-git, log-summary-date-ranges, openssl-selfsigned-cert, prove-plus-comm,
+regex-log, sqlite-with-gcov; cancel-async-tasks and git-multibranch 0), 0 errors, 0 agent timeouts, 0 unparsed replies, 0
+server restarts, 27.7 min wall; agent time 1.9-19.3 min/task, 2.0k-36k output tokens/task. (Qwen3.8-27B super-adapter's TB 2.1
+run: 7/8 on the same tasks.) Recommendation: if the user wants the full evals, run them on H200 (1 GPU per job, 4 x 262144:
+96 GiB f16 KV + 27 GiB weights fit), not RTX: an RTX PRO 6000 has ~0.4x the H200's memory bandwidth, so ~10-12 tok/s per
+request at 4 slots (estimate, not measured), which at DeepSWE's ~70k output tokens per task would mean many agent timeouts
+(as Nanbeige at 6-8 tok/s). On H200 ~25-30 tok/s per request is like the DeepSeek GGUF rows (32-36), which run DeepSWE fine.
+Full sabi evals NOT queued (user decision pending). #63 first launch: rq-tb21-pi-nemogsq-iq3s (job 6b2ee28fb24e6835cb69b426,
+RTX, 21:39): 4 x 262144 fits on the RTX PRO 6000, b13464 build, preflight keep, 50-110 tok/s per request, 22 trials through
+the verifier by 22:27. The other rq specs wait for RTX GPUs (15/15).
+
+22:00-22:50 (overnight decisions; PRs #115, #117 merged). OFF: queue_suites OFF_KEYS (exact queue keys, state "off", boards still
+read finished results): rep3-tb21-pi__gsq-q3kxl, __muse15mag-iq2xxs, __qwen4-exl3 (user "Yes": outside the index top 30) and
+rep3-tb21-pi__qwen4-q8 (outside the top 30; ran all 88, archive uploaded, results/<job>.json from the live sync has 84 of 88; ERROR on
+a 429 in the final sync, so it would have rerun from scratch). No rep2 spec of a row outside the top 30 is pending (rep2/rep3
+DeepSWE parts of gsq-q3kxl, muse15mag-iq2xxs, qwen4-exl3 and their rep2 TB 2.1 were already running: left to finish).
+FIX: rep3-deepswe-pi-fix (job rep3-deepswe-pi-q38fn-q2-fix, h200): the 5 unscored q38fn-q2 3rd-attempt DeepSWE tasks (kombu-single-
+active-consumer-priority, kombu-virtual-queue-dead-lettering, onedump-dump-encryption-pipeline, pebble-durability-wait-apis: sandbox
+deaths; pwntools-tube-multiplexing: verifier timeout), all cpu-xl sandboxes (<scratchpad>/q38fn_q2_rep3_fix.json), priority.
+nanb-deepswe-pi-fix (job nanb-deepswe-pi-nanb43-bf16v-fix, h200, same vLLM serving): Nanbeige BF16's 6 sandbox-death tasks
+(<scratchpad>/nanb_bf16v_fix.json), cpu-xl; launched 22:27. Nanbeige Q4_K_M fixes not yet (24h limit hits 23:36-01:18).
+UPLOADS: harbor_hf.run.final_upload retries the final sync + archive for FINAL_UPLOAD_HOURS (6), then parks the job dir in private
+OpenEvals/harbor-upload-fallback (deferred/<traces repo>/<job>-<time>.tar.gz), logs "FINAL UPLOAD DEFERRED <path>" and exits 0, so a
+finished run is never relaunched over 429s (jobs launched after PR #115 only). Push parked runs: `python -m harbor_hf.upload_fallback
+push [--dry-run]` (moves them to pushed/). Check the fallback dataset now and then.
+SABI (#82, pre-approved "full evals if its probe is clean and fast enough"; probe 6b2ee1fdb24e6835cb69af8e clean, 6/8 TB 2.1): row
+sabi15-q8 (Q8_0, LoopRes build, 4 x 262144, JOB_FLAVOR h200, one GPU) added to rq-tb21-pi / rq-deepswe-pi (ROW_TASKS
+row_tasks_rq.json + sabi15-q8, 4 parts). Jobs rq-tb21-pi-sabi15-q8, rq-deepswe-pi-sabi15-q8-<n>. Board: Sabi-Noema-1.5, org sabicap
+(NEW ORG: publish helper adds logo/colour/display name at first publish), base Qwen3.8-27B (LoopRes R=2 fine-tune), quant Q8_0,
+Apache 2.0; add sabi15-q8 to SUITE_ROWS["rq-tb21-pi"] at publish.
+Swaps (swap_night.sh, then swap_sabi.sh; rebuild_submit_wt.sh backup .bak-night: build lines nanb-deepswe-pi-fix, rep3-deepswe-pi-fix,
+submitted right after nanb-deepswe-pi / nemogt-deepswe-pi-fix): 22:26 controller 6b2eed971ba84414f294370a (dry 6b2eed6a), then
+NEW CONTROLLER 6b2ef227b24e6835cb69d372 (dry 6b2ef1fa1ba84414f2943d50; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 396 specs, request ~224 KiB), READY, sources retired. H200 50/50, RTX 15/15 at 22:46.
+
+00:38 CHECK (2026-12-26, helper; Space 5ba5f2ff, built from 69ff9edc; PR #119; scripts <scratchpad>/c0038). PUBLISHED: TB 2.1
+rows Hy4.1-flash INT4 73.6 (87/88; upload landed 12-25 22:12 after the TB 429s), Nanbeige4.3-3B Q8_0 43.0 (86/88; 42 agent
+time-outs, 40 count 0, 2 passed; row note extended), Nanbeige4.3-3B Q4_K_M 43.2 (88/88). Index: Hy4.1-flash #16 (DeepSWE 70.0,
+TB 2.1 73.6, 71.8), Nanbeige Q8_0 #80 (10.8 / 43.0, 26.9); 88 ranked. Repeats that ended moved rows (e.g. NemoChonk MXFP4
+75.35 -> 76.3, Muse Unc. Q4_K_M 70.3 -> 71.4, Qwen4 NVFP4 64.6 -> 62.9, Magnitude IQ2_XXS 62.55 -> 59.8, Qwen4 Q8_0 61.25 -> 62.1
+with its rep3 TB 2.1 graded from the archive). TB 4.1: Qwen4 pi-adapted Q8_0 6.0 -> 5.0 and Inkling IQ1_S r2 landed. Ties + speed
+rebuilt; Hy4.1 model note updated. Light/dark local and live: no JS errors; all published files equal HEAD.
+NANBEIGE TB 2.1 RERUNS: nanbf16-tb21 q8 (6b2dc45d) and q4km (6b2d9d26) had finished all 88 and uploaded their archives (22:10 /
+22:14), then ended in ERROR (exit 1, old code without final_upload), so the controller relaunched both from scratch (6b2eea27,
+6b2eeb10) and their live syncs overwrote results/<run>.json. Decision: OFF_KEYS (PR #119), reruns cancelled after the swap,
+results/<run>.json restored from runs/<run>.tar.gz (harbor_hf.live.summarize on the extracted archive, model_revision kept;
+c0038/tools/restore_results.py). Same for rep3-tb21-pi-qwen4-q8 (84 -> 88 of 88). The reruns' few traces stay under traces/<run>/.
+The q4km TB 2.1 run was NOT cut by the 24h limit (88/88 graded): no TB fix needed.
+GLM-5.4 REPEATS BROKEN: rep2/rep3 DeepSWE (16 jobs x 16 requests on Modal at once) lost 28 / 38 trials to provider 429s (Pi's last
+reply = the 429 error; the verifier graded the unfinished work 0): rep2 42.7%, rep3 35.8% vs 55.5% in attempt 1; the other trials
+pass 57% / 55%. PR #119 lists them in benchmarks/server_error_trials.json (ungraded: rep2 82/113, rep3 71/113, so neither counts
+yet) and reruns them: rep2glm/rep3glm-deepswe-pi-fix (jobs rep<n>-deepswe-pi-api-glm54-fix-<k>, 3 + 4 jobs, N_CONCURRENT=4,
+cpu-basic, launched 01:33). GLM TB 2.1 repeats are clean (no 429s) and count (78.4 -> 78.8). Watch the fix runs for 429s.
+NANBEIGE Q4_K_M DEEPSWE FIX: all 4 parts hit the 24h limit (last two at 01:18): 91/113 graded (7 passed). nanbq4-deepswe-pi-fix
+(PR #119): the 22 ungraded tasks (<scratchpad>/nanb_q4km_fix.json), RTX PRO 6000, same serving, 3 jobs of <= 10 tasks
+(nanb-deepswe-pi-nanb43-q4km-fix-1..3), sandbox-death tasks on cpu-xl; part 1 launched 01:33. Nanbeige BF16 DeepSWE fix
+(6b2eedcd, h200) still running (1 trial scored at 00:40).
+SWAP swap_0038.sh (backup rebuild_submit_wt.sh.bak-0038; build lines nanbq4-deepswe-pi-fix, rep2glm/rep3glm-deepswe-pi-fix):
+NEW CONTROLLER 6b2f1948b24e6835cb6a33c7 (dry 6b2f191eb24e6835cb6a337d; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 369 specs, request ~220 KiB), READY, sources retired, one controller. H200 50/50, RTX 15/15 at 01:52.
+SCANS: busy slots 62% (130/209, 00:45). Idle > 1h: gap-tb41-pi-tcap-fp8-xhigh (6b2ed3a5, h200): vLLM busy 20:36-22:30, idle
+since ~23:27, no PROGRESS/TRIAL line ever (its live sync never committed: 429/503 at ~22:30), harbor still running; left alone
+(cancel = relaunch from scratch); if still no PROGRESS at 03:38, cancel and let it relaunch. rep3-deepswe qwen4-exl3-5,
+rep3-tb21 nemo-mxfp4, rep2-tb21 muse15mag-iq2xxs: all trials done, finishing/uploading. TB traces 429s mostly over: commits
+~1/min since 21:53, no job in final-upload retry at 01:20; hy41-tb41 and nemogt-tb41 nemo-q4-gt had 181 / 56 failed live syncs.
+New ERRORs since 21:38: the two Nanbeige TB 2.1 runs (above), Nanbeige Q4_K_M DeepSWE parts 1-4 (24h limit), 2 sandboxes
+OOMKilled (coq-block-bound TB 4.1, kombu-virtual-queue-dead-lettering DeepSWE), ~49 leaked cpu sandboxes from 12-24 21:48-
+12-25 00:38 at the 24h limit. No harmful zero-score rows (scan_all: Puli TB 4.1 gap 0/10 and small Nanbeige rows, exempt).
+AutomationBench: ab-probe qwen4-q8 DONE (job 6b2ee088): 53.0% (95% 47.3-58.6), partial credit 82.8, 300/300, 0 parse errors,
+0 tasks without tool calls, 0 step-cap, 3.07 h on one RTX PRO 6000 (~98 tasks/h); API Qwen4 row 53.3 at high effort (local runs
+use default effort, user 21:30). dsf-q2kxl (h200x2): ~45/300 after ~4.4 h (~10-12/h -> ~25-30 h, ~55 H200-h), parse_errors 0, pass
+so far ~0.65 (progress bars); nanb43-bf16v: ~36/300, parse_errors 0. Both probes clean so far. AutomationBench top-30 NOT
+queued: GPUs full, ~270 specs pending (H200 ~77 incl. 42 h200x2, RTX 200 incl. ~160 rep2/rep3 DeepSWE parts): no kind runs dry
+within ~2 h. Requests: rq-tb21 nemogsq-iq3s 67/88, nemogsq-iq2xxs 72/88, qwen4ora-2p6 39/88; sabi15-q8 TB 2.1 18 done in 2.5 h
+(16 passed, 2 agent time-outs; ~7 tasks/h -> ~12 h), DeepSWE parts 3-6 trials each in 2.5 h (~12 h per part), 17-25 tok/s per
+request at 3-4 in flight, preflight keep on all. When they publish: SUITE_ROWS["rq-tb21-pi"] += the rows; new orgs
+(oracomputing "Ora Computing", sabicap) need logo/colour/name.
+
+03:38 CHECK (2026-12-26, helper; Space 26767a80, built from 5ba5f2ff; PRs #120, #121; scripts <scratchpad>/c0338). PUBLISHED:
+DeepSWE Nanbeige4.3-3B BF16 (vLLM) with its fix run (6b2eedcd): 19/113 = 16.8%, 113/113 graded (29 agent time-outs, all graded 0),
+80.9 H200-h incl. the fix job (costs_pigpu/tokens key PI-NANB43-BF16 recollected over all 5 jobs; no other key changed); live
+results.json kept except that row (grade_results_json would have reset GigaChat's hand-set unscored_tasks). TB 2.1 (PR #120,
+SUITE_ROWS rq-tb21-pi += nemogsq-iq3s, nemogsq-iq2xxs): NemoChonk GSQ-RCO IQ3_S 86.4 (#3 on the board), IQ2_XXS 81.8, 88/88 each,
+ISTA-DASLab (logo/colour already there); board only, DeepSWE still running (iq3s part 4, iq2xxs parts 1-4). Index: Nanbeige BF16
+#78 (16.8 / 47.1, 31.95); NemoChonk UD-Q4_K_XL 75.95 -> 76.4 (#6; DeepSWE att. 2, TB 2.1 att. 2-3), UD-Q8_K_XL 74.15 -> 74.45 (#9,
+TB 2.1 att. 2); 89 ranked. index.html: Nanbeige BF16 row note (113/113), NemoChonk GSQ-RCO model note. Ties + speed rebuilt; light/dark
+local and live: no JS errors; all published files equal HEAD. NOTE for builders: copy <scratchpad>/wt/queue into the build worktree
+first (without it the dsfgsq TB 2.1 rows lose their runs). Not published yet: Nanbeige Q4_K_M DeepSWE (fix parts 1-3 running), GLM
+rep2/rep3 fixes (rep2 91/113, rep3 90/113 graded; 2 + 2 fix jobs running), q38fn-q2 rep3 (already counted at 00:38), qwen4ora-2p6 /
+sabi15-q8 TB 2.1 (59 / 34 of 88), TB 4.1 gaps (all running).
+FIX (PR #121): NemoChonk MXFP4 rep2 DeepSWE ended at 109/113 graded (kombu x2 + pebble sandbox deaths, langchain verifier timeout):
+suite rep2-deepswe-pi-fix, job rep2-deepswe-pi-nemo-mxfp4-fix (h200, vLLM high, 4 tasks on cpu-xl, priority;
+<scratchpad>/nemo_mxfp4_rep2_fix.json). Swap swap_0338.sh (rebuild_submit_wt.sh backup .bak-0338: build line + submit after
+rep3-deepswe-pi-fix): NEW CONTROLLER 6b2f3f82b24e6835cb6a890a (dry 6b2f3f581ba84414f294e86b; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 340 specs, request ~219 KiB), READY, sources retired, one controller. Other ended
+repeats under the minimum: qwen4-exl3 rep3 DeepSWE 109 and gsq-iq3xxs rep3 TB 2.1 78 (outside the top 30: left).
+SCANS: H200 50/50, RTX 15/15; busy slots 61% (140/229, 56 jobs). gap-tb41 tcap-fp8-xhigh (6b2ed3a5) is NOT stuck: 48/50 trials
+done (45 scored, 4.4%), idle at the end: left to finish (no cancel). Idle > 1h: gap-tb41-pi-puli15 (6b2ed3a6): 10/50 done (all 0),
+4 trials started ~00:10 with no model request since (vLLM 0 running): watch; if still no trial by 06:38, cancel and let it relaunch.
+hy41-tb41 (6b2e55e2): 34/50 after 16 h, 24h limit at ~11:39 -> may be cut (needs a fix suite then). rep2-deepswe dsfgsq-iq2xxs-6:
+13 done, idle (finishing). New ERRORs since 00:38: none in queue jobs beyond the known Nanbeige Q4_K_M parts 3-4 (24h); 21
+leaked cpu-basic TB sandboxes from 12-25 00:46-03:39 at the 24h limit; one DeepSWE sandbox OOMKilled (pebble-durability-wait-apis).
+GLM fix runs: no provider 429s (3 ended fix runs: every trial's last reply is stop/length; only Hub 429s on live sync). Queue
+pending ~248 (H200: 19 h200 + 38 h200x2 jobs; RTX ~195): no kind runs dry within 3 h, nothing added.
+AUTOMATIONBENCH probes: dsf-q2kxl (h200x2) ~78/300 after ~6.5 h (~12/h -> ~25 h wall, ~50 H200-h), pass ~0.65 so far; nanb43-bf16v
+(RTX) ~58/300 (~9.5/h -> ~31 h), pass ~0.6; parse_errors 0 on both. qwen4-q8 done 53.0% (3.07 RTX-h). TOP-30 PLAN (recommendation,
+NOT queued): API rows api-dsf, api-glm54 at default effort (no GPU). RTX PRO 6000, one per job: the 14 Muse/ThinkingCap rows
+(muse15-q5km, -nvfp4, -q5kxl, gsq-iq3s/iq3xxs/iq2xs/iq2s, meta-nvfp4, ac-q4km/q8/iq3srco/iq3xxs, mag-iq3xxs, tcap-nvfp4-xhigh),
+~3-5 RTX-h each (qwen4-q8 probe: 3.1) -> ~45-70 RTX-h. One H200 each: nemo-q4-gt, nemo-q8-gt, nemo-mxfp4, hy41f-int4, muse15-q8,
+muse15-q4, q38fn-q4, q38fn-q2, ~3-10 H200-h each -> ~40-60 H200-h. h200x2: dsf-iq2xxs, dsf-iq1s, dsfgsq-iq2xxs, dsfgsq-iq1m,
+dsfgsq-iq1s (dsf-q2kxl = the running probe), ~50 H200-h each -> ~250 H200-h. Total ~300 H200-h + ~60 RTX-h; the DSF rows are 80%
+of it: the probe runs 6 domains x 1 task on 4 llama.cpp slots, so 6 slots (or 2 jobs of 3 domains) would cut their wall time.
+Order: RTX rows first (cheap), then the single-H200 rows, DSF last. Requests: qwen4ora-2p6 TB 2.1 59/88, DeepSWE 4 parts running;
+sabi15-q8 TB 2.1 34/88 (mean ~0.77), DeepSWE parts 8-17 scored each; nemogsq-iq2xxs DeepSWE parts 14-20 each.
+
+06:38 CHECK (2026-12-26, helper; Space fb56a620, built from 26767a80; PR #122; scripts <scratchpad>/c0638). PUBLISHED: DeepSWE board
++ NemoChonk-Nano-95B-A7B GSQ-RCO IQ3_S 64.2% (70/109 graded; 4 tasks lost to sandbox deaths, fix queued) and IQ2_XXS 59.8% (67/112),
+Qwen4 Ora 2.6bpw 53.6% (60/112), all RTX PRO 6000, 4 jobs each (viz/build_rows.py keys PI-NEMOGSQ-IQ3_S, PI-NEMOGSQ-IQ2_XXS,
+PI-ORA-QWEN4-2P6; experts_gb 35.61 / 24.2 / 9.89 from the GGUF *_exps tensors; new costs/tokens keys only, nothing overwritten).
+Ora needs a RUNS.json for grade_results_json (rq-deepswe-pi-qwen4ora-2p6-1..4: not in SUITE_ROWS yet). results.json = live rows
+unchanged + the 3 appended (GigaChat's hand-set unscored_tasks kept). New org oracomputing ("Ora Computing", violet #5B2BE0/#A08CF7,
+logo from its Hub avatar). TB 2.1: the NemoChonk GSQ-RCO rows link to their DeepSWE rows (no score change). Index (90 ranked):
+NemoChonk GSQ-RCO IQ2_XXS joins #22 (59.8 / 81.8, 70.8); GLM-5.4 att. 2 counts (rep2 110/113 after its 429 fixes): 67.15 -> 68.0
+(#25); NemoChonk MXFP4 att. 2-3 (111 each): 76.3 -> 75.15 (#8); DeepSeek GSQ-RCO IQ2_XXS DeepSWE att. 2: 77.4 -> 75.95 (#6);
+NemoChonk UD-Q8_K_XL TB 2.1 att. 3: 74.45 -> 73.6 (#10); Qwen3.8-Flash-Next UD-Q4_K_XL TB 2.1 att. 3: 67.4 -> 67.95 (#26). index.html:
+GSQ-RCO model note updated, Qwen4 Ora model note, GSQ-RCO IQ3_S row note. Ties + speed rebuilt. Light/dark local + live: no JS errors;
+all published files equal HEAD. Not published: qwen4ora TB 2.1 (86/88, still running), sabi15-q8, Nanbeige Q4_K_M fix (parts 2-4/8 done),
+TB 4.1 rows (gap tcap-fp8-xhigh and GLM ended at 47/50 -> fix queued).
+FIXES (PR #122, overnight decision) + SWAP swap_0638.sh (rebuild_submit_wt.sh backup .bak-0638): rep2-deepswe-pi-fix += nemo-q8-gt
+(rep2 109/113: gql, kombu x2, pebble; <scratchpad>/nemo_rep2_fix.json), rep3glm-deepswe-pi-fix2 (GLM rep3 108/113 after fix-1..4:
+geo, kombu x2, scc, sqlfmt -> job rep3-deepswe-pi-api-glm54-fix-5; glm_rep3_fix2.json), rq-deepswe-pi-fix (nemogsq-iq3s, 4 tasks;
+nemogsq_iq3s_fix.json), gap-tb41-pi-fix (api-glm54: cad-model, rs-archive-clone, vf2-speedup-networkx; tcap-fp8-xhigh: cad-model,
+formal-crypto, layout-config-recreation2 -> jobs tb41-pv-<row>-fix; gap_tb41_fix.json). NEW CONTROLLER 6b2f676bb24e6835cb6ad94e (dry
+6b2f6752; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 301 specs, request ~214 KiB), READY,
+sources retired, one controller; it launched the nemo-q8-gt, GLM fix-5 and GLM TB 4.1 fixes at once. Left: Qwen4 EXL3 rep3 109 (#39).
+SCANS: H200 50/50, RTX 15/15; busy slots 68% (134/197, 50 jobs). gap-tb41 puli15 (6b2ed3a6) is NOT stuck: trial 11 ended ~06:35
+(coq-block-bound, 8 h agent time-out), 1 request in flight; 11/50, all 0; it will hit the 24h limit ~20:35 -> fix then (no cancel).
+gap-tb41 nemo-mxfp4 36/50 and rep3-tb21 quasar-q4xl 88/88 (finishing) idle but fine; hy41-tb41 43/50 (4 errored), 24h limit ~11:39.
+New ERRORs since 03:38: no queue jobs; 8 leaked cpu-basic sandboxes at the 24h limit (created 12-25 04:11-06:20), 1 sandbox evicted
+(50G ephemeral storage). TB traces: Hub 429s on live commits continue (hy41-tb41 185 lines), retried, results land. Queue pending
+~220: RTX ~186, H200 28 h200x2 + fixes: no kind runs dry within 3 h, nothing added. AUTOMATIONBENCH probes: dsf-q2kxl ~117/300 after
+~10 h (pass ~0.6), nanb43-bf16v ~92/300 (pass ~0.6). Requests: qwen4ora TB 2.1 86/88 (0.63); sabi15-q8 TB 2.1 49/88 (0.63), DeepSWE
+part 3 done, parts 1/2/4 at 19/20/16 scored. When qwen4ora / sabi TB 2.1 end: SUITE_ROWS["rq-tb21-pi"] += the row (PR); sabi needs
+org sabicap (fullname "Sabi"; avatar fetched to <scratchpad>/c0638/sabi_logo.txt) and a Qwen3.8-27B-tokenizer cost collect.
+
+09:05 AUTOMATIONBENCH TOP 30 QUEUED (user 2026-12-26 ~07:30 "Sounds good": top 30 at each model's DEFAULT effort; ~07:40 "Yes":
+ahead of the pending rep2/rep3 repeats, normal priority, fix + request/sabi suites still ahead). PR #123 (merged): suite ab-top30
+(not priority, not diagnostic, JOB_TIMEOUT=48h, jobs ab-top30-<row>, private OpenEvals/automationbench-local-results), 29 rows =
+ranks 1-30 of the live Space index.json (06:38 publish) minus dsf-q2kxl (#1: its ab-probe run 6b2ed90c counts). Settings = each
+row's first Pi attempt (models.yaml, checked equal to the rep2/rq/hy41 DeepSWE specs): default effort, except nemo-mxfp4 at high
+as in its Pi spec. Changes: 2-GPU DeepSeek rows serve 6 llama.cpp slots (1 per domain; KV + compressed state 0.87 GB/slot at
+262,144, so +1.7 GB on 124-201 GB of weights in 192/282 GB); API rows run 6 requests at once (1 per domain). evals/api/local.py:
+a row with no served model (API row) goes through the HF router as MODEL_ID:PROVIDER, billed via HF_BILL_TO like Pi. API rows:
+OpenEvals/automationbench-results has DeepSeek (inferact-vllm) only at high and GLM-5.4 only at max (baseten), so both run here
+at default effort (DeepSeek on inferact-vllm, GLM-5.4 on Modal, as their Pi runs). tcap-nvfp4-xhigh (now #31) and dsf-q2kxl not
+queued. Order: cpu-basic api-dsf, api-glm54; RTX PRO 6000: muse15-q5km, muse15-nvfp4, muse15-q5kxl, muse15gsq-iq3s,
+muse15meta-nvfp4, muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15ac-q4km, muse15ac-q8, nemogsq-iq2xxs, muse15mag-iq3xxs,
+muse15ac-iq3srco, muse15gsq-iq2s, muse15ac-iq3xxs; rtx-pro-6000x2: dsf-iq1s (its Pi flavor; may be slow vs the 48h limit: watch,
+a rerun continues per domain); one H200: nemo-q4-gt, muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4, muse15-q4, q38fn-q4, q38fn-q2;
+h200x2: dsf-iq2xxs, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s. Estimate ~200 H200-h + ~130 RTX-h (dsf-iq1s ~70 of it).
+SWAP swap_0745.sh (rebuild_submit_wt.sh backup .bak-0745: build line ab-top30, submitted right before rep2-deepswe-pi): NEW
+CONTROLLER 6b2f822db24e6835cb6b4c4b (dry 6b2f81ff1ba84414f295a23e; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1
+6b2d55f0 + the dry; 314 specs, request ~215 KiB), READY, sources retired, one controller; it replaced 6b2f676bb24e6835cb6ad94e.
+Launched at once: api-dsf 6b2f82631ba84414f295a4d0, api-glm54 6b2f82631ba84414f295a4d3 (both at the router, subset 16f725b25a1b),
+nemo-q4-gt 6b2f82631ba84414f295a4d6, then muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4 (H200). Only 2 RTX specs pending ahead of
+ab-top30, so the RTX rows start as RTX GPUs free up. H200 49-50/50, RTX 15/15. Watch: vLLM rows' reasoning-history preflight
+(hy41f-int4, nemo-mxfp4, muse15meta-nvfp4) with field reasoning_content; Modal/inferact 429s on the API rows.
+
+09:47 2026-12-26: RULE (user): always compute memory figures (GGUF/EXL3 min_vram_gb + min_unified_gb, vLLM vllm_mem; KV_SPLIT entry for each new base model) before publishing a local row, so every eval appears on the memory charts. Nanbeige rows were published without them (fix + publish guard in progress). AutomationBench decision: limits analysis ($S/ab_limits_report.md) shows the 50-step cap/context cost 0-1 pt per run; recommended keeping auto-bench; ab-top30 paused pending the user's call on order vs repeats.
+
+10:10 2026-12-26: NANBEIGE MEMORY FIX (user: "why is Nanbeige not on the intelligence pareto charts?"): its rows had no memory
+figures. Space aa089acc (parent 93ff079c; results.json + tb21.json only): Nanbeige Q8_0 min_vram_gb 52.6 / min_unified_gb 53.2 at
+262k (GGUF 3.89 GB core + 0.54 token_embd; KV 47.24 GB: looped, 22 layers x 2 passes = 44 KV layers x 8 x 128 x 2 x 2 B =
+176 KiB/token, vLLM log agrees; KV_SPLIT already had it), BF16 vllm_mem 57.0 GB (results + tb21). At 32k/64k/128k: Q8 11.3 /
+17.2 / 29.0, BF16 15.7 / 21.6 / 33.4 GB. Not on any frontier (KV cache dominates; LFM3 / Puli cover the low end). Also
+experts_gb (GGUF *_exps) for 17 llama.cpp rows that had none (LFM3 x5, Muse 1.5 x7 = 0; GigaChat4 37.3 / 21.21, DeepSeek
+GSQ-RCO IQ1_M 114.87 / IQ1_S 97.67 / IQ2_XXS 132.39): experts-in-RAM chart 53 -> 69 dots, DSF GSQ-RCO IQ2_XXS joins its
+frontier at 8.1 GB. Scratchpad viz/build_rows.py KV_GB["Nanbeige4.3-3B"] = 47.24; viz/gguf_sizes.json PI-NANB43-Q8 / -Q4_K_M.
+PR #124 (claude/memory-figures-guard): scripts/space_memory_check.py, vllm_memory.py Nanbeige checkpoint + KV, gguf_memory.py
+preset. RULE: before every Space commit run `python scripts/space_memory_check.py <dir with new results.json, index.json,
+index.html>` (or --space); it exits 1 naming ranked local rows without min_vram_gb/min_unified_gb (GGUF/EXL3), experts_gb
+(llama.cpp), vllm_mem (vLLM), or a base model without KV_SPLIT. Add it to each check's publish.py. Warns (not fails): 3 ranked
+index rows (Qwen4 QUASAR IQ2_S, Q2_K_XL; Qwen3.8-27B super-adapter Q8_0) have no results.json DeepSWE row, so the page drops them.
+
+10:35 2026-12-26: AUTOMATIONBENCH WITH PI (user: "I'd prefer to run AutomationBench with pi too"). PR #128 (+ #129 archive
+budget fix): evals/api/ab_pi.py, a drop-in for the auto-bench CLI that local.py runs when AGENT=pi (same subset 16f725b25a1b,
+per-domain runs, result files, summary.json). Per task: fresh WorldState in a local HTTP bridge running each tool call with
+auto-bench's own code (AutomationBenchEnv.update_tool_args/call_tool/error_formatter); fresh Pi 1.10.0 session with the 3 tools
+as native Pi tools (evals/api/ab_pi_tools.ts: auto-bench's names/descriptions/schemas), --no-builtin-tools, the task's system
+prompt verbatim; 50-response cap as auto-bench (the 50th response's calls are not run); Pi compaction at PI_CONTEXT_WINDOW;
+empty/unparsed nudges; one tool result cut at 50,000 chars (AB_PI_TOOL_OUTPUT_CAP; the only overflow seen was a 351k-token tool
+result); PI_MAX_TOKENS = AB_MAX_TOKENS 65536; grading = auto-bench's rubric.partial_credit. Export adds compactions, nudges,
+truncated_tool_outputs, step_cap per task; health.json totals. Pi is installed in the job (agent_install). VALIDATION (CPU mock
+replaying recorded auto-bench rollouts through Pi): 30 qwen4-q8 tasks (5/domain) same score / per-assertion / steps / tool calls
+30/30; 3 Hy4.1 step-cap tasks identical (steps 50, calls 71/81/112); compaction, nudge, 5xx retry, router ids + bill-to header,
+and a full local.py AGENT=pi run checked. Monitor (eval-jobs-monitor app.py, commit 6825247b): harness = AGENT first, so these
+jobs show "pi". Job archive now 199,760 / 200,000 base64 chars: almost no headroom left.
+PROBE: suite ab-pi-probe (priority, diagnostic): qwen4-q8 on 1 RTX PRO 6000, job ab-pi-probe-qwen4-q8, results in the private
+OpenEvals/automationbench-local-results (compare: ab-probe-qwen4-q8 auto-bench 53.0% in 3.07 h). SWAP swap_abpi.sh
+(rebuild_submit_wt.sh backup .bak-abpi: build ab-pi-probe, submitted after n2-probe): NEW CONTROLLER 6b2f97cd1ba84414f296443c
+(dry 6b2f97a2b24e6835cb6bf1f4; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 286 specs,
+request ~222 KiB, code 7593a16e), READY, sources retired, one controller; replaced 6b2f92f5. The rebuild at HEAD also applied
+the ab-top30 pause of PR #126 (12 launched rows run, 17 off). RTX 15/15 at swap time: the probe starts at the next free RTX.
+
+09:38 CHECK (2026-12-26, helper; Space 497784ea, built on aa089acc; PRs #127, #130; scripts <scratchpad>/c0938). PUBLISHED: DeepSWE
+NemoChonk GSQ-RCO IQ3_S with its fix run (rq-deepswe-pi-nemogsq-iq3s-fix): 71/113 = 62.8%, 113/113 graded (was 64.2 on 109;
+RUNS.json <scratchpad>/c0938/runs.json names its 5 runs + Ora's 4). TB 2.1 (PR #127: SUITE_ROWS rq-tb21-pi += qwen4ora-2p6,
+models.yaml precision 2-bit): Qwen4 Ora 2.6bpw 63.6 (88/88); its deepswe_model link set by hand (PR #130 adds deepswe_pi: true).
+TB 4.1: GLM-5.4 gap 30.6 (49/50) and ThinkingCap FP8 xhigh 4.2 (48/50), both "rerunning" (tb41-pv-*-fix jobs still running);
+vllm_mem copied from the TB 2.1 row. Index (92 ranked): NemoChonk GSQ-RCO IQ3_S #10 (62.8 / 86.4, 74.6), Qwen4 Ora #53 (53.6 /
+63.6, 58.6); repeats: NemoChonk UD-Q8_K_XL DeepSWE att. 2-3 (73.6 -> 75.4, #7), GLM-5.4 att. 3 (68.0 -> 68.65, #26), Qwen4
+Abliterated UD-Q2_K_XL TB 2.1 att. 3 (60.4 -> 60.15), QUASAR Q4_K_XL TB 2.1 att. 3 (60.25 -> 59.6). GUARD WARNING FIXED: Qwen4
+QUASAR IQ2_S, Q2_K_XL and Qwen3.8-27B super-adapter Q8_0 were ranked on the index but had no Pi DeepSWE row in results.json (a
+data gap: the Pi migration rows were never added to the board; the TB rows link to the terminus-2 rows like their siblings).
+Added: 47.3% (52/110), 42.9% (48/112), 39.8% (45/113); score files <scratchpad>/final_v8_PI-{QUASAR-IQ2_S,QUASAR-Q2_K_XL,SA27-Q8_0}.md,
+costs/tokens collected (27.6 / 33.3 / 31.7 H200-h; new keys only), viz/build_rows.py RUNS += the 3 keys (memory as the
+terminus-2 rows, experts_gb copied: 11.1 / 11.68 / 0). space_memory_check.py: ok, no warnings (local and --space). GigaChat's
+unscored_tasks and aa089acc's Nanbeige memory fields kept. Ties + speed rebuilt. Playwright local + live, light/dark desktop and
+iPhone 13: no JS errors; all published files equal HEAD. Not published: sabi15-q8 (TB 2.1 71/88, DeepSWE parts 1/4 running),
+Nanbeige Q4_K_M (98/113, fix parts running), Hy4.1 TB 4.1 (46/50, fix queued).
+FIXES (PR #127) + SWAP swap_0938.sh (rebuild_submit_wt.sh backup .bak-0938; waited for the n2 and ab-pi swaps' locks): hy41-tb41-pi-fix
+(Hy4.1 TB 4.1 ended 46/50: 3 sandbox deaths + atrx-vep-crispr Dockerfile replay; <scratchpad>/hy41_tb41_fix.json, job
+tb41-pv-hy41f-int4-fix) and rep3-deepswe-pi-fix += nemo-q4-gt (rep3 109/113: 3 llama-server 503 "Loading model" + pebble sandbox;
+<scratchpad>/rep3_fix_0938.json, job rep3-deepswe-pi-nemo-q4-gt-fix). NEW CONTROLLER 6b2f9b701ba84414f2964ecf (dry 6b2f9b57; sources
+peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 284 specs, request ~221 KiB), READY, sources retired, one
+controller (replaced 6b2f97cd); both fix jobs launched at once (6b2f9ba0, 6b2f9ba1).
+SCANS: H200 50/50, RTX 15/15 (48-50 during the swap); busy slots 62% (120/194, 49 jobs). Idle: gap-tb41 nemo-mxfp4 (45/50,
+finishing), rep2-deepswe dsfgsq-iq1m-6 (0 in flight), tcap-fp8-xhigh TB 4.1 fix (1 task left). gap-tb41 puli15 (6b2ed3a6): 20/50
+finished, all 0, 1 trial at a time; hits 24h ~20:35 -> fix then. New ERRORs since 06:38: no queue jobs; ~25 leaked TB sandboxes at
+the 24h limit (created 12-25 06:45-09:23), 1 OOMKilled (interleaved-vigenere). TB Hub 429s: rare (1 in the puli15 log). Queue ~205
+pending (mostly RTX rep2/rep3 DeepSWE; h200x2 ~20; rep3-tb41-pi new): no kind runs dry within 3 h.
+AUTOMATIONBENCH (progress from the per-domain bars, 6 x 50): api-glm54 DONE 55.67% (300/300, 0 errors, 0 empty, 0 provider 429s,
+~1 h); api-dsf ~106/300, pass ~0.67, no 429s; nemo-mxfp4 ~191 (0.55), nemo-q4-gt ~102 (0.57), nemo-q8-gt ~83 (0.62), hy41f-int4 ~60
+(0.66), muse15-q8 ~50 (0.59), muse15-q4 ~53 (0.60), q38fn-q4 ~38 (0.60), q38fn-q2 ~15, muse15-q5km / dsf-iq2xxs / dsfgsq-iq2xxs just
+started; parse_errors 0 on all; reasoning preflight: hy41f-int4 and nemo-mxfp4 "keep (expected keep; reasoning_content)" ok,
+muse15meta-nvfp4 not launched (ab-top30 held, PR #126). Probes: dsf-q2kxl ~148/300 (0.61), nanb43-bf16v ~111/300 (0.59).
+
+11:01 2026-12-26: USER: AutomationBench runs with Pi ONLY ("I want to use Pi for them"). All auto-bench AutomationBench jobs (ab-top30, ab-probe) are being cancelled and switched off; ab-pi-top30 is queued ahead of the repeats once the ab-pi-probe shows the bridge works. Finished auto-bench results (api-glm54 55.67%, qwen4-q8 53.0%) stay as reference only.
+
+11:10 2026-12-26: REPEATS FIRST + TB 4.1 ATTEMPT 3 (user ~10:00: "run more repeated attempts of models on DeepSWE and TB 2.1 and 4.1"
+while the AutomationBench harness is undecided). PR #126 (merged): (1) ab-top30 held (AB_TOP30_HOLD in queue_suites.py): the 17 rows not
+launched by ~10:00 built off via OFF_KEYS; 12 launched rows (api-dsf, api-glm54, nemo-q4-gt, muse15-q8, nemo-mxfp4, nemo-q8-gt, hy41f-int4,
+muse15-q4, q38fn-q4, q38fn-q2, dsf-iq2xxs, muse15-q5km) left on. Superseded at 11:01 by the Pi-only decision (PR #131: all auto-bench specs
+off; resume flag no longer relevant). (2) rep3-tb41-pi: TB 4.1 attempt 3 for the 13 top-30 rows (index.json of 2026-12-26) whose first TB 4.1
+attempt is on the board with a score; all already have attempt 2 (tb41-pv2-<row>), so no rep2-tb41 jobs. Rows: dsf-q2kxl, api-dsf,
+dsf-iq2xxs, dsf-iq1s, muse15-q8, muse15-nvfp4, muse15ac-q4km, muse15-q4, muse15ac-q8, muse15ac-iq3srco, q38fn-q4 (deferred: deferred_low.json),
+muse15ac-iq3xxs, q38fn-q2. Specs = first attempt (tb41-pv / new2-tb41-pi / mag-tb41-pi; checked equal, <scratchpad>/rt41/cmp41.py) except
+JOB_TIMEOUT=48h (first attempts often hit 24h). Skipped: muse15mag-iq3xxs (first attempt incomplete 47/50), rows without a published first
+attempt (gap-tb41-pi / nemogt-tb41-pi rows, hy41f-int4, nemogsq-iq2xxs: add them to REPEAT_TB41 once published). build_tb_json reads
+rep<n>-tb41-pi-<row>[-fix[-k]] as attempt n (attempt 2 only without a tb41-pv2 run), new field tb41_scored_r3; board rebuilt locally:
+identical. API: only api-dsf (one cpu-basic job, 16 requests, inferact-vllm, as its first attempt); the queue has no per-provider cap.
+Estimate from first-attempt GPU-hours (all jobs incl. relaunches/fixes): ~355 H200-h (dsf-q2kxl 100, dsf-iq2xxs 64, q38fn-q4 58, q38fn-q2 58,
+muse15-q4 54, muse15-q8 20) + ~283 RTX-h (dsf-iq1s 127 on x2, muse15-nvfp4 47, ac-q4km 37, ac-iq3srco 25, ac-q8 24, ac-iq3xxs 24).
+SWAP swap_rep41.sh (rebuild_submit_wt.sh backup .bak-rep41; build line rep3-tb41-pi; order ... n3nemo-tb41-pi rep2-deepswe-pi rep2-tb21-pi
+rep3-deepswe-pi rep3-tb21-pi rep3-tb41-pi ab-top30 gapnanb-tb41-pi tb41-pv2-rest): built from 1714b08 (before #131/#132). NEW CONTROLLER
+6b2f9f42b24e6835cb6c0768 (dry 6b2f9f18b24e6835cb6c06ca; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 295
+specs, request ~223 KiB), READY, sources retired, one controller; replaced 6b2f9b701ba84414f2964ecf. Launched rep3-tb41-pi__api-dsf
+6b2f9f76b24e6835cb6c0816 at once. H200 50/50, RTX 15/15. Pending ahead of rep3-tb41 (11:15): rep2-deepswe 69 RTX, rep2-tb21 9 RTX, rep3-deepswe
+85 RTX + 15 h200x2, rep3-tb21 15 RTX + 1 RTX x2. WARNING for the Pi-only swap: this controller still has the 12 auto-bench ab-top30 rows and
+ab-probe ON (built before #131); cancelling those jobs before swapping to a #131 build makes it relaunch them (CANCELED < 3 tries = pending).
+
+**2026-12-26 ~09:40-11:30: NEUTRINO-2 FIX + PROBE (user 2026-12-26: evaluate FermionResearch/Neutrino-2; rule: working fix first).**
+Cause of the 12-24 "Body Timeout Error": fermion-research 0.3.16 decodes ONE conversation at a time and sends the SSE headers
+before a request waits for the GPU; with 4 Pi agents per RTX at effort high a queued request got no bytes for >5 min (undici
+300 s body timeout). FIX (PR #125, merged; no change to effort or sampling): fermion-research 0.3.37 decodes --parallel 4
+conversations at once and writes `: keep-alive` SSE comments every 15 s while a streamed request waits or prefills.
+scripts/serve_fermion.sh: 0.3.37, --kv fp16 (BF16 cache as before), --parallel N_CONCURRENT, the two tool-call rewrites new
+since 0.3.16 OFF (FERMION_TOOL_ARGS_REPAIR=0: a call missing a required arg is regenerated; FERMION_TOOL_LOOP_CUT=0: repeated
+arguments are cut back), job-long nvidia-smi peak, FERMION_PREBENCH_ARGS -> bench_openai.py --chat (new). Package checked
+before use: Python serve path makes no outbound calls except the HF weight download; the GPU engine is compiled (.so, no
+hostnames in its strings); it rewrites "Hermes Agent"/"Nous Research" system prompts and prefixes an identity line to a system
+prompt not starting with "You are" (not Pi's case). Model repo: weights unchanged since 12-23 (card-only commits); the card's
+chat_template SHA (e0246c3b, 9,552 B) is stale: the repo file and the package's bundled one are both 49a49856 (9,861 B).
+Licence still Fermion Community 1.1 (evaluation by any organisation 30 days from 12-23 -> until ~2027-01-22; publishing
+benchmark results allowed; publications must name Neutrino-2 and Fermion Research). Max context 131,072 (no 262K).
+PROBE: suite n2-probe (priority, diagnostic; swap swap_n2.sh, rebuild_submit_wt.sh backup .bak-n2, controller 6b2f92f5 at 10:12,
+dry 6b2f92c7, request ~216 KiB, READY, sources retired), job n2-probe-neutrino2 6b2f99d0b24e6835cb6bf904 (rtx-pro-6000, 10:45-11:23):
+8 TB 2.1 sabi-probe tasks 7/8 = 87.5%, 8/8 scored, 0 errored, 0 Body Timeout Errors, 0 empty replies / unparsed nudges, 261 requests
+served with no error lines in the server log; regex-log 0 (genuine fail); git-multibranch hit the agent timeout on a blocking python socket server it started
+(scored 1.0). Reasoning history: preflight cannot render on fermion (no render endpoint); offline render of the served
+(bundled, identical) template with reasoning_content (the field the server streams, Pi echoes) = keep. Speed: 1 request ~131
+tok/s decode (server log; bench 117-138 at 16K/64K), 4 requests 65-68 tok/s each; batch stats over the run 173 tok/s aggregate.
+Memory (BF16 cache, 131K): 0.3.16 1 conversation 19.1 GB at start; 0.3.37 4 conversations 29.4 GB at start, PEAK 34.7 GiB
+(nvidia-smi, 247 samples) vs the card's "4.80 GB" (file size) / "131K in 6.3 GB" (Mac, 4-bit Compact cache); fermion doctor
+itself says 14.5 GB free for one 131K conversation (11.3 GB 4-bit). Full first attempts NOT queued (orchestrator decides):
+DeepSWE-113 in 4 parts + TB 2.1 on rtx-pro-6000, est. ~12-24 + ~6-16 RTX-h; TB 4.1 (~20 RTX-h) only if TB 2.1 >= 20%.
+
+11:36 2026-12-26 (helper): AUTO-BENCH AUTOMATIONBENCH STOPPED (user ~11:00: "I want to use Pi for them"): AutomationBench is Pi-only
+from now on. PR #131: AB_AUTOBENCH_OFF puts every ab-probe / ab-top30 spec (BENCHMARK=automationbench without AGENT=pi) in
+OFF_KEYS, so no controller launches or relaunches one. SWAP swap_aboff.sh / swap_aboff2.sh (rebuild_submit_wt.sh backup .bak-aboff;
+it now also builds ab-pi-top30 (PR #132) and submits it right before rep2-deepswe-pi, ahead of the rep2/rep3 repeats; built at
+87f82c0 with #131/#132/#133): NEW CONTROLLER 6b2fa4fbb24e6835cb6c1760 (dry 6b2fa4e2; sources peg/ac2 6b2be735, ora-puli 6b2c399f,
+puli15 TB 2.1 6b2d55f0 + the dry; 325 specs, request ~227 KiB), READY, sources retired, one controller (replaced 6b2f9f42).
+CANCELLED after the swap (progress ~ from the per-domain bars, of 300): ab-top30 muse15-nvfp4 6b2f9255 (~73), dsfgsq-iq1s 6b2f9204
+(~15), dsfgsq-iq1m 6b2f90c4 (~15), dsfgsq-iq2xxs 6b2f8f85 (~10), dsf-iq2xxs 6b2f8c58..fb64 (~16), muse15-q5km 6b2f8c58..fb62 (~93),
+q38fn-q2 6b2f8995 (~129), q38fn-q4 6b2f86c0 (~138), muse15-q4 6b2f84d5 (~154), hy41f-int4 6b2f8434..58a0 (~191), nemo-q8-gt
+6b2f8434..589d (~211), muse15-q8 6b2f83e5 (~137), nemo-q4-gt 6b2f8263..a4d6 (~236); ab-probe nanb43-bf16v 6b2edfac (~121),
+dsf-q2kxl 6b2ed90c (~163). ab-top30 api-dsf (6b2f8263..a4d0) had COMPLETED just before. Partial results stay in the private
+OpenEvals/automationbench-local-results; nothing deleted. Finished auto-bench results kept as REFERENCE ONLY: ab-top30 api-glm54
+55.67%, ab-probe qwen4-q8 53.0% (and api-dsf, completed). Freed 19 H200 + 3 RTX filled at 11:32: 16 ab-pi-top30 rows (+2 API rows
+on cpu-basic), rep3-tb41-pi muse15-q8, and rq-tb21-pi nemogsq-iq3xxs / iq2s / iq2xs on RTX; H200 50/50, RTX 15/15; no auto-bench
+spec launched.
+
+11:45 2026-12-26: NEMOCHONK GSQ-RCO OTHER QUANTS (user: "can we queue ...NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (other quants)?").
+PR #133: models.yaml nemogsq-iq3xxs / nemogsq-iq2s / nemogsq-iq2xs (GGUF_QUANT GSQ-RCO-<ID>; files
+NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-{IQ3_XXS,IQ2_S,IQ2_XS}.gguf, 37.01 / 34.05 / 31.09 GB; 35.38 / 32.42 / 29.46 GB on the GPU
++ 1.61 GB BF16 embedding in RAM), same spec as nemogsq-iq3s / -iq2xxs (b13464 NemoChonk build, GGUF template, effort high,
+card sampling, no MTP draft, 4 slots, one RTX PRO 6000; precision from the quant: 3-bit / 2-bit). Card licence unchanged
+(mistral-5-ecosystem-open-weight-license), repo files unchanged since 2026-12-24 12:52. Added to _RQ: rq-tb21-pi (88) and
+rq-deepswe-pi (113, 4 jobs each; <scratchpad>/row_tasks_rq.json += the 3 rows, all 113). runs.py: add the keys to
+SUITE_ROWS["rq-tb21-pi"] as published. TB 4.1 later only if TB 2.1 >= 20%. viz/gguf_sizes.json += PI-NEMOGSQ-{IQ3_XXS,IQ2_S,IQ2_XS}
+(ggufsize.py, headers); build_rows.py RUNS entries are added at publish (as PI-NEMOGSQ-IQ3_S, LC_RTX), DS_ALIAS/KV_SPLIT already
+cover the base model.
+The aboff swap (controller 6b2fa4fb, built at 87f82c0) already carried the rows; its order had rq before ab-pi-top30 and it
+launched the 3 TB 2.1 jobs at 11:32 (rq-tb21-pi-nemogsq-iq3xxs 6b2fa5c7...6941, -iq2s 6b2fa5c7...6944, -iq2xs 6b2fa5c8...6948;
+serving, 60-70 tok/s per request). SWAP swap_nemogsq.sh (reorder only, same queue files; rebuild_submit_wt.sh backup
+.bak-nemogsq3): submit order now ... n3nemo-tb41-pi ab-pi-top30 rq-tb21-pi rq-deepswe-pi rep2-deepswe-pi ... NEW CONTROLLER
+6b2fa7e2b24e6835cb6c1ff0 (dry 6b2fa7b6; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 323 specs,
+request ~224 KiB), READY, sources retired, one controller (replaced 6b2fa4fb). The 12 DeepSWE parts (rq-deepswe-pi-nemogsq-<q>-1..4)
+wait behind ab-pi-top30's RTX rows. Estimate ~24 RTX GPU-h per row (TB 2.1 4.5-5.5 h + DeepSWE 4 x 4.3-5 h, as IQ3_S / IQ2_XXS),
+~72 RTX GPU-h for the three.
+
+**2026-12-26 ~11:40-12:10: NEUTRINO-2 FULL FIRST ATTEMPTS QUEUED (user: evaluate FermionResearch/Neutrino-2 once the probe is clean;
+n2-probe clean at 11:23).** PR #134 (claude/neutrino2-full, merged 62c647a): suites n2-deepswe-pi (all 113, 4 jobs, ROW_TASKS
+<scratchpad>/row_tasks_n2.json, 29/28/28/28) and n2-tb21-pi, row neutrino2 with the probe's settings unchanged (fermion-research
+0.3.37, --kv fp16, --parallel 4 = N_CONCURRENT, effort high, 131K context / PI_CONTEXT_WINDOW 131072, stuck detector off,
+FERMION_TOOL_ARGS_REPAIR=0, FERMION_TOOL_LOOP_CUT=0; no prebench), rtx-pro-6000, not priority. Jobs n2-tb21-pi-neutrino2 (30h),
+n2-deepswe-pi-neutrino2-1..4 (24h). TB 4.1 only if TB 2.1 >= 20% (no suite yet). Board wiring: runs.py tb21 suites + DEEPSWE_ATTEMPT1
+read n2-*; SUITE_ROWS["n2-tb21-pi"] = set() (add "neutrino2" at publish). models.yaml board: "Neutrino-2 1.45 bpw (fermion, high)",
+engine fermion, precision 1-bit (4.80 GB / ~26.4B = 1.45 bpw, as Puli's ternary), org FermionResearch, family/base Inkling 2 Mini,
+serving "fermion serve on RTX PRO 6000, 4 at a time".
+MEMORY (user rule: every local eval on the memory charts): new engine -> new field fermion_mem (scripts/fermion_memory.py, same keys
+as vllm_mem; describe() sets it on tb21/tb41 rows; `python3 scripts/fermion_memory.py RESULTS.json OUT.json` for results.json;
+space_memory_check.py fails a fermion row without it, or a page without a fermion_mem path). FIGURE CHOSEN: the measured one-request
+minimum, 19.1 GB VRAM = unified (nvidia-smi / server health at start, ONE conversation at 131,072 tokens, BF16 cache, RTX PRO 6000,
+0.3.16, 12-24 job): weights 4.8 (download) + KV 4.5 (server kv_bytes 4,462,739,456, linear in context: 1.1 at 32K) + runtime 9.8
+(rest). The highest of the one-conversation figures (0.3.37 4-conv start 29.36 GB -> ~16.0 for one; doctor 14.5 / 11.3 with 4-bit),
+so not understated; the hover note gives all of them. Max context 131,072: kv.at caps the 262K view at 131K with "Its context tops
+out at 131,072 tokens" (as Puli 1.5).
+SPACE-SIDE (do at PUBLISH only, not yet): <scratchpad>/n2space/apply_n2_space.py IN OUT (anchored edits, fail loudly if the page
+moved): ORG_COLORS FermionResearch ['#2A6478','#8CC3D6'] (white mark on dark slate-teal avatar), dsOrgName 'Fermion Research', dsLogos
+(<scratchpad>/n2space/logo/logo48.png, its Hub avatar), dsMemParts/dsVllmMem read fermion_mem through dsMemVllm (measured note,
+"fermion serve runtime" segment, no 0.0 embeddings segment), ENGINES + 'fermion', DS_ALIAS ['Neutrino-2 ', 'Neutrino-2'],
+DS_ROW_CREDITS "Neutrino-2 by Fermion Research" (licence Fermion Community 1.1: publications name Neutrino-2 and Fermion Research).
+Tested on live 497784ea (n2space/index.n2.html: JS syntax ok, card 19.1 GB at 262K/131K, 15.7 at 32K; space_memory_check ok).
+At publish also add the DeepSWE row to viz/build_rows.py RUNS (engine fermion) and run fermion_memory.py on results.json.
+SWAP (lock after aboff + nemogsq helpers; swap_n2full.sh, rebuild_submit_wt.sh backup .bak-n2full; first run killed by its 10-min
+background limit inside submit_dry before any cancel, rerun as swap_n2full2.sh without rebuild): wt built at 092b0c2 (has #134, not
+#135), n2-probe out of the submit list, n2-tb21-pi n2-deepswe-pi right after rq-tb21-pi rq-deepswe-pi (after the fix suites and
+ab-pi-top30, ahead of rep2/rep3). NEW CONTROLLER 6b2fadd1b24e6835cb6c37ef (dry 6b2fada3; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 325 specs, request ~225 KiB), READY 12:07, sources retired, one controller (replaced
+6b2fa7e2). auto-bench specs all off (ab-probe 0, ab-top30 0 sent); AutomationBench specs on are AGENT=pi only. H200 50/50, RTX 15/15.
+Ahead of n2 on RTX: ab-pi-top30's RTX rows, the 3 new rq quants (3 TB 2.1 + 12 DeepSWE parts), gap-tb41 RTX rows: first n2 launch
+likely hours out. Estimate ~12-24 + ~6-16 RTX GPU-h.
+
+**2026-12-26 ~12:40-12:45: MUSE-GLIMMER-1.5 ORA 3.1BPW / 2.5BPW QUEUED (user: "add oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF to
+the queue").** Card (apache-2.0, base meta-models/Muse-Glimmer-1.5-30B, repo last changed 2026-12-22): "tested with llama.cpp
+v1.2.0", no patch or custom build. GGUF headers: arch muse-glimmer, only stock k/i-quant tensor types (per-layer mix of IQ1_S..Q6_K;
+"Ora" is an allocation, not a new format), embedded chat template byte-identical to the Unsloth / ISTA Muse 1.5 GGUFs (sha
+ea996e9c...): the image's llama.cpp, as every Muse 1.5 GGUF row. DFlash-2 drafter (dflash-...-INT4-Q4_K.gguf, Meta's unmodified
+file) is optional on the card and no Muse row uses a drafter: NOT loaded (GGUF_QUANT Ora-3.1bpw / Ora-2.5bpw matches only the
+model file). Card flags not taken: -ctk/-ctv q8_0 and --top-k 64 (the Muse rows run f16 KV and --temp 1.0 --top-p 0.95, llama.cpp
+top-k default; kept identical for comparability). PR #136 (claude/muse15-ora, merged f6c3139): models.yaml group
+oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF, rows muse15ora-3p1 / muse15ora-2p5 (4 slots, rtx-pro-6000, board "Muse-Glimmer-1.5-30B
+Ora" 3.1bpw 3-bit / 2.5bpw 2-bit, org oracomputing, deepswe_pi), added to _RQ (rq-tb21-pi 88 + rq-deepswe-pi 113 in 4 jobs;
+<scratchpad>/row_tasks_rq.json += both, all 113; backup .bak-muse15ora). check_template --row: keep, as expected. Job archive was
+200,248 with the rows: the Qwen4 Ora comment in models.yaml condensed -> 199,932. TB 4.1 later only if TB 2.1 >= 20%. Weights
+<= 16 GB: small-model rule (runs to the end). Memory: viz/gguf_sizes.json += PI-ORA-MUSE15-3P1 (core 10.21 + input 0.51, file
+10.74) and PI-ORA-MUSE15-2P5 (8.42 + 0.44, 8.88) (ggufsize.py, headers); build_rows.py RUNS + runs.py SUITE_ROWS["rq-tb21-pi"] at
+publish (DS_ALIAS covers Muse 1.5). No probe: format not new (stock quant types, same arch/template); watch the first trials.
+SWAP swap_muse15ora.sh (after the abpi-retry helper's swap; rebuild_submit_wt.sh unchanged, backup .bak-muse15ora): wt at f6c3139
+(has #135 + #136). NEW CONTROLLER 6b2fb61cb24e6835cb6c4cec (dry 6b2fb5ee; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15
+TB 2.1 6b2d55f0 + the dry; 333 specs, request ~225 KiB), READY 12:42, sources retired, one controller (replaced 6b2fb212).
+auto-bench specs all off. H200 50/50, RTX 15/15. Jobs rq-tb21-pi-muse15ora-{3p1,2p5} (after ab-pi-top30's RTX rows, ahead of the
+12 nemogsq DeepSWE parts), rq-deepswe-pi-muse15ora-{3p1,2p5}-1..4 (after those). Estimate ~20-25 RTX GPU-h per row (TB 2.1 ~4-5 h
++ DeepSWE 4 x ~4 h), ~45 for both.
+
+12:58 2026-12-26: AUTOMATIONBENCH WITH PI, first numbers. ab-pi-top30 (PR #132) launched at 11:29-11:32 with the aboff swap
+(controller 6b2fa4fb), before the probe gate. Probe ab-pi-probe-qwen4-q8 (6b2fa3b6, 1 RTX PRO 6000): 87/161 = 54.0% at 12:56
+(auto-bench 53.0%), all 6 domains 46-65%, 0 compactions, 0 empty / unparsed / error stops, parse_errors 0, reasoning preflight
+keep; ~110 tasks/h (auto-bench ~98/h). DONE: api-glm54 167/300 = 55.67% (auto-bench 55.67%), nemo-mxfp4 164/300 = 54.67%
+(auto-bench 53.7%). api-dsf (inferact-vllm) ended 11/300 tasks on 429 admission_queue_full after Pi's default 3 x 2 s retries:
+PR #135 (Pi retry 12 tries, 4 s doubling to 120 s; a task still ending on a 429 reruns), checked against the router; SWAP
+swap_abretry.sh (backup .bak-abretry) -> controller 6b2fb212 (READY, retired; replaced 6b2fadd1, then by muse15ora 6b2fb61c at
+f6c3139). The old api-dsf job (6b2fa52c) had already uploaded all 300 tasks when cancelled, so its relaunch (6b2fb66b)
+only re-summarised: api-dsf 61.0% WITH those 11 tasks scored 0 (needs a rerun of ab-pi-top30-api-dsf on the fixed code
+for a clean number, ~1 h of API calls). Other rows so far: hy41f-int4 62% (125), nemo-q8-gt 59% (147), muse15-q8 59% (99),
+nemo-q4-gt 57% (167), muse15-q4 56% (124), q38fn-q4 55% (104), q38fn-q2 54% (108), DeepSeek h200x2 rows 12-20 tasks each.
+
+12:38 CHECK (2026-12-26, helper; Space 9d3fb5c6, built on a762efad; PR #137; scripts <scratchpad>/c1238; yesterday's c1238 moved to
+c1238_1225). PUBLISHED: DeepSWE Nanbeige4.3-3B Q4_K_M 7.2% (8/111 graded; nanb-deepswe-pi-nanb43-q4km-1..4 hit the 24h job limit,
+no archives, read from traces/; + nanb-deepswe-pi-nanb43-q4km-fix-1..3), costs/tokens collected with viz/collect_pigpu_tr2.py
+(122.3 RTX GPU-h over all 7 jobs; new key PI-NANB43-Q4_K_M only), viz/build_rows.py RUNS += PI-NANB43-Q4_K_M (LC_RTX, 2.79 GB),
+memory 51.1 / 51.5 GB (looped KV cache at 262k), experts_gb 0. Index (93 ranked): Nanbeige Q4_K_M #86 (7.2 / 43.2, 25.2);
+repeats that ended: DeepSeek-V4.1-Flash GSQ-RCO IQ1_M DeepSWE att. 2 (69.6; 71.7 -> 70.4, index 73.35 -> 72.7, #14 -> #15) and
+IQ1_S att. 2 (60.2; 66.4 -> 63.3, 66.7 -> 65.15, #29 -> #30). TB 2.1: Nanbeige Q4_K_M row links its DeepSWE row. TB 4.1: Muse 1.5
+Q8_0 attempt-3 tasks so far (29.0 -> 29.7, running). index.html: time-limit note for the Q4_K_M row (DeepSWE 54 of 113 trials, TB
+2.1 40 of 88). Memory guard ok (local + --space), GigaChat unscored_tasks kept, all published files equal HEAD, Playwright local +
+live light/dark desktop and iPhone 13: no JS errors (the hover check found no hover target for the row). Not published: sabi15-q8
+(TB 2.1 86/88 still running at 61.6%; DeepSWE 4/4 parts done, 111/113 scored, 41.4%), Hy4.1 TB 4.1 fix (running), nemo-q4-gt
+rep3 DeepSWE fix (queued again, below).
+BROKEN EVAL (PR #137, merged cfff0ee): rep3-tb41-pi-api-dsf (DeepSeek-V4.1-Flash API TB 4.1 attempt 3, 16 requests on
+inferact-vllm, started 11:05) ended 46 of 49 trials on provider 429 admission_queue_full (upstream shared pool, also used by
+ab-pi-top30 api-dsf) after Pi's default retries; the verifier graded the unfinished work 0 (4.1% vs ~43%). Whole run (50 tasks) in
+server_error_trials.json (ungraded; the board leaves it out). Rerun: suite rep3-tb41-pi-fix, job rep3-tb41-pi-api-dsf-fix
+(cpu-basic, 4 requests, all 50 tasks, FIX_TASKS <scratchpad>/rep3_tb41_apidsf_fix.json) launched 13:02 (6b2fbad9). pi_agent.py: a
+session ending on a 429 now raises ModelServerError (rerun, else ungraded). The old job (49/50) was left to finish (a cancel
+would relaunch it). BROKEN FIX JOB: rep3-deepswe-pi-nemo-q4-gt-fix ERRORed 3x (10:49-10:54) on "Tasks not found in deep-swe": the
+FIX_TASKS file had "sql-formatter-bigquery-pipe-form"; <scratchpad>/rep3_fix_0938.json corrected (…-formatting), RESET_DEFAULT
+(repo + cons/gpu_queue.py, backup .bak-c1238) forgets the 3 ERROR jobs; waits for an H200 (priority).
+SWAP swap_c1238.sh (rebuild_submit_wt.sh backup .bak-c1238: build rep3-tb41-pi-fix, submitted after rep3-deepswe-pi-fix; waited
+for the muse15ora swap's lock): NEW CONTROLLER 6b2fbaa4b24e6835cb6c5a18 (dry 6b2fba89; sources peg/ac2 6b2be735, ora-puli
+6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 333 specs, request ~225 KiB), READY 13:01, sources retired, one controller (replaced
+6b2fb61c). H200 50/50, RTX 15/15 (14/15 at 12:40 during the muse15ora swap).
+SCANS: busy slots 68% (145/214, 48 jobs). Idle: gap-tb41-pi-fix tcap-fp8-xhigh (0 in flight, 1 task left), gap-tb41 nemo-mxfp4
+(47/50, 0 in flight), muse15gsq-iq2s 12%, hy41 TB 4.1 fix 21% (1 task). Low scores: no deferral; watch gap-tb41 tcap-nvfp4 (0/20)
+and puli15 (1/22, 24h ~20:35, fix then). No auto-bench ab-top30/ab-probe job running. No new orchestrator ERRORs besides the 3 above.
+
+13:25 2026-12-26: AUTOMATIONBENCH WITH PI, api-dsf 429 FIX (PR #138). ab-pi-top30-api-dsf (300/300, 61.0%) had 11 tasks whose
+rollout ended on an inferact-vllm 429 (admission_queue_full) after Pi's old 3 short retries (10 scored 0; operations.fleet_
+vehicle_maintenance scored 1.0 anyway, rerun too): hr.benefits_open_enrollment_processing, hr.job_posting_distribution,
+marketing.campaign_launch_checklist, operations.{confluence_gmail_policy_notice, compressed_gas_cylinder_tracking,
+vendor_compliance_audit, fleet_vehicle_maintenance, sensor_monitoring_alert}, sales.{historical_context_pipeline_report,
+event_to_opportunity_pipeline}, support.zendesk_freshdesk_sync. Only those rerun (PR #135 retries), as suite ab-pi-top30-fix
+(FIX_TASKS <scratchpad>/abpi_dsf_fix.json; TASKS -> evals/api/local.py only_tasks), job ab-pi-top30-api-dsf-fix, cpu-basic,
+priority, a NEW folder of OpenEvals/automationbench-local-results; the original folder is untouched. Merge: evals/api/ab_merge.py
+ab-pi-top30-api-dsf --upload (fix results replace those task names, as DeepSWE -fix) -> ab-pi-top30-api-dsf-fix/attempt-1/
+merged-summary.json. Other rows (check.sh, 13:00): no task ended on a 429 / provider / bridge error (api-glm54 and nemo-mxfp4
+done 300/300 all stop; running rows all stop/tool_calls, no harness errors); nothing else to fix. Archive budget: the test read
+200,152 on a fresh checkout; comments condensed in local.py, models.yaml (Hy4.1, Nanbeige), run.py, pi_agent.py: 199,720.
+SWAP swap_abfix.sh (rebuild_submit_wt.sh backup .bak-abfix: build ab-pi-top30-fix, submitted FIRST; the submit line now starts
+"submit ab-pi-top30-fix nemotpl-deepswe-pi": later swap scripts grep 'submit ab-pi-top30-fix nemotpl.*tb41-pv2-rest'):
+NEW CONTROLLER 6b2fbfe91ba84414f296b5a1 (dry 6b2fbfbb; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 +
+the dry; 334 specs, request ~225 KiB), READY 13:24, sources retired, replaced 6b2fbaa4. Fix job 6b2fc022b24e6835cb6c685b
+launched 13:24.
+13:45 2026-12-26: ab-pi-top30-api-dsf-fix (6b2fc022) COMPLETED: 11/11 tasks, all ended on a model stop (3 rode out 429s on the
+new retries), 8/11 passed. Merged (evals/api/ab_merge.py --upload -> ab-pi-top30-api-dsf-fix/attempt-1/merged-summary.json):
+api-dsf AutomationBench with Pi = 63.3% (190/300, CI 57.7-68.6, partial credit 89.8; was 61.0% with the 429 losses).
+14:30 2026-12-26: JOB ARCHIVE HEADROOM (PR, branch claude/archive-budget-headroom). Jobs' code archive (CODE_B64_*, also sent
+once in the controller request) is now built by scripts/job_archive.py (launch_job.sh runs it): the same git archive of
+scripts/job_archive.txt, with Python comments / function+method docstrings / module docstrings of modules that don't read
+__doc__ blanked, and whole-line shell (outside heredocs) and YAML comments blanked; line numbers and columns unchanged, each file
+checked (syntax tree, bash declare -f, YAML load) or shipped as is. models.yaml, models.py and deferred_low.json no longer ship
+(only the queue build and board scripts read them). Shipped: 198,376 -> 136,384 base64 chars; budget still 200,000
+(tests/test_job_archive.py now measures the real payload). Notes no longer cost budget: write comments and docstrings where
+they help, in the files themselves (nothing was moved out; no comment trimming needed). Next controller swap picks it up.
+
+15:38 CHECK (2026-12-26, helper; Space c9567e8c, built on 9d3fb5c6; PRs #140, #141; scripts <scratchpad>/c1538; yesterday's c1538 moved to
+c1538_1225). PUBLISHED: Sabi-Noema-1.5 Q8_0 (Space request #82, sabicap/sabi-noema-1.5-GGUF, llama.cpp cbe28bb3c + the card's LoopRes
+patch, one H200 per job): DeepSWE 41.4% (46/111 graded; rq-deepswe-pi-sabi15-q8-1..4, no fix job; score file final_v8_PI-SABI15-Q8_0.md;
+41.7 H200-h collected with viz/collect_pigpu_tr2.py and the Qwen3.8-27B tokenizer <scratchpad>/tok/SA27; new key PI-SABI15-Q8_0 only in
+costs_pigpu/tokens/gguf_sizes), TB 2.1 60.9 (87/88; PR #140 SUITE_ROWS rq-tb21-pi += sabi15-q8), index #67 (51.15). New org sabicap:
+logo (<scratchpad>/c0638/sabi_logo.txt), colour #5C5A3E / #CFCCB0, name "Sabi"; DS_ALIAS "Sabi-Noema 1.5". MEMORY: base_model stays
+Qwen3.8-27B, but LoopRes keeps a second KV + DeltaNet state for layers 16-47 (24 attention layers = 96 KiB/token): PR #140 adds
+gguf_memory.py --kv sabi-noema-1.5 (25.99 GB at 262k); viz/build_rows.py KV_KEY override -> 54.8 / 56.1 GB, experts_gb 0; index.html
+KV_SPLIT 'Sabi-Noema-1.5' {lin 25.77, fix 0.22} and MEM_MODEL_BASE (run-name prefix -> KV_SPLIT key, checked first in memBase):
+32k context shows 32.3 GB (Qwen3.8's slope would give 38.8). Row note: TB 2.1 28 of 87 graded trials hit the agent time limit
+(~22 tok/s per request at 4 in flight), DeepSWE 8/111. Model note: Sabi-Noema-1.5 runtime (card's patch, stock llama.cpp / vLLM run
+one pass). Repeats that ended: NemoChonk UD-Q4_K_XL DeepSWE att. 3 + its fix (68.0 -> 67.0, index 76.4 -> 75.9, #5 -> #6); Qwen4
+GSQ-RCO IQ3_XXS TB 2.1 att. 3 (64.8 -> 65.5, 60.3 -> 60.65). TB 4.1: GLM-5.4 gap fix done (30.0, 50/50), ThinkingCap FP8 xhigh fix
+done (4.1, 49/50), attempt-3 tasks so far (DeepSeek FP8 API 44.0, Muse 1.5 Q8_0 / UD-Q4_K_XL, Q38FN UD-Q2_K_XL). Index 94 ranked.
+Memory guard ok (local + --space); GigaChat unscored_tasks kept; all published files equal c9567e8c; Playwright local + live,
+light/dark desktop + iPhone 13: no JS errors, Sabi hover card 27.3 + 26.0 + 1.5 = 54.8 GB. LESSON: copy the shipped queue files
+(<scratchpad>/wt/queue/*.json) into the builder worktree BEFORE build_tb_json / build_index_json: without them the part-split rows
+(DeepSeek GSQ-RCO n3-tb21-pi-*-1..4) read no runs and show "queued".
+NOT PUBLISHED: Hy4.1-flash INT4 TB 4.1 (PR #140 SUITE_ROWS hy41-tb41-pi += hy41f-int4): 47/50 graded (12.8%); retro-console-soc and
+vf2-speedup-networkx lost to "HF sandbox unreachable" and cad-model to RewardFileNotFoundError in BOTH tb41-pv-hy41f-int4 and its -fix.
+index.html Hy4.1 note now says so ("joins that board once they are graded"). TODO next swap: a second rerun needs a new run name
+(e.g. tb41-pv-hy41f-int4-fix-2) AND runs.first_attempt_runs reading tb41-pv-<row>-fix-<n>; combine with the rep3 DeepSWE fix of
+dsfgsq-iq2xxs (part 6: koota-query-predicates VerifierTimeoutError, sqlite-utils-safe-import-checkpoints pending) once part 6 ends.
+LOW SCORES (PR #141, effective at the next swap): deferred_low tb41 += tcap-nvfp4 [3.6, 28] (gap-tb41 ThinkingCap NVFP4 1/28, over
+16 GB). Puli 1.5 TB 4.1 (1/25, 4%): small model (7.6 GB), runs to the end (24h ~20:35, fix then). No cancels.
+IDLE (coordinator ~15:45): gap-tb41 nemo-mxfp4 49/50, last task vpp-loss-divergence (sandbox 6b2f7a2b since 08:26) blocked on a long
+command, ends at its 28800 s limit ~16:26; rep3-deepswe dsfgsq-iq2xxs-6 13/14, sqlite-utils trial blocked, ends by ~16:52 (13500 s);
+rq-tb21 nemogsq-iq2s finished 88/88 (79.55%), exiting. Left to end on their own (a swap + cancel saves < 30 min).
+GPU H200 50/50, RTX 15/15 (15:44). Busy slots 68% (127/186, 45 jobs). AutomationBench with Pi (check.sh): see the 15:38 report.
+DeepSeek API TB 4.1 att. 3 rerun (rep3-tb41-pi-api-dsf-fix): 26/50, 38.5%, 0 errors, no 429s; publish when done.
+
+18:07 2026-12-26: AutomationBench leaderboard (separate tab, not in the index): proposed; USER: not yet, the user is reaching out to Zapier first. Do not publish AutomationBench scores anywhere until the user says so. Runs (ab-pi-top30) continue privately.
+
+18:38 CHECK (2026-12-26, helper; Space 12728611, built on c9567e8c; PR #142; scripts <scratchpad>/c1838, yesterday's c1838 moved to
+c1838_1225). PUBLISHED (results.json unchanged, not uploaded): TB 2.1 board += NemoChonk GSQ-RCO IQ3_XXS 81.8 (88/88, #8), IQ2_XS 81.6
+(87/88, #9), IQ2_S 79.5 (88/88, #14) (PR #142 SUITE_ROWS rq-tb21-pi; DeepSWE parts running, so unranked on the index; no build_rows
+RUNS yet: add PI-NEMOGSQ-IQ3_XXS/IQ2_S/IQ2_XS (gguf_sizes entries exist) when their DeepSWE is published). TB 4.1 board += NemoChonk
+MXFP4 (vLLM, high) 34.7 (49/50, gap run ended 16:30, cad-model RewardFileNotFoundError), Muse 1.5 UD-Q5_K_M 26.5 (49/50) and NemoChonk
+UD-Q4_K_XL GGUF template 26.0 (50/50): all three had ended earlier but were never on the board. Attempt-3 tasks so far (DSF Q2_K_XL
+39.3, IQ2_XXS, FP8 API 43.7). Index: DSF GSQ-RCO IQ2_XXS 75.95 -> 76.2 (#5, rep3 DeepSWE 112/113), IQ1_M 72.7 -> 73.05 (#14); 94
+ranked. index.html: NemoChonk GSQ-RCO note covers the 3 new quants. Memory guard ok (local + --space); all published files equal
+12728611; Playwright live light/dark desktop + iPhone 13: no JS errors, hover card IQ3_XXS 81.8 88/88 RTX PRO 6000. LESSON: the c1538
+tools hard-code "scratchpad/c1538" (no trailing slash): sed that whole string when copying, else filter_tb diffs against old live files.
+SWAP swap_c1838.sh (rebuild_submit_wt.sh backup .bak-c1838; rep3_fix_0938.json backup .bak-c1838): FIX_TASKS rep3_fix_0938.json +=
+dsfgsq-iq2xxs [koota-query-predicates] (attempt 3 is 112/113; sqlite-utils was graded 0 after an agent timeout), new hy41_tb41_fix2.json
+(hy41-tb41-pi-fix2: cad-model, retro-console-soc, vf2-speedup-networkx -> tb41-pv-hy41f-int4-fix-2, submitted after hy41-tb41-pi-fix),
+PR #141 deferral of gap-tb41 tcap-nvfp4 in effect. NEW CONTROLLER 6b300df21ba84414f29795a3 (dry 6b300dc4; sources peg/ac2 6b2be735,
+ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 296 specs in 26 suites, request ~160 KiB: archive 136,348 chars, the first swap
+with scripts/job_archive.py), READY 18:57, sources retired, replaced 6b2fbfe9. Archive works: first launch rq-deepswe-pi-nemogsq-iq2xs-2
+(6b300ecf, @faa9f24d) served 4 in flight at 121 tok/s with sandboxes up, no tracebacks; rep3-deepswe-pi-dsfgsq-iq2xxs-fix launched
+19:03 (6b300f74). Hy4.1 fix-2 waits for an H200 (priority). Then cancelled gap-tb41-pi tcap-nvfp4 (6b2f5934, deferred, 1/34 = 2.9%).
+NEXT: Puli 1.5 gap-tb41 (6b2ed3a6, 29/50 scored, 3.4%, small model) ends at its 24h limit ~20:35: queue its unscored tasks as a fix
+(gap-tb41-pi-fix += puli15) at the 21:38 check. rep3-tb41-pi-api-dsf-fix (43/50, 42 scored) has one trial ended on an inferact 429
+(sound-change-cascade, ungraded): rerun it once the job ends (fix-2), then publish. AutomationBench Muse Meta NVFP4 (vLLM): 13/77 pass,
+60 of 77 tasks hit the 50-step cap still calling tools (others 55-62%, ~15-25 steps); no parse/empty/server errors in the log; inspect
+its -full.json.gz traces when the job uploads them. No AutomationBench score published.
+GPU H200 50/50, RTX 15/15 (19:10). Busy slots 74% (151/204, 49 jobs, 18:45). Idle: rep3-deepswe dsfgsq-iq1m-6 (13/14, 0 in flight,
+last trial in a long command), gap-tb41 muse15gsq-iq2xs 8% / muse15meta-nvfp4 21%.
+
+19:42 2026-12-26: USER: keep N_CONCURRENT=4 agents per job for all rows (no raising it for small models). ~74-80% busy slots is expected (tool waits, start-up, tails).
+
+19:40 AB META NVFP4 FIX (2026-12-26, helper; PR #143 merged ee04505). ab-pi-top30-muse15meta-nvfp4 (6b2fee9c, 20/110 pass, 18%;
+60 of the first 77 at the 50-step cap, 48 past it, up to 84 steps): NOT the model. vLLM's MuseGlimmerToolParser (PR #75696 head
+ae66c5e) has _preserve_string_parameters = False, so it JSON-decodes every argument whatever the schema says. AutomationBench's
+api_fetch takes params/body as JSON text (anyOf string|null), so they reached Pi as objects and every call with them failed Pi's
+validation ("params: expected string, got object"). Pi runs no tool_call hook for a call that fails validation, so the step
+budget leaked. Reproduced with Pi 1.10.0 + a mock server (0/2 calls run -> 2/2 with the fix). Fix: ab_pi_tools.ts
+prepareArguments restores string args (vLLM's convert_value rule) when AB_PI_STRING_ARGS=1, set by ab_pi.py for vLLM rows whose
+parser is in DECODE_ALL_PARSERS (muse_glimmer); the step budget also aborts at message_end; per-task retyped_tool_calls.
+Queue: ab-pi-top30__muse15meta-nvfp4 in OFF_KEYS (results kept in ab-pi-top30-muse15meta-nvfp4/, never deleted); rerun as new
+suite ab-pi-top30-r2 (priority) -> job ab-pi-top30-r2-muse15meta-nvfp4. SWAP swap_abr2.sh (rebuild_submit_wt.sh backup
+.bak-abr2: + build ab-pi-top30-r2, submitted after nemotpl-deepswe-pi): NEW CONTROLLER 6b301770b24e6835cb6d743e (dry 6b301742,
+291 specs, ~161 KiB), READY 19:37, sources retired, replaced 6b300df2; old AB job cancelled 19:38 after the swap. Rerun
+6b3017aa1ba84414f297b5b9 spilled to one H200 (RTX was 15/15). First 5 tasks: 2 pass, 9-22 steps, all stop (same tasks before:
+0/5, 51-54 steps). Same row env in its DeepSWE/TB/TB 4.1 specs (no diffs); those traces show the same decoding only 3 times in
+18,849 calls (write content / edit given as JSON), so their scores stand. No AutomationBench score published.
+
+19:50 2026-12-26: USER: OK to keep the ab-pi-top30-r2 muse15meta-nvfp4 rerun on H200 (spilled from RTX); no RTX rerun needed.
+
+21:35 2026-12-26: USER: publish an AutomationBench leaderboard (separate tab, NOT in the index) once ALL ab-pi-top30 rows have finished 300/300 (incl. r2 muse15meta-nvfp4 and the merged api-dsf fix). Board being prepared (claude/automationbench-board; publish script in <scratchpad>/abboard/). USER: queue AngelSlim/Hy4.1-flash-GGUF (supersedes the earlier "official INT4 only" note for these files): needs llama.cpp PR #32517 build; probe Q4_K_M first.
+
+22:00 2026-12-26: AUTOMATIONBENCH BOARD PREPARED, NOT PUBLISHED (helper; branch claude/automationbench-board). Builder
+scripts/build_ab_json.py -> automationbench.json (31 rows: ab-pi-top30 + qwen4-q8 probe; Pi only; muse15meta-nvfp4 = r2 folder;
+api-dsf = merge with -fix, needs merged-summary.json; scored only at 300/300, Wilson 95%; per-domain, partial credit, steps,
+tokens, wall min, cost/task at H200 $5/h, RTX $2.75/h, API router prices). Page patch <scratchpad>/abboard/apply_ab.py (new
+section "AutomationBench (preview)" after TB 4.1, Bars/Columns, phone stacked bars + full-screen columns, Read more note, own
+hover card; anchors checked against the LIVE index.html, aborts if moved), Playwright check abboard/check_ab.js.
+AutomationBench licence at 6d21054: MIT (Zapier, Inc.; scope note: derived third-party API schemas not claimed). Only aggregates go
+on the page. At 21:44: 19/31 rows done (DSF/DSF-GSQ rows 0/300, muse15ac-*, muse15gsq-iq3xxs/iq2s still running).
+HOW TO PUBLISH: bash <scratchpad>/abboard/publish_ab.sh   (exit 3 = rows not done, nothing uploaded; 2 = anchors moved;
+--dry-run = everything but the upload; --early = publish now with unfinished rows listed "in progress"). Uploads
+automationbench.json + index.html to OpenEvals/local-llm-leaderboard with parent_commit=<live sha>.
+
+21:38 CHECK (2026-12-26, helper; Space 77ad6280, built on 12728611; PR #146; scripts <scratchpad>/c2138, yesterday's c2138 moved to
+c2138_1225). PUBLISHED (results.json unchanged, not uploaded): TB 4.1 board += Hy4.1-flash INT4 12.5 (48/50 graded after
+tb41-pv-hy41f-int4-fix-2: retro-console-soc scored 0, cad-model RewardFileNotFoundError and vf2-speedup-networkx "HF sandbox
+unreachable" in all three runs; index.html Hy4.1 note updated). Attempt-3 tasks so far (DSF Q2_K_XL 39.0, IQ2_XXS, Muse 1.5 Q8_0
+28.7 / UD-Q4_K_XL 28.0, Q38FN Q2 10.3). Index: DSF GSQ-RCO IQ2_XXS DeepSWE att. 3 now 113/113 (koota-query-predicates rerun scored
+1; 71.7 -> 72.1, index 76.2 -> 76.4, #5); GSQ-RCO IQ1_M 73.05 -> 72.95 (att.-3 sqlite-utils now in the archive, 0). 94 ranked.
+Memory guard ok; all published files equal 77ad6280; Playwright live light/dark desktop + iPhone 13: no JS errors, Hy4.1 TB 4.1 48/50.
+MUSE 1.5 ORA TRACE CHECK (TB 2.1 3.1bpw 48/88 85.4%, 2.5bpw 43/88 83.7%): vs the 19 Muse 1.5 rows on the same tasks +11 / +7 points
+(family 74.2 / 76.4; Q8_0's full run is 80.7). Read 5 hard passes (caffe-cifar-10, compile-compcert, crack-7z-hash, feal-differential,
+gpt2-codegolf): real work (CompCert/Caffe built from upstream sources, john + 7z for the hash, own FEAL attack, C sampler checked
+against a reference), no /tests or solution access, verifier rewards present. Looks legitimate; publish when the runs end.
+NEUTRINO-2 (n2-tb21-pi 6b30252f on H200, 4 DeepSWE parts on 2 H200 + 2 RTX): healthy at 21:45: TB 2.1 7/88 scored (2 pass, 1 agent
+timeout), 0 Body Timeout Errors, 0 errors; DeepSWE parts no trial finished yet after ~1 h (relay up, Pi running). Fermion has no
+metrics endpoint (idle_scan "no metrics"); preflight prints "not checked (fermion has no prompt-rendering endpoint)" (offline render
+at the probe = keep). Watch: TB 2.1 pace ~7/h -> ~12 h.
+QUEUE (PR #146, merged 9f3cfea): gap_tb41_fix.json += puli15 (18 tasks: 16 never started + freecad-platform-drawing, music-harmony
+sandbox losses; gap job 6b2ed3a6 hit 24h at 32/50 scored, 3.1%, small model runs to the end) -> tb41-pv-puli15-fix (h200, launched
+22:13, 6b303c0d); new suite rep3-tb41-pi-fix2 (fix_part=2, <scratchpad>/rep3_tb41_apidsf_fix2.json) reruns sound-change-cascade
+(inferact 429 again in rep3-tb41-pi-api-dsf-fix, which is 49/50; one trial still running) as rep3-tb41-pi-api-dsf-fix-2
+(cpu-basic, launched 22:02, 6b303993..e116).
+SWAP swap_c2138.sh (lock; rebuild_submit_wt.sh backup .bak-c2138; gap_tb41_fix.json backup .bak-c2138): NEW CONTROLLER
+6b30395f1ba84414f2981d6f (dry 6b303946; sources peg/ac2 6b2be735, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0 + the dry; 282 specs,
+request ~161 KiB), READY 22:02, sources retired, replaced 6b301770. NOTE: the AngelSlim helper had added `build hy41ag-probe` and
+hy41ag-probe to the submit line of rebuild_submit_wt.sh while this swap held the lock; the swap carried it, and the new controller
+launched hy41ag-probe__hy41ag-q4km on H200 at 22:02 (6b303993b24e6835cb6de114). Later swap scripts must keep hy41ag-probe.
+LOW SCORES: no deferral. gap-tb41 tcap-nvfp4-xhigh 2/37 = 5.4% (first attempt, over 16 GB: defer when it drops under 5%, i.e. at
+2/41); muse15ac-gsqiq2xxss 1/20 = 5.0% (small model, runs to the end); rep3-tb41 q38fn-q2 1/14 (later attempt, < 25 tasks). No cancels.
+GPU H200 50/50, RTX 15/15 (22:20). Busy slots 73% (158/216, 56 jobs, 21:40); idle tails: rep3-deepswe dsfgsq-iq1s-6 14/14 done,
+uploaded, exiting; gap-tb41 rows 21-33% (long TB 4.1 tasks).
+AUTOMATIONBENCH (scores private: reported to the coordinator only, none here): 21 of 30 ab-pi-top30 rows at 300/300 (api-dsf via
+the merged fix, r2 muse15meta-nvfp4 included). Still running: muse15ac-iq3srco 293, muse15ac-iq3xxs 293, muse15gsq-iq2s 287,
+DeepSeek h200x2 rows dsfgsq-iq1s 152, dsfgsq-iq1m 143, dsfgsq-iq2xxs 134, dsf-iq2xxs 133, dsf-q2kxl 124 (~13-15 tasks/h),
+dsf-iq1s 51 (since 17:51): the board waits for those (~12-19 h).
+
+22:24 2026-12-26: USER: AutomationBench board uses the top-30 default set like the other boards (scratchpad abboard/apply_ab.py + check_ab.js changed; dry run --early passed vs live 77ad6280). USER (going to sleep): OVERNIGHT MODE: decide autonomously within the standing rules, keep all GPUs busy and leave NO idle eval jobs: an hourly idle sweep runs besides the 3-hourly checks (stuck jobs with no requests and no trial progress for 45+ min: swap first, cancel, fix suite for the missing tasks).
+
+22:45 2026-12-26 HY4.1 ANGELSLIM GGUF (helper; PR #144 merged 8e8d3aa). Licence: Tencent Hy License 1.0 (Apache 2.0 + s.10 MaaS terms:
+a separate licence only for MaaS businesses > US$50M revenue / > 100M MAU; internal use exempt): evaluating and publishing scores OK.
+llama.cpp PR #32517 head 6234f7e6b5a0 (12 commits by harthuang@tencent.com on c622f62; 32 files, model/memory/convert/mtmd only,
+no ggml/CUDA changes, no I/O or network code; it moves the k-pool code from llama-memory-hybrid-idx into llama-kv-cache-kpool,
+also used by qwen4exp/glm5-next). CPU build job 6b303485b24e6835cb6dd31e (cpu-xl, 15 min) -> private
+OpenEvals/llama-cpp-hy41flash-build/llama-server-hy41flash-6234f7e-sm80-90-120.tgz (sha256 e97010bb...). GGUF facts: all standard
+ggml types (IQ2_AH = IQ2_XXS gate/up + Q4_K down + BF16 non-experts; IQ2_CH = IQ2_XXS + IQ3_XXS down; SPARK-4Bit = NVFP4 experts,
+generic non-Blackwell MMQ path exists); Engram table per_layer_token_embd F8_E4M3 59 GiB (shard 2; Q8_0 62.7 GiB inside the SPARK
+file), TENSOR_READ_LAZY -> host RAM, no flag needed. GPU weights: Q4_K_M 97.8 GiB, Q3_K 85.7, IQ2_AH 66.7, IQ2_CH 58.4, SPARK 88.7.
+Card errors: table lacks IQ2_CH, lists SPARK-4Bit-Fast (not in repo), calls IQ2_AH the smallest (IQ2_CH is), commands/links say
+Hy4-flash. GGUF template = official except the special-token tag (:6124c78e vs :opensource; same token ids) and effort low/max allowed.
+Rows hy41ag-q4km/-q3k/-iq2ah/-iq2ch/-spark4 (h200, INT4 settings); launch_job.sh now passes GGUF_REVISION.
+PROBE hy41ag-probe (rode the c2138 swap; job 6b303993b24e6835cb6de114, H200, 22:02): loads (4 x 262144), preflight keep via the
+server, 2/2 trials passed so far, 0 errors. SPEED FAILS: bench 12.8 tok/s at 1 request / 7.4 per request at 4 (16k), 10.7 / 4.9
+(64k); prefill 1100 / 660 tok/s; agent run 6.4-8.1 per request (INT4 vLLM: ~70). Not a --fit offload (-ngl set -> fit aborts)
+and every graph op has a CUDA kernel: likely launch-bound/unoptimised CUDA path in the PR. Full evals NOT queued (criterion >= ~20
+per request at 4; estimate at this speed ~150-250 H200-h per quant, ~600-1000 for four, with many agent timeouts).
+
+22:45 2026-12-26: DECISION (overnight, autonomous): AngelSlim Hy4.1 GGUF probe (6b303993) runs to the end of its 8 TB 2.1 tasks for the quality check, then nothing more is queued: llama.cpp PR #32517 serves ~7 tok/s per request at 4 slots (target >=20), est. 600-1000 H200-h for 4 quants. Retry (newer PR revision or a verbose-logging diagnostic) is for the user to decide in the morning. Checks: do not cancel the probe as idle unless it is truly stuck.
+
+00:08-01:15 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 throughout. Busy slots 61% (129/212 llama/vLLM
+slots, 57 jobs) + Neutrino-2 20/20 (all 5 fermion /health: busy_slots 4/4; TB 2.1 13/88 scored, DeepSWE parts no trial yet). Scan:
+<scratchpad>/idle_0008.txt. rq-deepswe nemogsq-iq3xxs-2 (23:08 flag) ended by itself: 28/28, pwntools VerifierTimeoutError (unscored), archive
+uploaded. IDLE (0 slots, no trial result, no model requests for 70-105 min) -> OFF_KEYS + fix suite + cancel:
+(a) PR #147 (0a6fde7), swap_c0008.sh: gap-tb41 muse15gsq-iq3s 6b2f3cdd (49/50) and muse15meta-nvfp4 6b2f4534 (46/50 + 3 sandbox losses),
+both on wdm-design (agent idle 70+ min, 20h in). Fix: gap_tb41_fix.json += iq3s [wdm-design], meta-nvfp4 [layout-config-recreation,
+rs-archive-clone, uefi-bootkit, wdm-design] -> tb41-pv-<row>-fix (RTX, launched 00:38). Controller 6b305cc7 (dry 6b305c99), since replaced.
+(b) PR #148 (b59de1b), swap_c0055.sh: rep2-deepswe muse15-q5km-5 6b3031a8 (quill), -6 6b303824 (langchain, sqlite-utils; pwntools
+VerifierTimeout), muse15-q5kxl-1 6b303c5d (scc), rq-deepswe muse15ora-3p1-1 6b301a14 (quill), -3p1-4 6b3021c9 (sqlite-utils).
+rep2-deepswe-pi-fix rows += muse15-q5km/-q5kxl (pwntools on cpu-xl); nemo_rep2_fix.json += muse15-q5km [quill, langchain, sqlite-utils,
+pwntools], muse15-q5kxl [scc]; nemogsq_iq3s_fix.json += muse15ora-3p1 [quill, sqlite-utils]. Launched 01:07-01:11.
+NEW CONTROLLER 6b3064b0b24e6835cb6e6c89 (dry 6b306483; same 4 sources recovered), READY 01:07, 245 specs (submit sends only unfinished
+specs, so the count falls as rows end). Later swap scripts: start from swap_c0055.sh (keeps hy41ag-probe and every earlier assertion).
+Watch: quill-shared-toolbar-focus and sqlite-utils-safe-import-checkpoints hung in several runs; wdm-design may hang again in its reruns.
+
+00:38 CHECK (2026-12-27, overnight; Space 92616346, built on 77ad6280; PR #149; scripts <scratchpad>/c0038, yesterday's c0038 moved to
+c0038_1226). PUBLISHED: NemoChonk GSQ-RCO IQ3_XXS DeepSWE 63.1% (111/113; rq-deepswe-pi-nemogsq-iq3xxs-1..4 on H200, 19.6 H200-h;
+score file final_v8_PI-NEMOGSQ-IQ3_XXS.md; experts_gb 32.74) and IQ2_S 61.3% (111/113; 18.4 H200-h; experts_gb 29.91); index
+#16 (72.45) and #25 (70.4), both in the top 30 (repeat candidates). viz/build_rows.py += PI-NEMOGSQ-IQ3_XXS / -IQ2_S (LC: H200), costs
+via collect_pigpu_tr2.py (NemoChonk tokenizer). DeepSeek GSQ-RCO IQ1_S DeepSWE attempt 3 complete (61.1; index 65.15 -> 64.05, #33).
+TB 4.1 attempt-3 tasks so far (DSF Q2_K_XL 39.7, Muse 1.5 Q8_0 30.0 / UD-Q4_K_XL 27.7, Q38FN Q2 10.0); Muse 1.5 GSQ-RCO IQ3_S TB 4.1
+(49/50, 24.5) held back until tb41-pv-muse15gsq-iq3s-fix ends. index.html: NemoChonk GSQ-RCO note updated. GigaChat unscored_tasks
+kept (grade_results_json overwrote them: restored from live). Memory guard ok; Playwright live (static URL) light/dark desktop +
+iPhone 13: no JS errors, both rows on the DeepSWE default set (hover card not captured by the script's selector).
+IQ2_XS: 109/113 (gql, langchain, pwntools verifier timeouts; kombu-single-active sandbox death) -> fix suite: PR #149 (rq-deepswe-pi-fix
+cpu-xl for those tasks) + <scratchpad>/nemogsq_iq3s_fix.json += nemogsq-iq2xs (backup .bak-c0038). SWAP swap_c0038.sh (from swap_c0055.sh,
+rq fix assertion by key): NEW CONTROLLER 6b30678d1ba84414f298aa66 (dry 6b3067611ba84414f298a9ff; 240 specs, ~159 KiB), READY 01:19,
+sources retired, one controller (replaced 6b3064b0). Job rq-deepswe-pi-nemogsq-iq2xs-fix (rtx-pro-6000, priority) waits for a GPU.
+NOT PUBLISHED: AngelSlim Hy4.1 Q4_K_M probe (8/8 TB 2.1, same 8/8 as the INT4 row on those tasks; probe only). api-dsf rep3 TB 4.1:
+fix 49/50, vpp-loss-divergence still in its agent run (8h limit, ~03:00); fix-2 done. Puli 1.5 TB 4.1 fix running (4 done). Muse 1.5 Ora:
+TB 2.1 3.1bpw 81/88, 2.5bpw 73/88 running; DeepSWE 3.1bpw waits for rq-deepswe-pi-muse15ora-3p1-fix. Neutrino-2: TB 2.1 18/88 scored (3
+pass, 8 agent timeouts), no server errors.
+NEUTRINO-2 DEEPSWE LOOPS (proposal for the user, no action): 12 trials finished, all 0 and all at the 13,500 s agent limit; traces show
+the model repeating one identical tool call + reasoning for thousands of turns (kombu: 3,235 identical calls from turn 53; obsidian: 1,473
+from turn 110) although the tool results come back. Served with FERMION_TOOL_LOOP_CUT=0. At ~3.75 h per round of 4 the 24 h parts end at
+~24 of 28 tasks. Small model (4.8 GB): low-score rule says run to the end; not cancelled.
+LOW SCORES: no deferral, no cancels (tcap-nvfp4-xhigh 4/41 = 9.8%; muse15ac-gsqiq2xxss 1/24 small; rep3-tb41 q38fn-q2 1/15 < 25 tasks).
+HANGS (quill / sqlite-utils / wdm-design, to verify): harbor_hf/hf_exec.py _detached_exec: on the agent timeout's CancelledError it awaits
+asyncio.shield(kill_session()), and every poll/kill is an uncancellable asyncio.to_thread(sbx.run, ...). Sandbox.run streams NDJSON with a
+70 s read timeout that the server's 15 s pings keep resetting, so a sandbox whose command never reports an exit keeps the thread (and
+the trial) waiting past both timeouts. Not changed.
+Pre-existing test failure on the work branch since #148: test_off_keys_name_existing_specs_only_in_their_suite (part keys in OFF_KEYS).
+GPU H200 50/50, RTX 15/15 (01:30). Busy slots 65% (141/216, 57 jobs; Neutrino-2 fermion has no metrics). rq-deepswe-pi-nemogsq-iq2xs-fix launched on H200 (01:2x). 0-busy tails for the hourly sweep to judge (not yet 45 min verified): rep2 muse15-q5kxl-6, rq muse15ora-2p5-2; gap-tb41 muse15-q5kxl and the muse15gsq-iq3s fix at ~4%.
+
+**2026-12-27 ~01:45-02:30: NEUTRINO-2 LOOP INVESTIGATION (helper; verdict GENUINE MODEL BEHAVIOUR, eval not broken; no action).**
+Jobs (all GIT_REF ee04505): n2-deepswe-pi-neutrino2-1 6b3025301ba84414f297e561 (h200), -2 6b302530b24e6835cb6da442 (h200),
+-3 6b302b401ba84414f297f35d (rtx), -4 6b302e9b1ba84414f297fc4f (rtx); n2-tb21-pi-neutrino2 6b30252f1ba84414f297e557 (h200).
+Evidence: (1) CONTEXT GROWS AND IS SEEN. Pi's traces: per-message bytes grow linearly and Pi compacts normally (kombu 42 compactions,
+first at message 225), but in 12 of 14 finished DeepSWE trials the loop starts at turn 34-83, BEFORE the first compaction, at ~40-60K
+prompt tokens (far under 131,072). Live replays against part 1's server (its port 8080 via the jobs proxy, the kombu trace re-sent
+with Pi's system prompt + 4 tools, fresh requests: cached_tokens 8,192 = system prefix only, so no slot/KV reuse): prompt_tokens
+47,911 at msg 107 -> 49,049 at 109 -> 58,153 at 125 (+~1.1K per call/result pair, exactly the appended turns). Asked at msg 125
+(tool_choice none) it quotes the last tool output's first line correctly (count of repeats wrong: "4", actual 9). Fresh requests
+reproduce the loop: from msg 109 it re-emits the identical `sed -n '700,800p'` call with the identical reasoning 2/3 at the default
+temperature and 1/2 at T=1.0; at msg 125 3/3, also with ALL reasoning_content removed from the history (one sample reasons "I'm getting
+repeated output" and repeats anyway). Server health: 13,222 requests, 30.6M prefill tokens (incremental), no errors.
+(2) PROBE vs FULL: the 8 probe trials were short (7-88 turns, 0 compactions, max 1.6M summed prompt tokens), so the probe never reached
+the loop-prone regime. TB 2.1 full-run timeouts loop the same way: circuit-fibsqrt 416 identical calls from turn 11 ("The algorithm is
+wrong" then the same python3 -c again), code-from-image 411 from turn 21, compile-compcert 1,856 from 92, count-dataset-tokens 251,
+caffe-cifar-10 609 (scored 1.0 anyway). TB 2.1 now 3/19 scored (15.8%).
+(3) SAMPLING: no greedy. Pi sends no temperature; the server default (and fermion's documented neutrino-2 default) is temp 0.6 /
+top-p 0.95 (/health: "temperature": 0.6); the card gives no other agent sampling. The vendor ships a serve-side stuck detector ON by
+default (fermion/_stuck.py: same call hashed >=3 times -> loop break) and FERMION_TOOL_LOOP_CUT, i.e. it knows the model loops on tool
+calls; both are OFF here by design (harness parity with every other row).
+Recommendation for the user: run to the end (small-model rule); expect DeepSWE ~0% (every trial burns the full 13,500 s; parts end at
+the 24 h limit with ~24 of 28-29 tasks). User decisions, NOT taken: (a) whether to cancel DeepSWE early to free 2 H200 + 2 RTX for
+~19 h; (b) whether to add a separately labelled "vendor loop breaker" row (stuck detector or FERMION_TOOL_LOOP_CUT on), which changes the
+harness for one model. Scripts: <scratchpad>/n2tools/livetest.py, loopscan.py; data <scratchpad>/n2inv.
+01:45 HANGS CHECKED (2026-12-27, overnight; PR claude/sandbox-exec-hang). The 00:38 hypothesis (hf_exec transport hang past both
+timeouts) is NOT what idled the cancelled jobs. Their leftover sandboxes were still running (ps inside them, pi.txt timestamps):
+quill-shared-toolbar-focus (6b3031a8, DeepSWE) and sqlite-utils-safe-import-checkpoints (6b3021c9): the agent's own bash tool call hung
+(a Playwright `node run_shared.js | tail`, 21:46 -> 01:42 still running; a `python3 -` heredoc, 22:54 -> 01:45) and pi's bash tool has
+no per-call timeout, so no model requests; both jobs were cancelled ~00:55, BEFORE their 13,500 s agent limits (~01:17 / ~02:34) would
+have ended the trials. wdm-design (6b2f3cdd, TB 4.1): the agent was working, sleeping 600-900 s per tool call between requests
+(hill-climb runs), and ended on its own at 00:38 (rc 0, 5h21m of its 8h limit). pwntools' VerifierTimeoutError shows the verifier
+limit firing. The three orphaned sandboxes (cpu) were cancelled at 01:46. Open question for the user (not changed): a per-call timeout
+on pi's bash tool, or a shorter idle cut, would end such trials earlier, but changes agent behaviour.
+The transport hang is still real in the code, so it is fixed anyway (harbor_hf/hf_exec.py): every sandbox exec / poll / kill / read-back
+runs under a hard wall-clock deadline (asyncio.wait_for around the thread, and the /exec stream itself raises SandboxCallTimeout at
+the first chunk past the deadline, so 15 s pings can't extend it and the thread is freed); kill after a timeout or cancel is bounded at
+120 s; a timed-out detached command no longer reads its output back. Scoring unchanged: agent timeout still 0
+(AgentTimeoutError via Harbor's wait_for), verifier timeout still unscored; SandboxCallTimeout is a RuntimeError, never read as a
+Harbor timeout. Tests: tests/test_hf_exec_deadline.py (fake sandbox pinging forever). Archive 138,760 / 200,000 chars.
+APPLIES FROM THE NEXT CONTROLLER SWAP (no swap made for it). Also fixed: test_off_keys_name_existing_specs_only_in_their_suite now
+accepts part keys (<row>-<n>) of row_tasks suites, still fails on a missing row or a part of a single-job suite.
+
+01:55 2026-12-27: IDLE RULE REFINED (orchestrator): the 00:08 sweep cancelled 7 jobs whose trials were still inside their agent limits (agents waiting on their own long/hung tool calls: a Playwright script, a python heredoc, 600-900 s sleeps in wdm-design). From now on a job counts as idle only if its server is dead, or it has 0 busy slots / no requests for 45+ min AND every running trial is past its agent timeout + 30 min (or all trials are done and it is not uploading). Long tool calls inside the agent limit are left to the agent timeout. Sweep trigger and 3-hourly check use this rule. Open for the user: a per-call timeout for Pi bash tool calls (changes agent behaviour).
+
+03:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (one other team's l40s job not ours). Busy slots 57%
+(122/212, 57 jobs) + Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0308.txt. By the 01:55 rule no running job is idle
+(every 0-busy job still has a trial inside its agent limit: rep2 muse15gsq-iq3s-6/7/8, meta-nvfp4-6, q5kxl-6 at 13/14; gap-tb41 iq3xxs
+49/50; the iq3s/meta-nvfp4/puli15 TB 4.1 fixes; rep2-deepswe-pi-fix muse15-q5km). gap-tb41 muse15-q5kxl (6b2f2ff6) hit its 24 h limit
+at 03:09 (ERROR "Job timeout", key ended; 48/50, 46 scored, live results in the traces repo): gap_tb41_fix.json += muse15-q5kxl
+[interleaved-vigenere (RuntimeError), mvcc-lsm-compaction (VerifierTimeout), vpp-loss-divergence, wdm-design (cut)] -> tb41-pv-muse15-q5kxl-fix.
+SWAP swap_c0308.sh (from swap_c0038.sh + q5kxl fix assertion; hy41ag-probe kept): NEW CONTROLLER 6b30854eb24e6835cb6ec379 (dry
+6b30851e1ba84414f298f642; 211 specs, ~158 KiB), READY 03:26, sources retired, replaced 6b30678d. It runs the work-branch head, so PR #150
+(sandbox call deadlines) applies to jobs it launches from now on. The fix launched 03:27 on h200 (6b30858b). Orphaned sandboxes
+cancelled (parent ended): 6b301cdf wdm + 6b3012d2 vpp (q5kxl), 6b3038d7 (nemogt-tb41 nemo-q8-gt, timed out), 6b302416 (cancelled
+gap muse15meta-nvfp4).
+
+03:38 CHECK (2026-12-27, overnight; Space 242bff99, built on 92616346; PR #151; scripts <scratchpad>/c0338, yesterday's c0338 moved to
+c0338_1226). PUBLISHED: DeepSWE board + index: Muse Glimmer 1.5 Ora 3.1bpw 70.8% (113/113; rq-deepswe-pi-muse15ora-3p1-1..4 + -fix,
+17.3 GPU-h; index 75.65, #7) and 2.5bpw 68.1% (113/113; -2p5-1..4 on H200, 18.1 H200-h; index 74.4, #13); NemoChonk GSQ-RCO IQ2_XS
+67.9% (112/113: kombu-single-active-consumer-priority lost to "HF sandbox unreachable" again in the fix run; 19.7 GPU-h; experts_gb
+27.12; index 74.75, #11). TB 2.1 board: Ora 3.1bpw 80.5 (87/88), 2.5bpw 80.7 (88/88). PR #151 (a0cc29b): runs.py SUITE_ROWS rq-tb21-pi
++= muse15ora-3p1/-2p5; models.yaml deepswe_name "Muse Glimmer 1.5 Ora <q> (llama.cpp, default, Pi)". build_rows.py += PI-NEMOGSQ-IQ2_XS,
+PI-ORA-MUSE15-3P1/-2P5 (cancelled 3p1-1/-4 GPU time to ~00:55); experts_gb 0 for the dense Ora rows. Index: Muse 1.5 UD-Q5_K_XL DeepSWE
+attempt 2 complete (73.45 -> 74.25). TB 4.1: DeepSeek API attempt 3 complete (48/50; 43.7 -> 43.3) + attempt-3 tasks so far (DSF Q2_K_XL
+39.3, IQ2_XXS 34.7, Muse Q8_0 29.0 / Q4_K_XL 27.3, Q38FN Q2 8.7). HELD BACK (fix runs still running): TB 4.1 gap rows Muse 1.5 GSQ-RCO
+IQ3_S and Muse 1.5 NVFP4 (vLLM). index.html: NemoChonk GSQ-RCO note updated, new Muse 1.5 Ora note. 99 ranked. GigaChat unscored_tasks
+restored from live. Memory guard ok; Playwright live (static URL) light/dark desktop + iPhone 13: no JS errors, new rows present
+(hover card not captured by the script's selector). No deferred trace uploads (fallback dataset absent).
+NOT YET: Puli 1.5 TB 4.1 fix (6/18, 0 pass, small model), q5kxl/iq3s/meta-nvfp4 TB 4.1 fixes running. Neutrino-2 (run to the end,
+loop cut off): TB 2.1 30/88 finished (6 pass, 20%), DeepSWE parts 4/4/4/5 trials finished, all 0.
+LOW SCORES: no deferral, no cancels (gap-tb41 muse15ac-gsqiq2xxss 1/35 small model; rep3-tb41 q38fn-q2 1/23 later attempt, < 25 tasks:
+defer if still < 5% after 25; tcap-nvfp4-xhigh 4/48 8.3%).
+IDLE (01:55 rule): none cancelled. 0-busy jobs all have a trial inside its agent limit (rep2-deepswe iq3s-6/-8, iq2xs-3/-6, iq3xxs-6,
+meta-nvfp4-6, q5km fix; gap-tb41 iq3xxs 48/50 (24 h limit 05:07), tcap 48/50; TB 4.1 fixes). GPU H200 50/50, RTX 15/15 (03:40). Busy slots
+49% (103/212, 57 jobs) + Neutrino-2 (no metrics). Controller unchanged 6b30854e (dry 6b30851e).
+AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
+
+05:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (05:08 and 05:56). Busy slots 60% (127/212, 57 jobs)
++ Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0508.txt. By the 01:55 rule no running job is idle (0-busy jobs: rep2-deepswe
+iq2s-6/iq2xs-6/iq3xxs-6/tcap-nvfp4-xhigh-1/-6 and the gap-tb41 iq3s fix all have a trial inside its agent limit; earliest limit+30 min ~06:38).
+GAP TB 4.1 ROWS THAT ENDED: muse15gsq-iq3xxs COMPLETED 04:55 (50/50 finished, 49 scored; uploaded); muse15gsq-iq2xs (6b2f4cd1) and
+tcap-nvfp4-xhigh (6b2f52e4) hit the 24 h limit at 05:13 / 05:39 (ERROR "Job timeout", key ended; 45/50 and 48/50 scored in the live results).
+gap_tb41_fix.json (backup .bak-c0508) += muse15gsq-iq3xxs [fin-saccr-rwa (RewardFileNotFoundError)], muse15gsq-iq2xs [batched-eval-parity
+(sandbox unreachable), takens-embedding-lean, uefi-bootkit, vpp-loss-divergence, wdm-design (cut)], tcap-nvfp4-xhigh [music-harmony (sandbox
+unreachable), wdm-design (cut)] -> tb41-pv-<row>-fix (rtx-pro-6000, priority). SWAP swap_c0508.sh (from swap_c0308.sh + assertion on the three
+new fixes, keys in <scratchpad>/gap_c0508_new.json): NEW CONTROLLER 6b30a6bf1ba84414f2994a52 (dry 6b30a6921ba84414f2994a25; 176 specs, ~154 KiB,
+work-branch head b111c631), READY 05:49, sources retired, one controller (replaced 6b30854e); 86 pending. Orphaned sandboxes cancelled (parent
+timed out): 6b3047bb takens, 6b3057ae uefi, 6b306a91 vpp, 6b308c0f wdm (iq2xs); 6b3068ef wdm (tcap). NEXT: gap-tb41 muse15ac-gsqiq2xxss
+(6b2f5b0e) hits its 24 h limit at ~06:14: queue its unscored tasks the same way.
+
+06:08 2026-12-27 IDLE SWEEP (overnight, autonomous). GPU H200 50/50, RTX 15/15 (06:08 and 06:24). Busy slots 58% (126/216, 57 jobs)
++ Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0608.txt. By the 01:55 rule no running job is idle: every 0-busy job has a
+trial inside its agent limit (rep2-deepswe iq2xs-6 limit+30 min ~07:09, iq2s-6 ~07:28, tcap-nvfp4-xhigh-1 ~07:17, -6 ~08:17 (iq3xxs-6 done);
+rep3-deepswe muse15ac-iq3srco-5/-6/-7 and q4km-6 started 03:50-05:20; rep3-tb41 muse15-q8 49/50 waits on wdm-design (8 h limit ~10:25); the
+iq3s / q5kxl TB 4.1 fixes wait on wdm-design). gap-tb41 muse15ac-gsqiq2xxss (6b2f5b0e) hit its 24 h limit at 06:13 (ERROR "Job timeout"; 38/50
+finished, 37 scored, 2 pass): gap_tb41_fix.json (backup .bak-c0608) += muse15ac-gsqiq2xxss [batched-eval-parity (sandbox unreachable) + 12
+unfinished: protein-autointerp-disulfide, risk-scorer-replay, shadow-relay, sound-change-cascade, takens-embedding-lean, telecom-entity-resolution,
+uefi-bootkit, vf2-speedup-networkx, vllm-deepseek-streaming, vpp-loss-divergence, wal-recovery-ordering, wdm-design] -> tb41-pv-<row>-fix
+(rtx-pro-6000, priority). SWAP swap_c0608.sh (= swap_c0508.sh, NEW keys in <scratchpad>/gap_c0608_new.json): NEW CONTROLLER
+6b30ae8cb24e6835cb6f27ac (dry 6b30ae5eb24e6835cb6f2777; 172 specs, ~153 KiB, work-branch head c76e8fd7), READY 06:22, one controller
+(replaced 6b30a6bf); 84 pending. The fix launched 06:23 on rtx (6b30aecd). Orphaned sandboxes cancelled (parent timed out): 6b3065ed protein,
+6b306c31 risk-scorer, 6b308c4b shadow-relay, 6b3091de sound-change.
+
+06:38 CHECK (2026-12-27, overnight, autonomous; Space c4dcd788, built on 242bff99; PR #152; scripts <scratchpad>/c0638 (note: yesterday's
+c0638 dir was reused, not moved; its live/new/tools files were overwritten)). PUBLISHED (index.json, ties.json, speed.json, tb41.json; results.json,
+tb21.json, index.html unchanged): TB 4.1 gap rows Muse 1.5 GSQ-RCO IQ3_XXS 20.0 (50/50; fix done), NVFP4 vLLM 32.7 (49/50; fix done),
+GSQ-RCO IQ3_S 24.5 (49/50, status set to rerunning: its fix only waits on wdm-design) and UD-Q5_K_XL 34.7 (49/50, fix only waits on
+wdm-design: published now by the >=48/50 rule); TB 4.1 attempt-3 tasks so far (DSF UD-IQ2_XXS 35.0, Muse UD-Q4_K_XL 28.3, Q38FN Q2 9.0).
+HELD BACK: ThinkingCap NVFP4 xhigh TB 4.1 gap (48/50, 8.3): its fix still runs music-harmony + wdm-design. Index: completed 2nd DeepSWE
+attempts averaged in (UD-Q5_K_M 74.15 -> 73.95 #15, GSQ-RCO IQ3_S 72.85 -> 71.75 #18 -> #21, IQ2_XS 71.4 -> 70.1 #23 -> #28, IQ2_S 67.85 -> 69.6
+#33 -> #29, Uncensored IQ3_XXS 65.4 -> 64.3 #34 -> #35, GSQ-RCO IQ3_XXS CI only); 99 ranked. DeepSWE board: no changes (GigaChat hand-set
+unscored_tasks kept: live results.json republished as is). Memory guard ok. Playwright live (static URL), desktop dark + iPhone 13 light/dark:
+no JS errors; HOVER CONFIRMED (fixed script <scratchpad>/c0638/tools/chk0638.js: charts are SVG, not <tr>; it hovers marks found by their
+d3 datum and requires the visible .ds-tip to contain the model name) on lbTb41 for the 4 new rows and on scoreChart; frontier scatter marks
+of overlapping points show the nearest neighbour's card (expected).
+REP2 DEEPSWE NVFP4 (vLLM) ended at 109/113 graded (expr-try-catch-errors, gql-incremental-graphql-delivery, koota-composite-trait-aspects,
+pwntools-tube-multiplexing): PR #152 (rep2-deepswe-pi-fix rows += muse15meta-nvfp4), nemo_rep2_fix.json += it (backup .bak-c0638).
+SWAP swap_c0638.sh (= swap_c0608.sh, rep2 fix assertion by key incl. the new row): NEW CONTROLLER 6b30bef5b24e6835cb6f4471 (dry
+6b30bec8b24e6835cb6f4432; 153 KiB, work-branch head c15cb6d9), READY 07:32, sources retired, one controller (replaced 6b30ae8c); 64 pending.
+The fix launched 07:33 on h200 (6b30bf35). NEXT: rep2-deepswe ThinkingCap NVFP4 xhigh is at 108/113 with parts -1/-6 still running: fix
+suite for what stays ungraded once they end.
+LOW SCORES: no deferral, no cancels (rep3-tb41 q38fn-q2 2/31 = 6.5% after 25+: above 5%, runs on; Puli 1.5 TB 4.1 fix 0/9, small model).
+IDLE (01:55 rule): none. 0-busy jobs all have a trial inside its agent limit (rep2-deepswe iq2s-6, tcap-1/-6; rep3-deepswe iq3srco-5/6/7,
+q4km-6; rep3-tb41 muse15-q8 and the iq3s / q5kxl TB 4.1 fixes on wdm-design); rep2-deepswe iq2xs-6 finished and uploaded. GPU H200 50/50,
+RTX 15/15 (06:40, 07:37). Busy slots 58% (126/216, 57 jobs) + Neutrino-2 (no metrics).
+NEUTRINO-2: TB 2.1 42/88 finished (6 pass); DeepSWE parts 9/9/9/8 finished, 0 pass. Not published.
+AUTOMATIONBENCH: 25 of 31 rows at 300/300; publish_ab.sh exit 3 (6 DeepSeek h200x2 rows running). Scores not here.
+
+08:08 SWEEP (2026-12-27, overnight, autonomous). GPU H200 50/50, RTX 15/15 (08:10; controller 08:28-08:34 the same). Busy slots 53% (113/212,
+57 jobs) + Neutrino-2: all 5 fermion /health ok. Scan: <scratchpad>/idle_0808.txt. IDLE (01:55 rule): none. 0-busy jobs all have a trial
+inside its agent limit (DeepSWE 5400 s x 2.5 = 3.75 h): rep3-deepswe iq3srco-5/-6/-7 and q4km-6 (last trial starts 05:11-05:35, limits end
+~08:56-09:20, +30 min), q5km-6 / q5kxl-6 (starts to 06:13 / 06:31); gap-tb41 muse15-q5kxl fix on wdm-design (started 03:29, 8 h limit ~11:30)
+and the ThinkingCap NVFP4 xhigh TB 4.1 fix (started 06:18).
+AB-PI-TOP30 DSF UD-IQ1_S (job 6b2ffeba, h200x2, created 17:51 12-26): running and progressing, not idle (160/300 tasks in the log, 6 domains at
+22-29/50 each, 6/6 slots busy, no job timeout set). Nothing in OpenEvals/automationbench-local-results yet: the run uploads per domain when a
+domain finishes ("<domain> done" commits), and no domain has. check.sh missed it because its job list is hard-coded from the first batch
+(6b2fa5..) and never had this requeued job: added "6b2ffeba... dsf-iq1s" to <scratchpad>/abpi_test/check.sh. At ~11 tasks/h it needs ~13 h more.
+REP2 DEEPSWE: Muse 1.5 NVFP4 (vLLM) fix done, 113/113 graded. ThinkingCap NVFP4 xhigh parts -1/-6 ended at 109/113 graded (sandbox deaths:
+kombu-single-active-consumer-priority, scriggo-method-declarations, pebble-durability-wait-apis; verifier timeout: koota-composite-trait-aspects):
+PR #153 (rep2-deepswe-pi-fix rows += tcap-nvfp4-xhigh), nemo_rep2_fix.json += it (backup .bak-c0808).
+SWAP swap_c0808.sh (= swap_c0638.sh, rep2 fix assertion incl. the new row): NEW CONTROLLER 6b30cbb4b24e6835cb6f5c13 (dry
+6b30cb72b24e6835cb6f5bbe; 152 KiB, work-branch head 50619680), READY 08:27, sources retired, one controller (replaced 6b30bef5); 55 pending.
+The fix launched 08:27 on rtx (6b30cbf9).
+
+09:20 2026-12-27 USER DECISIONS (user back; PR #154, merged into this branch at 1fe06588).
+1. NEUTRINO-2 DEEPSWE STOPPED EARLY (user: "Yes cancel it"). OFF_KEYS += n2-deepswe-pi__neutrino2-1..4, swapped first, then the four
+parts were cancelled at 09:29 (6b3025301ba84414f297e561, 6b302530b24e6835cb6da442, 6b302b401ba84414f297f35d, 6b302e9b1ba84414f297fc4f) with their 16 still-running
+sandboxes (cpu-basic, harbor-env = their DeepSWE tasks). At the cancel: 51 of 113 trials finished, 0 passed; 47 ended in AgentTimeoutError
+at the 13,500 s limit and 4 ended inside it with reward 0 (dynamodb-toolbox-lazy-recursive, happy-dom-deterministic-intersec..., ink-grid-box-layout,
+koota-query-predicates). The looping (identical tool calls repeated) is genuine model behaviour (01:45 note). DeepSWE traces already uploaded stay;
+nothing deleted. The Neutrino-2 DeepSWE row stays UNRANKED (not on the DeepSWE board, no index). n2-tb21-pi (6b30252f1ba84414f297e557) keeps
+running to the end. WHEN TB 2.1 PUBLISHES, the board note for Neutrino-2 says (factually): DeepSWE was stopped early by the user's decision after
+51 of 113 trials, none passed, 47 of them ran to the agent time limit repeating identical tool calls. (Check the 4 that ended inside the limit
+before writing "every trial"; as of 09:29 not every trial hit the limit.) The freed 2 H200 + 2 RTX were refilled at 09:30 by rep3-deepswe-pi
+muse15ac-iq3xxs-3/-4 (rtx) and -5/-6 (h200), the first jobs launched with the bash limit. n2 parts not relaunched.
+2. PI BASH TOOL CALLS STOP AFTER 30 MIN (user: "Ok"). Pi 1.10 has a per-call `timeout` on its bash tool but no default; harbor_hf/pi_agent.py
+now writes /tmp/.pi-agent/extensions/bash-timeout.js at setup, which sets timeout=PI_BASH_TIMEOUT_S (default 1800, 0 = off) on every bash
+call without one and lowers a longer one. Pi kills the command's process group and the agent gets "Command timed out after 1800 seconds" with
+the output tail, then carries on (not a trial failure). Agent/verifier timeouts and scoring unchanged; sub-30-min commands (wdm-design's
+600-900 s sleeps) unaffected. AutomationBench Pi runs use no built-in tools (no bash), unaffected. Tests tests/test_pi_bash_timeout.py (incl.
+a real Pi 1.10.0 end to end against a fake model: hung command killed, background child too, timeout message + output seen). Archive 139,160 /
+200,000 chars. APPLIES TO JOBS LAUNCHED FROM 2026-12-27 09:26 UTC (controller 6b30d98b, GIT_REF 1fe06588); jobs launched before keep no limit.
+For board methodology: "From 2026-12-27, a single shell command in an agent's run is stopped after 30 minutes."
+NOTE FOR THE 3-HOURLY CHECK: at the next Space publish, add that line to the methodology note (methodology.html, <scratchpad>/meth/body.html
+-> publish_v01.py). Do not publish for it separately.
+SWAP swap_c0920.sh (= swap_c0808.sh + n2-deepswe-pi all-off assertion + bash-limit code check; run script swap_c0920_run.sh waits on
+swap.lock): NEW CONTROLLER 6b30d98bb24e6835cb6f6e10 (dry 6b30d959b24e6835cb6f6de6; ~149 KiB, work-branch head 1fe06588), READY 09:26,
+sources retired, one controller (replaced 6b30cbb4); 45 pending. H200 50/50, RTX 15/15 at 09:26.
+ALSO: AngelSlim Hy4.1-flash GGUF waits for dedicated (merged) llama.cpp support; do not retry before that (user). The hourly overnight idle
+sweep is switched OFF (user back); the 3-hourly checks continue.
+
+09:08 SWEEP (2026-12-27, overnight, autonomous). GPU H200 50/50, RTX 14->15/15 (09:08, transient; controller filled it next cycle; 09:36
+50/50, 15/15). Busy slots 51% (109/212, 56 jobs) + Neutrino-2 (no metrics; /health not checked this time, logs: TB 2.1 61/88 finished,
+still writing at 09:22; DeepSWE parts taken off the queue by PR #154, left to the coordinator). Scan: <scratchpad>/idle_0908.txt.
+IDLE (01:55 rule): none. The 08:08 tails rep3-deepswe muse15ac-iq3srco-5/-7 and muse15ac-q4km-6 COMPLETED on their own; iq3srco-6 waits
+on pwntools (no requests since 05:46; its last trial started <= 05:39, limit+30 min ~09:54: re-judge next sweep). Other 0-busy jobs
+(rep3-deepswe q5km-6 ~10:32, q5kxl-6 ~10:59, muse15gsq-iq3s-5/-6/-7 and muse15meta-nvfp4-3/-6 ~12:00-12:22, conservative last-start =
+10th finish; gap-tb41 q5kxl / tcap fixes on wdm-design, 8 h limit) are inside their limits. Timestamped logs: <scratchpad>/tslogs.py.
+QUEUE DEPTH (09:10, controller 6b30cbb4): 46 pending, 9 of them deferred; 37 launchable, ALL RTX-flavoured (15 rep3-deepswe parts,
+16+1 rep3-tb21, 5+1 rep3-tb41; ~370 GPU-h), H200 fed only by spill -> both flavors dry in ~3-4 h at ~10-13 launches/h.
+ADDED (PR #155, approved top-30 repeats): REPEAT_TOP30_B = the 8 index top-30 rows (live index.json 07:13) without repeats: muse15ora-3p1,
+-2p5, nemogsq-iq3xxs, -iq2s, -iq2xs, -iq3s, hy41f-int4, nemogsq-iq2xxs -> rep2/rep3-deepswe-pi (8 parts <=15 tasks each, all 113;
+row_tasks_rep.json + fine_rows.json updated, backups .bak-c0908) and rep2/rep3-tb21-pi. 132 specs (~420 GPU-h; hy41f-int4 on H200, the rest
+RTX + spill). Checked by <scratchpad>/top30/cmp_new30.py: new specs = first attempt (rq-* / hy41-*) except TASKS/JOB_NAME/GIT_REF; old rep
+specs unchanged. NOT added (next fill-up if needed): TB 4.1 gaps for these rows (TB 2.1 >= 20%).
+SWAP swap_c0930.sh (= swap_c0920.sh incl. n2-deepswe-off check, rep2-deepswe len 328, cmp_new30 check): NEW CONTROLLER
+6b30db82de475a52db2cbada (dry 6b30db54de475a52db2cbac2; 164 KiB, work-branch head abf6793e), READY 09:34, sources retired, one controller
+(replaced 6b30d98b); 184 pending. First launch rep2-deepswe-pi hy41f-int4-1 (h200, 09:34).
+
+10:00 2026-12-27 USER DECISION: TB 4.1 FIRST ATTEMPTS FOR THE NEW TOP-30 ROWS (user: "queue them ahead of the 3rd attempts"; PR #156, merged
+into this branch at 1bd7ffa8). New suite gap2-tb41-pi (same terms as gap-tb41-pi: models.yaml settings, the 50-task TB 4.1 subset, 1x agent
+limits, 24h job limit, one job each, not priority, N_CONCURRENT=4, traces OpenEvals/terminal-bench-harbor-traces; jobs gap2-tb41-pi-<row>,
+read by the TB 4.1 board via runs.py BOARDS["tb41"]["suites"]; fix reruns are tb41-pv-<row>-fix as usual): the 7 REPEAT_TOP30_B rows with no
+TB 4.1 run, all TB 2.1 >= 20% on the live tb21.json (79.5-86.4%): muse15ora-3p1, muse15ora-2p5, nemogsq-iq3xxs, -iq2s, -iq2xs, -iq3s,
+-iq2xxs. SKIPPED hy41f-int4 (its hy41-tb41-pi run is on the live tb41.json, 12.5%, 48/50). All 7 are rtx-pro-6000 (as their TB 2.1 runs;
+spill to H200 per the usual rule), ~7 x 22-24 h = ~160 GPU-h (RTX TB 4.1 first attempts ran 22-24 h). Specs differ from each row's
+rq-tb21-pi spec only in BENCHMARK/TB_REVISION/TIMEOUT_MULTIPLIER/TASKS/JOB_NAME.
+ORDER: submit line ... rep2-deepswe-pi rep2-tb21-pi gap2-tb41-pi rep3-deepswe-pi rep3-tb21-pi rep3-tb41-pi ... (rebuild_submit_wt.sh, + build
+line; backup rebuild_submit_wt.sh.bak-c1000). In the controller's (defer, not priority) stable sort, non-deferred: gap2 at 977-983 of 1422,
+after every fix / ab-pi-top30 / rq / rep2 spec (last 976), before the first rep3 spec (984). Deferred specs (e.g. old tb41-srv/res fixes)
+stay last by design. So on RTX they launch once the remaining rep2 RTX specs are out; H200 slots can still take H200-flavoured rep3 specs
+(e.g. rep3-deepswe hy41f-int4) while RTX is full, as before.
+SWAP swap_c1000.sh (= swap_c0930.sh + gap2-tb41-pi spec checks + submit-order and sorted-order checks; run script swap_c1000_run.sh edits
+rebuild_submit_wt.sh under swap.lock; no count assertion changed): NEW CONTROLLER 6b30e5c9de475a52db2ccc4d (dry 6b30e59dde475a52db2ccba9;
+~165 KiB, work-branch head 1bd7ffa8), READY 10:18 (269 specs), sources retired, one controller (replaced 6b30db82); 180 pending. First
+launches: rep2-tb21-pi hy41f-int4 (h200, 10:18), rep2-deepswe-pi muse15ora-3p1-4 (rtx, 10:20), rep3-deepswe-pi hy41f-int4-1 (h200, 10:20).
+H200 49/50, RTX 15/15 at 10:18. (A first swap attempt at 10:01 was stopped in the rebuild phase, and one at 10:09 failed its own order check
+on deferred specs before any cancel; the old controller ran throughout.)
+
+09:38 CHECK (2026-12-27, user awake; Space a0c50eab + 6e427aef, built on cf534cb4 (chart image exporter kept: index.html not republished);
+PR #157; scripts <scratchpad>/c0938 (note: an old 12-26 c0938 dir was reused; tools/live/new/out are this check's)).
+PUBLISHED 1 (a0c50eab: index.json, ties.json, speed.json, tb41.json, methodology.html): TB 4.1 gap rows complete: Muse 1.5 UD-Q5_K_XL 34.0
+(50/50) and GSQ-RCO IQ3_S 26.0 (50/50); Qwen4 ThinkingCap NVFP4 (vLLM, xhigh) joins TB 4.1 at 8.2 (49/50, rerunning: its gap fix only waits on
+wdm-design, the >=48/50 rule); attempt-3 tasks so far (DSF Q2_K_XL 39.7, IQ2_XXS 34.7, Muse Q8_0 29.7 (rep3 complete), Q4_K_XL 27.7, Q38FN Q2
+8.3). Index: Muse 1.5 NVFP4 vLLM DeepSWE att. 2 fix (71.95 -> 72.15, #19), ThinkingCap NVFP4 xhigh DeepSWE att. 2 fix (63.55 -> 63.05),
+Uncensored Q4_K_M DeepSWE att. 3 (71.4 -> 71.1, #23 -> #24). METHODOLOGY: "From 2026-12-27, a single shell command in an agent's run is
+stopped after 30 minutes." appended to Testing parameters > Time limits (methodology.html).
+PUBLISHED 2 (6e427aef: index.json, ties.json, speed.json): repeats that ended at 09:56-09:58: Muse 1.5 UD-Q5_K_M DeepSWE att. 3 (73.95 -> 74.1,
+#15), Uncensored IQ3_S_RCO DeepSWE att. 3 (68.8 -> 68.25, #31 -> #32), ThinkingCap NVFP4 xhigh TB 2.1 att. 2 (-> 61.6, #37 -> #42). 99 ranked.
+DeepSWE board unchanged (grade_results_json: 0 pass-rate changes; live results.json kept, GigaChat unscored_tasks untouched). TB 2.1 board
+unchanged. Memory guard ok both times. Playwright live (static URL) light/dark desktop + iPhone 13: no JS errors, hover confirmed on new TB 4.1 /
+index rows (frontier scatter overlaps show the neighbour's card, expected; ThinkingCap NVFP4 xhigh is outside the TB 4.1 top-30 default view).
+HELD: TB 4.1 gaps muse15gsq-iq2xs (45/50, fix 1/5 done), muse15ac-gsqiq2xxss (37/50, fix 5/13). Neutrino-2 TB 2.1 still running (66/88 at
+09:42, 10 pass of 64 scored): not published.
+IDLE: rep3-deepswe muse15ac-iq3srco-6 was NOT idle: its pwntools trial hit the agent limit at 08:39 and sat in the verifier (1800 s x 2.5 =
+75 min, to ~09:54); the job ended on its own 09:56 (13/14 scored, pwntools ungraded; rep3 attempt 112/113, no fix needed). rep2-tb21-pi
+muse15meta-nvfp4 finished 88/88 at 09:33 (results synced live: 88 finished, 87 scored) then sat 45 min with no requests: PR #157 OFF_KEYS +=
+rep2-tb21-pi__muse15meta-nvfp4, swapped; the job then COMPLETED on its own (~10:30) before any cancel, so nothing was cancelled.
+SWAP swap_c1020.sh (= swap_c1000.sh + rep2-tb21-pi off check; cmp_new30_c1020.py allows that one off change; run script swap_c1020_run.sh
+checks the gap2 rebuild edits): NEW CONTROLLER 6b30e8cab24e6835cb6f872d (dry 6b30e89cde475a52db2ccfee; 164 KiB, work-branch head fa960364),
+READY 10:31, sources retired, one controller (replaced 6b30e5c9); 174 pending. (A first c1020 attempt built from swap_c0930.sh was stopped in
+its rebuild phase when 6b30e5c9 appeared; nothing cancelled.)
+LOW SCORES: no deferral, no cancels (rep3-tb41 q38fn-q2 2/35 = 5.7%, above 5%; Puli fix small model; gap fix gsqiq2xxss 0/5, fix run).
+GPU H200 50/50, RTX 15/15 (09:46, 10:32). Busy slots 52% (113/216, 57 jobs). QUEUE: 184 pending after the 09:30 top-up; 174 at 10:32.
+DISK: the container disk was full at 09:50 (cp failed); freed 12 GB by deleting day-old blobs of the local HF cache of
+OpenEvals/deep-swe-harbor-traces (re-downloadable). Watch disk use.
+AUTOMATIONBENCH: publish_ab.sh exit 3 (25 of 31 rows at 300/300). Scores not here.
+
+11:30 2026-12-27 VERIFY FINDINGS ACTED ON (first live run of the verify check; PRs #159 and #160, merged into this branch at 1f18b68e
+/ 4cbf3b74; PR #158 (verify skill) merged by the coordinator at 823eae59).
+TOP-30 RULE (live index.json of the 10:02 publish): OFF_KEYS += rep3-tb21-pi__nvfp4 (Qwen4 NVFP4 vLLM, #37), rep3-tb21-pi__tcap-nvfp4-xhigh
+and rep3-deepswe-pi__tcap-nvfp4-xhigh-1..8 (ThinkingCap NVFP4 xhigh, #42). All were pending; nothing cancelled. rep3-deepswe nvfp4 had
+already completed (kept). Still queued at #32-35 (verify WARN, not FAIL): muse15ac-iq3srco #32, q38fn-q4 #33, q38fn-q2 #34,
+muse15ac-iq3xxs #35.
+USER DECISION (2026-12-27 ~11:45, "Ok"): DROP the tb41-pv2-rest specs of muse15ac-iq2xxsrm (#40, parts -1/-2) and qwen4-piad-q8 (#68), both
+outside the top 30 and approved before the top-30 rule. OFF_KEYS += the three keys (PR #160). None was running; nothing cancelled. The other
+tb41-pv2-rest specs (qwen4-q2, inkling-iq1-1..3, deferred) are unchanged.
+TB 4.1 GAP ROWS CUT BY THE 24 H LIMIT: gap-tb41-pi-dsfgsq-iq1s (6b2ed3a5, 23/50 scored, 4.35%) and -iq1m (6b2ed3a4, 28/50, 21.4%) ended in
+ERROR "Job timeout" at ~20:35 on 12-26 with no fix run; TB 2.1 67.0% / 75.0% (>= 20%). New suite gap-tb41-res-fix (= gap-tb41-pi-fix with
+prefix tb41-res, max_part=12; FIX_TASKS <scratchpad>/gap_tb41_res_fix.json: iq1s 27 tasks, iq1m 22): jobs tb41-res-<row>-fix-1..3 / -1..2
+(9 / 11 tasks each, h200x2, priority), read after the first attempt by runs.py first_attempt_runs. Split because one job finished only 23-28
+tasks in 24 h. Launched 11:54-11:59 (iq1m-1 6b30fc67, iq1m-2 6b30fcb7, iq1s-1 6b30fd8c; the rest follow as H200s free). WATCH: dsfgsq-iq1s
+TB 4.1 is at 1/23 = 4.35%; rule (a) defers the rest if it is still under 5% once >= 25 of 50 are scored.
+H200 QUEUE: spill confirmed working (controller 11:04-11:31 launched rtx-flavoured rep2-deepswe muse15ora-2p5 / nemogsq-iq3xxs parts on
+h200); the new fix jobs add ~10 H200s of H200-flavoured work. No filler invented.
+REP2-TB21 muse15gsq-iq2xs (6b3084f8): two llama-server segfaults (exit 139) at 10:43:11 and 10:43:26, restarted by the supervisor;
+circuit-fibsqrt and install-windows-3.11 ended on ModelServerError (500), large-scale-text-editing on a sandbox death. Finished 88/88 at
+11:24, 85 scored = the TB 2.1 minimum (85; install-windows-3.11 is excluded from the board anyway): the attempt counts, NO FIX RUN NEEDED.
+At 11:52 the job was still RUNNING with no upload line since 11:24: if it has not completed by ~12:10, it is idle under rule 3 (cancel,
+OFF_KEYS, as muse15meta-nvfp4 at 10:20).
+AB-PI-TOP30 dsfgsq-iq1s: 14.7 tok/s per request (informational).
+SWAPS: swap_c1130.sh (= swap_c1020.sh; rep3 off assertion += nvfp4, tcap-nvfp4-xhigh and the 8 DeepSWE parts; gap-tb41-res-fix spec checks;
+cmp_new30_c1130.py allows those off changes; run script swap_c1130_run.sh adds the build line and the submit entry after gap-tb41-pi-fix to
+rebuild_submit_wt.sh, backup .bak-c1130): NEW CONTROLLER 6b30fa17b24e6835cb6fad6e (dry 6b30f9ebb24e6835cb6fad16; 162 KiB, head 1f18b68e),
+READY 11:44, sources retired, replaced 6b30e8ca. Then swap_c1150.sh (= swap_c1130.sh, tb41-pv2-rest assertion now expects the three keys off,
++ verify-code check): NEW CONTROLLER 6b30fd06b24e6835cb6fb4ba (dry 6b30fcd9b24e6835cb6fb488; ~162 KiB, head 4cbf3b74), READY 11:57, sources
+retired, one controller (replaced 6b30fa17); 137 pending. H200 48-50/50, RTX 15/15.
+VERIFY after the swap (python -m scripts.verify --only worth, 12:01): 2.2 repeats WARN only (the #32-35 rows above), no FAIL; worth section
+PASS 6 WARN 2 FAIL 0.
+DISK: scratchpad 40.6 -> 16.8 GB (23.7 GB freed): unreferenced dirs with no file newer than 12-26 00:00, the 12-24/12-25 flow dirs
+(c*_1224, c*_1225), and the worktrees wt-memguard (branch merged, deleted), wt-merge, wt-tbs, wt_tbs. Kept: every dir a swap/rebuild
+script, flow, running process or this PLAN names, the venvs hvenv/monvenv, and the 12-26 flow dirs (c0038_1226 4.7 GB, c0338_1226).
+12:20 2026-12-27 VERIFY FOLLOW-UPS (verify run 12:04; PR claude/verify-followups).
+TOP-30 MARGIN: user delegated ("Do whatever you think is best"); decision: margin 31-35 keeps queued repeats. A row that dropped to
+#31-35 after its repeats were queued keeps them (repeats near the cutoff decide whether it belongs in the top 30); at #36 or lower its
+pending (not running) repeats are deferred, as done at 11:30 for #37/#42; NEW repeats are still queued only for the top 30. So
+muse15ac-iq3srco #32, q38fn-q4 #33, q38fn-q2 #34 and muse15ac-iq3xxs #35 keep theirs; queue unchanged. Verify 2.2 (rules.TOP_MARGIN,
+logic.repeat_verdict): #31-35 INFO, pending at #36+ FAIL, running at #36+ WARN. By rank alone: verify can't tell a new pending repeat
+spec from one queued while the row was in the top 30.
+SAMPLING (verify 3.3 WARN for puli15, q38fn-q2, tcap-nvfp4-xhigh): cards read; each row's engine default equals the card's
+recommendation, so nothing to report as a mismatch and nothing changed or requeued. Pi sends no sampling parameters, so the server
+default runs. puli15: vLLM --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95, top_k 64; unpack.py copies it
+into the served dir) = the card's stated defaults. tcap-nvfp4-xhigh: generation_config.json temp 1.0, top_p 0.95, top_k 20 (min_p 0 is
+vLLM's default) = the main card's temp 1.0 / top_p 0.95 / top_k 20 / min_p 0.0. q38fn-q2 (and q38fn-q4/-iq1, same card and server):
+llama.cpp gets serve_llama.sh's default flags --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0
+(unchanged since 2026-12-09) = the card's thinking-mode settings. Recorded in verify rules.SAMPLING_CHECKED (models.yaml has no sampling
+field: comments on the rows only, so job specs are unchanged and no controller swap is needed); 3.3 accepts these rows while the default
+still applies (no --generation-config / LLAMA_SAMPLING added).
+
+12:38 CHECK (2026-12-27, user awake; Space 4777ce54, built on 6e427aef (index.html and methodology.html not republished: chart
+image exporter cf534cb4 and the 30-min shell-limit line a0c50eab kept); PRs #162 (merged, fcd76864) and this note; scripts
+<scratchpad>/c1238 (yesterday's 12-26 c1238 moved to c1238_1226; its detached wt worktree was lost and pruned, re-derivable)).
+VERIFY (python -m scripts.verify, 12:38): PASS 18, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep3-tb41-pi q38fn-q2 (Qwen3.8-Flash-Next
+UD-Q2_K_XL, index #34) attempt 3 at 2/41 scored (4.9%), 45/50 finished -> rule (b). WARN 2.2: rows #32-35 (muse15ac-iq3srco,
+q38fn-q4, q38fn-q2, muse15ac-iq3xxs) keep their queued repeats (rule: 31-35 keep, >= #36 dropped; no pending repeat for a row
+at #36 or lower). WARN 2.6: ab-pi-top30 dsfgsq-iq2xxs 19.4 tok/s per request at 4 in flight (informational, already running).
+WARN 3.3: puli15, q38fn-q2, tcap-nvfp4-xhigh set no sampling (resolved by the merged verify follow-up #161: recorded in
+SAMPLING_CHECKED; the 13:00 --only setup run passes 3.3). WARN 3.5: jobs launched before 09:26 lack the Pi bash limit (by design)
+and ab-pi-top30 dsf-q2kxl predates the AB 429 retries.
+LOW SCORE ACTED ON (PR #162): deferred_low.json tb41 += q38fn-q2 [6.0, 50, 4.9, 41]. SWAP swap_c1250.sh (= swap_c1150.sh +
+assertion that the rep3-tb41 q38fn-q2 and q38fn-q4 specs are deferred; run script swap_c1250_run.sh): NEW CONTROLLER
+6b310ae8b24e6835cb6fc879 (dry 6b310acfb24e6835cb6fc86e; ~158 KiB, head fcd76864), READY 12:56, sources retired, one controller
+(replaced 6b30fd06). Then CANCELLED rep3-tb41-pi q38fn-q2 (6b2fbf201ba84414f296b3fb, 46/50 finished, 2/42 scored = 4.8% at
+the cancel) and its 3 in-flight trial sandboxes (6b30f092, 6b30f842, 6b31069c: lake-temp-glm, rs-archive-clone,
+data-anonymization). Its finished tasks stay on the TB 4.1 board as attempt-3 tasks so far (row 8.3 -> 8.0).
+PUBLISHED (4777ce54: index.json, ties.json, speed.json, tb41.json). TB 4.1: Muse 1.5 GSQ-RCO IQ2_XS joins at 14.6 (48/50, #23 of
+78, rerunning: gap fix 3 of 5 scored) and Loyal Puli 1.5 at 2.1 (48/50, #66, rerunning; small model, runs to the end), as
+ThinkingCap NVFP4 xhigh at 09:38 (>= 48/50 rule); attempt-3 tasks so far: DSF UD-Q2_K_XL 39.7 -> 39.3, Muse 1.5 UD-Q4_K_XL 27.7
+-> 27.3, Q38FN Q2 8.3 -> 8.0. Index (2nd/3rd attempts whose runs all ended; running runs left out by index_ended.py): Ora 3.1bpw
+DeepSWE att. 2 (75.65 -> 75.0, #7 -> #10); UD-Q5_K_M TB 2.1 att. 2 (74.1 -> 74.95, #15 -> #11); UD-Q5_K_XL DeepSWE att. 3 + TB
+2.1 att. 2 (74.25 -> 74.8, #14 -> #12); GSQ-RCO IQ3_S (71.75 -> 72.25, #21 -> #19); NVFP4 vLLM (72.15 -> 71.4, #19 -> #21);
+GSQ-RCO IQ3_XXS (71.55 -> 70.85, #22 -> #25); GSQ-RCO IQ2_XS incl. rep2-tb21 (85/88 scored, counts) (70.1 -> 69.8, #28); GSQ-RCO
+IQ2_S (69.6 -> 69.0, #29 -> #30); Uncensored IQ3_XXS (64.3 -> 64.2, #35). Top-30 membership and ranks 31-36 unchanged. 99
+ranked. DeepSWE board unchanged (grade_results_json 0 pass-rate changes; live results.json kept, GigaChat unscored_tasks
+untouched); TB 2.1 board unchanged. verify --only setup --publish-dir: PASS 7 WARN 1 (3.5 above) FAIL 0; memory guard ok.
+page_check.js (light/dark desktop + iPhone 13): no JS errors, 38/42 hovers confirmed, the 4 others frontier-scatter overlaps
+(neighbour's card, expected); chart downloads carry no description text.
+NOTE: the Space build needs the generated queue/ dir in the build worktree (runs.py suite_entries); without it the n3-tb21-pi
+parted rows (dsfgsq-*) lose TB 2.1 and drop to unranked. Copy queue/ from <scratchpad>/wt after a swap's rebuild.
+HELD: TB 4.1 gap fixes still running: muse15ac-gsqiq2xxss (fix 0/5 scored, row < 48/50), tcap-nvfp4-xhigh (live, fix 0/1),
+muse15gsq-iq2xs and puli15 (published above, fixes running). dsfgsq iq1s / iq1m TB 4.1 res-fix parts running: iq1s 2/24 (8.3%,
+rule (a) at 25+ scored), iq1m 28+1 scored; not on the board until >= 48/50. rep3-tb41 dsf-q2kxl, dsf-iq2xxs, muse15-q4 still
+running. NEUTRINO-2 TB 2.1 (6b30252f) still running: 76/88 finished, 10 of 74 scored passed; /health ok. Not published
+(apply_n2_space.py + fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording).
+GPU H200 50/50, RTX 15/15 (12:38 verify; controller 13:15). Busy slots 53% (117/222, 54 jobs). QUEUE 112 pending at 13:15
+(RTX ~73 h at 15; H200 fed by spill). AUTOMATIONBENCH: publish_ab.sh exit 3 (28 of 31 rows at 300/300). Scores not here.
+
+13:40 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR THE NON-TOP-30 FRONTIER ROWS (user: "yes, queue them and keep tonight's
+publish"; PR #164, merged into this branch at dfc36653). Frontier = index vs minimum VRAM, local runs, broken quants out, as the
+Space draws it (live page of the 12:56 publish, 4777ce54; script <scratchpad>/abfr/tools/front.js). Its rows outside the top 30:
+LFM3 1.7B QAD-Q4_0 and Q8_0 (#97, #94; SKIPPED, user agreed: too small to score), Loyal Puli 1.5 Ternary (puli15, #93), Muse 1.5
+Uncensored GSQ-RCO IQ2_XXS_S (muse15ac-gsqiq2xxss, #80), Magnitude IQ2_XXS (muse15mag-iq2xxs, #50), Uncensored IQ2_XXS_RM
+(muse15ac-iq2xxsrm, #40); then the frontier enters the top 30 (GSQ-RCO IQ2_XS #28, Ora 2.5bpw #15, ...). No other non-top-30 row.
+None of the four was in any AutomationBench suite. NOTE: Ora 3.1bpw (#10) and Ora 2.5bpw (#15) are top-30 frontier rows with NO
+AutomationBench run (AB_TOP30 predates them); not queued, not asked.
+NEW SUITE ab-pi-frontier (scripts/queue_suites.py AB_FRONTIER): same terms as ab-pi-top30 (AGENT=pi, the 300-task subset, 50-response
+cap, string arguments where the vLLM parser decodes all (Puli: muse_glimmer, automatic), private OpenEvals/automationbench-local-results,
+JOB_TIMEOUT 48h, not priority); serving = each row's index spec (env equal to puli15-deepswe-pi / mag-tb21-pi / gap-tb41-pi except
+benchmark keys): puli15 on one H200 (patched vLLM ae66c5e, VLLM_UNPACK, puli_credit middleware), the three Muse GGUFs on one RTX PRO
+6000; N_CONCURRENT 4 = the row's server slots, as ab-pi-top30's one-GPU rows (6 only for API / 2-GPU rows). Estimate ~4-5 h per row
+on one GPU (ab-pi-top30 one-GPU Muse rows took 3.8-5.2 h): ~13-15 RTX GPU-h + ~5 H200 GPU-h. Jobs ab-pi-frontier-<row>.
+ORDER: submit line ... rep2-deepswe-pi rep2-tb21-pi gap2-tb41-pi ab-pi-frontier rep3-deepswe-pi ... (rebuild_submit_wt.sh + build line,
+backup .bak-c1340). Controller sort (non-deferred): ab-pi-frontier at 984-987 of 1415, after the last rep2/gap2/rq/fix spec (983),
+before the first rep3 spec (988). verify 2.8 on the live queue: "rep2 > tb41-gap > ab-pi-frontier > rep3".
+VERIFY (PR #164): 2.2 accepts exactly these four rows in ab-pi-frontier outside the top 30 (rules.TOP30_EXCEPTIONS, INFO; LFM3 not);
+2.8 has the ab-pi-frontier category; 2.5 accepts a one-GPU AutomationBench row at its server slots. RULES.md + tests updated.
+BOARD: tonight's AutomationBench publish does NOT wait for these rows: build_ab_json.py --require-done reads ab-pi-top30 + the
+ab-pi-probe row (31 rows) only (checked: rows_spec() = 31, none of the four); publish_ab.sh unchanged.
+NOTE FOR THE 3-HOURLY CHECK: after the AB board's first publish, add each FINISHED ab-pi-frontier row (300/300) to the AutomationBench
+board (build_ab_json.py: read ab-pi-frontier rows that are done, never gate on them), keeping the top-30 default view (frontier rows
+outside the default selection, as on the index charts). Scores stay out of PLAN and git.
+SWAP swap_c1340.sh (= swap_c1250.sh, gap2 submit-order assertion now with ab-pi-frontier, + check that the 4 ab-pi-frontier specs exist
+with the right flavor/terms/serving and sort between rep2/gap2 and rep3; run script swap_c1340_run.sh edits rebuild_submit_wt.sh under
+swap.lock): NEW CONTROLLER 6b311411de475a52db2d17b9 (dry 6b3113f8de475a52db2d17a8; ~158 KiB, head dfc36653), READY 13:35, sources
+retired 13:35, one controller (replaced 6b310ae8). FIRST LAUNCH: ab-pi-frontier puli15 on h200 at 13:37 (6b311493). The three RTX rows
+wait for the remaining rep2/gap2 RTX specs (or an H200 spill slot). verify --only worth 13:37: PASS 8, WARN 0, FAIL 0. H200 50/50,
+RTX 15/15.
+
+14:05 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR THE TWO TOP-30 ORA FRONTIER ROWS (user: "Yeah"; PR #166, merged into this
+branch at a1c21c53). Muse 1.5 Ora 3.1bpw (muse15ora-3p1, #10) and Ora 2.5bpw (muse15ora-2p5, #15): top-30 frontier rows with no
+AutomationBench run (AB_TOP30 predates them). They join ab-pi-frontier (AB_FRONTIER, now 6 rows), NOT ab-pi-top30: same AB terms as
+the other ab-pi-frontier rows (Pi, 300 tasks, 50-response cap, private OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not
+priority); serving identical to their index specs (rq-tb21-pi: llama.cpp, one RTX PRO 6000, N_CONCURRENT 4 = server slots). Jobs
+ab-pi-frontier-muse15ora-*. Same position: controller sort ab-pi-frontier at 984-989 of 1417 (last rep2/gap2/rq/fix 983, first rep3 990).
+VERIFY: 2.2 passes them by rank (in "26 rows ... checked against index.json"); NOT added to rules.TOP30_EXCEPTIONS (that list is for
+rows outside the top 30); test test_ab_frontier_top30_rows + RULES.md note. BOARD: build_ab_json.py rows_spec() still 31 (neither Ora
+row), so publish_ab.sh --require-done is unchanged; tonight's publish does not wait for them. The 3-hourly note above (add finished
+ab-pi-frontier rows to the board later) covers them too.
+SWAP swap_c1410.sh (= swap_c1340.sh, head must contain a1c21c53, ab-pi-frontier spec check extended to 6 specs with the Ora rows'
+serving compared to their rq-tb21-pi specs, order check 6 specs; run script swap_c1410_run.sh, rebuild script unchanged; under
+swap.lock 13:52-14:01): NEW CONTROLLER 6b311a2db24e6835cb6fdc5d (dry 6b3119fede475a52db2d1db3; ~157 KiB, head a1c21c53), READY 14:01:43,
+sources retired 14:01:59, one controller (replaced 6b311411). First launch after the swap: rep2-tb21-pi nemogsq-iq2xxs on h200 14:03
+(6b311abb). The Ora rows wait behind the remaining rep2/gap2 specs. verify --only worth 14:0x: PASS 8, WARN 0, FAIL 0. H200 50/50,
+RTX 15/15 (controller 14:02).
+
+15:38 CHECK (2026-12-27, user awake; Space 830f34d5, built on 0a8d6df1 (link-colour CSS and chart image exporter kept: no HTML
+republished); PRs #168 (merged, c52725e2) and this note; scripts <scratchpad>/c1538b (a 12-26 c1538 dir already existed, left as is)).
+VERIFY (python -m scripts.verify, 15:39): PASS 21, WARN 2, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit
+(by design). WARN 3.7: gap-tb41-res-fix dsfgsq-iq1m-1: server crash x1 (15:00 segfault), 4 trials ended on server_error; still running:
+when it ends, check whether the row reaches 48/50 and queue a small fix for its server-error tasks if not. 1.4: 10.4 h combined (RTX
+45 h, H200 fed by spill): no filler. 2.2: ranks 31-35 keep their repeats; no pending repeat at #36 or lower.
+PUBLISHED (830f34d5: index.json, ties.json, speed.json (meta only), tb41.json). Index (runs whose jobs all ended): NemoChonk GSQ-RCO
+IQ2_XS DeepSWE att. 2 (74.75 -> 74.0, #13 -> #15); GSQ-RCO IQ3_XXS DeepSWE att. 2 (72.45 -> 72.8, #18); Muse 1.5 Ora 2.5bpw DeepSWE att. 2
+(74.4 -> 74.0, #15 -> #14); Muse 1.5 GSQ-RCO IQ2_S DeepSWE att. 3 (69.0 -> 69.3, #30 -> #29; Magnitude QAD IQ3_XXS #29 -> #30); NemoChonk
+GSQ-RCO IQ3_S #14 -> #13 (unchanged score). Top-30 membership unchanged; 99 ranked. TB 4.1: Muse 1.5 GSQ-RCO IQ2_XS 50/50 14.0 (#23 of 78),
+ThinkingCap NVFP4 xhigh 50/50 8.0 (#42), Loyal Puli 1.5 49/50 2.0 (#73) complete after their gap fixes; attempt 3: DSF UD-Q2_K_XL 38.7
+(#4) and UD-IQ2_XXS 33.3 (#7) tasks so far (still running), Muse 1.5 UD-Q4_K_XL 27.0 (#13; rep3 job completed, 38 of 50 scored in
+attempt 3). DeepSWE and TB 2.1 boards unchanged (live results.json kept: GigaChat unscored_tasks untouched). verify --only setup
+--publish-dir: PASS 6 WARN 2 (3.5, 3.7) FAIL 0; memory guard ok. page_check.js live (light/dark desktop + iPhone 13): no JS errors,
+44/60 hovers confirmed, the others frontier-scatter overlaps (neighbour's card); downloads carry no description text.
+HY4.1-FLASH INT4 (#20) DEEPSWE ATTEMPTS 2 AND 3 ended at 108/113 graded each (< 110): PR #168, rep2-deepswe-pi-fix and
+rep3-deepswe-pi-fix += hy41f-int4 (5 tasks each: rep2 anko-default-function-arguments, pebble, kombu x2, pwntools; rep3 pebble,
+kombu-single-active-consumer-priority, koota-composite-trait-aspects, pwntools, termenv-preserve-ansi-resets), one H200 as the row,
+priority. FIX_TASKS files <scratchpad>/nemo_rep2_fix.json and rep3_fix_0938.json += hy41f-int4 (backups .bak-c1538).
+SWAP swap_c1538.sh (= swap_c1410.sh, head must contain c52725e2, rep2/rep3 fix key lists + hy41f-int4, + check of the two hy41 fix
+specs against their rows; run script swap_c1538_run.sh): NEW CONTROLLER 6b313b25b24e6835cb701008 (dry 6b313af6de475a52db2d4d65;
+~153 KiB, head c52725e2), READY 16:21:57, sources retired, one controller (replaced 6b311a2d); 69 pending. verify --only gpus,worth
+after the swap: PASS (1.8 with probes: busy 67%, Neutrino-2 /health ok); 1.4 9.8 h combined.
+LOW SCORES: no deferral, no cancels. dsfgsq-iq1s TB 4.1 3/34 = 8.8% (>= 5%), runs on; dsfgsq-iq1m 7/35 = 20%; Muse 1.5 Uncensored
+GSQ-RCO IQ2_XXS_S TB 4.1 2/44 = 4.5% (small model, exempt; fix running).
+HELD: Neutrino-2 TB 2.1 (6b30252f) still running: 85/88 finished, 83 scored, 13.25% so far; not published (apply_n2_space.py +
+fermion_mem at its publish; DeepSWE row stays unranked with the 09:20 wording). TB 4.1 gap fix muse15ac-gsqiq2xxss running (row 44/50).
+dsfgsq iq1s / iq1m res-fix parts running (34 / 35 of 50 scored). rep3-tb41 dsf-q2kxl / dsf-iq2xxs running.
+GPU H200 50/50, RTX 15/15 (15:39 verify; controller 16:24). Busy slots 69% (156/226, 56 jobs) at 15:39. AUTOMATIONBENCH: publish_ab.sh
+exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S running, 239/300 in its log at ~16:00). ab-pi-frontier: all 6 rows running. Scores not here.
+
+17:08 CHECK (2026-12-27, scheduled; PRs #170 (merged, f9c5ac10) and this note; scripts <scratchpad>/c1708, swap_c1708.sh / swap_c1708_run.sh).
+VERIFY (python -m scripts.verify, 17:08): PASS 22, WARN 1, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit (by
+design: gap-tb41-pi-fix muse15ac-gsqiq2xxss, n2-tb21-pi neutrino2, rep3-tb41 dsf-iq2xxs / dsf-q2kxl). 1.1 H200 50/50, RTX 15/15; 1.4 9.0 h
+combined (RTX 38.8 h, H200 fed by spill); 1.5 none idle; 2.1 none under 5%; 2.2 ranks 31-35 keep their repeats, no pending repeat at #36
+or lower, ab-pi-frontier rows accepted; 3.7 no model-side failure pattern.
+DSFGSQ-IQ1M TB 4.1: res-fix part 1 (6b30fc67) COMPLETED with 7 of 11 scored; hof-topology-interpenetration, ks-solver-cpp,
+takens-embedding-lean, uefi-bootkit ended on ModelServerError (llama-server segfault at 15:00, then 503 "Loading model"). Row at 40/50
+scored with part 2 (6b30fcb7, 4/11 done) running: at most 46/50, under 48. PR #170: suite gap-tb41-res-fix2 (= gap-tb41-res-fix,
+fix_part=3; FIX_TASKS <scratchpad>/gap_tb41_res_fix2.json, the 4 tasks): job tb41-res-dsfgsq-iq1m-fix-3, h200x2 as the row, priority,
+read after parts 1-2. Built after gap-tb41-res-fix, submitted after hy41-tb41-pi-fix2 (rebuild_submit_wt.sh backup .bak-c1708).
+SWAP swap_c1708.sh (= swap_c1538.sh, head must contain f9c5ac10, + check of the fix2 spec against the row's gap-tb41-pi spec; the run
+script's res-fix build-line count now uses grep -w): NEW CONTROLLER 6b314bfbde475a52db2d6915 (dry 6b314bcdde475a52db2d68f3; ~151 KiB,
+head f9c5ac10), READY 17:34:08, sources retired 17:34:23, one controller (replaced 6b313b25). Launched tb41-res-dsfgsq-iq1m-fix-3 at
+17:37 (6b314ccade475a52db2d699a). verify --only gpus,worth --no-logs --no-probe 17:42: FAIL 0 (1.1 49/50 for one cycle, back to 50/50
+at 17:42; 1.4 8.4 h combined).
+
+18:08 CHECK (2026-12-27, scheduled; this note only; scripts <scratchpad>/c1808).
+VERIFY (python -m scripts.verify, 18:08-18:19): PASS 22, WARN 1, FAIL 0, SKIP 2. WARN 3.5: jobs launched before 09:26 lack the Pi bash limit
+(by design: gap-tb41-pi-fix muse15ac-gsqiq2xxss, rep3-tb41 dsf-iq2xxs / dsf-q2kxl). 1.1 H200 50/50, RTX 15/15; 1.4 PASS at 8.2 h combined
+(46 pending: RTX 530 GPU-h = 35.3 h at 15, H200 0 GPU-h of its own, fed by spill; 6 deferred not counted); 1.5 none idle; 1.6 every 24 h
+timeout has its fix; 2.1 none under 5%; 2.2 ranks 31-35 keep their repeats, ab-pi-frontier rows accepted; 3.7 no failure pattern. One
+controller 6b314bfbde475a52db2d6915 (unchanged). No filler added (1.4 not under 8 h), no cancel, no swap.
+FILLER CANDIDATES FOR WHEN 1.4 DROPS UNDER 8 H (queue state 18:15 vs Space index.json @ 830f34d5): every top-30 row has its DeepSWE and
+TB 2.1 attempts 2 and 3 done, running or queued (dsfgsq-* TB 2.1: 4 attempts from n3-tb21-pi). The gaps are TB 4.1 only. Top-30 rows
+with a TB 4.1 first attempt and NO 2nd/3rd attempt spec: nemo-q4-gt, nemo-mxfp4 (vLLM), muse15-q5km, muse15-q5kxl, muse15gsq-iq3s,
+muse15gsq-iq3xxs, muse15gsq-iq2xs, muse15gsq-iq2s, muse15meta-nvfp4 (vLLM), hy41f-int4 (vLLM, H200); nemo-q8-gt and dsfgsq-iq2xxs (first
+attempts ended in the 24 h limit, not on the TB 4.1 board: check before queueing) and dsfgsq-iq1m (res-fix parts still running). The gap2
+rows' first attempts are running. H200-own candidates: hy41f-int4, dsfgsq-* (h200x2), nemo-mxfp4 if its index runs used H200.
+
+18:38 CHECK (2026-12-27, scheduled, user awake; PRs #173-#175 and this note; Space b0427e0f; scripts <scratchpad>/c1838x (fresh, from c1538b),
+swap_c1838.sh / swap_c1838_run.sh, then swap_c1838b.sh / swap_c1838b_run.sh).
+VERIFY (python -m scripts.verify, 18:39): PASS 21, WARN 2, FAIL 0, SKIP 2. WARN 1.4: 7.6 h combined (RTX 33.1 h, H200 0) -> filler below.
+WARN 3.5: by design (gap-tb41-pi-fix muse15ac-gsqiq2xxss, rep3-tb41 dsf-iq2xxs / dsf-q2kxl launched before 09:26). 1.6 PASSED but is
+too lenient: it matched nemo-q8-gt's and dsfgsq-iq2xxs's TB 4.1 24 h timeouts to their DeepSWE fix suites; neither has a TB 4.1 fix.
+FILLER (user-approved TB 4.1 repeats for the top 30; PR #173): rep2-tb41-pi (new; attempt 2, these rows have no tb41-pv2 run) and
++9 rows in rep3-tb41-pi, for nemo-q4-gt, nemo-mxfp4, hy41f-int4 (one H200 each) and muse15-q5km, muse15-q5kxl, muse15gsq-iq3s,
+muse15meta-nvfp4, muse15gsq-iq3xxs, muse15gsq-iq2xs (one RTX PRO 6000 each): first-attempt settings (nemogt-/gap-/hy41-tb41-pi),
+JOB_TIMEOUT=48h as rep3-tb41-pi; 18 jobs, ~23 h each = ~414 GPU-h (H200 ~138, RTX ~276; ~46 per row). rep2-tb41-pi is submitted right
+after rep2-tb21-pi (rep2 tier, ahead of gap2/ab-pi-frontier/rep3). SKIPPED: first attempts short of the board's 48 scored with NO TB 4.1
+fix: nemo-q8-gt 41/50 and dsfgsq-iq2xxs 38/50 (24 h limit), muse15gsq-iq2s 44/50 (6 errored; not on the TB 4.1 board); dsfgsq-iq1m
+(res-fix parts running). Fixes for those three are NOT queued (left for the user).
+SWAP swap_c1838.sh (= swap_c1708.sh, head must contain 858f02a8; rep3-tb41 22 specs; cmp41b.py also compares rep2-tb41-pi and the new
+rep3 rows with their first attempt; rep2-tb41 spec + order checks; run script adds the rep2-tb41-pi build/submit lines, backup
+rebuild_submit_wt.sh.bak-c1838x). First run failed its own JOB_TIMEOUT check (env key not in specs; fixed) before any cancel.
+NEW CONTROLLER 6b31626bde475a52db2d8458 (dry 6b316253de475a52db2d8440; ~152 KiB), READY 19:09:52, sources retired, one controller
+(replaced 6b314bfb). The H200 rep2/rep3 jobs launched within minutes.
+PUBLISHED (b0427e0f, parent 830f34d5: index.json, ties.json, speed.json, tb21.json, tb41.json, index.html from the live page: N2 edits
+only, CSS and chart exporter kept). PR #174 SUITE_ROWS["n2-tb21-pi"] = {"neutrino2"}.
+- TB 2.1: Neutrino-2 1.45 bpw (fermion, high) 12.8 [5.6, 20.0], 86/88 scored (2 infra errors), #96 of 102. apply_n2_space.py applied
+  (credit "Neutrino-2 by Fermion Research", fermion_mem 19.1 GB measured at 131K via describe()); DS_ROW_NOTES: DeepSWE stopped early by
+  our decision after 51 of 113 trials, none passed, 47 ran to the agent time limit repeating identical tool calls; no DeepSWE score or
+  index rank (index.json lists it under unranked).
+- Index (runs whose jobs all ended; index_ended.py with --compare live/index.json, NOT --compare-space, whose as-of hides new runs):
+  NemoChonk GSQ-RCO IQ3_S TB 2.1 + DeepSWE att. 2 (74.6 -> 73.75, #13); NemoChonk GSQ-RCO IQ2_XXS DeepSWE att. 2 (70.8 -> 71.7, #26 -> #20);
+  Ora 3.1bpw DeepSWE att. 3 (75.0 -> 73.35, #10 -> #16); Ora 2.5bpw DeepSWE att. 3 (74.0 -> 73.4, #14 -> #15); Hy4.1-flash INT4 DeepSWE
+  att. 2/3 after PR #168's fixes (112/112 graded) + TB 2.1 att. 2 (71.8 -> 71.0, #20 -> #24); Muse 1.5 Uncensored IQ3_XXS DeepSWE att. 3
+  (64.2 -> 63.7, #35 -> #36). Top-30 membership unchanged; 99 ranked.
+- TB 4.1: Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S joins at 6.2 (48/50, #49 of 79, fix still running); attempt-3 tasks so far: DSF UD-Q2_K_XL
+  38.7 -> 38.3 (#4), UD-IQ2_XXS 33.3 -> 34.0 (#6). dsfgsq-iq1s / -iq1m not published (41/50 each, res-fix parts running).
+verify --only setup --publish-dir: PASS 7 WARN 1 (3.5) FAIL 0; memory guard ok. page_check.js live (light/dark + iPhone 13): no errors,
+23/29 hovers confirmed (the rest frontier-scatter overlaps), downloads carry no description text.
+TOP-30 RULE AFTER THE PUBLISH (verify 2.2 FAIL): Muse 1.5 Uncensored IQ3_XXS at #36 (outside #31-35): PR #175 OFF_KEYS +=
+rep3-tb21-pi__muse15ac-iq3xxs, rep3-tb41-pi__muse15ac-iq3xxs (both pending, nothing cancelled). SWAP swap_c1838b.sh (= swap_c1838.sh +
+head a5017727, the off counts, cmp_new30_c1838.py): NEW CONTROLLER 6b316865de475a52db2d8a8f (dry 6b316837de475a52db2d8a6f; ~151 KiB),
+READY 19:35:35, sources retired 19:35:51, one controller (replaced 6b31626b). verify --only gpus,worth 19:37: FAIL 0; 1.4 9.4 h combined
+(38 pending: RTX 613 GPU-h = 40.9 h at 15, H200 0 GPU-h of its own, fed by spill). No other approved work is left to add (user asked
+what comes next).
+LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
+GPU H200 50/50, RTX 15/15. Busy slots 64% (148/230, 57 jobs) at 18:39.
+AUTOMATIONBENCH: publish_ab.sh exit 3 (30 of 31 rows at 300/300; DSF UD-IQ1_S at 269/300 in its log at ~19:30, ~8 tasks/h). ab-pi-frontier:
+puli15, muse15ora-3p1, muse15mag-iq2xxs, muse15ac-gsqiq2xxss at 300/300; muse15ora-2p5 287, muse15ac-iq2xxsrm 276. Scores not here.
+
+19:55 TB 4.1 FIX RUNS FOR THREE FIRST ATTEMPTS SHORT OF 48/50 (2026-12-27; PR #177 and this note; scripts <scratchpad>/tb41fix,
+swap_c1955.sh / swap_c1955_run.sh).
+WHY THESE ARE STANDING-RULE FIXES, NOT NEW WORK: the standing rule "Jobs that hit their 24 h limit: queue their unscored tasks as a fix
+suite" covers them. The 18:38 check skipped them because verify 1.6 wrongly passed nemo-q8-gt's and dsfgsq-iq2xxs's TB 4.1 timeouts:
+it matched them to the rows' DeepSWE fixes. Each rerun covers only the tasks that the board (build_tb_json grading, first attempt) leaves
+without a grade. Tasks graded 0 are not rerun, including agent timeouts. Serving is the row's first attempt, and the board reads the
+reruns after that attempt (runs.first_attempt_runs).
+- nemo-q8-gt: nemogt-tb41-pi-nemo-q8-gt hit the 24 h limit at 41/50 (6 never finished, 3 "HF sandbox unreachable"). Suite
+  nemogt-tb41-res-fix (FIX_TASKS <scratchpad>/nemogt_tb41_res_fix.json, 9 tasks), job tb41-res-nemo-q8-gt-fix on one H200, launched
+  20:05 (6b316f87).
+- dsfgsq-iq2xxs: gap-tb41-pi-dsfgsq-iq2xxs hit the 24 h limit at 38/50 (11 never finished, cad-model RewardFileNotFoundError). Suite
+  late-tb41-res-fix (= gap-tb41-res-fix; <scratchpad>/late_tb41_res_fix.json, 12 tasks), job tb41-res-dsfgsq-iq2xxs-fix on h200x2,
+  launched 20:13 (6b317151).
+- muse15gsq-iq2s: gap-tb41-pi-muse15gsq-iq2s completed with 45/50 graded. Its results file says 44 scored / 6 errored; the 6th error,
+  retro-console-soc AgentTimeoutError, is graded 0 and is not rerun. Suite late-tb41-pv-fix (= gap-tb41-pi-fix;
+  <scratchpad>/late_tb41_pv_fix.json, 5 tasks: 2 sandbox deaths, 3 ModelServerError 502), job tb41-pv-muse15gsq-iq2s-fix on one
+  RTX PRO 6000. Pending: RTX is at 15/15.
+The two gap rows got their own suites, so the gap-tb41-res-fix / gap-tb41-pi-fix specs and FIX_TASKS files are unchanged. All three
+are priority and N_CONCURRENT=4 as their first attempts. At each row's first-attempt pace (44, 39 and ~50 tasks per ~22-24 h), each
+fits one job. Expected cost is ~5 H200-h, ~15 H200-h and ~3-8 RTX-h; the ceiling is the 24 h limit (24 + 48 + 24 GPU-h).
+NEXT: once a row is at >= 48/50 on the TB 4.1 board, its TB 4.1 attempts 2 and 3 can follow. Add the row to REPEAT_TB41_B
+(rep2-tb41-pi / rep3-tb41-pi, same settings as its first attempt, JOB_TIMEOUT=48h) if it is still in the index top 30.
+dsfgsq-iq1m is the same case once its res-fix parts land.
+VERIFY 1.6 FIX (PR #177): logic.timeout_fixes now requires the same benchmark (bench_of_name, read from the suite or job name) and
+the exact row. Before, any fix whose key started with the row matched: DeepSWE fixes passed TB 4.1 timeouts, and nemo-q8 matched
+nemo-q8-gt. Tests are in test_verify.TimeoutFixes. Live `verify --only gpus` at 20:15: 1.6 PASS, with each TB 4.1 timeout matched only
+to its TB 4.1 fix (nemogt-tb41-pi__nemo-q8-gt -> nemogt-tb41-res-fix / tb41-res-nemo-q8-gt-fix; gap-tb41-pi__dsfgsq-iq2xxs ->
+late-tb41-res-fix / tb41-res-dsfgsq-iq2xxs-fix). 1.1 showed H200 49/50 for one cycle, then 50/50; 1.4 8.0 h combined.
+SWAP swap_c1955.sh (= swap_c1838b.sh with every entry and assertion kept; head must contain 4b333c02; adds a check that each new fix
+spec equals its row's first-attempt spec apart from TASKS / JOB_NAME / GIT_REF and appears once in build and submit; the run
+script builds the three after gap-tb41-res-fix2 and submits them after nemogt-tb21-pi; backup rebuild_submit_wt.sh.bak-c1955).
+NEW CONTROLLER 6b316f5316600d2fc6eb6b45 (dry 6b316f3816600d2fc6eb6b34; ~151 KiB, 124 specs), READY 20:04:57, sources retired 20:05:13,
+one controller (replaced 6b316865).
+
+19:50 2026-12-27 USER DECISION: AUTOMATIONBENCH (PI) FOR EVERY OTHER RANKED INDEX ROW (user: "AutomationBench for the remaining rows,
+then new models", after the TB 4.1 attempts; PR #178, merged at 18ea9b5e). Live Space index.json (b0427e0f, 99 ranked) minus the rows
+with an AutomationBench run (ab-pi-top30 30 + ab-pi-probe qwen4-q8 = the board's 31; ab-pi-frontier 6) = 62 rows. NEW SUITE ab-pi-rest
+(scripts/queue_suites.py AB_REST, 57 rows, index order, low scorers included: LFM3 1.7B x5, Nanbeige, Flint, Inkling, QUASAR IQ1_S ...).
+LEFT OUT: the 3 API rows api-qwen4-xhigh, api-qwen4, api-inkling (provider cost, asked separately: est. ~$2-10 per row at primeintellect
+list prices with cache-read pricing, <= ~$35 per row with none, from the api-dsf / api-glm54 / qwen4-q8 AB token usage); sa27-q8, sa27-q4km
+(OFF_QUEUE, user 2026-12-25). No ranked row is on a licence hold or in OFF_KEYS; unranked rows (Neutrino-2, GigaChat4, glm54ac-iq1m,
+nanb43-q6k) are not in it. TERMS = ab-pi-frontier (Pi, 300 tasks, 50-response cap, string args where the vLLM parser needs them, private
+OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not priority); serving = models.yaml = each row's index runs (checked equal to
+its Pi DeepSWE / TB 2.1 specs, tb41-pv for qwen4-exl3-16gb / qwen4-piad-q8), N_CONCURRENT = the row's server slots (4; tcap-fp8(-xhigh)
+/ swift-fp8 16, LFM3 8, nanb43-q4km 3). 40 rows on one H200, 17 on one RTX PRO 6000. Estimate (ab-pi-top30 one-GPU rows 1.0-5.2 GPU-h):
+~3.5 h per H200 row = ~140 H200 GPU-h, ~4.5 h per RTX row = ~75 RTX GPU-h; no row near 300 GPU-h. Jobs ab-pi-rest-<row>.
+ORDER: built after rep2-tb41-pi, submitted LAST (... ab-top30 gapnanb-tb41-pi tb41-pv2-rest ab-pi-rest). Controller sort: ab-pi-rest at
+1439-1495 of 1496 (non-deferred), after the last rep3 spec. H200 rows give H200 its own queued work (first launch: ab-pi-rest quasar-q8 on
+h200 20:15, 6b3171e4).
+VERIFY (PR #178): 2.2 accepts ab-pi-rest for any row ranked on the live index (rules.TOP30_EXCEPTIONS["ab-pi-rest"] = "*"; unranked
+rows are not excepted); 2.8 orders ab-pi-rest after rep3. RULES.md + tests updated.
+BOARD: build_ab_json.py --require-done (publish_ab.sh) still reads ab-pi-top30 + the probe only: rows_spec() = 31, none from ab-pi-rest.
+NOTE FOR THE 3-HOURLY CHECK: after the AB board's first publish, add each FINISHED ab-pi-rest row (300/300) to the AutomationBench board
+as for the ab-pi-frontier rows (never gate on them; top-30 default view). Scores stay out of PLAN and git.
+SWAP swap_abrest.sh (= swap_c1955.sh with every entry and assertion kept, submit-list greps extended to "... tb41-pv2-rest ab-pi-rest";
+head must contain 18ea9b5e; + check that the 57 ab-pi-rest specs exist with AB terms, models.yaml env, the index spec's serving and image,
+and sort last; run script swap_abrest_run.sh adds the build/submit lines, backup rebuild_submit_wt.sh.bak-abrest; under swap.lock
+20:05-20:14, after the TB 4.1 fix helper's swap): NEW CONTROLLER 6b3171a8de475a52db2d96a3 (dry 6b31717d16600d2fc6eb6dd2; ~155 KiB,
+180 specs, head 18ea9b5e; PR #179 is PLAN-only), READY 20:14:57, sources retired 20:15:13, one controller (replaced 6b316f53).
+verify --only worth 20:16: PASS 8, WARN 0, FAIL 0. verify --only gpus: H200 50/50, RTX 15/15; 1.4 91 pending, H200 841 GPU-h (16.8 h),
+RTX 916 GPU-h (61.1 h), combined 27.0 h (verify's rough per-round estimate; AB rows count high).
+
+20:45 2026-12-27 USER DECISION: REASONING EFFORT POLICY, INDEX v0.2 (Space discussion #111, "we definitely also need to standardize the
+reasoning efforts for fair comparisons"; user: "yes to all three, go ahead"). RULE: each model is ranked at the HIGHEST reasoning effort its
+developer officially supports; every quant of a model at the same level; board labels name the level each row actually got; runs at other
+levels stay on the boards as unranked extras. LEVELS (read-only audit, offline renders of every row's template + the engines' source;
+harbor_hf/reasoning_effort.py LEVELS = verify rules.TOP_EFFORT): Qwen4-35B-A3B and its fine-tunes (QUASAR, GSQ-RCO, ThinkingCap, Swift,
+Unbound, abliterated, pi-adapted, Ora) default high ("Reasoning effort is set to high"), top xhigh ("max" errors); Inkling 2 Mini default
+high (0.9), top xhigh (0.99); NemoChonk-Nano default high, top max ("xhigh" errors: "must be low, high or max"); DeepSeek-V4.1-Flash
+default high ("Reasoning Effort: 75"), top max (100; "xhigh" also gives 75, so it must be max); Muse Glimmer 1.5 (all GGUFs, Puli vLLM,
+meta NVFP4) default = top = xhigh ("Reasoning strength: 512"); Qwen3.8 (Flash-Next, 27B, Sabi-Noema) default = top = xhigh; Hy4.1 top
+high (official card: high / no_think); GLM-5.4 max (API). LFM3, Nanbeige, Flint, GigaChat4, Neutrino: no effort setting. So Muse,
+Puli, Qwen3.8, Hy4.1, GLM need no reruns; NemoChonk, DeepSeek-V4.1-Flash, Qwen4 family and Inkling do. ENGINES: Pi sends REASONING_EFFORT
+as the request's reasoning_effort; llama.cpp (b13119/b13464/loopres/hy41 builds) copies it into the template kwargs; vLLM: the request's
+overrides the server default (the NemoChonk fork too, top-level field in mistral tokenizer mode); TabbyAPI (pinned 9c601088): top-level
+reasoning_effort -> template var reasoning_effort (serve_tabby.sh forces only enable_thinking), and the EXL3 quant uses the official
+Qwen4 template (xhigh supported), so the qwen4-exl3 rows are included. API providers: not verifiable offline; the preflight checks they
+accept the value.
+EFFORT PREFLIGHT (harbor_hf/reasoning_effort.py; run.py for Pi / terminus-2 and evals/api/local.py, right after the reasoning-history
+preflight): with REASONING_EFFORT set (not "default"), render a short tool conversation with that effort through the RUNNING server
+(llama.cpp /apply-template with top-level reasoning_effort; vLLM /tokenize + /detokenize with top-level reasoning_effort; TabbyAPI
+/v1/token/encode with template_vars + /v1/token/decode), read the template's effort line (Reasoning Effort: N / "reasoning_effort":
+"max" / Reasoning effort is set to X / Thinking effort level: F / Reasoning strength: N / reasoning_effort:X) and compare it with what the
+effort should give (max -> 100 for DeepSeek, xhigh -> 0.99 for Inkling, ...); then one 16-token chat request with the effort must be
+accepted (API rows: through the router, billed to HF_BILL_TO). Fermion and API providers: acceptance only. Mismatch, missing line, render
+error or refused value -> SystemExit "REASONING EFFORT MISMATCH" before Harbor starts (REASONING_EFFORT_MODE=warn only logs; passed by
+launch_job.sh; verify 3.1 FAILs a spec with warn). Offline check of the verdict on every row's template: the top level passes for
+DeepSeek (unsloth + GSQ), NemoChonk (unsloth + GSQ), Qwen4 (all 9 templates), Inkling; Muse and Qwen3.8 at xhigh.
+NEW ROWS (models.yaml, end section): <row>-max / <row>-xhigh = the base row with REASONING_EFFORT at the top level and nothing else changed
+(checked: env differs only in REASONING_EFFORT); board labels "(<engine>, max)" / "(<engine>, xhigh)"; nemo-mxfp4-max existed already.
+api-qwen4-xhigh2 = Qwen4 API at real xhigh: api-qwen4 (none sent) and api-qwen4-xhigh (REASONING_EFFORT=high, despite its key) both ran
+at high, so the AutomationBench run of api-qwen4-xhigh2 stands for both. api-dsf-max, api-inkling-xhigh.
+EFFORT RERUN SUITES (scripts/queue_suites.py EFFORT_FAMILIES; one new attempt each, DeepSWE-113 = rep2-deepswe-pi terms, 113 tasks in 4
+jobs via ROW_TASKS <scratchpad>/effort/row_tasks_effort.json, and TB 2.1 = rep2-tb21-pi terms, 88 tasks in one job; not priority; jobs
+effort-<family>-{deepswe,tb21}-pi-<row>[-<n>]):
+- effort-nemo (8): nemo-mxfp4-max FIRST, then nemo-q4-gt, nemo-q8-gt, nemogsq-iq2xs, -iq3s, -iq3xxs, -iq2xxs, -iq2s at max.
+- effort-dsf (7): api-dsf-max (~$25), dsf-q2kxl, dsf-iq2xxs, dsf-iq1s, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s at max.
+- effort-qwen4 (32): api-qwen4-xhigh2 (~$20) + the 31 Qwen4-family GPU rows in index order at xhigh (nvfp4, quasar-q8, qwen4-q8,
+  qwen4-exl3, gsq-iq3xxs, ablit-q2, gsq-q3kxl, quasar-q4xl, gsq-iq3s, swift-fp8, quasar-q4km, ablit-q4, qwen4-q4, gsq-q4ks, qwen4ora-2p6,
+  qwen4-exl3-16gb, qwen4-q2, gsq-q3k, gsq-q2kxl, tcap-q4km, quasar-iq3s, tcap-q8, qwen4-piad-q8, swift-q4, quasar-iq2s, gsq-iq2s,
+  unbound-q4km, gsq-q3kxxs, quasar-q2kxl, qwen4-iq1, quasar-iq1s). tcap-fp8 / tcap-nvfp4 skipped: their xhigh twins already ran.
+- effort-inkling (5): inkling-q4, -q8, -q2, -iq1 at xhigh. api-inkling-xhigh is built OFF (OFF_KEYS): DeepSWE at high cost $44.43
+  ($0.39/task), so xhigh on DeepSWE + TB 2.1 is ~$85-110, above the ~$100 per row the user allowed without asking. FOR THE USER.
+GPU-h estimate (the base rows' first attempts, <scratchpad>/effort/gpuh_a1.json; dsfgsq TB 2.1 counted once, not its 4 parallel
+attempts; higher effort will add some): effort-nemo ~115 H200 + ~76 RTX; effort-dsf ~350 H200 + ~76 RTX; effort-qwen4 ~820 H200 + ~276
+RTX; effort-inkling ~308 H200. Total ~1,600 H200-h (~32 h at 50) + ~430 RTX-h (~29 h at 15). Largest row dsfgsq-iq1s ~80 GPU-h (< 300).
+ORDER (user): fix > ab-pi-top30 > requests > rep2 > tb41-gap > ab-pi-frontier > rep3 > effort-nemo > ab-pi-rest > effort-dsf >
+effort-qwen4 > effort-inkling (verify QUEUE_ORDER). Submit list: ... tb41-pv2-rest effort-nemo-tb21-pi effort-nemo-deepswe-pi ab-pi-rest
+effort-dsf-* effort-qwen4-* effort-inkling-* (TB 2.1 suite of each family before its DeepSWE one). No new models queued now.
+AUTOMATIONBENCH AT TOP EFFORT (supersedes the 2026-12-25 21:30 default-effort decision for new runs): every ab-pi-rest row not launched by
+the swap runs as its top-effort twin (NemoChonk GSQ max; Qwen4 family and Inkling xhigh); Muse, Qwen3.8 (q38fn-iq1), Sabi, Flint, Nanbeige,
+LFM3 unchanged. Already launched at high and left running (AB_REST_LAUNCHED_HIGH): quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8, quasar-q4xl,
+gsq-iq3s (by 20:51), swift-fp8, ablit-q4, quasar-q4km, qwen4-q4, qwen4-q2 (20:57-21:06, PR #182); tcap-fp8-xhigh finished at xhigh. tcap-nvfp4 dropped from ab-pi-rest (its xhigh twin is there). AutomationBench runs that ran at high before
+the policy stay as they are (reruns at top effort are for the user to decide): ab-pi-top30 api-dsf (provider default), nemogsq-iq2xxs,
+dsf-iq1s, nemo-q4-gt, nemo-mxfp4, nemo-q8-gt, dsf-q2kxl, dsf-iq2xxs, dsfgsq-iq2xxs, dsfgsq-iq1m, dsfgsq-iq1s (all high), ab-pi-probe
+qwen4-q8 (high). ab-pi-frontier rows are all Muse (xhigh = top). API AB rows (user):
+api-qwen4-xhigh2 and api-inkling-xhigh at xhigh in ab-pi-rest, 6 slots, ab-pi-top30's API terms (~$2-10 each, worst ~$35).
+VERIFY: 2.2 accepts effort-* suites (and twins in ab-pi-rest) when the BASE row is ranked (logic.effort_base); 2.8 new order; NEW 3.10:
+every running/queued row of a model with effort levels runs at rules.TOP_EFFORT or is a labelled extra (lower level with a top-effort
+twin in models.yaml: INFO; no twin: FAIL); a log line "REASONING EFFORT MISMATCH" = FAIL; ranked index rows below their top level WARN
+"provisional until rerun". 3.1 FAILs specs with REASONING_EFFORT_MODE != fail. RULES.md, SKILL.md, tests updated.
+BOARD — FOR THE NEXT PUBLISHING CHECK (code merged; the check only runs it, together, in one publish):
+1. export EFFORT_LABELS=1 for every builder (build_tb_json, build_index_json, grade_results_json, the AB board, ...). Rows then name the
+   level they got: Muse / Qwen3.8 "xhigh"; NemoChonk / DeepSeek / Qwen4 / Inkling "high" until rerun; NemoChonk GGUF-template rows lose
+   "GGUF template" (-> "high"); the old nemo-q*-max rows (our tools template, TB 4.1 board) get "max, tools template"; models without an
+   effort setting (LFM3, Flint, Nanbeige, GigaChat4) drop "default"; API rows without REASONING_EFFORT say "provider default".
+2. Rename the same rows in the Space files that are not rebuilt (results.json first: grade_results_json matches by name):
+   `python3 scripts/effort_relabel.py <downloaded Space JSON files>` (map: `--map`; ~205 names; refuses collisions). Dry run on the
+   live files 2026-12-27 21:00: index 192, results 137, tb21 189, tb41 145 names renamed; only "Qwen4 oQ4h-mtp (oMLX, default)" (not in
+   models.yaml) keeps "default". `--version v0.2 index.html` turns the page's "Index v0.1" labels into "Index v0.2".
+3. Add the methodology paragraph (build_index_json EFFORT_NOTE; meta "reasoning effort" + version v0.2 with EFFORT_LABELS=1) to the page's
+   About/methodology text.
+4. index.json then marks rows below their model's top level `provisional: true` (+ effort_top): show them as provisional on the page.
+   When a top-effort twin lands and is published (add it to runs.SUITE_ROWS["effort-<family>-tb21-pi"]), build_index_json.supersede
+   ranks the twin and moves the base row (and any other lower-effort row of that quant) to `unranked` with status "extra" and
+   superseded_by; the DeepSWE/TB board rows stay, labelled with their level.
+OPEN: what effort API providers apply when none is sent (labelled "provider default"); the oMLX submission's level.
+SWAP swap_effort.sh (= swap_abrest.sh with every entry and assertion kept; submit-list greps now end at effort-inkling-deepswe-pi; head
+must contain 47d5f53a (PR #181) and a0052018 (PR #182); the ab-pi-rest check now expects 58 rows incl. the two API rows (cpu-basic, 6
+slots) and each row at its model's top effort unless in AB_REST_LAUNCHED_HIGH; new checks: the 8 effort suites exist once in build and
+submit, every spec at the family's top REASONING_EFFORT (= reasoning_effort.top), REASONING_EFFORT_MODE fail, GIT_REF = head, not
+priority, base row's N_CONCURRENT, env = its Pi DeepSWE / TB 2.1 spec apart from REASONING_EFFORT / JOB_NAME / GIT_REF / TASKS /
+HF_JOBS_TASK_FLAVORS, 113 distinct DeepSWE tasks per row, only api-inkling-xhigh off, nemo-mxfp4-max first; order rep3 < effort-nemo <
+ab-pi-rest < effort-dsf < effort-qwen4 < effort-inkling; every launched ab-pi-rest row still has its spec; run script swap_effort_run.sh
+adds the 8 build lines after ab-pi-rest (ROW_TASKS <scratchpad>/effort/row_tasks_effort.json) and the submit tail, backup
+rebuild_submit_wt.sh.bak-effort; under swap.lock 21:15-21:25): NEW CONTROLLER 6b31822d16600d2fc6eb8798 (dry 6b3181fede475a52db2dad20;
+~177 KiB, 419 specs, head a0052018), READY 21:25:26, sources retired 21:25:41, one controller (replaced 6b3171a8).
+FIRST LAUNCHES 21:25: effort-nemo-tb21-pi nemo-mxfp4-max (h200, 6b318262), the API rows ab-pi-rest api-qwen4-xhigh2 / api-inkling-xhigh,
+effort-dsf api-dsf-max (TB 2.1 + DeepSWE x4), effort-qwen4 api-qwen4-xhigh2 (TB 2.1 + DeepSWE x4). Effort preflight on the API jobs:
+"Reasoning effort: the provider accepts reasoning_effort='max'" (inferact-vllm) / 'xhigh' (primeintellect, Qwen4 and Inkling).
+verify --only worth 21:31: PASS 8, WARN 0, FAIL 0 (2.2: effort twins INFO as twins of ranked rows; 2.8: rep3 > effort-nemo > ab-pi-rest >
+effort-dsf > effort-qwen4 > effort-inkling; 2.7 largest pending row dsf-*-max ~97 GPU-h by verify's estimate). verify --only gpus
+(no logs) 21:33: H200 50/50, RTX 15/15, one controller cycling; 1.4 317 pending: H200 2487 GPU-h (49.7 h at 50), RTX 1590 GPU-h (106 h
+at 15), combined 62.7 h.
+
+
+21:45 2026-12-27 USER DECISIONS: INKLING API AT XHIGH QUEUED; AUTOMATIONBENCH HIGH ROWS KEPT (user: "yes queue Inkling API, keep the
+AutomationBench high rows"; PR claude/effort-inkling-api).
+1. api-inkling-xhigh's effort specs (effort-inkling-tb21-pi + effort-inkling-deepswe-pi parts -1..-4, built OFF by PR #181) are ON:
+   scripts/queue_suites.py EFFORT_OFF = (), so no effort-* key is in OFF_KEYS. Cost estimate ~$85-110 in provider tokens (DeepSWE at
+   high cost $44.43, $0.39/task), above the ~$100-per-row line, approved by the user. Place unchanged: effort-inkling, last in the
+   order (... effort-dsf > effort-qwen4 > effort-inkling), api-inkling-xhigh first in its family. Effort preflight before the swap
+   (harbor_hf/reasoning_effort.preflight, FAIL mode, through the router billed to huggingface): "the provider accepts
+   reasoning_effort='xhigh'" (primeintellect); every job repeats it at start-up.
+2. AutomationBench rows that ran or launched at high stay as they are: NO reruns at top effort. scripts/queue_suites.py AB_KEPT_HIGH:
+   ab-pi-top30 api-dsf, nemogsq-iq2xxs, dsf-iq1s, nemo-q4-gt, nemo-mxfp4, nemo-q8-gt, dsf-q2kxl, dsf-iq2xxs, dsfgsq-iq2xxs,
+   dsfgsq-iq1m, dsfgsq-iq1s; ab-pi-probe qwen4-q8; plus ab-pi-rest AB_REST_LAUNCHED_HIGH (quasar-q8, gsq-iq3xxs, ablit-q2, tcap-fp8,
+   quasar-q4xl, gsq-iq3s, swift-fp8, ablit-q4, quasar-q4km, qwen4-q4, qwen4-q2: the 6 launched by 20:51 and the 5 PR #182 kept).
+   BOARD: with EFFORT_LABELS=1 (next publishing check) the AutomationBench board names these rows "high" (describe(); test
+   test_ab_kept_high_rows_labelled_high). Exception: api-dsf sent no REASONING_EFFORT, so it is labelled "provider default", not
+   "high" (what the provider applies is still OPEN; not claimed as high).
+21:55 2026-12-27 USER DECISION: ab-pi-rest gsq-q2kxl (ran at high) is a kept high row (AB_REST_LAUNCHED_HIGH; user: "Yes to all"), so its queued xhigh twin gsq-q2kxl-xhigh leaves ab-pi-rest (PR claude/ab-keep-gsq-q2kxl).
+22:15 2026-12-27 SWAP AFTER PR #185/#187 (user 21:55: "Yes to all"): the Hy4.1 AtomicChat swap (swap_hy41ac.sh under swap.lock, head d450311e,
+includes PR #185 and #187) replaced controller 6b31822d16600d2fc6eb8798 with 6b318ba7de475a52db2dc0f7 (dry 6b318b79de475a52db2dc0d7, ~176 KiB,
+414 specs), READY 22:05:54, sources retired 22:06:09, one controller; no second swap was needed. gsq-q2kxl stays an ab-pi-rest row at high
+(AB_REST_LAUNCHED_HIGH) with no gsq-q2kxl-xhigh AutomationBench spec (checked on the dd1971d4 build: ab-pi-rest 58 rows, h200 40 / rtx 16 / cpu 2).
+api-inkling-xhigh effort specs launched 22:06 (effort-inkling-tb21-pi + deepswe -1..-4, cpu-basic); preflight on all 5: "the provider accepts
+reasoning_effort='xhigh'" (primeintellect). verify --only worth 22:15: PASS 8, WARN 0, FAIL 0. Swap-script fix: a double-quoted comment inside the
+ab-pi-rest python -c block ended the shell string early, so that block's checks after it were skipped in the 22:05 swap; fixed in swap_abq2.sh,
+swap_hy41ac.sh and swap_c2138.sh.
+
+21:38 CHECK (2026-12-27, scheduled, user asleep; Space d89de49b, built on b0427e0f; PRs #188, #191 and this note; scripts
+<scratchpad>/c2138_1227 (fresh; tools/publish.py, tools/page.py, tools/build_all.sh), swap_c2138.sh / swap_c2138_run.sh).
+VERIFY (21:40): PASS 20, WARN 4, FAIL 0, SKIP 2. WARN 1.7: orphaned sandbox 6b314225 (freecad trial finished 18:27) -> cancelled. WARN 3.3:
+11 running rows set no sampling (the ab-pi-rest Qwen4-family rows + muse15meta-nvfp4; same serving as their index runs): not yet in
+SAMPLING_CHECKED, open. WARN 3.5: 3 jobs launched before 09:26 (by design). WARN 3.10: 55 ranked rows below their top effort (provisional,
+expected). No "REASONING EFFORT MISMATCH" anywhere.
+BROKEN EVAL, api-dsf-max (effort-dsf): its 4 DeepSWE parts (16 requests each on inferact-vllm, launched with its TB 2.1 job at 21:25)
+ended in 5-10 min with 105 of 113 trials on provider 429s ("temporarily rate-limited upstream"; ungraded), 8 graded. Its TB 2.1 job
+finished 88/88 with 67 graded, 21 on the same 429s. Fixes at 4 requests per job (as the earlier api-dsf 429 reruns), priority:
+effort-dsf-deepswe-pi-fix (PR #188; FIX_TASKS <scratchpad>/effort_dsf_deepswe_fix.json, 2 jobs -fix-1/-2, 53+52 tasks) and
+effort-dsf-tb21-pi-fix (PR #191; <scratchpad>/effort_dsf_tb21_fix.json, 21 tasks, job effort-dsf-tb21-pi-api-dsf-max-fix). Launched 22:41.
+BUG FIXED (PR #188): PR #178 had dropped "sa27-q4km" from queue_suites.ROWS, so the builders silently dropped the ranked row (#81) from the
+index and its DeepSWE coverage; put back (OFF_QUEUE, never launched; 6 off specs). grade_results_json.BOARD_RUNS is keyed by api-dsf's name
+with and without effort labels (otherwise EFFORT_LABELS=1 loses its coverage).
+PUBLISHED d89de49b (parent b0427e0f): index.json, ties.json, speed.json, tb21.json, tb41.json, results.json, ple.json, index.html,
+methodology.html. EFFORT RELABEL (PLAN 20:45 publish item): builders run with EFFORT_LABELS=1; scripts/effort_relabel.py dry run on copies
+of the live files matched PLAN's counts exactly (index 192, results 137, tb21 189, tb41 145; also ple 43, speed 192, ties 357), then applied
+to the files that are not rebuilt (results.json, ple.json). ple.json's two DSF "(llama.cpp, default, 5× timeout)" PLE rows (not in
+models.yaml) renamed by hand to "high". Left with "default": only "Qwen4 oQ4h-mtp (oMLX, default)" in results.json (OPEN: its level).
+index.json: 97 ranked, 53 provisional (effort_top), version meta kept at v0.1 (no top-effort rerun ranked yet; switch with --version v0.2
+when the first one is). supersede: ThinkingCap FP8 / NVFP4 at high moved to unranked "extra" (superseded_by tcap-fp8-xhigh /
+tcap-nvfp4-xhigh, already ranked). Page (tools/page.py): table "prov." also for effort-provisional rows, count under the index chart,
+EFFORT_NOTE paragraph in the index description and as a "Reasoning effort" principle on methodology.html, TB 2.1 board text names the level,
+the NemoChonk -gt note regex matches the new "(llama.cpp, high)" names. Effort suites: none finished, so SUITE_ROWS unchanged.
+Index changes (ended repeats): NemoChonk GSQ-RCO IQ3_S 73.75 -> 75.15 (#13 -> #9), IQ3_XXS 72.8 -> 73.85 (#18 -> #14), IQ2_XS 74.0 ->
+74.15 (#12 -> #13), IQ2_S 70.4 -> 70.55 (#27 -> #26), IQ2_XXS 71.7 -> 70.55 (#20 -> #27); Ora 3.1bpw 73.35 -> 72.85 (#16 -> #18); Hy4.1-flash
+INT4 71.0 -> 71.3 (#24 -> #21). Rows #44+ move up 2 (the two ThinkingCap extras). Top-30 set unchanged (#31-35 api-glm54, muse15ac-iq3srco,
+q38fn-q4, q38fn-q2, dsfgsq-iq1s; muse15ac-iq3xxs still #36, its repeats already off). TB 4.1: attempt-2/3 tasks so far (DSF UD-IQ2_XXS 34.0
+-> 35.3, NemoChonk Q4 26.0 -> 28.7, Muse UD-Q5_K_M 26.5 -> 23.5, ...). TB 2.1, DeepSWE: no score changes.
+Checks: space_memory_check ok (97 rows); verify --only setup --publish-dir: 3.8 FAILed GigaChat unscored_tasks only because it matches the
+live (old) names; restored from live and re-checked by relabelled name (GigaChat, costs/tokens: ok; note for verify: 3.8 compares by
+name, so a relabel hides dropped fields). page_check.js local and live (light/dark/iPhone 13): no errors, downloads carry no description;
+rendered text: no "(... default)" or "GGUF template" labels, 53 "prov." marks, "Index v0.1" only.
+SWAP swap_c2138.sh = swap_hy41ac.sh (newest, incl. PR #190 and the quoting fix) + head checks dd1971d4 / 3da11c10 + checks for both fix
+suites (spec = the row's effort spec apart from JOB_NAME/TASKS/GIT_REF/N_CONCURRENT=4, priority, tasks = FIX file) and sa27-q4km off;
+the effort order check treats *-fix suites as the fix tier. Run script: build lines "build  effort-dsf-*-fix" (two spaces: grep -w "build
+effort-dsf-deepswe-pi" matched the -fix line and the effort block rolled the rebuild script back), submitted after hy41-tb41-pi (keeps the
+earlier blocks' submit-list greps). Two failed attempts before any cancel (order assertion; rebuild-script rollback, restored from
+.bak-hy41ac). Dry run (STOP_BEFORE_SUBMIT) passed, then NEW CONTROLLER 6b3193ebde475a52db2dcceb (dry 6b3193bd16600d2fc6eba8eb; ~178 KiB,
+407 specs, head 3da11c10), READY 22:41:18, sources retired 22:41:33, one controller (replaced 6b318ba7).
+LOW SCORES (scan_all): none under 5% at 25+ scored; no deferral, no cancels.
+GPU H200 50/50, RTX 15/15. Busy slots 62% (133/214, 53 jobs) at 21:40.
+AUTOMATIONBENCH: publish not run (publish_ab.sh would exit 3): 30 of 31 rows done; DSF UD-IQ1_S at 288/300 in its log at 21:47 (~8
+tasks/h, due ~23:30). Scores not here. Board due at the next check: publish_ab.sh with EFFORT_LABELS=1, then the analysis.
+
+VERIFY FOLLOW-UPS (2026-12-27 ~23:00, user asleep; branch claude/verify-relabel-sampling; scripts <scratchpad>/vrs). Both from the 21:38 check.
+3.8 RELABEL-SAFE: results.json rows carry no row/job key, so check_publish now matches each live row to its new row with
+logic.match_rows: same name, else scripts/effort_relabel.py's rename table, else the one new row with the same effort-free name
+(logic.effort_free drops "default"/"provider default"/"GGUF template"/"tools template"/levels; an ambiguous twin gets no match).
+A live row with no new row: WARN (FAIL for GigaChat). Tests: a pure rename passes (with and without the table); unscored_tasks
+changed and gpu_hours dropped behind a rename both FAIL. Replay of the 21:38 case (live b0427e0f vs the relabelled build
+c2138_1227/new): PASS, 148/148 matched, 137 by a relabelled name. Live (d89de49b files): verify --only setup 3.8 PASS.
+3.3: the 11 rows (ab-pi-rest Qwen4-family + muse15meta-nvfp4) checked against their cards at the repos' current heads (no
+GGUF_REVISION pinned), all OK, added to rules.SAMPLING_CHECKED (+ models.yaml comments): qwen4-q4/-q2 (unsloth card thinking
+mode = serve_llama defaults), quasar-q4km/-q4xl/-q8 (card: temp 1.0, top_p 0.95, top_k 20), gsq-iq3s/-iq3xxs/-q2kxl (card: GGUFs
+embed temp 1.0, top-p 0.95, top-k 20), ablit-q4/-q2 (card names no sampling; base = serve_llama defaults), muse15meta-nvfp4
+(vLLM generation_config auto: temp 1.0, top_p 0.95, top_k 64 = card). No mismatches, no job changes. verify --only setup after:
+PASS 7, WARN 2 (3.5 by design, 3.10 provisional), FAIL 0, SKIP 1.
+
+21:15 2026-12-27 USER REQUEST: "Can you queue these too? https://huggingface.co/AtomicChat/Hy4.1-flash-Uncensored-GGUF" (helper;
+PRs #186, #190, #193). Repo @ 6e3b6383, Tencent Hy License 1.0 (evals OK, earlier ruling). One quant, AD-Q5_K-Q4_K (files say
+Q4_K_M; routed experts Q5_K down / Q4_K gate+up): part 1 97.78 GB of weights, part 2 the 35.64 GB IQ4_NL Engram table. A rank-one
+refusal edit of AtomicChat's own Hy4.1-flash-GGUF @ b22a1aaa (126 Q8_0 matrices; the other 1,254 tensors, Engram included, are
+byte-identical; the GGUF templates are identical). Card: tested on llama.cpp b13681 with the embedded template; the edit is much
+less effective in thinking mode (`high`: 23/30 English refusals vs 30/30 unedited; `no_think` 0/66). Irrelevant for our evals:
+we run `high`, Hy4.1's top official level (the template accepts only high / no_think). Board note should say so.
+LLAMA.CPP: upstream master supports Hy4.1-flash (arch hy_v4_flash, Engram modules, per_layer_token_embd TENSOR_READ_LAZY, DSA
++ SWA cache); b13681 = 1d113fe, on master. None of our builds was at it: CPU job 6b318508 (cpu-xl, 12.6 min) -> private
+OpenEvals/llama-cpp-b13681-build/llama-server-b13681-1d113fe-sm80-90-120.tgz (sha256 4b45d841...). AngelSlim's GGUF does NOT
+load upstream: "tensor 'per_layer_token_embd.weight' of type f8_e4m3 requires a weight scale, but 'per_layer_token_embd.scale' is
+missing ... re-convert" -- it only runs on PR #32517 (7 tok/s), so the AngelSlim wait is NOT over (needs a re-converted GGUF).
+ROWS (models.yaml): hy41acu-adq5q4 (board "Hy4.1-flash Uncensored", org AtomicChat, family/base_model Hy4.1-flash, quant
+AD-Q5_K-Q4_K, label "Hy4.1-flash Uncensored AD-Q5_K-Q4_K (llama.cpp, high, Pi)"), comparison rows hy41ac-adq5q4 (AtomicChat
+unedited @ b22a1aaa) and hy41agb-q4km (AngelSlim Q4_K_M @ 68a67da7 on b13681). All: GGUF_REVISION pinned, hy41ag settings
+(template's preserved_thinking=true, temp 0.9 / top-p 1.0), + card's -ot per_layer_token_embd[.]weight=CPU, REASONING_EFFORT=high
+(effort preflight on; Hy4.1-flash already in TOP_EFFORT/LEVELS = high), one H200, 4 slots. verify: ENGINE_RULES needs the
+b13681 build; OFF_KEYS_EXTRA holds hy41ac-/hy41agb- outside hy41ac-probe (full runs need the user).
+MEMORY: weights on GPU 97.38 GB; token_embd + Engram 36.03 GB in host RAM; experts 89.77 GB. KV (hy_v4_flash, MLA K-only):
+12 full-attention layers x (576 x f16 latent + 2 x 128 f16 pooled-indexer) = 19,968 B/token -> 5.27 GB per 262k request (+30
+SWA layers x 512 window, ~0.04 GB). Board: min_vram_gb 104.1 (97.38 + 5.27 + 1.5), min_unified_gb 140.2, experts_gb 89.77
+(gguf_memory.py --kv-gb 5.27; Engram excluded as the board's "embedding and n-gram tables stay in RAM"). Job: 97.4 + 21.1 GB KV
+(4 x 262k; llama.cpp makes the cache unified for hy_v4_flash, n_ctx_slot 1,048,576 shared) fits one H200; RTX PRO 6000 (96 GB)
+cannot hold the weights. At publish: KV_SPLIT entry for base model Hy4.1-flash in index.html (first llama.cpp Hy4.1 row).
+PROBE hy41ac-probe (3 H200 jobs, 22:09, priority, diagnostic; bench_llama 1 / 4 requests, then sabi-probe's 8 TB 2.1 tasks):
+- hy41acu-adq5q4 (6b318c80 16600d2fc6eb9d25): 56.7 / 29.2 tok/s per request at 1 / 4 (16k), 35.4 / 15.3 (64k); prefill ~1,980;
+  agent run 29-39 per request; reasoning history keep; effort line 'high' rendered by the server + accepted; 8/8 TB 2.1 (0
+  errors, 37 min), 0 unparsed replies. PASS (INT4 row: 8/8 on the same tasks).
+- hy41ac-adq5q4 (6b318c80de475a52db2dc1fc): 55.3 / 29.0 (16k), 34.9 / 15.1 (64k); agent 29-44; keep / high; 8/8, 0 unparsed.
+  The uncensoring edit costs no speed and nothing on these 8 tasks. NOT queued further (user decides).
+- hy41agb-q4km: fails to load (above); relaunched by the controller 3x (22:09, 22:11, 22:22) until PR #190 put its probe spec off.
+  Compare PR #32517 on the same files: 12.8 / 7.4 (16k). Upstream is ~4x faster on the AtomicChat files, but AngelSlim needs a
+  GGUF re-converted for upstream (F8 Engram with a scale tensor, or another type).
+FULL RUNS (PR #193, gate HY41ACU_PROBE_GATE = False): rq-deepswe-pi (all 113 in 8 parts of <= 15, one H200 each) + rq-tb21-pi
+(requests tier), AutomationBench with Pi at high in ab-pi-rest (AB_REST_REQUESTS; verify 2.2 excepts it while unranked,
+rules.AB_REST_REQUESTS). Jobs rq-deepswe-pi-hy41acu-adq5q4-1..8, rq-tb21-pi-hy41acu-adq5q4, ab-pi-rest-hy41acu-adq5q4.
+Estimate (INT4 vLLM DeepSWE 19.3 H200-h at ~70 tok/s; this row ~30-35): DeepSWE ~40-50 H200-h, TB 2.1 ~15-20, AutomationBench
+~5-8: ~60-80 H200-h (ceiling 8 x 24 + 30 + 48 = 270, < 300). TB 4.1: NOT queued; add it (gap-tb41-pi terms) once the row's TB
+2.1 is >= 20%. ROW_TASKS <scratchpad>/row_tasks_rq.json += hy41acu-adq5q4 (113; backup .bak-hy41ac).
+SWAPS (swap.lock): swap_hy41ac.sh (= swap_abq2.sh + hy41ac-probe build/submit after hy41ag-probe, probe/rq/gate checks; carried
+PRs #185/#187): NEW CONTROLLER 6b318ba7de475a52db2dc0f7 (dry 6b318b79; ~176 KiB), READY 22:05:54, sources retired, one
+controller. swap_abq2 had stopped (before any cancel) on the rq-deepswe-pi off-key assertion my gated specs broke; swap_c2138.sh
+(patched in my block for PR #190) then ran (6b3193eb). swap_hy41acu.sh (= swap_c2138.sh, head b3ac6442, ab-pi-rest 59 = 58 +
+hy41acu, gate-open and launchability checks): NEW CONTROLLER 6b319c35de475a52db2ddde7 (dry 6b319c08; ~180 KiB), READY 23:16:28,
+sources retired 23:16:43, one controller. Later swap scripts: start from swap_hy41acu.sh.
+FOR THE USER: AtomicChat base (hy41ac-adq5q4) full runs for a like-for-like comparison (~same cost as the uncensored row);
+AngelSlim stays on hold (incompatible with upstream; PR #32517 too slow).
+
+00:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 64% (149/232,
+58 jobs); queue 60.7 h; no idle jobs, no orphaned sandboxes, no REASONING EFFORT MISMATCH. WARN 3.3 tcap-q4km-xhigh (no sampling set):
+serve_llama default = ThinkingCap main card (GGUF card @ 0b8f56d3 defers to it) -> rules.SAMPLING_CHECKED (PR #196); no job change.
+WARN 2.6: hy41acu-adq5q4 DeepSWE parts 11-16 tok/s per request at 4 in flight, TB 2.1 19.2 (long contexts; probe 15.3 at 64k): no
+action. WARN 3.5 (2 rep3 jobs before 09:26, by design), 3.7 (effort-dsf-deepswe-pi-fix api-dsf-max-2: one provider 429 trial), 3.10
+(53 provisional rows). hy41acu-adq5q4: 9 H200 jobs (TB 2.1 + DeepSWE 1-8) all preflight keep + 'high' accepted, 0 tracebacks; TB 2.1
+8/8 finished, 0 errors. AutomationBench ab-pi-top30-dsf-iq1s COMPLETED 300/300 (0 errored). No swap.
+
+00:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0038_1228 (fresh; tools/publish.py, tools/shot.js); PRs #198,
+#199 and this note). VERIFY: PASS 20, WARN 4, FAIL 0, SKIP 2 (2.6 hy41acu DeepSWE 10-13 tok/s per request: expected, no action; 3.3
+two running xhigh twins without SAMPLING_CHECKED; 3.5 two rep3 jobs before 09:26, by design; 3.10 provisional rows). verify --only setup
+--publish-dir before the index publish: PASS 6, WARN 3 (3.3, 3.5, 3.10), FAIL 0. No REASONING EFFORT MISMATCH.
+AUTOMATIONBENCH BOARD PUBLISHED: publish_ab.sh with EFFORT_LABELS=1 (labels name the level; api-dsf "provider default"). check_ab.js
+expected all scored runs in the Bars / full-screen views; fixed to the top-30 default set (min(30, scored)). Space 744214b5 (31 top-30
+rows), then build_ab_json.py adds finished ab-pi-frontier / ab-pi-rest rows (PR #198, EXTRA_SUITES; unfinished ones left out) and
+apply_ab.py updates the note's effort sentence: Space 0158dfdc, 52 rows, default view top 30 by score. check_ab.js and page_check.js
+live: pass (frontier-scatter hover overlaps as before). AUTOMATIONBENCH ANALYSIS DONE (reported to the user privately; no scores here).
+PUBLISHED acabe63b (parent 0158dfdc): index v0.2. First top-effort rerun ranked: DeepSeek-V4.1-Flash FP8 (API, max) #2 (runs.SUITE_ROWS
+effort-dsf-tb21-pi += api-dsf-max, PR #199); api-dsf (provider default) -> unranked extra (superseded_by api-dsf-max). DeepSWE board +
+"DeepSeek-V4.1-Flash FP8 (API, max, Pi)" (viz/build_rows.py PI-DSV41F-API-MAX; score file final_v8_PI-DSV41F-API-MAX.md over the 4
+parts + 2 fix jobs; collect_pi.py: new keys in costs_pi.json / tokens.json only). TB 2.1 board + DeepSeek API max and Qwen4 FP8 (API,
+xhigh) (88/88; SUITE_ROWS effort-qwen4-tb21-pi += api-qwen4-xhigh2). Index labels v0.1 -> v0.2 (effort_relabel.py --version v0.2 + the
+lowercase "index v0.1" strings and the heading tag); methodology.html: v0.2 in the heading/text, version-history row, glossary entry
+"Reasoning effort". index.html note for the DeepSeek API max row. Ora 2.5bpw TB 2.1 attempt 2 counted (73.4 -> 73.1, #16). TB 4.1:
+later-attempt tasks so far; DSF GSQ-RCO IQ1_S and Muse GSQ-RCO IQ2_S join as "rerunning" (49/50). GigaChat unscored_tasks restored.
+Memory guard ok. page_check.js local + live: no errors.
+api-qwen4-xhigh2 DeepSWE 108/113 (4 "HF sandbox unreachable", 1 verifier timeout): fix suite effort-qwen4-deepswe-pi-fix (PR #199;
+FIX_TASKS <scratchpad>/effort_qwen4_deepswe_fix.json, 5 tasks, 1 cpu-basic job, priority). Publish its DeepSWE row + rank it once that
+job ends (build_rows key PI-QWEN4-API-XHIGH2, as PI-DSV41F-API-MAX; supersedes api-qwen4 / api-qwen4-xhigh high rows).
+SWAP swap_c0038.sh (= swap_hy41acu.sh + PR #199 head check + effort-qwen4-deepswe-pi-fix checks; run script swap_c0038_run.sh adds
+its build line after effort-dsf-tb21-pi-fix and submits it after xh-deepswe-pi): NEW CONTROLLER 6b31c730de475a52db2e187d (dry
+6b31c70216600d2fc6ebfad5; ~176 KiB, 386 specs), READY 02:19:56, sources retired 02:20:12, one controller. Fix job launched (6b31c76e).
+Later swap scripts: start from swap_c0038.sh.
+SAMPLING (PR #199): SAMPLING_CHECKED += tcap-q8-xhigh, quasar-iq3s/-iq2s/-q8-xhigh, gsq-iq2s-xhigh, swift-q4-xhigh, qwen4-piad-q8-xhigh,
+sabi15-q8 (cards checked). FOR THE USER: unbound-q4km-xhigh: (1) the GGUF repo pins no revision and v2.0 (2026-12-21 09:09) came out
+after the base row's TB 2.1 run, so the xhigh twin may run other weights than the ranked high row; (2) the card's llama-server example
+uses --temp 0.7 (we serve 1.0, as the base row). Left running; not to be published as the twin without a decision.
+LOW SCORES: none under 5% at the thresholds; no deferral, no cancels. IDLE: none. GPU H200 50/50, RTX 15/15; busy slots 63% (147/232).
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 23/88 trials done at 02:15 (21 pass), DeepSWE 8 parts running; publish + TB 4.1 when done.
+
+03:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 68% (167/244,
+61 jobs); queue 55.1 h (H200 40.2 h, RTX 105.1 h); no idle jobs, no orphaned sandboxes; controller 6b31c730 (386 specs), one, cycling.
+WARN 3.3 flint-q4, quasar-q2kxl-xhigh, qwen4-iq1-xhigh: cards (@ 3a53d35c, 894b53b5, 3260a77d) = serve_llama defaults ->
+rules.SAMPLING_CHECKED (PR #201); unbound-q4km-xhigh left for the user. WARN 2.6: hy41acu-adq5q4 DeepSWE parts 7-10 tok/s (expected);
+ab-pi-rest sabi15-q8 6.1 tok/s per request (long AutomationBench prompts, server healthy, tasks finishing): no action. WARN 3.7:
+effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): llama-server segfault 02:31 (exit 139), restarted, 4 trials ModelServerError
+(raman-fitting, regex-chess, reshard-c4-data, rstan-to-pystan); still running: when it ends, queue a small fix for those tasks if the
+row is not complete. WARN 3.5 (rep3-tb41 dsf-q2kxl, older commit) and 3.10 (provisional rows): by design. No swap, no cancels.
+
+03:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0338_1228 (fresh; tools/publish.py, tools/merge.py, tools/ended.py);
+PRs #203 and this note). VERIFY: PASS 18, WARN 6, FAIL 0, SKIP 2. WARN 1.1 H200 49/50 at the read (a launch gap; 50/50 + RTX 15/15 at
+04:15 and 04:50). WARN 2.6 hy41acu-adq5q4 DeepSWE parts 7-9 tok/s per request, TB 2.1 17.6; ab-pi-rest sabi15-q8 7.7 (as at 03:08, no
+action). WARN 3.3 unbound-q4km-xhigh (left for the user). WARN 3.5 rep3-tb41 dsf-q2kxl (older commit, by design). WARN 3.7
+effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): the 02:31 segfault, 4 trials ModelServerError; job STILL RUNNING (83/88 scored at 04:15)
+-> next check: when it ends and the row is < 85/88, queue effort-nemo-tb21-pi-fix for raman-fitting, regex-chess, reshard-c4-data,
+rstan-to-pystan (as the effort-*-fix suites). WARN 3.10 provisional rows (expected). No idle jobs, no orphaned sandboxes, no REASONING
+EFFORT MISMATCH. Queue 54.6 h (H200 39.7 h, RTX 104.2 h); controller 6b31c730de475a52db2e187d unchanged (one, cycling). No swap, no
+cancels. verify --only setup --publish-dir: PASS 5, WARN 4 (3.3, 3.5, 3.7, 3.10), FAIL 0.
+AUTOMATIONBENCH: board republished (publish_ab.sh, EFFORT_LABELS=1, EXTRA_SUITES): Space 61362c4b, 57 rows (+5 finished ab-pi-rest
+rows at xhigh: tcap-q8-xhigh, swift-q4-xhigh, tcap-q4km-xhigh, qwen4-piad-q8-xhigh, quasar-iq3s-xhigh), default view top 30, check_ab.js
+pass. The analysis is done (00:38): DROPPED FROM LATER CHECKS (only the board update for newly finished rows remains). Scores not here.
+PUBLISHED f3a94de0 (parent 61362c4b). Top-effort reruns ranked (runs.SUITE_ROWS effort-nemo-tb21-pi += nemo-mxfp4-max,
+effort-inkling-tb21-pi += api-inkling-xhigh; models.yaml deepswe_pi for both; PR #203): NemoChonk MXFP4 (vLLM, max) #6 76.35 (DeepSWE
+70.9 110/113, TB 2.1 81.8 88/88); Qwen4 FP8 (API, xhigh) (api-qwen4-xhigh2, fix job 6b31c76e ended 02:51) #35 64.45 (DeepSWE 56.2
+112/113, TB 2.1 72.7); Inkling 2 Mini FP4 (API, xhigh) #68 52.2 (DeepSWE 39.6 111/113, TB 2.1 64.8). Superseded -> unranked extras:
+nemo-mxfp4 (high), api-qwen4 / api-qwen4-xhigh (provider default / high), api-inkling (provider default). DeepSWE board rows from
+viz/build_rows.py keys PI-QWEN4-API-XHIGH2, PI-INK-API-XHIGH (collect_pi.py) and PI-NEMO-MXFP4-MAX (collect_pigpu.py, 13.4 H200-h;
+vllm_mem copied from the high row); score files final_v8_<key>.md; new keys only in costs_pi / costs_pigpu / tokens.json (backups
+in c0338_1228). Repeats: TB 2.1 attempt 3 of dsf-iq1s (77.45 -> 78.0, #3), muse15-nvfp4 (73.45 -> 74.4, #13), muse15mag-iq3xxs (69.2 ->
+69.85, #28). TB 4.1: later-attempt tasks; dsfgsq-iq1m joins done, dsfgsq-iq1s rerunning -> done (50/50), nemo-q8-gt "rerunning".
+index.html: note for the three reruns. GigaChat unscored_tasks restored. Memory guard ok. page_check.js local + live: no errors (hover
+overlaps on the frontier/scatter charts as before).
+LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+EFFORT RERUNS: ranked so far api-dsf-max, nemo-mxfp4-max, api-qwen4-xhigh2, api-inkling-xhigh. Running: nemo-q4-gt-max (TB 2.1 +
+DeepSWE 1-4), nemo-q8-gt-max (TB 2.1 + DeepSWE 1-4); the rest pending in effort-nemo / effort-dsf / effort-qwen4 / effort-inkling.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 25/88 scored at 04:15 (slow, ~17.6 tok/s per request), DeepSWE 8 parts running; publish and
+decide TB 4.1 (>= 20% on TB 2.1) when done.
+
+05:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 18, WARN 6, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 66% (171/260,
+63 jobs); queue 51.5 h (H200 36.3 h, RTX 102.3 h); controller 6b31c730de475a52db2e187d (386 specs), one, cycling. No idle jobs, no
+orphaned sandboxes. WARN 3.3 flint-q8/-q2/-iq1m, quasar-iq1s-xhigh: same repos and heads as flint-q4 / quasar-q2kxl-xhigh (3a53d35c,
+894b53b5) -> rules.SAMPLING_CHECKED (this PR). WARN 2.2 nemo-mxfp4 unranked (superseded by nemo-mxfp4-max): rep2/rep3 TB 4.1 running
+only, nothing pending. WARN 2.6 hy41acu-adq5q4 (DeepSWE 7-8.5, TB 2.1 15.2), ab-pi-rest sabi15-q8 6.5, flint-iq1m 15.4, flint-q2 17.8
+tok/s per request: no action. WARN 3.7 ab-pi-rest flint-q4 16/18 AutomationBench tasks at the 50-step cap (watch); 3.5 rep3-tb41
+dsf-q2kxl and 3.10 provisional rows: by design.
+NEMO SEGFAULTS (llama.cpp b13119, max effort): effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): 88 of its 89 tasks finished at 04:16
+(84 scored, the 4 ModelServerError trials of the 02:31 segfault), one trial still running (agent limit to ~11:59), so the job has NOT
+ended: no fix suite yet. Next check: once it ends and the row is < 85/88, queue effort-nemo-tb21-pi-fix (raman-fitting, regex-chess,
+reshard-c4-data, rstan-to-pystan; one H200, same serving). NEW: effort-nemo-deepswe-pi nemo-q8-gt-max-2 (6b319927): llama-server
+segfault 04:35, restarted, 4 trials ModelServerError (numba-stencil-boundary-modes, pest-character-class-coalescing,
+pwntools-tube-multiplexing, returns-validated-error-accumula*); part 1 lost pebble-durability-wait-apis to a sandbox death. 5 unscored
+so far (< the 110 needed): when parts 1-4 end, queue effort-nemo-deepswe-pi-fix for the unscored tasks. No swap, no cancels.
+
+06:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 69% (189/272,
+64 jobs); queue 49.7 h (H200 34.2 h, RTX 101.4 h); no idle jobs (nemo-q4-gt-max-3 all 28 done, uploading), no orphaned sandboxes.
+WARN 3.3 qwen4-q8-xhigh, gsq-iq3xxs-xhigh, ablit-q2-xhigh: cards (@ 3260a77d, 5b8788d1, f0341d18) = serve_llama defaults ->
+rules.SAMPLING_CHECKED (PR #206). WARN 2.2 nemo-mxfp4 (running TB 4.1 repeats only), 2.6 hy41acu-adq5q4 / sabi15-q8 / flint-q2 tok/s,
+3.7 flint AutomationBench step cap + the known nemo-q8-gt-max-2 04:35 segfault (no new one), 3.10 provisional rows: no action.
+NEMO TB 2.1 FIX: effort-nemo-tb21-pi nemo-q4-gt-max (6b318301) COMPLETED (uploaded 88 traces): 85 of 89 scored, incl. the
+excluded install-windows-3.11 -> 84/88 board tasks (< 85). Queued effort-nemo-tb21-pi-fix (PR #206; FIX_TASKS
+<scratchpad>/effort_nemo_tb21_fix.json: raman-fitting, regex-chess, reshard-c4-data, rstan-to-pystan; one H200, priority; job
+effort-nemo-tb21-pi-nemo-q4-gt-max-fix, read last by runs.first_attempt_runs). nemo-q8-gt-max DeepSWE parts 1-4 all still running
+(6b319267, 6b319927, 6b319b54, 6b31a72d): wait, then effort-nemo-deepswe-pi-fix for the unscored tasks if < 110/113.
+SWAP swap_c0608.sh (= swap_c0038.sh + PR #206 head check + effort-nemo-tb21-pi-fix checks; the effort-order check's mxfp4-first
+assertion now skips -fix suites; run script swap_c0608_run.sh adds its build line after effort-qwen4-deepswe-pi-fix and submits it
+after puli15-deepswe-pi-fix2): NEW CONTROLLER 6b32067616600d2fc6ec717d (dry 6b320648de475a52db2e85f1; ~174 KiB, 360 specs), READY
+06:49:58, sources retired 06:50:14, one controller. Later swap scripts: start from swap_c0608.sh.
+
+06:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0638_1228 (fresh; tools from c0338_1228); PRs #207 and this
+note). VERIFY: the 06:08 sweep's verify_0608.json (PASS 19, WARN 5, FAIL 0, SKIP 2; fresh) + own checks after its swap: --only
+gpus,worth PASS 12, WARN 2 (1.8 no probes in quick mode; 2.2 nemo-mxfp4 repeats running only), FAIL 0; verify --only setup
+--publish-dir PASS 6, WARN 3 (3.3 quasar-q4xl-xhigh -> rules.SAMPLING_CHECKED, this PR, same QUASAR repo head 894b53b5; 3.7 flint
+AutomationBench step caps, as before; 3.10 provisional rows), FAIL 0. H200 50/50, RTX 15/15, busy slots 69% (189/272, 06:08); queue
+48.6 h (H200 33.3 h, RTX 99.6 h); controller 6b32067616600d2fc6ec717d (one, 360 specs, cycling). No idle jobs, no REASONING EFFORT
+MISMATCH. No swap, no cancels (effort-nemo-tb21-pi-fix already queued by the 06:08 sweep).
+PUBLISHED c97481f7 (parent f3a94de0): TB 2.1 attempt 3 of Muse Uncensored Q8_0 (70.95 -> 71.35, #24 -> #21) and Q4_K_M (71.1 ->
+71.3, #23); TB 4.1: nemo-q8-gt and muse15gsq-iq2s done after their fix jobs (50/50), later-attempt tasks elsewhere; ties + speed
+rebuilt. results.json / tb21.json unchanged (live copies; GigaChat unscored_tasks kept). Memory guard ok; page_check.js local + live:
+no errors (hover overlaps as before).
+AUTOMATIONBENCH: board republished on top (publish_ab.sh, EFFORT_LABELS=1, EXTRA_SUITES): Space 3a18b206, 62 rows (+5 finished
+ab-pi-rest rows: q38fn-iq1, quasar-q2kxl-xhigh, quasar-iq2s-xhigh, gsq-iq2s-xhigh, qwen4-iq1-xhigh), default view top 30, check_ab.js
+pass. unbound-q4km-xhigh finished but is held off the board (build_ab_json.HOLD_ROWS, PR #207) until the user decides on it.
+EFFORT RERUNS: nemo-q4-gt-max: TB 2.1 ended 84/88 (fix queued), DeepSWE parts 1-3 ended, part 4 running. nemo-q8-gt-max: TB 2.1
+ended 06:07, DeepSWE part 2 ended, parts 1, 3, 4 running -> fix suite when all have ended and < 110/113. Neither ranked yet.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (56 trials scored by the scan), DeepSWE 8 parts running; not published.
+LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+
+08:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 61% (167/272,
+63 jobs); queue 46.9 h (H200 31.3 h, RTX 98.6 h); controller 6b32067616600d2fc6ec717d (360 specs), one, cycling. No idle jobs, no
+orphaned sandboxes. WARN 3.3 ablit-q4-xhigh, gsq-iq3s-xhigh, gsq-q2kxl-xhigh, quasar-q4km-xhigh, qwen4-q2-xhigh, qwen4-q4-xhigh,
+swift-fp8-xhigh: repo heads unchanged (f0341d18, 5b8788d1, 894b53b5, 3260a77d) and Swift FP8 generation_config @ b26b5795 = its card
+(temp 1.0, top_p 0.95, top_k 20) -> rules.SAMPLING_CHECKED (this PR). WARN 2.2 nemo-mxfp4 (TB 4.1 repeats running only), 2.6
+hy41acu-adq5q4 / sabi15-q8 / flint-q2 tok/s, 3.7 flint AutomationBench step caps, 3.10 provisional rows: no action. 3.7 also lists
+ab-pi-rest inkling-q2-xhigh at 37/140 AutomationBench tasks on the 50-step cap (watch).
+NEMO MAX ROWS: effort-nemo-tb21-pi-fix (6b3208a7) COMPLETED 4/4 scored -> nemo-q4-gt-max TB 2.1 88/88. nemo-q4-gt-max DeepSWE parts
+1-4 all ended: 27+28+28+27 = 110/113 scored (unscored: 3 "HF sandbox unreachable") -> complete, no DeepSWE fix; ready to rank.
+nemo-q8-gt-max DeepSWE: parts 1-3 ended (28+24+28 = 80), part 4 (6b31a72d) still running (25/28 scored, no new segfault, 0
+ModelServerError): at most 108/113 -> once it ends, queue effort-nemo-deepswe-pi-fix for its unscored tasks (part 1
+pebble-durability-wait-apis; part 2 numba-stencil-boundary-modes, pest-character-class-coalescing, pwntools-tube-multiplexing,
+returns-validated-error-accumula*; plus any in part 4). No new NemoChonk llama-server segfault. No swap, no cancels.
+
+2026-12-28 ~08:00-08:50 USER DECISION: NEUTRINO-2 IN THE INDEX WITH DEEPSWE 0 (user: "Give it a score of 0 and include it in
+the index"; helper, scripts <scratchpad>/cn2_1228). OVERRIDE (PR #211): scripts/build_leaderboard/runs.py
+DEEPSWE_UNGRADED_AS_FAILED = {"neutrino2": reason}; grading.ungraded_as_failed counts the 61 ungraded DeepSWE tasks as 0, so
+DeepSWE is 0.0 over 113, Wilson [0.0, 3.3] (as LFM3's 0/113); deepswe_graded_tasks stays 52, deepswe_counted_failed 61.
+build_index_json ranks such a row past the 110-task DeepSWE gate (rank_exception = the reason; TB 2.1's 85 still applies);
+grade_results_json gives the DeepSWE board row the same rule. Only neutrino2; a user decision per row, never a default.
+n2-deepswe stays off the queue (never relaunch). models.yaml neutrino2 deepswe_pi: true (TB rows link to its Pi board row).
+PUBLISHED 8de249dd (parent 3a18b206; index.json, ties.json, results.json, tb21.json, index.html from the live files, Neutrino-2
+only, every other row/field/note kept): Neutrino-2 1.45 bpw (fermion, high) index 6.4 [2.8, 10.4], #91 of 97 ranked (11
+unranked); DeepSWE 0.0 [0.0, 3.3], TB 2.1 12.8 [5.6, 20.0]. PROVISIONAL with effort_top xhigh: the existing effort logic reads
+its base model Inkling 2 Mini (top xhigh) while it ran at high; TOP_EFFORT unchanged (the 20:45 note lists Neutrino as having
+no effort setting: left for the user). Moved down one rank: Muse Uncensored IQ2_XXS 92 -> 93, LFM3 Q8_0 91 -> 92, BF16 93 -> 94,
+QAD-Q4_0 94 -> 95, NVFP4 95 -> 96, Q4_K_M 96 -> 97. DEEPSWE BOARD: row added (the page lays an index row over its DeepSWE board
+row, so without it the index row would not show; scored-0 rows such as LFM3's 0/113 are on the board): "Neutrino-2 1.45 bpw
+(fermion, high, Pi)", 0 passed, pass rate 0.0 [0.0, 3.3] over 113, graded 52, counted_failed 61, cost $196.55 = 50.4 GPU-h
+(2 H200 + 2 RTX PRO 6000 to the 09:29 cancel), $3.854 per task over the 51 tasks the run finished, 206.6 agent min, 431,858
+output tokens per task (46 traces, Inkling 2 Mini tokenizer: 58.6% reasoning), context_tokens 131072, fermion_mem from its TB
+row. Row note (DS_ROW_NOTES): "DeepSWE scored 0: the run was stopped early by our decision at 52 of the 113 tasks graded, with
+0 passed (47 of them ran to the agent time limit repeating identical tool calls); the remaining 61 tasks are counted as
+failed." Credit "Neutrino-2 by Fermion Research" kept. ties rebuilt from the 06:38 build's outcomes (which made the live index)
++ Neutrino-2's; only the 9 rows next to it changed. Memory guard ok; verify --only setup FAIL 0; page_check.js local + live
+('Neutrino'): no errors, hover 5/5 confirmed, no description text in downloads.
+NOTE: a full index rebuild at 08:24 also showed 3 DSF GSQ-RCO rows (iq2xxs, iq1m, iq1s) with TB 2.1 0/88 (unranked) and
+Muse Uncensored IQ3_S_RCO TB 2.1 77.8 -> 78.4; not published here (Neutrino-2 only), for the next check to look at.
+DECISION (user 2026-12-28: "remove the provisional mark for Neutrino-2"): Neutrino-2 has no effort setting; never provisional (harbor_hf/reasoning_effort.py NO_EFFORT_ROWS; Inkling's top level xhigh unchanged for the other rows; verify 3.10 skips it).
+2026-12-28 MONITOR EFFORT: eval-jobs-monitor Effort column on every row (was blank without REASONING_EFFORT): REASONING_EFFORT, else the model template default from reasoning_effort.received ("none" without an effort setting, "default (provider)" for API rows, "?" unknown); harbor_hf/monitor_effort.py + effort_table.json (scripts/build_monitor_effort.py) uploaded to the Space, rebuild after adding a model.
+
+09:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0938_1228 (fresh; tools from c0638_1228, merge.py new); PRs
+#215, #216 and this note). VERIFY (verify_0938.json): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 61%
+(162/264, 63 jobs); queue 45.2 h (H200 29.1 h, RTX 98.6 h); controller 6b32067616600d2fc6ec717d (360 specs), one, cycling. No idle
+jobs, no orphaned sandboxes, no REASONING EFFORT MISMATCH. WARN 2.2 nemo-mxfp4 (TB 4.1 repeats only), 2.6 hy41acu-adq5q4 /
+sabi15-q8 / flint-q2 tok/s, 3.3 unbound-q4km-xhigh (its effort-qwen4-tb21-pi job is running; left for the user, off every
+board), 3.7 flint + inkling-q2-xhigh AutomationBench step caps, 3.10 provisional rows: no action. No swap, no cancels.
+GSQ-RCO TB 2.1 ANOMALY (08:24 full rebuild in cn2_1228: dsfgsq-iq2xxs / -iq1m / -iq1s TB 2.1 0/88): ROOT CAUSE runs.suite_entries'
+fallback for a checkout without queue/ (gitignored; the cn2 build ran from a fresh worktree) rebuilt n3-tb21-pi from queue_suites
+but ignored models.yaml `parts`, so the three 4-part rows read one run n3-tb21-pi-<row> that does not exist. FIX PR #215: the
+fallback emits <row>-1..N as the queue files do (test_parted_rows_read_every_part_without_queue_files; every non-fix suite's
+fallback keys now cover its queue file). This check's build (wt with queue/ copied from <scratchpad>/wt, at #216) reproduces live
+for every unchanged row: index.json differs from live only in nemo-q4-gt-max (new), nemo-q4-gt (-> unranked extra),
+muse15ac-iq3srco, the ranks of dsfgsq-iq2xxs (5 -> 6) and nemo-mxfp4-max (6 -> 7), and meta. Muse Uncensored IQ3_S_RCO 77.8 ->
+78.4 is legitimate: TB 2.1 attempt 3 rep3-tb21-pi-muse15ac-iq3srco (ended 07:53, 86/88 scored, 79.1).
+PUBLISHED 9999ed2f (parent 7901987a): nemo-q4-gt-max ranked (runs.SUITE_ROWS effort-nemo-tb21-pi, PR #216): NemoChonk UD-Q4_K_XL
+(llama.cpp, max) #5 76.5 [70.7, 81.9] (DeepSWE 65.5 110/113, TB 2.1 87.5 88/88); nemo-q4-gt (high, was #7 75.9) -> unranked
+extra. DeepSWE board row "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max, Pi)" from viz/build_rows.py key PI-NEMO-GT-Q4-MAX
+(collect_pigpu.py, 32.7 H200-h, $1.448/task; score file final_v8_PI-NEMO-GT-Q4-MAX.md, 72/110 passed); experts_gb from the high
+row; new key only in costs_pigpu / tokens.json (backups in c0938_1228). Muse Uncensored IQ3_S_RCO 68.25 -> 68.55 (#32). TB 4.1:
+later-attempt tasks (rep2 nemo-mxfp4 ended 08:33); dsfgsq-iq2xxs joins as rerunning (48/50, tb41-res fix running). index.html:
+one methodology note for the rerun. Ties + speed rebuilt (ties changed only next to the moved rows). GigaChat unscored_tasks
+restored. Memory guard ok; verify --only setup --publish-dir PASS 6, WARN 3, FAIL 0; page_check.js + check_ab.js local and live:
+no errors (one hover overlap on the tokens chart, next to the MXFP4 max point).
+AUTOMATIONBENCH: board republished (publish_ab.sh with EFFORT_LABELS=1 set in the environment; without it labels read "default"):
+Space 7901987a, 67 rows (+5 finished ab-pi-rest rows: quasar-iq1s-xhigh, lfm3-q80, lfm3-bf16, lfm3-qadq40, lfm3-q4km), default
+view top 30, check_ab.js pass, unbound-q4km-xhigh still held. Scores not here.
+EFFORT RERUNS: ranked api-dsf-max, nemo-mxfp4-max, api-qwen4-xhigh2, api-inkling-xhigh, nemo-q4-gt-max. nemo-q8-gt-max: TB 2.1
+89/89 scored (88/88 board, no TB fix); DeepSWE parts 1-3 ended, part 4 (6b31a72d) on its last trial at 10:16 -> 108/113 scored,
+unscored exactly pebble-durability-wait-apis, numba-stencil-boundary-modes, pest-character-class-coalescing,
+pwntools-tube-multiplexing, returns-validated-error-accumula*. NEXT CHECK: once part 4 ends, queue effort-nemo-deepswe-pi-fix
+(FIX_TASKS <scratchpad>/effort_nemo_deepswe_fix.json, plus any part-4 gap; model on effort-nemo-tb21-pi-fix, one H200, priority).
+Running: effort-qwen4-tb21-pi (21 rows), effort-dsf-tb21-pi dsf-q2kxl-max.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (72 trials scored); DeepSWE parts 1-4, 6, 7 ended, 5 and 8 running; not
+published. LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+
+2026-12-28 ~10:45-11:41 USER DECISION: QUEUE THE SPACE REQUESTS (user: "Yeah you can", the seven models of the 2026-12-28
+discussion review; helper, scripts <scratchpad>/req1228). PR #218 (rows, rq-probe, VLLM_PREBENCH_ARGS, memory, sampling), PR #219
+(effort-nemo-deepswe-pi-fix). Rows (models.yaml, revisions pinned, top effort; check_template exit 0 = keep; sampling ->
+rules.SAMPLING_CHECKED): sabi15-q4km (#82, sabicap Q4_K_M @ 87a26989, LoopRes build, H200, xhigh; min VRAM 43.4 / unified 44.1 /
+experts 0), qwen4ora-3p5 (#96, Ora 3.5bpw @ 9ec7eff2, RTX, xhigh; 21.6 / 34.1 / 12.56), muse15hadrian-iq3s (#58, Hadrian
+Compact-IQ3_S @ 4912bfa1, image llama.cpp b13119: same arch, llama4 pre-tokenizer, template and standard quant types as Ora
+3.1bpw, so no b13649 build; RTX, xhigh; 14.5 / 15.1 / 0 at 131k), qwen4sl-nvfp4 (#77, shardiolabs @ 220667f9, vLLM qwen4 image,
+RTX, xhigh), qwen4gqx-nvfp4fp8 (#87, GargantuaLabs GQX @ 17662b9a, ModelOpt MIXED_PRECISION, RTX, xhigh), breadchonk-mxfp4
+(#105, chleba @ 9679b113, served exactly as nemo-mxfp4-max (tekken/params identical to the base), H200, max). vLLM memory:
+vllm_memory.CHECKPOINTS. Licences: Apache 2.0; breadchonk Mistral 5 ecosystem licence s.3(a) allows internal evaluation.
+PROBES: shared with sibling rows (same engine, base model, template): sabi15-q4km <- sabi-probe/sabi15-q8, qwen4ora-3p5 <-
+qwen4ora-2p6, muse15hadrian-iq3s <- muse15ora-3p1, qwen4sl-nvfp4 <- nvfp4, breadchonk-mxfp4 <- nemo-mxfp4-max. GQX gets its own:
+rq-probe (job rq-probe-qwen4gqx-nvfp4fp8, 1 RTX, priority, bench_openai.py at 1/4 requests via VLLM_PREBENCH_ARGS + the 8
+sabi-probe TB 2.1 tasks). Its rq-* specs are OFF while queue_suites.RQ_PROBE_GATE is True. NEXT CHECK: when the probe ends and
+passes (loads, preflights keep/xhigh, no empty/unparsed replies, sane score vs nvfp4-xhigh, >= ~20 tok/s per request at 4), set
+RQ_PROBE_GATE = False (PR) and swap; if it fails, leave it off and report.
+NOT QUEUED: #24 RedHatAI/Qwen4-35B-A3B-NVFP4 @ 6d56278d: its chat_template.jinja is a generic "<|user|>" template (no tools, no
+thinking; check_template: strip) and tokenizer_config.json has none, so vLLM would not serve Qwen4's template; needs a vLLM
+served-template override + probe (user's call).
+FULL RUNS: rq-tb21-pi / rq-deepswe-pi (requests tier, 4 DeepSWE parts of the 113, ROW_TASKS row_tasks_rq.json += the six rows):
+25 specs launchable now (GQX's 5 gated). Est.: sabi15-q4km ~45 H200-h, breadchonk ~18 H200-h, ora 3.5 ~20, hadrian ~22, sl ~22,
+gqx ~22 RTX-h (+ probe ~1-2). TB 4.1 / AutomationBench later by the usual rules.
+NEMO-Q8 DEEPSWE FIX: part 4 (6b31a72d) COMPLETED; harbor_hf.scoring over parts 1-4 = 108/113, unscored exactly the 5 of
+<scratchpad>/effort_nemo_deepswe_fix.json -> effort-nemo-deepswe-pi-fix (job effort-nemo-deepswe-pi-nemo-q8-gt-max-fix, 1 H200,
+priority, pebble/pwntools on cpu-xl).
+SWAP swap_rq1228.sh (= swap_c0608.sh + PR #218/#219 head checks + rq1228 checks; hy41ac/c0608 adjacency checks accept the new
+suites) via swap_rq1228_run.sh (rq-probe built/submitted after hy41ac-probe; effort-nemo-deepswe-pi-fix after
+effort-nemo-tb21-pi-fix): NEW CONTROLLER 6b324a8ede475a52db2edf2c (dry 6b324a5fde475a52db2edee0; ~175 KiB, 362 specs), READY
+11:40:38, sources retired 11:40:54, one controller. Head included PR #220 (rq-rep*dsf suites: NOT in the submit list; their
+helper adds them). Later swap scripts: start from swap_rq1228.sh.
+MONITOR: effort_table.json rebuilt (+4 repos) and uploaded to OpenEvals/eval-jobs-monitor (beaf1df7, parent 29429292).
+
+- 2026-12-28 ~12:30 UTC, USER DECISIONS: (1) "merge PR #222" -> merged (Pi retries 10x with 2 s doubling backoff capped at 60 s, ~6 min, so trials
+  survive llama-server restarts; serve_llama.sh copies the last 150 server-log lines into the job log as LLAMA_CRASH_LOG before each restart;
+  new jobs only). Segfault diagnosis: $S/nemo_segfault_1228.md (general llama-server CPU-side crash under concurrent long prompt processing
+  + cancels, not NemoChonk-specific; no build change). (2) "keep breadchonk off for now": breadchonk-mxfp4 (#105, Mistral 5 ecosystem
+  licence, publishing rights unclear) keeps running but stays OFF every board (index, DeepSWE, TB 2.1/4.1, AutomationBench) until the user
+  clears the licence. Treat it like unbound-q4km-xhigh: never add it to runs.SUITE_ROWS or publish its scores.
+
+2026-12-28 ~11:55 DSF PAIRED TEST (user: "Yes, sounds good": free paired test, then 2 API attempts if unclear). Question: is
+dsf-q2kxl (#1 81.4, 3 attempts) really above api-dsf-max (#2 78.9, 1 attempt)? Per-task outcomes per attempt from the traces
+datasets (same grading as build_index_json; scripts <scratchpad>/pairtest). Index-level difference = (DeepSWE diff + TB 2.1 diff)/2
+over the tasks both graded (DeepSWE 110-112, TB 2.1 86-87), 20k bootstrap / sign-flip permutations:
+(a) q2kxl attempt 1 vs api-dsf-max: McNemar DeepSWE 18 vs 8 discordant (p 0.076), TB 2.1 6 vs 6 (p 1.0), pooled 24 vs 14
+(p 0.14); index +4.5 [-1.4, +10.5], p 0.14. Attempts 2 and 3 alone: +1.2 [-5.1, +7.6] and +1.0 [-5.2, +7.2].
+(b) q2kxl mean of 3 vs api-dsf-max: DeepSWE +4.3 [-2.5, +11.6], TB 2.1 +0.4 [-7.3, +8.1], index +2.35 [-2.9, +7.8], p 0.39.
+Also vs api-dsf-max: api-dsf (default, 3 att.) +2.0 [-3.1, +7.2]; dsf-iq1s -1.1; dsf-iq2xxs -1.3 (all n.s.). q2kxl vs api-dsf
+(both 3 att.): +0.4 [-3.1, +3.8], p 0.84.
+(c) Attempt-to-attempt SD of a single-attempt index: q2kxl 1.8 (83.4 / 80.1 / 80.5), api-dsf 2.3, iq1s 2.0, iq2xxs 3.2; pooled 2.4.
+(d) TB 2.1 max vs provider default: api-dsf-max 82.8 vs api-dsf 86.7 (3 att.; 89.8 attempt 1). Tasks the default passes in most
+attempts and max failed (financial-document-processor, large-scale-text-editing, sanitize-git-repo, torch-tensor-parallelism,
+video-processing, make-doom-for-mips, ...): none hit the agent time limit or context; 0 AgentTimeoutError / context errors in the
+max run, 4 trials with a 32k-output "length" stop, 8 compactions (6 in make-doom). Max used ~2x the input tokens (120M vs 61M).
+Infra: max TB 2.1 21 trials lost to provider 429s (rerun in -fix; bn-fit-modify still ungraded), DeepSWE 105 (rerun in -fix-1/-2).
+VERDICT: unclear (the interval includes 0): the 2.5-point gap is within one attempt's noise. DECISION: PART 2 queued.
+api-dsf-max cost per attempt from its tokens (827M in, 797M cached, 13.1M out over both benchmarks, incl. 429-lost trials):
+~$21-30, so ~$45-60 for two (approved ~$50). PR #220 (queue_build job_prefix; suites rq-rep{2,3}dsf-{tb21,deepswe}-pi,
+api-dsf-max only, cpu-basic, N_CONCURRENT=4, DeepSWE in 2 parts of <= 57, requests tier, not priority). Swap swap_dsfrep.sh /
+swap_dsfrep_run.sh (from swap_rq1228, every check kept; the c1020 submit-list regex now includes the 4 suites): dry run (STOP_BEFORE_
+SUBMIT) ok, controller 6b324a8ede475a52db2edf2c -> 6b324e35de475a52db2ee6d5 (367 specs, request ~176 KiB, READY, Sources
+retired, one controller). Jobs (11:56): rep2-tb21-pi-api-dsf-max 6b324e7b16600d2fc6ecdbfa, rep2-deepswe-pi-api-dsf-max-1/-2
+6b324e7b16600d2fc6ecdbfc / 6b324e7b16600d2fc6ecdbfe, rep3-tb21-pi-api-dsf-max 6b324e7bde475a52db2ee738, rep3-deepswe-pi-api-dsf-max-1/-2
+6b324e7b16600d2fc6ecdc00 / 6b324e7bde475a52db2ee73a. The boards read them as attempts 2 and 3 (runs.deepswe_runs / tb21_runs).
+Also note: dsf-q2kxl-max (effort-dsf) is running; once ranked it supersedes dsf-q2kxl (high), so the #1/#2 comparison will change.
+
+2026-12-28 ~12:05 USER DECISION: NO NEW MODELS; COVER THE EXISTING ROWS; AUTOMATIONBENCH INTO THE INDEX (user, verbatim: "We should
+also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b (absolutely no need to evaluate that one), we
+need to evaluate all existing models on the benchmarks we have, ensure we can include AutomationBench in the index. That should be
+our main priority right now").
+- STANDING RULE: no new model rows (models.yaml, queue suites, Space requests) until the user says otherwise. Space requests
+  are noted, not queued.
+- breadchonk-mxfp4 dropped by the user: all its specs are off (RQ_1228_OFF), it has no AutomationBench, and its models.yaml row
+  stays but is marked off. It had never launched; nothing was cancelled.
+- The other RQ_1228 rows are off too: sabi15-q4km, qwen4ora-3p5, muse15hadrian-iq3s, qwen4sl-nvfp4, qwen4gqx-nvfp4fp8, and the
+  GQX rq-probe (finished on its own 12:01).
+  - Cancelled 12:31, about 30 min old: rq-tb21-pi__muse15hadrian-iq3s 6b325086de475a52db2ee9c4 and rq-tb21-pi__qwen4ora-3p5
+    6b32502716600d2fc6ecde9e, plus their 8 live sandboxes. Both were launched by the old controller just before the swap.
+  - Kept: hy41acu-adq5q4 (an earlier request, not RQ_1228) and the rq-rep{2,3}dsf api-dsf-max repeats (PR #220, approved).
+- New queue order, PR #225 (scripts/queue_suites.py; verify check 2.8 = rules.QUEUE_ORDER):
+  1. fix suites;
+  2. AutomationBench coverage at top effort: ab-pi-top30 / -frontier / -rest (ab-pi-rest now in index order);
+  3. ab-pi-eff: 22 GPU rows whose AutomationBench ran only at high, rerun at the top-effort twin. This supersedes the 12-27 ~21:45
+     "keep the AutomationBench high rows" decision for index purposes; the user should confirm;
+  4. effort-nemo / -dsf / -qwen4 / -inkling DeepSWE + TB 2.1 reruns;
+  5. ab-pi-rep2 and 6. ab-pi-rep3 (89 top-effort GPU rows each, attempts 2 and 3);
+  7. TB 4.1 gaps for rows with TB 2.1 >= 20%: gap2, gap3 (new: qwen4ora-2p6-xhigh, sabi15-q8), gapnanb;
+  8. rep2 / rep3;
+  9. requests (rq-*, incl. the rq-rep{2,3}dsf API repeats) and the rest.
+- What gets no AutomationBench, and why:
+  - unbound-q4km-xhigh and breadchonk are held off the boards;
+  - sa27-* are OFF_QUEUE;
+  - neutrino2 and the API rows (api-dsf-max ~$15-20 at max, api-glm54 ~$54, api-qwen4-xhigh2 and api-inkling-xhigh cost
+    unknown) were not queued: the user decides. API cost queued here: $0.
+  - Serving is unchanged per row: the existing AutomationBench settings (N_CONCURRENT 4; 6 on 2-GPU DSF; 16 for vLLM FP8), Pi,
+    on H200 or RTX PRO 6000 only.
+- Swap: swap_abidx.sh / swap_abidx_run.sh, from swap_dsfrep.sh with every check kept. The order assertions were moved to the new
+  order, and new checks confirm the RQ_1228 and breadchonk specs are off and the new suites are in, at top effort and in category
+  order. Dry run (STOP_BEFORE_SUBMIT) ok.
+  - Controller 6b324e35de475a52db2ee6d5 -> 6b3255bcde475a52db2ef327 (542 specs, request ~187 KiB, READY, Sources retired, one
+    controller).
+  - At 12:38: H200 50/50, RTX 15/15. verify: 2.8 PASS; 2.4 FAIL only for the two rq jobs, which were then cancelled.
+- Coverage summary (97 ranked rows; matrix <scratchpad>/coverage_1228.csv and .md):
+  - DeepSWE >= 110 and TB 2.1 >= 85 on every row except neutrino2 (decided);
+  - 47 rows provisional (11 in the top 30), each with its effort twin queued;
+  - AutomationBench at top effort: 43 done, 11 running, 23 only at high, 19 none (16 pending in ab-pi-rest; sa27 x2 and
+    neutrino2 need the user). Top 30: 16 done, 10 only at high, 4 none. Every row has 1 attempt.
+- Estimate (GPU-h still to run):
+  | stage | H200-h | RTX-h |
+  |---|---|---|
+  | ab-pi-rest | ~60 | ~95 |
+  | ab-pi-eff | ~430 | ~95 |
+  | effort reruns | ~1,560 | ~730 |
+  | ab-pi-rep2 | ~615 | ~270 |
+  | ab-pi-rep3 | ~615 | ~270 |
+  | TB 4.1 gaps | ~25 | ~80 |
+  | total | ~3,300 | ~1,530 |
+
+  That is about 75 h of full use at the caps. AutomationBench at top effort for every ranked GPU row (1 attempt) should be done
+  about 2026-12-30; the long pole is the seven 2-GPU DeepSeek -max jobs, about 35 h each. 3 attempts: about 2027-01-01. The index
+  definition is unchanged; adding AutomationBench to it is the user's call once coverage is complete.
+
+12:38 CHECK (2026-12-28, scheduled helper; scripts <scratchpad>/c1238_1228, tools from c0938_1228; no code PR, this note only).
+No queue change and no swap (another helper held swap.lock and installed the AutomationBench-first order, controller 6b3255bc).
+VERIFY (verify_1238.json, 12:39): PASS 18, WARN 6, FAIL 0, SKIP 2; H200 50/50, RTX 15/15; busy slots 64% (157/244, 61 jobs);
+queue 442 pending (H200 88 h, RTX 216 h); one controller, cycling; no idle jobs, no orphaned sandboxes; 2.8 queue order PASS.
+WARNs: 2.2 nemo-q4-gt repeats while unranked; 2.3 qwen4ora-2p6-xhigh no TB 2.1 yet; 2.6 hy41acu-adq5q4 / sabi15-q8 / flint
+tok/s; 3.3 sampling infos; 3.7 flint step caps, gap2-tb41-pi nemogsq-iq2xs one server crash (job predates PR #222, no
+LLAMA_CRASH_LOG), and NEW: api-dsf-max repeats (rq-rep2dsf / rq-rep3dsf, launched 11:56 on a pre-#222 GIT_REF) lost trials to
+OpenRouter upstream 429s: rep2-deepswe-pi-api-dsf-max-1 COMPLETED 27/57 scored (30 errored, all 429), rep3-deepswe-pi-api-dsf-
+max-2 COMPLETED 27/56 (29, all 429); task lists <scratchpad>/c1238_1228/<job id>.unscored.txt; the other four parts are still
+running with the same pattern. Their attempts 2-3 stay unpublished until complete (fix suite needed; reported to the orchestrator).
+PUBLISHED 2822b3c9 (parent 857a7361): TB 2.1 attempt 3 (88, 87, 88 scored) for Muse-Glimmer UD-Q5_K_XL 74.8 -> 75.9 (#12 -> #8),
+UD-Q5_K_M 74.95 -> 75.6 (#11 -> #9), GSQ-RCO IQ3_S 72.25 -> 73.3 (#19 -> #16); six rows between them down 1-2 places, scores
+unchanged. Full rebuild diffed against live: no other row changed except api-dsf-max, whose partial repeat runs the build listed
+(deepswe_runs / attempt_scored only; index unchanged): kept at its live row. TB 4.1: dsfgsq-iq2xxs done 49/50 (34.7), Muse Ora
+3.1bpw joins (gap2, 49/50, 30.6), later-attempt tasks. Ties rebuilt (changes next to the moved rows only); speed, results.json
+(GigaChat unscored_tasks kept), tb21 rows, index.html and methodology.html unchanged (maker colours kept). Memory guard ok;
+verify --only setup --publish-dir PASS 6, WARN 3, FAIL 0; page_check.js, check_ab.js and check_fam.js live: no errors (two
+hover overlaps next to the Q5_K_XL point on the time/tokens charts).
+AUTOMATIONBENCH: dry run 67/67 rows, identical to live (meta only): not republished.
+EFFORT RERUNS: nemo-q8-gt-max DeepSWE fix (effort-nemo-deepswe-pi-fix) still pending, so not ranked. dsf-q2kxl-max TB 2.1 77
+scored (running), DeepSWE pending. effort-qwen4-tb21-pi: 21 rows running, swift-fp8-xhigh done; quasar-q8-xhigh DeepSWE
+running. Hy4.1 Uncensored: DeepSWE parts all ended; TB 2.1 82 scored (running, well above 20%); not published.
+gap2-tb41-pi nemogsq-iq2xs (6b311f9b) still running (46/50 finished; unscored so far retro-console-soc (sandbox endpoint error),
+uefi-bootkit (503 Loading model)); hits its 24 h limit at ~14:24. GQX probe completed 12:02: gate stays closed (user: no new
+models). LOW SCORES (scan_all): none under 5%; no deferral, no cancels.
+
+### 2026-12-28 ~13:45 UTC: quant pruning, queue order (TB 4.1 last), top-effort repeats (controller 6b326756)
+USER (~13:10): "I'm also wondering, we probably don't need to include every single quant, we can throw away low performing
+ones/not close to Pareto frontier from it". (~13:15): "You can drop GigaChat4 and Neutrino-2. I hope also Nambeige is
+included". (~13:35): "given that the index will consist of DeepSWE, TB 2.1 and AutomationBench, I'd move TB 4.1 evals to the
+last in the priority list" and "we want repeated attempts of models on DeepSWE + TB 2.1 before we want repeated attempts on
+AutomationBench (and TB 4.1 lastly)".
+RULE (local ranked rows; API rows are reference only, no GPU runs): keep a row if (a) live top 30; (b) on or within 5 index
+points of the index-vs-min-memory frontier (VRAM, unified for MLX; the page's stair frontier); (c) best row of its base model;
+(d) within 5 points of the index-vs-agent-time or -cost frontier; (e) user-requested (Pulsar 1.5, Hy4.1 Uncensored). Scored
+at the published (top-effort where it exists) index @ Space 857a7361, re-checked @ a3bde20b: same result at 3 and at 5 points:
+93 local rows, 50 kept, 43 dropped (+ GigaChat4 x2 unranked) - applied at 5. User: GigaChat4 and Neutrino-2 dropped whatever
+the rule says; Nanbeige4.3 bf16 kept (c), its AB attempt 1 running, attempts 2/3 queued; its Q8/Q4 rows dropped.
+Per-row table: scratchpad pruned_1228.csv. Nearest dropped rows are 10.6-12.8 points off every frontier.
+APPLIED (PR #227): scripts/queue_suites.py PRUNED_1228_ROWS (45) / PRUNED_1228 (228 PENDING specs: ab-pi-rest 9, ab-pi-eff
+11, ab-pi-rep2/3 39+39, effort reruns 127, TB 4.1 gaps 3) in OFF_KEYS. Nothing cancelled: 30 running jobs of dropped rows
+(ab-pi-rest 8, effort-qwen4-tb21 21, quasar-q8-xhigh DeepSWE 4 parts... see verify 2.4 INFO) finish; their DeepSWE twin parts
+are pruned, so Qwen4-family twins stay provisional at high. Nothing removed from the Space. Est. saved ~2,610 H200-h + ~1,040
+RTX-h (verify logic.spec_gpu_hours).
+ORDER (PR #228, rules.QUEUE_ORDER, check 2.8): fixes (not TB 4.1) > AB coverage > ab-pi-eff > effort nemo/dsf/qwen4/inkling >
+DeepSWE+TB 2.1 repeats (rep2/rep3 + new rep{2,3}top) > ab-pi-rep2 > ab-pi-rep3 > all TB 4.1 > rq-*. rep{2,3}top-{deepswe,
+tb21}-pi: attempts 2 and 3 at the top effort for the 13 top-30 rows ranked by their effort twin (job names rep{n}-<bench>-pi-*;
+~1,070 H200-h + ~680 RTX-h). Verify 2.2 accepts them only for top-30 base rows (PR #232).
+12:38 CHECK ITEMS (PR #231): rq-rep2dsf-deepswe-pi-fix (30 unscored DeepSWE tasks, cpu-basic) launched 13:44 as
+rep2-deepswe-pi-api-dsf-max-fix; rq-rep3dsf-deepswe-pi-fix (29 tasks) held by RQ_REP_DSF_SERIAL until it ends (one at a time;
+~$4-6 each). Hy4.1 Uncensored TB 4.1 in gap3-tb41-pi (TB 4.1 stage); gap3-tb41-pi added to the TB 4.1 board suites.
+nemo-q8-gt-max DeepSWE fix still first (running). gap2 nemogsq-iq2xs fix left for the 15:38 check.
+SWAP: controller 6b326756de475a52db2f14f9 (dry 6b32672716600d2fc6ed0df5) replaced 6b3255bcde475a52db2ef327: READY 436 specs,
+Sources retired, one controller, request ~186 KiB. After: H200 50/50, RTX 15/15, no other GPU flavors. verify worth: FAIL 0.
+REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 132/85, ab-eff 231/59, effort 693/389, index repeats
+1,069/805, ab-rep2 529/648, ab-rep3 529/648, TB 4.1 141/367. ETAs (65 GPUs with RTX spill onto H200): AB attempt 1 for all
+kept rows ~Dec 29 evening (last ab-pi-eff jobs launch within hours, ~24 h each); DeepSWE/TB 2.1 at 3 attempts for the top 30
+~Dec 30-31; AB at 3 attempts ~Jan 1; TB 4.1 after.
+
+### 2026-12-28 ~14:30 UTC: automatic reruns of crashed tasks merged OFF (PR #235, supersedes #93)
+
+The user approved (~14:10): merge #93 with the feature switched off. #235 is #93 rebased by hand onto this branch. Nothing
+changed in the running controller (6b326756) or the queue, and `AUTO_RERUN` is not set anywhere. Turning it on is **the
+user's call**: at a controller handoff, `AUTO_RERUN=1 python scripts/consolidate_queue.py stage ...`, previewed first with
+`python scripts/gpu_queue.py reruns CONTROLLER_ID` (docs/QUEUE_HANDOFF.md). With it on, ungraded tasks of ended jobs rerun
+as `<job>-auto1`, then `-auto2`, and the builders read `-auto<n>` after the run. Safeguards (user-agreed):
+(a) never a spec that costs money, i.e. an API row served by an inference provider (PROVIDER / OpenRouter / router env, a
+non-local *BASE_URL, an api- key, or cpu-basic with no GPU); (b) never a spec that is off or held (OFF_KEYS incl. PRUNED_1228
+and RQ_REP_DSF_SERIAL, PRUNED_1228_ROWS, RQ_1228, breadchonk, OFF_QUEUE, HOLD_ROWS unbound-q4km-xhigh), sent as
+AUTO_RERUN_SKIP; no list, no reruns. Each rerun launches at its parent's queue position (TB 4.1 stays last) under the GPU caps.
+Preview at merge (launched nothing): 3 reruns (gap2-tb41-pi nemogsq-iq2s 8 tasks, rq-tb21-pi hy41acu-adq5q4 1, ora-puli-tb21-pi
+muse15ora-31bpw qemu-startup), 5 Puli 30B jobs HELD (no task finished), 1 skipped by (b) (ab-pi-rest__inkling-q8-xhigh).
+
+### 2026-12-28 ~15:05 UTC: tied quants get no new work (TIED_1228, PR #238; controller 6b3279fa)
+USER (~14:40, after the question about re-evaluating NemoChonk GSQ-RCO IQ2_S vs IQ2_XXS when they score the same): "yes,
+apply the tied-quant rule".
+RULE: for each pair of kept local ranked rows of one base model (across engines) where S needs less minimum memory than L
+(VRAM; unified for MLX-only rows), L is DOMINATED when the bootstrap 95% CI (10k resamples of tasks) of the paired index
+difference L - S over the tasks both graded (each task averaged over the attempts each row has; graded as build_index_json)
+includes 0 or lies below it. Same effort only: two high rows awaiting their top-effort rerun = "provisional comparison"; a
+top-effort row vs a high row = undecided, nothing dropped. Never dropped: best row of its model (rule (c) of the 13:45
+pruning, results.json family), user-requested rows (Puli 1.5, Hy4.1 Uncensored, Nanbeige bf16v), rows on the memory frontier.
+Data: live index.json (13:00) + traces as of ~14:45. 265 pairs: 98 dominated, 31 tied but L kept (exception), 125 L better,
+11 undecided. Per-pair table: scratchpad tiedquant_1228.csv.
+DROPPED (21 rows; nearest smaller quant that ties it, L - S [95% CI]):
+- DeepSeek-V4.1-Flash (provisional, high): UD-IQ2_XXS by GSQ IQ2_XXS +1.26 [-2.84, 5.44]; GSQ IQ2_XXS by UD-IQ1_S -1.60
+  [-5.36, 2.13].
+- NemoChonk-Nano (provisional, high): UD-Q8_K_XL by GSQ IQ3_S +0.23 [-3.33, 3.70]; GSQ IQ3_S by IQ3_XXS +1.14 [-2.28, 4.55];
+  IQ3_XXS by IQ2_S +3.34 [-0.30, 7.08]; IQ2_S by IQ2_XS -3.50 [-7.57, 0.49]; IQ2_XS by IQ2_XXS +3.46 [-0.28, 7.21]. At max:
+  MXFP4 (vLLM) by UD-Q4_K_XL -0.09 [-5.68, 5.42]. GSQ IQ2_XXS keeps the family's GSQ max rerun.
+- Muse Glimmer 1.5 (xhigh): Q8_0 by UD-Q5_K_XL -0.60 [-4.38, 3.15]; UD-Q4_K_XL by GSQ IQ3_S -2.06 [-5.50, 1.41]; meta NVFP4
+  (vLLM) by AtomicChat Q4_K_M +1.61 [-2.17, 5.44]; AtomicChat Q8_0 by UD-Q5_K_XL -4.57 [-8.15, -1.03]; AtomicChat Q4_K_M by
+  UD-Q4_K_XL +0.07 [-3.33, 3.48]; AtomicChat IQ3_S_RCO by GSQ IQ3_XXS -2.87 [-6.30, 0.60]; AtomicChat IQ3_XXS by Magnitude
+  IQ3_XXS -6.20 [-10.12, -2.43]; Magnitude IQ3_XXS by AtomicChat IQ3_S_RCO +1.31 [-2.48, 5.01]; GSQ IQ3_XXS by GSQ IQ2_S +1.89
+  [-1.84, 5.59]; GSQ IQ2_S by Ora 2.5bpw -3.57 [-7.76, 0.59]; Ora 3.1bpw by GSQ IQ3_XXS +1.46 [-2.09, 5.12].
+- LFM3-1.7B: NVFP4 by Q4_K_M +1.18 [-1.18, 3.53]; Q4_K_M by QAD-Q4_0 -1.19 [-4.17, 1.79].
+KEPT where tied: best rows (Muse UD-Q5_K_XL, LFM3 Q8_0, the Qwen4 fine-tune families' only rows), memory-frontier rows (Muse
+UD-Q5_K_M, NVFP4, GSQ IQ3_S, Ora 2.5bpw, AtomicChat IQ2_XXS_RM). DeepSeek GSQ IQ1_M stays (nothing smaller kept ties it).
+UNDECIDED (top effort vs high, nothing dropped by these pairs): NemoChonk UD-Q4_K_XL max and MXFP4 max vs the high UD-Q8_K_XL
+and GSQ IQ3_S / IQ3_XXS / IQ2_XS rows; ThinkingCap FP8 xhigh vs Qwen4 NVFP4 / Abliterated Q2 / pi-adapted Q8. Caveat: the
+NemoChonk UD-Q8_K_XL max rerun (DeepSWE fix running) was dropped on its high comparison; re-test once it is ranked if wanted.
+APPLIED (PR #238): scripts/queue_suites.py TIED_1228_ROWS (21) / TIED_1228 (163 PENDING specs: ab-pi-eff 2, effort-dsf 9,
+effort-nemo 20, rep3-tb21 5, rep{2,3}top 80, ab-pi-rep2/3 21+21, rep3-tb41 5) in OFF_KEYS; in the auto-rerun skip list
+(AUTO_RERUN stays off); verify 2.2 / 2.4 / 2.8 report them. Nothing cancelled (running jobs finish); fix suites and published
+scores untouched; nothing changed on the Space. Est. saved ~1,180 H200-h + ~1,420 RTX-h (verify logic.spec_gpu_hours).
+To reverse: empty TIED_1228_ROWS, rebuild, swap.
+SWAP (scratchpad swap_tied1228.sh + _run; legacy checks run on a view with the 163 tied specs on, then the built files are
+restored and checked off): controller 6b3279fa16600d2fc6ed36ee (dry 6b3279cc16600d2fc6ed36b8) replaced 6b326756de475a52db2f14f9:
+READY 260 specs, Sources retired, one controller, request ~170 KiB. After: H200 50/50, RTX 15/15, no other GPU flavors.
+REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 96/67, ab-eff 121/47, effort 526/188, index repeats
+486/326, ab-rep2 350/323, ab-rep3 350/323, TB 4.1 141/215. ETAs (65 GPUs, RTX spill onto H200): AB attempt 1 for all kept
+rows ~Dec 29 late to Dec 30 morning (3 ab-pi-eff pending, ~24-35 h jobs); DeepSWE/TB 2.1 at 3 attempts for the top 30
+~Dec 30; AB at 3 attempts ~Dec 31; TB 4.1 after.
+
+### 2026-12-28 ~15:40 UTC: tied-quant correction: nemogsq-iq3s kept (PR #240; controller 6b3282f3)
+MISTAKE (chain domination): NemoChonk GSQ IQ3_S was dropped for a tie with GSQ IQ3_XXS, itself dropped. Against the only kept
+smaller GSQ-RCO quant, GSQ IQ2_XXS, it is significantly better: +4.43 [0.59, 8.37]. Rule fixed: L counts as dominated only by a
+smaller row in the FINAL kept set (analysis settles rows in ascending min memory; checked as a fixed point, plain iteration
+agrees). Same bootstrap and numbers; re-run drops exactly the other 20 rows (each tied with or worse than a kept smaller row).
+Per-pair table with S_kept / L_kept columns: scratchpad tiedquant_1228.csv.
+APPLIED (PR #240): TIED_1228_ROWS 20, TIED_1228 145 specs. nemogsq-iq3s's 18 pending specs back on: effort-nemo-tb21-pi -max,
+effort-nemo-deepswe-pi -max-1..4, rep3-tb21-pi, rep2top/rep3top TB 2.1 -max and DeepSWE -max-1..4, ab-pi-rep2/3 -max (its
+TB 4.1 had finished).
+SWAP (scratchpad swap_tiedfix1228.sh + _run): controller 6b3282f3de475a52db2f4dec (dry 6b3282c516600d2fc6ed4aae) replaced
+6b3279fa16600d2fc6ed36ee: READY 273 specs, Sources retired, one controller, request ~170 KiB. After: H200 50/50, RTX 15/15,
+no other GPU flavors.
+
+### 2026-12-28 15:38 UTC check (helper; published ~17:20)
+PUBLISHED (Space d23f7975, parent 2ab90c4f; index.html and methodology.html unchanged):
+- nemo-q8-gt-max is ranked #4 at 77.8. DeepSWE 68.1 (113/113 graded, 4 parts + fix); TB 2.1 87.5 (88/88).
+  - It replaces its high row (was #10 at 75.4), which is now an unranked extra.
+  - PR #246 added it to SUITE_ROWS effort-nemo-tb21-pi; viz key PI-NEMO-GT-Q8-MAX.
+- TB 2.1 attempt 3 finished for four Muse rows:
+  - meta-nvfp4: 71.4 to 72.95
+  - gsq-iq3xxs: 70.85 to 71.45
+  - gsq-iq2xs: 69.8 to 70.05
+  - gsq-iq2s: 69.3 to 69.5
+- Every other row moves only in rank. api-dsf-max keeps its live row until its repeats are complete.
+- TB 4.1: the gap2 nemogsq-iq3xxs and -iq3s first attempts join, plus later-attempt tasks.
+- AB board (Space 2ab90c4f, PR #244): ab-pi-eff top-effort rows replace their high rows. 73 rows.
+- Checks: page_check, check_ab and check_fam live; only the 3 known stale scatter-chip FAILs.
+  - Memory guard ok; verify setup PASS 6, WARN 3, FAIL 0.
+  - effort_table.json is unchanged, so not uploaded.
+QUEUE (PR #242; it went live in the diversity helper's single swap, controller 6b3296bd, GIT_REF 6ce2fcc3):
+- RQ_REP_DSF_SERIAL is off: the attempt-3 api-dsf-max DeepSWE fix is released (running).
+- Four more dsf fixes are defined but held in RQ_REP_DSF_HELD. Release them one per check:
+  - attempt-2 DeepSWE part 2 (25 tasks)
+  - attempt-3 DeepSWE part 1 (29)
+  - attempt-2 TB 2.1 (19)
+  - attempt-3 TB 2.1 (19)
+- api-dsf-max repeat spend so far: ~1.04 B prompt tokens (~96% cached), 19.9 M completion. About $19-40 so far; ~$43-63 with all fixes, under $70.
+- gap2-tb41-res-fix (stage 8, max_part 12) covers the 24 h timeouts of the gap2 nemogsq-iq2xs / -iq2xxs / -iq2s TB 4.1 runs.
+- hy41acu-adq5q4 DeepSWE: 109/113 graded (below 110). Its 4-task fix is in the same swap.
+### 2026-12-28 ~17:05 UTC: one quant per lab (lab diversity), nemogsq-iq3s off again, Magnitude skipped (PR #245; controller 6b3296bd)
+USER (~15:50): "Maybe one more thing: let's prefer quants from known labs (like official ones, Unsloth, ...)". (~16:00): "Tbh it
+would be nice to feature models from ThinkingCap, AtomicChat and Ora Computing, I'd consider them labs too". (~16:05): "But if
+they are tied, just choose some. Diversity is nice so all labs can share and compare their results". (~16:10, on the 18 specs
+restored for nemogsq-iq3s by PR #240): "18 is too much, just ensure we get the reduced queue of models + diversity". (~16:15):
+"Hmm Unsloth told me their quant is lossless version of the MXFP4 of Mistral so probably no need to queue it. Also let's skip
+Magnitudes one".
+RULE: every quantizer counts as a lab (no known-lab / community split; fine-tunes unchanged). The kept set is the reduced set
+(PRUNED_1228 + TIED_1228) plus ONE quant for each lab with no kept quant of a base model (its best, or its smallest quant tied
+with its best). Nothing else is restored, even a quant significantly better than a kept quant of its own lab.
+LABS WITH NO KEPT QUANT (tie table of 14:45, labs per models.yaml board org): Meta on Muse (only quant: official NVFP4, vLLM) ->
+RESTORED; Mistral on NemoChonk (MXFP4 max) -> stays tied (user: Unsloth's UD-Q4_K_XL is its lossless version); Magnitude on Muse
+-> skipped (user). Labs whose quants were all PRUNED (far from every frontier) stay pruned: on Qwen4, Unsloth (Q8_0/UD-Q4/Q2/
+IQ1_S), ISTA-DASLab (GSQ-RCO x8), QUASAR-QAT (x7), Mia-AiLab (EXL3), Ora Computing (2.6bpw); on Qwen3.8-27B, prithivMLmods
+(super-adapter, off queue). Same-lab prunes elsewhere (Unsloth on Inkling/Flint/Qwen3.8-Flash-Next, Nanbeige GGUFs, ISTA DSF
+IQ1_S, AtomicChat Muse IQ2_XXS) leave the lab represented.
+APPLIED (PR #245): TIED_1228_ROWS 20 rows: muse15meta-nvfp4 out (ab-pi-rep2, ab-pi-rep3, rep3-tb41-pi back on: 3 specs, ~71
+RTX-h); nemogsq-iq3s in again (16 pending specs off: effort-nemo-deepswe parts 2-4, rep3-tb21, rep{2,3}top-tb21, rep{2,3}top-
+deepswe x8, ab-pi-rep2/3; ~184 RTX-h). Its 2 running effort-rerun jobs (TB 2.1, DeepSWE part 1) finish: the max twin stays
+incomplete unless parts 2-4 are put back. TIED_1228 145 -> 158 specs. New SKIP_1228_ROWS (muse15mag-iq2xxs) / SKIP_1228
+(ab-pi-rep2/3, 2 specs, ~48 RTX-h) in OFF_KEYS and the auto-rerun skip list; verify 2.2/2.4/2.8 treat SKIP_1228 like TIED_1228.
+ALSO IN THIS SWAP: the 15:38 check items (PRs #242/#244: attempt-3 api-dsf-max fix released, 4 later dsf fixes held,
+gap2-tb41-res-fix in stage 8) and Hy4.1 Uncensored's 4-task DeepSWE fix (rq-deepswe-pi-fix, FIX_TASKS
+scratchpad rq_deepswe_fix_hy41acu.json; job rq-deepswe-pi-hy41acu-adq5q4-fix, H200) to reach 110 graded.
+SWAP (scratchpad swap_lab1228.sh + _run, a copy of swap_c1538fix1228.sh; relaxed: the effort-nemo submit-tail grep (15:38 dsf
+fixes inserted), the gap2 TB 4.1 stage regex (re.search), dsf_on (rep2 fix ended 13:44, not relaunched), the hy41acu request
+order (its fix is in the fix tier)): controller 6b3296bd86e388ed32e659d8 (dry 6b3296a25a42236d797225f1) replaced
+6b3282f3de475a52db2f4dec: READY 254 specs, Sources retired, one controller, request ~169 KiB.
+NET vs 6b3282f3: -14 pending specs (-16 -2 +3 +1), ~-160 RTX-h, ~+2 H200-h. ETAs unchanged at day granularity (RTX queue ~10 h
+shorter): AB attempt 1 for all kept rows ~Dec 29 late to Dec 30 morning; DeepSWE/TB 2.1 at 3 attempts for the top 30 ~Dec 30;
+AB at 3 attempts ~Dec 31; TB 4.1 after.
+
+### 2026-12-28 ~17:48 UTC: nemogsq-iq3s's last two effort-rerun specs off (PR #249; controller 6b32a0c0)
+WHY: PR #245 left effort-nemo-tb21-pi__nemogsq-iq3s-max and effort-nemo-deepswe-pi__nemogsq-iq3s-max-1 on because they were
+running. With DeepSWE parts 2-4 off, the max twin could never be completed, so at ~17:25 the orchestrator cancelled the three
+running effort jobs (6b327415 TB 2.1, 6b328340 DeepSWE-1, 6b328b8f DeepSWE-2). Controller 6b3296bd still had both specs on and
+retried them (a cancelled job with tries left is retried): 4 relaunches were cancelled before the swap (6b329cdb, 6b329d30 TB 2.1;
+6b329d85, 6b329fcc DeepSWE-1).
+APPLIED (PR #249): both keys in _TD_PENDING. Every nemogsq-iq3s effort spec is off, and TIED_1228 158 -> 160. Its
+ab-pi-rest job (6b3257dc) keeps running.
+SWAP (scratchpad swap_iq3soff1228.sh + _run, a copy of swap_lab1228.sh with every entry kept; the "2 running specs on" assertion
+is now "all 5 nemogsq-iq3s effort specs off"): controller 6b32a0c007e612fe866eefda (dry 6b32a09207e612fe866eefb6) replaced
+6b3296bd86e388ed32e659d8: READY 246 specs, Sources retired, one controller, request ~168 KiB. After the swap: H200 50/50, RTX PRO
+6000 15/15, verify --only gpus 8/8 PASS.
+ORPHANED SANDBOXES: cancelled 16 CPU sandboxes. Each one's ID appears as "HF sandbox ready" in a cancelled orchestrator's log (4
+from TB 2.1, 4 from DeepSWE-1, 4 from DeepSWE-2), or it was created 2 s before relaunch 6b329d85 was cancelled with the same 4
+images its log was creating (4).
+
+### 2026-12-28 18:45 UTC: Unsloth Dynamic v3.5 Qwen4 quants queued (tier "ud35"); Puli 1.0 and Nanbeige Q6_K off
+
+USER (~17:40): "For Qwen4, Unsloth just published better quants: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF (blog:
+https://unsloth.ai/docs/basics/dynamic-3.0-ggufs/unsloth-dynamic-3.5-ggufs) I'd definitely include some as for a lot of people,
+Qwen4 is the best local model as it is faster (MoE)". This overrides the "no new model rows" rule for these quants only.
+- The v3.5 files REPLACED the old UD-* files in place: 11 quants, uploaded 12-28 14:15-14:21 UTC; README b068eecc at 15:43.
+  Q8_0, BF16 and MTP are unchanged. All old Qwen4 Unsloth index runs (12-18..12-28) served revision 3260a77d.
+- PR #251 pins GGUF_REVISION 3260a77d on the 8 old Unsloth Qwen4 rows (q4, q2, iq1, ud-q4-k-xl, ud-iq1-s, and the 3 xhigh
+  twins). qwen4-q8 is unpinned because its file is unchanged.
+- Three jobs that started before 14:15 run the old files: 6b3216d5, 6b3217c3, 6b3230e2. Verify 3.2 accepts their recorded
+  model_revision.
+- New rows, pinned at b068eecc, llama.cpp xhigh on RTX PRO 6000 with 4 slots, kept set:
+  - qwen4ud35-iq2xs (UD-IQ2_XS, 13.0 GB)
+  - qwen4ud35-iq3s (UD-IQ3_S, 18.4 GB)
+  - qwen4ud35-q4kxl (UD-Q4_K_XL, 25.1 GB)
+  - Each also has an 11.5 GB n-gram shard. Memory figures are in models.yaml.
+- Gate: check_template --row exits 0 for all 3. GGUF headers show the same architecture, tensor types and template as the old
+  files, so there was no separate probe. The TB 2.1 jobs carry LLAMA_PREBENCH_ARGS (tok/s at 1 and 4 in flight), with the
+  effort preflight in FAIL mode.
+- Queue: tier "ud35" right after the fix suites, before AutomationBench coverage (rules.QUEUE_ORDER; launch positions 551-568):
+  - ud35-deepswe-pi (4 parts x 3) and ud35-tb21-pi, then ab-pi-ud35.
+  - AB attempts 2/3 at the end of ab-pi-rep2/rep3.
+  - ud35-tb41-pi after tb41-pv2-rest.
+  - DeepSWE/TB 2.1 attempts 2/3 only if a row enters the top 30.
+  - About 432 RTX GPU-hours in all: DeepSWE 104, TB 2.1 41, AB 3 x 72, TB 4.1 70.
+  - SUITE_ROWS for ud35-tb21-pi / ud35-tb41-pi are empty until the runs finish.
+- Monitor: SUITE_NOTES "ud35" added (Space commit eb70f538). effort_table.json was unchanged.
+USER (~18:15): "Don't evaluate Puli 1.0, drop it from the queue". PR #252 adds puli30b and nanb43-q6k to OFF_QUEUE.
+- nanb43-q6k is unranked and was only deferred via LAST_ROWS; its Q8_0 and Q4_K_M siblings were pruned. Its one pending
+  spec (nanb-tb21-pi, our queue) is now off. It has no AB spec.
+- Puli 1.0's own suites are not submitted. Its 5 consolidated ora-puli-* keys come from another source's immutable,
+  digest-checked queue, which has no consolidation-time override. They have used their 3 tries, so they cannot launch again.
+Controllers: 6b32a79486e388ed32e67aa8 (ud35 swap, replacing 6b32a0c0), then 6b32ada207e612fe866efab0 (OFF swap, 262 specs).
+- Each swap: READY, Sources retired, one controller, request ~171 KiB.
+- After the swap: H200 50/50, RTX PRO 6000 15/15. One foreign l40s job (pwc-paper-markdown OCR app, not ours).
+- Scripts: $S/swap_ud35_1228*.sh and $S/swap_offq1228*.sh.
+- ETA: ~490 RTX GPU-hours are queued ahead of the tier, so the first ud35 launches are around 12-30 03:00 UTC and the first
+  TB 2.1 results around 12-30 evening.
+
+### 2026-12-28 ~19:40 UTC: AutomationBench for the ranked API rows (PR #255): attempt 1 queued, held for its provider
+USER (~19:15): "yes we can queue CPU jobs for the API ones (you have my OK)". AutomationBench will join the index with equal
+weight, so every ranked API row needs it at its ranked effort, 3 attempts, like the kept local rows.
+- Ranked API rows (live index.json): api-dsf-max #2 (max), api-glm54 #31 (max, the router's default), api-qwen4-xhigh2 #35
+  (xhigh), api-inkling-xhigh #68 (xhigh). None is in OFF_KEYS, pruned, tied or off the queue. sa27-* and unbound are excluded.
+- Attempt 1 with Pi at the ranked effort already exists (private OpenEvals/automationbench-local-results, 300/300 each):
+  - api-glm54: ab-pi-top30-api-glm54 (no effort sent, so the router's default, max);
+  - api-qwen4-xhigh2: ab-pi-rest-api-qwen4-xhigh2;
+  - api-inkling-xhigh: ab-pi-rest-api-inkling-xhigh.
+  - api-dsf-max has none: ab-pi-top30-api-dsf sent no effort (provider default). The old auto-bench ab-top30 runs do not count.
+- COST per attempt: the token counts of each row's earlier AutomationBench run, priced at the router's list prices of 12-28.
+  | Row | Provider | List price per M (input / cached / output) | Per attempt |
+  |---|---|---|---|
+  | api-dsf-max | inferact-vllm | $0.90 / $0.085 / $3.65 | ~$100 at api-dsf's default-effort tokens (506M in, 94% cached, 8.7M out); ~$150-200 at max (max used ~2x the input on TB 2.1) |
+  | api-glm54 | modal | $1.40 / $0.26 / $4.40 | ~$54 (85M in, 5.0M out) |
+  | api-qwen4-xhigh2 | primeintellect | | ~$1.9 (77M in, 3.1M out) |
+  | api-inkling-xhigh | primeintellect | | ~$3.4 (183M in, 2.9M out) |
+  - Still needed: api-dsf-max x3, the other three rows x2 each. That totals ~$420 (1x tokens) to ~$720 (2x on DeepSeek), above
+    the $400 the helper could queue without asking.
+  - The models.yaml / tbs_aa.sh DeepSeek price (PRICE_IN 1.8e-08, PRICE_OUT 4.5e-07, the basis of the earlier "~$21-30 per
+    api-dsf-max attempt" estimates) is 50x / 8x below today's inferact-vllm list price. At that price the total would be
+    ~$190. Which price is billed is not checked: the billing API is not reachable from here.
+  - So ONLY ATTEMPT 1 IS QUEUED (api-dsf-max, ~$100-200 at list price). Attempts 2/3 for all four rows (~$320-520 more) wait for
+    the user.
+- APPLIED (PR #255): suite ab-pi-api, job ab-pi-api-api-dsf-max.
+  - Same terms as ab-pi-rest: Pi, the 300-task subset, the 50-response cap, the private results repo, JOB_TIMEOUT 48h, not
+    priority.
+  - cpu-basic orchestrator, inferact-vllm at REASONING_EFFORT=max (the effort-dsf spec's model, provider, effort and prices).
+  - 6 requests, as the earlier API AutomationBench runs (verify 2.5 wants AB_SLOTS for AutomationBench). PR #222's Pi 429
+    retries are in the code.
+  - It sits in the AutomationBench coverage stage: rules.QUEUE_ORDER "ab-coverage" = ^ab-pi-(top30|frontier|rest|api)$,
+    verify 2.2 TOP30_EXCEPTIONS "ab-pi-api", and check 2.8's text.
+  - Attempts 2/3 are defined (AB_API_REPS, jobs ab-pi-rep{2,3}-<row>). They join ab-pi-rep2 / ab-pi-rep3 when
+    AB_API_REPS_APPROVED = True (rebuild, swap).
+- ONE JOB PER PROVIDER: the controller has no per-provider limit, and CPU specs launch at once. The live controller code is
+  $S/cons/gpu_queue.py, not the repo's, so the limit is kept by hand, as with RQ_REP_DSF_HELD.
+  - ab-pi-api__api-dsf-max is held in AB_API_HELD (OFF_KEYS) while rq-rep2dsf-deepswe-pi-fix2 (job 6b32b731, inferact-vllm,
+    launched 19:23) runs.
+  - NEXT CHECK, once 6b32b731 has ended: release ab-pi-api__api-dsf-max (empty AB_API_HELD, rebuild, swap) BEFORE the
+    three remaining RQ_REP_DSF_HELD fixes (AutomationBench coverage first, user 12-28). Release no inferact-vllm fix while it
+    runs.
+  - If attempts 2/3 are approved, release them one per provider at a time: inferact-vllm (api-dsf-max), modal (api-glm54),
+    primeintellect (api-qwen4-xhigh2, then api-inkling-xhigh).
+- SWAP: ab-pi-api went live in the drop1228 helper's swap (its scripts copy swap_abapi1228*.sh with the "abapi ok" check), so
+  my own swap_abapi1228 was not run for real. Its dry run stopped on PR #256's newly dropped rows, which that swap handles.
+  - Controller 6b32bb2586e388ed32e69bb8 (dry 6b32baf407e612fe866f1346) replaced 6b32b6f407e612fe866f08c2.
+  - Checks: READY 245, Sources retired, one controller, request ~167 KiB, "abapi ok ... held".
+  - After the swap: H200 50/50, RTX PRO 6000 15/15, no other GPU flavors. The only live API job is 6b32b731.
+- MONITOR: SUITE_NOTES "ab-pi-api" -> "AutomationBench for API rows (user OK 12-28)" (Space commit f5d492ec).
+- ETA: fix2 ends ~21:30 -> release at the 21:38 check. The ab-pi-api run then takes ~1-3 h, so the first api-dsf-max
+  AutomationBench result is ~23:00-01:00 UTC.
+  - For the index, scripts/build_ab_json.py does not read ab-pi-api yet (EXTRA_SUITES). Add it when the AutomationBench index
+    build is done. No AutomationBench scores are published.
+
+### 2026-12-28 ~20:00 UTC: queue stop list: take work off within a minute, no rebuild or swap
+USER (~19:35): "yes, build the stop list".
+- WHERE: stop.json in the PRIVATE dataset OpenEvals/eval-queue-control (created 12-28, private, anonymous reads get 401). Seeded
+  empty: the rows dropped earlier today are already off in the built queue (OFF_QUEUE, OFF_KEYS).
+- CONTROLLER (scripts/gpu_queue.py `StopList`, the same block patched into the live $S/cons/gpu_queue.py by the swap):
+  - every cycle (60 s in the consolidated controller) it checks the dataset's revision (one repo-info call) and downloads
+    stop.json only when it changed; right before each launch it re-reads if the last read is older than 60 s;
+  - a pending spec the list matches is "stopped": never launched or relaunched; auto-reruns of it are not planned either
+    (safeguard b; a rerun's own -auto<n> key matches its spec's entry). Applies to every spec of all four sources (e.g.
+    ora-puli keys);
+  - matching: --key = the exact queue label <suite>__<key>; --row = the key with -<n> (part) and -auto<n> stripped (the
+    -xhigh / -max twin is a separate row); --suite; --prefix = start of the key or of the whole label;
+  - a failed read keeps the last good list. On a cold start the controller launches nothing until the first good read, for
+    at most 5 min, then goes on with an empty list and logs "STOP LIST UNREADABLE" loudly;
+  - logs: "STOP list ...@<rev>: <n> entries" on each change, "STOP skip <key> -- <why>" once per key, "STOP released <key>";
+  - reads with the HF_TOKEN the controller already has; no new secret.
+- USE:
+  ```
+  python scripts/stop_list.py add --row X --reason "user 12-28 HH:MM: ..."   # or --key <suite>__<key>, --suite S, --prefix P
+  python scripts/stop_list.py cancel --row X --dry-run                       # then without --dry-run
+  python scripts/stop_list.py show
+  python scripts/stop_list.py remove --row X
+  ```
+  - Every entry has a reason and its UTC time; uploads use parent_commit (a concurrent edit is re-read and retried).
+  - `cancel` cancels only our RUNNING/SCHEDULING jobs whose queue label matches an entry already in the list. It refuses a
+    job that has finished its trials or is retrying its upload (--force cancels it anyway, with a warning). It lists the
+    Harbor sandboxes each job started (--sandboxes cancels them).
+- Rebuilds are only needed to ADD work. CLEAN-UP RULE: at the next rebuild, fold every stop-list entry into OFF_KEYS /
+  OFF_QUEUE (scripts/queue_suites.py) and remove it from the stop list.
+- VERIFY: stopped pending specs are OFF in verify's view (2.2 and 2.8 ignore them). 2.4 FAILs a running job created more than
+  3 min after its entry was added, and shows older ones as INFO with the cancel command. An unreadable list is a 2.4 WARN.
+
+### 2026-12-28 ~19:45 UTC: two Qwen4 fine-tunes dropped, their jobs cancelled (DROP_1228_ROWS, PR #256; controller 6b32bb25)
+
+USER (~19:25): "yes drop both and cancel their jobs" (both score no better than the Unsloth quants).
+- ROWS: unbound-q4km, unbound-q4km-xhigh, ablit-q2, ablit-q2-xhigh, ablit-q4, ablit-q4-xhigh. No new work of any kind, as
+  PRUNED_1228. Published scores stay on the boards; unbound-q4km-xhigh stays off every board (build_ab_json.HOLD_ROWS).
+- CODE (PR #256): DROP_1228_ROWS = ("unbound-q4km", "ablit-q2", "ablit-q4") joins OFF_QUEUE (the PR #252 pattern), so every
+  spec of these rows and their -xhigh twins in every suite (effort-qwen4, rep*, rep*top, ab-pi-*, TB 4.1, fix suites) is
+  built off. auto_rerun.Skip covers them (OFF_QUEUE prefixes). Verify 2.4 FAILs a running job of theirs. Tests in
+  tests/test_drop_1228.py.
+- SWAP (scratchpad swap_drop1228.sh + _run, built on swap_abapi1228): the legacy checks run on a view with the specs that are
+  off only by the drop switched back on (49 specs; restored with the tied view). A new block asserts all 56 dropped-row specs
+  of the 15 submitted suites that hold them are off. It also carries the abapi swap's ab-pi-api, and fixes that swap's
+  assertion: the 48h limit is the spec's `timeout`, not a JOB_TIMEOUT env.
+  - Controller 6b32bb2586e388ed32e69bb8 (dry 6b32baf407e612fe866f1346) replaced 6b32b6f407e612fe866f08c2.
+  - READY 245, Sources retired, one controller, request ~167 KiB.
+- CANCELLED after the swap (all h200, DeepSWE effort reruns), job (key):
+  - 6b32a70b07e612fe866ef55b (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-4)
+  - 6b32a3f007e612fe866ef363 (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-3)
+  - 6b32a25786e388ed32e674ed (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-2)
+  - 6b32a10007e612fe866ef019 (effort-qwen4-deepswe-pi__unbound-q4km-xhigh-1)
+  - 6b32854dde475a52db2f5425 (effort-qwen4-deepswe-pi__ablit-q2-xhigh-4)
+  - 6b32813716600d2fc6ed4783 (effort-qwen4-deepswe-pi__ablit-q2-xhigh-3)
+  - Not cancelled: 6b32163a16600d2fc6ec8d00 (effort-qwen4-tb21-pi__ablit-q4-xhigh). It had finished all its trials and
+    uploaded its archive, then COMPLETED on its own at 19:38.
+  - 24 orphaned sandboxes (cpu-basic, harbor-session) cancelled. They were found by the "HF sandbox ready" IDs in the
+    cancelled jobs' logs.
+  - A watcher cancelled any new job of these rows from 19:13 until the swap was live; it found none.
+- FREED: about 85 H200 GPU-hours. That is about 37 left on the 6 cancelled jobs, plus 48 for the two pending AutomationBench
+  attempts (ab-pi-rep2/rep3__ablit-q2-xhigh). It does not count the from-scratch relaunches the controller would have made of
+  the cancelled keys. The controller refilled the 7 freed H200s within minutes. After the swap: H200 50/50, RTX PRO 6000
+  15/15, no other GPU flavors; verify --only gpus: PASS 8, WARN 0, FAIL 0.
+### 2026-12-28 ~20:30 UTC: the $250 plan: api-dsf-max fixes on inferact-vllm, its AutomationBench on Prime Intellect, API AB attempts 2-3
+USER (~19:55): "yes go ahead with the $250 plan". About $250 more at router list prices, on top of the ~$200 already spent on
+api-dsf-max's repeats:
+- (a) api-dsf-max's three held DeepSWE / TB 2.1 repeat fixes run on the CURRENT provider, inferact-vllm, so they stay comparable
+  with its other attempts. ~$45 at list. Still one at a time (RQ_REP_DSF_HELD, unchanged).
+- (b) api-dsf-max AutomationBench attempts 1-3 (ab-pi-api, ab-pi-rep2, ab-pi-rep3) run on primeintellect, not inferact-vllm.
+  Same model id, REASONING_EFFORT=max. Router list $0.12 in / $0.0024 cached / $0.48 out per M (inferact-vllm: $0.90 / $0.085 /
+  $3.65). ~$10-20 per attempt.
+  - CHECK (12-28 ~20:05): the router lists primeintellect for this model as live, with tools and reasoning_effort, 1M context
+    and 131072 max completion tokens (Pi sends 65536 on AutomationBench). A tool request at reasoning_effort=max returned a
+    structured tool call with reasoning. The router rejects unknown efforts (enum max|xhigh|high|medium|low|minimal|none), and
+    harbor_hf.reasoning_effort.preflight passes for max.
+  - queue_suites.AB_API_PROVIDER overrides PROVIDER, PRICE_IN and PRICE_OUT in those AutomationBench specs only. The row's
+    DeepSWE / TB specs keep inferact-vllm (tests/test_ab_api_1228.py).
+  - Where the provider is recorded: the job env (PROVIDER=primeintellect), the job's model string (...:primeintellect), and
+    the run's summary.json "provider" / "model". build_ab_json writes ab_provider for API rows, so the board and index can
+    note "AutomationBench via Prime Intellect".
+- (c) AutomationBench attempts 2-3 for api-glm54 (modal, ~$54 each), api-qwen4-xhigh2 and api-inkling-xhigh (primeintellect,
+  ~$2-3 each): AB_API_REPS_APPROVED = True. The API rows sit in ab-pi-rep2 / ab-pi-rep3 before the ud35 rows.
+PRICES (router.huggingface.co/v1/models, 12-28 ~20:00; models.yaml PRICE_IN / PRICE_OUT, $ per token):
+- api-dsf and api-dsf-max (inferact-vllm) were 1.8e-08 / 4.5e-07; now 9e-07 / 3.65e-06 (they were 50x / 8x low). The same fix
+  is in tbs_aa.sh / tbs_fanout.sh / tbs_followup.sh.
+- api-inkling and api-inkling-xhigh had no price; now 6e-08 / 2.4e-07.
+- api-qwen4* (6e-08 / 3.6e-07) and api-glm54 (1.4e-06 / 4.4e-06) match the router.
+- Cached-read prices are not stored: Harbor's cost estimate takes input/output only.
+- build_ab_json.API_PRICES is now keyed by (model, provider), with all three prices for every API row's provider. The DeepSeek
+  price there was (0.049, 0.008, 0.44); it is now inferact-vllm's (0.90, 0.085, 3.65), or primeintellect's for its AB runs.
+- NOT FIXED HERE: the leaderboard Space's results.json embeds PRICES "deepseek": (0.049, 0.008, 0.44) "# deepseek:
+  inferact-vllm". That is about 18x below today's inferact-vllm list price, so the board's DeepSeek cost/task is understated.
+  Changing it means publishing the leaderboard Space: the user decides.
+ONE RUNNING JOB PER PROVIDER. Holds are in OFF_KEYS: AB_API_HELD (built from AB_API_ORDER minus AB_API_RELEASED) and
+RQ_REP_DSF_HELD. At 20:05 no job ran on primeintellect or modal, and inferact-vllm had only 6b32b731
+(rep2-deepswe-pi-api-dsf-max-fix-2).
+- RELEASED NOW: ab-pi-api__api-dsf-max (primeintellect) and ab-pi-rep2__api-glm54 (modal).
+- HELD, in release order per provider:
+  - primeintellect: ab-pi-rep2__api-dsf-max, ab-pi-rep3__api-dsf-max, ab-pi-rep2__api-qwen4-xhigh2,
+    ab-pi-rep3__api-qwen4-xhigh2, ab-pi-rep2__api-inkling-xhigh, ab-pi-rep3__api-inkling-xhigh
+  - modal: ab-pi-rep3__api-glm54
+  - inferact-vllm: rq-rep2dsf-tb21-pi-fix__api-dsf-max, then rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2, then
+    rq-rep3dsf-tb21-pi-fix__api-dsf-max
+- RELEASE RULE for each scheduled check, per provider, independently:
+  1. A provider is FREE when `hf jobs ps --namespace huggingface --limit 0` shows no RUNNING / SCHEDULING job whose env
+     PROVIDER is that provider. The controller must also not be about to retry its last released spec: that spec's job
+     ended COMPLETED, or ERROR / CANCELED with its tries used. A job still uploading counts as running.
+  2. Check the job that just ended:
+     - AutomationBench: <job>/attempt-1/summary.json in OpenEvals/automationbench-local-results has tasks == 300.
+     - DeepSWE / TB fixes: the traces/results show the fix's tasks scored.
+     - If it is incomplete (provider 429s, errors), queue its fix BEFORE releasing the next spec, as for the earlier
+       api-dsf-max fixes.
+  3. BUDGET GUARD: run `python $S/plan250/spend.py` (exit 3 above $300; method in its docstring: AutomationBench tokens
+     from summary.json, fix tokens from the trace session lines at 96% cached, all at the list prices above). If the
+     running total for this plan is above $300, release nothing more and report to the user. Also stop if one finished
+     AutomationBench attempt cost more than 2x its estimate (dsf-pi > $40, glm > $110, qwen4/inkling > $10) and report.
+  4. Release the NEXT key of that provider only:
+     - AutomationBench: move it from AB_API_HELD to AB_API_RELEASED (keep only the newest released key per provider there,
+       or keep all and let the tests check order).
+     - inferact-vllm: drop the key from RQ_REP_DSF_HELD and add it to RQ_REP_DSF_RELEASED.
+     - Then rebuild and swap.
+  5. Never release two keys of one provider in one check, and never release while that provider has a running job.
+- ESTIMATES: (a) ~$45 (3 fixes, 67 tasks); (b) ~$30-55 (3 attempts at 1-2x api-dsf's default-effort AB tokens of 506M in,
+  94% cached, 8.7M out); (c) glm ~$108, qwen4 ~$4, inkling ~$7. Total ~$195-220. Spend so far for this plan: $0 (20:30).
+- ETAs (one job per provider, released at the 3-hourly checks; an AutomationBench API attempt takes ~1-3 h):
+  - primeintellect: 7 jobs, ~one per check, so done ~Dec 29 evening to Dec 30 morning.
+  - modal: glm attempt 2 now, attempt 3 at the first check after it ends (~Dec 29 03:00).
+  - inferact-vllm: 6b32b731 ends ~21:30; then the 3 fixes, one per check, done ~Dec 29 morning.
+- Not published: no AutomationBench scores and nothing to the leaderboard. scripts/build_ab_json.py does not read ab-pi-api /
+  the API ab-pi-rep runs yet (EXTRA_SUITES); add them when the AutomationBench index build is done. AUTO_RERUN stays off.
+- APPLIED (PR #260). SWAP: scratchpad swap_plan250_1228.sh + _run, a copy of swap_stoplist1228.sh with every entry kept.
+  - The ABAPI block is rewritten as "plan250 ok". It checks the PROVIDER, prices and effort of every API AutomationBench
+    spec, that exactly one spec is ON per provider (primeintellect: ab-pi-api__api-dsf-max; modal: ab-pi-rep2__api-glm54),
+    that 7 are held, and that every other api-dsf-max spec is on inferact-vllm at 9e-07 / 3.65e-06.
+  - Other changes: abidx counts ab-pi-rep2/3 at 89+4+3 and leaves the API rows to that check. The ab-pi-rest order lambda
+    maps ab-pi-api to its stage, since it is ON now. cmp_new30_plan250.py accepts the api-dsf PRICE change.
+  - Controller 6b32c9b407e612fe866f331b (dry 6b32c98607e612fe866f32fa) replaced 6b32c24a86e388ed32e6ad63.
+  - Checks: READY 239, Sources retired, one controller, request ~171 KiB, GIT_REF abe13ed3 (includes PR #261).
+  - Before the swap: H200 50/50 and RTX PRO 6000 15/15, with no other GPU flavors and no GPU change.
+  - LAUNCHED 20:43: ab-pi-api-api-dsf-max = 6b32c9ef07e612fe866f343e (primeintellect, effort preflight passed: "the
+    provider accepts reasoning_effort='max'") and ab-pi-rep2-api-glm54 = 6b32c9f007e612fe866f3440 (modal).
+  - Still running on inferact-vllm: 6b32b731 (rep2-deepswe-pi-api-dsf-max-fix-2).
+- MONITOR: SUITE_NOTES "ab-pi-api" -> "AutomationBench for API rows (user OK 12-28; DeepSeek via Prime Intellect, $250 plan)"
+  (Space commit 00225b9e).
+- FOR THE 3-HOURLY CHECK PROMPT ($250 plan; user OK 12-28 ~19:55). API jobs run one per provider. For each provider, release
+  at most one held key per check, and only once the provider has no RUNNING / SCHEDULING job (env PROVIDER) and the
+  controller will not retry its last spec.
+  - Order:
+    - primeintellect: ab-pi-api__api-dsf-max (running) > ab-pi-rep2__api-dsf-max > ab-pi-rep3__api-dsf-max >
+      ab-pi-rep2__api-qwen4-xhigh2 > ab-pi-rep3__api-qwen4-xhigh2 > ab-pi-rep2__api-inkling-xhigh >
+      ab-pi-rep3__api-inkling-xhigh
+    - modal: ab-pi-rep2__api-glm54 (running) > ab-pi-rep3__api-glm54
+    - inferact-vllm: 6b32b731 (running) > rq-rep2dsf-tb21-pi-fix__api-dsf-max > rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2 >
+      rq-rep3dsf-tb21-pi-fix__api-dsf-max
+  - How to release: move the key from AB_API_HELD to AB_API_RELEASED, or from RQ_REP_DSF_HELD to RQ_REP_DSF_RELEASED. Then
+    rebuild and swap on the newest swap script, updating its "plan250 ok" / "c1538 ok" assertions.
+  - Before each release:
+    - check the ended job is complete (AutomationBench summary.json tasks == 300; DeepSWE/TB fixes scored). If not, queue
+      its fix first;
+    - run python $S/plan250/spend.py. If it exits 3 (total over $300), or a finished AutomationBench attempt cost more than
+      2x its estimate, release nothing and report to the user.
+  - Never run two jobs on one provider. Publish no AutomationBench scores.
+
+### 2026-12-28 18:38 UTC check (helper; Space 802ac6dc + ec486f0a; controller swap 19:22, PR #254)
+VERIFY (18:39): 15 PASS, 8 WARN, 1 FAIL. The FAIL was nanb-tb21-pi__nanb43-q6k pending in controller 6b32a794; the UD3.5
+helper's 18:42 swap (6b32ada2) took it off, and verify --only gpus,worth at 18:45 had no FAIL. After this check (~19:50,
+controller 6b32bb25 from a later helper swap): 13 PASS, 3 WARN, 0 FAIL. H200 50/50, RTX PRO 6000 15/15, busy slots 67%.
+QUEUE (PR #254; swap scratchpad swap_c1838_1228.sh + _run, a copy of swap_offq1228.sh. Two legacy asserts relaxed for the released
+fix: the dsf hold count and the dsfrep order filter now treat -fix2 suites as fixes. Controller 6b32b6f407e612fe866f08c2, dry
+6b32b6c686e388ed32e68f5a, replaced 6b32ada2: READY 257, Sources retired, request ~171 KiB):
+- effort-qwen4-deepswe-pi-fix2: swift-fp8-xhigh's DeepSWE parts ended at 109/113 graded (4 sandbox deaths). The 4 tasks
+  rerun on one H200 with cpu-xl sandboxes; job effort-qwen4-deepswe-pi-swift-fp8-xhigh-fix (6b32b73107e6), launched 19:23. Its
+  TB 2.1 at xhigh has ended. Once the fix lands, add it to SUITE_ROWS effort-qwen4-tb21-pi and rank it in place of swift-fp8.
+- api-dsf-max: the attempt-3 DeepSWE fix ended (17:05 to ~18:3x). rq-rep2dsf-deepswe-pi-fix2 was released and launched 19:23
+  (6b32b73186e3, cpu-basic, 25 tasks). The other 3 stay held. Main session ~19:40: paid API spend is paused. The stored
+  DeepSeek price is far below inferact-vllm's list price, so release nothing more; a separate helper owns the $250 plan.
+  Repeat tokens through the rep3 fix: 1,205.6 M prompt, 22.13 M completion.
+NOT FIXED (no new work for these rows): 7 TB 2.1 effort jobs lost 3-24 trials each while npm could not install Pi
+(`Preinstalling pi@1.10.0 failed: npm error ETARGET No matching version found for @smithy/core@^3.44.0`). It happened in one
+contiguous block per job and recovered; DeepSWE and AutomationBench jobs were not hit. The rows are tied or pruned
+(nemogsq-iq3xxs-max 24, nemogsq-iq2xs-max 21, gsq-iq2s-xhigh 18, quasar-q2kxl-xhigh 16, ablit-q4-xhigh 10, gsq-iq3s-xhigh 9,
+quasar-iq3s-xhigh 3), so they get no fix suites.
+LEFT RUNNING: effort-nemo-tb21-pi nemogsq-iq3xxs-max / -iq2xs-max (tied rows, started before the 14:45 rule, near the end).
+Their DeepSWE max parts are off, so the max twins cannot complete. Unlike nemogsq-iq3s, they were not cancelled.
+quasar-q8-xhigh (pruned): DeepSWE 107/113 + TB 2.1 done, so no fix and it is not ranked.
+PUBLISHED: tb41.json only (Space 802ac6dc). The index rebuild had 0 differences, TB 2.1 and DeepSWE were unchanged apart from
+GigaChat's restored unscored_tasks, and ties/speed were not rebuilt (index unchanged). The AutomationBench board (ec486f0a) is
+at 75 rows: NemoChonk MXFP4 max and Abliterated Q2 xhigh replace their high rows; Nanbeige BF16 and LFM3 NVFP4 join.
+Checks: page_check live ok, check_ab ok, check_fam only the 3 known stale FAILs. Monitor Space dbec9957: -fix2 suites get the
+fix note. effort_table.json is unchanged.
+LOW SCORES: scan_all found nothing under 5%; no cancellations.
+### 2026-12-28 ~20:30 UTC: live queue controls (PR #261 + follow-up): acknowledged stop list, priorities, 60 s cycle
+USER (~20:10): "yes, merge #261 with those changes and deploy".
+- PR #261 (another coding agent, on top of the stop list, PR #258):
+  - an unreadable stop.json pauses new launches until it can be read; the 5-minute fallback to an empty list is gone;
+  - the controller logs `QUEUE_ACK <job> <revision>` once per control-dataset revision; `stop_list.py wait` returns on
+    it, and `stop_list.py cancel` waits for it first;
+  - `stop_list.py init` seeds stop.json; a missing file is an error;
+  - job history is cached and reconciled every 15 min (active jobs every cycle);
+  - `queues/<channel>.json` (channel = the controller job id) in OpenEvals/eval-queue-control holds priority overrides
+    and signed additions (scripts/live_queue.py, scripts/queue_control.py).
+- Follow-up (PR into #261):
+  - CYCLE defaults to 60 s (the consolidated controller is staged with CYCLE=60); STOP_LIST_MAX_AGE is 30 s;
+  - while paused, a loud `PAUSED: stop list unreadable since <t> UTC: <error>` line every cycle (also for an unusable
+    queues file);
+  - verify 1.3 WARNs on a pause longer than 10 min and when no QUEUE_ACK matches the current revision;
+  - the four-source deploy: consolidate_queue.merge accepts the CPU API specs (cpu-basic / cpu-upgrade, as the scratchpad
+    controller code did) and gpu_queue.controllers() ignores the Puli side controllers. From this swap on, the live
+    controller runs the REPO's gpu_queue.py / consolidate_queue.py / live_queue.py (staged from $S/wt), no longer
+    $S/cons/gpu_queue.py.
+- SIGNED ADDITIONS STAY OFF: no signing key is provisioned (no durable private place for one in these ephemeral sessions),
+  so the controller has no QUEUE_PUBLIC_KEY and rejects `add` entries. Adding work still goes through rebuilds and a swap
+  until a key has a durable home. Priority changes need no key:
+  `python scripts/queue_control.py priority <CONTROLLER_ID> <suite>__<key> high|normal|reset`, then `stop_list.py wait`.
+- The monitor Space still reads the embedded QUEUE_B64 manifest (no stop entries, priorities or additions); verify reads
+  the effective queue (scripts/queue_control.effective).
+
+### 2026-12-28 ~21:05 UTC: stop list and live controls deployed (controllers 6b32c24a, then 6b32cd3c)
+- Stop list (PR #258), deployed at 20:11 in controller 6b32c24a86e388ed32e6ad63 (240 specs; the stop-list block was patched
+  into $S/cons/gpu_queue.py). Live test on the far-back pending spec ud35-tb41-pi__qwen4ud35-q4kxl: the entry was added at
+  20:13:45 and picked up at 20:14:30 ("STOP skip", 1 stopped); it was removed at 20:14:50 and released at 20:15:52.
+- Live controls (PR #261 + follow-up #263), deployed at 20:58 in CONTROLLER 6b32cd3c86e388ed32e6c3d0. One swap
+  (swap_livectl1228*.sh, built on swap_plan250_1228.sh after that helper's swap 6b32c9b4):
+  - 237 specs, 4 sources, request ~171 KiB, READY, "Sources retired", one controller;
+  - first time with the REPO's controller code: CONTROLLER_FILES = gpu_queue.py, consolidate_queue.py, live_queue.py;
+    env QUEUE_CONTROL_VERSION=1, CYCLE=60, STOP_LIST_REPO=OpenEvals/eval-queue-control; no QUEUE_PUBLIC_KEY (additions off);
+    no AUTO_RERUN;
+  - caps after the swap: H200 50/50, RTX 15/15; other flavors are only CPU (controllers, sandboxes, API rows).
+  - LIVE TEST (spec ud35-tb41-pi__qwen4ud35-q4kxl, far back in the TB 4.1 stage):
+    - stop entry added 21:00:43, QUEUE_ACK and "STOP skip" at 21:00:53, `stop_list.py wait` returned;
+    - `queue_control.py priority 6b32cd3c... <key> normal` acknowledged at 21:01:53, then `reset` at 21:02:54. The spec was
+      already non-priority, so nothing changed in the launch order; queues/6b32cd3c86e388ed32e6c3d0.json is now
+      {"priority": {}};
+    - the entry was removed 21:03:12; QUEUE_ACK and "STOP released" came at 21:04:06; the list is empty again.
+- NEXT SWAPS: build on swap_livectl1228*.sh. It runs `consolidate_queue.py recover` from $S/wt (repo code at HEAD), no
+  longer from $S/cons.

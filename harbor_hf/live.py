@@ -18,12 +18,14 @@ import json
 import os
 import statistics
 import tempfile
+import random
 import time
 from collections import defaultdict
 from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
+from harbor_hf.hub_retry import call_with_retry
 from harbor_hf.trace_dataset import card_for, ensure_private_dataset
 from harbor_hf.traces import convert_trial, read_result, trial_reward, write_trial
 
@@ -80,7 +82,7 @@ def summarize(job: Path, *, finished: dict[str, dict] | None = None) -> dict:
     }
 
 
-def sync(api: HfApi, repo: str, job: Path, done: set[str]) -> set[str]:
+def sync(api: HfApi, repo: str, job: Path, done: set[str], watch: bool = True) -> set[str]:
     """Upload traces of newly finished trials (all finished ones if done is empty)."""
     # Use one snapshot so a trial finishing during upload waits for the next sync.
     finished = _finished_results(job)
@@ -98,10 +100,13 @@ def sync(api: HfApi, repo: str, job: Path, done: set[str]) -> set[str]:
         summary_path = Path(tmp) / "summary.json"
         summary_path.write_text(json.dumps(summary, indent=2))
         ops.append(CommitOperationAdd(f"results/{job.name}.json", str(summary_path)))
-        if not api.file_exists(repo, "README.md", repo_type="dataset"):
+        # The watcher retries on its next round; the final (non-watch) sync must not lose the results to a 429.
+        retry = (lambda fn, what: fn()) if watch else (lambda fn, what: call_with_retry(fn, what=what))
+        if not retry(lambda: api.file_exists(repo, "README.md", repo_type="dataset"), "README check"):
             ops.append(CommitOperationAdd("README.md", str(card_for(repo))))
-        api.create_commit(repo, repo_type="dataset", operations=ops,
-                          commit_message=f"{job.name}: {summary['n_finished']} trial(s) finished")
+        retry(lambda: api.create_commit(repo, repo_type="dataset", operations=ops,
+                                        commit_message=f"{job.name}: {summary['n_finished']} trial(s) finished"),
+              "final sync commit")
     for name in new:
         res = finished[name]
         info = res.get("exception_info") or {}
@@ -123,22 +128,27 @@ def main() -> None:
     ap.add_argument("--job-dir", type=Path, required=True)
     ap.add_argument("--repo", required=True)
     ap.add_argument("--watch", action="store_true", help="keep syncing until killed")
-    ap.add_argument("--interval", type=int, default=60)
+    # Every Pi job commits its live traces to one shared dataset; at 60 s, ~25 TB jobs hit the Hub's per-repo
+    # commit limit (429s from 2026-12-25 14:45) and starved the final uploads. 15 min, plus backoff on failure.
+    ap.add_argument("--interval", type=int, default=int(os.environ.get("LIVE_UPLOAD_INTERVAL", 900)))
     args = ap.parse_args()
     api = HfApi()
-    ensure_private_dataset(api, args.repo)
+    call_with_retry(lambda: ensure_private_dataset(api, args.repo), what="visibility check")
     done: set[str] = set()
+    wait = args.interval
     while True:
         try:
             if args.job_dir.exists():
-                done = sync(api, args.repo, args.job_dir.resolve(), done)
-        except Exception as exc:  # retried on the next round
+                done = sync(api, args.repo, args.job_dir.resolve(), done, watch=args.watch)
+            wait = args.interval
+        except Exception as exc:  # retried on the next round, backing off up to an hour
             print(f"live upload failed (will retry): {exc}", flush=True)
             if not args.watch:
                 raise
+            wait = min(2 * wait, 3600)
         if not args.watch:
             return
-        time.sleep(args.interval)
+        time.sleep(wait * random.uniform(0.8, 1.2))
 
 
 if __name__ == "__main__":

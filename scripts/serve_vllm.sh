@@ -18,6 +18,8 @@
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
 #                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
 #                     on no branch (a pull request's head commit) is fetched by name
+#   VLLM_PREBENCH_ARGS  run scripts/bench_openai.py with these options (e.g. "--concurrency|1,4") against the server
+#                     before the benchmark ("|" separates words), as LLAMA_PREBENCH_ARGS in serve_llama.sh (probes)
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${VLLM_MODEL:?Set VLLM_MODEL}"
@@ -39,10 +41,14 @@ if [[ -n "${VLLM_GIT_REPO:-}" ]]; then
     pip install -q -e . --no-build-isolation )
   echo "vLLM installed in $(( $(date +%s) - t0 ))s"
 fi
-# REASONING_EFFORT also becomes the chat template default, so it applies even to a request without it.
-# (Not with --tokenizer-mode mistral, which has no Jinja template: the agent sends reasoning_effort per request.)
-if [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default && "$ARGS" != *"--tokenizer-mode mistral"* ]]; then
-  ARGS="$ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"$REASONING_EFFORT\"}"
+# Chat template defaults, applied even to a request without them: keep earlier turns' reasoning wherever the template
+# can (preserve_thinking and its equivalents, as llama-server's default --reasoning-preserve does; checked before the run
+# by harbor_hf/reasoning_history.py), and REASONING_EFFORT. Not with --tokenizer-mode mistral, which has no Jinja
+# template (mistral_common writes every turn's reasoning back; the agent sends reasoning_effort per request).
+if [[ "$ARGS" != *"--tokenizer-mode mistral"* && "$ARGS" != *"--default-chat-template-kwargs"* ]]; then
+  KW='"preserve_thinking":true,"preserve_reasoning":true,"clear_thinking":false,"drop_thinking":false,"truncate_history_thinking":false'
+  [[ -n "${REASONING_EFFORT:-}" && "$REASONING_EFFORT" != default ]] && KW="$KW,\"reasoning_effort\":\"$REASONING_EFFORT\""
+  ARGS="$ARGS --default-chat-template-kwargs {$KW}"
 fi
 PORT=8080
 # SERVE_EXPOSED=1 (launch_job.sh, in-sandbox agents): listen on all interfaces; the jobs proxy
@@ -52,9 +58,11 @@ if [[ "${SERVE_EXPOSED:-}" == 1 ]]; then
   : "${HF_JOB_ID:?SERVE_EXPOSED needs HF_JOB_ID (set in every HF job)}"
   HOST=0.0.0.0
   export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"
-  # These agents call the model with native tool calls (terminus-2 does not), which vLLM refuses
-  # ("auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser).
-  # VLLM_TOOL_PARSER: the model family's parser in vLLM (qwen4 covers Qwen4 and its fine-tunes).
+fi
+# These agents (and AutomationBench, SERVE_TOOLS=1) call the model with native tool calls (terminus-2 does not), which
+# vLLM refuses ("auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser).
+# VLLM_TOOL_PARSER: the model family's parser in vLLM (qwen4 covers Qwen4 and its fine-tunes).
+if [[ "${SERVE_EXPOSED:-}" == 1 || "${SERVE_TOOLS:-}" == 1 ]]; then
   ARGS="$ARGS --enable-auto-tool-choice --tool-call-parser ${VLLM_TOOL_PARSER:-qwen4}"
 fi
 ALIAS="$VLLM_MODEL"
@@ -93,11 +101,18 @@ for _ in $(seq 1 540); do
   sleep 5
 done
 health || { echo "vLLM not healthy after 45 min"; tail -80 "$LOG"; exit 1; }
-grep -E "Loading weights took|model weights took|KV cache|Maximum concurrency|quantization|version" "$LOG" | head -20 || true
+grep -E "Powered by|Loading weights took|model weights took|KV cache|Maximum concurrency|quantization|version" "$LOG" | head -20 || true
 
 # Every VLLM_METRICS_INTERVAL seconds (default 300; 0 = off): vLLM's own throughput log lines.
 ( interval="${VLLM_METRICS_INTERVAL:-300}"; [[ "$interval" -gt 0 ]] || exit 0
   while kill -0 "$SERVER_PID" 2>/dev/null; do sleep "$interval"; grep "throughput" "$LOG" | tail -1; done ) &
+
+if [[ -n "${VLLM_PREBENCH_ARGS:-}" ]]; then
+  echo "--- bench_openai.py before the benchmark: $VLLM_PREBENCH_ARGS ---"
+  # shellcheck disable=SC2046
+  timeout 2h python3 "$REPO_ROOT/scripts/bench_openai.py" --model "$ALIAS" --url "http://127.0.0.1:$PORT" \
+    $(tr '|' ' ' <<<"$VLLM_PREBENCH_ARGS") || echo "bench_openai.py failed (exit $?); running the benchmark anyway"
+fi
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=vllm
 export PATH="${HARBOR_VENV:+$HARBOR_VENV/bin:}$PATH"

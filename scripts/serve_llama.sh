@@ -23,11 +23,17 @@
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
 #   LLAMA_ARGS      extra llama-server flags
+#   LLAMA_PREBENCH_ARGS  run scripts/bench_llama.py with these options (e.g. "--concurrency 1,4") against the
+#                   server before the benchmark, in the same job (a speed probe plus a short agent run); failures
+#                   are logged and the benchmark still runs
 #   LLAMA_SERVER    llama-server binary (default /app/llama-server, as in the llama.cpp images)
 #   LLAMA_BUILD_REPO, LLAMA_BUILD_FILE  a newer llama.cpp build instead of the image's: a .tgz of build/bin
 #                   (llama-server and its .so files) in that HF repo, e.g. OpenEvals/llama-cpp-nemochonk-build
 #                   for architectures the pinned image lacks
-#   LLAMA_CHAT_TEMPLATE  a chat template file (path in this repo) instead of the GGUF's own
+#   LLAMA_CHAT_TEMPLATE  a chat template file (path in this repo) instead of the GGUF's own. Earlier turns' reasoning:
+#                   llama-server's default --reasoning-preserve (b13119 and later) passes preserve_thinking=true,
+#                   clear_thinking/drop_thinking=false to the template; harbor_hf/run.py checks the result against the
+#                   row's REASONING_HISTORY before the run (harbor_hf/reasoning_history.py, scripts/check_template.py)
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${GGUF_REPO:?Set GGUF_REPO}" "${GGUF_QUANT:?Set GGUF_QUANT}"
@@ -114,8 +120,11 @@ ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # llama-server runs under a small supervisor: if it dies once it has been healthy (a segfault ended
 # nemo-tb41-pi-nemo-q4 16 trials in, and every later trial got an instant 500), it is restarted, up
-# to LLAMA_MAX_RESTARTS times (default 20). Trials that hit the gap fail as ModelServerError
-# (harbor_hf/pi_agent.py) rather than scoring 0. A crash before the first healthy start is fatal.
+# to LLAMA_MAX_RESTARTS times (default 20). Pi retries a failed request for about 6 minutes
+# (harbor_hf/pi_config.py RETRY_*), so in-flight trials resume once the server is back; a trial that
+# still hits the gap fails as ModelServerError (harbor_hf/pi_agent.py) rather than scoring 0. A crash
+# before the first healthy start is fatal. Each restart puts the server log's last
+# LLAMA_CRASH_LOG_LINES lines (default 150) in the job log as LLAMA_CRASH_LOG lines.
 CHILD_PID_FILE=/tmp/llama-server.pid
 supervise_server() {
   local restarts=0 rc
@@ -128,6 +137,10 @@ supervise_server() {
     wait $! && rc=0 || rc=$?
     [[ -f /tmp/llama-server.healthy ]] || return "$rc"
     restarts=$((restarts + 1))
+    # The server's own log stays in the job (/tmp/llama-server.log): put what it logged just before the crash in the
+    # job log, which is kept (slot activity, prompt sizes, checkpoints, any assert), for diagnosis. A SIGSEGV (exit 139)
+    # prints nothing itself.
+    tail -n "${LLAMA_CRASH_LOG_LINES:-150}" "$LOG" | cut -c1-400 | sed 's/^/LLAMA_CRASH_LOG /' || true
     echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc at $(date -u +%FT%TZ)"
     echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc" >>"$LOG"
     [[ "$restarts" -le "${LLAMA_MAX_RESTARTS:-20}" ]] || { echo "llama-server: too many restarts"; return "$rc"; }
@@ -148,7 +161,7 @@ for _ in $(seq 1 360); do
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
 touch /tmp/llama-server.healthy
-grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
+grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|RS buffer|loopres|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
 # llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
@@ -187,6 +200,12 @@ if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
   # shellcheck disable=SC2086
   python3 "$REPO_ROOT/${LLAMA_BENCH_SCRIPT:-scripts/bench_llama.py}" --url "http://127.0.0.1:$PORT" ${LLAMA_BENCH_ARGS:-} || status=$?
 else
+  if [[ -n "${LLAMA_PREBENCH_ARGS:-}" ]]; then
+    echo "--- bench_llama.py before the benchmark: $LLAMA_PREBENCH_ARGS ---"
+    # shellcheck disable=SC2086
+    timeout 2h python3 "$REPO_ROOT/scripts/bench_llama.py" --url "http://127.0.0.1:$PORT" $LLAMA_PREBENCH_ARGS \
+      || echo "bench_llama.py failed (exit $?); running the benchmark anyway"
+  fi
   bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?
 fi
 echo "--- llama-server log (tail) ---"

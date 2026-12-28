@@ -8,7 +8,12 @@
 #   parts   jobs the tasks are split over, one GPU job each (default 1); suites may override it.
 #   board   leaderboard fields, only needed once a row is on a board: name (the label is "<name> <quant>") or a full
 #           label, org, family, base_model; quant / precision where the env doesn't tell; deepswe_name, or
-#           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env.
+#           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env unless
+#           `repo` names another (the publisher's repo where the runs loaded a copy).
+# REASONING_HISTORY (env; keep | last-turn | strip) is what the served chat template must do with earlier turns' reasoning,
+# checked against the running server before each Pi run (harbor_hf/reasoning_history.py; REASONING_HISTORY_MODE=warn to
+# only log). harbor_hf/models.py fills it in from the base model (EXPECTED_REASONING) when a row doesn't set it.
+# Check a new model before queueing it: python scripts/check_template.py --row KEY [--official hf:ORG/MODEL].
 # To add a model: add its rows here, then a suite with their keys in scripts/queue_suites.py.
 
 - env: {GGUF_REPO: unsloth/Qwen3.8-Flash-Next-GGUF, INTERLEAVED_THINKING: "true", N_CONCURRENT: 4, JOB_FLAVOR: h200}
@@ -17,6 +22,8 @@
     q38fn-q4: {env: {GGUF_QUANT: UD-Q4_K_XL}}
     q38fn-iq1: {env: {GGUF_QUANT: UD-IQ1_S}}
     q38fn-q2: {env: {GGUF_QUANT: UD-Q2_K_XL}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: 4, JOB_FLAVOR: h200}
   board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
@@ -64,6 +71,8 @@
     quasar-q2kxl: {env: {GGUF_QUANT: Q2_K_XL}}
     quasar-iq2s: {env: {GGUF_QUANT: IQ2_S}}
     quasar-iq1s: {env: {GGUF_QUANT: IQ1_S}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's Qwen4 recommendation (temp 1.0, top_p 0.95, top_k 20); checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - env:
     GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
@@ -79,16 +88,49 @@
     gsq-iq2s: {env: {GGUF_QUANT: IQ2_S, JOB_FLAVOR: h200}}
     gsq-q3kxxs: {env: {GGUF_QUANT: Q3_K_XXS, JOB_FLAVOR: rtx-pro-6000}}
     gsq-q3k: {env: {GGUF_QUANT: Q3_K, JOB_FLAVOR: rtx-pro-6000}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode defaults the GGUFs embed; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
+# Revisions (2026-12-28): Unsloth's Dynamic v3.5 release (commits 14:15-14:21 UTC) replaced the UD-Q4_K_XL, UD-Q2_K_XL and UD-IQ1_S
+# files in place (same names; shard 1 changed, the n-gram shard 2 did not). Every run of these rows (2026-12-18 to 2026-12-28 ~10:00)
+# served the 2026-12-07 files, unchanged at 3260a77d (the repo's head until 14:15; effort-qwen4 runs record it in MODEL_REVISION),
+# so those rows and their -xhigh twins pin it; a relaunch must not serve the v3.5 files. Q8_0 did not change (not pinned).
+# The v3.5 files are separate rows (qwen4ud35-*, below).
 - env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: 4}
   board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
   rows:
-    qwen4-q4: {env: {GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: h200}}
+    qwen4-q4: {env: {GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
     qwen4-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}}
-    qwen4-q2: {env: {GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200}}
-    qwen4-iq1: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: h200}}
-    qwen4-ud-q4-k-xl: {env: {GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: rtx-pro-6000}}
-    qwen4-ud-iq1-s: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000}}
+    qwen4-q2: {env: {GGUF_QUANT: UD-Q2_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
+    qwen4-iq1: {env: {GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
+    qwen4-ud-q4-k-xl: {env: {GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: rtx-pro-6000}}
+    qwen4-ud-iq1-s: {env: {GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: rtx-pro-6000}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
+
+# Unsloth Dynamic v3.5 Qwen4 quants (user, 2026-12-28 ~17:40: "For Qwen4, Unsloth just published better quants ... I'd definitely
+# include some as for a lot of people, Qwen4 is the best local model as it is faster (MoE)"). The repo's files at b068eecc
+# (v3.5 uploaded 14:15-14:21 UTC, card updated 15:43), pinned. Three laptop sizes: IQ2_XS (16 GB machines), IQ3_S (24 GB;
+# Unsloth's best on TB 2.1 / DeepSWE) and Q4_K_XL (the common default; same name as qwen4-q4's older file). Same engine and
+# serving as the Qwen4 Unsloth rows: the image's llama.cpp b13119 (the card names no build; the GGUF headers have the same
+# architecture qwen4exp, the same standard tensor types and the same chat template, 11,373 chars, as the 3260a77d files that
+# b13119 served), 4 slots x 262,144 tokens, f16 KV, both shards on the GPU, no MTP draft. One RTX PRO 6000 each, at Qwen4's top
+# level, xhigh. Sampling: serve_llama defaults = the card's thinking mode (rules.SAMPLING_CHECKED). Apache 2.0.
+# Min. memory (scripts/gguf_memory.py, 262k; experts_gb = the *_exps tensors):
+#   IQ2_XS   12.70 GB core: min_vram_gb 19.8, min_unified_gb 31.6 (11.81 GB input tensors), experts_gb 10.64
+#   IQ3_S    18.00 GB core: min_vram_gb 25.1, min_unified_gb 37.0 (11.87 GB input tensors), experts_gb 15.97
+#   Q4_K_XL  24.55 GB core: min_vram_gb 31.7, min_unified_gb 43.7 (12.06 GB input tensors), experts_gb 21.94
+- env:
+    GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
+    GGUF_REVISION: b068eeccbecff93347583944ec4d42bca763b8ce
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    REASONING_EFFORT: xhigh
+  board: {name: Qwen4 UD3.5, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+  rows:
+    qwen4ud35-iq2xs: {env: {GGUF_QUANT: UD-IQ2_XS}, board: {quant: IQ2_XS}}
+    qwen4ud35-iq3s: {env: {GGUF_QUANT: UD-IQ3_S}, board: {quant: IQ3_S}}
+    qwen4ud35-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: Q4_K_XL}}
 
 - rows:
     nvfp4:
@@ -119,6 +161,8 @@
   rows:
     ablit-q4: {env: {GGUF_QUANT: UD-Q4_K_XL}}
     ablit-q2: {env: {GGUF_QUANT: UD-Q2_K_XL}}
+  # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
+  # min_p 0, presence 0, repeat 1.0) = the card's base (unsloth Qwen4) thinking-mode settings; the abliterated card names none; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
 - rows:
     unbound-q4km:
@@ -149,6 +193,7 @@
     sa27-q8: {env: {GGUF_QUANT: Q8_0}}
     sa27-q4km: {env: {GGUF_QUANT: Q4_K_M}}
 
+# Sampling: no LLAMA_SAMPLING; serve_llama defaults (temp 1.0, top_p 0.95, top_k 20) = the card's; checked 2026-12-28 (rules.SAMPLING_CHECKED).
 - env: {GGUF_REPO: unsloth/flint-v1.1-GGUF, N_CONCURRENT: 4, JOB_FLAVOR: h200}
   board: {name: Flint v1.1, org: unsloth, family: Flint v1.1, base_model: Flint v1.1}
   rows:
@@ -214,7 +259,9 @@
     muse15-q5km:
       env: {GGUF_QUANT: UD-Q5_K_M, JOB_FLAVOR: rtx-pro-6000}
       board: {deepswe_name: "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, default, Pi)"}
-    muse15-q5kxl: {env: {GGUF_QUANT: UD-Q5_K_XL, JOB_FLAVOR: rtx-pro-6000}}
+    muse15-q5kxl:
+      env: {GGUF_QUANT: UD-Q5_K_XL, JOB_FLAVOR: rtx-pro-6000}
+      board: {deepswe_name: "Muse Glimmer 1.5 UD-Q5_K_XL (llama.cpp, default, Pi)"}
 
 # Needs a newer llama.cpp than the image (b13119: "unknown model architecture: 'nemochonk'"): llama.cpp master 28c8a81
 # built for sm80/90/120, and a chat template that accepts tool results. Effort defaults to high, as in the model card; the
@@ -244,6 +291,35 @@
         GGUF_SUBDIR: UD-Q4_K_XL
         GGUF_QUANT: UD-Q4_K_XL
       board: {deepswe_pi: true}
+    # Chat-template A/B (2026-12-24): nemo-q8 with the GGUF's own template (Unsloth's mistral_common v15 port, no
+    # LLAMA_CHAT_TEMPLATE), which writes earlier turns' reasoning back as [THINK]...[/THINK]; nemochonk_tools.jinja drops
+    # it. Diagnostic only, in no board or index suite (suite nemotpl-deepswe-pi).
+    nemo-q8-tpl:
+      env:
+        GGUF_SUBDIR: UD-Q8_K_XL
+        GGUF_QUANT: UD-Q8_K_XL
+      board:
+        label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, reasoning kept, Pi)"
+    # 2026-12-24 ~22:20 (user "Yes to both"): the A/B (nemo-q8-tpl, 18/29, 85k tokens/task, 0 timeouts vs nemo-q8 15/28,
+    # 247k, 7 timeouts) confirmed nemochonk_tools.jinja hurt the Unsloth rows. Both quants are rerun on every benchmark with
+    # the GGUF's own template (suites nemogt-*); these rows replace nemo-q8 / nemo-q4 on the boards once scored.
+    nemo-q8-gt:
+      env:
+        GGUF_SUBDIR: UD-Q8_K_XL
+        GGUF_QUANT: UD-Q8_K_XL
+      board:
+        deepswe_pi: true
+        label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, GGUF template, Pi)"
+    nemo-q4-gt:
+      env:
+        GGUF_SUBDIR: UD-Q4_K_XL
+        GGUF_QUANT: UD-Q4_K_XL
+      board:
+        deepswe_pi: true
+        label: NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, GGUF template)
+        deepswe_name: "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, GGUF template, Pi)"
     nemo-q8-max:
       env:
         LLAMA_CHAT_TEMPLATE: harbor_hf/templates/nemochonk_tools_max.jinja
@@ -268,7 +344,7 @@
 
 - rows:
     api-inkling:
-      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, N_CONCURRENT: 16}
+      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, PRICE_IN: "6e-08", PRICE_OUT: "2.4e-07", N_CONCURRENT: 16}
       board:
         label: Inkling 2 Mini FP4
         org: thinkingmachines
@@ -276,13 +352,27 @@
         base_model: Inkling 2 Mini
         precision: FP4
 
+# PRICE_IN / PRICE_OUT ($ per token) are the provider's router list prices (router.huggingface.co/v1/models, checked
+# 2026-12-28 ~20:00): inferact-vllm $0.90 in / $0.085 cached / $3.65 out per M (was 1.8e-08 / 4.5e-07, 50x / 8x low). No
+# cached-read price here: Harbor's cost estimate takes input/output only. api-dsf-max's AutomationBench runs on primeintellect
+# (scripts/queue_suites.py AB_API_PROVIDER, $0.12 / $0.0024 / $0.48).
 - env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: 16}
   board: {org: deepseek-ai, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, precision: FP8}
   rows:
     api-dsf:
-      env: {PRICE_IN: "1.8e-08", PRICE_OUT: "4.5e-07"}
+      env: {PRICE_IN: "9e-07", PRICE_OUT: "3.65e-06"}
       board: {label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
     api-dsf-1m: {board: {label: "DeepSeek-V4.1-Flash FP8 1M ctx, 250k out"}}
+
+# GLM-5.4 through HF Inference Providers (user, 2026-12-24: "a GLM-5.4 API test just to see how well it does"), after
+# AtomicChat's IQ1_M on llama.cpp was too slow. Provider picked on 2026-12-24 probes of 8 of its 14 providers: Modal returns
+# structured tool_calls (multi-turn, reasoning passed back OK), ~410-490 tok/s decode, list price $1.40 / $4.40 per M
+# (cache reads $0.26), 1M context. Modal lists no quantization: the official checkpoint is MXFP8. Effort: the router's
+# default (max); Pi's default 262k window, like the other API rows.
+- rows:
+    api-glm54:
+      env: {MODEL_ID: zai-org/GLM-5.4, PROVIDER: modal, PRICE_IN: "1.4e-06", PRICE_OUT: "4.4e-06", N_CONCURRENT: 16}
+      board: {label: GLM-5.4 MXFP8, org: zai-org, family: GLM-5.4, base_model: GLM-5.4, precision: MXFP8, deepswe_pi: true}
 
 # Magnitude's QAD quants (user, 2026-12-21): same llama.cpp image and sampling as the unsloth Muse rows; 8.6 / 11.3 GB.
 - env:
@@ -362,10 +452,11 @@
     quant: MXFP4
   rows:
     nemo-mxfp4: {env: {REASONING_EFFORT: high}, board: {deepswe_name: "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, high, Pi)"}}
-    nemo-mxfp4-max: {env: {REASONING_EFFORT: max}}
+    nemo-mxfp4-max: {env: {REASONING_EFFORT: max}, board: {deepswe_pi: true}}
 
 # Meta's official ModelOpt NVFP4 on vLLM with Muse support from vllm-project/vllm PR #75696 (not upstream yet), Dec 21 nightly
-# image and kernels, one Blackwell GPU (native FP4). Sampling from the checkpoint's generation_config.
+# image and kernels, one Blackwell GPU (native FP4). Sampling from the checkpoint's generation_config (vLLM --generation-config
+# auto: temp 1.0, top_p 0.95, top_k 64 = the card's settings; checked 2026-12-27, verify rules.SAMPLING_CHECKED).
 - rows:
     muse15meta-nvfp4:
       env:
@@ -434,6 +525,8 @@
         JOB_FLAVOR: rtx-pro-6000
       board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B, deepswe_pi: true}
     tcap-nvfp4-xhigh:
+      # Sampling: no flags, so vLLM's --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95,
+      # top_k 20; min_p 0 by default) = the main card's settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
       env:
         VLLM_MODEL: bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
         REASONING_EFFORT: xhigh
@@ -452,9 +545,68 @@
     LLAMA_ARGS: "-ctk q8_0 -ctv q8_0 --reasoning-format deepseek"
     N_CONCURRENT: 4
     JOB_FLAVOR: rtx-pro-6000
+  board: {name: GigaChat4-37B-A4B, org: ai-sage, family: GigaChat4-37B-A4B, base_model: GigaChat4-37B-A4B, deepswe_pi: true}
   rows:
     giga4-q8: {env: {GGUF_QUANT: Q8_0}}
     giga4-q4km: {env: {GGUF_QUANT: Q4_K_M}}
+
+# Nanbeige's own GGUFs of Nanbeige4.3-3B (Apache 2.0; looped: 22 layers run twice, 44 KV layers, in b13119). Card's agentic
+# settings (temp 1.0, top_p 0.95, top_k 20, preserve_thinking=true, --reasoning-format deepseek). KV cache at the card's
+# per-quant target: Q4_K_M q5_1/q5_1, Q6_K q8_0/q5_1 (RTX PRO 6000); Q8_0, BF16 q8_0/q8_0 (H200).
+- env:
+    GGUF_REPO: Nanbeige/Nanbeige4.3-3B-GGUF
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0"
+    N_CONCURRENT: 4
+  board: {name: Nanbeige4.3-3B, org: Nanbeige, family: Nanbeige4.3-3B, base_model: Nanbeige4.3-3B, deepswe_pi: true}
+  rows:
+# 2026-12-24 ~21:05 (user "Yes sounds good"): b13119's flash attention over a quantized KV cache is the bottleneck for this
+# arch (Q8_0 on one H200, 4 requests at 100k: q8_0 KV 9.6 tok/s per request, f16 KV 42.8; 32k: 26 vs 83), so nanb43-q8 and
+# nanb43-q4km use an f16 KV cache with 131072 tokens per slot (4 x 128k x 176 KiB = 88 GiB on an H200; Q4_K_M 3 slots, 66
+# GiB, on an RTX PRO 6000). Their TB 2.1 runs launched before this used the card's quantized KV at 262144.
+    nanb43-q4km:
+      env:
+        GGUF_QUANT: Q4_K_M
+        LLAMA_ARGS: '-fa on --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_CTX: 131072
+        PI_CONTEXT_WINDOW: 131072
+        N_CONCURRENT: 3
+        JOB_FLAVOR: rtx-pro-6000
+    nanb43-q6k:
+      env:
+        GGUF_QUANT: Q6_K
+        LLAMA_ARGS: '-fa on -ctk q8_0 -ctv q5_1 --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        JOB_FLAVOR: rtx-pro-6000
+    nanb43-q8:
+      env:
+        GGUF_QUANT: Q8_0
+        LLAMA_ARGS: '-fa on --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        LLAMA_CTX: 131072
+        PI_CONTEXT_WINDOW: 131072
+        JOB_FLAVOR: h200
+    nanb43-bf16:
+      env:
+        GGUF_QUANT: BF16
+        LLAMA_ARGS: '-fa on -ctk q8_0 -ctv q8_0 --reasoning-format deepseek --chat-template-kwargs {"preserve_thinking":true}'
+        JOB_FLAVOR: h200
+      board: {precision: "16-bit"}
+
+# Nanbeige4.3-3B BF16 on vLLM (user, 2026-12-24 ~20:30): llama.cpp b13119 serves the nanbeige (looped) arch at 6-8 tok/s
+# per request with 4 in flight on an H200, so most DeepSWE trials would hit the agent time limit; vLLM (Transformers backend
+# with the repo's own code, one KV cache per loop pass) did 180 tok/s at 2k and 103 tok/s at 100k context (1 request).
+# Same weights as nanb43-bf16, which it replaces. Card settings: qwen3 reasoning parser, qwen3_coder tool parser,
+# temp 1.0 / top_p 0.95 / top_k 20; serve_vllm.sh sends preserve_thinking=true.
+- rows:
+    nanb43-bf16v:
+      env:
+        VLLM_MODEL: Nanbeige/Nanbeige4.3-3B
+        VLLM_REVISION: 1839e48bbb22c1991b1b7ff53122a26d981fc82d
+        VLLM_IMAGE: vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0
+        VLLM_ARGS: '--trust-remote-code --reasoning-parser qwen3 --override-generation-config {"temperature":1.0,"top_p":0.95,"top_k":20,"min_p":0.0}'
+        VLLM_TOOL_PARSER: qwen3_coder
+        VLLM_MAX_LEN: 262144
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      board: {name: Nanbeige4.3-3B, org: Nanbeige, family: Nanbeige4.3-3B, base_model: Nanbeige4.3-3B, deepswe_pi: true, quant: BF16, precision: "16-bit"}
 
 # Loyal's ternary Muse Glimmer 1.5 checkpoint, pinned to its first (Apache 2.0) upload: later revisions changed the licence and
 # edited README.md without updating SHA256SUMS, so unpack.py refuses them; the weights are the same. The middleware sends
@@ -475,6 +627,128 @@
         VLLM_MAX_LEN: 131072
         N_CONCURRENT: 4
         JOB_FLAVOR: h200
+
+# Loyal Puli 1.5 (ternary Muse Glimmer 1.5 30B). Every LoyalAI revision is under the No Anthropic License v1.0, whose section 11
+# bars Claude-driven pipelines like this one; the user confirmed on 2026-12-24 that Loyal AI gave permission for these runs.
+# Section 10 still applies: the middleware sends the credit. Pinned to the user's copy as duplicated: its later README edits
+# don't match SHA256SUMS, so unpack.py would refuse them.
+- rows:
+    puli15:
+      # Sampling: no flags, so vLLM's --generation-config auto applies generation_config.json (temp 1.0, top_p 0.95,
+      # top_k 64; unpack.py copies it) = the card's stated defaults; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
+      env:
+        VLLM_MODEL: nielsr/Loyal-Puli-1.5-30B
+        VLLM_REVISION: afd364d368f56e19ed7da748d27979fa8e6dd508
+        VLLM_UNPACK: 1
+        VLLM_IMAGE: vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0
+        VLLM_GIT_REPO: https://github.com/vllm-project/vllm.git
+        VLLM_GIT_REF: ae66c5ee7d040930988c1c7800337533844d34e1
+        VLLM_PRECOMPILED_COMMIT: "5abeebdb5b181f4c625f00d58ae0cabb58c179d0"
+        VLLM_TOOL_PARSER: muse_glimmer
+        VLLM_ARGS: "--reasoning-parser muse_glimmer --language-model-only --middleware puli_credit.Credit15"
+        REASONING_HISTORY: keep
+        PI_CONTEXT_WINDOW: 131072
+        VLLM_MAX_LEN: 131072
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      # Ternary weights (~1.58 bits each): the 1-bit bucket, as IQ1_S (1.56 bpw). The board links Loyal AI's repo, not the
+      # copy the runs loaded; the page shows the credit "Powered by Loyal Puli 1.5 by Loyal" on its rows (licence s.10).
+      board: {name: Loyal Puli 1.5 30B, quant: Ternary, precision: 1-bit, org: LoyalAI, family: Muse-Glimmer-1.5-30B,
+              base_model: Muse-Glimmer-1.5-30B, repo: LoyalAI/Loyal-Puli-1.5-30B, deepswe_pi: true}
+
+# Tencent Hy4.1-flash INT4 (user, 2026-12-25 ~10:40): 220B MoE, 127 GB of BF16 Engram tables in host RAM (cpu_offload).
+# Tencent's vLLM image and flags, text only. No DFly2.1 speculation (engine dies at startup, TP1 and TP2). Card sampling
+# (temp 0.9, top_p 1.0); the template reads preserved_thinking (true with tools; set anyway); effort high (its default).
+# Probe numbers: PLAN.md 2026-12-25 10:40.
+- rows:
+    hy41f-int4:
+      env:
+        VLLM_MODEL: tencent/Hy4.1-flash-INT4
+        VLLM_REVISION: 511b3709fccd1889fbc2f5abb8b957fbdbaf1872
+        VLLM_IMAGE: vllm/vllm-openai:hy41-flash
+        VLLM_ARGS: '--reasoning-parser hy_v4 --enable-expert-parallel --attention-backend FLASHMLA_SPARSE --language-model-only --override-generation-config {"temperature":0.9,"top_p":1.0} --default-chat-template-kwargs {"preserved_thinking":true}'
+        VLLM_TOOL_PARSER: hy_v4
+        VLLM_MAX_LEN: 262144
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      board: {name: Hy4.1-flash, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true, quant: INT4,
+              precision: "4-bit"}
+
+# AngelSlim (Tencent's compression team) Hy4.1-flash GGUF (user, 2026-12-26 ~20:30; Tencent Hy License 1.0 = Apache 2.0 plus
+# MaaS terms in s.10, which don't cover evaluating or publishing scores). Needs llama.cpp PR #32517 (unmerged, model/memory
+# code only, reviewed), head 6234f7e6b5a0 built by a CPU job into the private OpenEvals/llama-cpp-hy41flash-build. Shard 2 of
+# each K/IQ build is the F8_E4M3 Engram table (59 GiB; Q8_0 inside the single SPARK file): llama.cpp reads it lazily from the
+# mmap (TENSOR_READ_LAZY), so it stays in host RAM like the INT4 row's; everything else goes to the GPU (-ngl 999). IQ2_AH /
+# IQ2_CH are recipe names (IQ2_XXS gate/up; Q4_K resp. IQ3_XXS down), not new ggml types. The GGUF's own template (same as the
+# official one, special-token tag renamed with the same ids; also allows effort low/max) and the INT4 row's settings:
+# effort high (the template default), preserved_thinking=true, card sampling (temp 0.9, top-p 1.0, no top-k / min-p), no MTP.
+- env:
+    GGUF_REPO: AngelSlim/Hy4.1-flash-GGUF
+    GGUF_REVISION: 68a67da720ac2fe79f950a713855cbf538ee4915
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-hy41flash-build
+    LLAMA_BUILD_FILE: llama-server-hy41flash-6234f7e-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true}'
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true}
+  rows:
+    hy41ag-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M}}
+    hy41ag-q3k: {env: {GGUF_QUANT: Q3_K}, board: {quant: Q3_K}}
+    hy41ag-iq2ah: {env: {GGUF_QUANT: IQ2_AH}, board: {quant: IQ2_AH}}
+    hy41ag-iq2ch: {env: {GGUF_QUANT: IQ2_CH}, board: {quant: IQ2_CH}}
+    # NVFP4 experts ("SPARK-4Bit", for DGX Spark). Hopper has no FP4 tensor cores: this build's generic NVFP4 MMQ path (Q8
+    # activations) runs it on an H200; 88.7 GiB on the GPU does not fit an RTX PRO 6000 (96 GB) with KV.
+    hy41ag-spark4: {env: {GGUF_QUANT: SPARK-4Bit}, board: {quant: SPARK-4Bit (NVFP4), precision: "4-bit"}}
+
+# Hy4.1-flash GGUFs on UPSTREAM llama.cpp (user, 2026-12-27 ~21:15: "Can you queue these too?" AtomicChat's uncensored build).
+# llama.cpp master has the hy_v4_flash arch with Engram since mid-December; b13681 (1d113fe, the commit AtomicChat's card was
+# tested on) built by a CPU job into the private OpenEvals/llama-cpp-b13681-build. Settings as the hy41ag rows (the GGUF's own
+# template: effort only high / no_think, preserved_thinking=true; Tencent's card sampling 0.9 / 1.0, no top-k / min-p), plus
+# the card's `-ot per_layer_token_embd[.]weight=CPU` (the Engram table also reads lazily from the mmap) and REASONING_EFFORT=high
+# (Hy4.1's top official level = its default; sent so the effort preflight checks it). One H200: 97.4 GB of weights on the GPU,
+# the 35.6 GB IQ4_NL Engram table in host RAM. GGUF_QUANT is the file infix (the files say Q4_K_M; the quant is AD-Q5_K-Q4_K:
+# routed experts Q5_K down, Q4_K gate/up). Probe first (hy41ac-probe); numbers in PLAN.md 2026-12-27 21:15.
+# The uncensored build: a rank-one refusal edit of AtomicChat's own GGUF below (126 Q8_0 matrices; the other 1,254 tensors,
+# Engram included, byte-identical). Its card says the edit is much less effective in thinking mode (`high`); we run `high`.
+- env:
+    GGUF_REPO: AtomicChat/Hy4.1-flash-Uncensored-GGUF
+    GGUF_REVISION: 6e3b6383ebcbf9e2465ca5bcb08f0a08996c342c
+    GGUF_QUANT: AD-Q5_K-Q4_K_M
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-b13681-build
+    LLAMA_BUILD_FILE: llama-server-b13681-1d113fe-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true} -ot per_layer_token_embd[.]weight=CPU'
+    REASONING_EFFORT: high
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: Hy4.1-flash Uncensored, org: AtomicChat, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true}
+  rows:
+    hy41acu-adq5q4:
+      board: {quant: AD-Q5_K-Q4_K, precision: "4-bit",
+              deepswe_name: "Hy4.1-flash Uncensored AD-Q5_K-Q4_K (llama.cpp, high, Pi)"}
+# Comparison probes only (no full runs without the user; OFF_KEYS_EXTRA holds every other suite): AtomicChat's unedited
+# GGUF (same files apart from the 126 edited matrices) and AngelSlim's Q4_K_M (hy41ag-q4km's pinned files) on b13681.
+- env:
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-b13681-build
+    LLAMA_BUILD_FILE: llama-server-b13681-1d113fe-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true} -ot per_layer_token_embd[.]weight=CPU'
+    REASONING_EFFORT: high
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  rows:
+    hy41ac-adq5q4:
+      env: {GGUF_REPO: AtomicChat/Hy4.1-flash-GGUF, GGUF_REVISION: b22a1aaad92116643b0030d05df921f334f6b49b,
+            GGUF_QUANT: AD-Q5_K-Q4_K_M}
+      board: {name: Hy4.1-flash, org: AtomicChat, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
+              quant: AD-Q5_K-Q4_K, precision: "4-bit"}
+    # Does not load on b13681: its F8_E4M3 Engram table lacks the per_layer_token_embd.scale tensor upstream needs (the GGUF
+    # was converted for PR #32517). Probe spec off since 2026-12-27 22:10.
+    hy41agb-q4km:
+      env: {GGUF_REPO: AngelSlim/Hy4.1-flash-GGUF, GGUF_REVISION: 68a67da720ac2fe79f950a713855cbf538ee4915, GGUF_QUANT: Q4_K_M}
+      board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
+              quant: Q4_K_M, label: Hy4.1-flash AngelSlim Q4_K_M b13681}
 
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
@@ -502,11 +776,12 @@
     N_CONCURRENT: 4
     JOB_FLAVOR: rtx-pro-6000
     LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B GSQ-RCO, org: ISTA-DASLab, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B}
   rows:
-    muse15gsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}}
-    muse15gsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}}
-    muse15gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}}
-    muse15gsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}}
+    muse15gsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}, board: {quant: IQ3_S, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ3_S (llama.cpp, default, Pi)"}}
+    muse15gsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}, board: {quant: IQ3_XXS, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ3_XXS (llama.cpp, default, Pi)"}}
+    muse15gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: IQ2_S, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ2_S (llama.cpp, default, Pi)"}}
+    muse15gsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}, board: {quant: IQ2_XS, deepswe_name: "Muse Glimmer 1.5 GSQ-RCO IQ2_XS (llama.cpp, default, Pi)"}}
 
 # Engram tables: one shared file, read lazily via --ple.
 - env:
@@ -516,14 +791,17 @@
     N_CONCURRENT: 4
     JOB_FLAVOR: h200x2
     LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0"
+  board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
   parts: 4
   rows:
-    dsfgsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}}
-    dsfgsq-iq1m: {env: {GGUF_QUANT: GSQ-RCO-IQ1_M}}
-    dsfgsq-iq1s: {env: {GGUF_QUANT: GSQ-RCO-IQ1_S}}
+    dsfgsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: IQ2_XXS}}
+    dsfgsq-iq1m: {env: {GGUF_QUANT: GSQ-RCO-IQ1_M}, board: {quant: IQ1_M}}
+    dsfgsq-iq1s: {env: {GGUF_QUANT: GSQ-RCO-IQ1_S}, board: {quant: IQ1_S}}
 
-# Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). In no suite: 14/18 TB 2.1 trials ended in
-# Pi's "Body Timeout Error" (no bytes for 5 min at effort high): a broken eval, not the model's level.
+# Inkling-2-Mini compressed to 4.8 GB, on `fermion serve` (scripts/serve_fermion.sh). Off the eval suites: on fermion-research
+# 0.3.16 14/18 TB 2.1 trials ended in Pi's "Body Timeout Error" (one conversation at a time, no bytes for 5 min while queued
+# at effort high): a broken eval. 2026-12-26: 0.3.37 (4 at once, SSE keep-alives), n2-probe clean, then n2-*-pi.
+# Board: 1.45 bits/weight (4.80 GB / ~26.4B), the 1-bit bucket; licence and memory in scripts/fermion_memory.py.
 - rows:
     neutrino2:
       env:
@@ -533,3 +811,418 @@
         PI_CONTEXT_WINDOW: 131072
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
+      board: {name: Neutrino-2, quant: 1.45 bpw, precision: 1-bit, org: FermionResearch, family: Inkling 2 Mini,
+              base_model: Inkling 2 Mini, repo: FermionResearch/Neutrino-2, deepswe_pi: true}
+
+# Space request #63 (user, 2026-12-25 ~21:00: "Queue #63"): ISTA-DASLab's GSQ-RCO GGUFs of NemoChonk-Nano-95B-A7B, served like
+# the nemo-*-gt rows: the llama.cpp b13464 NemoChonk build, the GGUF's own chat template (it keeps earlier turns' reasoning;
+# not nemochonk_tools.jinja), effort high (the model's default), the card's sampling, no MTP draft (the -gt rows use none).
+# The BF16 token embedding (1.61 GB) stays in system RAM: llama.cpp keeps the input layer on the CPU at any -ngl. 26.5-38.3 GB
+# on the GPU: one RTX PRO 6000 each. Mistral 5 ecosystem open-weight licence, as the other NemoChonk rows.
+- env:
+    GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build
+    LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
+  board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, deepswe_pi: true}
+  rows:
+    nemogsq-iq3s: {env: {GGUF_QUANT: GSQ-RCO-IQ3_S}, board: {quant: GSQ-RCO IQ3_S}}
+    nemogsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: GSQ-RCO IQ2_XXS}}
+    # The repo's other three builds (user, 2026-12-26 ~11:10: "queue ... (other quants)"; same files since 2026-12-24 12:52,
+    # licence unchanged): IQ3_XXS 3.00 bpw (35.38 GB on the GPU), IQ2_S 2.75 (32.42), IQ2_XS 2.50 (29.46). Same spec as above.
+    # serve_llama.sh downloads *-<GGUF_QUANT>.gguf: exactly NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-<ID>.gguf (no mtp/mmproj).
+    nemogsq-iq3xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ3_XXS}, board: {quant: GSQ-RCO IQ3_XXS}}
+    nemogsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: GSQ-RCO IQ2_S}}
+    nemogsq-iq2xs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XS}, board: {quant: GSQ-RCO IQ2_XS}}
+
+# Space request #68: Ora's Qwen4-35B-A3B 2.6bpw GGUF, stock llama.cpp, Qwen4 template/sampling. Shard 2 is the n-gram
+# embedding table (11.52 GB), kept in system RAM like the ISTA GSQ-RCO Qwen4 rows; 11.87 GB on the GPU.
+- env:
+    GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+  rows:
+    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
+    # Space request #96 (user, 2026-12-28: "Yeah you can"): the repo's 3.5bpw build (15.49 GB on the GPU + the same 11.52 GB
+    # n-gram shard in system RAM), same template (sha1 475a3f0b) and engine as 2.6bpw, so it shares that row's runs as its probe.
+    # At Qwen4's top level, xhigh. Sampling: serve_llama defaults (rules.SAMPLING_CHECKED). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py, 262k): min_vram_gb 21.6, min_unified_gb 34.1 (12.54 GB input tensors), experts_gb 12.56.
+    qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
+
+# User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
+- env:
+    GGUF_REPO: oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B Ora, org: oracomputing, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, deepswe_pi: true}
+  rows:
+    muse15ora-3p1: {env: {GGUF_QUANT: Ora-3.1bpw}, board: {quant: 3.1bpw, precision: 3-bit, deepswe_name: "Muse Glimmer 1.5 Ora 3.1bpw (llama.cpp, default, Pi)"}}
+    muse15ora-2p5: {env: {GGUF_QUANT: Ora-2.5bpw}, board: {quant: 2.5bpw, precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 2.5bpw (llama.cpp, default, Pi)"}}
+
+# Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
+# LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is
+# served by llama.cpp cbe28bb3c + the repo's llama_cpp_loopres.patch (reviewed: <scratchpad>/sabi_patch_review.md), built by
+# a CPU job into the private OpenEvals/llama-cpp-loopres-build; the log must show `loopres = R=2`. KV: 24 attention layers,
+# 96 KiB/token at f16, so 4 x 262144 does not fit next to the weights on an RTX PRO 6000: the probe row uses 4 x 131072.
+# Card sampling (temp 1.0, top-p 0.95, top-k 20: the default). Probe: suite sabi-probe; full evals: row sabi15-q8 (on the boards
+# from 2026-12-26; min. memory: scripts/gguf_memory.py --kv sabi-noema-1.5).
+- env:
+    GGUF_REPO: sabicap/sabi-noema-1.5-GGUF
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-loopres-build
+    LLAMA_BUILD_FILE: llama-server-loopres-cbe28bb-sm80-90-120.tgz
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Sabi-Noema-1.5, org: sabicap, family: Sabi-Noema-1.5, base_model: Qwen3.8-27B, deepswe_pi: true}
+  rows:
+    sabi15-q8-128k: {env: {GGUF_QUANT: Q8_0, LLAMA_CTX: 131072, PI_CONTEXT_WINDOW: 131072}}
+    # Full evals (2026-12-25 ~22:30, overnight decision under the user's pre-approval "the #82 sabi-noema full evals if its
+    # probe is clean and fast enough": probe job 6b2ee1fdb24e6835cb69af8e, 6/8 TB 2.1, no errors, timeouts or parse failures).
+    # 4 x 262144 like the other rows: 96 GiB of f16 KV + 27 GiB of weights fit one H200 (never an RTX PRO 6000; the queue
+    # only spills RTX -> H200). Apache 2.0.
+    sabi15-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}, board: {quant: Q8_0}}
+    # Space request #82 Q4_K_M (user, 2026-12-28: "Yeah you can"): 16.6 GB, same LoopRes build, template (sha1 08a763ee) and
+    # loopres metadata as Q8_0, so it shares sabi-probe. 4 x 262144 of f16 KV (103 GB) + weights: one H200, like Q8_0. Qwen3.8-27B's
+    # top level, xhigh (its template's default, set explicitly so the effort preflight checks it). Sampling: serve_llama defaults
+    # = the card (rules.SAMPLING_CHECKED). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py --kv sabi-noema-1.5, 262k): min_vram_gb 43.4, min_unified_gb 44.1, experts_gb 0 (dense).
+    sabi15-q4km: {env: {GGUF_QUANT: Q4_K_M, GGUF_REVISION: 87a26989f9ece8fe9fbecc7ebd5d74d12e40f6d0, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}, board: {quant: Q4_K_M}}
+
+# ---- Space requests queued 2026-12-28 (user: "Yeah you can", the seven models of the 2026-12-28 discussion review). New rows
+# run at their model's TOP effort level (rules.TOP_EFFORT). Revisions pinned (GQX and breadchonk changed on 2026-12-28).
+# #58 HadrianLabs Muse Glimmer 1.5 Compact-IQ3_S (11.8 GB; Apache 2.0). The card asks for llama.cpp b13649+ ("older ones may
+# not know Muse 1.5"); the image's b13119 already serves Muse 1.5, and this file has the same architecture, pre-tokenizer
+# (llama4), template (sha1 5bd09ac6) and only standard i/k-quant types as Ora 3.1bpw (muse15ora-3p1, b13119), so it runs on the
+# image and shares that row's runs as its probe. Sampling: the Muse rows' "--temp 1.0 --top-p 0.95" (card: + top-k 64).
+- env:
+    GGUF_REPO: HadrianLabs/Muse-Glimmer-1.5-30B-Hadrian-GGUF
+    GGUF_REVISION: 4912bfa19629f34bcf07adf484546b9a495b82de
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B Hadrian, org: HadrianLabs, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, deepswe_pi: true}
+  rows:
+    # Min. memory (scripts/gguf_memory.py --kv muse-glimmer-30b --ctx 131072): min_vram_gb 14.5, min_unified_gb 15.1, experts_gb 0.
+    muse15hadrian-iq3s: {env: {GGUF_QUANT: Compact-IQ3_S, REASONING_EFFORT: xhigh}, board: {quant: Compact-IQ3_S, precision: 3-bit}}
+# Qwen4-35B-A3B NVFP4 checkpoints on stock vLLM (the qwen4 image, as nvfp4), one RTX PRO 6000 each (Blackwell FP4), xhigh.
+# Sampling: vLLM --generation-config auto = each repo's generation_config.json (rules.SAMPLING_CHECKED).
+# #77 shardiolabs (ModelOpt NVFP4, byte-identical repack of
+# RadixArk's, 46.9 GB, Apache 2.0); #87 GargantuaLabs GQX (ModelOpt MIXED_PRECISION: NVFP4 experts in 26 layers, FP8 in 14 and
+# the n-gram table, 51.9 GB, Apache 2.0; the card names vllm/vllm-openai:qwen4). GQX is the only new checkpoint format: it gets
+# its own probe (rq-probe), and its full runs wait for it (RQ_PROBE_GATE in scripts/queue_suites.py). Both templates keep
+# earlier reasoning (check_template OK). Minimum memory: scripts/vllm_memory.py CHECKPOINTS.
+# Not queued: #24 RedHatAI/Qwen4-35B-A3B-NVFP4 @ 6d56278d ships a generic chat_template.jinja ("<|user|>...", no tools, no
+# thinking; check_template: strip) and none in tokenizer_config.json, so vLLM would serve it without Qwen4's template; it
+# needs a served-template override for vLLM rows (as LLAMA_CHAT_TEMPLATE / EXL3_TEMPLATE) and a probe first.
+- env: {N_CONCURRENT: 4, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+  rows:
+    qwen4sl-nvfp4:
+      env: {VLLM_MODEL: shardiolabs/Qwen4-35B-A3B-NVFP4, VLLM_REVISION: 220667f9377351cc398e1a98baedcf38fbfb8b20}
+      board: {name: Qwen4 shardiolabs, org: shardiolabs, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: NVFP4, precision: FP4, deepswe_pi: true}
+    qwen4gqx-nvfp4fp8:
+      env: {VLLM_MODEL: GargantuaLabs/Qwen4-35B-A3B-GQX, VLLM_REVISION: 17662b9a347df48d50e6a1fbae425fa376fc0941}
+      board: {name: Qwen4 GQX, org: GargantuaLabs, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: NVFP4+FP8, precision: FP4, deepswe_pi: true}
+# 2026-12-28 ~12:05 (user: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
+# (absolutely no need to evaluate that one), we need to evaluate all existing models on the benchmarks we have"): the six
+# 2026-12-28 request rows (sabi15-q4km, qwen4ora-3p5, muse15hadrian-iq3s, qwen4sl-nvfp4, qwen4gqx-nvfp4fp8, breadchonk-mxfp4)
+# are OFF the queue (scripts/queue_suites.py RQ_1228_OFF); none had started a full run. Rows kept here for the record only.
+# breadchonk-mxfp4 is dropped by the user for good. No new model rows from now on (PLAN.md standing rule).
+# #105 chleba breadchonk-nano-95b v4.0 (Mistral 5 ecosystem licence: s.3(a) allows internal evaluation/benchmarking): a
+# NemoChonk-Nano fine-tune merged into the BF16 matrices of shard 1; shards 2-4 (MXFP4 experts, vision, MTP) are the base's.
+# Same layout (consolidated-*.safetensors, params.json, tekken.json) as mistralai/NemoChonk-Nano-95B-A7B-Preview, so it is
+# served exactly like nemo-mxfp4-max (fork, image, kernels, MTP-3, sampling override) and shares its runs as its probe.
+# NemoChonk's top level, max. One H200. tekken.json and params.json identical to the base's (sha1 32077d34); check_template OK
+# (mistral_common: keep). Minimum memory: scripts/vllm_memory.py CHECKPOINTS (same bytes as the base checkpoint).
+- env:
+    VLLM_MODEL: chleba/breadchonk-nano-95b
+    VLLM_REVISION: 9679b1136a04594f7012672117ee5a6871471b77
+    VLLM_IMAGE: vllm/vllm-openai:nightly-c389fd6fa035d0f650b1ceb9e653d3a9dcbd1247
+    VLLM_DOWNLOAD: 1
+    VLLM_GIT_REPO: https://github.com/mistral/Mistral5-NemoChonk-Preview.git
+    VLLM_GIT_REF: "16916ca8d880553d3fa46e40715654c1b6d2f2c3"
+    VLLM_PRECOMPILED_COMMIT: "5443de9e975463966b139b7d0432f074b3f0cfc2"
+    VLLM_TOOL_PARSER: mistral
+    VLLM_ARGS: '--tokenizer-mode mistral --config-format mistral --load-format mistral --reasoning-parser mistral --speculative-config {"method":"mtp","num_speculative_tokens":3} --override-generation-config {"temperature":1.0,"top_p":1.0,"min_p":0.005}'
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: breadchonk-nano-95b, org: chleba, family: breadchonk, base_model: NemoChonk-Nano-95B-A7B, quant: MXFP4, deepswe_pi: true}
+  rows:
+    breadchonk-mxfp4: {env: {REASONING_EFFORT: max}}
+
+# ---- Effort reruns (user, 2026-12-27 ~20:45: rank each model at the HIGHEST reasoning effort its developer officially
+# supports, every quant of a model at the same level; index v0.2). Each row below is its base row (named in the
+# comment) with REASONING_EFFORT at the model's top level and nothing else changed: same files, engine, build, flavor,
+# slots, template, sampling. Levels (harbor_hf/reasoning_effort.py LEVELS): NemoChonk and DeepSeek-V4.1-Flash max,
+# Qwen4 (and its fine-tunes) and Inkling 2 Mini xhigh. nemo-mxfp4-max (above) is NemoChonk MXFP4's. The base rows
+# (high, their template default) stay on the boards as unranked extras once these land. api-qwen4-xhigh2 is
+# Qwen4 at real xhigh: api-qwen4 and api-qwen4-xhigh both ran at high (see tcap-fp8). Board labels come out as
+# "(<engine>, max)" / "(<engine>, xhigh)" (scripts/build_leaderboard/models.py). Suites effort-* (queue_suites.py).
+# NemoChonk at max
+# nemo-q4-gt-max: nemo-q4-gt at max
+- rows:
+    nemo-q4-gt-max:
+      env: {GGUF_REPO: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_SUBDIR: UD-Q4_K_XL, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: unsloth, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, label: NemoChonk-Nano-95B-A7B UD-Q4_K_XL, deepswe_pi: true}
+# nemo-q8-gt-max: nemo-q8-gt at max
+- rows:
+    nemo-q8-gt-max:
+      env: {GGUF_REPO: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_SUBDIR: UD-Q8_K_XL, GGUF_QUANT: UD-Q8_K_XL, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: unsloth, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, label: NemoChonk-Nano-95B-A7B UD-Q8_K_XL, deepswe_pi: true}
+# nemogsq-iq2xs-max: nemogsq-iq2xs at max
+- rows:
+    nemogsq-iq2xs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_XS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_XS, deepswe_pi: true}
+# nemogsq-iq3s-max: nemogsq-iq3s at max
+- rows:
+    nemogsq-iq3s-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ3_S, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ3_S, deepswe_pi: true}
+# nemogsq-iq3xxs-max: nemogsq-iq3xxs at max
+- rows:
+    nemogsq-iq3xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ3_XXS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ3_XXS, deepswe_pi: true}
+# nemogsq-iq2xxs-max: nemogsq-iq2xxs at max
+- rows:
+    nemogsq-iq2xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_XXS, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_XXS, deepswe_pi: true}
+# nemogsq-iq2s-max: nemogsq-iq2s at max
+- rows:
+    nemogsq-iq2s-max:
+      env: {GGUF_REPO: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF, LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build, LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --min-p 0.005, GGUF_QUANT: GSQ-RCO-IQ2_S, REASONING_EFFORT: max}
+      board: {name: NemoChonk-Nano-95B-A7B, org: ISTA-DASLab, family: NemoChonk-Nano-95B-A7B, base_model: NemoChonk-Nano-95B-A7B, quant: GSQ-RCO IQ2_S, deepswe_pi: true}
+# DeepSeek-V4.1-Flash at max
+# dsf-q2kxl-max: dsf-q2kxl at max
+- rows:
+    dsf-q2kxl-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsf-iq2xxs-max: dsf-iq2xxs at max
+- rows:
+    dsf-iq2xxs-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-IQ2_XXS, JOB_FLAVOR: h200x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsf-iq1s-max: dsf-iq1s at max
+- rows:
+    dsf-iq1s-max:
+      env: {GGUF_REPO: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, INTERLEAVED_THINKING: 'false', LLAMA_ARGS: --override-tensor per_layer_token_embd.weight=CPU, N_CONCURRENT: '4', LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000x2, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash, org: unsloth, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq2xxs-max: dsfgsq-iq2xxs at max
+- rows:
+    dsfgsq-iq2xxs-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ2_XXS, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ2_XXS, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq1m-max: dsfgsq-iq1m at max
+- rows:
+    dsfgsq-iq1m-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ1_M, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ1_M, deepswe_pi: true}
+      parts: 4
+# dsfgsq-iq1s-max: dsfgsq-iq1s at max
+- rows:
+    dsfgsq-iq1s-max:
+      env: {GGUF_REPO: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, INTERLEAVED_THINKING: 'false', GGUF_PLE: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf, N_CONCURRENT: '4', JOB_FLAVOR: h200x2, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0, GGUF_QUANT: GSQ-RCO-IQ1_S, REASONING_EFFORT: max}
+      board: {name: DeepSeek-V4.1-Flash GSQ-RCO, org: ISTA-DASLab, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, quant: IQ1_S, deepswe_pi: true}
+      parts: 4
+# Qwen4 family at xhigh
+# nvfp4-xhigh: nvfp4 at xhigh
+- rows:
+    nvfp4-xhigh:
+      env: {VLLM_MODEL: nvidia/Qwen4-35B-NVFP4, INTERLEAVED_THINKING: 'false', N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {label: Qwen4 NVFP4, org: nvidia, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, precision: FP4}
+# quasar-q8-xhigh: quasar-q8 at xhigh
+- rows:
+    quasar-q8-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q8_0, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-q8-xhigh: qwen4-q8 at xhigh
+- rows:
+    qwen4-q8-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: Q8_0, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-exl3-xhigh: qwen4-exl3 at xhigh
+- rows:
+    qwen4-exl3-xhigh:
+      env: {EXL3_MODEL: Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {org: Mia-AiLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, label: Qwen4 EXL3 4.04 bpw, precision: 4-bit}
+# gsq-iq3xxs-xhigh: gsq-iq3xxs at xhigh
+- rows:
+    gsq-iq3xxs-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ3_XXS, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# ablit-q2-xhigh: ablit-q2 at xhigh
+- rows:
+    ablit-q2-xhigh:
+      env: {GGUF_REPO: SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: UD-Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Abliterated, org: SC117, family: Abliterated Qwen4, base_model: Qwen4-35B-A3B}
+# gsq-q3kxl-xhigh: gsq-q3kxl at xhigh
+- rows:
+    gsq-q3kxl-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K_XL, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-q4xl-xhigh: quasar-q4xl at xhigh
+- rows:
+    quasar-q4xl-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-iq3s-xhigh: gsq-iq3s at xhigh
+- rows:
+    gsq-iq3s-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ3_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# swift-fp8-xhigh: swift-fp8 at xhigh
+- rows:
+    swift-fp8-xhigh:
+      env: {VLLM_MODEL: ukisai/Swift-Qwen4-35B-A3B-FP8, REASONING_EFFORT: xhigh, INTERLEAVED_THINKING: 'true', N_CONCURRENT: '16', JOB_FLAVOR: h200}
+      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+# quasar-q4km-xhigh: quasar-q4km at xhigh
+- rows:
+    quasar-q4km-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_M, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# ablit-q4-xhigh: ablit-q4 at xhigh
+- rows:
+    ablit-q4-xhigh:
+      env: {GGUF_REPO: SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Abliterated, org: SC117, family: Abliterated Qwen4, base_model: Qwen4-35B-A3B}
+# qwen4-q4-xhigh: qwen4-q4 at xhigh
+- rows:
+    qwen4-q4-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q4ks-xhigh: gsq-q4ks at xhigh
+- rows:
+    gsq-q4ks-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q4_K_S, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4ora-2p6-xhigh: qwen4ora-2p6 at xhigh
+- rows:
+    qwen4ora-2p6-xhigh:
+      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: 2.6bpw, precision: 2-bit, deepswe_pi: true}
+# qwen4-exl3-16gb-xhigh: qwen4-exl3-16gb at xhigh
+- rows:
+    qwen4-exl3-16gb-xhigh:
+      env: {EXL3_MODEL: Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-16GB, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {org: Mia-AiLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, label: Qwen4 EXL3 2.61 bpw, precision: 2-bit, deepswe_pi: true}
+# qwen4-q2-xhigh: qwen4-q2 at xhigh
+- rows:
+    qwen4-q2-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q2_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q3k-xhigh: gsq-q3k at xhigh
+- rows:
+    gsq-q3k-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-q2kxl-xhigh: gsq-q2kxl at xhigh
+- rows:
+    gsq-q2kxl-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q2_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# tcap-q4km-xhigh: tcap-q4km at xhigh (sampling: serve_llama default = card, checked; rules.SAMPLING_CHECKED)
+- rows:
+    tcap-q4km-xhigh:
+      env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_M, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+# quasar-iq3s-xhigh: quasar-iq3s at xhigh
+- rows:
+    quasar-iq3s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ3_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# tcap-q8-xhigh: tcap-q8 at xhigh
+- rows:
+    tcap-q8-xhigh:
+      env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q8_0, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 ThinkingCap, org: bottlecapai, family: ThinkingCap, base_model: Qwen4-35B-A3B}
+# qwen4-piad-q8-xhigh: qwen4-piad-q8 at xhigh
+- rows:
+    qwen4-piad-q8-xhigh:
+      env: {GGUF_REPO: harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF, GGUF_QUANT: Q8_0, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {org: harness-hub, family: Qwen4 pi-adapted, base_model: Qwen4-35B-A3B, label: Qwen4 pi-adapted Q8_0, deepswe_pi: true}
+# swift-q4-xhigh: swift-q4 at xhigh
+- rows:
+    swift-q4-xhigh:
+      env: {GGUF_REPO: ukisai/Swift-Qwen4-35B-A3B-GGUF, GGUF_QUANT: Q4_K_XL, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Swift, org: ukisai, family: Swift, base_model: Qwen4-35B-A3B}
+# quasar-iq2s-xhigh: quasar-iq2s at xhigh
+- rows:
+    quasar-iq2s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ2_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# gsq-iq2s-xhigh: gsq-iq2s at xhigh
+- rows:
+    gsq-iq2s-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: IQ2_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# unbound-q4km-xhigh: unbound-q4km at xhigh
+- rows:
+    unbound-q4km-xhigh:
+      env: {GGUF_REPO: nokeepai/Qwen4-35B-A3B-Unbound-GGUF, GGUF_SUBDIR: Q4_K_M, GGUF_QUANT: Q4_K_M, N_CONCURRENT: '4', JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 Unbound, org: nokeepai, family: Unbound, base_model: Qwen4-35B-A3B}
+# gsq-q3kxxs-xhigh: gsq-q3kxxs at xhigh
+- rows:
+    gsq-q3kxxs-xhigh:
+      env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q3_K_XXS, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-q2kxl-xhigh: quasar-q2kxl at xhigh
+- rows:
+    quasar-q2kxl-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# qwen4-iq1-xhigh: qwen4-iq1 at xhigh
+- rows:
+    qwen4-iq1-xhigh:
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# quasar-iq1s-xhigh: quasar-iq1s at xhigh
+- rows:
+    quasar-iq1s-xhigh:
+      env: {GGUF_REPO: QUASAR-QAT/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: IQ1_S, REASONING_EFFORT: xhigh}
+      board: {name: Qwen4 QUASAR, org: QUASAR-QAT, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
+# Inkling 2 Mini at xhigh
+# inkling-q4-xhigh: inkling-q4 at xhigh
+- rows:
+    inkling-q4-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q4_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-q8-xhigh: inkling-q8 at xhigh
+- rows:
+    inkling-q8-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q8_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-q2-xhigh: inkling-q2 at xhigh
+- rows:
+    inkling-q2-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-Q2_K_XL, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# inkling-iq1-xhigh: inkling-iq1 at xhigh
+- rows:
+    inkling-iq1-xhigh:
+      env: {GGUF_REPO: unsloth/Inkling-2-Mini-GGUF, GGUF_SUBDIR: Mainline_Support, N_CONCURRENT: '4', JOB_FLAVOR: h200, LLAMA_SAMPLING: --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0, GGUF_QUANT: UD-IQ1_S, REASONING_EFFORT: xhigh}
+      board: {name: Inkling 2 Mini, org: unsloth, family: Inkling 2 Mini, base_model: Inkling 2 Mini}
+# API rows
+# api-dsf-max: api-dsf at max
+- rows:
+    api-dsf-max:
+      env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: '16', PRICE_IN: '9e-07', PRICE_OUT: '3.65e-06', REASONING_EFFORT: max}
+      board: {org: deepseek-ai, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, precision: FP8, label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
+# api-qwen4-xhigh2: api-qwen4 at xhigh
+- rows:
+    api-qwen4-xhigh2:
+      env: {MODEL_ID: Qwen/Qwen4-35B-A3B, PROVIDER: primeintellect, PRICE_IN: 6e-08, PRICE_OUT: '3.6e-07', N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
+      board: {label: Qwen4 FP8, org: Qwen, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, precision: FP8, deepswe_pi: true}
+# api-inkling-xhigh: api-inkling at xhigh
+- rows:
+    api-inkling-xhigh:
+      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, PRICE_IN: '6e-08', PRICE_OUT: '2.4e-07', N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
+      board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4, deepswe_pi: true}

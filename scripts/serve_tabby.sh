@@ -66,6 +66,10 @@ network:
   host: $HOST
   port: $PORT
   disable_auth: true
+  # Set explicitly: TabbyAPI's default ["OAI"] skips its lowercasing validator, so its own check for "oai" fails and
+  # /v1/token/encode refuses chat messages, which the reasoning-history preflight sends (2026-12-25: every Pi EXL3 job
+  # exited at startup).
+  api_servers: ["OAI"]
   enable_metrics: true
   web_ui: false
 logging:

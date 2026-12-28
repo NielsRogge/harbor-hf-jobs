@@ -1,0 +1,61 @@
+2026-12-27T08:39:44Z ===== Job started at 2026-12-27 08:39:44 =====
+2026-12-27T08:39:50.403Z Running harbor-hf-jobs @ 506196808aec38b915b279ac44630dd017a5ee19
+2026-12-27T08:40:06.756Z Model file: /models/model-IQ2_S.gguf (11G, 13s)
+2026-12-27T08:40:07.410Z MODEL_REVISION {"repo": "org/model-GGUF", "revision": "910b6e20c9764098ef08b708df2e2be98a3c8394", "files": 1, "error": null}
+2026-12-27T08:42:54.624Z Reasoning history: keep (expected keep; earlier reasoning sent as reasoning_content; markers seen: early, early_final, loop)
+2026-12-27T08:42:56.439Z Tasks: 14 in /work/jobs/deep-swe-data/tasks
+2026-12-27T08:43:18.939Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T08:43:20.039Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T08:43:20.204Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T08:43:39.138Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T08:45:42.534Z LLAMA_METRICS gen_tok_s=20.6 prompt_tok_s=381.0 in_flight=4 gen_tok_s_per_request=28.5
+2026-12-27T08:50:42.554Z LLAMA_METRICS gen_tok_s=84.1 prompt_tok_s=118.2 in_flight=4 gen_tok_s_per_request=45.2
+2026-12-27T08:55:42.572Z LLAMA_METRICS gen_tok_s=170.6 prompt_tok_s=52.7 in_flight=3 gen_tok_s_per_request=43.3
+2026-12-27T08:56:25.936Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T08:57:52.376Z TRIAL ts-pattern-match-each__LwmqqNd reward=1.0 error=None
+2026-12-27T08:57:52.376Z PROGRESS finished=1 scored=1 errored=0 mean=1.0
+2026-12-27T08:59:30.570Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:00:42.591Z LLAMA_METRICS gen_tok_s=205.3 prompt_tok_s=446.6 in_flight=3 gen_tok_s_per_request=41.8
+2026-12-27T09:05:24.889Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:05:42.609Z LLAMA_METRICS gen_tok_s=112.1 prompt_tok_s=138.9 in_flight=2 gen_tok_s_per_request=38.3
+2026-12-27T09:10:42.626Z LLAMA_METRICS gen_tok_s=127.2 prompt_tok_s=211.6 in_flight=3 gen_tok_s_per_request=50.4
+2026-12-27T09:12:18.997Z TRIAL drizzle-orm-window-function-buil__uMPnSCi reward=1.0 error=None
+2026-12-27T09:12:18.997Z TRIAL httpx-multipart-response-parsing__Xx7E9m9 reward=0.0 error=None
+2026-12-27T09:12:18.997Z PROGRESS finished=3 scored=3 errored=0 mean=0.6667
+2026-12-27T09:14:06.706Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:15:42.643Z LLAMA_METRICS gen_tok_s=64.8 prompt_tok_s=485.2 in_flight=4 gen_tok_s_per_request=35.3
+2026-12-27T09:20:42.660Z LLAMA_METRICS gen_tok_s=184.2 prompt_tok_s=151.0 in_flight=2 gen_tok_s_per_request=40.3
+2026-12-27T09:21:55.670Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:25:39.564Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:25:42.678Z LLAMA_METRICS gen_tok_s=110.7 prompt_tok_s=288.9 in_flight=2 gen_tok_s_per_request=36.7
+2026-12-27T09:29:24.184Z TRIAL geo-shapeindex-serialization__ecmg3NU reward=1.0 error=None
+2026-12-27T09:29:24.184Z TRIAL kea-atomic-signal-selectors__dXU9gWo reward=0.0 error=None
+2026-12-27T09:29:24.184Z TRIAL obsidian-linter-auto-table-of-co__WdNFvXz reward=0.0 error=None
+2026-12-27T09:29:24.184Z PROGRESS finished=6 scored=6 errored=0 mean=0.5
+2026-12-27T09:30:42.695Z LLAMA_METRICS gen_tok_s=114.3 prompt_tok_s=366.3 in_flight=2 gen_tok_s_per_request=35.4
+2026-12-27T09:34:21.636Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:35:42.712Z LLAMA_METRICS gen_tok_s=95.4 prompt_tok_s=203.6 in_flight=4 gen_tok_s_per_request=34.1
+2026-12-27T09:38:24.064Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:40:42.730Z LLAMA_METRICS gen_tok_s=112.1 prompt_tok_s=262.8 in_flight=4 gen_tok_s_per_request=35.3
+2026-12-27T09:43:47.532Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:45:42.747Z LLAMA_METRICS gen_tok_s=108.9 prompt_tok_s=467.4 in_flight=3 gen_tok_s_per_request=37.3
+2026-12-27T09:47:02.823Z TRIAL anko-typed-variable-bindings__jvQ9GTH reward=1.0 error=None
+2026-12-27T09:47:02.823Z TRIAL koota-composite-trait-aspects__5LsXidg reward=1.0 error=None
+2026-12-27T09:47:02.823Z TRIAL opa-rego-rule-profiling__f5P5MUd reward=1.0 error=None
+2026-12-27T09:47:02.823Z PROGRESS finished=9 scored=9 errored=0 mean=0.6667
+2026-12-27T09:50:42.764Z LLAMA_METRICS gen_tok_s=100.4 prompt_tok_s=91.4 in_flight=1 gen_tok_s_per_request=56.1
+2026-12-27T09:53:45.969Z Model relay on 127.0.0.1:18444 -> JOBID--8080.hf.jobs (model X)
+2026-12-27T09:55:42.783Z LLAMA_METRICS gen_tok_s=72.0 prompt_tok_s=446.4 in_flight=3 gen_tok_s_per_request=47.8
+2026-12-27T10:00:42.800Z LLAMA_METRICS gen_tok_s=88.3 prompt_tok_s=98.0 in_flight=2 gen_tok_s_per_request=36.7
+2026-12-27T10:03:09.862Z TRIAL dateutil-rfc5545-timezone-intero__vPzLoTT reward=1.0 error=None
+2026-12-27T10:03:09.862Z TRIAL prometheus-transactional-reload__zFywmqF reward=0.0 error=None
+2026-12-27T10:03:09.862Z TRIAL skrub-duration-encoding__2G8LGPk reward=1.0 error=None
+2026-12-27T10:03:09.862Z PROGRESS finished=12 scored=12 errored=0 mean=0.6667
+2026-12-27T10:05:42.816Z LLAMA_METRICS gen_tok_s=78.2 prompt_tok_s=5.7 in_flight=1 gen_tok_s_per_request=77.7
+2026-12-27T10:10:42.832Z LLAMA_METRICS gen_tok_s=61.0 prompt_tok_s=45.7 in_flight=1 gen_tok_s_per_request=84.3
+2026-12-27T10:15:42.849Z LLAMA_METRICS gen_tok_s=8.6 prompt_tok_s=22.0 in_flight=0 gen_tok_s_per_request=83.7
+2026-12-27T10:20:42.867Z LLAMA_METRICS gen_tok_s=2.6 prompt_tok_s=5.6 in_flight=0 gen_tok_s_per_request=84.4
+2026-12-27T10:21:12.931Z TRIAL textual-kitty-key-phases__dmxJXd4 reward=0.0 error=None
+2026-12-27T10:21:12.931Z PROGRESS finished=13 scored=13 errored=0 mean=0.6154
+2026-12-27T10:25:42.884Z LLAMA_METRICS gen_tok_s=0.0 prompt_tok_s=0.0 in_flight=0 gen_tok_s_per_request=-
+2026-12-27T10:30:42.901Z LLAMA_METRICS gen_tok_s=0.0 prompt_tok_s=0.0 in_flight=0 gen_tok_s_per_request=-

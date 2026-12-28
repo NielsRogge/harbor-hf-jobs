@@ -1,0 +1,328 @@
+"""The standing rules the verify checks apply, in one place (sources: PLAN.md and AGENTS.md; .claude/skills/verify/RULES.md).
+
+Every value here is a rule the user set or a fact about the benchmarks; change it here when the user changes the rule,
+and cite the PLAN.md entry next to it. Environment variables named VERIFY_* override the ones that drift often.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+NS = "huggingface"
+WORK_BRANCH = os.environ.get("VERIFY_WORK_BRANCH", "claude/local-ai-index-pi-evals")
+SPACE = "OpenEvals/local-llm-leaderboard"
+SPACE_STATIC = "https://openevals-local-llm-leaderboard.static.hf.space/"
+
+# --- 1. GPUs (PLAN.md "Compute rule"; AGENTS.md "Compute and billing") ----------------------------------------------
+CAPS = {"h200": 50, "rtx-pro-6000": 15}          # count GPUs, not jobs; RUNNING + SCHEDULING; project=farm excluded
+CPU_BUILD_FLAVORS = ("cpu-performance", "cpu-xl")  # llama.cpp / vLLM builds run on CPU (PLAN 2026-12-25 21:25)
+# The consolidated controller's fixed sources (PLAN 2026-12-23 21:38 onwards): peg/ac2, ora-puli, puli15 TB 2.1; the
+# fourth is our own dry source, which changes at every swap.
+FIXED_SOURCES = {
+    "6b2be735b24e6835cb61c852": "peg/ac2",
+    "6b2c399f1ba84414f28d12b1": "ora-puli",
+    "6b2d55f0b24e6835cb64cf85": "puli15 TB 2.1",
+}
+if os.environ.get("VERIFY_FIXED_SOURCES"):  # "id:name,id:name"
+    FIXED_SOURCES = dict(x.split(":", 1) for x in os.environ["VERIFY_FIXED_SOURCES"].split(","))
+N_SOURCES = 4
+QUEUE_DEPTH_H = 8.0  # hours of launchable work per GPU kind at the full cap (PLAN 2026-12-27 09:08 "QUEUE DEPTH")
+# Approved fillers when the queue runs dry (AGENTS.md "Use all allowed compute"; PLAN 2026-12-25 22:00, 2026-12-27 09:08).
+FILLERS = (
+    "2nd/3rd attempts (DeepSWE-113 + TB 2.1) for index top-30 rows that lack them (REPEAT_TOP30*, scripts/queue_suites.py)",
+    "TB 4.1 first attempts for index rows with TB 2.1 >= 20% and no TB 4.1 run (gap-tb41-pi / gap2-tb41-pi)",
+    "fix suites for unscored tasks (24 h limits, sandbox deaths, verifier timeouts)",
+    "TB 4.1 2nd/3rd attempts (rep2-tb41-pi / rep3-tb41-pi) for top rows",
+    "missing benchmark/quant pairs of rows already on the boards",
+    "AutomationBench with Pi (ab-pi-top30) for top-30 rows without it",
+)
+# Idle rule (PLAN 2026-12-27 01:55, refining the 2026-12-26 22:24 overnight sweep).
+IDLE_WINDOW_MIN = 45
+AGENT_GRACE_MIN = 30
+SERVER_GRACE_MIN = 20  # a job younger than this may still be loading its model
+BUSY_SHARE_WARN = 0.45  # 60-80% is normal for agentic evals (PLAN 2026-12-26 19:42); flag only a much lower share
+
+# --- 2. Worth running (PLAN 2026-12-23 15:00 / 16:10, 2026-12-24 09:10, 2026-12-25 20:10 / 20:40) ----------------------
+LOW_SCORE = 0.05          # mean reward under 5%
+FIRST_ATTEMPT_FRACTION = 0.5  # ... once half of the benchmark's tasks are scored (first attempts)
+LATER_ATTEMPT_MIN_TASKS = 25  # ... after 25+ scored tasks (later attempts)
+SMALL_MODEL_GB = 16.0     # weights <= ~16 GB: small model, its first attempt runs to the end
+BENCH_TASKS = {"deep-swe": 113, "terminal-bench-2-1": 88, "terminal-bench": 50}
+TOP_N = 30                # repeats and AutomationBench only for the live index top 30
+TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 36: pending repeats FAIL (PLAN 2026-12-27 12:04)
+#   Repeats for a row near the cutoff are what decide whether it belongs in the top 30, so a row that slipped to 31-35
+#   after its repeats were queued keeps them. New repeats are still queued only for the top 30; verify can't tell a new
+#   pending spec from one queued while the row was in, so the margin is by rank alone.
+# Exceptions to the top-30 rule, by suite: rows the user approved outside the top 30 (verify 2.2 shows them as INFO).
+TOP30_EXCEPTIONS = {
+    # AutomationBench for the index-vs-VRAM Pareto frontier rows outside the top 30 (user, 2026-12-27 ~13:40: "yes, queue
+    # them"; scripts/queue_suites.py AB_FRONTIER). LFM3 1.7B (also on the frontier) is not approved. The suite's Ora rows
+    # (muse15ora-3p1 / -2p5, added ~14:05) are top-30 rows and pass by rank, so they are not listed here.
+    "ab-pi-frontier": ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"),
+    # AutomationBench for every other RANKED local index row (user, 2026-12-27 ~19:50: "AutomationBench for the remaining
+    # rows, then new models"; scripts/queue_suites.py AB_REST). "*" = any row ranked on the live index; an unranked row
+    # (or one that drops off the ranking) is not excepted.
+    "ab-pi-rest": "*",
+    # Effort reruns (user, 2026-12-27 ~20:45; scripts/queue_suites.py EFFORT_FAMILIES): one attempt at the model's top
+    # reasoning effort for every ranked row of NemoChonk, DeepSeek-V4.1-Flash, Qwen4 and Inkling 2 Mini. Their rows are
+    # effort twins (<row>-max / -xhigh, api-qwen4-xhigh2): excepted when the BASE row is ranked on the live index.
+    "effort-nemo-deepswe-pi": "*", "effort-nemo-tb21-pi": "*", "effort-dsf-deepswe-pi": "*", "effort-dsf-tb21-pi": "*",
+    "effort-qwen4-deepswe-pi": "*", "effort-qwen4-tb21-pi": "*",
+    "effort-inkling-deepswe-pi": "*", "effort-inkling-tb21-pi": "*",
+    # Attempts 2 and 3 on DeepSWE / TB 2.1 at the top effort (user, 2026-12-28 ~13:35: "we want repeated attempts of models
+    # on DeepSWE + TB 2.1 before we want repeated attempts on AutomationBench"; scripts/queue_suites.py REPEAT_TOP30_EFF):
+    # effort twins whose BASE row is in the live top 30 ("top30-twin"; not every ranked row).
+    "rep2top-deepswe-pi": "top30-twin", "rep2top-tb21-pi": "top30-twin",
+    "rep3top-deepswe-pi": "top30-twin", "rep3top-tb21-pi": "top30-twin",
+    # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
+    "effort-dsf-deepswe-pi-fix": "*",
+    "effort-dsf-tb21-pi-fix": "*",
+    # nemo-q4-gt-max's TB 2.1 rerun of the 4 tasks lost to the 02:31 llama-server segfault (2026-12-28 06:08 verify).
+    "effort-nemo-tb21-pi-fix": "*",
+    # nemo-q8-gt-max's DeepSWE rerun of the 5 tasks lost to a sandbox death and the 04:35 llama-server segfault (2026-12-28).
+    "effort-nemo-deepswe-pi-fix": "*",
+    # swift-fp8-xhigh's DeepSWE rerun of the 4 tasks lost to sandbox deaths (2026-12-28 18:38 check).
+    "effort-qwen4-deepswe-pi-fix2": "*",
+    # AutomationBench into the index (user, 2026-12-28 ~12:05; scripts/queue_suites.py AB_IDX_TOP / AB_EFF): top-effort reruns of
+    # the rows that ran at high, and attempts 2 and 3, for every ranked row (twins excepted when their base row is ranked).
+    "ab-pi-eff": "*", "ab-pi-rep2": "*", "ab-pi-rep3": "*",
+    # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have
+    # my OK)"; scripts/queue_suites.py AB_API): attempt 1 at the ranked effort.
+    "ab-pi-api": "*",
+    # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
+    "gap3-tb41-pi": "*",
+}
+# New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
+AB_REST_REQUESTS = {
+    "hy41acu-adq5q4": "AtomicChat Hy4.1-flash Uncensored: user request 2026-12-27 ~21:15 (DeepSWE + TB 2.1 + AutomationBench)",
+}
+# Unsloth Dynamic v3.5 Qwen4 rows (user request 2026-12-28 ~17:40; scripts/queue_suites.py UD35_ROWS): AutomationBench
+# attempts 1-3 (ab-pi-ud35, ab-pi-rep2, ab-pi-rep3) and the TB 4.1 first attempt (ud35-tb41-pi) are user-approved while they
+# are unranked or below the top 30 (2.2), and TB 4.1 is queued before their TB 2.1 score exists (2.3: INFO, not WARN, while
+# none exists; the 20% rule applies once it does).
+UD35_ROWS = {k: "Unsloth Dynamic v3.5 Qwen4 quant: user request 2026-12-28 ~17:40"
+             for k in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")}
+UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
+TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
+N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
+AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
+GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
+PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
+
+# Rows that must not run, beyond the repo's OFF_KEYS / OFF_QUEUE (scripts/queue_suites.py). Regex on the row key.
+OFF_ROWS = {
+    r"^glm54ac-iq1m$": "GLM-5.4 Uncensored IQ1_M: user, 2026-12-24 14:25 (leave off the queue)",
+    r"^muse15np-lfq5km$": "netprojects Muse LayerFit-Q5_K_M: user, 2026-12-24 10:25 (off the queue)",
+    r"^hy41ag-": "AngelSlim Hy4.1 GGUF: wait for merged llama.cpp support (user, 2026-12-27 09:20)",
+    r"omko": "Omko: waits on a licence answer",
+    # User 2026-12-28 ~12:05: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
+    # (absolutely no need to evaluate that one)": the 2026-12-28 request rows are off (scripts/queue_suites.py RQ_1228_OFF).
+    r"^breadchonk-": "breadchonk-nano-95b: dropped by the user (2026-12-28 ~12:05, no need to evaluate it)",
+    r"^(sabi15-q4km|qwen4ora-3p5|muse15hadrian-iq3s|qwen4sl-nvfp4|qwen4gqx-nvfp4fp8)$":
+        "2026-12-28 request rows: off, no new models (user 2026-12-28 ~12:05)",
+}
+OFF_KEYS_EXTRA = {
+    r"^ora-puli-(tb21|deepswe)-pi__puli30b": "Loyal-Puli-30B later revision (No Anthropic Licence): never relaunch",
+    r"^n2-deepswe-pi__": "Neutrino-2 DeepSWE stopped by the user (2026-12-27 09:20)",
+    r"^ab-top30__": "AutomationBench runs with Pi only (ab-pi-top30); auto-bench is off (user 2026-12-26 11:01)",
+    # AtomicChat's unedited Hy4.1 GGUF and AngelSlim's on b13681: comparison probes (hy41ac-probe) only (2026-12-27 ~21:15)
+    r"^(?!hy41ac-probe__).+__hy41(ac|agb)-": "Hy4.1 b13681 comparison rows: probe only, full runs need the user (2026-12-27)",
+}
+LICENCE_NOTES = {
+    r"^puli30b": "Loyal-Puli-30B 1.0: never publish (licence)",
+    r"^giga4-": "GigaChat4: noncommercial licence, evaluation only",
+    r"^neutrino2": "Neutrino-2: Fermion Community 1.1, evaluation for 30 days from 2026-12-23 (until 2027-01-22)",
+}
+NEUTRINO_EVAL_UNTIL = "2027-01-22"
+
+# Queue order (user, 2026-12-28 ~12:05: "we need to evaluate all existing models on the benchmarks we have, ensure we can
+# include AutomationBench in the index. That should be our main priority right now"; ~13:35: "given that the index will consist
+# of DeepSWE, TB 2.1 and AutomationBench, I'd move TB 4.1 evals to the last in the priority list" and "we want repeated attempts
+# of models on DeepSWE + TB 2.1 before we want repeated attempts on AutomationBench (and TB 4.1 lastly)"): fix suites (TB 4.1
+# fixes excepted), AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest), ab-pi-eff, the effort reruns
+# (effort-nemo, -dsf, -qwen4, -inkling; DeepSWE + TB 2.1), the index repeats on DeepSWE + TB 2.1 (rep2/rep3-deepswe and -tb21,
+# rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
+# the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
+QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
+               ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
+               ("ab-effort", r"^ab-pi-eff$"), ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
+               ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
+               ("tb41", r"tb41"), ("requests", r"^rq-"))
+# (effort-* order among themselves: user, 2026-12-27 ~20:45.)
+# "ud35" (user, 2026-12-28 ~17:40, Unsloth Dynamic v3.5 Qwen4 quants): their DeepSWE + TB 2.1 first attempts, then their
+# AutomationBench attempt 1 (ab-pi-ud35), right after the fix suites; their ab-pi-rep2/3 specs sit in those stages and their
+# TB 4.1 (ud35-tb41-pi) in the TB 4.1 stage.
+# "ab-coverage" includes ab-pi-api (user, 2026-12-28 ~19:15: AutomationBench for the ranked API rows, CPU only); their attempts 2
+# and 3 go in ab-pi-rep2 / ab-pi-rep3 once approved.
+
+# --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
+# supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
+# harbor_hf/reasoning_effort.py LEVELS (tests/test_reasoning_effort.py keeps them equal). Models without an effort setting
+# in their template (LFM3, Flint, Nanbeige, GigaChat4) are not listed and not checked (3.10); nor are rows in
+# harbor_hf/reasoning_effort.py NO_EFFORT_ROWS (neutrino2, user 2026-12-28: Neutrino-2 has no effort setting; not provisional).
+TOP_EFFORT = {
+    "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
+    "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
+    "GLM-5.4": "max",
+}
+# Effort twin -> base row: harbor_hf/reasoning_effort.py twin_base (a twin key is its base row's key + -max / -xhigh).
+
+# --- 3. Setup (engine per row: PLAN 2026-12-25 21:00, 2026-12-26 22:45, 2026-12-26 19:40, 2026-12-26 ~12:00) ----------
+# Card-mandated builds: (row regex, env key, required substring, why). A job of such a row without it runs a stock build.
+ENGINE_RULES = (
+    (r"^sabi15-", "LLAMA_BUILD_FILE", "loopres-cbe28bb", "Sabi-Noema 1.5 needs llama.cpp cbe28bb3c + the card's LoopRes patch"),
+    (r"^hy41ag-", "LLAMA_BUILD_FILE", "hy41flash-6234f7e", "AngelSlim Hy4.1 GGUF needs llama.cpp PR #32517 (head 6234f7e)"),
+    (r"^hy41(acu?|agb)-", "LLAMA_BUILD_FILE", "b13681-1d113fe",
+     "Hy4.1 GGUFs on upstream llama.cpp b13681 (1d113fe; AtomicChat's tested build), not the image's b13119"),
+    (r"^puli15", "VLLM_GIT_REF", "ae66c5e", "Puli 1.5 needs the patched vLLM (PR #75696) with Loyal's unpack/middleware"),
+    (r"^puli15", "VLLM_UNPACK", "1", "Puli 1.5 packed weights need Loyal's unpack (VLLM_UNPACK=1)"),
+    (r"^muse15meta-nvfp4", "VLLM_GIT_REF", "ae66c5e", "Meta Muse NVFP4 needs vLLM PR #75696 (muse_glimmer parsers)"),
+    (r"^nemo(-q\d-gt|gsq-)", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build", "NemoChonk needs the newer llama.cpp build"),
+    (r"^glm54", "LLAMA_BUILD_REPO", "llama-cpp-glm54-build", "GLM-5.4 GGUF needs llama.cpp with GLM Loop (PR #35707)"),
+    (r"^giga4-", "LLAMA_BUILD_REPO", "llama-cpp-gigachat4-build", "GigaChat4 needs its llama.cpp build"),
+)
+# (row regex, env key, regex that must NOT match, why)
+ENGINE_FORBID = (
+    (r"^hy41f-", "VLLM_ARGS", r"speculative|dfly", "Hy4.1 INT4 runs on vLLM with DFly speculation off (engine dies at startup)"),
+)
+FERMION = {"version": "0.3.37", "FERMION_TOOL_ARGS_REPAIR": "0", "FERMION_TOOL_LOOP_CUT": "0"}
+# Env keys that pin the engine; a running job should match models.yaml on these (drift = WARN).
+ENGINE_KEYS = ("GGUF_REPO", "GGUF_QUANT", "GGUF_REVISION", "LLAMA_BUILD_REPO", "LLAMA_BUILD_FILE", "LLAMA_CHAT_TEMPLATE",
+               "LLAMA_SAMPLING", "VLLM_MODEL", "VLLM_REVISION", "VLLM_IMAGE", "VLLM_GIT_REF", "VLLM_ARGS", "VLLM_TOOL_PARSER",
+               "EXL3_MODEL", "FERMION_MODEL", "FERMION_VERSION", "REASONING_EFFORT", "REASONING_HISTORY")
+SAMPLING_RE = r"--temp\b|temperature|LLAMA_SAMPLING|top_p|--top-p"
+# Rows that set no sampling flags, whose engine default was checked against the model card (verify 3.3 accepts them;
+# models.yaml has no sampling field, so each row there carries a comment pointing here). Pi sends no sampling
+# parameters, so the server default is what runs. vLLM rows: no --generation-config / --override-generation-config in
+# VLLM_ARGS, so vLLM's default `--generation-config auto` applies the repo's generation_config.json. llama.cpp rows: no
+# LLAMA_SAMPLING, so scripts/serve_llama.sh passes its default flags (Qwen's thinking-mode recommendation).
+# Checked 2026-12-27 12:04 (PLAN.md). row -> (engine source, what it applies; the card's recommendation)
+SAMPLING_CHECKED = {
+    "puli15": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (unpack.py copies generation_config.json); card: the same"),
+    "tcap-nvfp4-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20, min_p 0 (vLLM default); main card: temp 1.0, "
+                         "top_p 0.95, top_k 20, min_p 0.0"),
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; card "
+           "(thinking mode): the same") for k in ("q38fn-q4", "q38fn-iq1", "q38fn-q2")},
+    # Checked 2026-12-27 night (PLAN.md; cards at the repos' current heads, as these rows pin no GGUF_REVISION). The
+    # serve_llama flags are on the command line, so they win over any sampling defaults embedded in the GGUF.
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "unsloth Qwen4 card (thinking mode): the same") for k in ("qwen4-q4", "qwen4-q2")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card: Qwen4 "
+           "recommended temp 1.0, top_p 0.95, top_k 20") for k in ("quasar-q4km", "quasar-q4xl", "quasar-q8")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card: the "
+           "GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20") for k in ("gsq-iq3s", "gsq-iq3xxs",
+                                                                                                    "gsq-q2kxl")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "abliterated card recommends none (base unsloth/Qwen4 thinking mode: the same)") for k in ("ablit-q4", "ablit-q2")},
+    "muse15meta-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (vLLM --generation-config auto); card: "
+                         "the same"),
+    # Checked 2026-12-28 00:20 (GGUF repo @ 0b8f56d3: "Use the sampling settings from the main model card").
+    "tcap-q4km-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 (+ presence 0, repeat 1.0); "
+                        "ThinkingCap main card: temp 1.0, top_p 0.95, top_k 20, min_p 0.0"),
+    # Checked 2026-12-28 00:50 against the cards at the repos' current heads (these rows pin no GGUF_REVISION): effort twins
+    # served like their base rows, and sabi15-q8's AutomationBench run.
+    "tcap-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 (+ presence 0, repeat 1.0); "
+                      "ThinkingCap GGUF card @ 0b8f56d3 defers to the main card: temp 1.0, top_p 0.95, top_k 20, min_p 0.0"),
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card @ 894b53b5: "
+           "Qwen4 recommended temp 1.0, top_p 0.95, top_k 20") for k in ("quasar-iq3s-xhigh", "quasar-iq2s-xhigh", "quasar-q8-xhigh")},
+    "gsq-iq2s-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+                       "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20"),
+    "swift-q4-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "Swift GGUF card @ 13978aa0: the same"),
+    "qwen4-piad-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); pi-adapted "
+                            "card @ 11626771: temperature 1.0 under the pi harness, nothing else (base Qwen4 thinking mode)"),
+    "sabi15-q8": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
+                  "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 03:20 against the cards at the repos' current heads (these rows pin no GGUF_REVISION).
+    "quasar-q2kxl-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                           "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    "qwen4-iq1-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                        "unsloth Qwen4 card @ 3260a77d (thinking mode): the same"),
+    "flint-q4": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Flint v1.1 GGUF card "
+                 "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20"),
+    # Checked 2026-12-28 05:20: same repos as flint-q4 / quasar-q2kxl-xhigh, heads unchanged (3a53d35c, 894b53b5).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Flint v1.1 GGUF card "
+                          "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20") for k in ("flint-q8", "flint-q2", "flint-iq1m")},
+    "quasar-iq1s-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 06:20 against the cards at the repos' current heads (effort twins served like their base rows).
+    "qwen4-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "unsloth Qwen4 card @ 3260a77d (thinking mode): the same"),
+    "gsq-iq3xxs-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+                         "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20"),
+    "ablit-q2-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
+    # Checked 2026-12-28 07:00: same repo and head as quasar-q8-xhigh (894b53b5).
+    "quasar-q4xl-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 08:20 against the cards at the repos' current heads (effort twins served like their base rows).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "unsloth Qwen4 card @ 3260a77d (thinking mode): the same") for k in ("qwen4-q4-xhigh", "qwen4-q2-xhigh")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+           "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20")
+       for k in ("gsq-iq3s-xhigh", "gsq-q2kxl-xhigh")},
+    "quasar-q4km-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    "ablit-q4-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
+    "swift-fp8-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                        "b26b5795); card: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence 0, repetition 1.0"),
+    # Space requests queued 2026-12-28 (models.yaml RQ_1228 rows; cards at the pinned revisions). muse15hadrian-iq3s
+    # (LLAMA_SAMPLING "--temp 1.0 --top-p 0.95", the Muse rows' flags; its GGUF embeds top_k 64 = the card) and
+    # breadchonk-mxfp4 (VLLM_ARGS --override-generation-config, as nemo-mxfp4-max) set their own flags.
+    "sabi15-q4km": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
+                    "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20 (the Q4_K_M GGUF embeds the same)"),
+    "qwen4ora-3p5": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                     "Ora Qwen4 card @ 9ec7eff2: --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0"),
+    "qwen4sl-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                      "220667f9); card: none of its own (base Qwen4 thinking mode: the same)"),
+    # Unsloth Dynamic v3.5 Qwen4 quants (models.yaml qwen4ud35-*; card @ b068eecc: thinking mode temperature=1.0, top_p=0.95,
+    # top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, unchanged by the v3.5 update).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; Unsloth "
+                          "Qwen4 card @ b068eecc thinking mode: the same") for k in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")},
+    "qwen4gqx-nvfp4fp8": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                          "17662b9a); card: no sampling flags in its vllm serve command (base Qwen4 thinking mode: the same)"),
+}
+# Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
+CODE_MARKERS = (
+    ("harbor_hf/pi_config.py", "PI_BASH_TIMEOUT_S", "pi", "Pi bash calls stop after PI_BASH_TIMEOUT_S=1800 (from 2026-12-27 09:26)", "WARN"),
+    ("evals/api/ab_pi.py", "maxRetries", "ab", "AutomationBench Pi retries provider 429s", "FAIL"),
+    ("evals/api/ab_pi.py", "AB_PI_STRING_ARGS", "ab_vllm", "vLLM parsers that decode all args need AB_PI_STRING_ARGS (PR #143)", "FAIL"),
+    ("scripts/launch_job.sh", "GGUF_REVISION", "gguf", "launch_job.sh passes GGUF_REVISION through (PR #144)", "FAIL"),
+    ("harbor_hf/hub_retry.py", "Retry-After", "any", "final uploads retry Hub 429s (PR #85)", "WARN"),
+)
+BASH_TIMEOUT_S = "1800"
+ARCHIVE_BUDGET = 200_000     # base64 chars (tests/test_job_archive.py)
+REQUEST_LIMIT = 255_000      # bytes of controller env (gpu_queue.py submit)
+
+# --- benchmarks: agent limits per task (seconds, before TIMEOUT_MULTIPLIER) ----------------------------------------------
+_LIMITS = json.loads((Path(__file__).with_name("agent_limits.json")).read_text())
+
+
+def agent_limit(bench: str, task: str | None = None) -> float | None:
+    """The task's agent timeout in seconds (before TIMEOUT_MULTIPLIER); None for a benchmark without one (AutomationBench)."""
+    b = _LIMITS.get(bench)
+    if not b:
+        return None
+    return float((b.get("tasks") or {}).get(task, b["default"]) if task else b["default"])
+
+
+def max_agent_limit(bench: str, tasks=None) -> float | None:
+    b = _LIMITS.get(bench)
+    if not b:
+        return None
+    pool = list(tasks) if tasks else list((b.get("tasks") or {})) + [None]
+    return max(agent_limit(bench, t) for t in pool) if pool else float(b["default"])
+
+
+# Rough wall hours per task-round (one round = N_CONCURRENT tasks at once), for queue-depth and GPU-hour estimates only.
+ROUND_H = {"deep-swe": 1.2, "terminal-bench-2-1": 0.6, "terminal-bench": 1.8, "automationbench": 0.35}
+DEFAULT_TASKS = {"deep-swe": 113, "terminal-bench-2-1": 89, "terminal-bench": 50, "automationbench": 300}
+
+
+def matches(table, key: str):
+    """(pattern, why) pairs of a {regex: why} table that match key."""
+    return [(p, why) for p, why in table.items() if re.search(p, key)]

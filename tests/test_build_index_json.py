@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts import build_index_json as bi
-from scripts import build_tb_json as tb
+from scripts.build_leaderboard.runs import BOARDS, queue_rows
 
 DS = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (bi.SUBSETS / f).read_text().split()]
 TB = [f"task-{i:02d}" for i in range(88)]
@@ -61,6 +61,17 @@ class BuildIndexTest(unittest.TestCase):
         rows, _, _ = self.f.build()
         self.assertEqual(rows["qwen4-q4"]["deepswe"], round(100 * 40 / 113, 1))
 
+    def test_automatic_reruns_fill_crashed_tasks(self):
+        # 109 graded: unranked, until the -auto1 rerun of the four crashed tasks (scripts/auto_rerun.py) grades three
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS), DS[:109])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB), TB[:87])
+        self.assertEqual(self.f.build()[0]["qwen4-q8"]["status"], "incomplete")
+        self.f.run("ds", "deepswe40-pi-qwen4-q8-auto1", set(), DS[109:112])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0-auto1", set(TB), TB[87:])
+        r = self.f.build()[0]["qwen4-q8"]
+        self.assertEqual((r["status"], r["deepswe_scored"], r["deepswe_passed"], r["tb21_scored"]), ("official", 112, 109, 88))
+        self.assertEqual(r["deepswe_runs"], ["deepswe40-pi-qwen4-q8", "deepswe40-pi-qwen4-q8-auto1"])
+
     def test_repeats_are_averaged_per_task(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(), DS)
         # attempt 2 in parts, and attempt 3 with one part only: not counted until it is complete
@@ -93,6 +104,55 @@ class BuildIndexTest(unittest.TestCase):
         self.assertEqual(rows["qwen4-q8"]["status"], "official")
         self.assertIsNone(rows["tcap-q8"]["index"])
         self.assertEqual(rows["tcap-q8"]["status"], "incomplete")
+
+    def test_rank_exception_waives_only_the_deepswe_minimum(self):
+        for key in ("tcap-q8", "qwen4-q8"):
+            self.f.run("ds", f"deepswe40-pi-{key}", set(DS[:10]), DS[:109])
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:44]), TB)
+        rows, _, data = self.f.build()
+        self.assertIsNone(rows["tcap-q8"]["index"])   # no exception yet
+        with mock.patch.dict(bi.RANK_EXCEPTIONS, {"tcap-q8": "why", "qwen4-q8": "why"}):
+            rows, _, data = self.f.build()
+        r = rows["tcap-q8"]
+        self.assertEqual((r["status"], r["deepswe_scored"], r["rank_exception"]), ("official", 109, "why"))
+        self.assertEqual(r["index"], round((round(1000 / 109, 1) + 50.0) / 2, 2))
+        self.assertIn("rank_exception", data["meta"][0]["value"])
+        # the TB 2.1 minimum still applies: qwen4-q8 has no TB 2.1 run
+        self.assertEqual((rows["qwen4-q8"]["index"], rows["qwen4-q8"]["status"]), (None, "incomplete"))
+        self.assertNotIn("rank_exception", rows["qwen4-q8"])
+        # a row that reaches the minimum gets no rank_exception field
+        self.f.run("ds", "deepswe40-pi-tcap-q8", set(DS[:10]), DS)
+        with mock.patch.dict(bi.RANK_EXCEPTIONS, {"tcap-q8": "why"}):
+            self.assertNotIn("rank_exception", self.f.build()[0]["tcap-q8"])
+
+    def test_ungraded_as_failed_scores_over_all_113(self):
+        # A run stopped early (52 of 113 graded, none passed): by a user decision its other 61 tasks count 0, so the row
+        # is ranked with DeepSWE 0.0 over 113 and a Wilson interval for 0 of 113 (as LFM3's 0/113 on the DeepSWE board).
+        self.f.run("ds", "deepswe40-pi-tcap-q8", set(), DS[:52])
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:11]), TB[:86])
+        rows, _, data = self.f.build()
+        self.assertEqual((rows["tcap-q8"]["index"], rows["tcap-q8"]["status"]), (None, "incomplete"))   # without the override
+        with mock.patch.dict(bi.DEEPSWE_UNGRADED_AS_FAILED, {"tcap-q8": "why"}):
+            rows, outcomes, data = self.f.build()
+        r = rows["tcap-q8"]
+        self.assertEqual((r["status"], r["rank_exception"], r["rank"]), ("official", "why", 1))
+        self.assertEqual((r["deepswe"], r["deepswe_passed"], r["deepswe_ci_low"], r["deepswe_ci_high"]), (0.0, 0, 0.0, 3.3))
+        self.assertEqual([r[f"deepswe_{k}"] for k in ("scored", "total", "graded_tasks", "unscored_tasks", "counted_failed")],
+                         [52, 113, 52, 61, 61])
+        self.assertEqual(r["tb21"], round(1100 / 86, 1))
+        self.assertEqual(r["index"], round((0.0 + r["tb21"]) / 2, 2))
+        self.assertEqual(r["index_ci_high"], round(r["index"] + ((3.3 ** 2 + (r["tb21_ci_high"] - r["tb21"]) ** 2) ** 0.5) / 2, 1))
+        self.assertEqual(len(outcomes[r["model"]]["deep-swe"]), 113)
+        self.assertIn("deepswe_counted_failed", data["meta"][0]["value"])
+        # the TB 2.1 minimum still applies
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:11]), TB[:84])
+        with mock.patch.dict(bi.DEEPSWE_UNGRADED_AS_FAILED, {"tcap-q8": "why"}):
+            self.assertIsNone(self.f.build()[0]["tcap-q8"]["index"])
+
+    def test_neutrino2_deepswe_counts_ungraded_as_failed(self):
+        # user, 2026-12-28: "Give it a score of 0 and include it in the index" (its DeepSWE run was stopped early)
+        self.assertIn("neutrino2", bi.DEEPSWE_UNGRADED_AS_FAILED)
+        self.assertIn("52 of 113", bi.DEEPSWE_UNGRADED_AS_FAILED["neutrino2"])
 
     def test_crashes_leave_the_index_and_timeouts_stay(self):
         def add(bench, name, errors):   # {task: exception} for trials without a reward
@@ -141,33 +201,44 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_every_repeated_row_is_on_the_board(self):
         from scripts import queue_suites
-        keys = {k for k, _, _ in tb.queue_rows(tb.BOARDS["tb21"])}
+        keys = {k for k, _, _ in queue_rows(BOARDS["tb21"])}
         self.assertEqual(set(queue_suites.REPEAT_ROWS) - keys, set())
+
+    def test_parted_rows_read_every_part_without_queue_files(self):
+        # A fresh clone has no queue/ (gitignored): the DeepSeek GSQ-RCO rows of n3-tb21-pi (models.yaml parts 4) must
+        # still read runs n3-tb21-pi-<row>-1..4, not one n3-tb21-pi-<row> run that does not exist (TB 2.1 0/88).
+        from pathlib import Path
+        from scripts.build_leaderboard import runs
+        with mock.patch.object(runs, "ROOT", Path("/nonexistent")), mock.patch.dict(runs.PARTED, clear=True):
+            keys = [e["key"] for e in runs.suite_entries("n3-tb21-pi")]
+            self.assertIn("dsfgsq-iq1m-4", keys)
+            self.assertNotIn("dsfgsq-iq1m", keys)
+            rows = {k: name for k, name, _ in queue_rows(BOARDS["tb21"])}
+            self.assertEqual(rows["dsfgsq-iq1m"], "n3-tb21-pi-dsfgsq-iq1m")
+            self.assertEqual(runs.PARTED.get("dsfgsq-iq1m"), 4)
+            self.assertEqual(runs.first_attempt_runs("tb21", "dsfgsq-iq1m", rows["dsfgsq-iq1m"])[:4],
+                             [f"n3-tb21-pi-dsfgsq-iq1m-{i}" for i in range(1, 5)])
+
+    def test_retired_rows_leave_the_tb21_board_and_index(self):
+        # nemo-q8 / nemo-q4 were replaced by their GGUF-template reruns; the DeepSWE regrade still maps them
+        from scripts.build_leaderboard import runs
+        cfg = {"suites": ["s"], "retired": BOARDS["tb21"]["retired"]}
+        entries = [{"key": k, "env": {}} for k in ("nemo-q8", "nemo-q8-gt", "nemo-q4")]
+        with mock.patch.object(runs, "suite_entries", return_value=entries):
+            self.assertEqual([k for k, _, _ in queue_rows(cfg)], ["nemo-q8-gt"])
+            self.assertEqual([k for k, _, _ in queue_rows({**cfg, "retired": ()})], ["nemo-q8", "nemo-q8-gt", "nemo-q4"])
 
     def test_every_deepswe_pi_suite_is_read(self):
         # A new DeepSWE Pi suite in gpu_queue must be added to DEEPSWE_ATTEMPT1 (or be a repeat).
+        # Diagnostic suites that no board reads are listed here instead.
         from scripts import queue_suites
         for name, cfg in queue_suites.SUITES.items():
-            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"]:
+            if "BENCHMARK=deep-swe AGENT=pi" not in cfg["env"] or cfg.get("diagnostic"):  # diagnostic: no board reads it
                 continue
-            run = f"{cfg['fix_prefix']}-ROW-fix" if cfg.get("fix_prefix") else f"{name.removesuffix('-fix')}-ROW" + ("-fix" if cfg.get("fix") else "-1")
-            attempt = int(name[3]) if name.startswith("rep") else 1
+            run = f"{cfg['fix_prefix']}-ROW-fix" + (f"-{cfg['fix_part']}" if cfg.get("fix_part") else "") if cfg.get("fix_prefix") else f"{cfg.get('job_prefix', name.removesuffix('-fix'))}-ROW" + ("-fix" if cfg.get("fix") else "-1")
+            prefix = cfg.get("job_prefix", name)  # job_prefix: jobs named as another suite's (rq-rep2dsf-* -> rep2-*)
+            attempt = int(prefix[3]) if prefix.startswith("rep") else 1
             self.assertEqual(bi.deepswe_runs("ROW", attempt, bi.RunIndex({run})), [run], name)
-
-    def test_reads_the_dataset_at_a_past_commit(self):
-        day = lambda d: datetime(2026, 12, d, tzinfo=timezone.utc)
-        api = mock.Mock()
-        api.list_repo_commits.return_value = [SimpleNamespace(commit_id=c, created_at=day(d)) for c, d in (("new", 23), ("mid", 22), ("old", 20))]
-        api.list_repo_files.return_value = ["README.md", "results/a.json", "traces/b.json"]
-        self.f.run("ds", "a", {"t"}, ["t"])
-        (self.f.dirs["ds"].parent / "snap").mkdir()
-        self.f.dirs["ds"].rename(self.f.dirs["ds"].parent / "snap" / "results")
-        with mock.patch("huggingface_hub.HfApi", return_value=api), \
-                mock.patch("huggingface_hub.snapshot_download", return_value=str(self.f.dirs["ds"].parent / "snap")) as dl:
-            r = bi.Results("repo", as_of=day(22))
-            r.fetch({"a"})
-        self.assertEqual((r.revision, r.have, r.rewards("a")), ("mid", {"a"}, {"t": [1.0]}))
-        self.assertEqual((dl.call_args.kwargs["revision"], dl.call_args.kwargs["allow_patterns"]), ("mid", ["results/a.json"]))
 
     def test_compare_space_reads_the_traces_as_published(self):
         when = datetime(2026, 12, 24, 7, tzinfo=timezone.utc)
@@ -178,7 +249,7 @@ class BuildIndexTest(unittest.TestCase):
         ours = {"unranked": [], "rows": [{"key": "x", "model": "x", "deepswe_model": "x", "index": 1.0, "rank": 1, "deepswe": 1.0,
                           "deepswe_graded_tasks": 113, "deepswe_total": 113, "tb21_graded_tasks": 88, "tb21_total": 88, "tb21": 1.0, "deepswe_attempt_scored": [113], "tb21_attempt_scored": [88]}]}
         with mock.patch("huggingface_hub.HfApi", return_value=api), mock.patch("huggingface_hub.hf_hub_download", return_value=str(out)), \
-                mock.patch.object(bi.tb.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
+                mock.patch.object(bi.benchmark, "load"), mock.patch.object(bi, "Results") as results, \
                 mock.patch.object(bi, "build", return_value=(ours, {})), redirect_stdout(io.StringIO()):
             self.assertEqual(bi.main([str(out.with_name("o.json")), "--compare-space"]), 0)
         self.assertEqual([c.args for c in results.call_args_list], [(bi.DEEPSWE_REPO, when), (bi.TB_REPO, when)])

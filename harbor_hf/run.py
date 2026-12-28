@@ -56,7 +56,9 @@ Harnesses:
               PI_IMAGES=1 declares image input. A run that ends on an empty
               assistant turn (reasoning only) is continued with a nudge, up to PI_EMPTY_NUDGES (3) times, and one
               that ends on a reply llama-server cannot parse up to PI_UNPARSED_RETRIES (5) times. REASONING_EFFORT maps to --thinking (default: none sent;
-              a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit.
+              a value beyond xhigh, e.g. DeepSeek's max, is sent as is). No step limit. A single bash tool
+              call is stopped after PI_BASH_TIMEOUT_S (default 1800 s, 0 = off; from 2026-12-27): Pi kills
+              its process group and the agent gets "Command timed out" with the output tail.
 """
 
 from __future__ import annotations
@@ -451,7 +453,8 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "mcp_exposure": _env("PI_MCP_EXPOSURE", d.get("mcp_exposure", "direct")),
                   "images": _env("PI_IMAGES", "") == "1",
                   "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3))),
-                  "unparsed_retries": int(_env("PI_UNPARSED_RETRIES", d.get("unparsed_retries", 5)))}
+                  "unparsed_retries": int(_env("PI_UNPARSED_RETRIES", d.get("unparsed_retries", 5))),
+                  "bash_timeout_s": int(float(_env("PI_BASH_TIMEOUT_S", d.get("bash_timeout_s", 1800))))}
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
@@ -526,6 +529,41 @@ def run_harbor(config_path: Path) -> int:
     return subprocess.run([*harbor, "run", "-c", str(config_path), "--yes"]).returncode
 
 
+# Final sync (remaining trials + summary), then the run archive, retried for FINAL_UPLOAD_HOURS (default 6) past Hub 429s
+# (a job ending in ERROR here is relaunched from scratch by the queue), then parked in the private fallback dataset
+# (`python -m harbor_hf.upload_fallback push` later); the job still ends successfully.
+FINAL_UPLOAD_PAUSE = 600.0  # seconds between rounds
+
+
+def final_upload(job_dir: Path, traces_repo: str, *, run=subprocess.run, sleep=time.sleep, clock=time.monotonic,
+                 defer=None, hours: float | None = None) -> bool:
+    """True once the traces dataset has the run, or once its dir is parked in the fallback dataset."""
+    if hours is None:
+        hours = float(os.environ.get("FINAL_UPLOAD_HOURS") or 6)
+    steps = [py("harbor_hf.live", "--job-dir", str(job_dir), "--repo", traces_repo),
+             py("harbor_hf.upload", "--job-dir", str(job_dir), "--repo", traces_repo, "--replace-traces")]
+    deadline = clock() + hours * 3600
+    while steps:
+        if run(steps[0]).returncode == 0:
+            steps.pop(0)
+            continue
+        if clock() + FINAL_UPLOAD_PAUSE > deadline:
+            break
+        print(f"Final upload step failed; retrying in {FINAL_UPLOAD_PAUSE / 60:.0f} min", flush=True)
+        sleep(FINAL_UPLOAD_PAUSE)
+    if not steps:
+        return True
+    try:
+        if defer is None:
+            from harbor_hf.upload_fallback import defer
+        where = defer(job_dir, traces_repo)
+    except BaseException as e:  # noqa: BLE001 - SystemExit from the privacy check included
+        print(f"FINAL UPLOAD FAILED: the fallback upload failed too ({type(e).__name__}: {e})", flush=True)
+        return False
+    print(f"FINAL UPLOAD DEFERRED {where}", flush=True)
+    return True
+
+
 def py(*args: str) -> list[str]:
     return [sys.executable, "-m", *args]
 
@@ -577,6 +615,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Agent: {a.agent} (no model calls)")
     elif not a.dry_run:
         router_preflight(model, a.model_base_url)
+        # Agents that send earlier reasoning back (Pi always, in the field the server streams it in; terminus-2 as
+        # reasoning_content with INTERLEAVED_THINKING): does the served template keep it as the official one does?
+        interleaved = (_env("INTERLEAVED_THINKING") or "").strip().lower() in ("1", "true", "yes")
+        if a.agent == "pi" or (a.agent == "terminus-2" and interleaved):
+            from harbor_hf import reasoning_history
+
+            reasoning_history.preflight(provider if a.model_base_url else None, a.model_base_url, model,
+                                        field=None if a.agent == "pi" else "reasoning_content")
+        # The effort the model receives: REASONING_EFFORT's line in the prompt the running server renders, and a chat
+        # request with it accepted (harbor_hf/reasoning_effort.py; policy 2026-12-27: each model at its top level).
+        if a.agent in ("pi", "terminus-2"):
+            from harbor_hf import reasoning_effort
+
+            reasoning_effort.preflight(provider, a.model_base_url, model, router=ROUTER)
 
     root, ids = fetch_tasks(profile, tasks, jobs_dir / f"{profile.name}-data")
     bad = unsupported(root, ids) if a.sandbox == "hf-jobs" else provider_unsupported(a.sandbox, root, ids)
@@ -639,19 +691,8 @@ def main(argv: list[str] | None = None) -> int:
             live.wait(timeout=60)
         except subprocess.TimeoutExpired:
             live.kill()
-        # Final sync (remaining trials + summary), then the full run archive. Each step is retried with backoff:
-        # the Hub rate-limits commits (429) when many jobs finish at once, and one failed commit used to fail the
-        # job after every trial had finished, so the queue relaunched it (2026-12-22).
-        for cmd in (py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo),
-                    py("harbor_hf.upload", "--job-dir", str(jobs_dir / name), "--repo", traces_repo,
-                       "--replace-traces")):
-            for attempt in range(6):
-                if subprocess.run(cmd).returncode == 0:
-                    break
-                if attempt == 5:
-                    status = 1
-                else:
-                    time.sleep(60 * 2 ** attempt)  # 1, 2, 4, 8, 16 min
+        if not final_upload(jobs_dir / name, traces_repo):
+            status = 1
     return status
 
 

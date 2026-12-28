@@ -17,7 +17,6 @@ Use with: agents[].import_path = harbor_hf.pi_agent:PreinstalledPi
 from __future__ import annotations
 
 import json
-import re
 import shlex
 from datetime import datetime, timezone
 from typing import override
@@ -27,18 +26,11 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
-PROVIDER = "hfrelay"
+from harbor_hf.pi_config import (BASH_TIMEOUT_S, EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE,
+                                 bash_timeout_extension, config, text_of)
+from harbor_hf.pi_config import UNPARSED as _UNPARSED
+
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
-EMPTY_NUDGE = ("Your last reply was empty: no message and no tool call. The task is not finished unless "
-               "you have checked it. Continue working with the tools; when the task is done, reply with "
-               "a short summary of what you changed.")
-# llama-server answers with this error when the model's reply does not parse as its chat format (mostly a
-# malformed tool call); Pi does not retry it and ends the run.
-_UNPARSED = re.compile(r"does not match the expected \S+ format", re.I)
-UNPARSED_NUDGE = ("Your last reply could not be read: it was not in the expected format, for example because of a "
-                  "malformed tool call. Nothing in it was run. Continue working with the tools; when the task is "
-                  "done, reply with a short summary of what you changed.")
-_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 
 
 def _ts(ms) -> str | None:
@@ -48,10 +40,7 @@ def _ts(ms) -> str | None:
         return None
 
 
-def _text(content) -> str:
-    if isinstance(content, str):
-        return content
-    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict) and c.get("type") == "text")
+_text = text_of
 
 
 class PreinstalledPi(Pi):
@@ -59,7 +48,7 @@ class PreinstalledPi(Pi):
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
                  mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3,
-                 unparsed_retries: int = 5, **kwargs):
+                 unparsed_retries: int = 5, bash_timeout_s: int = BASH_TIMEOUT_S, **kwargs):
         super().__init__(*args, **kwargs)
         self._model_id = model_id
         self._base_url = base_url
@@ -72,6 +61,7 @@ class PreinstalledPi(Pi):
         self._images = bool(images)
         self._empty_nudges = int(empty_nudges)
         self._unparsed_retries = int(unparsed_retries)
+        self._bash_timeout_ext = bash_timeout_extension(bash_timeout_s)
 
     @override
     def get_version_command(self) -> str | None:
@@ -84,27 +74,8 @@ class PreinstalledPi(Pi):
             raise RuntimeError("pi is not preinstalled (HF_JOBS_AGENT_PREINSTALL=pi@<version>)")
 
     def _config(self) -> tuple[dict, dict, str | None]:
-        model: dict = {"id": self._model_id, "reasoning": True, "contextWindow": self._context_window,
-                       "maxTokens": self._max_tokens, "input": ["text", "image"] if self._images else ["text"]}
-        compat: dict = {"supportsDeveloperRole": False, "supportsStore": False}
-        thinking = None
-        effort = self._effort.lower()
-        if effort in ("", "default"):
-            compat["supportsReasoningEffort"] = False  # send no effort: the provider's default
-        elif effort in _LEVELS:
-            thinking = effort
-            if effort == "xhigh":  # without a map entry Pi silently lowers xhigh to high
-                model["thinkingLevelMap"] = {"xhigh": "xhigh"}
-        else:  # e.g. DeepSeek's "max": pi's top level, sent as the provider's value
-            thinking = "xhigh"
-            model["thinkingLevelMap"] = {"xhigh": effort}
-        models = {"providers": {PROVIDER: {"baseUrl": self._base_url, "api": "openai-completions",
-                                           "apiKey": "OPENAI_API_KEY", "compat": compat,
-                                           "models": [model]}}}
-        settings = {"compaction": {"enabled": True, "reserveTokens": self._reserve,
-                                   "keepRecentTokens": self._keep_recent},
-                    "enableInstallTelemetry": False}
-        return models, settings, thinking
+        return config(self._model_id, self._base_url, self._effort, self._context_window, self._max_tokens,
+                      self._reserve, self._keep_recent, self._images)
 
     def _mcp_config(self) -> dict | None:
         """The task's MCP servers (task.toml [[environment.mcp_servers]]) for Pi's built-in MCP
@@ -132,6 +103,9 @@ class PreinstalledPi(Pi):
         mcp = self._mcp_config()
         if mcp:
             setup += f" && printf %s {shlex.quote(json.dumps(mcp))} > {AGENT_DIR}/mcp.json"
+        if self._bash_timeout_ext:  # Pi loads <agent dir>/extensions/*.js on start
+            setup += (f" && mkdir -p {AGENT_DIR}/extensions && printf %s {shlex.quote(self._bash_timeout_ext)}"
+                      f" > {AGENT_DIR}/extensions/bash-timeout.js")
         await self.exec_as_agent(environment, command=setup)
         flags = f"--thinking {thinking} " if thinking else ""
         # Pi's CLI has no "--": a message starting with "-" is read as an option and one starting
@@ -149,13 +123,9 @@ class PreinstalledPi(Pi):
                     f"| tee {'-a ' if cont else ''}/logs/agent/{self._OUTPUT_FILENAME}")
 
         await self.exec_as_agent(environment, command=pi(instruction, False), env=env)
-        # Pi ends the run at the first assistant turn without a tool call. A self-served model
-        # (llama.cpp / vLLM reasoning parsers) sometimes ends a turn with reasoning only: no text and
-        # no tool call, often a few turns in. terminus-2 and mini-swe-agent re-prompt on an empty
-        # reply; here the session is continued with a nudge, up to PI_EMPTY_NUDGES times.
-        # A reply llama-server cannot parse also ends Pi's run, often a few turns in (2026-12-23: 3-12 of 113
-        # DeepSWE trials on most AtomicChat Muse quants, nearly all scored 0). Pi leaves the failed reply out of
-        # the history, so the session is continued the same way, up to PI_UNPARSED_RETRIES times.
+        # Pi ends the run at the first turn without a tool call. A turn with reasoning only (no text, no tool call) gets
+        # a nudge, as terminus-2 re-prompts, up to PI_EMPTY_NUDGES times; a reply the server cannot parse (Pi leaves it
+        # out of the history) the same, up to PI_UNPARSED_RETRIES times.
         empty = unparsed = 0
         while True:
             if unparsed < self._unparsed_retries and await self._ended_unparsed(environment):
@@ -186,13 +156,14 @@ class PreinstalledPi(Pi):
             return None
 
     async def _ended_server_error(self, environment: BaseEnvironment) -> str | None:
-        """The error message if pi's last assistant turn is a model-server error (5xx or connection)."""
+        """The error message if pi's last assistant turn is a model-server error (5xx, connection or provider 429)."""
         last = await self._last_assistant(environment)
         if not last or last.get("stopReason") != "error":
             return None
         msg = str(last.get("errorMessage") or "")
-        if re.search(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
-                     r"ECONNRESET|socket hang up|fetch failed|Connection error", msg, re.I):
+        # A provider 429 that outlasted Pi's retries ("429: {...admission_queue_full...}", 2026-12-26: 46 of
+        # DeepSeek-V4.1-Flash API's TB 4.1 attempt-3 trials) is the provider's, not the model's answer either.
+        if SERVER_ERROR.search(msg) or msg.lstrip().startswith("429"):
             return msg[:300]
         return None
 

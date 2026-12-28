@@ -190,5 +190,155 @@
   "vpp-loss-divergence",
   "wal-recovery-ordering",
   "wdm-design"
+ ],
+ "rep2-deepswe-pi-api-glm54-1": [
+  "ytt-jsonpath-query-api"
+ ],
+ "rep2-deepswe-pi-api-glm54-2": [
+  "actionlint-action-pinning-lint",
+  "csstree-shorthand-expansion-comp",
+  "onedump-dump-encryption-pipeline",
+  "scriggo-method-declarations"
+ ],
+ "rep2-deepswe-pi-api-glm54-3": [
+  "aiomonitor-task-snapshots-diff",
+  "dateutil-rfc5545-timezone-intero",
+  "kea-atomic-signal-selectors",
+  "obsidian-linter-auto-table-of-co"
+ ],
+ "rep2-deepswe-pi-api-glm54-4": [
+  "go-critic-doc-link-checker",
+  "tomlkit-toml-table-converters"
+ ],
+ "rep2-deepswe-pi-api-glm54-5": [
+  "arcane-drift-detection-baselines",
+  "go-git-worktree-merge-conflicts",
+  "koota-entity-snapshot-rollback",
+  "kysely-window-grouping-helpers",
+  "psd-tools-blend-range-api"
+ ],
+ "rep2-deepswe-pi-api-glm54-6": [
+  "effect-sse-httpapi-streaming",
+  "go-genai-streamed-function-args",
+  "goreleaser-retry-publish-auditin",
+  "sqlite-utils-safe-import-checkpo",
+  "updo-policy-alerting"
+ ],
+ "rep2-deepswe-pi-api-glm54-7": [
+  "optique-conditional-option-depen"
+ ],
+ "rep2-deepswe-pi-api-glm54-8": [
+  "boa-hierarchical-evaluation-canc",
+  "clack-async-autocomplete-options",
+  "httpx-deterministic-cookie-store",
+  "mnamer-daemon-watch-lifecycle",
+  "termenv-preserve-ansi-resets",
+  "wasmi-trap-coredumps"
+ ],
+ "rep3-deepswe-pi-api-glm54-1": [
+  "abs-module-cache-flags",
+  "cliffy-config-file-parsing",
+  "helm-array-merge-strategies",
+  "participle-grammar-conflict-anal",
+  "tengo-destructuring-bindings",
+  "testem-bail-on-test-failure"
+ ],
+ "rep3-deepswe-pi-api-glm54-2": [
+  "dasel-html-document-format",
+  "narwhals-rolling-window-suite",
+  "scriggo-method-declarations"
+ ],
+ "rep3-deepswe-pi-api-glm54-3": [
+  "dateutil-rfc5545-timezone-intero",
+  "drizzle-orm-window-function-buil",
+  "obsidian-linter-auto-table-of-co",
+  "prometheus-transactional-reload",
+  "skrub-duration-encoding",
+  "textual-kitty-key-phases"
+ ],
+ "rep3-deepswe-pi-api-glm54-4": [
+  "awilix-async-container-initializ",
+  "dynamodb-toolbox-conditional-att",
+  "obsidian-linter-scoped-ignore-ma"
+ ],
+ "rep3-deepswe-pi-api-glm54-5": [
+  "arcane-drift-detection-baselines",
+  "dynamodb-toolbox-lazy-recursive",
+  "expr-try-catch-errors",
+  "go-git-worktree-merge-conflicts",
+  "koota-entity-snapshot-rollback",
+  "kysely-window-grouping-helpers",
+  "psd-tools-blend-range-api",
+  "sqlfmt-create-table-ddl-formatti",
+  "true-myth-iterable-collection-co"
+ ],
+ "rep3-deepswe-pi-api-glm54-6": [
+  "effect-sse-httpapi-streaming",
+  "goreleaser-retry-publish-auditin",
+  "sqlite-utils-safe-import-checkpo"
+ ],
+ "rep3-deepswe-pi-api-glm54-7": [
+  "bandit-interprocedural-taint-che",
+  "gql-incremental-graphql-delivery",
+  "meriyah-explicit-resource-declar",
+  "task-task-graph-export"
+ ],
+ "rep3-deepswe-pi-api-glm54-8": [
+  "fastapi-deprecation-response-hea",
+  "happy-dom-abort-pending-body-rea",
+  "httpx-deterministic-cookie-store",
+  "kgateway-consistent-hash-policy"
+ ],
+ "rep3-tb41-pi-api-dsf": [
+  "atrx-vep-crispr",
+  "batched-eval-parity",
+  "biped-contact-dynamics",
+  "bun-sourcemap-leak",
+  "cad-model",
+  "cargo-flight-dispatch",
+  "coq-block-bound",
+  "data-anonymization",
+  "embedding-drift-monitor",
+  "fin-saccr-rwa",
+  "foodstuff-beta-activity",
+  "formal-crypto",
+  "freecad-impeller",
+  "freecad-platform-drawing",
+  "freecad-spring-clip",
+  "glycan-ms2-elucidation",
+  "gsea-proteomics",
+  "hof-topology-interpenetration",
+  "html-js-filter",
+  "interleaved-vigenere",
+  "ks-solver-cpp",
+  "lake-temp-glm",
+  "layout-config-recreation",
+  "layout-config-recreation2",
+  "mp-checkpoint-consolidation",
+  "music-harmony",
+  "mvcc-lsm-compaction",
+  "ontology-kg-querying",
+  "photonic-waveguide-routing",
+  "pretrain-shard-corruption",
+  "production-planning",
+  "protein-autointerp-disulfide",
+  "react-lead-form",
+  "retro-console-soc",
+  "risk-scorer-replay",
+  "roy-polymorph-cn",
+  "rs-archive-clone",
+  "satb-audio-transcription",
+  "session-window-debug",
+  "sglang-qwen-burst",
+  "shadow-relay",
+  "sound-change-cascade",
+  "takens-embedding-lean",
+  "telecom-entity-resolution",
+  "uefi-bootkit",
+  "vf2-speedup-networkx",
+  "vllm-deepseek-streaming",
+  "vpp-loss-divergence",
+  "wal-recovery-ordering",
+  "wdm-design"
  ]
 }

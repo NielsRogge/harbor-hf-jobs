@@ -1,0 +1,62 @@
+# What of this repo HF Jobs get: git pathspecs for `git archive` in scripts/job_archive.py, which
+# scripts/launch_job.sh (and so scripts/gpu_queue.py build) runs; it ships them without comments and
+# most docstrings (see its docstring), so notes in shipped files cost no budget. The archive travels xz + base64 in the
+# CODE_B64_* env vars of every job, and `gpu_queue.py submit` sends it once more to the controller job,
+# whose whole request must stay under HF Jobs' ~256 KiB limit (tests/test_job_archive.py checks the budget).
+# Code that only runs where jobs are launched or results are published (image builds, fan-out launchers,
+# queue building, scoring, audits, the Space and leaderboard JSON) stays out: list a new script here only
+# if a job runs it.
+pyproject.toml
+
+# The package, minus scoring and publishing (python -m harbor_hf.scoring / .ties / .bootstrap etc. run locally).
+harbor_hf
+:(exclude)harbor_hf/audit.py
+:(exclude)harbor_hf/bootstrap.py
+:(exclude)harbor_hf/grading.py
+:(exclude)harbor_hf/lhtb_score.py
+:(exclude)harbor_hf/probe_network.py
+:(exclude)harbor_hf/probe_network_users.py
+:(exclude)harbor_hf/run_index.py
+:(exclude)harbor_hf/score.py
+:(exclude)harbor_hf/scoring.py
+:(exclude)harbor_hf/ties.py
+:(exclude)harbor_hf/timings.py
+# Read by grading/scoring and by gpu_queue.py build (TASKS is already in each spec)
+:(exclude)harbor_hf/benchmarks/server_error_trials.json
+:(exclude)harbor_hf/benchmarks/unparsed_reply_trials.json
+# Read by scripts/auto_rerun.py in the controller, which gets it in CONTROLLER_FILES (AUTO_RERUN=1 only)
+:(exclude)harbor_hf/benchmarks/tb21_scored_tasks.txt
+:(exclude)harbor_hf/benchmarks/subsets
+# The model catalog and deferred rows: read by scripts/queue_suites.py / queue_build.py and the board scripts, which run
+# where the queue is built (each spec already holds its env and defer flag), never in a job.
+:(exclude)harbor_hf/models.py
+:(exclude)harbor_hf/models.yaml
+:(exclude)harbor_hf/benchmarks/deferred_low.json
+
+# Job entry points (ENTRY in launch_job.sh)
+scripts/run_benchmark.sh
+# BENCHMARK=automationbench: run_benchmark.sh runs this instead of Harbor (it fetches evals/api/run.py pinned)
+evals/api/local.py
+# AGENT=pi: local.py runs these in place of auto-bench
+evals/api/ab_pi.py
+evals/api/ab_pi_tools.ts
+scripts/serve_fermion.sh
+scripts/serve_llama.sh
+scripts/serve_sglang.sh
+scripts/serve_tabby.sh
+scripts/serve_vllm.sh
+scripts/regrade_job.sh
+scripts/selftest.sh
+scripts/modal_selftest.sh
+scripts/modal_cost.sh
+scripts/lhtb_audit.sh
+# What the serve scripts run: LLAMA_BENCH / LLAMA_BENCH_SCRIPT, the served GGUF revision, vLLM middleware
+scripts/bench_llama.py
+scripts/bench_openai.py
+scripts/diag_llama.py
+scripts/probe_chat.py
+scripts/gguf_revision.py
+scripts/puli_credit.py
+# The queue controller job (gpu_queue.py submit) runs gpu_queue.py from this archive
+scripts/gpu_queue.py
+scripts/live_queue.py

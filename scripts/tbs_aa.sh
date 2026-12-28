@@ -38,7 +38,7 @@ RUNS=(
   # Same as qwen4-fp8 at xhigh reasoning effort (sent as the chat request's reasoning_effort). Qwen4's
   # chat template already defaults to high when no effort is passed, so xhigh is the one step up.
   "qwen4-fp8-xhigh|api|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07 REASONING_EFFORT=xhigh"
-  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
+  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=9e-07 PRICE_OUT=3.65e-06"
   "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
   "qwen4-q4|gguf|GGUF_REPO=unsloth/Qwen4-35B-A3B-GGUF GGUF_QUANT=UD-Q4_K_XL JOB_FLAVOR=h200"
   "qwen4-nvfp4|vllm|VLLM_MODEL=nvidia/Qwen4-35B-NVFP4 JOB_FLAVOR=rtx-pro-6000"

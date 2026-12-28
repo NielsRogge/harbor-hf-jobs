@@ -94,6 +94,12 @@ HF_HUB_OFFLINE=1 uv run --no-sync python -m pytest -q tests
 
 The tests use local fixtures and mocks. They require no Hub token or GPU.
 
+## Verify
+
+`python -m scripts.verify` checks, read-only, that every GPU in our caps is busy with no idle eval jobs, that every
+running or queued eval is worth running by our rules, and that each job's setup is right; it prints PASS/WARN/FAIL per
+check and exits 1 on a FAIL. It is the `verify` skill (`.claude/skills/verify/SKILL.md`, rules in `RULES.md` there).
+
 ## Run
 
 Token (`HF_TOKEN`) needs: read access to public gated repos (and PLE access), Inference
@@ -351,6 +357,22 @@ generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts 
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
 
+## Leaderboard builders
+
+The builders write local files for the Space. Run them from the repository root with the project dependencies installed.
+
+| Script | Output |
+|---|---|
+| `scripts/build_tb_json.py` | `tb21.json` or `tb41.json` |
+| `scripts/build_ple_json.py` | `ple.json` from the Hub or a local directory of run summaries |
+| `scripts/grade_results_json.py` | An updated copy of the DeepSWE board's `results.json` |
+| `scripts/build_index_json.py` | `index.json` and optional private per-task outcomes |
+
+Shared code lives in `scripts/build_leaderboard/`. The reader in `io.py` pins each traces dataset to one commit,
+lists only `results/` and downloads the selected summaries. It also provides the UTF-8 JSON writer.
+Use `models.py` for names and links derived from `harbor_hf/models.yaml`, and `runs.py` for the queue rows
+and run order shared by DeepSWE, Terminal-Bench and the index. PLE selects timestamped runs in its own builder.
+
 ## Leaderboard index
 
 `scripts/build_index_json.py` rebuilds the Space's `index.json` from the two private traces datasets
@@ -378,6 +400,19 @@ python3 -m unittest tests.test_build_index_json
 | `results/<job>.json` | after each finished trial: per-task rewards, means, errors |
 | `runs/<job>.tar.gz` | at the end: the full Harbor job dir |
 | `runs/<job>__regraded-<time>.tar.gz` | by a regrade job |
+
+## Memory figures before every publish
+
+Every ranked local row must have the memory figures the memory charts read, or it is left off them. Compute them before
+publishing: GGUF/EXL3 rows `min_vram_gb` / `min_unified_gb` (`scripts/gguf_memory.py`; add a `--kv` preset for a new
+architecture) and, for llama.cpp, `experts_gb` (0 for a dense model); vLLM rows `vllm_mem` (`scripts/vllm_memory.py`:
+the checkpoint in `CHECKPOINTS`, its base model in `KV`). A new base model also needs a `KV_SPLIT` entry in the Space's
+`index.html`. Then check the files about to be uploaded; it exits 1 and names the rows if any figure is missing:
+
+```bash
+python scripts/space_memory_check.py DIR        # DIR: the new results.json, index.json and index.html
+python scripts/space_memory_check.py --space    # the live Space
+```
 
 ## Ties between leaderboard rows
 

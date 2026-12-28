@@ -1,0 +1,62 @@
+{
+ "_doc": "Agent timeout_sec per task from each benchmark's task.toml at the pinned revision (before TIMEOUT_MULTIPLIER). Refresh: python -m scripts.verify.limits. AutomationBench has no agent timeout (step cap).",
+ "_source": {
+  "deep-swe": "datacurve/deep-swe@6d6f134460c137e24c6bb7e1e69954116ea9dbb3",
+  "terminal-bench-2-1": "harborframework/terminal-bench-2.1@3e235dff6880252a587fa479c09bcb1e16edf2eb",
+  "terminal-bench": "harborframework/terminal-bench@v4.1.0"
+ },
+ "terminal-bench-2-1": {
+  "default": 900.0,
+  "tasks": {
+   "bn-fit-modify": 3600.0,
+   "break-filter-js-from-html": 1200.0,
+   "build-pov-ray": 12000.0,
+   "caffe-cifar-10": 3600.0,
+   "circuit-fibsqrt": 3600.0,
+   "code-from-image": 1200.0,
+   "compile-compcert": 2400.0,
+   "constraints-scheduling": 1200.0,
+   "crack-7z-hash": 1800.0,
+   "custom-memory-heap-crash": 1800.0,
+   "distribution-search": 3600.0,
+   "dna-assembly": 1800.0,
+   "dna-insert": 1800.0,
+   "extract-moves-from-video": 1800.0,
+   "feal-differential-cryptanalysis": 1800.0,
+   "feal-linear-cryptanalysis": 1800.0,
+   "filter-js-from-html": 1800.0,
+   "financial-document-processor": 1200.0,
+   "fix-ocaml-gc": 3600.0,
+   "install-windows-3.11": 3600.0,
+   "large-scale-text-editing": 1200.0,
+   "llm-inference-batching-scheduler": 1800.0,
+   "mailman": 1800.0,
+   "make-mips-interpreter": 1800.0,
+   "mcmc-sampling-stan": 1800.0,
+   "modernize-scientific-stack": 600.0,
+   "mteb-leaderboard": 3600.0,
+   "mteb-retrieve": 1800.0,
+   "overfull-hbox": 750.0,
+   "path-tracing": 1800.0,
+   "path-tracing-reverse": 1800.0,
+   "portfolio-optimization": 3600.0,
+   "protein-assembly": 1800.0,
+   "regex-chess": 3600.0,
+   "reshard-c4-data": 3600.0,
+   "rstan-to-pystan": 1800.0,
+   "sam-cell-seg": 7200.0,
+   "schemelike-metacircular-eval": 2400.0,
+   "train-fasttext": 3600.0,
+   "video-processing": 3600.0,
+   "winning-avg-corewars": 3600.0
+  }
+ },
+ "deep-swe": {
+  "default": 5400.0,
+  "tasks": {}
+ },
+ "terminal-bench": {
+  "default": 28800.0,
+  "tasks": {}
+ }
+}
