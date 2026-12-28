@@ -3465,3 +3465,29 @@ MONITOR: effort_table.json rebuilt (+4 repos) and uploaded to OpenEvals/eval-job
   + cancels, not NemoChonk-specific; no build change). (2) "keep breadchonk off for now": breadchonk-mxfp4 (#105, Mistral 5 ecosystem
   licence, publishing rights unclear) keeps running but stays OFF every board (index, DeepSWE, TB 2.1/4.1, AutomationBench) until the user
   clears the licence. Treat it like unbound-q4km-xhigh: never add it to runs.SUITE_ROWS or publish its scores.
+
+2026-12-28 ~11:55 DSF PAIRED TEST (user: "Yes, sounds good": free paired test, then 2 API attempts if unclear). Question: is
+dsf-q2kxl (#1 81.4, 3 attempts) really above api-dsf-max (#2 78.9, 1 attempt)? Per-task outcomes per attempt from the traces
+datasets (same grading as build_index_json; scripts <scratchpad>/pairtest). Index-level difference = (DeepSWE diff + TB 2.1 diff)/2
+over the tasks both graded (DeepSWE 110-112, TB 2.1 86-87), 20k bootstrap / sign-flip permutations:
+(a) q2kxl attempt 1 vs api-dsf-max: McNemar DeepSWE 18 vs 8 discordant (p 0.076), TB 2.1 6 vs 6 (p 1.0), pooled 24 vs 14
+(p 0.14); index +4.5 [-1.4, +10.5], p 0.14. Attempts 2 and 3 alone: +1.2 [-5.1, +7.6] and +1.0 [-5.2, +7.2].
+(b) q2kxl mean of 3 vs api-dsf-max: DeepSWE +4.3 [-2.5, +11.6], TB 2.1 +0.4 [-7.3, +8.1], index +2.35 [-2.9, +7.8], p 0.39.
+Also vs api-dsf-max: api-dsf (default, 3 att.) +2.0 [-3.1, +7.2]; dsf-iq1s -1.1; dsf-iq2xxs -1.3 (all n.s.). q2kxl vs api-dsf
+(both 3 att.): +0.4 [-3.1, +3.8], p 0.84.
+(c) Attempt-to-attempt SD of a single-attempt index: q2kxl 1.8 (83.4 / 80.1 / 80.5), api-dsf 2.3, iq1s 2.0, iq2xxs 3.2; pooled 2.4.
+(d) TB 2.1 max vs provider default: api-dsf-max 82.8 vs api-dsf 86.7 (3 att.; 89.8 attempt 1). Tasks the default passes in most
+attempts and max failed (financial-document-processor, large-scale-text-editing, sanitize-git-repo, torch-tensor-parallelism,
+video-processing, make-doom-for-mips, ...): none hit the agent time limit or context; 0 AgentTimeoutError / context errors in the
+max run, 4 trials with a 32k-output "length" stop, 8 compactions (6 in make-doom). Max used ~2x the input tokens (120M vs 61M).
+Infra: max TB 2.1 21 trials lost to provider 429s (rerun in -fix; bn-fit-modify still ungraded), DeepSWE 105 (rerun in -fix-1/-2).
+VERDICT: unclear (the interval includes 0): the 2.5-point gap is within one attempt's noise. DECISION: PART 2 queued.
+api-dsf-max cost per attempt from its tokens (827M in, 797M cached, 13.1M out over both benchmarks, incl. 429-lost trials):
+~$21-30, so ~$45-60 for two (approved ~$50). PR #220 (queue_build job_prefix; suites rq-rep{2,3}dsf-{tb21,deepswe}-pi,
+api-dsf-max only, cpu-basic, N_CONCURRENT=4, DeepSWE in 2 parts of <= 57, requests tier, not priority). Swap swap_dsfrep.sh /
+swap_dsfrep_run.sh (from swap_rq1228, every check kept; the c1020 submit-list regex now includes the 4 suites): dry run (STOP_BEFORE_
+SUBMIT) ok, controller 6b324a8ede475a52db2edf2c -> 6b324e35de475a52db2ee6d5 (367 specs, request ~176 KiB, READY, Sources
+retired, one controller). Jobs (11:56): rep2-tb21-pi-api-dsf-max 6b324e7b16600d2fc6ecdbfa, rep2-deepswe-pi-api-dsf-max-1/-2
+6b324e7b16600d2fc6ecdbfc / 6b324e7b16600d2fc6ecdbfe, rep3-tb21-pi-api-dsf-max 6b324e7bde475a52db2ee738, rep3-deepswe-pi-api-dsf-max-1/-2
+6b324e7b16600d2fc6ecdc00 / 6b324e7bde475a52db2ee73a. The boards read them as attempts 2 and 3 (runs.deepswe_runs / tb21_runs).
+Also note: dsf-q2kxl-max (effort-dsf) is running; once ranked it supersedes dsf-q2kxl (high), so the #1/#2 comparison will change.
