@@ -237,7 +237,8 @@ class Eligibility(unittest.TestCase):
         self.assertFalse(set(keys) & set(q.AB_TOP30 + q.AB_FRONTIER + ["dsf-q2kxl", "qwen4-q8"]))
         # API rows: only the two at real xhigh (user, 2026-12-27 ~20:45), with ab-pi-top30's API terms (6 slots)
         self.assertEqual([k for k in keys if k.startswith("api-")], ["api-qwen4-xhigh2", "api-inkling-xhigh"])
-        self.assertFalse([k for k in keys if k.startswith(tuple(q.OFF_QUEUE))])
+        # rows dropped 2026-12-28 ~19:25 (DROP_1228_ROWS) stay in AB_REST: their specs are built off by OFF_QUEUE
+        self.assertFalse([k for k in keys if k.startswith(tuple(q.OFF_QUEUE)) and not k.startswith(q.DROP_1228_ROWS)])
         m = dict((k, st) for k, st, _ in models.rows(*keys))
         for k, st, _ in s["rows"]:
             if k.startswith("api-"):
