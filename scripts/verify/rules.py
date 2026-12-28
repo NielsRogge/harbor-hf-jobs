@@ -191,6 +191,13 @@ SAMPLING_CHECKED = {
                             "card @ 11626771: temperature 1.0 under the pi harness, nothing else (base Qwen4 thinking mode)"),
     "sabi15-q8": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
                   "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 03:20 against the cards at the repos' current heads (these rows pin no GGUF_REVISION).
+    "quasar-q2kxl-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                           "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    "qwen4-iq1-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                        "unsloth Qwen4 card @ 3260a77d (thinking mode): the same"),
+    "flint-q4": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Flint v1.1 GGUF card "
+                 "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (

@@ -164,6 +164,7 @@
     sa27-q8: {env: {GGUF_QUANT: Q8_0}}
     sa27-q4km: {env: {GGUF_QUANT: Q4_K_M}}
 
+# Sampling: no LLAMA_SAMPLING; serve_llama defaults (temp 1.0, top_p 0.95, top_k 20) = the card's; checked 2026-12-28 (rules.SAMPLING_CHECKED).
 - env: {GGUF_REPO: unsloth/flint-v1.1-GGUF, N_CONCURRENT: 4, JOB_FLAVOR: h200}
   board: {name: Flint v1.1, org: unsloth, family: Flint v1.1, base_model: Flint v1.1}
   rows:
