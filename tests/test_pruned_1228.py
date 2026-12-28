@@ -61,3 +61,22 @@ class TopEffortRepeatsTest(unittest.TestCase):
                     self.assertEqual(st, eff[k])
                     self.assertNotIn(twin_base(k), q.PRUNED_1228_ROWS)
                 self.assertEqual(L.attempt_of(f"rep{a}top-{b}-pi"), a)
+
+
+class DsfRepeatFixAndHy41acuTest(unittest.TestCase):
+    def test_dsf_repeat_fixes(self):
+        for a in (2, 3):
+            s = q.SUITES[f"rq-rep{a}dsf-deepswe-pi-fix"]
+            self.assertTrue(s["fix"] and s["priority"])
+            self.assertEqual(s["fix_prefix"], f"rep{a}-deepswe-pi")
+            self.assertEqual([k for k, _, _ in s["rows"]], ["api-dsf-max"])
+            self.assertIn("N_CONCURRENT=4", s["rows"][0][1])
+            self.assertEqual(L.attempt_of(f"rq-rep{a}dsf-deepswe-pi-fix"), a)
+            self.assertEqual(L.queue_category(f"rq-rep{a}dsf-deepswe-pi-fix"), "fix")
+        self.assertEqual("rq-rep3dsf-deepswe-pi-fix__api-dsf-max" in q.OFF_KEYS, q.RQ_REP_DSF_SERIAL)
+        self.assertNotIn("rq-rep2dsf-deepswe-pi-fix__api-dsf-max", q.OFF_KEYS)
+
+    def test_hy41acu_tb41(self):
+        self.assertIn(q.HY41ACU, [k for k, _, _ in q.SUITES["gap3-tb41-pi"]["rows"]])
+        self.assertEqual(L.queue_category("gap3-tb41-pi"), "tb41")
+        self.assertNotIn(f"gap3-tb41-pi__{q.HY41ACU}", q.OFF_KEYS)
