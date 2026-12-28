@@ -74,6 +74,8 @@ TOP30_EXCEPTIONS = {
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
+    # nemo-q4-gt-max's TB 2.1 rerun of the 4 tasks lost to the 02:31 llama-server segfault (2026-12-28 06:08 verify).
+    "effort-nemo-tb21-pi-fix": "*",
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
@@ -203,6 +205,13 @@ SAMPLING_CHECKED = {
                           "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20") for k in ("flint-q8", "flint-q2", "flint-iq1m")},
     "quasar-iq1s-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
                           "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 06:20 against the cards at the repos' current heads (effort twins served like their base rows).
+    "qwen4-q8-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "unsloth Qwen4 card @ 3260a77d (thinking mode): the same"),
+    "gsq-iq3xxs-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+                         "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20"),
+    "ablit-q2-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
