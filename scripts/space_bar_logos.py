@@ -2,11 +2,12 @@
 
 Model maker (default): bars and logos follow the base model's maker (all NemoChonk rows get Mistral's orange and logo).
 Quant org: bars and logos follow the org that published the weights (Unsloth green, Atomic Chat black, ...).
-Four steps, each applied if its mark is not on the page yet: the bar charts (EDITS), the Pareto scatters (PARETO_EDITS),
+Five steps, each applied if its mark is not on the page yet: the bar charts (EDITS), the Pareto scatters (PARETO_EDITS),
 where the switch replaces the "Colour by" chips of the run menus. The second step also hides the status line under the
 index chart unless a ranked run's DeepSWE score is not a Pi run. The third (FONT_EDITS) embeds the page's web font in
 downloaded chart images, which fell back to a wider font and clipped the longest run names.
 The fourth (GROUP_EDITS) groups the All runs table by base model by default.
+The fifth (COLUMN_EDITS) gives that table Engine and Effort columns in place of the brackets in its run names.
 
 A patch at anchors of the current index.html (several sessions edit the page):
     python3 scripts/space_bar_logos.py IN.html OUT.html
@@ -20,6 +21,7 @@ MARK = "bar-logos-1228"
 PARETO_MARK = "pareto-switch-1228"
 FONT_MARK = "export-fonts-1228"
 GROUP_MARK = 'id="dsGroupBase" checked>'
+COLUMN_MARK = "effort-engine-cols-1228"
 
 EDITS = [
     # The switch: styled as .ds-seg, under its own class, since the Bars / Columns handlers select every ".ds-seg button" of a card.
@@ -192,6 +194,42 @@ FONT_EDITS = [
 GROUP_EDITS = [('id="dsGroupBase">', GROUP_MARK)]
 
 
+COLUMN_EDITS = [
+    ('          <th data-field="serving" title=',
+     '          <th data-field="engine" title="Inference engine that served the model, or API for runs through a hosted provider">Engine</th>\n'
+     '          <th data-field="reasoning_effort" title="Reasoning effort the run asked for. default: none was set, so the model\'s own default applied; provider default: the same, through a hosted provider">Effort</th>\n'
+     '          <th data-field="serving" title='),
+    ('.ds-table td.ds-hw, .ds-table th[data-field="serving"] {',
+     '.ds-table td.ds-hw, .ds-table th[data-field="engine"], .ds-table th[data-field="reasoning_effort"], .ds-table th[data-field="serving"] {'),
+    ("  const dsTableSort = {field: 'pass_rate', dir: -1};\n",
+     """  const dsTableSort = {field: 'pass_rate', dir: -1};
+  // effort-engine-cols-1228: engine and effort have their own columns, so the table's run names drop their "(engine, effort)";
+  // only a terminus-2 run still says so, as the table has no harness column. Efforts sort by level, not by name.
+  const DS_TEXT_COLS = new Set(['model', 'engine', 'serving']);   // first sorted A to Z
+  const DS_EFFORTS = ['default', 'provider default', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const dsEffortRank = (r) => { const i = DS_EFFORTS.indexOf(r.reasoning_effort); return i < 0 ? null : i; };
+  const dsTableName = (r) => r.model.replace(/ \\([^()]*\\)$/, '') + (r.harness && r.harness !== 'Pi' ? ` (${r.harness})` : '');
+"""),
+    ("text = f === 'model' || f === 'serving';", "text = DS_TEXT_COLS.has(f);"),
+    ("dsTableSort.dir = f === 'model' || f === 'serving' ? 1 : -1;", "dsTableSort.dir = DS_TEXT_COLS.has(f) ? 1 : -1;"),
+    ("val = (r) => field === 'serving' ? dsHardware(r.serving) :", "val = (r) => field === 'serving' ? dsHardware(r.serving) : field === 'reasoning_effort' ? dsEffortRank(r) :"),
+    ("c.colSpan = 20;", "c.colSpan = 22;", None),
+    ("      [r.model, dsHardware(r.serving), dsCtx(r) == null", "      [dsTableName(r), r.engine || '—', r.reasoning_effort || '—', dsHardware(r.serving), dsCtx(r) == null"),
+    # The cells after the two new columns.
+    ("tr.cells[11]", "tr.cells[13]", None),
+    ("tr.cells[10]", "tr.cells[12]", None),
+    ("tr.cells[9]", "tr.cells[11]", None),
+    ("tr.cells[8]", "tr.cells[10]", None),
+    ("tr.cells[2].title", "tr.cells[4].title"),
+    ("tr.cells[1].title = r.serving; tr.cells[1].className = 'ds-hw';", "tr.cells[3].title = r.serving; [1, 2, 3].forEach((i) => { tr.cells[i].className = 'ds-hw'; });"),
+    ("a.rel = 'noopener'; a.textContent = r.model; a.title = 'Open '", "a.rel = 'noopener'; a.textContent = dsTableName(r); a.title = 'Open '"),
+    # Phone cards: engine and effort on the line under the name.
+    ("[cell('serving').textContent, r.engine, r.harness && r.harness !== 'Pi' ? r.harness : '']", "[cell('serving').textContent, r.engine, r.reasoning_effort ? `${r.reasoning_effort} effort` : '']"),
+    ("if (f === 'model' || f === 'serving' || RC_KEY", "if (f === 'model' || f === 'engine' || f === 'reasoning_effort' || f === 'serving' || RC_KEY"),
+    ("Each row's name says the level it ran at.", "Each run's name in the charts, and the table's Effort column, say the level it ran at."),
+]
+
+
 def apply(s, edits):
     for old, new, *count in edits:
         n = s.count(old)
@@ -211,7 +249,8 @@ def flint_logo(s):
 
 
 def patch(s):
-    steps = [e for m, e in ((MARK, EDITS), (PARETO_MARK, PARETO_EDITS), (FONT_MARK, FONT_EDITS), (GROUP_MARK, GROUP_EDITS)) if m not in s]
+    steps = [e for m, e in ((MARK, EDITS), (PARETO_MARK, PARETO_EDITS), (FONT_MARK, FONT_EDITS), (GROUP_MARK, GROUP_EDITS),
+                             (COLUMN_MARK, COLUMN_EDITS)) if m not in s]
     if not steps:
         raise SystemExit("already patched")
     for edits in steps:
