@@ -370,3 +370,28 @@ class PauseAbAndTB41RepeatsTest(unittest.TestCase):
         self.assertEqual([p[3] for p in plan_parts("rep2-tb41-pi", cfg)], [f"rep2-tb41-pi-{k}" for k in REPEAT_TB41_B])
         for k in ("nemo-q8-gt", "dsfgsq-iq2xxs", "dsfgsq-iq1m", "muse15gsq-iq2s"):
             self.assertNotIn(k, REPEAT_TB41_B)
+
+
+class ApiDsfMaxRepeatsTest(unittest.TestCase):
+    """2026-12-28: api-dsf-max's 2nd and 3rd attempts run in the requests tier (rq-) under the job names the boards read
+    for repeats (job_prefix), at 4 requests per job."""
+
+    def test_jobs_are_named_as_repeats_and_read_by_the_boards(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        from scripts.build_leaderboard.runs import deepswe_runs, tb21_runs
+        from harbor_hf.run_index import RunIndex
+        for a in (2, 3):
+            ds, tb = SUITES[f"rq-rep{a}dsf-deepswe-pi"], SUITES[f"rq-rep{a}dsf-tb21-pi"]
+            for cfg in (ds, tb):
+                self.assertEqual([r[0] for r in cfg["rows"]], ["api-dsf-max"])
+                env = parse_settings(cfg["rows"][0][1])
+                self.assertEqual((env["N_CONCURRENT"], env["REASONING_EFFORT"]), ("4", "max"))
+                self.assertFalse(cfg["priority"])
+            plan = list(plan_parts(f"rq-rep{a}dsf-deepswe-pi", ds, row_tasks={"api-dsf-max": [str(i) for i in range(113)]}))
+            jobs = [p[3] for p in plan]
+            self.assertEqual(jobs, [f"rep{a}-deepswe-pi-api-dsf-max-1", f"rep{a}-deepswe-pi-api-dsf-max-2"])
+            self.assertEqual(sorted(t for p in plan for t in p[4]), sorted(str(i) for i in range(113)))
+            self.assertEqual(deepswe_runs("api-dsf-max", a, RunIndex(set(jobs))), jobs)
+            (tb_job,) = [p[3] for p in plan_parts(f"rq-rep{a}dsf-tb21-pi", tb)]
+            self.assertEqual(tb_job, f"rep{a}-tb21-pi-api-dsf-max")
+            self.assertEqual(tb21_runs("api-dsf-max", "x", a, RunIndex({tb_job})), [tb_job])
