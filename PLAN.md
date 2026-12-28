@@ -3458,3 +3458,10 @@ effort-nemo-tb21-pi-fix): NEW CONTROLLER 6b324a8ede475a52db2edf2c (dry 6b324a5fd
 11:40:38, sources retired 11:40:54, one controller. Head included PR #220 (rq-rep*dsf suites: NOT in the submit list; their
 helper adds them). Later swap scripts: start from swap_rq1228.sh.
 MONITOR: effort_table.json rebuilt (+4 repos) and uploaded to OpenEvals/eval-jobs-monitor (beaf1df7, parent 29429292).
+
+- 2026-12-28 ~12:30 UTC, USER DECISIONS: (1) "merge PR #222" -> merged (Pi retries 10x with 2 s doubling backoff capped at 60 s, ~6 min, so trials
+  survive llama-server restarts; serve_llama.sh copies the last 150 server-log lines into the job log as LLAMA_CRASH_LOG before each restart;
+  new jobs only). Segfault diagnosis: $S/nemo_segfault_1228.md (general llama-server CPU-side crash under concurrent long prompt processing
+  + cancels, not NemoChonk-specific; no build change). (2) "keep breadchonk off for now": breadchonk-mxfp4 (#105, Mistral 5 ecosystem
+  licence, publishing rights unclear) keeps running but stays OFF every board (index, DeepSWE, TB 2.1/4.1, AutomationBench) until the user
+  clears the licence. Treat it like unbound-q4km-xhigh: never add it to runs.SUITE_ROWS or publish its scores.
