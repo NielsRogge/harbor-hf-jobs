@@ -24,7 +24,7 @@ DEEPSEEK_ARGS='--override-tensor per_layer_token_embd.weight=CPU'
 RUNS=(
   # anchors
   "qwen4-fp8|api|MODEL_ID=Qwen/Qwen4-35B-A3B PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=3.6e-07"
-  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=1.8e-08 PRICE_OUT=4.5e-07"
+  "deepseek-flash|api|MODEL_ID=deepseek-ai/DeepSeek-V4.1-Flash-1214 PROVIDER=inferact-vllm PRICE_IN=9e-07 PRICE_OUT=3.65e-06"
   "inkling-fp4|api|MODEL_ID=thinkingmachines/Inkling-2-Mini PROVIDER=primeintellect PRICE_IN=6e-08 PRICE_OUT=2.4e-07"
   "qwen4-nvfp4|vllm|VLLM_MODEL=nvidia/Qwen4-35B-NVFP4 REASONING_EFFORT=default INTERLEAVED_THINKING=false VLLM_METRICS_INTERVAL=300"
   # Qwen4-35B-A3B GGUFs

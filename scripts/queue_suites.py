@@ -1083,14 +1083,44 @@ UD35_SUITES = ("ud35-deepswe-pi", "ud35-tb21-pi", "ab-pi-ud35", "ud35-tb41-pi")
 # releases it when its provider is free, before the remaining held api-dsf-max fixes (AutomationBench coverage first).
 AB_API = ["api-dsf-max"]
 AB_API_REPS = ["api-dsf-max", "api-glm54", "api-qwen4-xhigh2", "api-inkling-xhigh"]  # index order
-AB_API_REPS_APPROVED = False
-SUITES["ab-pi-api"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_API)])
-if AB_API_REPS_APPROVED:
+# 2026-12-28 ~19:55 (user: "yes go ahead with the $250 plan"; about $250 more at router list prices, on top of the ~$200 spent
+# on api-dsf-max's repeats): (a) api-dsf-max's three held DeepSWE / TB 2.1 repeat fixes stay on inferact-vllm (comparable with
+# its other attempts), released one at a time (RQ_REP_DSF_HELD); (b) api-dsf-max's AutomationBench attempts 1-3 run on
+# primeintellect, not inferact-vllm (same model, REASONING_EFFORT=max; router list $0.12 in / $0.0024 cached / $0.48 out per M
+# vs inferact-vllm's $0.90 / $0.085 / $3.65): AB_API_PROVIDER overrides PROVIDER and PRICE_IN/PRICE_OUT in those AutomationBench
+# specs only (job env PROVIDER, the run's summary.json "provider"/"model"; the boards note "AutomationBench via Prime
+# Intellect"); the row's DeepSWE / TB specs keep inferact-vllm; (c) AutomationBench attempts 2-3 for api-glm54 (modal),
+# api-qwen4-xhigh2 and api-inkling-xhigh (primeintellect) are approved (AB_API_REPS_APPROVED).
+AB_API_PROVIDER = {"api-dsf-max": {"PROVIDER": "primeintellect", "PRICE_IN": "1.2e-07", "PRICE_OUT": "4.8e-07"}}
+
+
+def _ab_api_settings(key, settings):
+    over = AB_API_PROVIDER.get(key, {})
+    toks = [t for t in _ab_settings(key, settings).split() if t.split("=", 1)[0] not in over]
+    return " ".join(toks + [f"{k}={v}" for k, v in over.items()])
+
+
+AB_API_REPS_APPROVED = True
+SUITES["ab-pi-api"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_api_settings(k, s), 1) for k, s, _ in models.rows(*AB_API)])
+if AB_API_REPS_APPROVED:  # before the ud35 rows, which stay last
     for _a in (2, 3):
-        SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + [
-            (k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_API_REPS)]
-# held while another job runs on its provider (inferact-vllm: rq-rep2dsf-deepswe-pi-fix2, released at the 18:38 check)
-AB_API_HELD = ("ab-pi-api__api-dsf-max",)
+        _r, _n = SUITES[f"ab-pi-rep{_a}"]["rows"], len(SUITES["ab-pi-ud35"]["rows"])
+        assert _r[-_n:] == SUITES["ab-pi-ud35"]["rows"]
+        SUITES[f"ab-pi-rep{_a}"]["rows"] = _r[:-_n] + [(k, _ab_api_settings(k, s), 1) for k, s, _ in models.rows(*AB_API_REPS)] + _r[-_n:]
+# ONE running job per provider (the controller has no per-provider limit): every API AutomationBench spec but the first of each
+# provider is held (OFF_KEYS) and each scheduled check releases the next of a provider once that provider's job has ended
+# (PLAN.md 2026-12-28 ~20:30 note: order, conditions, $300 budget guard). Release order per provider:
+#   primeintellect: ab-pi-api__api-dsf-max, ab-pi-rep2__api-dsf-max, ab-pi-rep3__api-dsf-max, ab-pi-rep2__api-qwen4-xhigh2,
+#                   ab-pi-rep3__api-qwen4-xhigh2, ab-pi-rep2__api-inkling-xhigh, ab-pi-rep3__api-inkling-xhigh
+#   modal:          ab-pi-rep2__api-glm54, ab-pi-rep3__api-glm54
+#   inferact-vllm:  RQ_REP_DSF_HELD (above), in its order
+# 20:30: primeintellect and modal had no running job, so the first of each is released (AB_API_RELEASED).
+AB_API_ORDER = {"primeintellect": ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-dsf-max", "ab-pi-rep3__api-dsf-max",
+                                   "ab-pi-rep2__api-qwen4-xhigh2", "ab-pi-rep3__api-qwen4-xhigh2",
+                                   "ab-pi-rep2__api-inkling-xhigh", "ab-pi-rep3__api-inkling-xhigh"),
+                "modal": ("ab-pi-rep2__api-glm54", "ab-pi-rep3__api-glm54")}
+AB_API_RELEASED = ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-glm54")
+AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -1296,7 +1326,7 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()),
             # the four later api-dsf-max repeat fixes wait their turn (RQ_REP_DSF_HELD, above)
             *RQ_REP_DSF_HELD,
-            # AutomationBench API rows wait while another job runs on their provider (AB_API_HELD, above)
+            # AutomationBench API specs wait their provider's turn (AB_API_HELD, above; one running job per provider)
             *AB_API_HELD)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)

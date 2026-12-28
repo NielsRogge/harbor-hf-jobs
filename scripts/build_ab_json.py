@@ -52,8 +52,14 @@ RUNS = {"muse15meta-nvfp4": ["ab-pi-top30-r2-muse15meta-nvfp4"], "qwen4-q8": ["a
 MERGED = {"api-dsf": "ab-pi-top30-api-dsf-fix"}  # rows that need <fix>/attempt-1/merged-summary.json (ab_merge.py)
 # $ per GPU-hour, as results.json's cost_basis ("H200 time at $5/h", "RTX PRO 6000 time at $2.75/h").
 GPU_RATE = {"h200": 5.0, "rtx-pro-6000": 2.75}
-# Router list prices, $ per million tokens (input, cached input, output), as results.json's API rows.
-API_PRICES = {"zai-org/GLM-5.4": (1.40, 0.26, 4.40), "deepseek-ai/DeepSeek-V4.1-Flash-1214": (0.049, 0.008, 0.44)}
+# Router list prices, $ per million tokens (input, cached input, output), per (model, provider) the run used (its summary.json
+# "provider"; router.huggingface.co/v1/models, checked 2026-12-28 ~20:00). api-dsf-max's AutomationBench runs on primeintellect
+# (queue_suites.AB_API_PROVIDER), its other benchmarks on inferact-vllm.
+API_PRICES = {("zai-org/GLM-5.4", "modal"): (1.40, 0.26, 4.40),
+              ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "inferact-vllm"): (0.90, 0.085, 3.65),
+              ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "primeintellect"): (0.12, 0.0024, 0.48),
+              ("Qwen/Qwen4-35B-A3B", "primeintellect"): (0.06, 0.003, 0.36),
+              ("thinkingmachines/Inkling-2-Mini", "primeintellect"): (0.06, 0.012, 0.24)}
 
 
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
@@ -186,7 +192,10 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
              ab_minutes=round(statistics.mean(w) / 60, 1) if all(x is not None for x in w) else None)
     # Cost per task, the other boards' basis.
     if r["engine"] == "API":
-        price = API_PRICES.get(r["repo"])
+        model = str(meta.get("model") or "")
+        provider = meta.get("provider") or (model.split(":", 1)[1] if ":" in model else entry.get("env", {}).get("PROVIDER"))
+        r["ab_provider"] = provider  # e.g. api-dsf-max's AutomationBench runs on primeintellect: "AutomationBench via Prime Intellect"
+        price = API_PRICES.get((r["repo"], provider))
         if price:
             tin, tc, tout = (sum(t.get(k) or 0 for t in tasks) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
             usd = ((tin - tc) * price[0] + tc * price[1] + tout * price[2]) / 1e6

@@ -344,7 +344,7 @@
 
 - rows:
     api-inkling:
-      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, N_CONCURRENT: 16}
+      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, PRICE_IN: "6e-08", PRICE_OUT: "2.4e-07", N_CONCURRENT: 16}
       board:
         label: Inkling 2 Mini FP4
         org: thinkingmachines
@@ -352,11 +352,15 @@
         base_model: Inkling 2 Mini
         precision: FP4
 
+# PRICE_IN / PRICE_OUT ($ per token) are the provider's router list prices (router.huggingface.co/v1/models, checked
+# 2026-12-28 ~20:00): inferact-vllm $0.90 in / $0.085 cached / $3.65 out per M (was 1.8e-08 / 4.5e-07, 50x / 8x low). No
+# cached-read price here: Harbor's cost estimate takes input/output only. api-dsf-max's AutomationBench runs on primeintellect
+# (scripts/queue_suites.py AB_API_PROVIDER, $0.12 / $0.0024 / $0.48).
 - env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: 16}
   board: {org: deepseek-ai, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, precision: FP8}
   rows:
     api-dsf:
-      env: {PRICE_IN: "1.8e-08", PRICE_OUT: "4.5e-07"}
+      env: {PRICE_IN: "9e-07", PRICE_OUT: "3.65e-06"}
       board: {label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
     api-dsf-1m: {board: {label: "DeepSeek-V4.1-Flash FP8 1M ctx, 250k out"}}
 
@@ -1210,7 +1214,7 @@
 # api-dsf-max: api-dsf at max
 - rows:
     api-dsf-max:
-      env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: '16', PRICE_IN: '1.8e-08', PRICE_OUT: '4.5e-07', REASONING_EFFORT: max}
+      env: {MODEL_ID: deepseek-ai/DeepSeek-V4.1-Flash-1214, PROVIDER: inferact-vllm, N_CONCURRENT: '16', PRICE_IN: '9e-07', PRICE_OUT: '3.65e-06', REASONING_EFFORT: max}
       board: {org: deepseek-ai, family: DeepSeek-V4.1-Flash, base_model: DeepSeek-V4.1-Flash, precision: FP8, label: DeepSeek-V4.1-Flash FP8, deepswe_pi: true}
 # api-qwen4-xhigh2: api-qwen4 at xhigh
 - rows:
@@ -1220,5 +1224,5 @@
 # api-inkling-xhigh: api-inkling at xhigh
 - rows:
     api-inkling-xhigh:
-      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
+      env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, PRICE_IN: '6e-08', PRICE_OUT: '2.4e-07', N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
       board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4, deepswe_pi: true}
