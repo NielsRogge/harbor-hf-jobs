@@ -550,6 +550,14 @@ SUITES["gap2-tb41-pi"] = dict(SUITES["gap-tb41-pi"], rows=[(k, s, 1) for k, s, _
 # 2026-12-26 ~12:40 (user): Ora's Muse-Glimmer-1.5-30B 3.1bpw / 2.5bpw (muse15ora-*), same terms.
 _RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs",
                   "muse15ora-3p1", "muse15ora-2p5")
+# 2026-12-28 (user: "Yeah you can", the seven requests of the 2026-12-28 discussion review), same terms (requests tier; DeepSWE
+# all 113 in 4 jobs, ROW_TASKS; TB 4.1 only if TB 2.1 >= 20%; AutomationBench later): #82 Sabi-Noema-1.5 Q4_K_M (H200), #96
+# Ora Qwen4 3.5bpw, #58 Hadrian Muse 1.5 Compact-IQ3_S, #77 shardiolabs Qwen4 NVFP4, #87 GQX Qwen4 NVFP4+FP8 (RTX PRO 6000;
+# GQX gated on rq-probe, RQ_PROBE_GATE below) and #105 breadchonk-nano-95b MXFP4 (H200), each at its model's top effort
+# (models.yaml). Each shares a sibling row's probe (same engine, base model and template) except GQX. #24 (RedHatAI NVFP4) is
+# not queued: its repo's chat template is not Qwen4's (models.yaml).
+RQ_1228 = ("sabi15-q4km", "qwen4ora-3p5", "muse15hadrian-iq3s", "qwen4sl-nvfp4", "qwen4gqx-nvfp4fp8", "breadchonk-mxfp4")
+_RQ += models.rows(*RQ_1228)
 # 2026-12-27 ~21:15 (user: "Can you queue these too?"): AtomicChat's Hy4.1-flash Uncensored AD-Q5_K-Q4_K on upstream llama.cpp
 # b13681 (models.yaml hy41acu-adq5q4), one H200 per job: DeepSWE in 8 parts of <= 15 tasks (the 220B row serves ~2.3 of 4 slots
 # on long tasks, so smaller parts finish inside the 24 h limit) and TB 2.1. Gated on its probe (hy41ac-probe below): while
@@ -620,6 +628,17 @@ SUITES["hy41ac-probe"] = dict(SUITES["hy41ag-probe"], rows=[
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
      + " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
     for k, s, p in models.rows(HY41ACU, "hy41ac-adq5q4", "hy41agb-q4km")])
+# GQX probe (2026-12-28; models.yaml qwen4gqx-nvfp4fp8): its ModelOpt MIXED_PRECISION checkpoint (NVFP4 + FP8) is a format no
+# row of ours has loaded. As sabi-probe: one RTX PRO 6000, bench_openai.py at 1 and 4 requests first (VLLM_PREBENCH_ARGS), then
+# the same 8 TB 2.1 tasks with Pi (reasoning-history and effort preflights). Pass: loads, preflights keep / xhigh, no empty or
+# unparsed replies, a sane score next to nvfp4-xhigh, >= ~20 tok/s per request at 4. Priority, diagnostic. Job
+# rq-probe-qwen4gqx-nvfp4fp8. Its full runs (rq-*) stay off while RQ_PROBE_GATE is True.
+SUITES["rq-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + " VLLM_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256", p)
+    for k, s, p in models.rows("qwen4gqx-nvfp4fp8")])
+RQ_PROBE_GATE = True
+RQ_GATED = ("qwen4gqx-nvfp4fp8",)
 _N2 = models.rows("neutrino2")
 SUITES["n2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_N2, priority=False)
 SUITES["n2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_N2, priority=False)
@@ -951,7 +970,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "hy41ac-probe__hy41agb-q4km",
             # Hy4.1-flash Uncensored full runs wait for their probe (HY41ACU_PROBE_GATE, above).
             *((f"rq-tb21-pi__{HY41ACU}", *(f"rq-deepswe-pi__{HY41ACU}-{i}" for i in range(1, 9)), f"ab-pi-rest__{HY41ACU}")
-              if HY41ACU_PROBE_GATE else ()))
+              if HY41ACU_PROBE_GATE else ()),
+            # GQX full runs wait for rq-probe (RQ_PROBE_GATE, above).
+            *((k for r in RQ_GATED for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5))))
+              if RQ_PROBE_GATE else ()))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

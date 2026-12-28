@@ -53,6 +53,8 @@ def one(url: str, text: str, n_predict: int, out: list, i: int, chat: bool = Fal
     else:
         body = {"prompt": text, "max_tokens": n_predict, "stream": True, "ban_eos_token": True, "ignore_eos": True,
                 "temperature": 1.0}
+        if model:
+            body["model"] = model
         path = "/v1/completions"
     req = urllib.request.Request(f"{url}{path}", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
@@ -84,7 +86,7 @@ def main() -> None:
     ap.add_argument("--n-predict", type=int, default=512)
     ap.add_argument("--chat", action="store_true", help="stream /v1/chat/completions instead of /v1/completions")
     ap.add_argument("--effort", default="none", help="--chat: reasoning_effort sent ('' for none sent)")
-    ap.add_argument("--model", default="", help="--chat: model name sent")
+    ap.add_argument("--model", default="", help="model name sent (vLLM serves the repo id)")
     a = ap.parse_args()
     url = a.url.rstrip("/")
     seed = 0

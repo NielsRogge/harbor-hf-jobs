@@ -92,6 +92,18 @@ CHECKPOINTS = {
     "Nanbeige/Nanbeige4.3-3B": dict(
         rev="1839e48bbb22c1991b1b7ff53122a26d981fc82d", base="Nanbeige4.3-3B", text_only=True,
         files=8_339_624_728, embed=1_020_788_736, ngram=0, mtp=0),
+    # Space requests queued 2026-12-28 (models.yaml qwen4sl-nvfp4, qwen4gqx-nvfp4fp8, breadchonk-mxfp4), at the pinned revisions.
+    # shardiolabs' ModelOpt NVFP4 (RadixArk repack) and GargantuaLabs' GQX (ModelOpt MIXED_PRECISION NVFP4 + FP8): no MTP run.
+    "shardiolabs/Qwen4-35B-A3B-NVFP4": dict(
+        rev="220667f9377351cc398e1a98baedcf38fbfb8b20", base="Qwen4-35B-A3B",
+        files=46_877_915_780, embed=1_017_118_720, ngram=20_480_459_012, mtp=1_717_249_536),
+    "GargantuaLabs/Qwen4-35B-A3B-GQX": dict(
+        rev="17662b9a347df48d50e6a1fbae425fa376fc0941", base="Qwen4-35B-A3B",
+        files=51_808_899_764, embed=1_017_118_720, ngram=20_480_459_012, mtp=1_717_249_536),
+    # NemoChonk fine-tune, Mistral format, served like nemo-mxfp4-max (MTP-3 speculation): same bytes as the base checkpoint.
+    "chleba/breadchonk-nano-95b": dict(
+        rev="9679b1136a04594f7012672117ee5a6871471b77", base="NemoChonk-Nano-95B-A7B",
+        files=63_290_582_542, embed=1_610_612_736, ngram=0, mtp=1_878_470_656),
 }
 
 # KV cache and state at 262,144 tokens, GB: `lin` grows with the context, `fix` doesn't (index.html KV_SPLIT, f16 = vLLM's bf16).
@@ -118,6 +130,9 @@ REPO_BY_ROW = {
     ("bottlecapai", "ThinkingCap", "NVFP4"): "bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4",
     ("ukisai", "Swift", "FP8"): "ukisai/Swift-Qwen4-35B-A3B-FP8",
     ("nvidia", "Qwen4-35B-A3B", "NVFP4"): "nvidia/Qwen4-35B-NVFP4",
+    ("shardiolabs", "Qwen4-35B-A3B", "NVFP4"): "shardiolabs/Qwen4-35B-A3B-NVFP4",
+    ("GargantuaLabs", "Qwen4-35B-A3B", "NVFP4+FP8"): "GargantuaLabs/Qwen4-35B-A3B-GQX",
+    ("chleba", "breadchonk", "MXFP4"): "chleba/breadchonk-nano-95b",
 }
 
 
