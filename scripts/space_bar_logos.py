@@ -1,15 +1,21 @@
-"""Bar charts of the Space: the model maker's logo on every row, and a "Model maker | Quant org" switch.
+"""Charts of the Space: a page-wide "Model maker | Quant org" switch for their colours and logos.
 
 Model maker (default): bars and logos follow the base model's maker (all NemoChonk rows get Mistral's orange and logo).
 Quant org: bars and logos follow the org that published the weights (Unsloth green, Atomic Chat black, ...).
-The switch sits on every per-run bar chart and is page-wide: they all change together. The scatters are untouched.
+Two steps, each applied if its mark is not on the page yet: the bar charts (EDITS), then the Pareto scatters (PARETO_EDITS),
+where the switch replaces the "Colour by" chips of the run menus. The second step also hides the status line under the
+index chart unless a ranked run's DeepSWE score is not a Pi run.
 
 A patch at anchors of the current index.html (several sessions edit the page):
     python3 scripts/space_bar_logos.py IN.html OUT.html
 """
+import base64
+import re
 import sys
+from pathlib import Path
 
 MARK = "bar-logos-1228"
+PARETO_MARK = "pareto-switch-1228"
 
 EDITS = [
     # The switch: styled as .ds-seg, under its own class, since the Bars / Columns handlers select every ".ds-seg button" of a card.
@@ -102,14 +108,77 @@ EDITS = [
 ]
 
 
-def patch(s):
-    if MARK in s:
-        raise SystemExit("already patched")
-    for old, new in EDITS:
-        if s.count(old) != 1:
-            raise SystemExit(f"anchor found {s.count(old)} times; index.html changed shape, update the patch: {old[:90]!r}")
+OLD_COLOUR_TEXT = "is in the colour of its weights publisher's logo (the key below the chart), and a dashed grey line per base model"
+NEW_COLOUR_TEXT = "is in the colour of its base model's maker, or of the org that published its weights (Model maker / Quant org above; key below), and a line per base model"
+
+# (old, new) for one occurrence, (old, new, None) for all of them
+PARETO_EDITS = [
+    # State: dsBarBy replaces the per-chart "Colour by" chips.
+    (", colorby: new Set([COLORBY_DEFAULT(n)])});\n", "});\n"),
+    ("  const COLORBY_DEFAULT = (n) => BYBASE.has(n) ? 'Publisher' : 'Base model';   // every index scatter: the publisher's logo colour by default\n", ""),
+    ("// index scatters with Colour by chips\n", "// index scatters\n"),
+    ("      ...(BYBASE.has(n) ? [['colorby', 'Colour by', ['Base model', 'Publisher']]] : []),\n", ""),
+    ("memkind: true, colorby: true};", "memkind: true};"),
+    (" st.colorby = new Set([COLORBY_DEFAULT(n)]);", ""),
+    ("    byBase: pickState(n).colorby.has('Base model'), keyEl:", "    keyEl:"),
+    ("  let dsBarBy = 'maker';\n", "  // pareto-switch-1228: the index scatters (BYBASE) follow it too.\n  let dsBarBy = 'maker';\n"),
+    ("const byBase = BYBASE.has(el.dataset.draw) && pickState(el.dataset.draw).colorby.has('Base model'),",
+     "const byBase = BYBASE.has(el.dataset.draw) && dsBarBy === 'maker',"),
+    # Scatter key: logos by maker too, and a label that says what the colours are.
+    ("    if (keyEl) keyEl.replaceChildren(...(byBase ?",
+     "    if (keyEl) keyEl.setAttribute('aria-label', byBase ? \"Colours: base model, in its maker's colour\" : 'Weights publishers (colour) and base-model lines');\n"
+     "    if (keyEl) keyEl.replaceChildren(...(byBase ?"),
+    ("keyLi(swOf(dsBaseColor(b)), `${dsBaseLabel(b)} · ${k}`)",
+     "keyLi(swOf(dsBaseColor(b)), ...(dsLogos[dsMakerOf(b)] ? [dsLogoImg({org: dsMakerOf(b)}, 16)] : []), `${dsBaseLabel(b)} · ${k}`)"),
+    # Switch and run menus on the scatters.
+    ("  // bar-logos-1228: the \"Model maker | Quant org\" switch, on every per-run bar chart; one setting for all of them.\n",
+     "  // bar-logos-1228: the \"Model maker | Quant org\" switch, on every bar chart and index scatter; one setting for all of them.\n"
+     "  const SWITCHED = new Set([...FAMBARS, ...BYBASE]);\n"),
+    ("    FAMBARS.forEach((n) => { redrawOne(n);", "    SWITCHED.forEach((n) => { redrawOne(n);"),
+    ("    if (!FAMBARS.has(host.dataset.for)) return;\n", "    if (!SWITCHED.has(host.dataset.for)) return;\n"),
+    ("'Bar colours and logos, on every bar chart'", "'Colours and logos, on every chart'"),
+    ("who made the base model (all bar charts)", "who made the base model (all charts)"),
+    ("who published the weights (all bar charts)", "who published the weights (all charts)"),
+    ("        if (!FAMBARS.has(n)) { sw.style.background", "        if (!SWITCHED.has(n)) { sw.style.background"),
+    # Text that described the old default.
+    ("mk('li', 'ds-lkey', 'Colour = weights'), ...orgs", "mk('li', 'ds-lkey', 'Quant org colours'), ...orgs"),
+    (OLD_COLOUR_TEXT, NEW_COLOUR_TEXT, None),
+    ("Dots are in the colour of their weights publisher's logo, with a dashed grey line per base model through its best quants.",
+     "Dots are in the colour of their base model's maker, or of the org that published their weights (Model maker / Quant org above), with a line per base model through its best quants."),
+    ("; colour by base model instead with the Colour by chips in the runs menu", "", None),
+    # Status line under the index chart: only while some ranked run's DeepSWE score is not a Pi run.
+    ("    host.replaceChildren(document.createTextNode((meta.updated ? `Updated ${meta.updated} · ` : '') + `${d.data.length} runs ranked ·",
+     "    host.hidden = !prov.length;\n    if (!prov.length) { host.replaceChildren(); return; }\n"
+     "    host.replaceChildren(document.createTextNode((meta.updated ? `Updated ${meta.updated} · ` : '') + `${d.data.length} runs ranked ·"),
+    ("their top-effort rerun lands` : '')));\n    if (!prov.length) return;\n", "their top-effort rerun lands` : '')));\n"),
+]
+
+
+def apply(s, edits):
+    for old, new, *count in edits:
+        n = s.count(old)
+        if n == 0 or (not count and n != 1):   # count None: every occurrence, at least one
+            raise SystemExit(f"anchor found {n} times; index.html changed shape, update the patch: {old[:90]!r}")
         s = s.replace(old, new)
     return s
+
+
+def flint_logo(s):
+    """Recursive SI's mark is white on transparent, invisible on the light page: use the copy on a black tile."""
+    png = base64.b64encode((Path(__file__).parent.parent / "viz/logos/RecursiveSI.png").read_bytes()).decode()
+    s, n = re.subn(r'("RecursiveSI": "data:image/png;base64,)[^"]+"', lambda m: m[1] + png + '"', s)
+    if n != 1:
+        raise SystemExit(f"RecursiveSI logo found {n} times")
+    return s
+
+
+def patch(s):
+    steps = [e for m, e in ((MARK, EDITS), (PARETO_MARK, PARETO_EDITS)) if m not in s]
+    if not steps:
+        raise SystemExit("already patched")
+    for edits in steps:
+        s = apply(s, edits)
+    return flint_logo(s)
 
 
 if __name__ == "__main__":
