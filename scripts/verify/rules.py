@@ -198,6 +198,11 @@ SAMPLING_CHECKED = {
                         "unsloth Qwen4 card @ 3260a77d (thinking mode): the same"),
     "flint-q4": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Flint v1.1 GGUF card "
                  "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20"),
+    # Checked 2026-12-28 05:20: same repos as flint-q4 / quasar-q2kxl-xhigh, heads unchanged (3a53d35c, 894b53b5).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Flint v1.1 GGUF card "
+                          "@ 3a53d35c: temperature 1.0, top-p 0.95, top-k 20") for k in ("flint-q8", "flint-q2", "flint-iq1m")},
+    "quasar-iq1s-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
