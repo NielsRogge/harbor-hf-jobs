@@ -537,6 +537,12 @@ SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=Tr
 # submitted after the rep2 suites and before the rep3 ones, so they launch ahead of the 3rd attempts. Jobs gap2-tb41-pi-<row>.
 SUITES["gap2-tb41-pi"] = dict(SUITES["gap-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows(
     "muse15ora-3p1", "muse15ora-2p5", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq2xxs")])
+# 2026-12-28 15:38 check: three gap2 first attempts hit the 24 h job limit short of the board's 48 of 50 scored: NemoChonk GSQ-RCO
+# IQ2_XS (6b311f9b, 46), IQ2_XXS (6b31221e, 46) and IQ2_S (6b311d57, 42). Their unscored tasks (never run, sandbox deaths, 503
+# while loading) rerun with the row's serving: FIX_TASKS <scratchpad>/gap2_tb41_res_fix.json (4 / 4 / 8 tasks), jobs
+# tb41-res-<row>-fix, read after the first attempt (runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER: TB 4.1 fixes
+# after the index work), so not priority; submitted first among the TB 4.1 suites. Fix suites are exempt from TIED_1228.
+SUITES["gap2-tb41-res-fix"] = dict(SUITES["gap2-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12)
 # Space model requests #63 and #68 (user, 2026-12-25 ~21:00: "Queue #63 and #68"): first attempts on DeepSWE (all 113, 4 jobs
 # each; ROW_TASKS) and TB 2.1 with Pi, not priority (like the current first attempts), submitted ahead of the top-30 repeats.
 # ISTA-DASLab NemoChonk GSQ-RCO IQ3_S / IQ2_XXS and Ora Computing's Qwen4 2.6bpw, all on rtx-pro-6000. TB 4.1 only if TB 2.1
@@ -925,7 +931,20 @@ for _a in (2, 3):
 for _a in (2, 3):
     SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix"] = dict(SUITES[f"rq-rep{_a}dsf-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi",
                                                   row_tasks=False, max_part=57, priority=True)
-RQ_REP_DSF_SERIAL = True
+# 15:38 check: the rep2 fix (30/30 scored) has ended, so the rep3 fix is released (RQ_REP_DSF_SERIAL False).
+RQ_REP_DSF_SERIAL = False
+# 2026-12-28 15:38 check: all six repeat parts and the rep2 fix have ended. The unscored tasks of the four other parts (provider 429s)
+# rerun as the boards read them, ONE job at a time (provider rate limit; total repeat spend kept under ~$70): attempt 2 DeepSWE
+# part 2 (25 tasks, job rep2-deepswe-pi-api-dsf-max-fix-2, fix_part=2), attempt 2 TB 2.1 (19, rep2-tb21-pi-api-dsf-max-fix),
+# attempt 3 DeepSWE part 1 (29, rep3-deepswe-pi-api-dsf-max-fix-2), attempt 3 TB 2.1 (19, rep3-tb21-pi-api-dsf-max-fix);
+# cpu-basic, 4 requests, fix tier. FIX_TASKS <scratchpad>/rep{2,3}dsf_{deepswe_fix2,tb21_fix}.json. All four are held
+# (RQ_REP_DSF_HELD, OFF_KEYS); each later check releases the next in this order once the running api-dsf-max fix has ended.
+for _a in (2, 3):
+    SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix2"] = dict(SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix"], fix_part=2)
+    SUITES[f"rq-rep{_a}dsf-tb21-pi-fix"] = dict(SUITES[f"rq-rep{_a}dsf-tb21-pi"], fix=True, fix_prefix=f"rep{_a}-tb21-pi",
+                                               row_tasks=False, priority=True)
+RQ_REP_DSF_HELD = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep2dsf-tb21-pi-fix__api-dsf-max",
+                   "rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep3dsf-tb21-pi-fix__api-dsf-max")
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
@@ -1179,7 +1198,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # model get no new work (TIED_1228 above).
             *TIED_1228,
             # one api-dsf-max repeat fix at a time (provider rate limit): rep3's waits for rep2's (RQ_REP_DSF_SERIAL)
-            *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()))
+            *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()),
+            # the four later api-dsf-max repeat fixes wait their turn (RQ_REP_DSF_HELD, above)
+            *RQ_REP_DSF_HELD)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
