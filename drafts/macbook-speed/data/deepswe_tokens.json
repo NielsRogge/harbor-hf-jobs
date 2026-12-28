@@ -1,0 +1,1210 @@
+{
+ "Qwen4 FP8 (API, provider default)": {
+  "key": "FP8",
+  "trials": 129,
+  "in": 1439479210,
+  "cache": 1385333632,
+  "out": 49527518,
+  "steps": 24424
+ },
+ "Qwen4 FP8 (API, xhigh)": {
+  "key": "FP8-xhigh",
+  "trials": 115,
+  "in": 1084190616,
+  "cache": 1055350528,
+  "out": 12704491,
+  "steps": 16140
+ },
+ "Qwen4 Q8_0 (llama.cpp, high)": {
+  "key": "Q8_0",
+  "trials": 114,
+  "in": 1216445327,
+  "cache": 1199425785,
+  "out": 55632482,
+  "steps": 19328
+ },
+ "Qwen4 UD-Q4_K_XL (llama.cpp, high)": {
+  "key": "UD-Q4_K_XL",
+  "trials": 116,
+  "in": 1162786449,
+  "cache": 1146707145,
+  "out": 58973534,
+  "steps": 17012
+ },
+ "Qwen4 UD-Q2_K_XL (llama.cpp, high)": {
+  "key": "UD-Q2_K_XL",
+  "trials": 118,
+  "in": 1628197736,
+  "cache": 1606755979,
+  "out": 50323257,
+  "steps": 27354
+ },
+ "Qwen4 UD-IQ1_S (llama.cpp, high)": {
+  "key": "UD-IQ1_S",
+  "trials": 118,
+  "in": 3163757804,
+  "cache": 3113282159,
+  "out": 27643608,
+  "steps": 68431
+ },
+ "Qwen4 Abliterated UD-Q4_K_XL (llama.cpp, high)": {
+  "key": "SC117-UD-Q4_K_XL",
+  "trials": 116,
+  "in": 1542637532,
+  "cache": 1524809558,
+  "out": 57771509,
+  "steps": 24645
+ },
+ "Qwen4 Abliterated UD-Q2_K_XL (llama.cpp, high)": {
+  "key": "SC117-UD-Q2_K_XL",
+  "trials": 115,
+  "in": 1981930315,
+  "cache": 1952685591,
+  "out": 44678498,
+  "steps": 35559
+ },
+ "Qwen4 ThinkingCap FP8 (vLLM, xhigh)": {
+  "key": "FT-ThinkingCap-FP8",
+  "trials": 113,
+  "in": 949889472,
+  "cache": 0,
+  "out": 10083707,
+  "steps": 13874
+ },
+ "Qwen4 ThinkingCap Q8_0 (llama.cpp, high)": {
+  "key": "FT-ThinkingCap-Q8_0",
+  "trials": 113,
+  "in": 960270156,
+  "cache": 944675460,
+  "out": 29630737,
+  "steps": 15345
+ },
+ "Qwen4 Swift FP8 (vLLM, xhigh)": {
+  "key": "FT-Swift-FP8",
+  "trials": 113,
+  "in": 840474648,
+  "cache": 0,
+  "out": 9697559,
+  "steps": 11680
+ },
+ "Inkling 2 Mini FP4 (API, provider default)": {
+  "key": "INK-API",
+  "trials": 113,
+  "in": 2575510982,
+  "cache": 2406664960,
+  "out": 27271133,
+  "steps": 45479
+ },
+ "Inkling 2 Mini UD-Q8_K_XL (llama.cpp, high)": {
+  "key": "INK-UD-Q8_K_XL",
+  "trials": 113,
+  "in": 1870878889,
+  "cache": 1846110874,
+  "out": 23417615,
+  "steps": 33123
+ },
+ "Inkling 2 Mini UD-Q4_K_XL (llama.cpp, high)": {
+  "key": "INK-UD-Q4_K_XL",
+  "trials": 113,
+  "in": 2060451929,
+  "cache": 2032628185,
+  "out": 24941710,
+  "steps": 36909
+ },
+ "Inkling 2 Mini UD-Q2_K_XL (llama.cpp, high)": {
+  "key": "INK-UD-Q2_K_XL",
+  "trials": 113,
+  "in": 2588373232,
+  "cache": 2554915706,
+  "out": 24264332,
+  "steps": 44671
+ },
+ "Inkling 2 Mini UD-IQ1_S (llama.cpp, high)": {
+  "key": "INK-UD-IQ1_S",
+  "trials": 113,
+  "in": 2933266594,
+  "cache": 2891516960,
+  "out": 25983395,
+  "steps": 50932
+ },
+ "Qwen4 ThinkingCap Q4_K_M (llama.cpp, high)": {
+  "key": "FT-ThinkingCap-Q4_K_M",
+  "trials": 117,
+  "in": 1023271837,
+  "cache": 1008087861,
+  "out": 29673649,
+  "steps": 17466
+ },
+ "Qwen4 Swift Q4_K_XL (llama.cpp, high)": {
+  "key": "FT-Swift-Q4_K_XL",
+  "trials": 115,
+  "in": 928366537,
+  "cache": 913319055,
+  "out": 31971350,
+  "steps": 15556
+ },
+ "Flint v1.1 Q8_0 (llama.cpp)": {
+  "key": "FLINT-Q8_0",
+  "trials": 114,
+  "in": 2438799342,
+  "cache": 2402222432,
+  "out": 24577659,
+  "steps": 61347
+ },
+ "Flint v1.1 UD-Q4_K_XL (llama.cpp)": {
+  "key": "FLINT-UD-Q4_K_XL",
+  "trials": 114,
+  "in": 2159708082,
+  "cache": 2130350165,
+  "out": 21493366,
+  "steps": 53638
+ },
+ "Flint v1.1 UD-Q2_K_XL (llama.cpp)": {
+  "key": "FLINT-UD-Q2_K_XL",
+  "trials": 114,
+  "in": 2352581845,
+  "cache": 2321803944,
+  "out": 18990027,
+  "steps": 52495
+ },
+ "Flint v1.1 UD-IQ1_M (llama.cpp)": {
+  "key": "FLINT-UD-IQ1_M",
+  "trials": 118,
+  "in": 2985338399,
+  "cache": 2946727630,
+  "out": 23024351,
+  "steps": 64980
+ },
+ "Qwen3.8-Flash-Next UD-Q4_K_XL (llama.cpp, xhigh)": {
+  "key": "Q38FN-UD-Q4_K_XL",
+  "trials": 115,
+  "in": 1153491243,
+  "cache": 1135157848,
+  "out": 13749816,
+  "steps": 17658
+ },
+ "Qwen3.8-Flash-Next UD-Q2_K_XL (llama.cpp, xhigh)": {
+  "key": "Q38FN-UD-Q2_K_XL",
+  "trials": 115,
+  "in": 1152256679,
+  "cache": 1132855146,
+  "out": 13671216,
+  "steps": 17537
+ },
+ "Qwen3.8-Flash-Next UD-IQ1_S (llama.cpp, xhigh)": {
+  "key": "Q38FN-UD-IQ1_S",
+  "trials": 116,
+  "in": 1273720615,
+  "cache": 1249027970,
+  "out": 15705548,
+  "steps": 22036
+ },
+ "Qwen4 QUASAR Q8_0 (llama.cpp, high)": {
+  "key": "QUASAR-Q8_0",
+  "trials": 119,
+  "in": 1094920165,
+  "cache": 1079803669,
+  "out": 60167984,
+  "steps": 15450
+ },
+ "Qwen4 QUASAR Q4_K_XL (llama.cpp, high)": {
+  "key": "QUASAR-Q4_K_XL",
+  "trials": 116,
+  "in": 1107944891,
+  "cache": 1092059375,
+  "out": 62252379,
+  "steps": 15497
+ },
+ "Qwen4 QUASAR Q4_K_M (llama.cpp, high)": {
+  "key": "QUASAR-Q4_K_M",
+  "trials": 117,
+  "in": 1225793253,
+  "cache": 1207835656,
+  "out": 53049243,
+  "steps": 19771
+ },
+ "Qwen4 QUASAR Q2_K_XL (llama.cpp, high)": {
+  "key": "QUASAR-Q2_K_XL",
+  "trials": 116,
+  "in": 1757464039,
+  "cache": 1734668189,
+  "out": 39670253,
+  "steps": 27254
+ },
+ "Qwen4 QUASAR IQ2_S (llama.cpp, high)": {
+  "key": "QUASAR-IQ2_S",
+  "trials": 114,
+  "in": 2078025619,
+  "cache": 2052226196,
+  "out": 27612246,
+  "steps": 36185
+ },
+ "Qwen4 GSQ-RCO IQ3_S (llama.cpp, high)": {
+  "key": "ISTA-IQ3_S",
+  "trials": 115,
+  "in": 937010339,
+  "cache": 922589447,
+  "out": 52127041,
+  "steps": 14281
+ },
+ "Qwen4 GSQ-RCO IQ3_XXS (llama.cpp, high)": {
+  "key": "ISTA-IQ3_XXS",
+  "trials": 115,
+  "in": 868801490,
+  "cache": 853564623,
+  "out": 57125358,
+  "steps": 13234
+ },
+ "Qwen4 GSQ-RCO Q2_K_XL (llama.cpp, high)": {
+  "key": "ISTA-Q2_K_XL",
+  "trials": 114,
+  "in": 866866163,
+  "cache": 852516359,
+  "out": 52037349,
+  "steps": 12930
+ },
+ "Qwen4 GSQ-RCO IQ2_S (llama.cpp, high)": {
+  "key": "ISTA-IQ2_S",
+  "trials": 116,
+  "in": 852670498,
+  "cache": 837869520,
+  "out": 49564882,
+  "steps": 12942
+ },
+ "Qwen4 GSQ-RCO Q4_K_S (llama.cpp, high)": {
+  "key": "ISTA-Q4_K_S",
+  "trials": 115,
+  "in": 1290247271,
+  "cache": 1272025620,
+  "out": 55988229,
+  "steps": 20997
+ },
+ "Qwen4 GSQ-RCO Q3_K_XL (llama.cpp, high)": {
+  "key": "ISTA-Q3_K_XL",
+  "trials": 115,
+  "in": 1119029130,
+  "cache": 1102976980,
+  "out": 56193374,
+  "steps": 17461
+ },
+ "Qwen4 GSQ-RCO Q3_K (llama.cpp, high)": {
+  "key": "ISTA-Q3_K",
+  "trials": 119,
+  "in": 1439808640,
+  "cache": 1420355096,
+  "out": 52470113,
+  "steps": 22834
+ },
+ "Qwen4 GSQ-RCO Q3_K_XXS (llama.cpp, high)": {
+  "key": "ISTA-Q3_K_XXS",
+  "trials": 113,
+  "in": 1229229282,
+  "cache": 1209636429,
+  "out": 55324487,
+  "steps": 21840
+ },
+ "Qwen4 QUASAR IQ3_S (llama.cpp, high)": {
+  "key": "QUASAR-IQ3_S",
+  "trials": 114,
+  "in": 1239825567,
+  "cache": 1223266899,
+  "out": 62473736,
+  "steps": 18573
+ },
+ "Qwen4 QUASAR IQ1_S (llama.cpp, high)": {
+  "key": "QUASAR-IQ1_S",
+  "trials": 123,
+  "in": 3560398075,
+  "cache": 3507891989,
+  "out": 47407112,
+  "steps": 71047
+ },
+ "Qwen3.8-27B super-adapter Q8_0 (llama.cpp, xhigh)": {
+  "key": "SA27-Q8_0",
+  "trials": 115,
+  "in": 470209661,
+  "cache": 458350543,
+  "out": 22914636,
+  "steps": 9072
+ },
+ "Qwen3.8-27B super-adapter Q4_K_M (llama.cpp, xhigh)": {
+  "key": "SA27-Q4_K_M",
+  "trials": 113,
+  "in": 494785074,
+  "cache": 482674806,
+  "out": 23853049,
+  "steps": 9585
+ },
+ "Qwen4 EXL3 4.04 bpw (TabbyAPI, high)": {
+  "key": "EXL3-MIA-24GB",
+  "trials": 117,
+  "in": 1489094461,
+  "cache": 1471429888,
+  "out": 63893957,
+  "steps": 22974
+ },
+ "Qwen4 NVFP4 (vLLM, high)": {
+  "key": "NVFP4",
+  "trials": 116,
+  "in": 1291457043,
+  "cache": 0,
+  "out": 59820511,
+  "steps": 18764
+ },
+ "DeepSeek-V4.1-Flash FP8 (API, provider default)": {
+  "key": "DSV41F-API",
+  "trials": 110,
+  "in": 2492965931,
+  "cache": 2463387904,
+  "out": 134125400,
+  "steps": 55951
+ },
+ "Qwen4 FP8 (API, provider default, Pi)": {
+  "key": "PI-FP8",
+  "trials": 113,
+  "in": 871370101,
+  "cache": 858212352,
+  "out": 8032210,
+  "steps": 9454
+ },
+ "DeepSeek-V4.1-Flash FP8 (API, provider default, Pi)": {
+  "key": "PI-DSV41F-API",
+  "trials": 113,
+  "in": 421583003,
+  "cache": 407084928,
+  "out": 6438561,
+  "steps": 4191
+ },
+ "DeepSeek-V4.1-Flash UD-Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-DSG-UD-Q2_K_XL",
+  "trials": 111,
+  "in": 411768899,
+  "cache": 403118015,
+  "out": 6493328,
+  "steps": 4354
+ },
+ "DeepSeek-V4.1-Flash UD-IQ2_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-DSG-UD-IQ2_XXS",
+  "trials": 113,
+  "in": 437928949,
+  "cache": 428220752,
+  "out": 6840060,
+  "steps": 4460
+ },
+ "DeepSeek-V4.1-Flash UD-IQ1_S (llama.cpp, high, Pi)": {
+  "key": "PI-DSG-UD-IQ1_S",
+  "trials": 112,
+  "in": 695716147,
+  "cache": 684928470,
+  "out": 9358685,
+  "steps": 6471
+ },
+ "Qwen4 pi-adapted Q8_0 (llama.cpp, high, Pi)": {
+  "key": "PI-PIAD-Q8_0",
+  "trials": 112,
+  "in": 737667187,
+  "cache": 729780449,
+  "out": 8480514,
+  "steps": 8842
+ },
+ "Qwen4 EXL3 2.61 bpw (TabbyAPI, high, Pi)": {
+  "key": "PI-EXL3-MIA-16GB",
+  "trials": 112,
+  "in": 1207074859,
+  "cache": 1196796160,
+  "out": 15332375,
+  "steps": 11303
+ },
+ "Muse Glimmer 1.5 UD-Q4_K_XL (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MUSE15-UD-Q4_K_XL",
+  "trials": 112,
+  "in": 809719741,
+  "cache": 799965541,
+  "out": 5599542,
+  "steps": 8407
+ },
+ "Muse Glimmer 1.5 NVFP4 (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MUSE15-NVFP4",
+  "trials": 112,
+  "in": 820468013,
+  "cache": 811295314,
+  "out": 5749226,
+  "steps": 8503
+ },
+ "Muse Glimmer 1.5 Q8_0 (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MUSE15-Q8_0",
+  "trials": 113,
+  "in": 756184479,
+  "cache": 746921443,
+  "out": 5464009,
+  "steps": 8125
+ },
+ "NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-NEMO-GT-UD-Q8_K_XL",
+  "trials": 111,
+  "in": 1651029888,
+  "cache": 1637154946,
+  "out": 10529725,
+  "steps": 13638
+ },
+ "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-NEMO-GT-UD-Q4_K_XL",
+  "trials": 110,
+  "in": 1559468197,
+  "cache": 1545572568,
+  "out": 10078125,
+  "steps": 13092
+ },
+ "Qwen3.8-Flash-Next UD-Q4_K_XL (llama.cpp, xhigh, Pi)": {
+  "key": "PI-Q38FN-UD-Q4_K_XL",
+  "trials": 111,
+  "in": 916318708,
+  "cache": 907419584,
+  "out": 9791787,
+  "steps": 9909
+ },
+ "Qwen4 FP8 (API, high, Pi)": {
+  "key": "PI-FP8-xhigh",
+  "trials": 112,
+  "in": 787325447,
+  "cache": 769368960,
+  "out": 8499823,
+  "steps": 9644
+ },
+ "Qwen4 ThinkingCap FP8 (vLLM, high, Pi)": {
+  "key": "PI-FT-ThinkingCap-FP8",
+  "trials": 111,
+  "in": 982374528,
+  "cache": 0,
+  "out": 8714946,
+  "steps": 10820
+ },
+ "Qwen4 EXL3 4.04 bpw (TabbyAPI, high, Pi)": {
+  "key": "PI-EXL3-MIA-24GB",
+  "trials": 113,
+  "in": 1156112963,
+  "cache": 1145598976,
+  "out": 13353238,
+  "steps": 10996
+ },
+ "Qwen4 ThinkingCap Q4_K_M (llama.cpp, high, Pi)": {
+  "key": "PI-FT-ThinkingCap-Q4_K_M",
+  "trials": 111,
+  "in": 817812992,
+  "cache": 809037735,
+  "out": 8127837,
+  "steps": 9734
+ },
+ "Qwen4 ThinkingCap Q8_0 (llama.cpp, high, Pi)": {
+  "key": "PI-FT-ThinkingCap-Q8_0",
+  "trials": 110,
+  "in": 842252252,
+  "cache": 834040050,
+  "out": 8207948,
+  "steps": 9674
+ },
+ "Inkling 2 Mini FP4 (API, provider default, Pi)": {
+  "key": "PI-INK-API",
+  "trials": 112,
+  "in": 2774196151,
+  "cache": 2657932672,
+  "out": 22397100,
+  "steps": 23001
+ },
+ "Qwen4 GSQ-RCO Q4_K_S (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-Q4_K_S",
+  "trials": 111,
+  "in": 856190650,
+  "cache": 847879859,
+  "out": 9542651,
+  "steps": 9508
+ },
+ "Qwen4 QUASAR Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-Q4_K_XL",
+  "trials": 112,
+  "in": 1028373873,
+  "cache": 1016955932,
+  "out": 15167642,
+  "steps": 10032
+ },
+ "Qwen4 GSQ-RCO Q3_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-Q3_K_XL",
+  "trials": 111,
+  "in": 771484428,
+  "cache": 762652180,
+  "out": 8504578,
+  "steps": 8967
+ },
+ "Qwen4 UD-Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-UD-Q4_K_XL",
+  "trials": 111,
+  "in": 1067523815,
+  "cache": 1056692662,
+  "out": 12831291,
+  "steps": 10555
+ },
+ "Qwen4 GSQ-RCO IQ3_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-IQ3_XXS",
+  "trials": 111,
+  "in": 1090625075,
+  "cache": 1080656189,
+  "out": 12790089,
+  "steps": 10508
+ },
+ "Qwen4 GSQ-RCO Q3_K_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-Q3_K_XXS",
+  "trials": 110,
+  "in": 974088652,
+  "cache": 966242897,
+  "out": 10836424,
+  "steps": 10476
+ },
+ "Qwen4 NVFP4 (vLLM, high, Pi)": {
+  "key": "PI-NVFP4",
+  "trials": 111,
+  "in": 1070802706,
+  "cache": 0,
+  "out": 13208089,
+  "steps": 10341
+ },
+ "Qwen4 QUASAR Q4_K_M (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-Q4_K_M",
+  "trials": 110,
+  "in": 831125984,
+  "cache": 823061178,
+  "out": 10685981,
+  "steps": 8916
+ },
+ "Qwen4 Swift FP8 (vLLM, high, Pi)": {
+  "key": "PI-FT-Swift-FP8",
+  "trials": 110,
+  "in": 789580229,
+  "cache": 0,
+  "out": 7495925,
+  "steps": 9796
+ },
+ "Qwen4 Q8_0 (llama.cpp, high, Pi)": {
+  "key": "PI-Q8_0",
+  "trials": 111,
+  "in": 1023468799,
+  "cache": 1014212973,
+  "out": 11762235,
+  "steps": 10148
+ },
+ "Qwen4 GSQ-RCO Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-Q2_K_XL",
+  "trials": 111,
+  "in": 1150601816,
+  "cache": 1139995406,
+  "out": 11850238,
+  "steps": 11147
+ },
+ "Qwen4 GSQ-RCO Q3_K (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-Q3_K",
+  "trials": 110,
+  "in": 888154979,
+  "cache": 879129310,
+  "out": 12380913,
+  "steps": 9491
+ },
+ "Qwen4 UD-Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-UD-Q2_K_XL",
+  "trials": 112,
+  "in": 1535684322,
+  "cache": 1525039542,
+  "out": 11674936,
+  "steps": 13933
+ },
+ "Qwen4 Swift Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-FT-Swift-Q4_K_XL",
+  "trials": 112,
+  "in": 692573178,
+  "cache": 684955874,
+  "out": 6467121,
+  "steps": 9109
+ },
+ "Qwen4 GSQ-RCO IQ2_S (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-IQ2_S",
+  "trials": 111,
+  "in": 978214888,
+  "cache": 968365267,
+  "out": 11872105,
+  "steps": 9807
+ },
+ "Qwen4 QUASAR Q8_0 (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-Q8_0",
+  "trials": 110,
+  "in": 958853793,
+  "cache": 949376252,
+  "out": 12116239,
+  "steps": 9761
+ },
+ "Qwen4 Unbound Q4_K_M (llama.cpp, high, Pi)": {
+  "key": "PI-UNB-Q4_K_M",
+  "trials": 112,
+  "in": 650135241,
+  "cache": 644123139,
+  "out": 6026202,
+  "steps": 8605
+ },
+ "Qwen4 QUASAR IQ3_S (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-IQ3_S",
+  "trials": 111,
+  "in": 1132043623,
+  "cache": 1121231117,
+  "out": 14603340,
+  "steps": 10767
+ },
+ "Qwen4 Abliterated UD-Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-SC117-UD-Q4_K_XL",
+  "trials": 111,
+  "in": 1152280710,
+  "cache": 1142583549,
+  "out": 9398305,
+  "steps": 12254
+ },
+ "Qwen4 GSQ-RCO IQ3_S (llama.cpp, high, Pi)": {
+  "key": "PI-ISTA-IQ3_S",
+  "trials": 111,
+  "in": 861203933,
+  "cache": 852186903,
+  "out": 10618172,
+  "steps": 8920
+ },
+ "Qwen3.8-Flash-Next UD-IQ1_S (llama.cpp, xhigh, Pi)": {
+  "key": "PI-Q38FN-UD-IQ1_S",
+  "trials": 111,
+  "in": 1557387711,
+  "cache": 1546443491,
+  "out": 12633954,
+  "steps": 14232
+ },
+ "Qwen3.8-Flash-Next UD-Q2_K_XL (llama.cpp, xhigh, Pi)": {
+  "key": "PI-Q38FN-UD-Q2_K_XL",
+  "trials": 112,
+  "in": 965867870,
+  "cache": 956505019,
+  "out": 9607737,
+  "steps": 10423
+ },
+ "Qwen4 UD-IQ1_S (llama.cpp, high, Pi)": {
+  "key": "PI-UD-IQ1_S",
+  "trials": 111,
+  "in": 1596657250,
+  "cache": 1583860618,
+  "out": 14778824,
+  "steps": 14909
+ },
+ "Qwen3.8-27B super-adapter Q4_K_M (llama.cpp, xhigh, Pi)": {
+  "key": "PI-SA27-Q4_K_M",
+  "trials": 113,
+  "in": 885481597,
+  "cache": 875460289,
+  "out": 9954116,
+  "steps": 8925
+ },
+ "Flint v1.1 UD-Q4_K_XL (llama.cpp, Pi)": {
+  "key": "PI-FLINT-UD-Q4_K_XL",
+  "trials": 112,
+  "in": 1710147889,
+  "cache": 1397771710,
+  "out": 11491862,
+  "steps": 17431
+ },
+ "Qwen4 QUASAR IQ1_S (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-IQ1_S",
+  "trials": 111,
+  "in": 2557743284,
+  "cache": 2535829477,
+  "out": 27935174,
+  "steps": 21054
+ },
+ "Flint v1.1 Q8_0 (llama.cpp, Pi)": {
+  "key": "PI-FLINT-Q8_0",
+  "trials": 112,
+  "in": 1788166487,
+  "cache": 1348904194,
+  "out": 11718134,
+  "steps": 17614
+ },
+ "Muse Glimmer 1.5 Magnitude QAD IQ3_XXS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MAG-MUSE15-IQ3_XXS",
+  "trials": 112,
+  "in": 799881610,
+  "cache": 790694332,
+  "out": 5562388,
+  "steps": 8822
+ },
+ "Flint v1.1 UD-IQ1_M (llama.cpp, Pi)": {
+  "key": "PI-FLINT-UD-IQ1_M",
+  "trials": 112,
+  "in": 2040966852,
+  "cache": 1729350597,
+  "out": 12014511,
+  "steps": 19904
+ },
+ "Inkling 2 Mini UD-Q4_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-INK-UD-Q4_K_XL",
+  "trials": 113,
+  "in": 2071875716,
+  "cache": 1865888040,
+  "out": 17158224,
+  "steps": 17555
+ },
+ "Inkling 2 Mini UD-Q8_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-INK-UD-Q8_K_XL",
+  "trials": 110,
+  "in": 2201527404,
+  "cache": 2092306318,
+  "out": 18402456,
+  "steps": 18503
+ },
+ "Muse Glimmer 1.5 Magnitude QAD IQ2_XXS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MAG-MUSE15-IQ2_XXS",
+  "trials": 112,
+  "in": 1387858404,
+  "cache": 1375536717,
+  "out": 7898962,
+  "steps": 12098
+ },
+ "Qwen4 Abliterated UD-Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-SC117-UD-Q2_K_XL",
+  "trials": 112,
+  "in": 1497712707,
+  "cache": 1485549638,
+  "out": 14062939,
+  "steps": 13837
+ },
+ "Flint v1.1 UD-Q2_K_XL (llama.cpp, Pi)": {
+  "key": "PI-FLINT-UD-Q2_K_XL",
+  "trials": 112,
+  "in": 1995601310,
+  "cache": 1695131891,
+  "out": 12275802,
+  "steps": 19046
+ },
+ "Inkling 2 Mini UD-Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-INK-UD-Q2_K_XL",
+  "trials": 112,
+  "in": 3024012514,
+  "cache": 2829705871,
+  "out": 20616068,
+  "steps": 24441
+ },
+ "Muse Glimmer 1.5 Uncensored Q8_0 (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-Q8_0",
+  "trials": 110,
+  "in": 521313732,
+  "cache": 513634948,
+  "out": 4260425,
+  "steps": 6374
+ },
+ "Muse Glimmer 1.5 Uncensored Q4_K_M (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-Q4_K_M",
+  "trials": 113,
+  "in": 508537630,
+  "cache": 499584110,
+  "out": 4157000,
+  "steps": 6491
+ },
+ "Inkling 2 Mini UD-IQ1_S (llama.cpp, high, Pi)": {
+  "key": "PI-INK-UD-IQ1_S",
+  "trials": 111,
+  "in": 3478560076,
+  "cache": 3318252764,
+  "out": 22851948,
+  "steps": 27552
+ },
+ "Muse Glimmer 1.5 Uncensored IQ3_S_RCO (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-IQ3_S_RCO",
+  "trials": 111,
+  "in": 637481983,
+  "cache": 504020843,
+  "out": 4473102,
+  "steps": 7339
+ },
+ "Muse Glimmer 1.5 Uncensored IQ2_XXS_RM (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-IQ2_XXS_RM",
+  "trials": 112,
+  "in": 1251791518,
+  "cache": 1241411357,
+  "out": 5960573,
+  "steps": 11911
+ },
+ "Muse Glimmer 1.5 Uncensored IQ3_XXS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-IQ3_XXS",
+  "trials": 113,
+  "in": 618256606,
+  "cache": 482093121,
+  "out": 4205830,
+  "steps": 7513
+ },
+ "Muse Glimmer 1.5 Uncensored IQ2_XXS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-IQ2_XXS",
+  "trials": 112,
+  "in": 5020351274,
+  "cache": 4979751865,
+  "out": 13194917,
+  "steps": 37815
+ },
+ "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, high, Pi)": {
+  "key": "PI-NEMO-MXFP4",
+  "trials": 111,
+  "in": 1594734863,
+  "cache": 0,
+  "out": 10752312,
+  "steps": 13411
+ },
+ "LFM3-1.7B Q8_0 (llama.cpp, Pi)": {
+  "key": "PI-LFM3-Q8_0",
+  "trials": 112,
+  "in": 1874294159,
+  "cache": 1864909884,
+  "out": 6879018,
+  "steps": 19762
+ },
+ "LFM3-1.7B Q4_K_M (llama.cpp, Pi)": {
+  "key": "PI-LFM3-Q4_K_M",
+  "trials": 112,
+  "in": 1610056957,
+  "cache": 1601709602,
+  "out": 5933066,
+  "steps": 17961
+ },
+ "LFM3-1.7B QAD-Q4_0 (llama.cpp, Pi)": {
+  "key": "PI-LFM3-QAD-Q4_0",
+  "trials": 111,
+  "in": 1486065677,
+  "cache": 1476011758,
+  "out": 6809064,
+  "steps": 16977
+ },
+ "LFM3-1.7B BF16 (llama.cpp, Pi)": {
+  "key": "PI-LFM3-BF16",
+  "trials": 112,
+  "in": 1643977282,
+  "cache": 1634494231,
+  "out": 6902667,
+  "steps": 17806
+ },
+ "LFM3-1.7B NVFP4 (llama.cpp, Pi)": {
+  "key": "PI-LFM3-NVFP4",
+  "trials": 111,
+  "in": 1893702503,
+  "cache": 1883077223,
+  "out": 7395597,
+  "steps": 19323
+ },
+ "Muse Glimmer 1.5 Uncensored GSQ-RCO IQ2_XXS_S (llama.cpp, xhigh, Pi)": {
+  "key": "PI-AC-MUSE15-IQ2_XXS_S",
+  "trials": 113,
+  "in": 1786275189,
+  "cache": 1773474127,
+  "out": 9294573,
+  "steps": 16100
+ },
+ "Muse Glimmer 1.5 UD-Q5_K_M (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MUSE15-UD-Q5_K_M",
+  "trials": 113,
+  "in": 760139084,
+  "cache": 750532278,
+  "out": 5406533,
+  "steps": 8121
+ },
+ "Muse Glimmer 1.5 NVFP4 (vLLM, xhigh, Pi)": {
+  "key": "PI-META-MUSE15-NVFP4-VLLM",
+  "trials": 113,
+  "in": 855931997,
+  "cache": 0,
+  "out": 5809820,
+  "steps": 8777
+ },
+ "GLM-5.4 MXFP8 (API, max, Pi)": {
+  "key": "PI-GLM54-API",
+  "trials": 110,
+  "in": 1339883969,
+  "cache": 1325188608,
+  "out": 12849166,
+  "steps": 11648
+ },
+ "Qwen4 ThinkingCap NVFP4 (vLLM, high, Pi)": {
+  "key": "PI-FT-ThinkingCap-NVFP4-VLLM",
+  "trials": 110,
+  "in": 817386032,
+  "cache": 0,
+  "out": 8323229,
+  "steps": 9420
+ },
+ "DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (llama.cpp, high, Pi)": {
+  "key": "PI-DSGSQ-IQ1_M",
+  "trials": 113,
+  "in": 582144883,
+  "cache": 572719169,
+  "out": 7914895,
+  "steps": 6159
+ },
+ "Qwen4 ThinkingCap FP8 (vLLM, xhigh, Pi)": {
+  "key": "PI-FT-ThinkingCap-FP8-XHIGH",
+  "trials": 111,
+  "in": 1188751173,
+  "cache": 0,
+  "out": 10182281,
+  "steps": 11715
+ },
+ "DeepSeek-V4.1-Flash GSQ-RCO IQ1_S (llama.cpp, high, Pi)": {
+  "key": "PI-DSGSQ-IQ1_S",
+  "trials": 113,
+  "in": 821563150,
+  "cache": 810606382,
+  "out": 10288360,
+  "steps": 7763
+ },
+ "DeepSeek-V4.1-Flash GSQ-RCO IQ2_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-DSGSQ-IQ2_XXS",
+  "trials": 112,
+  "in": 533725204,
+  "cache": 525045802,
+  "out": 7732548,
+  "steps": 5509
+ },
+ "Qwen4 ThinkingCap NVFP4 (vLLM, xhigh, Pi)": {
+  "key": "PI-FT-ThinkingCap-NVFP4-XHIGH",
+  "trials": 111,
+  "in": 1026507901,
+  "cache": 0,
+  "out": 9796819,
+  "steps": 10408
+ },
+ "GigaChat4-37B-A4B Q8_0 (llama.cpp, Pi)": {
+  "key": "PI-GIGA4-Q8_0",
+  "trials": 70,
+  "in": 3096783664,
+  "cache": 0,
+  "out": 15411302,
+  "steps": 25373
+ },
+ "GigaChat4-37B-A4B Q4_K_M (llama.cpp, Pi)": {
+  "key": "PI-GIGA4-Q4_K_M",
+  "trials": 65,
+  "in": 2990919849,
+  "cache": 0,
+  "out": 15060996,
+  "steps": 24607
+ },
+ "Loyal Puli 1.5 30B Ternary (vLLM, xhigh, Pi)": {
+  "key": "PI-PULI15",
+  "trials": 113,
+  "in": 4449888486,
+  "cache": 0,
+  "out": 14159278,
+  "steps": 60990
+ },
+ "Muse Glimmer 1.5 UD-Q5_K_XL (llama.cpp, xhigh, Pi)": {
+  "key": "PI-MUSE15-UD-Q5_K_XL",
+  "trials": 112,
+  "in": 742735388,
+  "cache": 733171456,
+  "out": 5413604,
+  "steps": 7784
+ },
+ "Muse Glimmer 1.5 GSQ-RCO IQ3_S (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ISTA-MUSE15-IQ3_S",
+  "trials": 112,
+  "in": 768059812,
+  "cache": 758099958,
+  "out": 5255229,
+  "steps": 8220
+ },
+ "Muse Glimmer 1.5 GSQ-RCO IQ3_XXS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ISTA-MUSE15-IQ3_XXS",
+  "trials": 113,
+  "in": 879099041,
+  "cache": 868717169,
+  "out": 5684846,
+  "steps": 8943
+ },
+ "Muse Glimmer 1.5 GSQ-RCO IQ2_S (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ISTA-MUSE15-IQ2_S",
+  "trials": 113,
+  "in": 784365887,
+  "cache": 774144466,
+  "out": 5205386,
+  "steps": 8358
+ },
+ "Muse Glimmer 1.5 GSQ-RCO IQ2_XS (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ISTA-MUSE15-IQ2_XS",
+  "trials": 113,
+  "in": 880871643,
+  "cache": 868948731,
+  "out": 5501534,
+  "steps": 8956
+ },
+ "Hy4.1-flash INT4 (vLLM, high, Pi)": {
+  "key": "PI-HY41F-INT4",
+  "trials": 110,
+  "in": 1050028162,
+  "cache": 0,
+  "out": 6604260,
+  "steps": 11894
+ },
+ "Nanbeige4.3-3B BF16 (vLLM, Pi)": {
+  "key": "PI-NANB43-BF16",
+  "trials": 113,
+  "in": 3910029849,
+  "cache": 0,
+  "out": 27920800,
+  "steps": 30032
+ },
+ "Nanbeige4.3-3B Q8_0 (llama.cpp, Pi)": {
+  "key": "PI-NANB43-Q8",
+  "trials": 111,
+  "in": 2734182085,
+  "cache": 2688130479,
+  "out": 33141017,
+  "steps": 38514
+ },
+ "NemoChonk-Nano-95B-A7B GSQ-RCO IQ3_S (llama.cpp, high, Pi)": {
+  "key": "PI-NEMOGSQ-IQ3_S",
+  "trials": 109,
+  "in": 1417840616,
+  "cache": 1404956797,
+  "out": 9875081,
+  "steps": 11958
+ },
+ "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-NEMOGSQ-IQ2_XXS",
+  "trials": 112,
+  "in": 1275771873,
+  "cache": 1263364008,
+  "out": 9702813,
+  "steps": 11237
+ },
+ "Qwen4 Ora 2.6bpw (llama.cpp, high, Pi)": {
+  "key": "PI-ORA-QWEN4-2P6",
+  "trials": 112,
+  "in": 779903150,
+  "cache": 770662099,
+  "out": 9222836,
+  "steps": 9279
+ },
+ "Qwen4 QUASAR IQ2_S (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-IQ2_S",
+  "trials": 110,
+  "in": 1305242233,
+  "cache": 1293111258,
+  "out": 13205105,
+  "steps": 12705
+ },
+ "Qwen4 QUASAR Q2_K_XL (llama.cpp, high, Pi)": {
+  "key": "PI-QUASAR-Q2_K_XL",
+  "trials": 112,
+  "in": 1001190811,
+  "cache": 990407062,
+  "out": 13166143,
+  "steps": 10497
+ },
+ "Qwen3.8-27B super-adapter Q8_0 (llama.cpp, xhigh, Pi)": {
+  "key": "PI-SA27-Q8_0",
+  "trials": 113,
+  "in": 947809696,
+  "cache": 937823491,
+  "out": 10420926,
+  "steps": 9258
+ },
+ "Nanbeige4.3-3B Q4_K_M (llama.cpp, Pi)": {
+  "key": "PI-NANB43-Q4_K_M",
+  "trials": 109,
+  "in": 2404700884,
+  "cache": 514448866,
+  "out": 26093941,
+  "steps": 34096
+ },
+ "Sabi-Noema-1.5 Q8_0 (llama.cpp, xhigh, Pi)": {
+  "key": "PI-SABI15-Q8_0",
+  "trials": 111,
+  "in": 897339587,
+  "cache": 889168738,
+  "out": 8587432,
+  "steps": 10373
+ },
+ "NemoChonk-Nano-95B-A7B GSQ-RCO IQ3_XXS (llama.cpp, high, Pi)": {
+  "key": "PI-NEMOGSQ-IQ3_XXS",
+  "trials": 111,
+  "in": 1371464047,
+  "cache": 1359008359,
+  "out": 9750281,
+  "steps": 11886
+ },
+ "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_S (llama.cpp, high, Pi)": {
+  "key": "PI-NEMOGSQ-IQ2_S",
+  "trials": 111,
+  "in": 1311334066,
+  "cache": 1298971042,
+  "out": 9614285,
+  "steps": 11410
+ },
+ "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XS (llama.cpp, high, Pi)": {
+  "key": "PI-NEMOGSQ-IQ2_XS",
+  "trials": 112,
+  "in": 1349451415,
+  "cache": 1336664394,
+  "out": 9686400,
+  "steps": 11558
+ },
+ "Muse Glimmer 1.5 Ora 3.1bpw (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ORA-MUSE15-3P1",
+  "trials": 113,
+  "in": 728023159,
+  "cache": 354696964,
+  "out": 5269602,
+  "steps": 7821
+ },
+ "Muse Glimmer 1.5 Ora 2.5bpw (llama.cpp, xhigh, Pi)": {
+  "key": "PI-ORA-MUSE15-2P5",
+  "trials": 113,
+  "in": 849488805,
+  "cache": 837802717,
+  "out": 5722004,
+  "steps": 8709
+ },
+ "DeepSeek-V4.1-Flash FP8 (API, max, Pi)": {
+  "key": "PI-DSV41F-API-MAX",
+  "trials": 112,
+  "in": 660206773,
+  "cache": 639122432,
+  "out": 9010695,
+  "steps": 6240
+ },
+ "Qwen4 FP8 (API, xhigh, Pi)": {
+  "key": "PI-QWEN4-API-XHIGH2",
+  "trials": 112,
+  "in": 1062404272,
+  "cache": 1039226624,
+  "out": 11394665,
+  "steps": 10773
+ },
+ "Inkling 2 Mini FP4 (API, xhigh, Pi)": {
+  "key": "PI-INK-API-XHIGH",
+  "trials": 111,
+  "in": 2351382935,
+  "cache": 2294270592,
+  "out": 19737419,
+  "steps": 19578
+ },
+ "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, max, Pi)": {
+  "key": "PI-NEMO-MXFP4-MAX",
+  "trials": 110,
+  "in": 2500338321,
+  "cache": 0,
+  "out": 16051201,
+  "steps": 19274
+ },
+ "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max, Pi)": {
+  "key": "PI-NEMO-GT-Q4-MAX",
+  "trials": 110,
+  "in": 2611043824,
+  "cache": 2592474375,
+  "out": 16342639,
+  "steps": 20003
+ }
+}
