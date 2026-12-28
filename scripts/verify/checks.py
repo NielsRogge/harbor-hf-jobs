@@ -49,10 +49,12 @@ class Ctx:
         except Exception as e:  # noqa: BLE001
             self.models, _ = {}, self.errors.append(f"models.yaml: {e}")
         try:
-            from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, PRUNED_1228
+            from scripts.queue_suites import OFF_KEYS, OFF_QUEUE, PRUNED_1228, TIED_1228, TIED_1228_ROWS
             self.off_keys, self.off_queue, self.pruned = set(OFF_KEYS), tuple(OFF_QUEUE), set(PRUNED_1228)
+            self.tied, self.tied_rows = set(TIED_1228), set(TIED_1228_ROWS)
         except Exception as e:  # noqa: BLE001
             self.off_keys, self.off_queue, self.pruned = set(), (), set()
+            self.tied, self.tied_rows = set(), set()
             self.errors.append(f"scripts/queue_suites.py: {e}")
         step(f"{len(self.jobs)} active jobs listed")
         self.controllers = [j for j in self.jobs if j["labels"].get("gpu-queue-controller") == "1"]
@@ -406,16 +408,31 @@ def check_repeats(ctx: Ctx) -> Check:
     if not ranked:
         c.add(L.FAIL, "live index.json not read")
         return c
-    rows, excepted = defaultdict(set), defaultdict(set)
+    rows, excepted, tied = defaultdict(set), defaultdict(set), defaultdict(set)
+    tied_rows = getattr(ctx, "tied_rows", set())
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
+            if L.effort_base(row) in tied_rows:
+                tied[row].add(f"{suite} running")
+                continue
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
     for s in ctx.pending_or_live():
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
-            (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(
-                f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else ""))
+            where = f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else "")
+            if L.effort_base(row) in tied_rows and "fix" not in suite:
+                tied[row].add(where)
+                continue
+            (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(where)
+    # 2026-12-28 ~14:40 (user: "yes, apply the tied-quant rule"): a larger quant tied with a smaller one of its model gets no
+    # new work (queue_suites.TIED_1228); its jobs that launched before the swap finish
+    for row in sorted(tied):
+        pend = sorted(x for x in tied[row] if " pending" in x)
+        if pend:
+            c.add(L.FAIL, f"{row}: tied quant (TIED_1228) but would launch {', '.join(pend[:4])}")
+        else:
+            c.add(L.INFO, f"{row}: tied quant (TIED_1228), left to finish: {', '.join(sorted(tied[row])[:4])}")
     for row in sorted(excepted):
         r = L.top_rank(row, ranked)
         why = L.top30_exception(min(excepted[row]).split()[0], row, ranked)
@@ -459,6 +476,9 @@ def check_off(ctx: Ctx) -> Check:
             # pruned 2026-12-28 (PRUNED_1228: off the Pareto frontiers, outside the top 30): a job that launched before the
             # controller swap finishes; only its relaunch is off
             c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): pruned 2026-12-28 (PRUNED_1228), left to finish")
+        elif why and key in getattr(ctx, "tied", ()) and not L.off_reasons(key, row, ctx.off_keys - ctx.tied, ctx.off_queue):
+            # tied quant 2026-12-28 ~14:40 (TIED_1228: a smaller quant of the same model is statistically tied): same
+            c.add(L.INFO, f"RUNNING {key} ({j['id'][:8]}): tied quant 2026-12-28 (TIED_1228), left to finish")
         elif why:
             c.add(L.FAIL, f"RUNNING {key} ({j['id'][:8]}): {'; '.join(why)}")
         for _p, note in R.matches(R.LICENCE_NOTES, row):
@@ -534,6 +554,13 @@ def check_order(ctx: Ctx) -> Check:
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, ab-pi-rep2, ab-pi-rep3, all TB 4.1, "
               "requests")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
+    # tied quants (TIED_1228, 2026-12-28 ~14:40) are off: none of their specs may sit in the launch order
+    tied = getattr(ctx, "tied", set())
+    for s in [s for s in pending if s["labels"]["queue"] in tied][:8]:
+        c.add(L.WARN, f"{s['labels']['queue']}: tied quant (TIED_1228) pending in the controller (should be off)")
+    if tied and ctx.specs:
+        n_off = sum(1 for s in ctx.specs if s["labels"]["queue"] in tied and ctx.states.get(s["labels"]["queue"]) == "off")
+        c.add(L.INFO, f"TIED_1228: {n_off} of {len(tied)} tied-quant specs off in the controller")
     v = L.order_violations(pending)
     for x in v[:8]:
         c.add(L.WARN, x)

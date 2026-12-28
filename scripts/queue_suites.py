@@ -1042,6 +1042,61 @@ _PR_PENDING = {
                                                      "qwen4ora-2p6")],
     "gap3-tb41-pi": ["qwen4ora-2p6-xhigh"], "gapnanb-tb41-pi": ["nanb43-q8", "nanb43-q4km"]}
 PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if PRUNED_1228_ROWS)
+# Tied quants (user, 2026-12-28 ~14:40: "yes, apply the tied-quant rule"). Within a base model, when a smaller quant (less
+# minimum memory: VRAM, unified for MLX-only rows) is statistically tied with or better than a larger one, only the smaller one
+# gets new work. Test: paired bootstrap 95% CI of the index difference larger - smaller over the tasks both graded (each task
+# averaged over the attempts each row has), live index.json @ 2026-12-28 13:00 and the traces as of ~14:45; the larger row is
+# dominated when the CI includes 0 or lies below it, compared at the same reasoning effort (two high rows awaiting their
+# top-effort rerun: a provisional comparison; a top-effort row against a high one: undecided, nothing dropped). Never dropped:
+# the best row of its model (the 2026-12-28 rule (c)), the user-requested rows (Puli 1.5, Hy4.1 Uncensored, Nanbeige bf16v),
+# rows on the memory frontier. Dominated rows get no effort rerun, no repeat, no AutomationBench of any attempt and no TB 4.1:
+# their PENDING specs below are off; running jobs finish; fix suites and published scores are untouched. Pairs, differences
+# and CIs: scratchpad tiedquant_1228.csv (PLAN.md 2026-12-28 ~15:00). To reverse: empty TIED_1228_ROWS, rebuild, swap.
+TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
+                  "nemogsq-iq3xxs", "muse15ora-3p1", "muse15meta-nvfp4", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
+                  "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
+                  "lfm3-nvfp4", "lfm3-q4km")  # live index order (nemo-mxfp4: ranked as its -max twin)
+# Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
+_TD_PENDING = {
+    "ab-pi-eff": ["dsfgsq-iq2xxs-max", "dsf-iq2xxs-max"],
+    "effort-dsf-tb21-pi": ["dsfgsq-iq2xxs-max"],
+    "effort-dsf-deepswe-pi": ["dsfgsq-iq2xxs-max-1", "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4",
+        "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4"],
+    "effort-nemo-tb21-pi": ["nemogsq-iq3s-max", "nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "effort-nemo-deepswe-pi": ["nemogsq-iq3s-max-1", "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3", "nemogsq-iq3s-max-4",
+        "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4", "nemogsq-iq3xxs-max-1",
+        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
+        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
+    "rep3-tb21-pi": ["nemogsq-iq3s", "nemogsq-iq2xs", "muse15ora-3p1", "nemogsq-iq3xxs", "nemogsq-iq2s"],
+    "rep2top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq3s-max", "nemogsq-iq2xs-max",
+        "dsf-iq2xxs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "rep2top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4", "dsfgsq-iq2xxs-max-1",
+        "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1", "nemo-mxfp4-max-2",
+        "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq3s-max-1", "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3",
+        "nemogsq-iq3s-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4",
+        "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1",
+        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
+        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
+    "rep3top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq3s-max", "nemogsq-iq2xs-max",
+        "dsf-iq2xxs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "rep3top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4", "dsfgsq-iq2xxs-max-1",
+        "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1", "nemo-mxfp4-max-2",
+        "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq3s-max-1", "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3",
+        "nemogsq-iq3s-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4",
+        "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1",
+        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
+        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
+    "ab-pi-rep2": ["muse15meta-nvfp4", "nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq3s-max",
+        "nemogsq-iq2xs-max", "muse15ora-3p1", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8",
+        "muse15-q4", "dsf-iq2xxs-max", "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs",
+        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "ab-pi-rep3": ["muse15meta-nvfp4", "nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq3s-max",
+        "nemogsq-iq2xs-max", "muse15ora-3p1", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8",
+        "muse15-q4", "dsf-iq2xxs-max", "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs",
+        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "rep3-tb41-pi": ["muse15meta-nvfp4", "muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8"],
+}
+TIED_1228 = tuple(f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
@@ -1117,6 +1172,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # 2026-12-28 ~13:10 (user: "...we can throw away low performing ones/not close to Pareto frontier from it"): rows off
             # the Pareto frontiers and outside the top 30 leave the coverage push (PRUNED_1228 above).
             *PRUNED_1228,
+            # 2026-12-28 ~14:40 (user: "yes, apply the tied-quant rule"): larger quants tied with a smaller one of the same
+            # model get no new work (TIED_1228 above).
+            *TIED_1228,
             # one api-dsf-max repeat fix at a time (provider rate limit): rep3's waits for rep2's (RQ_REP_DSF_SERIAL)
             *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()))
 for _s, _c in list(SUITES.items()):
