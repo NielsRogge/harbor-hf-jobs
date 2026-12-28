@@ -193,6 +193,21 @@ class BuildIndexTest(unittest.TestCase):
         keys = {k for k, _, _ in queue_rows(BOARDS["tb21"])}
         self.assertEqual(set(queue_suites.REPEAT_ROWS) - keys, set())
 
+    def test_parted_rows_read_every_part_without_queue_files(self):
+        # A fresh clone has no queue/ (gitignored): the DeepSeek GSQ-RCO rows of n3-tb21-pi (models.yaml parts 4) must
+        # still read runs n3-tb21-pi-<row>-1..4, not one n3-tb21-pi-<row> run that does not exist (TB 2.1 0/88).
+        from pathlib import Path
+        from scripts.build_leaderboard import runs
+        with mock.patch.object(runs, "ROOT", Path("/nonexistent")), mock.patch.dict(runs.PARTED, clear=True):
+            keys = [e["key"] for e in runs.suite_entries("n3-tb21-pi")]
+            self.assertIn("dsfgsq-iq1m-4", keys)
+            self.assertNotIn("dsfgsq-iq1m", keys)
+            rows = {k: name for k, name, _ in queue_rows(BOARDS["tb21"])}
+            self.assertEqual(rows["dsfgsq-iq1m"], "n3-tb21-pi-dsfgsq-iq1m")
+            self.assertEqual(runs.PARTED.get("dsfgsq-iq1m"), 4)
+            self.assertEqual(runs.first_attempt_runs("tb21", "dsfgsq-iq1m", rows["dsfgsq-iq1m"])[:4],
+                             [f"n3-tb21-pi-dsfgsq-iq1m-{i}" for i in range(1, 5)])
+
     def test_retired_rows_leave_the_tb21_board_and_index(self):
         # nemo-q8 / nemo-q4 were replaced by their GGUF-template reruns; the DeepSWE regrade still maps them
         from scripts.build_leaderboard import runs

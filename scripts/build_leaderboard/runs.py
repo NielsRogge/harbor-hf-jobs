@@ -85,7 +85,10 @@ PILOT_KEYS = {"qwen4-q8-0": "qwen4-q8", "qwen4-ud-q4-k-xl": "qwen4-q4", "qwen4-u
 
 def suite_entries(suite):
     """The suite's queue entries: queue/<suite>.json where it was built, else (a fresh clone: queue/ is not
-    committed) the same rows from queue_suites.SUITES. Fix suites only rerun rows of the other suites."""
+    committed) the same rows from queue_suites.SUITES. Fix suites only rerun rows of the other suites.
+    A row split over parts (models.yaml `parts`) gives one entry per part, keys <row>-1..<parts>, as the queue file
+    has them (queue_build.plan_parts); queue_rows folds them back into one row that reads every part. Without this a
+    fresh clone read the DeepSeek GSQ-RCO rows of n3-tb21-pi as one run that does not exist (TB 2.1 0/88, 2026-12-28)."""
     f = ROOT / "queue" / f"{suite}.json"
     if f.exists():
         return json.loads(f.read_text())
@@ -94,9 +97,11 @@ def suite_entries(suite):
     if cfg is None or cfg.get("fix"):
         return []
     out = []
-    for key, settings, _ in cfg.get("rows", queue_suites.ROWS):
+    for key, settings, parts in cfg.get("rows", queue_suites.ROWS):
         env = queue_suites.parse_settings(settings)
-        out.append({"key": key, "env": env, "flavor": env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")})
+        flavor = env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")
+        for i in range(parts):
+            out.append({"key": key + (f"-{i + 1}" if parts > 1 else ""), "env": env, "flavor": flavor})
     return out
 
 
