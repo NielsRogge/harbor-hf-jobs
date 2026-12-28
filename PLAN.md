@@ -3231,3 +3231,35 @@ WARN 2.6: hy41acu-adq5q4 DeepSWE parts 11-16 tok/s per request at 4 in flight, T
 action. WARN 3.5 (2 rep3 jobs before 09:26, by design), 3.7 (effort-dsf-deepswe-pi-fix api-dsf-max-2: one provider 429 trial), 3.10
 (53 provisional rows). hy41acu-adq5q4: 9 H200 jobs (TB 2.1 + DeepSWE 1-8) all preflight keep + 'high' accepted, 0 tracebacks; TB 2.1
 8/8 finished, 0 errors. AutomationBench ab-pi-top30-dsf-iq1s COMPLETED 300/300 (0 errored). No swap.
+
+00:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0038_1228 (fresh; tools/publish.py, tools/shot.js); PRs #198,
+#199 and this note). VERIFY: PASS 20, WARN 4, FAIL 0, SKIP 2 (2.6 hy41acu DeepSWE 10-13 tok/s per request: expected, no action; 3.3
+two running xhigh twins without SAMPLING_CHECKED; 3.5 two rep3 jobs before 09:26, by design; 3.10 provisional rows). verify --only setup
+--publish-dir before the index publish: PASS 6, WARN 3 (3.3, 3.5, 3.10), FAIL 0. No REASONING EFFORT MISMATCH.
+AUTOMATIONBENCH BOARD PUBLISHED: publish_ab.sh with EFFORT_LABELS=1 (labels name the level; api-dsf "provider default"). check_ab.js
+expected all scored runs in the Bars / full-screen views; fixed to the top-30 default set (min(30, scored)). Space 744214b5 (31 top-30
+rows), then build_ab_json.py adds finished ab-pi-frontier / ab-pi-rest rows (PR #198, EXTRA_SUITES; unfinished ones left out) and
+apply_ab.py updates the note's effort sentence: Space 0158dfdc, 52 rows, default view top 30 by score. check_ab.js and page_check.js
+live: pass (frontier-scatter hover overlaps as before). AUTOMATIONBENCH ANALYSIS DONE (reported to the user privately; no scores here).
+PUBLISHED acabe63b (parent 0158dfdc): index v0.2. First top-effort rerun ranked: DeepSeek-V4.1-Flash FP8 (API, max) #2 (runs.SUITE_ROWS
+effort-dsf-tb21-pi += api-dsf-max, PR #199); api-dsf (provider default) -> unranked extra (superseded_by api-dsf-max). DeepSWE board +
+"DeepSeek-V4.1-Flash FP8 (API, max, Pi)" (viz/build_rows.py PI-DSV41F-API-MAX; score file final_v8_PI-DSV41F-API-MAX.md over the 4
+parts + 2 fix jobs; collect_pi.py: new keys in costs_pi.json / tokens.json only). TB 2.1 board + DeepSeek API max and Qwen4 FP8 (API,
+xhigh) (88/88; SUITE_ROWS effort-qwen4-tb21-pi += api-qwen4-xhigh2). Index labels v0.1 -> v0.2 (effort_relabel.py --version v0.2 + the
+lowercase "index v0.1" strings and the heading tag); methodology.html: v0.2 in the heading/text, version-history row, glossary entry
+"Reasoning effort". index.html note for the DeepSeek API max row. Ora 2.5bpw TB 2.1 attempt 2 counted (73.4 -> 73.1, #16). TB 4.1:
+later-attempt tasks so far; DSF GSQ-RCO IQ1_S and Muse GSQ-RCO IQ2_S join as "rerunning" (49/50). GigaChat unscored_tasks restored.
+Memory guard ok. page_check.js local + live: no errors.
+api-qwen4-xhigh2 DeepSWE 108/113 (4 "HF sandbox unreachable", 1 verifier timeout): fix suite effort-qwen4-deepswe-pi-fix (PR #199;
+FIX_TASKS <scratchpad>/effort_qwen4_deepswe_fix.json, 5 tasks, 1 cpu-basic job, priority). Publish its DeepSWE row + rank it once that
+job ends (build_rows key PI-QWEN4-API-XHIGH2, as PI-DSV41F-API-MAX; supersedes api-qwen4 / api-qwen4-xhigh high rows).
+SWAP swap_c0038.sh (= swap_hy41acu.sh + PR #199 head check + effort-qwen4-deepswe-pi-fix checks; run script swap_c0038_run.sh adds
+its build line after effort-dsf-tb21-pi-fix and submits it after xh-deepswe-pi): NEW CONTROLLER 6b31c730de475a52db2e187d (dry
+6b31c70216600d2fc6ebfad5; ~176 KiB, 386 specs), READY 02:19:56, sources retired 02:20:12, one controller. Fix job launched (6b31c76e).
+Later swap scripts: start from swap_c0038.sh.
+SAMPLING (PR #199): SAMPLING_CHECKED += tcap-q8-xhigh, quasar-iq3s/-iq2s/-q8-xhigh, gsq-iq2s-xhigh, swift-q4-xhigh, qwen4-piad-q8-xhigh,
+sabi15-q8 (cards checked). FOR THE USER: unbound-q4km-xhigh: (1) the GGUF repo pins no revision and v2.0 (2026-12-21 09:09) came out
+after the base row's TB 2.1 run, so the xhigh twin may run other weights than the ranked high row; (2) the card's llama-server example
+uses --temp 0.7 (we serve 1.0, as the base row). Left running; not to be published as the twin without a decision.
+LOW SCORES: none under 5% at the thresholds; no deferral, no cancels. IDLE: none. GPU H200 50/50, RTX 15/15; busy slots 63% (147/232).
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 23/88 trials done at 02:15 (21 pass), DeepSWE 8 parts running; publish + TB 4.1 when done.
