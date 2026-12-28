@@ -3573,3 +3573,36 @@ running. Hy4.1 Uncensored: DeepSWE parts all ended; TB 2.1 82 scored (running, w
 gap2-tb41-pi nemogsq-iq2xs (6b311f9b) still running (46/50 finished; unscored so far retro-console-soc (sandbox endpoint error),
 uefi-bootkit (503 Loading model)); hits its 24 h limit at ~14:24. GQX probe completed 12:02: gate stays closed (user: no new
 models). LOW SCORES (scan_all): none under 5%; no deferral, no cancels.
+
+### 2026-12-28 ~13:45 UTC: quant pruning, queue order (TB 4.1 last), top-effort repeats (controller 6b326756)
+USER (~13:10): "I'm also wondering, we probably don't need to include every single quant, we can throw away low performing
+ones/not close to Pareto frontier from it". (~13:15): "You can drop GigaChat4 and Neutrino-2. I hope also Nambeige is
+included". (~13:35): "given that the index will consist of DeepSWE, TB 2.1 and AutomationBench, I'd move TB 4.1 evals to the
+last in the priority list" and "we want repeated attempts of models on DeepSWE + TB 2.1 before we want repeated attempts on
+AutomationBench (and TB 4.1 lastly)".
+RULE (local ranked rows; API rows are reference only, no GPU runs): keep a row if (a) live top 30; (b) on or within 5 index
+points of the index-vs-min-memory frontier (VRAM, unified for MLX; the page's stair frontier); (c) best row of its base model;
+(d) within 5 points of the index-vs-agent-time or -cost frontier; (e) user-requested (Pulsar 1.5, Hy4.1 Uncensored). Scored
+at the published (top-effort where it exists) index @ Space 857a7361, re-checked @ a3bde20b: same result at 3 and at 5 points:
+93 local rows, 50 kept, 43 dropped (+ GigaChat4 x2 unranked) - applied at 5. User: GigaChat4 and Neutrino-2 dropped whatever
+the rule says; Nanbeige4.3 bf16 kept (c), its AB attempt 1 running, attempts 2/3 queued; its Q8/Q4 rows dropped.
+Per-row table: scratchpad pruned_1228.csv. Nearest dropped rows are 10.6-12.8 points off every frontier.
+APPLIED (PR #227): scripts/queue_suites.py PRUNED_1228_ROWS (45) / PRUNED_1228 (228 PENDING specs: ab-pi-rest 9, ab-pi-eff
+11, ab-pi-rep2/3 39+39, effort reruns 127, TB 4.1 gaps 3) in OFF_KEYS. Nothing cancelled: 30 running jobs of dropped rows
+(ab-pi-rest 8, effort-qwen4-tb21 21, quasar-q8-xhigh DeepSWE 4 parts... see verify 2.4 INFO) finish; their DeepSWE twin parts
+are pruned, so Qwen4-family twins stay provisional at high. Nothing removed from the Space. Est. saved ~2,610 H200-h + ~1,040
+RTX-h (verify logic.spec_gpu_hours).
+ORDER (PR #228, rules.QUEUE_ORDER, check 2.8): fixes (not TB 4.1) > AB coverage > ab-pi-eff > effort nemo/dsf/qwen4/inkling >
+DeepSWE+TB 2.1 repeats (rep2/rep3 + new rep{2,3}top) > ab-pi-rep2 > ab-pi-rep3 > all TB 4.1 > rq-*. rep{2,3}top-{deepswe,
+tb21}-pi: attempts 2 and 3 at the top effort for the 13 top-30 rows ranked by their effort twin (job names rep{n}-<bench>-pi-*;
+~1,070 H200-h + ~680 RTX-h). Verify 2.2 accepts them only for top-30 base rows (PR #232).
+12:38 CHECK ITEMS (PR #231): rq-rep2dsf-deepswe-pi-fix (30 unscored DeepSWE tasks, cpu-basic) launched 13:44 as
+rep2-deepswe-pi-api-dsf-max-fix; rq-rep3dsf-deepswe-pi-fix (29 tasks) held by RQ_REP_DSF_SERIAL until it ends (one at a time;
+~$4-6 each). Hy4.1 Uncensored TB 4.1 in gap3-tb41-pi (TB 4.1 stage); gap3-tb41-pi added to the TB 4.1 board suites.
+nemo-q8-gt-max DeepSWE fix still first (running). gap2 nemogsq-iq2xs fix left for the 15:38 check.
+SWAP: controller 6b326756de475a52db2f14f9 (dry 6b32672716600d2fc6ed0df5) replaced 6b3255bcde475a52db2ef327: READY 436 specs,
+Sources retired, one controller, request ~186 KiB. After: H200 50/50, RTX 15/15, no other GPU flavors. verify worth: FAIL 0.
+REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 132/85, ab-eff 231/59, effort 693/389, index repeats
+1,069/805, ab-rep2 529/648, ab-rep3 529/648, TB 4.1 141/367. ETAs (65 GPUs with RTX spill onto H200): AB attempt 1 for all
+kept rows ~Dec 29 evening (last ab-pi-eff jobs launch within hours, ~24 h each); DeepSWE/TB 2.1 at 3 attempts for the top 30
+~Dec 30-31; AB at 3 attempts ~Jan 1; TB 4.1 after.
