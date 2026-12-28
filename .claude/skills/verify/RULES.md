@@ -101,7 +101,7 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   a comment on the row in models.yaml (it has no sampling field). If the card differs from what ran, report it: don't
   change sampling mid-row.
 - **Job env**: `HF_BILL_TO=huggingface`, `HF_JOBS_NAMESPACE=huggingface`; `TRACES_REPO` under `OpenEvals/` and private;
-  `GIT_REF` committed and pushed (on the work branch); code archive under 200,000 base64 chars;
+  `GIT_REF` committed and pushed (on `main`); code archive under 200,000 base64 chars;
   `PI_BASH_TIMEOUT_S=1800`; Pi retries provider 429s. Jobs launched before a fix keep their old code (WARN);
   a pending spec at an old ref is a FAIL.
 - **Health from logs**: empty or unparsed replies, Body Timeouts, server errors or crashes, provider 429s, tool-argument

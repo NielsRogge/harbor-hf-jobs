@@ -11,7 +11,8 @@ import re
 from pathlib import Path
 
 NS = "huggingface"
-WORK_BRANCH = os.environ.get("VERIFY_WORK_BRANCH", "claude/local-ai-index-pi-evals")
+# 2026-12-28 (user: "Straight to main"): every PR goes into main; the integration branch was retired at 63f8ab15.
+WORK_BRANCH = os.environ.get("VERIFY_WORK_BRANCH", "main")
 SPACE = "OpenEvals/local-llm-leaderboard"
 SPACE_STATIC = "https://openevals-local-llm-leaderboard.static.hf.space/"
 
