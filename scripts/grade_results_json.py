@@ -26,7 +26,7 @@ from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts.build_leaderboard.io import Results, write_json  # noqa: E402
 from scripts.build_leaderboard.models import describe, pi_name  # noqa: E402
-from scripts.build_leaderboard.runs import BOARDS, deepswe_runs, queue_rows  # noqa: E402
+from scripts.build_leaderboard.runs import BOARDS, DEEPSWE_UNGRADED_AS_FAILED, deepswe_runs, queue_rows  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/deep-swe-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
@@ -39,20 +39,33 @@ BOARD_RUNS = {pi_name(describe("api-dsf", labels=lab)["model"]): ["pi-deepswe-de
               for lab in (False, True)}
 
 
-def pi_runs(rows, have):
-    """{model: runs} for the board's Pi rows. Only those: a terminus-2 row can carry the same quant's name."""
-    runs = RunIndex(have)
+def pi_keys():
+    """{board name: row key} of the queue's rows, by their DeepSWE board name and their Pi name."""
     by_name = {}
     for key, _, e in queue_rows({**BOARDS["tb21"], "retired": ()}):  # retired rows can stay on the DeepSWE board
         d = describe(key, e)
         for name in (d["deepswe_model"], pi_name(d["model"])):
             by_name.setdefault(name, key)
+    return by_name
+
+
+def ungraded_as_failed(rows):
+    """Board names of the Pi rows whose ungraded tasks count as failed (runs.DEEPSWE_UNGRADED_AS_FAILED, user decisions)."""
+    by_name = pi_keys()
+    return {r["model"] for r in rows if r.get("harness") == "Pi" and by_name.get(r["model"]) in DEEPSWE_UNGRADED_AS_FAILED}
+
+
+def pi_runs(rows, have):
+    """{model: runs} for the board's Pi rows. Only those: a terminus-2 row can carry the same quant's name."""
+    runs = RunIndex(have)
+    by_name = pi_keys()
     return {r["model"]: BOARD_RUNS.get(r["model"]) or deepswe_runs(by_name[r["model"]], 1, runs)
             for r in rows if r.get("harness") == "Pi" and r["model"] in by_name}
 
 
-def regrade(data, runs, ids, trusted=(), *, results: Results | None = None):
-    """Update data["rows"] in place; returns [(model, old pass rate, new pass rate, graded)] and the rows left alone
+def regrade(data, runs, ids, trusted=(), *, results: Results | None = None, as_failed=()):
+    """Update data["rows"] in place (rows named in as_failed: their ungraded tasks count as failed, grading.ungraded_as_failed,
+    so pass rate and interval are over all tasks; graded_tasks stays what was graded, counted_failed the rest); returns [(model, old pass rate, new pass rate, graded)] and the rows left alone
     because their runs give another number of passed tasks, [(model, passed on the board, passed in the runs)]."""
     if results is None:
         results = Results(REPO)
@@ -63,6 +76,8 @@ def regrade(data, runs, ids, trusted=(), *, results: Results | None = None):
             r["graded_tasks"] = None
             continue
         g = results.grade([runs[r["model"]]], ids)
+        if r["model"] in as_failed and g.graded:
+            g = grading.ungraded_as_failed(g)
         passed = round(sum(g.means()))
         if not g.graded or (passed != r.get("passed") and r["model"] not in trusted):
             r["graded_tasks"] = None
@@ -85,7 +100,7 @@ if __name__ == "__main__":
     given = json.loads(Path(runs_file[0]).read_text()) if runs_file else {}
     results = Results(REPO)
     runs = pi_runs(data["rows"], results.have) | given
-    changes, mismatched = regrade(data, runs, ids, given, results=results)
+    changes, mismatched = regrade(data, runs, ids, given, results=results, as_failed=ungraded_as_failed(data["rows"]))
     write_json(out, data)
     for model, old, new, graded in changes:
         print(f"{old} -> {new}  {graded}/{len(ids)}  {model}")

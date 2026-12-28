@@ -114,6 +114,35 @@ class BuildIndexTest(unittest.TestCase):
         with mock.patch.dict(bi.RANK_EXCEPTIONS, {"tcap-q8": "why"}):
             self.assertNotIn("rank_exception", self.f.build()[0]["tcap-q8"])
 
+    def test_ungraded_as_failed_scores_over_all_113(self):
+        # A run stopped early (52 of 113 graded, none passed): by a user decision its other 61 tasks count 0, so the row
+        # is ranked with DeepSWE 0.0 over 113 and a Wilson interval for 0 of 113 (as LFM3's 0/113 on the DeepSWE board).
+        self.f.run("ds", "deepswe40-pi-tcap-q8", set(), DS[:52])
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:11]), TB[:86])
+        rows, _, data = self.f.build()
+        self.assertEqual((rows["tcap-q8"]["index"], rows["tcap-q8"]["status"]), (None, "incomplete"))   # without the override
+        with mock.patch.dict(bi.DEEPSWE_UNGRADED_AS_FAILED, {"tcap-q8": "why"}):
+            rows, outcomes, data = self.f.build()
+        r = rows["tcap-q8"]
+        self.assertEqual((r["status"], r["rank_exception"], r["rank"]), ("official", "why", 1))
+        self.assertEqual((r["deepswe"], r["deepswe_passed"], r["deepswe_ci_low"], r["deepswe_ci_high"]), (0.0, 0, 0.0, 3.3))
+        self.assertEqual([r[f"deepswe_{k}"] for k in ("scored", "total", "graded_tasks", "unscored_tasks", "counted_failed")],
+                         [52, 113, 52, 61, 61])
+        self.assertEqual(r["tb21"], round(1100 / 86, 1))
+        self.assertEqual(r["index"], round((0.0 + r["tb21"]) / 2, 2))
+        self.assertEqual(r["index_ci_high"], round(r["index"] + ((3.3 ** 2 + (r["tb21_ci_high"] - r["tb21"]) ** 2) ** 0.5) / 2, 1))
+        self.assertEqual(len(outcomes[r["model"]]["deep-swe"]), 113)
+        self.assertIn("deepswe_counted_failed", data["meta"][0]["value"])
+        # the TB 2.1 minimum still applies
+        self.f.run("tb", "tb21-pi-tcap-q8", set(TB[:11]), TB[:84])
+        with mock.patch.dict(bi.DEEPSWE_UNGRADED_AS_FAILED, {"tcap-q8": "why"}):
+            self.assertIsNone(self.f.build()[0]["tcap-q8"]["index"])
+
+    def test_neutrino2_deepswe_counts_ungraded_as_failed(self):
+        # user, 2026-12-28: "Give it a score of 0 and include it in the index" (its DeepSWE run was stopped early)
+        self.assertIn("neutrino2", bi.DEEPSWE_UNGRADED_AS_FAILED)
+        self.assertIn("52 of 113", bi.DEEPSWE_UNGRADED_AS_FAILED["neutrino2"])
+
     def test_crashes_leave_the_index_and_timeouts_stay(self):
         def add(bench, name, errors):   # {task: exception} for trials without a reward
             p = self.f.dirs[bench] / f"{name}.json"

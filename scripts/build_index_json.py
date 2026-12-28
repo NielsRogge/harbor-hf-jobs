@@ -28,7 +28,9 @@ Index = (DeepSWE + TB 2.1) / 2, of the two rounded scores (as published: 61.9 an
 A row is ranked (in `rows`, status official) once its first attempt has >= 110 of 113 DeepSWE tasks and >= 85 of 88
 TB 2.1 tasks scored. The others are in `unranked` (status incomplete, index null), which the page doesn't read.
 A row in RANK_EXCEPTIONS is ranked below the DeepSWE minimum (the TB 2.1 one still applies); its `rank_exception`
-field says why.
+field says why. A row in runs.DEEPSWE_UNGRADED_AS_FAILED (a user decision per row) has its ungraded DeepSWE tasks counted
+as failed (0): its DeepSWE score and Wilson interval are over all 113 tasks, deepswe_counted_failed says how many were
+filled in, and it is ranked like a RANK_EXCEPTIONS row (its rank_exception is the reason given there).
 Reasoning effort (index v0.2, user 2026-12-27): each model is ranked at the highest reasoning effort its developer
 officially supports. Once a row's top-effort twin (models.yaml <row>-max / <row>-xhigh) is ranked, the base row and any
 other lower-effort row of the same quant (same twin_base) move to `unranked` with status "extra" and `superseded_by`
@@ -57,7 +59,8 @@ from harbor_hf.run_index import RunIndex  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from harbor_hf import models, reasoning_effort  # noqa: E402
 from scripts.build_leaderboard.models import describe, effort_labels, pi_name  # noqa: E402
-from scripts.build_leaderboard.runs import BOARDS, COUNTS, deepswe_runs, queue_rows, tb21_runs  # noqa: E402
+from scripts.build_leaderboard.runs import (BOARDS, COUNTS, DEEPSWE_UNGRADED_AS_FAILED, deepswe_runs, queue_rows,  # noqa: E402
+                                            tb21_runs)
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
 TB_REPO = "OpenEvals/terminal-bench-harbor-traces"
@@ -202,6 +205,8 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     for key, r, d_runs, t_runs in plan:
         if unscored == "drop":
             d_row = deepswe.grade(d_runs, ds_ids, min_repeat=MIN_DEEPSWE)
+            if key in DEEPSWE_UNGRADED_AS_FAILED:  # user decision: ungraded tasks count 0, the score is over all 113
+                d_row = grading.ungraded_as_failed(d_row)
             t_row = tb21.grade(t_runs, tb21_ids, min_repeat=MIN_TB21)
             d, t = d_row.attempts, t_row.attempts
         else:
@@ -213,10 +218,11 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
              **({"reasoning_effort": r["reasoning_effort"]} if effort_labels() else {}),  # = its results.json row's
              **bench_fields("deepswe", d, ds_ids, d_runs, MIN_DEEPSWE, wilson=True, row=d_row),
              **bench_fields("tb21", t, tb21_ids, t_runs, MIN_TB21, wilson=False, row=t_row)}
-        waived = key in RANK_EXCEPTIONS and r["deepswe_scored"] < MIN_DEEPSWE
+        exceptions = {**RANK_EXCEPTIONS, **(DEEPSWE_UNGRADED_AS_FAILED if unscored == "drop" else {})}
+        waived = key in exceptions and r["deepswe_scored"] < MIN_DEEPSWE
         ok = (r["deepswe_scored"] >= MIN_DEEPSWE or waived) and r["tb21_scored"] >= MIN_TB21
         if ok and waived:
-            r["rank_exception"] = RANK_EXCEPTIONS[key]
+            r["rank_exception"] = exceptions[key]
         r.update(index_fields(r) if ok else {"index": None, "index_ci_low": None, "index_ci_high": None})
         r["unscored"] = unscored
         r["status"] = "official" if ok else "incomplete"
@@ -235,7 +241,9 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
          + ("its graded tasks x100 (<benchmark>_graded_tasks of <benchmark>_total). " + COUNTS if unscored == "drop"
             else "all its tasks x100, tasks without a reward counting 0.") + " index_attempts is the number of full attempts on both benchmarks. "
          f"Ranked from {MIN_DEEPSWE} of 113 and {MIN_TB21} of 88 tasks scored in the first attempt"
-         + (" (rows with rank_exception: DeepSWE minimum waived). " if any("rank_exception" in r for r in rows) else ". ") +
+         + (" (rows with rank_exception: DeepSWE minimum waived). " if any("rank_exception" in r for r in rows) else ". ")
+         + ("Rows with deepswe_counted_failed: that many ungraded DeepSWE tasks count 0 by a user decision, so their DeepSWE "
+            "score and interval are over all 113 tasks. " if any(r.get("deepswe_counted_failed") for r in rows) else "") +
          "Built by scripts/build_index_json.py in harbor-hf-jobs."},
         {"label": "interval", "value": "index_ci_low/index_ci_high: sqrt(a^2 + b^2) / 2 of the two benchmarks' 95% half-widths. "
          "It mostly reflects which tasks are in the benchmarks, so repeats barely narrow it."},

@@ -212,6 +212,30 @@ class BoardTest(unittest.TestCase):
         grade_results_json.regrade(data, {"O": ["r"]}, IDS, {"O"}, results=self.results())
         self.assertEqual((data["rows"][2]["passed"], data["rows"][2]["graded_tasks"]), (1, 2))
 
+    def test_deepswe_row_ungraded_as_failed(self):
+        # runs.DEEPSWE_UNGRADED_AS_FAILED rows (user decisions): pass rate and Wilson interval over all tasks
+        self.runs["r"] = {"task-a": entry(0.0), "task-b": entry(0.0), "task-c": entry(errors=["RuntimeError"])}
+        data = {"rows": [{"model": "M", "passed": 0, "total": 5, "pass_rate": 0.0}]}
+        grade_results_json.regrade(data, {"M": ["r"]}, IDS, results=self.results(), as_failed={"M"})
+        lo, hi = grading.wilson(0.0, 5)
+        self.assertEqual(data["rows"][0], {"model": "M", "passed": 0, "total": 5, "pass_rate": 0.0,
+                                           "ci_low": round(100 * lo, 1), "ci_high": round(100 * hi, 1),
+                                           "graded_tasks": 2, "unscored_tasks": 3, "infra_errors": 1, "agent_timeouts": 0,
+                                           "counted_failed": 3})
+
+    def test_ungraded_as_failed(self):
+        row = grading.Row(["a", "b", "c"], {"a": [1.0]})
+        full = grading.ungraded_as_failed(row)
+        self.assertEqual((full.per_task, round(full.score, 6), full.counted_failed), ({"a": [1.0], "b": [0.0], "c": [0.0]}, 33.333333, 2))
+        self.assertEqual(full.fields(), {"graded_tasks": 1, "unscored_tasks": 2, "infra_errors": 0, "agent_timeouts": 0,
+                                         "counted_failed": 2})
+        self.assertNotIn("counted_failed", row.fields())
+
+    def test_neutrino2_board_row_is_failed_over_113(self):
+        names = grade_results_json.ungraded_as_failed([{"model": "Neutrino-2 1.45 bpw (fermion, high, Pi)", "harness": "Pi"},
+                                                       {"model": "LFM3-1.7B Q4_K_M (llama.cpp, Pi)", "harness": "Pi"}])
+        self.assertEqual(names, {"Neutrino-2 1.45 bpw (fermion, high, Pi)"})
+
     def test_wilson(self):   # PLAN.md: 83 of 113 published as 73.5 (64.6 to 80.7)
         self.assertEqual([round(100 * x, 1) for x in grading.wilson(83 / 113, 113)], [64.6, 80.7])
 

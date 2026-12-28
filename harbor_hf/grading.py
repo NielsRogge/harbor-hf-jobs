@@ -23,7 +23,7 @@ import json
 import math
 import re
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -84,6 +84,7 @@ class Row:
     infra: dict[str, list[str]] = field(default_factory=dict)  # ungraded task -> what its trials ended on
     agent_timeouts: int = 0    # graded tasks with an attempt that counts 0 without a verifier's reward
     attempts: list[dict[str, float]] = field(default_factory=list)  # per attempt: task -> mean reward
+    counted_failed: int = 0    # ungraded tasks put in per_task as 0 by ungraded_as_failed (not graded by a verifier)
 
     @property
     def graded(self) -> int:
@@ -112,8 +113,19 @@ class Row:
 
     def fields(self) -> dict[str, int]:
         """Coverage for the leaderboard JSONs. unscored = infra_errors + tasks that never got a finished trial."""
-        return {"graded_tasks": self.graded, "unscored_tasks": len(self.ids) - self.graded,
-                "infra_errors": len(self.infra), "agent_timeouts": self.agent_timeouts}
+        graded = self.graded - self.counted_failed
+        return {"graded_tasks": graded, "unscored_tasks": len(self.ids) - graded,
+                "infra_errors": len(self.infra), "agent_timeouts": self.agent_timeouts,
+                **({"counted_failed": self.counted_failed} if self.counted_failed else {})}
+
+
+def ungraded_as_failed(row: Row) -> Row:
+    """The row with every task it did not grade scored 0 in one attempt, so its score and interval are over all its tasks.
+    For rows the user decided so (scripts/build_leaderboard/runs.py DEEPSWE_UNGRADED_AS_FAILED); graded_tasks and
+    unscored_tasks still count what was really graded, counted_failed the tasks filled in."""
+    missing = [t for t in row.ids if t not in row.per_task]
+    return replace(row, per_task={**row.per_task, **{t: [0.0] for t in missing}},
+                   counted_failed=row.counted_failed + len(missing))
 
 
 def grade_runs(attempts: list[list[dict[str, dict]]], ids: list[str], *, min_repeat: int = 0) -> Row:
