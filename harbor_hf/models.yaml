@@ -419,7 +419,7 @@
     quant: MXFP4
   rows:
     nemo-mxfp4: {env: {REASONING_EFFORT: high}, board: {deepswe_name: "NemoChonk-Nano-95B-A7B MXFP4 (vLLM, high, Pi)"}}
-    nemo-mxfp4-max: {env: {REASONING_EFFORT: max}}
+    nemo-mxfp4-max: {env: {REASONING_EFFORT: max}, board: {deepswe_pi: true}}
 
 # Meta's official ModelOpt NVFP4 on vLLM with Muse support from vllm-project/vllm PR #75696 (not upstream yet), Dec 21 nightly
 # image and kernels, one Blackwell GPU (native FP4). Sampling from the checkpoint's generation_config (vLLM --generation-config
@@ -1120,4 +1120,4 @@
 - rows:
     api-inkling-xhigh:
       env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
-      board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4}
+      board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4, deepswe_pi: true}
