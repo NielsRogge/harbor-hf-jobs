@@ -88,7 +88,7 @@ def _level(key: str) -> tuple[str | None, str | None]:
     m = models.load().get(key) or {}
     bm = (m.get("board") or {}).get("base_model")
     return (reasoning_effort.received(bm, (m.get("env") or {}).get("REASONING_EFFORT"), api=key.startswith("api-")),
-            reasoning_effort.top(bm))
+            reasoning_effort.row_top(key, bm))
 
 
 def supersede(rows: list[dict]) -> None:

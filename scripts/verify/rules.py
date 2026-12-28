@@ -119,7 +119,8 @@ QUEUE_ORDER = (("fix", r"-fix(\d*)$|-fix-"), ("ab-pi-top30", r"^ab-pi-top30"), (
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
 # supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
 # harbor_hf/reasoning_effort.py LEVELS (tests/test_reasoning_effort.py keeps them equal). Models without an effort setting
-# in their template (LFM3, Flint, Nanbeige, GigaChat4, Neutrino) are not listed and not checked (3.10).
+# in their template (LFM3, Flint, Nanbeige, GigaChat4) are not listed and not checked (3.10); nor are rows in
+# harbor_hf/reasoning_effort.py NO_EFFORT_ROWS (neutrino2, user 2026-12-28: Neutrino-2 has no effort setting; not provisional).
 TOP_EFFORT = {
     "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
     "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",

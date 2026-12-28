@@ -417,7 +417,9 @@ def effort_verdict(row: str, env: dict, models: dict) -> tuple[str, str]:
     row whose top-effort twin exists in models.yaml (its board label names the level it got; the twin is ranked once it
     lands). A lower-effort row with no twin FAILs: nothing would rank that model at its top level."""
     base_model = ((models.get(row) or {}).get("board") or {}).get("base_model")
-    top = R.TOP_EFFORT.get(base_model or "")
+    from harbor_hf import reasoning_effort
+
+    top = None if row in reasoning_effort.NO_EFFORT_ROWS else R.TOP_EFFORT.get(base_model or "")
     if top is None:
         return PASS, "no effort setting"
     got = effort_received(base_model, env, api=row.startswith("api-"))

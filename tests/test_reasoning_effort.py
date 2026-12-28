@@ -222,6 +222,22 @@ class Supersede(unittest.TestCase):
         self.assertTrue(by["api-qwen4-xhigh"]["provisional"])  # ran at high
         self.assertEqual(by["tcap-fp8"]["superseded_by"], "tcap-fp8-xhigh")
 
+    def test_no_effort_row_not_provisional(self):
+        # user 2026-12-28: Neutrino-2 has no effort setting; not provisional (its base model Inkling 2 Mini tops at xhigh)
+        from scripts.build_index_json import supersede
+        from scripts.build_leaderboard.models import describe
+        from scripts.verify import logic as L
+        from harbor_hf import models
+        self.assertEqual(re_.top("Inkling 2 Mini"), "xhigh")  # the other Inkling rows keep their top level
+        self.assertIsNone(re_.row_top("neutrino2", "Inkling 2 Mini"))
+        rows = [self.row("neutrino2", 6.4)]
+        supersede(rows)
+        self.assertNotIn("provisional", rows[0])
+        self.assertNotIn("effort_top", rows[0])
+        self.assertNotIn("effort_top", describe("neutrino2", labels=True))
+        m = models.load()
+        self.assertEqual(L.effort_verdict("neutrino2", m["neutrino2"]["env"], m), (L.PASS, "no effort setting"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3389,3 +3389,4 @@ failed." Credit "Neutrino-2 by Fermion Research" kept. ties rebuilt from the 06:
 ('Neutrino'): no errors, hover 5/5 confirmed, no description text in downloads.
 NOTE: a full index rebuild at 08:24 also showed 3 DSF GSQ-RCO rows (iq2xxs, iq1m, iq1s) with TB 2.1 0/88 (unranked) and
 Muse Uncensored IQ3_S_RCO TB 2.1 77.8 -> 78.4; not published here (Neutrino-2 only), for the next check to look at.
+DECISION (user 2026-12-28: "remove the provisional mark for Neutrino-2"): Neutrino-2 has no effort setting; never provisional (harbor_hf/reasoning_effort.py NO_EFFORT_ROWS; Inkling's top level xhigh unchanged for the other rows; verify 3.10 skips it).
