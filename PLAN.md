@@ -3223,3 +3223,11 @@ hy41acu, gate-open and launchability checks): NEW CONTROLLER 6b319c35de475a52db2
 sources retired 23:16:43, one controller. Later swap scripts: start from swap_hy41acu.sh.
 FOR THE USER: AtomicChat base (hy41ac-adq5q4) full runs for a like-for-like comparison (~same cost as the uncensored row);
 AngelSlim stays on hold (incompatible with upstream; PR #32517 too slow).
+
+00:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 64% (149/232,
+58 jobs); queue 60.7 h; no idle jobs, no orphaned sandboxes, no REASONING EFFORT MISMATCH. WARN 3.3 tcap-q4km-xhigh (no sampling set):
+serve_llama default = ThinkingCap main card (GGUF card @ 0b8f56d3 defers to it) -> rules.SAMPLING_CHECKED (PR #196); no job change.
+WARN 2.6: hy41acu-adq5q4 DeepSWE parts 11-16 tok/s per request at 4 in flight, TB 2.1 19.2 (long contexts; probe 15.3 at 64k): no
+action. WARN 3.5 (2 rep3 jobs before 09:26, by design), 3.7 (effort-dsf-deepswe-pi-fix api-dsf-max-2: one provider 429 trial), 3.10
+(53 provisional rows). hy41acu-adq5q4: 9 H200 jobs (TB 2.1 + DeepSWE 1-8) all preflight keep + 'high' accepted, 0 tracebacks; TB 2.1
+8/8 finished, 0 errors. AutomationBench ab-pi-top30-dsf-iq1s COMPLETED 300/300 (0 errored). No swap.
