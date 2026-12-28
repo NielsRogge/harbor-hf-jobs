@@ -961,7 +961,12 @@ for _a in (2, 3):
                                                row_tasks=False, priority=True)
 # 2026-12-28 18:38 check: the attempt-3 DeepSWE fix (rq-rep3dsf-deepswe-pi-fix) has ended, so the first held fix (attempt 2
 # DeepSWE part 2, rep2-deepswe-pi-api-dsf-max-fix-2) is released; the other three stay held, released one per check.
-RQ_REP_DSF_RELEASED = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2",)
+# 2026-12-28 21:38 check: that fix (rep2-deepswe-pi-api-dsf-max-fix-2) ended with 20 of 25 tasks scored (4 trials lost to the
+# npm ETARGET Pi install failure, 1 verifier timeout), leaving attempt 2 at 108/113 graded. Per the $250 plan an incomplete fix
+# gets its own fix before the next held key: the 5 tasks rerun as rep2-deepswe-pi-api-dsf-max-fix-3 (fix_part=3, read after
+# -fix-2; FIX_TASKS <scratchpad>/rep2dsf_deepswe_fix3.json), on inferact-vllm, cpu-basic, fix tier. The other three stay held.
+SUITES["rq-rep2dsf-deepswe-pi-fix3"] = dict(SUITES["rq-rep2dsf-deepswe-pi-fix"], fix_part=3)
+RQ_REP_DSF_RELEASED = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep2dsf-deepswe-pi-fix3__api-dsf-max-3")
 RQ_REP_DSF_HELD = ("rq-rep2dsf-tb21-pi-fix__api-dsf-max",
                    "rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep3dsf-tb21-pi-fix__api-dsf-max")
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
@@ -1119,8 +1124,12 @@ AB_API_ORDER = {"primeintellect": ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-ds
                                    "ab-pi-rep2__api-qwen4-xhigh2", "ab-pi-rep3__api-qwen4-xhigh2",
                                    "ab-pi-rep2__api-inkling-xhigh", "ab-pi-rep3__api-inkling-xhigh"),
                 "modal": ("ab-pi-rep2__api-glm54", "ab-pi-rep3__api-glm54")}
-AB_API_RELEASED = ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-glm54")
-AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED)
+# 2026-12-28 21:38 check: ab-pi-rep2__api-glm54 ended COMPLETED with 300/300 tasks ($52.87 at list), so modal's next key is
+# released. Finished keys move to AB_API_DONE: they stay on (their jobs ended COMPLETED, so the controller never relaunches
+# them) and count as released for the order. primeintellect's ab-pi-api__api-dsf-max is still running.
+AB_API_DONE = ("ab-pi-rep2__api-glm54",)
+AB_API_RELEASED = ("ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54")
+AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED + AB_API_DONE)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
