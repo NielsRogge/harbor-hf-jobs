@@ -3331,3 +3331,22 @@ SWAP swap_c0608.sh (= swap_c0038.sh + PR #206 head check + effort-nemo-tb21-pi-f
 assertion now skips -fix suites; run script swap_c0608_run.sh adds its build line after effort-qwen4-deepswe-pi-fix and submits it
 after puli15-deepswe-pi-fix2): NEW CONTROLLER 6b32067616600d2fc6ec717d (dry 6b320648de475a52db2e85f1; ~174 KiB, 360 specs), READY
 06:49:58, sources retired 06:50:14, one controller. Later swap scripts: start from swap_c0608.sh.
+
+06:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0638_1228 (fresh; tools from c0338_1228); PRs #207 and this
+note). VERIFY: the 06:08 sweep's verify_0608.json (PASS 19, WARN 5, FAIL 0, SKIP 2; fresh) + own checks after its swap: --only
+gpus,worth PASS 12, WARN 2 (1.8 no probes in quick mode; 2.2 nemo-mxfp4 repeats running only), FAIL 0; verify --only setup
+--publish-dir PASS 6, WARN 3 (3.3 quasar-q4xl-xhigh -> rules.SAMPLING_CHECKED, this PR, same QUASAR repo head 894b53b5; 3.7 flint
+AutomationBench step caps, as before; 3.10 provisional rows), FAIL 0. H200 50/50, RTX 15/15, busy slots 69% (189/272, 06:08); queue
+48.6 h (H200 33.3 h, RTX 99.6 h); controller 6b32067616600d2fc6ec717d (one, 360 specs, cycling). No idle jobs, no REASONING EFFORT
+MISMATCH. No swap, no cancels (effort-nemo-tb21-pi-fix already queued by the 06:08 sweep).
+PUBLISHED c97481f7 (parent f3a94de0): TB 2.1 attempt 3 of Muse Uncensored Q8_0 (70.95 -> 71.35, #24 -> #21) and Q4_K_M (71.1 ->
+71.3, #23); TB 4.1: nemo-q8-gt and muse15gsq-iq2s done after their fix jobs (50/50), later-attempt tasks elsewhere; ties + speed
+rebuilt. results.json / tb21.json unchanged (live copies; GigaChat unscored_tasks kept). Memory guard ok; page_check.js local + live:
+no errors (hover overlaps as before).
+AUTOMATIONBENCH: board republished on top (publish_ab.sh, EFFORT_LABELS=1, EXTRA_SUITES): Space 3a18b206, 62 rows (+5 finished
+ab-pi-rest rows: q38fn-iq1, quasar-q2kxl-xhigh, quasar-iq2s-xhigh, gsq-iq2s-xhigh, qwen4-iq1-xhigh), default view top 30, check_ab.js
+pass. unbound-q4km-xhigh finished but is held off the board (build_ab_json.HOLD_ROWS, PR #207) until the user decides on it.
+EFFORT RERUNS: nemo-q4-gt-max: TB 2.1 ended 84/88 (fix queued), DeepSWE parts 1-3 ended, part 4 running. nemo-q8-gt-max: TB 2.1
+ended 06:07, DeepSWE part 2 ended, parts 1, 3, 4 running -> fix suite when all have ended and < 110/113. Neither ranked yet.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (56 trials scored by the scan), DeepSWE 8 parts running; not published.
+LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.

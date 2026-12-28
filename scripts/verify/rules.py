@@ -212,6 +212,9 @@ SAMPLING_CHECKED = {
                          "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20"),
     "ablit-q2-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
                        "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
+    # Checked 2026-12-28 07:00: same repo and head as quasar-q8-xhigh (894b53b5).
+    "quasar-q4xl-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (
