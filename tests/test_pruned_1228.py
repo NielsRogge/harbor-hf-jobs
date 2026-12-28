@@ -43,3 +43,21 @@ class PrunedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TopEffortRepeatsTest(unittest.TestCase):
+    """2026-12-28 ~13:35: attempts 2 and 3 on DeepSWE + TB 2.1 for the top-30 rows ranked (or to be ranked) at top effort."""
+
+    def test_rep_top_suites(self):
+        from scripts.queue_build import plan_parts  # noqa: F401  (import check)
+        for a in (2, 3):
+            for b in ("tb21", "deepswe"):
+                s = q.SUITES[f"rep{a}top-{b}-pi"]
+                self.assertEqual(s["job_prefix"], f"rep{a}-{b}-pi")
+                self.assertFalse(s.get("priority"))
+                self.assertEqual([k for k, _, _ in s["rows"]], q.REPEAT_TOP30_EFF)
+                eff = {k: st for f in ("nemo", "dsf") for k, st, _ in q.SUITES[f"effort-{f}-{b}-pi"]["rows"]}
+                for k, st, _ in s["rows"]:
+                    self.assertEqual(st, eff[k])
+                    self.assertNotIn(twin_base(k), q.PRUNED_1228_ROWS)
+                self.assertEqual(L.attempt_of(f"rep{a}top-{b}-pi"), a)
