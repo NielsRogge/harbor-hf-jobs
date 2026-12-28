@@ -1173,7 +1173,11 @@ LAST_ROWS = ("nanb43-q6k",)
 # Off the queue: their specs are still built (marked "off") so the leaderboard builders keep reading their rows and
 # published results, but scripts/gpu_queue.py never launches them. Qwen3.8-27B super-adapter (sa27-*): user,
 # 2026-12-25 ~10:00, "remove them from the queue (model is no longer relevant)".
-OFF_QUEUE = ("sa27-",)
+# 2026-12-28 ~18:15 (user: "Don't evaluate Puli 1.0, drop it from the queue"): Loyal-Puli-30B 1.0 (puli30b) and the Nanbeige
+# Q6_K row the pruning missed (nanb43-q6k: unranked, only deferred by LAST_ROWS; its Q8_0 / Q4_K_M siblings were pruned and only
+# BF16 is kept) are off. puli30b's own suites (puli-*-pi) are not submitted; its consolidated ora-puli-* keys come from another
+# source controller's immutable queue (scripts/consolidate_queue.py has no override) and have used their MAX_TRIES.
+OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k")
 # Exact queue keys ("<suite>__<spec key>") off the queue, for one suite of a row whose other suites stay queued.
 # 3rd TB 2.1 attempts of rows outside the index top 30, queued before the top-30 rule (user, 2026-12-25 ~22:00: "Yes").
 # rep3-tb21-pi__qwen4-q8 (also outside the top 30) finished all 88 tasks and uploaded its archive, but its job ended in
