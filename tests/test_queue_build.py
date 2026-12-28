@@ -309,7 +309,8 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
     """2026-12-26 ~11:00: AutomationBench runs with Pi only: no auto-bench spec (BENCHMARK=automationbench, no AGENT=pi) launches."""
 
     def test_every_autobench_row_is_off_and_pi_rows_are_not(self):
-        from scripts.queue_suites import AB_AUTOBENCH_SUITES, OFF_KEYS, PRUNED_1228, SKIP_1228, SUITES, TIED_1228, parse_settings
+        from scripts.queue_suites import (AB_API_HELD, AB_AUTOBENCH_SUITES, OFF_KEYS, PRUNED_1228, SKIP_1228, SUITES, TIED_1228,
+                                          parse_settings)
         for name, cfg in SUITES.items():
             env = parse_settings(cfg.get("env", ""))
             if env.get("BENCHMARK") != "automationbench":
@@ -324,6 +325,8 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
                 if f"{name}__{k}" in PRUNED_1228:  # 2026-12-28 ~13:10: pruned off-frontier rows (tests/test_pruned_1228.py)
                     continue
                 if f"{name}__{k}" in {*TIED_1228, *SKIP_1228}:  # 2026-12-28: tied / skipped quants (tests/test_tied_1228.py)
+                    continue
+                if f"{name}__{k}" in AB_API_HELD:  # 2026-12-28: API row waiting for its provider (tests/test_ab_api_1228.py)
                     continue
                 self.assertEqual(f"{name}__{k}" in OFF_KEYS, not pi_row, (name, k))
         self.assertIn("ab-pi-probe", SUITES)

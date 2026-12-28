@@ -1066,6 +1066,31 @@ for _a in (2, 3):
     SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + SUITES["ab-pi-ud35"]["rows"]
 SUITES["ud35-tb41-pi"] = dict(SUITES["gap3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _UD35])
 UD35_SUITES = ("ud35-deepswe-pi", "ud35-tb21-pi", "ab-pi-ud35", "ud35-tb41-pi")
+# AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have my
+# OK)"): AutomationBench joins the index with equal weight, so every ranked API row needs it at its ranked effort, 3 attempts,
+# like the kept local rows. Ranked API rows of the live index.json (12-28 evening): api-dsf-max #2 (max), api-glm54 #31 (max,
+# the router's default), api-qwen4-xhigh2 #35 (xhigh), api-inkling-xhigh #68 (xhigh). Attempt 1 exists at the ranked effort for
+# api-glm54 (ab-pi-top30, no effort sent = max), api-qwen4-xhigh2 and api-inkling-xhigh (ab-pi-rest, xhigh); api-dsf's
+# ab-pi-top30 run sent no effort ("provider default"), so api-dsf-max needs all three. Same terms as ab-pi-rest (AGENT=pi, the
+# 300-task subset, the 50-response cap, private OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h, not priority), cpu-basic
+# orchestrator, the row's provider and effort from models.yaml (= its DeepSWE / TB 2.1 specs), 6 requests (_ab_settings, as
+# the earlier API AutomationBench runs). Cost (router list prices of 12-28 x the earlier API AutomationBench runs' tokens) is
+# above the $400 the user's OK covers without asking for all attempts, so only attempt 1 is queued: ab-pi-api (stage
+# ab-coverage, jobs ab-pi-api-<row>). Attempts 2 and 3 (AB_API_REPS) join ab-pi-rep2 / ab-pi-rep3 (jobs ab-pi-rep{2,3}-<row>)
+# once the user approves the estimate (AB_API_REPS_APPROVED). ONE job per provider at a time: the controller has no
+# per-provider limit and api-dsf-max's repeats lost half their trials to provider 429s with 4 jobs in parallel, so a spec waits
+# in AB_API_HELD (OFF_KEYS) while another job on its provider (inferact-vllm: the held rq-rep*dsf fixes) runs; a check
+# releases it when its provider is free, before the remaining held api-dsf-max fixes (AutomationBench coverage first).
+AB_API = ["api-dsf-max"]
+AB_API_REPS = ["api-dsf-max", "api-glm54", "api-qwen4-xhigh2", "api-inkling-xhigh"]  # index order
+AB_API_REPS_APPROVED = False
+SUITES["ab-pi-api"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_API)])
+if AB_API_REPS_APPROVED:
+    for _a in (2, 3):
+        SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + [
+            (k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_API_REPS)]
+# held while another job runs on its provider (inferact-vllm: rq-rep2dsf-deepswe-pi-fix2, released at the 18:38 check)
+AB_API_HELD = ("ab-pi-api__api-dsf-max",)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -1263,7 +1288,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # one api-dsf-max repeat fix at a time (provider rate limit): rep3's waits for rep2's (RQ_REP_DSF_SERIAL)
             *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()),
             # the four later api-dsf-max repeat fixes wait their turn (RQ_REP_DSF_HELD, above)
-            *RQ_REP_DSF_HELD)
+            *RQ_REP_DSF_HELD,
+            # AutomationBench API rows wait while another job runs on their provider (AB_API_HELD, above)
+            *AB_API_HELD)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
