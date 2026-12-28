@@ -3620,3 +3620,44 @@ and RQ_REP_DSF_SERIAL, PRUNED_1228_ROWS, RQ_1228, breadchonk, OFF_QUEUE, HOLD_RO
 AUTO_RERUN_SKIP; no list, no reruns. Each rerun launches at its parent's queue position (TB 4.1 stays last) under the GPU caps.
 Preview at merge (launched nothing): 3 reruns (gap2-tb41-pi nemogsq-iq2s 8 tasks, rq-tb21-pi hy41acu-adq5q4 1, ora-puli-tb21-pi
 muse15ora-31bpw qemu-startup), 5 Puli 30B jobs HELD (no task finished), 1 skipped by (b) (ab-pi-rest__inkling-q8-xhigh).
+
+### 2026-12-28 ~15:05 UTC: tied quants get no new work (TIED_1228, PR #238; controller 6b3279fa)
+USER (~14:40, after the question about re-evaluating NemoChonk GSQ-RCO IQ2_S vs IQ2_XXS when they score the same): "yes,
+apply the tied-quant rule".
+RULE: for each pair of kept local ranked rows of one base model (across engines) where S needs less minimum memory than L
+(VRAM; unified for MLX-only rows), L is DOMINATED when the bootstrap 95% CI (10k resamples of tasks) of the paired index
+difference L - S over the tasks both graded (each task averaged over the attempts each row has; graded as build_index_json)
+includes 0 or lies below it. Same effort only: two high rows awaiting their top-effort rerun = "provisional comparison"; a
+top-effort row vs a high row = undecided, nothing dropped. Never dropped: best row of its model (rule (c) of the 13:45
+pruning, results.json family), user-requested rows (Puli 1.5, Hy4.1 Uncensored, Nanbeige bf16v), rows on the memory frontier.
+Data: live index.json (13:00) + traces as of ~14:45. 265 pairs: 98 dominated, 31 tied but L kept (exception), 125 L better,
+11 undecided. Per-pair table: scratchpad tiedquant_1228.csv.
+DROPPED (21 rows; nearest smaller quant that ties it, L - S [95% CI]):
+- DeepSeek-V4.1-Flash (provisional, high): UD-IQ2_XXS by GSQ IQ2_XXS +1.26 [-2.84, 5.44]; GSQ IQ2_XXS by UD-IQ1_S -1.60
+  [-5.36, 2.13].
+- NemoChonk-Nano (provisional, high): UD-Q8_K_XL by GSQ IQ3_S +0.23 [-3.33, 3.70]; GSQ IQ3_S by IQ3_XXS +1.14 [-2.28, 4.55];
+  IQ3_XXS by IQ2_S +3.34 [-0.30, 7.08]; IQ2_S by IQ2_XS -3.50 [-7.57, 0.49]; IQ2_XS by IQ2_XXS +3.46 [-0.28, 7.21]. At max:
+  MXFP4 (vLLM) by UD-Q4_K_XL -0.09 [-5.68, 5.42]. GSQ IQ2_XXS keeps the family's GSQ max rerun.
+- Muse Glimmer 1.5 (xhigh): Q8_0 by UD-Q5_K_XL -0.60 [-4.38, 3.15]; UD-Q4_K_XL by GSQ IQ3_S -2.06 [-5.50, 1.41]; meta NVFP4
+  (vLLM) by AtomicChat Q4_K_M +1.61 [-2.17, 5.44]; AtomicChat Q8_0 by UD-Q5_K_XL -4.57 [-8.15, -1.03]; AtomicChat Q4_K_M by
+  UD-Q4_K_XL +0.07 [-3.33, 3.48]; AtomicChat IQ3_S_RCO by GSQ IQ3_XXS -2.87 [-6.30, 0.60]; AtomicChat IQ3_XXS by Magnitude
+  IQ3_XXS -6.20 [-10.12, -2.43]; Magnitude IQ3_XXS by AtomicChat IQ3_S_RCO +1.31 [-2.48, 5.01]; GSQ IQ3_XXS by GSQ IQ2_S +1.89
+  [-1.84, 5.59]; GSQ IQ2_S by Ora 2.5bpw -3.57 [-7.76, 0.59]; Ora 3.1bpw by GSQ IQ3_XXS +1.46 [-2.09, 5.12].
+- LFM3-1.7B: NVFP4 by Q4_K_M +1.18 [-1.18, 3.53]; Q4_K_M by QAD-Q4_0 -1.19 [-4.17, 1.79].
+KEPT where tied: best rows (Muse UD-Q5_K_XL, LFM3 Q8_0, the Qwen4 fine-tune families' only rows), memory-frontier rows (Muse
+UD-Q5_K_M, NVFP4, GSQ IQ3_S, Ora 2.5bpw, AtomicChat IQ2_XXS_RM). DeepSeek GSQ IQ1_M stays (nothing smaller kept ties it).
+UNDECIDED (top effort vs high, nothing dropped by these pairs): NemoChonk UD-Q4_K_XL max and MXFP4 max vs the high UD-Q8_K_XL
+and GSQ IQ3_S / IQ3_XXS / IQ2_XS rows; ThinkingCap FP8 xhigh vs Qwen4 NVFP4 / Abliterated Q2 / pi-adapted Q8. Caveat: the
+NemoChonk UD-Q8_K_XL max rerun (DeepSWE fix running) was dropped on its high comparison; re-test once it is ranked if wanted.
+APPLIED (PR #238): scripts/queue_suites.py TIED_1228_ROWS (21) / TIED_1228 (163 PENDING specs: ab-pi-eff 2, effort-dsf 9,
+effort-nemo 20, rep3-tb21 5, rep{2,3}top 80, ab-pi-rep2/3 21+21, rep3-tb41 5) in OFF_KEYS; in the auto-rerun skip list
+(AUTO_RERUN stays off); verify 2.2 / 2.4 / 2.8 report them. Nothing cancelled (running jobs finish); fix suites and published
+scores untouched; nothing changed on the Space. Est. saved ~1,180 H200-h + ~1,420 RTX-h (verify logic.spec_gpu_hours).
+To reverse: empty TIED_1228_ROWS, rebuild, swap.
+SWAP (scratchpad swap_tied1228.sh + _run; legacy checks run on a view with the 163 tied specs on, then the built files are
+restored and checked off): controller 6b3279fa16600d2fc6ed36ee (dry 6b3279cc16600d2fc6ed36b8) replaced 6b326756de475a52db2f14f9:
+READY 260 specs, Sources retired, one controller, request ~170 KiB. After: H200 50/50, RTX 15/15, no other GPU flavors.
+REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 96/67, ab-eff 121/47, effort 526/188, index repeats
+486/326, ab-rep2 350/323, ab-rep3 350/323, TB 4.1 141/215. ETAs (65 GPUs, RTX spill onto H200): AB attempt 1 for all kept
+rows ~Dec 29 late to Dec 30 morning (3 ab-pi-eff pending, ~24-35 h jobs); DeepSWE/TB 2.1 at 3 attempts for the top 30
+~Dec 30; AB at 3 attempts ~Dec 31; TB 4.1 after.
