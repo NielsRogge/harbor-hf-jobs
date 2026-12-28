@@ -3732,3 +3732,19 @@ order (its fix is in the fix tier)): controller 6b3296bd86e388ed32e659d8 (dry 6b
 NET vs 6b3282f3: -14 pending specs (-16 -2 +3 +1), ~-160 RTX-h, ~+2 H200-h. ETAs unchanged at day granularity (RTX queue ~10 h
 shorter): AB attempt 1 for all kept rows ~Dec 29 late to Dec 30 morning; DeepSWE/TB 2.1 at 3 attempts for the top 30 ~Dec 30;
 AB at 3 attempts ~Dec 31; TB 4.1 after.
+
+### 2026-12-28 ~17:48 UTC: nemogsq-iq3s's last two effort-rerun specs off (PR #249; controller 6b32a0c0)
+WHY: PR #245 left effort-nemo-tb21-pi__nemogsq-iq3s-max and effort-nemo-deepswe-pi__nemogsq-iq3s-max-1 on because they were
+running. With DeepSWE parts 2-4 off, the max twin could never be completed, so at ~17:25 the orchestrator cancelled the three
+running effort jobs (6b327415 TB 2.1, 6b328340 DeepSWE-1, 6b328b8f DeepSWE-2). Controller 6b3296bd still had both specs on and
+retried them (a cancelled job with tries left is retried): 4 relaunches were cancelled before the swap (6b329cdb, 6b329d30 TB 2.1;
+6b329d85, 6b329fcc DeepSWE-1).
+APPLIED (PR #249): both keys in _TD_PENDING. Every nemogsq-iq3s effort spec is off, and TIED_1228 158 -> 160. Its
+ab-pi-rest job (6b3257dc) keeps running.
+SWAP (scratchpad swap_iq3soff1228.sh + _run, a copy of swap_lab1228.sh with every entry kept; the "2 running specs on" assertion
+is now "all 5 nemogsq-iq3s effort specs off"): controller 6b32a0c007e612fe866eefda (dry 6b32a09207e612fe866eefb6) replaced
+6b3296bd86e388ed32e659d8: READY 246 specs, Sources retired, one controller, request ~168 KiB. After the swap: H200 50/50, RTX PRO
+6000 15/15, verify --only gpus 8/8 PASS.
+ORPHANED SANDBOXES: cancelled 16 CPU sandboxes. Each one's ID appears as "HF sandbox ready" in a cancelled orchestrator's log (4
+from TB 2.1, 4 from DeepSWE-1, 4 from DeepSWE-2), or it was created 2 s before relaunch 6b329d85 was cancelled with the same 4
+images its log was creating (4).
