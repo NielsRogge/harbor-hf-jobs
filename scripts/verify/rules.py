@@ -93,6 +93,13 @@ TOP30_EXCEPTIONS = {
 AB_REST_REQUESTS = {
     "hy41acu-adq5q4": "AtomicChat Hy4.1-flash Uncensored: user request 2026-12-27 ~21:15 (DeepSWE + TB 2.1 + AutomationBench)",
 }
+# Unsloth Dynamic v3.5 Qwen4 rows (user request 2026-12-28 ~17:40; scripts/queue_suites.py UD35_ROWS): AutomationBench
+# attempts 1-3 (ab-pi-ud35, ab-pi-rep2, ab-pi-rep3) and the TB 4.1 first attempt (ud35-tb41-pi) are user-approved while they
+# are unranked or below the top 30 (2.2), and TB 4.1 is queued before their TB 2.1 score exists (2.3: INFO, not WARN, while
+# none exists; the 20% rule applies once it does).
+UD35_ROWS = {k: "Unsloth Dynamic v3.5 Qwen4 quant: user request 2026-12-28 ~17:40"
+             for k in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")}
+UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
@@ -133,12 +140,16 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # (effort-nemo, -dsf, -qwen4, -inkling; DeepSWE + TB 2.1), the index repeats on DeepSWE + TB 2.1 (rep2/rep3-deepswe and -tb21,
 # rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
-QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"),
+QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
+               ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
                ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
                ("tb41", r"tb41"), ("requests", r"^rq-"))
 # (effort-* order among themselves: user, 2026-12-27 ~20:45.)
+# "ud35" (user, 2026-12-28 ~17:40, Unsloth Dynamic v3.5 Qwen4 quants): their DeepSWE + TB 2.1 first attempts, then their
+# AutomationBench attempt 1 (ab-pi-ud35), right after the fix suites; their ab-pi-rep2/3 specs sit in those stages and their
+# TB 4.1 (ud35-tb41-pi) in the TB 4.1 stage.
 
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
 # supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
@@ -261,6 +272,10 @@ SAMPLING_CHECKED = {
                      "Ora Qwen4 card @ 9ec7eff2: --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0"),
     "qwen4sl-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
                       "220667f9); card: none of its own (base Qwen4 thinking mode: the same)"),
+    # Unsloth Dynamic v3.5 Qwen4 quants (models.yaml qwen4ud35-*; card @ b068eecc: thinking mode temperature=1.0, top_p=0.95,
+    # top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, unchanged by the v3.5 update).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; Unsloth "
+                          "Qwen4 card @ b068eecc thinking mode: the same") for k in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")},
     "qwen4gqx-nvfp4fp8": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
                           "17662b9a); card: no sampling flags in its vllm serve command (base Qwen4 thinking mode: the same)"),
 }

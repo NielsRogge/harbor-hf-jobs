@@ -58,6 +58,10 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   on the live index, whatever its rank. In `ab-pi-rest` the same holds for a twin of a ranked row.
   Exception (user request, 2026-12-27 ~21:15): new request rows whose AutomationBench run is queued in `ab-pi-rest` with
   their first attempts (`rules.AB_REST_REQUESTS`: AtomicChat Hy4.1-flash Uncensored `hy41acu-adq5q4`): INFO while unranked.
+  Exception (user request, 2026-12-28 ~17:40): the Unsloth Dynamic v3.5 Qwen4 rows (`rules.UD35_ROWS`, `qwen4ud35-*`):
+  AutomationBench attempts 1-3 (`ab-pi-ud35`, `ab-pi-rep2/3`) and TB 4.1 (`ud35-tb41-pi`, queued before their TB 2.1
+  lands: 2.3 INFO) are approved while unranked. Their tier `ud35` (DeepSWE + TB 2.1 + AB attempt 1) comes right after the
+  fix suites in `rules.QUEUE_ORDER`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
