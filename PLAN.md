@@ -3701,3 +3701,34 @@ QUEUE (PR #242; it went live in the diversity helper's single swap, controller 6
 - api-dsf-max repeat spend so far: ~1.04 B prompt tokens (~96% cached), 19.9 M completion. About $19-40 so far; ~$43-63 with all fixes, under $70.
 - gap2-tb41-res-fix (stage 8, max_part 12) covers the 24 h timeouts of the gap2 nemogsq-iq2xs / -iq2xxs / -iq2s TB 4.1 runs.
 - hy41acu-adq5q4 DeepSWE: 109/113 graded (below 110). Its 4-task fix is in the same swap.
+### 2026-12-28 ~17:05 UTC: one quant per lab (lab diversity), nemogsq-iq3s off again, Magnitude skipped (PR #245; controller 6b3296bd)
+USER (~15:50): "Maybe one more thing: let's prefer quants from known labs (like official ones, Unsloth, ...)". (~16:00): "Tbh it
+would be nice to feature models from ThinkingCap, AtomicChat and Ora Computing, I'd consider them labs too". (~16:05): "But if
+they are tied, just choose some. Diversity is nice so all labs can share and compare their results". (~16:10, on the 18 specs
+restored for nemogsq-iq3s by PR #240): "18 is too much, just ensure we get the reduced queue of models + diversity". (~16:15):
+"Hmm Unsloth told me their quant is lossless version of the MXFP4 of Mistral so probably no need to queue it. Also let's skip
+Magnitudes one".
+RULE: every quantizer counts as a lab (no known-lab / community split; fine-tunes unchanged). The kept set is the reduced set
+(PRUNED_1228 + TIED_1228) plus ONE quant for each lab with no kept quant of a base model (its best, or its smallest quant tied
+with its best). Nothing else is restored, even a quant significantly better than a kept quant of its own lab.
+LABS WITH NO KEPT QUANT (tie table of 14:45, labs per models.yaml board org): Meta on Muse (only quant: official NVFP4, vLLM) ->
+RESTORED; Mistral on NemoChonk (MXFP4 max) -> stays tied (user: Unsloth's UD-Q4_K_XL is its lossless version); Magnitude on Muse
+-> skipped (user). Labs whose quants were all PRUNED (far from every frontier) stay pruned: on Qwen4, Unsloth (Q8_0/UD-Q4/Q2/
+IQ1_S), ISTA-DASLab (GSQ-RCO x8), QUASAR-QAT (x7), Mia-AiLab (EXL3), Ora Computing (2.6bpw); on Qwen3.8-27B, prithivMLmods
+(super-adapter, off queue). Same-lab prunes elsewhere (Unsloth on Inkling/Flint/Qwen3.8-Flash-Next, Nanbeige GGUFs, ISTA DSF
+IQ1_S, AtomicChat Muse IQ2_XXS) leave the lab represented.
+APPLIED (PR #245): TIED_1228_ROWS 20 rows: muse15meta-nvfp4 out (ab-pi-rep2, ab-pi-rep3, rep3-tb41-pi back on: 3 specs, ~71
+RTX-h); nemogsq-iq3s in again (16 pending specs off: effort-nemo-deepswe parts 2-4, rep3-tb21, rep{2,3}top-tb21, rep{2,3}top-
+deepswe x8, ab-pi-rep2/3; ~184 RTX-h). Its 2 running effort-rerun jobs (TB 2.1, DeepSWE part 1) finish: the max twin stays
+incomplete unless parts 2-4 are put back. TIED_1228 145 -> 158 specs. New SKIP_1228_ROWS (muse15mag-iq2xxs) / SKIP_1228
+(ab-pi-rep2/3, 2 specs, ~48 RTX-h) in OFF_KEYS and the auto-rerun skip list; verify 2.2/2.4/2.8 treat SKIP_1228 like TIED_1228.
+ALSO IN THIS SWAP: the 15:38 check items (PRs #242/#244: attempt-3 api-dsf-max fix released, 4 later dsf fixes held,
+gap2-tb41-res-fix in stage 8) and Hy4.1 Uncensored's 4-task DeepSWE fix (rq-deepswe-pi-fix, FIX_TASKS
+scratchpad rq_deepswe_fix_hy41acu.json; job rq-deepswe-pi-hy41acu-adq5q4-fix, H200) to reach 110 graded.
+SWAP (scratchpad swap_lab1228.sh + _run, a copy of swap_c1538fix1228.sh; relaxed: the effort-nemo submit-tail grep (15:38 dsf
+fixes inserted), the gap2 TB 4.1 stage regex (re.search), dsf_on (rep2 fix ended 13:44, not relaunched), the hy41acu request
+order (its fix is in the fix tier)): controller 6b3296bd86e388ed32e659d8 (dry 6b3296a25a42236d797225f1) replaced
+6b3282f3de475a52db2f4dec: READY 254 specs, Sources retired, one controller, request ~169 KiB.
+NET vs 6b3282f3: -14 pending specs (-16 -2 +3 +1), ~-160 RTX-h, ~+2 H200-h. ETAs unchanged at day granularity (RTX queue ~10 h
+shorter): AB attempt 1 for all kept rows ~Dec 29 late to Dec 30 morning; DeepSWE/TB 2.1 at 3 attempts for the top 30 ~Dec 30;
+AB at 3 attempts ~Dec 31; TB 4.1 after.
