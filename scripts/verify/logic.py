@@ -387,6 +387,8 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
     (ab-pi-rest) covers every row ranked on the live index: `ranked` (index.json's ranked keys) must hold the row."""
     if suite == "ab-pi-rest" and row in R.AB_REST_REQUESTS:
         return f"ab-pi-rest: {R.AB_REST_REQUESTS[row]}"
+    if suite in R.UD35_SUITES and row in R.UD35_ROWS:
+        return f"{suite}: {R.UD35_ROWS[row]}"
     for s, rows in R.TOP30_EXCEPTIONS.items():
         if suite != s:
             continue

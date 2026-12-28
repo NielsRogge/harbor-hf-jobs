@@ -91,17 +91,46 @@
   # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
   # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode defaults the GGUFs embed; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
 
+# Revisions (2026-12-28): Unsloth's Dynamic v3.5 release (commits 14:15-14:21 UTC) replaced the UD-Q4_K_XL, UD-Q2_K_XL and UD-IQ1_S
+# files in place (same names; shard 1 changed, the n-gram shard 2 did not). Every run of these rows (2026-12-18 to 2026-12-28 ~10:00)
+# served the 2026-12-07 files, unchanged at 3260a77d (the repo's head until 14:15; effort-qwen4 runs record it in MODEL_REVISION),
+# so those rows and their -xhigh twins pin it; a relaunch must not serve the v3.5 files. Q8_0 did not change (not pinned).
+# The v3.5 files are separate rows (qwen4ud35-*, below).
 - env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: 4}
   board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
   rows:
-    qwen4-q4: {env: {GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: h200}}
+    qwen4-q4: {env: {GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
     qwen4-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}}
-    qwen4-q2: {env: {GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200}}
-    qwen4-iq1: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: h200}}
-    qwen4-ud-q4-k-xl: {env: {GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: rtx-pro-6000}}
-    qwen4-ud-iq1-s: {env: {GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: rtx-pro-6000}}
+    qwen4-q2: {env: {GGUF_QUANT: UD-Q2_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
+    qwen4-iq1: {env: {GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200}}
+    qwen4-ud-q4-k-xl: {env: {GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: rtx-pro-6000}}
+    qwen4-ud-iq1-s: {env: {GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: rtx-pro-6000}}
   # Sampling: no LLAMA_SAMPLING, so scripts/serve_llama.sh's default flags apply (temp 1.0, top_p 0.95, top_k 20,
   # min_p 0, presence 0, repeat 1.0) = the card's thinking-mode settings; checked 2026-12-27 (verify rules.SAMPLING_CHECKED).
+
+# Unsloth Dynamic v3.5 Qwen4 quants (user, 2026-12-28 ~17:40: "For Qwen4, Unsloth just published better quants ... I'd definitely
+# include some as for a lot of people, Qwen4 is the best local model as it is faster (MoE)"). The repo's files at b068eecc
+# (v3.5 uploaded 14:15-14:21 UTC, card updated 15:43), pinned. Three laptop sizes: IQ2_XS (16 GB machines), IQ3_S (24 GB;
+# Unsloth's best on TB 2.1 / DeepSWE) and Q4_K_XL (the common default; same name as qwen4-q4's older file). Same engine and
+# serving as the Qwen4 Unsloth rows: the image's llama.cpp b13119 (the card names no build; the GGUF headers have the same
+# architecture qwen4exp, the same standard tensor types and the same chat template, 11,373 chars, as the 3260a77d files that
+# b13119 served), 4 slots x 262,144 tokens, f16 KV, both shards on the GPU, no MTP draft. One RTX PRO 6000 each, at Qwen4's top
+# level, xhigh. Sampling: serve_llama defaults = the card's thinking mode (rules.SAMPLING_CHECKED). Apache 2.0.
+# Min. memory (scripts/gguf_memory.py, 262k; experts_gb = the *_exps tensors):
+#   IQ2_XS   12.70 GB core: min_vram_gb 19.8, min_unified_gb 31.6 (11.81 GB input tensors), experts_gb 10.64
+#   IQ3_S    18.00 GB core: min_vram_gb 25.1, min_unified_gb 37.0 (11.87 GB input tensors), experts_gb 15.97
+#   Q4_K_XL  24.55 GB core: min_vram_gb 31.7, min_unified_gb 43.7 (12.06 GB input tensors), experts_gb 21.94
+- env:
+    GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
+    GGUF_REVISION: b068eeccbecff93347583944ec4d42bca763b8ce
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    REASONING_EFFORT: xhigh
+  board: {name: Qwen4 UD3.5, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
+  rows:
+    qwen4ud35-iq2xs: {env: {GGUF_QUANT: UD-IQ2_XS}, board: {quant: IQ2_XS}}
+    qwen4ud35-iq3s: {env: {GGUF_QUANT: UD-IQ3_S}, board: {quant: IQ3_S}}
+    qwen4ud35-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: Q4_K_XL}}
 
 - rows:
     nvfp4:
@@ -1064,7 +1093,7 @@
 # qwen4-q4-xhigh: qwen4-q4 at xhigh
 - rows:
     qwen4-q4-xhigh:
-      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q4_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q4_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
       board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
 # gsq-q4ks-xhigh: gsq-q4ks at xhigh
 - rows:
@@ -1084,7 +1113,7 @@
 # qwen4-q2-xhigh: qwen4-q2 at xhigh
 - rows:
     qwen4-q2-xhigh:
-      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q2_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-Q2_K_XL, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
       board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
 # gsq-q3k-xhigh: gsq-q3k at xhigh
 - rows:
@@ -1149,7 +1178,7 @@
 # qwen4-iq1-xhigh: qwen4-iq1 at xhigh
 - rows:
     qwen4-iq1-xhigh:
-      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-IQ1_S, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
+      env: {GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', GGUF_QUANT: UD-IQ1_S, GGUF_REVISION: 3260a77d6f04ad2a5b227b1915b6a1d148140fad, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
       board: {name: Qwen4, org: unsloth, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
 # quasar-iq1s-xhigh: quasar-iq1s at xhigh
 - rows:

@@ -12,7 +12,8 @@ def env(s):
 class AbIndexQueue(unittest.TestCase):
     def test_rows_at_top_effort_and_exclusions(self):
         keys = [r[0] for r in q.SUITES["ab-pi-rep2"]["rows"]]
-        self.assertEqual(keys, q.AB_IDX_TOP)
+        # the Unsloth Dynamic v3.5 Qwen4 rows (user, 2026-12-28 ~17:40) follow the index rows
+        self.assertEqual(keys, q.AB_IDX_TOP + list(q.UD35_ROWS))
         self.assertEqual(len(keys), len(set(keys)))
         for k in keys:
             self.assertFalse(k.startswith(("api-", "unbound-", "sa27-", "neutrino2", "breadchonk")), k)

@@ -461,6 +461,8 @@ def check_tb41(ctx: Ctx) -> Check:
             rows[row].add(ctx.states[s["labels"]["queue"]])
     for row in sorted(rows):
         st, why = L.tb41_verdict(ctx.tb21_of(row))
+        if st == L.WARN and row in R.UD35_ROWS and ctx.tb21_of(row) is None:
+            st, why = L.INFO, f"{why}: {R.UD35_ROWS[row]}, TB 4.1 queued in the TB 4.1 stage before its TB 2.1 lands"
         if st != L.PASS:
             c.add(st, f"{row}: {why} ({', '.join(sorted(rows[row]))})")
     if not c.lines:
@@ -552,7 +554,8 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 
 def check_order(ctx: Ctx) -> Check:
-    c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), AutomationBench coverage (ab-pi-rest), ab-pi-eff, "
+    c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), "
+              "AutomationBench coverage (ab-pi-rest), ab-pi-eff, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, ab-pi-rep2, ab-pi-rep3, all TB 4.1, "
               "requests")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
@@ -650,7 +653,13 @@ def check_engine(ctx: Ctx) -> Check:
         model_env = (ctx.models.get(row) or {}).get("env")
         if env.get("VLLM_MODEL") and not env.get("VLLM_IMAGE") and j.get("image") and (model_env or {}).get("VLLM_IMAGE"):
             env = dict(env, VLLM_IMAGE=j["image"])  # the vLLM image is the job's image, not an env var
+        info = ctx.infos.get(j["id"])
         for st, text in L.engine_findings(row, env, model_env):
+            pin = (model_env or {}).get("GGUF_REVISION")
+            if text.startswith("GGUF_REVISION not passed") and info and pin and info.model_revision == pin:
+                # pinned after it launched (2026-12-28: the qwen4-* Unsloth rows, when v3.5 replaced their files): the job's
+                # MODEL_REVISION shows it downloaded the pinned files
+                st, text = L.INFO, f"launched before models.yaml pinned {pin[:10]}; its MODEL_REVISION is that revision"
             c.add(st, f"{key}: {text}")
         if env.get("GGUF_REPO") and not env.get("GGUF_REVISION"):
             unpinned.append(key)

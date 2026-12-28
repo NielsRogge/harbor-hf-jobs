@@ -1026,6 +1026,27 @@ SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, 
 # TB 4.1 first attempt goes in the TB 4.1 stage (last in the order, user 2026-12-28 ~13:35), same serving as its TB 2.1 run.
 # Job gap3-tb41-pi-hy41acu-adq5q4.
 SUITES["gap3-tb41-pi"]["rows"] += [(k, s, 1) for k, s, _ in models.rows(HY41ACU)]
+# Unsloth Dynamic v3.5 Qwen4 quants (user, 2026-12-28 ~17:40: "For Qwen4, Unsloth just published better quants ... I'd definitely
+# include some as for a lot of people, Qwen4 is the best local model as it is faster (MoE)"; overrides "no new models" for
+# these rows only). models.yaml qwen4ud35-* (UD-IQ2_XS / UD-IQ3_S / UD-Q4_K_XL at b068eecc, xhigh, one RTX PRO 6000 each).
+# Tier "ud35" (rules.QUEUE_ORDER): right after the fix suites, before AutomationBench coverage: DeepSWE (all 113 in 4 parts,
+# ROW_TASKS) and TB 2.1 first attempts, then AutomationBench attempt 1 (ab-pi-ud35); AutomationBench attempts 2 and 3 in
+# ab-pi-rep2 / ab-pi-rep3; TB 4.1 attempt 1 in the TB 4.1 stage (ud35-tb41-pi, last). DeepSWE / TB 2.1 attempts 2 and 3
+# only if a row reaches the top 30 (the scheduled checks queue them). No separate probe: same engine (image b13119), GGUF
+# architecture, tensor types and chat template as the qwen4-* Unsloth rows, whose runs serve as its probe (as for
+# qwen4ora-3p5); the TB 2.1 jobs run bench_llama.py at 1 and 4 requests first (LLAMA_PREBENCH_ARGS) for the speed figure,
+# and the effort and reasoning-history preflights run in FAIL mode. Jobs ud35-{deepswe,tb21,tb41}-pi-<row>[-<n>],
+# ab-pi-ud35-<row>, ab-pi-rep{2,3}-<row>. Never pruned, tied or skipped (kept by the user's request).
+UD35_ROWS = ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")
+_UD35 = models.rows(*UD35_ROWS)
+UD35_PREBENCH = " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256"
+SUITES["ud35-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_UD35, priority=False)
+SUITES["ud35-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + UD35_PREBENCH, p) for k, s, p in _UD35], priority=False)
+SUITES["ab-pi-ud35"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _UD35])
+for _a in (2, 3):
+    SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + SUITES["ab-pi-ud35"]["rows"]
+SUITES["ud35-tb41-pi"] = dict(SUITES["gap3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _UD35])
+UD35_SUITES = ("ud35-deepswe-pi", "ud35-tb21-pi", "ab-pi-ud35", "ud35-tb41-pi")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
