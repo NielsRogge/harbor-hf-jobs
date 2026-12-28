@@ -6,11 +6,13 @@ import unittest
 class C2138Test(unittest.TestCase):
     def test_modal_next_key_released(self):
         from scripts import queue_suites as q
-        self.assertEqual(q.AB_API_DONE, ("ab-pi-rep2__api-glm54",))
-        self.assertIn("ab-pi-rep3__api-glm54", q.AB_API_RELEASED)
-        self.assertNotIn("ab-pi-rep3__api-glm54", q.OFF_KEYS)
-        self.assertNotIn("ab-pi-rep2__api-glm54", q.OFF_KEYS)
-        self.assertIn("ab-pi-rep2__api-dsf-max", q.AB_API_HELD)  # primeintellect still busy with ab-pi-api
+        # ~23:15: modal's two attempts and primeintellect's first ended COMPLETED; primeintellect's next key released
+        self.assertEqual(q.AB_API_DONE, ("ab-pi-rep2__api-glm54", "ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54"))
+        self.assertEqual(q.AB_API_RELEASED, ("ab-pi-rep2__api-dsf-max",))
+        for k in q.AB_API_DONE + q.AB_API_RELEASED:
+            self.assertNotIn(k, q.OFF_KEYS)
+        self.assertIn("ab-pi-rep3__api-dsf-max", q.AB_API_HELD)
+        self.assertEqual(len(q.AB_API_HELD), 5)
 
     def test_dsf_fix3_on_inferact_vllm(self):
         from scripts import queue_suites as q
