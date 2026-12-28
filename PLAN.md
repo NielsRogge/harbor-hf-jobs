@@ -3841,3 +3841,35 @@ weight, so every ranked API row needs it at its ranked effort, 3 attempts, like 
   AutomationBench result is ~23:00-01:00 UTC.
   - For the index, scripts/build_ab_json.py does not read ab-pi-api yet (EXTRA_SUITES). Add it when the AutomationBench index
     build is done. No AutomationBench scores are published.
+
+### 2026-12-28 ~20:00 UTC: queue stop list: take work off within a minute, no rebuild or swap
+USER (~19:35): "yes, build the stop list".
+- WHERE: stop.json in the PRIVATE dataset OpenEvals/eval-queue-control (created 12-28, private, anonymous reads get 401). Seeded
+  empty: the rows dropped earlier today are already off in the built queue (OFF_QUEUE, OFF_KEYS).
+- CONTROLLER (scripts/gpu_queue.py `StopList`, the same block patched into the live $S/cons/gpu_queue.py by the swap):
+  - every cycle (60 s in the consolidated controller) it checks the dataset's revision (one repo-info call) and downloads
+    stop.json only when it changed; right before each launch it re-reads if the last read is older than 60 s;
+  - a pending spec the list matches is "stopped": never launched or relaunched; auto-reruns of it are not planned either
+    (safeguard b; a rerun's own -auto<n> key matches its spec's entry). Applies to every spec of all four sources (e.g.
+    ora-puli keys);
+  - matching: --key = the exact queue label <suite>__<key>; --row = the key with -<n> (part) and -auto<n> stripped (the
+    -xhigh / -max twin is a separate row); --suite; --prefix = start of the key or of the whole label;
+  - a failed read keeps the last good list. On a cold start the controller launches nothing until the first good read, for
+    at most 5 min, then goes on with an empty list and logs "STOP LIST UNREADABLE" loudly;
+  - logs: "STOP list ...@<rev>: <n> entries" on each change, "STOP skip <key> -- <why>" once per key, "STOP released <key>";
+  - reads with the HF_TOKEN the controller already has; no new secret.
+- USE:
+  ```
+  python scripts/stop_list.py add --row X --reason "user 12-28 HH:MM: ..."   # or --key <suite>__<key>, --suite S, --prefix P
+  python scripts/stop_list.py cancel --row X --dry-run                       # then without --dry-run
+  python scripts/stop_list.py show
+  python scripts/stop_list.py remove --row X
+  ```
+  - Every entry has a reason and its UTC time; uploads use parent_commit (a concurrent edit is re-read and retried).
+  - `cancel` cancels only our RUNNING/SCHEDULING jobs whose queue label matches an entry already in the list. It refuses a
+    job that has finished its trials or is retrying its upload (--force cancels it anyway, with a warning). It lists the
+    Harbor sandboxes each job started (--sandboxes cancels them).
+- Rebuilds are only needed to ADD work. CLEAN-UP RULE: at the next rebuild, fold every stop-list entry into OFF_KEYS /
+  OFF_QUEUE (scripts/queue_suites.py) and remove it from the stop list.
+- VERIFY: stopped pending specs are OFF in verify's view (2.2 and 2.8 ignore them). 2.4 FAILs a running job created more than
+  3 min after its entry was added, and shows older ones as INFO with the cancel command. An unreadable list is a 2.4 WARN.
