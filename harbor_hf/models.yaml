@@ -1023,7 +1023,7 @@
     gsq-q2kxl-xhigh:
       env: {GGUF_REPO: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, GGUF_NGRAM: ngram/Qwen4-35B-A3B-ngram-BF16.gguf, N_CONCURRENT: '4', GGUF_QUANT: Q2_K_XL, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}
       board: {name: Qwen4 GSQ-RCO, org: ISTA-DASLab, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B}
-# tcap-q4km-xhigh: tcap-q4km at xhigh
+# tcap-q4km-xhigh: tcap-q4km at xhigh (sampling: serve_llama default = card, checked; rules.SAMPLING_CHECKED)
 - rows:
     tcap-q4km-xhigh:
       env: {GGUF_REPO: bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: h200, GGUF_QUANT: Q4_K_M, REASONING_EFFORT: xhigh}
