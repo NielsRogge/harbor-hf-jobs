@@ -83,6 +83,8 @@ TOP30_EXCEPTIONS = {
     "effort-nemo-tb21-pi-fix": "*",
     # nemo-q8-gt-max's DeepSWE rerun of the 5 tasks lost to a sandbox death and the 04:35 llama-server segfault (2026-12-28).
     "effort-nemo-deepswe-pi-fix": "*",
+    # swift-fp8-xhigh's DeepSWE rerun of the 4 tasks lost to sandbox deaths (2026-12-28 18:38 check).
+    "effort-qwen4-deepswe-pi-fix2": "*",
     # AutomationBench into the index (user, 2026-12-28 ~12:05; scripts/queue_suites.py AB_IDX_TOP / AB_EFF): top-effort reruns of
     # the rows that ran at high, and attempts 2 and 3, for every ranked row (twins excepted when their base row is ranked).
     "ab-pi-eff": "*", "ab-pi-rep2": "*", "ab-pi-rep3": "*",

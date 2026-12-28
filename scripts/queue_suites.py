@@ -891,6 +891,22 @@ SUITES["effort-nemo-deepswe-pi-fix"] = dict(SUITES["effort-nemo-deepswe-pi"], fi
                                             "pebble-durability-wait-apis=cpu-xl,pwntools-tube-multiplexing=cpu-xl",
                                             rows=[(k, s, p) for k, s, p in SUITES["effort-nemo-deepswe-pi"]["rows"]
                                                   if k == "nemo-q8-gt-max"])
+# 2026-12-28 18:38 check: swift-fp8-xhigh's DeepSWE parts (effort-qwen4-deepswe-pi-swift-fp8-xhigh-1..4) ended with 109 of 113
+# graded, below the 110 the board needs: 4 trials lost to sandbox deaths ("HF sandbox unreachable ... Your endpoint is in error"
+# for anko-default-function-arguments, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis; a 502 from the sandbox
+# API for superjson-error-stack-serialization). The 4 rerun here: FIX_TASKS={"swift-fp8-xhigh": [4 tasks]}, one job
+# effort-qwen4-deepswe-pi-swift-fp8-xhigh-fix (one H200, the row's vLLM serving, effort and time limits; all 4 on cpu-xl
+# sandboxes as in rq-deepswe-pi-fix), read after the parts (runs.DEEPSWE_ATTEMPT1). Own suite, so the api-qwen4-xhigh2 fix
+# spec is unchanged. Priority (fix tier).
+SUITES["effort-qwen4-deepswe-pi-fix2"] = dict(SUITES["effort-qwen4-deepswe-pi"], fix=True, fix_prefix="effort-qwen4-deepswe-pi",
+                                              row_tasks=False, max_part=53, priority=True,
+                                              env=SUITES["effort-qwen4-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                                  f"{t}=cpu-xl" for t in ("anko-default-function-arguments",
+                                                                          "kombu-virtual-queue-dead-lettering",
+                                                                          "pebble-durability-wait-apis",
+                                                                          "superjson-error-stack-serialization")),
+                                              rows=[(k, s, p) for k, s, p in SUITES["effort-qwen4-deepswe-pi"]["rows"]
+                                                    if k == "swift-fp8-xhigh"])
 # 2026-12-28 (user: "Yes, sounds good"): api-dsf-max (#2, 78.9, 1 attempt) vs dsf-q2kxl (#1, 81.4, 3 attempts) is not
 # separated by a paired test (index-level difference +2.4, 95% bootstrap [-2.9, +7.8], p = 0.39; PLAN.md), so api-dsf-max gets
 # its 2nd and 3rd attempts on DeepSWE-113 and TB 2.1 (~$50 of provider cost). Same model, provider, effort (max) and time
@@ -943,7 +959,10 @@ for _a in (2, 3):
     SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix2"] = dict(SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix"], fix_part=2)
     SUITES[f"rq-rep{_a}dsf-tb21-pi-fix"] = dict(SUITES[f"rq-rep{_a}dsf-tb21-pi"], fix=True, fix_prefix=f"rep{_a}-tb21-pi",
                                                row_tasks=False, priority=True)
-RQ_REP_DSF_HELD = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep2dsf-tb21-pi-fix__api-dsf-max",
+# 2026-12-28 18:38 check: the attempt-3 DeepSWE fix (rq-rep3dsf-deepswe-pi-fix) has ended, so the first held fix (attempt 2
+# DeepSWE part 2, rep2-deepswe-pi-api-dsf-max-fix-2) is released; the other three stay held, released one per check.
+RQ_REP_DSF_RELEASED = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2",)
+RQ_REP_DSF_HELD = ("rq-rep2dsf-tb21-pi-fix__api-dsf-max",
                    "rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep3dsf-tb21-pi-fix__api-dsf-max")
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
