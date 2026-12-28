@@ -120,8 +120,11 @@ ALIAS="${GGUF_REPO}-${GGUF_QUANT}"
 LOG=/tmp/llama-server.log
 # llama-server runs under a small supervisor: if it dies once it has been healthy (a segfault ended
 # nemo-tb41-pi-nemo-q4 16 trials in, and every later trial got an instant 500), it is restarted, up
-# to LLAMA_MAX_RESTARTS times (default 20). Trials that hit the gap fail as ModelServerError
-# (harbor_hf/pi_agent.py) rather than scoring 0. A crash before the first healthy start is fatal.
+# to LLAMA_MAX_RESTARTS times (default 20). Pi retries a failed request for about 6 minutes
+# (harbor_hf/pi_config.py RETRY_*), so in-flight trials resume once the server is back; a trial that
+# still hits the gap fails as ModelServerError (harbor_hf/pi_agent.py) rather than scoring 0. A crash
+# before the first healthy start is fatal. Each restart puts the server log's last
+# LLAMA_CRASH_LOG_LINES lines (default 150) in the job log as LLAMA_CRASH_LOG lines.
 CHILD_PID_FILE=/tmp/llama-server.pid
 supervise_server() {
   local restarts=0 rc
@@ -134,6 +137,10 @@ supervise_server() {
     wait $! && rc=0 || rc=$?
     [[ -f /tmp/llama-server.healthy ]] || return "$rc"
     restarts=$((restarts + 1))
+    # The server's own log stays in the job (/tmp/llama-server.log): put what it logged just before the crash in the
+    # job log, which is kept (slot activity, prompt sizes, checkpoints, any assert), for diagnosis. A SIGSEGV (exit 139)
+    # prints nothing itself.
+    tail -n "${LLAMA_CRASH_LOG_LINES:-150}" "$LOG" | cut -c1-400 | sed 's/^/LLAMA_CRASH_LOG /' || true
     echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc at $(date -u +%FT%TZ)"
     echo "LLAMA_SERVER_RESTART n=$restarts exit=$rc" >>"$LOG"
     [[ "$restarts" -le "${LLAMA_MAX_RESTARTS:-20}" ]] || { echo "llama-server: too many restarts"; return "$rc"; }

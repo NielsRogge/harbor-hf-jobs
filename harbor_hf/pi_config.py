@@ -1,6 +1,7 @@
 """Pi's config and nudge texts, without Harbor (harbor_hf/pi_agent.py, evals/api/ab_pi.py)."""
 from __future__ import annotations
 
+import os
 import re
 
 PROVIDER = "hfrelay"
@@ -32,6 +33,23 @@ BASH_TIMEOUT_EXT = """export default function (pi) {
   });
 }
 """
+
+# Pi's own retry of a request that failed on a 5xx, a connection error or a 429 (its settings.json "retry"). Pi's default
+# (3 retries, 2 s base, doubling: 14 s in all) is shorter than a llama-server restart: when the server segfaulted
+# (2026-12-26..28, e.g. effort-nemo-deepswe-pi-nemo-q8-gt-max-2), serve_llama.sh restarted it, but every in-flight
+# trial had used up its 3 retries within 14 s on 502 / "503 Loading model" and ended as ModelServerError (3-4 trials per
+# crash, rerun by fix suites). 10 retries from 2 s, doubling and capped at 60 s each, wait about 6 minutes in all.
+# PI_RETRY_MAX / PI_RETRY_BASE_MS override them (PI_RETRY_MAX=3 PI_RETRY_BASE_MS=2000: Pi's default).
+RETRY_MAX = 10
+RETRY_BASE_MS = 2000
+RETRY_CAP_MS = 60000
+
+
+def retry_settings(max_retries=None, base_delay_ms=None) -> dict:
+    """Pi's settings.json "retry" block: PI_RETRY_MAX / PI_RETRY_BASE_MS, else RETRY_MAX / RETRY_BASE_MS."""
+    n = int(max_retries if max_retries is not None else os.environ.get("PI_RETRY_MAX") or RETRY_MAX)
+    base = int(base_delay_ms if base_delay_ms is not None else os.environ.get("PI_RETRY_BASE_MS") or RETRY_BASE_MS)
+    return {"enabled": n > 0, "maxRetries": max(n, 0), "baseDelayMs": base, "maxAgentDelayMs": RETRY_CAP_MS}
 
 
 def bash_timeout_extension(limit_s) -> str | None:
@@ -65,7 +83,7 @@ def config(model_id: str, base_url: str, effort: str = "", context_window: int =
     models = {"providers": {PROVIDER: provider}}
     settings = {"compaction": {"enabled": True, "reserveTokens": int(reserve_tokens),
                                "keepRecentTokens": int(keep_recent_tokens)},
-                "enableInstallTelemetry": False}
+                "retry": retry_settings(), "enableInstallTelemetry": False}
     return models, settings, thinking
 
 
