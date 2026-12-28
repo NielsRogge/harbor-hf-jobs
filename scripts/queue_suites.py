@@ -976,6 +976,41 @@ for _a in (2, 3):
 # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
 # gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
 SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])
+# Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
+# quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
+# Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
+# if (a) it is in the index top 30, (b) it is within 5 index points of the page's index-vs-minimum-memory frontier (VRAM or
+# unified, local runs only), (c) it is the best row of its model (results.json family), (d) it is within 5 points of the
+# index-vs-time or index-vs-cost frontier, or (e) the user asked for it (Puli 1.5, Hy4.1 Uncensored); GigaChat4 and Neutrino-2
+# are dropped by the user. The same rows drop at 3 and at 5 points. Every dropped row's PENDING specs of the push (AutomationBench
+# attempts 1-3 and top-effort reruns, the effort reruns, TB 4.1 gaps) are off; jobs already running finish; fix suites and
+# published scores are untouched. GigaChat4 and Neutrino-2 had nothing pending. To reverse: empty PRUNED_1228_ROWS, rebuild, swap.
+PRUNED_1228_ROWS = ("q38fn-q2", "dsfgsq-iq1s", "quasar-q8", "qwen4-q8", "tcap-nvfp4-xhigh", "qwen4-exl3", "gsq-iq3xxs", "gsq-q3kxl",
+                    "quasar-q4xl", "gsq-iq3s", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
+                    "qwen4-q2", "gsq-q3k", "gsq-q2kxl", "tcap-q4km", "quasar-iq3s", "tcap-q8", "q38fn-iq1", "swift-q4", "quasar-iq2s",
+                    "gsq-iq2s", "gsq-q3kxxs", "sa27-q8", "quasar-q2kxl", "inkling-q8", "sa27-q4km", "qwen4-iq1", "inkling-q2",
+                    "inkling-iq1", "quasar-iq1s", "flint-q8", "flint-q2", "nanb43-q8", "flint-iq1m", "nanb43-q4km", "neutrino2",
+                    "muse15ac-iq2xxs", "lfm3-bf16", "giga4-q8", "giga4-q4km")  # live index order; then GigaChat4 (unranked)
+_PR_Q4 = ("ablit-q4", "gsq-iq2s", "gsq-iq3s", "gsq-iq3xxs", "gsq-q2kxl", "gsq-q3k", "gsq-q3kxl", "gsq-q3kxxs", "gsq-q4ks", "quasar-iq1s",
+          "quasar-iq2s", "quasar-iq3s", "quasar-q2kxl", "quasar-q4km", "quasar-q4xl", "qwen4-exl3-16gb", "qwen4-exl3", "qwen4-iq1",
+          "qwen4-q2", "qwen4-q4", "qwen4-q8", "qwen4ora-2p6", "swift-q4", "tcap-q4km", "tcap-q8")
+_PR_AB = (*(f"{k}-xhigh" for k in (*_PR_Q4, "quasar-q8", "inkling-iq1", "inkling-q2", "inkling-q8")), "dsfgsq-iq1s-max",
+          "flint-iq1m", "flint-q2", "flint-q8", "lfm3-bf16", "muse15ac-iq2xxs", "nanb43-q4km", "nanb43-q8", "q38fn-iq1", "q38fn-q2")
+# Pending at the prune (queue snapshot 2026-12-28 ~12:50); keys that were running or done are left out, so they finish as they are.
+_PR_PENDING = {
+    "ab-pi-eff": [f"{k}-xhigh" for k in ("ablit-q4", "gsq-iq3s", "gsq-iq3xxs", "gsq-q2kxl", "quasar-q4km", "quasar-q4xl", "quasar-q8",
+                                          "qwen4-q2", "qwen4-q4", "qwen4-q8")] + ["dsfgsq-iq1s-max"],
+    "ab-pi-rep2": list(_PR_AB), "ab-pi-rep3": list(_PR_AB),
+    "ab-pi-rest": [f"{k}-xhigh" for k in ("gsq-q3k", "gsq-q3kxl", "gsq-q3kxxs", "gsq-q4ks", "qwen4-exl3-16gb", "qwen4-exl3",
+                                           "qwen4ora-2p6")] + ["muse15ac-iq2xxs", "nanb43-q4km"],
+    "effort-dsf-deepswe-pi": [f"dsfgsq-iq1s-max-{i}" for i in range(1, 5)], "effort-dsf-tb21-pi": ["dsfgsq-iq1s-max"],
+    "effort-inkling-deepswe-pi": [f"{k}-xhigh-{i}" for k in ("inkling-iq1", "inkling-q2", "inkling-q8") for i in range(1, 5)],
+    "effort-inkling-tb21-pi": [f"{k}-xhigh" for k in ("inkling-iq1", "inkling-q2", "inkling-q8")],
+    "effort-qwen4-deepswe-pi": [f"{k}-xhigh-{i}" for k in _PR_Q4 for i in range(1, 5)],
+    "effort-qwen4-tb21-pi": [f"{k}-xhigh" for k in ("gsq-q3k", "gsq-q3kxl", "gsq-q3kxxs", "gsq-q4ks", "qwen4-exl3-16gb", "qwen4-exl3",
+                                                     "qwen4ora-2p6")],
+    "gap3-tb41-pi": ["qwen4ora-2p6-xhigh"], "gapnanb-tb41-pi": ["nanb43-q8", "nanb43-q4km"]}
+PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if PRUNED_1228_ROWS)
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
@@ -1047,7 +1082,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *RQ_1228_OFF,
             # GQX full runs wait for rq-probe (RQ_PROBE_GATE, above).
             *((k for r in RQ_GATED for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5))))
-              if RQ_PROBE_GATE else ()))
+              if RQ_PROBE_GATE else ()),
+            # 2026-12-28 ~13:10 (user: "...we can throw away low performing ones/not close to Pareto frontier from it"): rows off
+            # the Pareto frontiers and outside the top 30 leave the coverage push (PRUNED_1228 above).
+            *PRUNED_1228)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
