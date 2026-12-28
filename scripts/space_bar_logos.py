@@ -2,9 +2,11 @@
 
 Model maker (default): bars and logos follow the base model's maker (all NemoChonk rows get Mistral's orange and logo).
 Quant org: bars and logos follow the org that published the weights (Unsloth green, Atomic Chat black, ...).
-Two steps, each applied if its mark is not on the page yet: the bar charts (EDITS), then the Pareto scatters (PARETO_EDITS),
+Four steps, each applied if its mark is not on the page yet: the bar charts (EDITS), the Pareto scatters (PARETO_EDITS),
 where the switch replaces the "Colour by" chips of the run menus. The second step also hides the status line under the
-index chart unless a ranked run's DeepSWE score is not a Pi run.
+index chart unless a ranked run's DeepSWE score is not a Pi run. The third (FONT_EDITS) embeds the page's web font in
+downloaded chart images, which fell back to a wider font and clipped the longest run names.
+The fourth (GROUP_EDITS) groups the All runs table by base model by default.
 
 A patch at anchors of the current index.html (several sessions edit the page):
     python3 scripts/space_bar_logos.py IN.html OUT.html
@@ -16,6 +18,8 @@ from pathlib import Path
 
 MARK = "bar-logos-1228"
 PARETO_MARK = "pareto-switch-1228"
+FONT_MARK = "export-fonts-1228"
+GROUP_MARK = 'id="dsGroupBase" checked>'
 
 EDITS = [
     # The switch: styled as .ds-seg, under its own class, since the Bars / Columns handlers select every ".ds-seg button" of a card.
@@ -154,6 +158,40 @@ PARETO_EDITS = [
 ]
 
 
+FONT_EDITS = [
+    ("    const exportCard = async (card, btn) => {\n",
+     r"""    // export-fonts-1228: an SVG drawn as an image can't use the page's web fonts, and the fallback font is wider than the one the
+    // names were measured in. So the @font-face rules its text needs go into the SVG, with the font files inlined.
+    const fontFiles = new Map();
+    const getOnce = (url, read) => {
+      if (!fontFiles.has(url)) fontFiles.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return read(r); }).catch((e) => { fontFiles.delete(url); throw e; }));
+      return fontFiles.get(url);
+    };
+    const toDataUrl = async (r) => { const b = await r.blob(); return new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); }); };
+    const fontCss = async (svg) => {
+      const link = document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
+      if (!link) return '';
+      const texts = [...svg.querySelectorAll('text, tspan')].filter((t) => t.textContent.trim()), chars = [...new Set(texts.map((t) => t.textContent).join(''))].map((ch) => ch.codePointAt(0));
+      const families = texts.map((t) => getComputedStyle(t).fontFamily).join();
+      const rules = ((await getOnce(link.href, (r) => r.text())).match(/@font-face\s*{[^}]*}/g) || []).filter((f) => {
+        const fam = /font-family:\s*['"]?([^'";]+)/.exec(f), range = /unicode-range:\s*([^;}]+)/.exec(f);
+        return fam && families.includes(fam[1]) && (!range || range[1].split(',').some((u) => { const [a, b] = u.trim().slice(2).split('-').map((h) => parseInt(h, 16)); return chars.some((ch) => ch >= a && ch <= (b || a)); }));
+      });
+      return (await Promise.all(rules.map(async (f) => { const u = /url\(([^)]+)\)/.exec(f)[1].replace(/['"]/g, ''); return f.replace(/url\([^)]+\)/, `url(${await getOnce(u, toDataUrl)})`); }))).join('\n');
+    };
+    const exportCard = async (card, btn) => {
+"""),
+    ("        clone.setAttribute('width', W); clone.setAttribute('height', Hc);\n",
+     """        const css = await fontCss(svg).catch(() => '');   // fonts unreachable: the image still downloads, in the fallback font
+        if (css) { const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = css; clone.insertBefore(st, clone.firstChild); }
+        clone.setAttribute('width', W); clone.setAttribute('height', Hc);
+"""),
+]
+
+
+GROUP_EDITS = [('id="dsGroupBase">', GROUP_MARK)]
+
+
 def apply(s, edits):
     for old, new, *count in edits:
         n = s.count(old)
@@ -173,7 +211,7 @@ def flint_logo(s):
 
 
 def patch(s):
-    steps = [e for m, e in ((MARK, EDITS), (PARETO_MARK, PARETO_EDITS)) if m not in s]
+    steps = [e for m, e in ((MARK, EDITS), (PARETO_MARK, PARETO_EDITS), (FONT_MARK, FONT_EDITS), (GROUP_MARK, GROUP_EDITS)) if m not in s]
     if not steps:
         raise SystemExit("already patched")
     for edits in steps:
