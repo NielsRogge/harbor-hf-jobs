@@ -3547,3 +3547,29 @@ our main priority right now").
   That is about 75 h of full use at the caps. AutomationBench at top effort for every ranked GPU row (1 attempt) should be done
   about 2026-12-30; the long pole is the seven 2-GPU DeepSeek -max jobs, about 35 h each. 3 attempts: about 2027-01-01. The index
   definition is unchanged; adding AutomationBench to it is the user's call once coverage is complete.
+
+12:38 CHECK (2026-12-28, scheduled helper; scripts <scratchpad>/c1238_1228, tools from c0938_1228; no code PR, this note only).
+No queue change and no swap (another helper held swap.lock and installed the AutomationBench-first order, controller 6b3255bc).
+VERIFY (verify_1238.json, 12:39): PASS 18, WARN 6, FAIL 0, SKIP 2; H200 50/50, RTX 15/15; busy slots 64% (157/244, 61 jobs);
+queue 442 pending (H200 88 h, RTX 216 h); one controller, cycling; no idle jobs, no orphaned sandboxes; 2.8 queue order PASS.
+WARNs: 2.2 nemo-q4-gt repeats while unranked; 2.3 qwen4ora-2p6-xhigh no TB 2.1 yet; 2.6 hy41acu-adq5q4 / sabi15-q8 / flint
+tok/s; 3.3 sampling infos; 3.7 flint step caps, gap2-tb41-pi nemogsq-iq2xs one server crash (job predates PR #222, no
+LLAMA_CRASH_LOG), and NEW: api-dsf-max repeats (rq-rep2dsf / rq-rep3dsf, launched 11:56 on a pre-#222 GIT_REF) lost trials to
+OpenRouter upstream 429s: rep2-deepswe-pi-api-dsf-max-1 COMPLETED 27/57 scored (30 errored, all 429), rep3-deepswe-pi-api-dsf-
+max-2 COMPLETED 27/56 (29, all 429); task lists <scratchpad>/c1238_1228/<job id>.unscored.txt; the other four parts are still
+running with the same pattern. Their attempts 2-3 stay unpublished until complete (fix suite needed; reported to the orchestrator).
+PUBLISHED 2822b3c9 (parent 857a7361): TB 2.1 attempt 3 (88, 87, 88 scored) for Muse-Glimmer UD-Q5_K_XL 74.8 -> 75.9 (#12 -> #8),
+UD-Q5_K_M 74.95 -> 75.6 (#11 -> #9), GSQ-RCO IQ3_S 72.25 -> 73.3 (#19 -> #16); six rows between them down 1-2 places, scores
+unchanged. Full rebuild diffed against live: no other row changed except api-dsf-max, whose partial repeat runs the build listed
+(deepswe_runs / attempt_scored only; index unchanged): kept at its live row. TB 4.1: dsfgsq-iq2xxs done 49/50 (34.7), Muse Ora
+3.1bpw joins (gap2, 49/50, 30.6), later-attempt tasks. Ties rebuilt (changes next to the moved rows only); speed, results.json
+(GigaChat unscored_tasks kept), tb21 rows, index.html and methodology.html unchanged (maker colours kept). Memory guard ok;
+verify --only setup --publish-dir PASS 6, WARN 3, FAIL 0; page_check.js, check_ab.js and check_fam.js live: no errors (two
+hover overlaps next to the Q5_K_XL point on the time/tokens charts).
+AUTOMATIONBENCH: dry run 67/67 rows, identical to live (meta only): not republished.
+EFFORT RERUNS: nemo-q8-gt-max DeepSWE fix (effort-nemo-deepswe-pi-fix) still pending, so not ranked. dsf-q2kxl-max TB 2.1 77
+scored (running), DeepSWE pending. effort-qwen4-tb21-pi: 21 rows running, swift-fp8-xhigh done; quasar-q8-xhigh DeepSWE
+running. Hy4.1 Uncensored: DeepSWE parts all ended; TB 2.1 82 scored (running, well above 20%); not published.
+gap2-tb41-pi nemogsq-iq2xs (6b311f9b) still running (46/50 finished; unscored so far retro-console-soc (sandbox endpoint error),
+uefi-bootkit (503 Loading model)); hits its 24 h limit at ~14:24. GQX probe completed 12:02: gate stays closed (user: no new
+models). LOW SCORES (scan_all): none under 5%; no deferral, no cancels.
