@@ -3748,3 +3748,42 @@ is now "all 5 nemogsq-iq3s effort specs off"): controller 6b32a0c007e612fe866eef
 ORPHANED SANDBOXES: cancelled 16 CPU sandboxes. Each one's ID appears as "HF sandbox ready" in a cancelled orchestrator's log (4
 from TB 2.1, 4 from DeepSWE-1, 4 from DeepSWE-2), or it was created 2 s before relaunch 6b329d85 was cancelled with the same 4
 images its log was creating (4).
+
+### 2026-12-28 18:45 UTC: Unsloth Dynamic v3.5 Qwen4 quants queued (tier "ud35"); Puli 1.0 and Nanbeige Q6_K off
+
+USER (~17:40): "For Qwen4, Unsloth just published better quants: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF (blog:
+https://unsloth.ai/docs/basics/dynamic-3.0-ggufs/unsloth-dynamic-3.5-ggufs) I'd definitely include some as for a lot of people,
+Qwen4 is the best local model as it is faster (MoE)". This overrides the "no new model rows" rule for these quants only.
+- The v3.5 files REPLACED the old UD-* files in place: 11 quants, uploaded 12-28 14:15-14:21 UTC; README b068eecc at 15:43.
+  Q8_0, BF16 and MTP are unchanged. All old Qwen4 Unsloth index runs (12-18..12-28) served revision 3260a77d.
+- PR #251 pins GGUF_REVISION 3260a77d on the 8 old Unsloth Qwen4 rows (q4, q2, iq1, ud-q4-k-xl, ud-iq1-s, and the 3 xhigh
+  twins). qwen4-q8 is unpinned because its file is unchanged.
+- Three jobs that started before 14:15 run the old files: 6b3216d5, 6b3217c3, 6b3230e2. Verify 3.2 accepts their recorded
+  model_revision.
+- New rows, pinned at b068eecc, llama.cpp xhigh on RTX PRO 6000 with 4 slots, kept set:
+  - qwen4ud35-iq2xs (UD-IQ2_XS, 13.0 GB)
+  - qwen4ud35-iq3s (UD-IQ3_S, 18.4 GB)
+  - qwen4ud35-q4kxl (UD-Q4_K_XL, 25.1 GB)
+  - Each also has an 11.5 GB n-gram shard. Memory figures are in models.yaml.
+- Gate: check_template --row exits 0 for all 3. GGUF headers show the same architecture, tensor types and template as the old
+  files, so there was no separate probe. The TB 2.1 jobs carry LLAMA_PREBENCH_ARGS (tok/s at 1 and 4 in flight), with the
+  effort preflight in FAIL mode.
+- Queue: tier "ud35" right after the fix suites, before AutomationBench coverage (rules.QUEUE_ORDER; launch positions 551-568):
+  - ud35-deepswe-pi (4 parts x 3) and ud35-tb21-pi, then ab-pi-ud35.
+  - AB attempts 2/3 at the end of ab-pi-rep2/rep3.
+  - ud35-tb41-pi after tb41-pv2-rest.
+  - DeepSWE/TB 2.1 attempts 2/3 only if a row enters the top 30.
+  - About 432 RTX GPU-hours in all: DeepSWE 104, TB 2.1 41, AB 3 x 72, TB 4.1 70.
+  - SUITE_ROWS for ud35-tb21-pi / ud35-tb41-pi are empty until the runs finish.
+- Monitor: SUITE_NOTES "ud35" added (Space commit eb70f538). effort_table.json was unchanged.
+USER (~18:15): "Don't evaluate Puli 1.0, drop it from the queue". PR #252 adds puli30b and nanb43-q6k to OFF_QUEUE.
+- nanb43-q6k is unranked and was only deferred via LAST_ROWS; its Q8_0 and Q4_K_M siblings were pruned. Its one pending
+  spec (nanb-tb21-pi, our queue) is now off. It has no AB spec.
+- Puli 1.0's own suites are not submitted. Its 5 consolidated ora-puli-* keys come from another source's immutable,
+  digest-checked queue, which has no consolidation-time override. They have used their 3 tries, so they cannot launch again.
+Controllers: 6b32a79486e388ed32e67aa8 (ud35 swap, replacing 6b32a0c0), then 6b32ada207e612fe866efab0 (OFF swap, 262 specs).
+- Each swap: READY, Sources retired, one controller, request ~171 KiB.
+- After the swap: H200 50/50, RTX PRO 6000 15/15. One foreign l40s job (pwc-paper-markdown OCR app, not ours).
+- Scripts: $S/swap_ud35_1228*.sh and $S/swap_offq1228*.sh.
+- ETA: ~490 RTX GPU-hours are queued ahead of the tier, so the first ud35 launches are around 12-30 03:00 UTC and the first
+  TB 2.1 results around 12-30 evening.
