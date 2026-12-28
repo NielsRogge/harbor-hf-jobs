@@ -17,6 +17,7 @@ Score of a row, per benchmark:
   1. Attempt 1 is the runs the boards use (deepswe_runs / first_attempt_runs, in that order);
      attempt n >= 2 is rep<n>-deepswe-pi-<row>-<k> / rep<n>-tb21-pi-<row>, then its -fix reruns. Within an
      attempt the last run that scored a task wins.
+     A run is followed by the automatic reruns of its crashed tasks, <run>-auto<n> (scripts/auto_rerun.py).
   2. A task's score is its mean over the attempts that scored it. A repeat counts only once it has the first
      attempt's minimum of tasks scored (below): an unfinished one is skewed towards passes (3 to 5 points above
      attempt 1 on the same tasks over 16 partial repeats on 2026-12-24, about 0 over 21 full ones).

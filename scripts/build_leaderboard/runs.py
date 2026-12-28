@@ -179,13 +179,14 @@ DEEPSWE_ATTEMPT1 = [
 ]
 
 
+# Each run is followed by the automatic reruns of its crashed tasks, <run>-auto<n> (scripts/auto_rerun.py).
 def deepswe_runs(key: str, attempt: int, runs: RunIndex) -> list[str]:
     if attempt == 1:
-        return runs.expand(DEEPSWE_ATTEMPT1, key)
-    return runs.expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key)
+        return runs.with_reruns(runs.expand(DEEPSWE_ATTEMPT1, key))
+    return runs.with_reruns(runs.expand([f"rep{attempt}-deepswe-pi-{{k}}[n]", f"rep{attempt}-deepswe-pi-{{k}}-fix[n]"], key))
 
 
 def tb21_runs(key: str, first: str, attempt: int, runs: RunIndex) -> list[str]:
     if attempt == 1:
-        return [x for x in first_attempt_runs("tb21", key, first) if x in runs.names]
-    return runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key)
+        return runs.with_reruns([x for x in first_attempt_runs("tb21", key, first) if x in runs.names])
+    return runs.with_reruns(runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key))

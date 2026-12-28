@@ -80,7 +80,7 @@ class TestHandoff(unittest.TestCase):
                 patch.object(c, "read_sources", return_value=[active]), patch.object(c.time, "sleep", side_effect=StopIteration):
             with self.assertRaises(StopIteration):
                 c.serve(api)
-            cycle.assert_called_once_with(api, [], dry=True)
+            cycle.assert_called_once_with(api, [], dry=True, planner=None)
             api.cancel_job.assert_not_called()
 
     def test_capacity(self):

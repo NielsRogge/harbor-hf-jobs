@@ -61,6 +61,17 @@ class BuildIndexTest(unittest.TestCase):
         rows, _, _ = self.f.build()
         self.assertEqual(rows["qwen4-q4"]["deepswe"], round(100 * 40 / 113, 1))
 
+    def test_automatic_reruns_fill_crashed_tasks(self):
+        # 109 graded: unranked, until the -auto1 rerun of the four crashed tasks (scripts/auto_rerun.py) grades three
+        self.f.run("ds", "deepswe40-pi-qwen4-q8", set(DS), DS[:109])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0", set(TB), TB[:87])
+        self.assertEqual(self.f.build()[0]["qwen4-q8"]["status"], "incomplete")
+        self.f.run("ds", "deepswe40-pi-qwen4-q8-auto1", set(), DS[109:112])
+        self.f.run("tb", "tb21-pilot2-pi-qwen4-q8-0-auto1", set(TB), TB[87:])
+        r = self.f.build()[0]["qwen4-q8"]
+        self.assertEqual((r["status"], r["deepswe_scored"], r["deepswe_passed"], r["tb21_scored"]), ("official", 112, 109, 88))
+        self.assertEqual(r["deepswe_runs"], ["deepswe40-pi-qwen4-q8", "deepswe40-pi-qwen4-q8-auto1"])
+
     def test_repeats_are_averaged_per_task(self):
         self.f.run("ds", "deepswe40-pi-qwen4-q8", set(), DS)
         # attempt 2 in parts, and attempt 3 with one part only: not counted until it is complete

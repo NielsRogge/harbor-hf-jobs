@@ -12,6 +12,11 @@ PLAN.md lists what is queued and why.
   scripts/gpu_queue.py status SUITE...        # launched / pending per queued job
   scripts/gpu_queue.py run SUITE...           # controller loop (DRY_RUN=1: print, launch nothing)
   scripts/gpu_queue.py submit SUITE...        # run the controller itself as a CPU job (72h)
+  scripts/gpu_queue.py reruns SUITE|JOB_ID... # crashed tasks AUTO_RERUN=1 would rerun now, for suites or for the
+                                              # queue of a controller job (reads only, launches nothing)
+
+AUTO_RERUN=1 (default off) with run, submit or consolidate_queue.py stage: tasks lost to infrastructure failures
+run again by themselves once their job ends (scripts/auto_rerun.py), never for paid API rows or rows off or held.
 
 A spec is the exact `hf jobs run` that scripts/launch_job.sh would make (image, command, env,
 flavor, labels, exposed port), captured with a stand-in `hf` on PATH, so a queued run is launched
@@ -192,8 +197,20 @@ def launch(api, spec) -> str:
     return j.id
 
 
-def cycle(api, specs, dry=False) -> bool:
+def rerun_planner(api):
+    """The planner of reruns for crashed tasks, or None unless AUTO_RERUN=1 (scripts/auto_rerun.py)."""
+    if os.environ.get("AUTO_RERUN") != "1":
+        return None
+    from scripts import auto_rerun
+    return auto_rerun.Planner(auto_rerun.Hub(api), say, skip=auto_rerun.Skip.from_env())
+
+
+def cycle(api, specs, dry=False, planner=None) -> bool:
     used, by_queue = snapshot(api, specs)
+    if planner:
+        # Each rerun right after its own job's spec: it launches at its suite's place in the queue order (TB 4.1 last).
+        plan = planner.plan(specs, by_queue, state_of)
+        specs = [y for s in specs for y in (s, *plan.get(s["labels"]["queue"], []))]
     states = {s["labels"]["queue"]: state_of(s, by_queue) for s in specs}
     pending = [s for s in specs if states[s["labels"]["queue"]] == "pending"]
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
@@ -249,7 +266,7 @@ def cycle(api, specs, dry=False) -> bool:
                     continue
         if kind:
             used[kind] += n
-    return bool(pending) or any(v == "live" for v in states.values())
+    return bool(pending) or any(v == "live" for v in states.values()) or bool(planner and planner.unread)
 
 
 def main() -> None:
@@ -271,10 +288,30 @@ def main() -> None:
     elif cmd == "run":
         api = _api()
         dry = bool(os.environ.get("DRY_RUN"))
-        specs = load(args)
-        while cycle(api, specs, dry) and not dry:
+        specs, planner = load(args), rerun_planner(api)
+        while cycle(api, specs, dry, planner) and not dry:
             time.sleep(CYCLE)
         say("queue done" if not dry else "dry run done")
+    elif cmd == "reruns":
+        from scripts import auto_rerun
+        api, specs = _api(), []
+        for a in args:
+            if re.fullmatch(r"[0-9a-f]{24}", a):
+                env = api.inspect_job(namespace=NS, job_id=a).environment
+                specs += [s for q in json.loads(zlib.decompress(base64.b64decode(env["QUEUE_B64"]))).values() for s in q]
+            else:
+                specs += load([a])
+        _, by_queue = snapshot(api, specs)
+        planner = auto_rerun.Planner(auto_rerun.Hub(api), skip=auto_rerun.Skip.from_env())
+        plan = planner.plan(specs, by_queue, state_of)
+        for rs in plan.values():
+            for s in rs:
+                print(f"{s['labels']['queue']:48s} {state_of(s, by_queue):10s} {s.get('flavor'):16s} {s['env']['TASKS']}")
+        reasons: dict[str, int] = {}
+        for why in planner.skipped.values():
+            reasons[why.split(":")[0]] = reasons.get(why.split(":")[0], 0) + 1
+        print(f"ended specs never rerun (safeguards): {len(planner.skipped)}", reasons)
+        print(f"{sum(state_of(s, by_queue) == 'pending' for rs in plan.values() for s in rs)} rerun jobs to launch")
     elif cmd == "submit":
         api = _api()
         if controllers(api):
@@ -285,7 +322,17 @@ def main() -> None:
         _, by_queue = snapshot(api)
         if controllers(api):
             sys.exit("Another controller started during the history scan")
-        allq = {name: [s for s in q if state_of(s, by_queue) in ("pending", "live")] for name, q in allq.items()}
+        planner = rerun_planner(api)
+        if planner and planner.skip is None:
+            sys.exit("AUTO_RERUN=1 needs scripts/queue_suites.py for its off/held list")
+        reruns = planner.plan([s for q in allq.values() for s in q], by_queue, state_of) if planner else {}
+        if planner and planner.unread:
+            sys.exit("Could not read every results file: try again, or submit without AUTO_RERUN=1")
+
+        def open_(s):  # still to launch or running, or an ended job with such a rerun
+            return any(state_of(x, by_queue) in ("pending", "live") for x in [s, *reruns.get(s["labels"]["queue"], [])])
+
+        allq = {name: [s for s in q if open_(s)] for name, q in allq.items()}
         # One code archive (same GIT_REF) for every spec, sent once: Jobs refuses an env var over 128 KiB.
         codes = {json.dumps({k: v for k, v in s["env"].items() if k.startswith("CODE_B64_")}, sort_keys=True)
                  for q in allq.values() for s in q}
@@ -298,6 +345,16 @@ def main() -> None:
         assert len(packed) < 120_000, len(packed)
         env = {**shared, "QUEUE_B64": packed,
                "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)}
+        boot = ""
+        if planner:  # AUTO_RERUN=1: the planner's files (not in the job archive) and its off/held list ride along
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from consolidate_queue import BOOTSTRAP, pack
+            from scripts import auto_rerun
+            env.update({k: os.environ[k] for k in ("AUTO_RERUN", "AUTO_RERUN_ROUNDS") if os.environ.get(k)})
+            env["AUTO_RERUN_SKIP"] = planner.skip.pack()
+            env["CONTROLLER_FILES"] = pack(json.dumps({f: (ROOT / f).read_text() for f in auto_rerun.FILES}).encode())
+            boot = f' && cd /code && python -c "{BOOTSTRAP}"'
+
         print("specs to send:", {name: len(q) for name, q in allq.items()},
               f"request ~{len(json.dumps(env)) // 1024} KiB (archive {sum(map(len, shared.values()))}, queue {len(packed)} chars)")
         if len(json.dumps(env)) > 255_000:  # the command, labels and secret come on top; Jobs refuses > ~256 KiB
@@ -307,8 +364,8 @@ def main() -> None:
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
                         command=["bash", "-c", "pip -q install huggingface_hub && mkdir -p /code && "
                                  "for i in $(seq 0 99); do v=CODE_B64_$i; [ -n \"${!v:-}\" ] || break; printf '%s' \"${!v}\"; done"
-                                 " | base64 -d | tar -xJ -C /code "
-                                 f"&& python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
+                                 " | base64 -d | tar -xJ -C /code" + boot +
+                                 f" && python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
                         env=env,
                         secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                         labels={"gpu-queue-controller": "1", "queue-suites": "_".join(args)[:100]})

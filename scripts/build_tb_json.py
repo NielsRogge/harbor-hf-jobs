@@ -86,12 +86,14 @@ def build(board, running, results: Results | None = None):
         # 2026-12-21: jobs that hit the 24h limit were relaunched from scratch under the same run name, and the
         # relaunch's live sync replaced results/<run>.json. Each earlier job's last snapshot was restored from the
         # dataset history as results/<run>-seg<k>.json (scripts/tb41_segments.py); read them before the run itself.
-        runs = [y for x in runs for y in index.with_segments(x)]
+        # <run>-auto<n>: automatic reruns of a run's crashed tasks (scripts/auto_rerun.py), read right after it.
+        runs = [y for x in index.with_reruns(runs) for y in index.with_segments(x)]
         r2runs = index.with_segments(r2) if r2 else []
         # 2026-12-24: unfinished tasks of cancelled second attempts rerun as <r2>-fix[-<n>] (gpu_queue tb41-pv2-rest), read last.
         r2runs += [x for x in [f"{r2}-fix"] + [f"{r2}-fix-{n}" for n in range(1, 6)] if r2 and x in have]
-        reps = [[y for x in [rep] + [f"{rep}-fix"] + [f"{rep}-fix-{n}" for n in range(1, 6)] if x in have
-                 for y in index.with_segments(x)] for rep in later]
+        r2runs = index.with_reruns(r2runs)
+        reps = [index.with_reruns([y for x in [rep] + [f"{rep}-fix"] + [f"{rep}-fix-{n}" for n in range(1, 6)] if x in have
+                                   for y in index.with_segments(x)]) for rep in later]
         plan.append((r, runs, r2, [x for x in [r2runs] + reps if x], [rep for rep in [r2] + later if rep]))
 
     results.fetch({run for _, runs, _, later, _ in plan if runs for run in runs + [x for a in later for x in a]})
@@ -108,9 +110,9 @@ def build(board, running, results: Results | None = None):
         # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
         r[f"{p}_r1_mean"] = round(100 * statistics.mean(first_scores.values()), 1) if first_scores else None
         live = [x for x in runs if x in running]
-        # A -fix rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
+        # A -fix or -auto rerun of a row already scored keeps the row on the board (tb21_status rerunning), its tasks
         # re-graded as the rerun lands; a base run still going holds the row back.
-        base_live = [x for x in live if not re.search(r"-fix(-\d+)?$", x)]
+        base_live = [x for x in live if not re.search(r"-(fix(-\d+)?|auto\d+)$", x)]
         ok = len(first_scores) >= cfg["min_scored"] and not base_live
         r.update({f"{p}_score": None, f"{p}_scored": g.graded, f"{p}_total": cfg["total"], f"{p}_runs": runs + [x for a in later for x in a],
                   **{f"{p}_{k}": v for k, v in g.fields().items()}})

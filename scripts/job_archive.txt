@@ -24,6 +24,8 @@ harbor_hf
 # Read by grading/scoring and by gpu_queue.py build (TASKS is already in each spec)
 :(exclude)harbor_hf/benchmarks/server_error_trials.json
 :(exclude)harbor_hf/benchmarks/unparsed_reply_trials.json
+# Read by scripts/auto_rerun.py in the controller, which gets it in CONTROLLER_FILES (AUTO_RERUN=1 only)
+:(exclude)harbor_hf/benchmarks/tb21_scored_tasks.txt
 :(exclude)harbor_hf/benchmarks/subsets
 # The model catalog and deferred rows: read by scripts/queue_suites.py / queue_build.py and the board scripts, which run
 # where the queue is built (each spec already holds its env and defer flag), never in a job.

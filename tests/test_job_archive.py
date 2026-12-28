@@ -43,7 +43,9 @@ import job_archive  # noqa: E402
 
 # Imported by gpu_queue.py only for `build` and `list`, which run where the queue is built, never in the controller job
 # (it runs `gpu_queue.py run`), so they stay out of the archive.
-LOCAL_ONLY = {"scripts/queue_build.py", "scripts/queue_suites.py"}
+# scripts/auto_rerun.py: only with AUTO_RERUN=1, and then stage / submit send it to the controller (with grading.py and the
+# task lists it reads) in CONTROLLER_FILES, so the job archive stays as it is.
+LOCAL_ONLY = {"scripts/queue_build.py", "scripts/queue_suites.py", "scripts/auto_rerun.py"}
 
 
 def tree_ref() -> str:
