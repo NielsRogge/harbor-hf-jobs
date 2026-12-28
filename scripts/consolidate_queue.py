@@ -15,11 +15,15 @@ import zlib
 import gpu_queue as q
 
 # The standby consumes prepared specs, so it needs no suite definitions or model files.
-FILES = ("scripts/gpu_queue.py", "scripts/consolidate_queue.py")
+FILES = ("scripts/gpu_queue.py", "scripts/consolidate_queue.py", "scripts/live_queue.py")
 # Writes them, with the same layout, to the current directory.
 BOOTSTRAP = ("import base64,json,os,zlib,pathlib; "
              "[(p.parent.mkdir(parents=True, exist_ok=True), p.write_text(t)) for p, t in ((pathlib.Path(k), v) for k, v in "
              "json.loads(zlib.decompress(base64.b64decode(os.environ['CONTROLLER_FILES']))).items())]")
+
+
+# API rows (inference-provider jobs) run on a CPU orchestrator: the live queue holds such specs since 2026-12-24.
+CPU_WORKERS = ("cpu-basic", "cpu-upgrade")
 
 
 def pack(data):
@@ -49,7 +53,8 @@ def merge(sources):
                     raise ValueError(f"Duplicate queue key or result name: {key}, {name}")
                 if (spec["namespace"] != q.NS or spec["secrets"] != ["HF_TOKEN"]
                         or not spec["env"]["TRACES_REPO"].startswith("OpenEvals/")
-                        or not q.gpus(spec["flavor"])[0] or code.keys() & spec["env"].keys()):
+                        or not (q.gpus(spec["flavor"])[0] or spec["flavor"] in CPU_WORKERS)
+                        or code.keys() & spec["env"].keys()):
                     raise ValueError(f"Unsupported worker: {key}")
                 queues.setdefault(suite, []).append(spec)
                 archives[key] = code
@@ -82,6 +87,8 @@ def stage(api, ids, recover=False):
     # them once from immutable job metadata and verifies them before handoff.
     env = {"QUEUE_B64": pack(json.dumps(queues).encode()), "SOURCES": " ".join(ids),
            "DIGEST": digest(queues, archives), "CYCLE": "60", "H200_CAP": "50", "RTX_CAP": "15"}
+    from scripts.live_queue import controller_env
+    env.update(controller_env())
     files = FILES
     if os.environ.get("AUTO_RERUN") == "1":  # rerun crashed tasks (scripts/auto_rerun.py)
         from scripts import auto_rerun
@@ -92,7 +99,7 @@ def stage(api, ids, recover=False):
     if max(map(len, env.values())) > 120000 or len(json.dumps(env)) > 240000:
         raise ValueError("Queue exceeds HF Jobs payload limits")
     job = api.run_job(namespace=q.NS, image="python:3.12", flavor="cpu-basic", timeout="72h",
-                      command=["bash", "-ec", f'mkdir -p /code && cd /code && pip -q install huggingface_hub && python -c "{BOOTSTRAP}" '
+                      command=["bash", "-ec", f'mkdir -p /code && cd /code && pip -q install huggingface_hub cryptography && python -c "{BOOTSTRAP}" '
                                '&& python -u scripts/consolidate_queue.py serve'],
                       env=env, secrets={"HF_TOKEN": os.environ["HF_TOKEN"]},
                       labels={"gpu-queue-controller": "1", "queue-suites": "consolidated"})
@@ -114,7 +121,8 @@ def serve(api):
     specs, planner = restore(api), q.rerun_planner(api)
     me = os.environ["HF_JOB_ID"]
     sources = os.environ["SOURCES"].split()
-    q.cycle(api, specs, dry=True, planner=planner)
+    rt = q.runtime()
+    q.cycle(api, specs, dry=True, planner=planner, rt=rt)
     q.say("READY", len(specs), os.environ["DIGEST"])
     while True:
         try:
@@ -141,7 +149,7 @@ def serve(api):
         try:
             if q.controllers(api) != {me}:
                 q.say("Waiting for exclusive controller ownership")
-            elif not q.cycle(api, specs, planner=planner):
+            elif not q.cycle(api, specs, planner=planner, rt=rt):
                 q.say("queue done")
                 return
         except Exception as exc:

@@ -4001,3 +4001,28 @@ at 75 rows: NemoChonk MXFP4 max and Abliterated Q2 xhigh replace their high rows
 Checks: page_check live ok, check_ab ok, check_fam only the 3 known stale FAILs. Monitor Space dbec9957: -fix2 suites get the
 fix note. effort_table.json is unchanged.
 LOW SCORES: scan_all found nothing under 5%; no cancellations.
+### 2026-12-28 ~20:30 UTC: live queue controls (PR #261 + follow-up): acknowledged stop list, priorities, 60 s cycle
+USER (~20:10): "yes, merge #261 with those changes and deploy".
+- PR #261 (another coding agent, on top of the stop list, PR #258):
+  - an unreadable stop.json pauses new launches until it can be read; the 5-minute fallback to an empty list is gone;
+  - the controller logs `QUEUE_ACK <job> <revision>` once per control-dataset revision; `stop_list.py wait` returns on
+    it, and `stop_list.py cancel` waits for it first;
+  - `stop_list.py init` seeds stop.json; a missing file is an error;
+  - job history is cached and reconciled every 15 min (active jobs every cycle);
+  - `queues/<channel>.json` (channel = the controller job id) in OpenEvals/eval-queue-control holds priority overrides
+    and signed additions (scripts/live_queue.py, scripts/queue_control.py).
+- Follow-up (PR into #261):
+  - CYCLE defaults to 60 s (the consolidated controller is staged with CYCLE=60); STOP_LIST_MAX_AGE is 30 s;
+  - while paused, a loud `PAUSED: stop list unreadable since <t> UTC: <error>` line every cycle (also for an unusable
+    queues file);
+  - verify 1.3 WARNs on a pause longer than 10 min and when no QUEUE_ACK matches the current revision;
+  - the four-source deploy: consolidate_queue.merge accepts the CPU API specs (cpu-basic / cpu-upgrade, as the scratchpad
+    controller code did) and gpu_queue.controllers() ignores the Puli side controllers. From this swap on, the live
+    controller runs the REPO's gpu_queue.py / consolidate_queue.py / live_queue.py (staged from $S/wt), no longer
+    $S/cons/gpu_queue.py.
+- SIGNED ADDITIONS STAY OFF: no signing key is provisioned (no durable private place for one in these ephemeral sessions),
+  so the controller has no QUEUE_PUBLIC_KEY and rejects `add` entries. Adding work still goes through rebuilds and a swap
+  until a key has a durable home. Priority changes need no key:
+  `python scripts/queue_control.py priority <CONTROLLER_ID> <suite>__<key> high|normal|reset`, then `stop_list.py wait`.
+- The monitor Space still reads the embedded QUEUE_B64 manifest (no stop entries, priorities or additions); verify reads
+  the effective queue (scripts/queue_control.effective).

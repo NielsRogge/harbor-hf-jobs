@@ -3,7 +3,7 @@
 
 The list is stop.json in the PRIVATE dataset OpenEvals/eval-queue-control (gpu_queue.STOP_REPO). The controller
 (scripts/gpu_queue.py, also inside scripts/consolidate_queue.py serve) reads it before every launch round, so an entry
-takes effect within about a minute: a matching spec is never launched or relaunched. Running jobs are not touched;
+takes effect once acknowledged: a matching spec is never launched or relaunched. Running jobs are not touched;
 stop them with `cancel`.
 
   python scripts/stop_list.py show
@@ -22,7 +22,9 @@ part before "__"; a prefix matches the start of the key part or of the whole lab
 that finished its trials and is uploading or retrying its upload (unless --force), and lists the Harbor sandboxes each one
 started (--sandboxes cancels them too).
 
-Rebuilds are only needed to ADD work. At the next rebuild fold the entries into queue_suites.OFF_KEYS / OFF_QUEUE and remove
+Priority changes: scripts/queue_control.py priority. Signed additions stay off until a signing key has a durable home, so
+rebuilds are still needed to ADD work (docs/QUEUE_HANDOFF.md). At the next rebuild fold the entries into queue_suites.OFF_KEYS /
+OFF_QUEUE and remove
 them here. Every entry carries a reason and the UTC time it was added; uploads use parent_commit (no lost update).
 """
 from __future__ import annotations
@@ -31,6 +33,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,7 +53,8 @@ def api():
 
 def ensure_repo(a) -> None:
     """The control dataset exists, is private and is in OpenEvals (created private if missing)."""
-    assert q.STOP_REPO.startswith("OpenEvals/"), q.STOP_REPO
+    if not q.STOP_REPO.startswith("OpenEvals/"):
+        sys.exit("Expected OpenEvals dataset")
     from huggingface_hub.utils import RepositoryNotFoundError
     try:
         info = a.dataset_info(q.STOP_REPO)
@@ -63,7 +67,7 @@ def ensure_repo(a) -> None:
 
 def read(a) -> tuple[str, dict]:
     sha, data = q.stop_fetch_hub(a, None)
-    return sha, q.stop_normalize(data or {})
+    return sha, q.stop_normalize(data)
 
 
 def write(a, change, message: str, tries: int = 3) -> dict:
@@ -126,7 +130,7 @@ def cmd_add(a, args) -> None:
         return True
 
     write(a, change, f"stop list: add {kind[:-1]} {value} ({args.reason})")
-    print(f"stopped {kind[:-1]} {value}: the controller skips it from its next cycle (~1 min). "
+    print(f"Requested stop for {kind[:-1]} {value}. Check with scripts/stop_list.py wait. "
           f"Running jobs go on: `python scripts/stop_list.py cancel --{kind[:-1] if kind != 'prefixes' else 'prefix'} {value}`")
 
 
@@ -156,9 +160,45 @@ def uploading(lines: list[str]) -> str | None:
     return None
 
 
+def cmd_init(a, args):
+    """First setup only. Never replace a file after a local cache or transport failure."""
+    from huggingface_hub.errors import RemoteEntryNotFoundError
+    ensure_repo(a)
+    sha = a.dataset_info(q.STOP_REPO).sha
+    if not sha:
+        sys.exit("No parent revision")
+    try:
+        a.hf_hub_download(q.STOP_REPO, q.STOP_FILE, revision=sha, repo_type="dataset")
+    except RemoteEntryNotFoundError:
+        a.upload_file(path_or_fileobj=b"{}", path_in_repo=q.STOP_FILE, repo_id=q.STOP_REPO,
+                      repo_type="dataset", parent_commit=sha, commit_message="Initialize stop list")
+    cmd_show(a, args)
+
+
+def wait_ack(a, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        ids = q.controllers(a)
+        if len(ids) != 1:
+            sys.exit("Need exactly one active controller to confirm the revision")
+        job = next(iter(ids))
+        sha, data = read(a)
+        logs = a.fetch_job_logs(namespace=NS, job_id=job)
+        if any(line.rstrip().endswith(f"QUEUE_ACK {job} {sha}") for line in logs):
+            if q.controllers(a) == ids and a.dataset_info(q.STOP_REPO).sha == sha:
+                print(f"Acknowledged by {job} at {sha}")
+                return job, sha, data
+        if time.monotonic() >= deadline:
+            sys.exit("No acknowledgement for the current revision")
+        time.sleep(5)
+
+
 def cmd_cancel(a, args) -> None:
     kind, value = selector(args)
-    _, data = read(a)
+    if args.dry_run:
+        _, data = read(a)
+    else:
+        controller, sha, data = wait_ack(a, args.timeout)
     if value not in data[kind]:
         sys.exit(f"{kind[:-1]} {value} is not in the stop list: add it first (else the controller relaunches it)")
     only = {k: {} for k in q.STOP_KINDS}
@@ -175,6 +215,9 @@ def cmd_cancel(a, args) -> None:
         try:
             lines = list(a.fetch_job_logs(job_id=j.id, namespace=NS))
         except Exception as exc:  # noqa: BLE001
+            if not args.force:
+                print(f"SKIP {j.id}: cannot verify upload status")
+                continue
             lines = []
             print(f"  (log of {j.id} not read: {type(exc).__name__})")
         why = uploading(lines) if stage == "RUNNING" else None
@@ -189,6 +232,8 @@ def cmd_cancel(a, args) -> None:
         if args.dry_run:
             print(f"WOULD CANCEL {tag}")
         else:
+            if q.controllers(a) != {controller} or a.dataset_info(q.STOP_REPO).sha != sha:
+                sys.exit("Controller or control revision changed, recheck before cancelling")
             a.cancel_job(job_id=j.id, namespace=NS)
             print(f"CANCELLED {tag}")
         for s in mine:
@@ -232,6 +277,8 @@ def _parse(t):
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("init")
+    sub.add_parser("wait").add_argument("--timeout", type=int, default=180)
     for name in ("show", "add", "remove", "cancel"):
         sp = sub.add_parser(name)
         if name == "show":
@@ -243,11 +290,15 @@ def main(argv=None) -> None:
         if name == "add":
             sp.add_argument("--reason", required=True)
         if name == "cancel":
+            sp.add_argument("--timeout", type=int, default=180)
             sp.add_argument("--dry-run", action="store_true")
             sp.add_argument("--force", action="store_true", help="also cancel jobs that are uploading their results")
             sp.add_argument("--sandboxes", action="store_true", help="also cancel the sandboxes the jobs started")
     args = p.parse_args(argv)
-    {"show": cmd_show, "add": cmd_add, "remove": cmd_remove, "cancel": cmd_cancel}[args.cmd](api(), args)
+    if args.cmd == "wait":
+        wait_ack(api(), args.timeout)
+        return
+    {"init": cmd_init, "show": cmd_show, "add": cmd_add, "remove": cmd_remove, "cancel": cmd_cancel}[args.cmd](api(), args)
 
 
 if __name__ == "__main__":

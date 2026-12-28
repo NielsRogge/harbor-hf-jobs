@@ -63,8 +63,16 @@ class Ctx:
         self.queue, self.specs, self.states, self.by_queue = {}, [], {}, {}
         if len(self.controllers) == 1 and self.controllers[0]["env"].get("QUEUE_B64"):
             try:
-                self.queue = live.controller_queue(self.controllers[0]["env"])
-                self.specs = [s for v in self.queue.values() for s in v]
+                controller = self.controllers[0]
+                if controller["env"].get("QUEUE_CONTROL_VERSION") == "1":
+                    from scripts.queue_control import effective
+                    self.specs = effective(self.api, controller["id"])
+                    for spec in self.specs:
+                        suite = spec["labels"]["queue"].partition("__")[0]
+                        self.queue.setdefault(suite, []).append(spec)
+                else:
+                    self.queue = live.controller_queue(controller["env"])
+                    self.specs = [s for v in self.queue.values() for s in v]
                 self.states = live.spec_states(self.api, self.specs)
             except Exception as e:  # noqa: BLE001
                 self.errors.append(f"controller queue: {type(e).__name__}: {e}")
@@ -234,8 +242,22 @@ def check_controller(ctx: Ctx) -> Check:
         bad = [x for x in tail[-200:] if re.search(r"Traceback|Rechecking job history next cycle", x)]
         if bad:
             c.add(L.WARN, f"{len(bad)} error line(s) in the recent log, e.g. {bad[-1][:120]}")
+        for st, text in L.controls_verdict(tail, ctx.now) if env.get("QUEUE_CONTROL_VERSION") == "1" else []:
+            c.add(st, text)
     except Exception as e:  # noqa: BLE001
         c.add(L.WARN, f"could not read the controller log: {type(e).__name__}: {e}")
+    # Live controls (PR #261): the controller must have acknowledged the current stop.json / queues revision.
+    if env.get("QUEUE_CONTROL_VERSION") != "1":
+        c.add(L.WARN, "controller predates live controls (no QUEUE_CONTROL_VERSION=1): stop-list edits get no QUEUE_ACK")
+    else:
+        try:
+            from scripts import gpu_queue as gq
+            info = ctx.api.dataset_info(gq.STOP_REPO)
+            commits = ctx.api.list_repo_commits(gq.STOP_REPO, repo_type="dataset")
+            logs = live.log_lines(ctx.api, j["id"], timed=False)
+            c.add(*L.ack_verdict(logs, j["id"], info.sha, commits[0].created_at if commits else None, ctx.now))
+        except Exception as e:  # noqa: BLE001
+            c.add(L.WARN, f"could not check QUEUE_ACK: {type(e).__name__}: {e}")
     return c
 
 

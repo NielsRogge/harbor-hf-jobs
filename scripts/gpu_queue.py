@@ -56,7 +56,7 @@ sys.path.insert(0, str(ROOT))
 QUEUE_DIR = ROOT / "queue"
 NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
-CYCLE = int(os.environ.get("CYCLE", 180))
+CYCLE = int(os.environ.get("CYCLE", 60))  # 60 s (user-approved follow-up to PR #261, 2026-12-28)
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
 MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
@@ -95,15 +95,14 @@ def load(suites: list[str]) -> list[dict]:
 # Taking work off the queue without a rebuild or a controller swap (user, 2026-12-28 ~19:35: "yes, build the stop list").
 # The controller reads stop.json from a PRIVATE OpenEvals dataset before every launch round (STOP_LIST_MAX_AGE s at most
 # between reads; a read is one repo-info call unless the file changed). A spec it matches is "stopped": never launched or
-# relaunched, like an off spec. Edit it with scripts/stop_list.py (add / remove / show / cancel). Rebuilds are only needed
-# to ADD work; fold entries into queue_suites.OFF_KEYS / OFF_QUEUE at the next rebuild and remove them here.
+# relaunched, like an off spec. Edit it with scripts/stop_list.py (add / remove / show / cancel).
+# Fold entries into queue_suites.OFF_KEYS / OFF_QUEUE at the next rebuild and remove them here.
 #   {"rows": {"<row>": {"reason": ..., "added": "<UTC ISO>"}}, "keys": {"<suite>__<key>": {...}},
 #    "suites": {"<suite>": {...}}, "prefixes": {"<prefix of the row or of the queue key>": {...}}}
 STOP_REPO = os.environ.get("STOP_LIST_REPO", "OpenEvals/eval-queue-control")
 STOP_FILE = "stop.json"
 STOP_KINDS = ("rows", "keys", "suites", "prefixes")
-STOP_MAX_AGE = float(os.environ.get("STOP_LIST_MAX_AGE", 60))
-STOP_COLD_WAIT = float(os.environ.get("STOP_LIST_COLD_WAIT", 300))  # first start: launch nothing until read, at most this
+STOP_MAX_AGE = float(os.environ.get("STOP_LIST_MAX_AGE", 30))
 
 
 def stop_parts(queue: str) -> tuple[str, str, str]:
@@ -115,11 +114,11 @@ def stop_parts(queue: str) -> tuple[str, str, str]:
 
 def stop_normalize(data) -> dict:
     """stop.json -> {kind: {value: entry}}; a plain list of strings is accepted (entries without a reason)."""
-    if not isinstance(data, dict):
-        raise ValueError("stop.json is not a JSON object")
+    if not isinstance(data, dict) or data.keys() - {*STOP_KINDS, "comment"}:
+        raise ValueError("Expected a stop-list object with known fields")
     out = {}
     for kind in STOP_KINDS:
-        v = data.get(kind) or {}
+        v = data.get(kind, {})
         if isinstance(v, list):
             v = {str(x): {} for x in v}
         if not isinstance(v, dict):
@@ -142,31 +141,30 @@ def stop_match(stop: dict, queue: str) -> tuple[str, str, dict] | None:
 
 
 def stop_fetch_hub(api, known: str | None):
-    """(revision, data or None if unchanged). A missing file in the repo is an empty list; a missing repo is an error."""
-    from huggingface_hub.utils import EntryNotFoundError
-    sha = api.dataset_info(STOP_REPO).sha
-    if sha == known:
-        return sha, None
-    try:
-        path = api.hf_hub_download(STOP_REPO, STOP_FILE, repo_type="dataset", revision=sha)
-    except EntryNotFoundError:
-        return sha, {}
-    return sha, json.loads(Path(path).read_text())
+    """Only explicit initialization may treat a missing remote file as empty."""
+    info = api.dataset_info(STOP_REPO)
+    if not STOP_REPO.startswith("OpenEvals/") or not info.private or not info.sha:
+        raise ValueError("Expected private OpenEvals control dataset with a revision")
+    if info.sha == known:
+        return known, None
+    path = api.hf_hub_download(STOP_REPO, STOP_FILE, repo_type="dataset", revision=info.sha)
+    return info.sha, json.loads(Path(path).read_text())
 
 
 class StopList:
-    """The stop list as last read. A failed read keeps the last good list; until the first good read (cold start) the
-    controller launches nothing, for at most STOP_COLD_WAIT s, then goes on with an empty list (logged loudly)."""
+    """Preserve the last valid list and pause dispatch on failed reads."""
 
-    def __init__(self, api=None, fetch=None, clock=time.time, log=None):
+    def __init__(self, api=None, fetch=None, clock=time.monotonic, log=None):
         self.fetch = fetch or (lambda known: stop_fetch_hub(api, known))
         self.clock, self.log = clock, log or say
         self.data = {k: {} for k in STOP_KINDS}
         self.sha = None
-        self.loaded = False   # one good read (or the cold-start wait gave up)
+        self.loaded = False
         self.read_ok = False  # the last read succeeded
         self.first_try = self.last_try = None
         self.skipped: dict[str, str] = {}  # queue -> why, logged once each
+        self.error = None          # the last read error while reads fail
+        self.failing_since = None  # UTC time of the first failed read in the current failing streak
 
     def refresh(self, force: bool = False) -> None:
         now = self.clock()
@@ -176,6 +174,8 @@ class StopList:
         self.last_try = now
         try:
             sha, data = self.fetch(self.sha)
+            if not sha or (data is None and (not self.loaded or sha != self.sha)):
+                raise ValueError("Missing stop list")
             if data is not None:
                 data = stop_normalize(data)
                 n = sum(map(len, data.values()))
@@ -184,22 +184,17 @@ class StopList:
                              + " ".join(f"{k}={sorted(v)}" for k, v in data.items() if v))
                 self.data = data
             self.sha, self.loaded, self.read_ok = sha, True, True
+            self.error = self.failing_since = None
         except Exception as exc:  # noqa: BLE001 - keep the last good list
+            self.error = f"{type(exc).__name__}: {str(exc)[:160]}"
+            self.failing_since = self.failing_since or time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
             if self.read_ok or self.first_try == now:
                 self.log(f"STOP list read failed ({type(exc).__name__}: {str(exc)[:120]}); "
                          + ("keeping the last good list" if self.loaded else "launching nothing new until it is read"))
             self.read_ok = False
 
     def blocking(self) -> bool:
-        """Cold start: True while the list was never read and the wait has not run out."""
-        if self.loaded:
-            return False
-        if self.first_try is not None and self.clock() - self.first_try >= STOP_COLD_WAIT:
-            self.loaded = True
-            self.log("!" * 20 + f" STOP LIST UNREADABLE for {STOP_COLD_WAIT:.0f} s ({STOP_REPO}/{STOP_FILE}): "
-                     "going on with an EMPTY stop list " + "!" * 20)
-            return False
-        return True
+        return not self.read_ok
 
     def why(self, spec: dict) -> str | None:
         """Why this spec is stopped (logged once per key), else None (a release of a stopped key is logged)."""
@@ -242,33 +237,31 @@ def apply_stop(stop: StopList, specs, states: dict) -> int:
 ACTIVE = ["RUNNING", "SCHEDULING"]
 
 
+# Side controllers of other sessions (Puli) carry the controller label but own their own keys: not ours to wait for
+# (as in the live controller code since 2026-12-26).
+SIDE_CONTROLLERS = {"puli-tb21-pi_puli-deepswe-pi", "puli-tb21-pi", "puli-deepswe-pi"}
+
+
 def controllers(api):
-    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)}
+    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)
+            if (j.labels or {}).get("queue-suites") not in SIDE_CONTROLLERS}
 
 
-def snapshot(api, specs=()):
-    # All attempts for these benchmarks, including ended jobs. Skip unrelated sandbox history.
-    benches = {(s.get("labels") or {}).get("harbor-orchestrator") for s in specs}
-    if benches and None not in benches:
-        by_queue = {}
-        for bench in sorted(benches):
-            for j in api.list_jobs(namespace=NS, labels={"harbor-orchestrator": bench}):
-                key = (j.labels or {}).get("queue")
-                if key:
-                    by_queue.setdefault(key, []).append(j)
-        return live_gpus(api), by_queue
-    jobs = list(api.list_jobs(namespace=NS))
-    used = {"h200": 0, "rtx-pro-6000": 0}
-    by_queue: dict[str, list] = {}
-    for j in jobs:
-        q = (j.labels or {}).get("queue")
-        if q:
-            by_queue.setdefault(q, []).append(j)
-        if j.status.stage in ACTIVE and counts_toward_caps(j):
-            kind, n = gpus(j.flavor)
-            if kind:
-                used[kind] += n
-    return used, by_queue
+def snapshot(api, specs, *, count=True):
+    """Filter history by benchmark, falling back to exact keys for legacy specs."""
+    filters = set()
+    for spec in specs:
+        labels = spec["labels"]
+        bench = labels.get("harbor-orchestrator")
+        filters.add(("harbor-orchestrator", bench) if bench else ("queue", labels["queue"]))
+    by_queue, seen = {}, set()
+    for field, value in sorted(filters):
+        for j in api.list_jobs(namespace=NS, labels={field: value}):
+            key = (j.labels or {}).get("queue")
+            if key and j.id not in seen:
+                by_queue.setdefault(key, []).append(j)
+                seen.add(j.id)
+    return (live_gpus(api) if count else {}), by_queue
 
 
 def counts_toward_caps(job) -> bool:
@@ -277,9 +270,13 @@ def counts_toward_caps(job) -> bool:
 
 
 def live_gpus(api) -> dict[str, int]:
-    """GPUs of the running and scheduling jobs only: ~1 s, where snapshot() lists every past job (~2 min)."""
+    """Count running and scheduling jobs across the namespace."""
+    return gpu_counts(api.list_jobs(namespace=NS, status=ACTIVE))
+
+
+def gpu_counts(active):
     used = {k: 0 for k in CAPS}
-    for j in api.list_jobs(namespace=NS, status=ACTIVE):
+    for j in active:
         if not counts_toward_caps(j):
             continue
         kind, n = gpus(j.flavor)
@@ -353,10 +350,37 @@ def rerun_planner(api):
     return auto_rerun.Planner(auto_rerun.Hub(api), say, skip=auto_rerun.Skip.from_env())
 
 
-def cycle(api, specs, dry=False, planner=None) -> bool:
-    used, by_queue = snapshot(api, specs)
+def runtime():
+    from scripts.live_queue import Runtime
+    return Runtime(os.environ.get("QUEUE_CHANNEL") or os.environ.get("HF_JOB_ID"), os.getenv("QUEUE_PUBLIC_KEY", ""))
+
+
+def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
     stop = stop_list(api)
-    stop.refresh(force=True)  # every cycle (CYCLE s): a stop entry takes effect within about a minute
+    stop.refresh(force=True)
+    if stop.blocking():
+        if dry:
+            raise RuntimeError("Cannot validate queue without stop list")
+        # Loud, every cycle: verify 1.3 warns once this has lasted 10 min.
+        say(f"PAUSED: stop list unreadable since {stop.failing_since} UTC: {stop.error}; launching nothing new")
+        return True
+    revision = stop.sha
+    if rt and rt.channel:
+        try:
+            specs = rt.resolve(api, specs, revision, sys.modules[__name__])
+        except Exception as exc:  # noqa: BLE001 - a bad queues/<channel>.json pauses dispatch, loudly
+            if dry:
+                raise
+            say(f"PAUSED: live queue file queues/{rt.channel}.json at {str(revision)[:8]} unusable: "
+                f"{type(exc).__name__}: {str(exc)[:160]}; launching nothing new")
+            return True
+    if rt and not dry:
+        if rt.ack != revision and os.getenv("HF_JOB_ID"):
+            say("QUEUE_ACK", os.environ["HF_JOB_ID"], revision)
+            rt.ack = revision
+        used, by_queue = rt.history.snapshot(api, specs, sys.modules[__name__])
+    else:
+        used, by_queue = snapshot(api, specs)
     if planner:
         # Each rerun right after its own job's spec: it launches at its suite's place in the queue order (TB 4.1 last).
         # Stopped specs get no rerun either (safeguard b); a rerun's own key (-auto<n>) matches its spec's entry too.
@@ -368,9 +392,6 @@ def cycle(api, specs, dry=False, planner=None) -> bool:
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
         f"{sum(v not in ('live', 'pending') for v in states.values())} ended, {n_stop} stopped")
-    if not dry and stop.blocking():
-        say("STOP list not read yet (cold start): launching nothing this cycle")
-        return True
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
     # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for;
     # among the others, priority specs go first.
@@ -393,10 +414,6 @@ def cycle(api, specs, dry=False, planner=None) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
-        if not dry:
-            stop.refresh()  # re-read right before a launch if the last read is older than STOP_LIST_MAX_AGE
-            if stop.why(s):
-                continue
         if not dry and os.environ.get("QUEUE_B64") and controllers(api) != {os.environ["HF_JOB_ID"]}:
             say("Waiting for exclusive controller ownership")
             return True
@@ -411,7 +428,17 @@ def cycle(api, specs, dry=False, planner=None) -> bool:
         if dry:
             say("DRY launch", s["labels"]["queue"], s.get("flavor"))
         else:
-            jid = launch(api, s)
+            stop.refresh()
+            if stop.blocking() or stop.sha != revision:
+                return True  # rebuild the plan before dispatching under a different revision
+            try:
+                jid = launch(api, s)
+            except Exception:
+                if rt:
+                    rt.history.until = 0  # ambiguous POST: force reconciliation
+                raise
+            if rt:
+                rt.history.submitted.add(jid)
             say("launched", s["labels"]["queue"], s.get("flavor"), jid)
             if kind and used[kind] + n > CAPS[kind] - MARGIN:
                 # Someone else may have launched in the same seconds: never stay over a cap, give our GPUs back.
@@ -425,7 +452,9 @@ def cycle(api, specs, dry=False, planner=None) -> bool:
                     continue
         if kind:
             used[kind] += n
-    return bool(pending) or any(v == "live" for v in states.values()) or bool(planner and planner.unread)
+    # An explicitly named channel stays available to resume paused rows and accept new work.
+    return (bool(rt and os.getenv("QUEUE_CHANNEL")) or bool(pending) or any(v == "live" for v in states.values())
+            or bool(planner and planner.unread))
 
 
 def main() -> None:
@@ -439,8 +468,9 @@ def main() -> None:
             print(k, p, s)
     elif cmd == "status":
         api = _api()
-        _, by_queue = snapshot(api)
-        for s in load(args):
+        specs = load(args)
+        _, by_queue = snapshot(api, specs, count=False)
+        for s in specs:
             js = sorted(by_queue.get(s["labels"]["queue"], []), key=lambda j: j.created_at)
             print(f"{s['labels']['queue']:40s} {state_of(s, by_queue):10s} {s.get('flavor'):16s} "
                   + " ".join(f"{j.id}:{j.status.stage}" for j in js))
@@ -448,7 +478,15 @@ def main() -> None:
         api = _api()
         dry = bool(os.environ.get("DRY_RUN"))
         specs, planner = load(args), rerun_planner(api)
-        while cycle(api, specs, dry, planner) and not dry:
+        rt = runtime()
+        while True:
+            try:
+                if not cycle(api, specs, dry, planner, rt) or dry:
+                    break
+            except Exception as exc:
+                if dry or not os.getenv("HF_JOB_ID"):
+                    raise
+                say("Retrying after", type(exc).__name__)
             time.sleep(CYCLE)
         say("queue done" if not dry else "dry run done")
     elif cmd == "reruns":
@@ -460,7 +498,7 @@ def main() -> None:
                 specs += [s for q in json.loads(zlib.decompress(base64.b64decode(env["QUEUE_B64"]))).values() for s in q]
             else:
                 specs += load([a])
-        _, by_queue = snapshot(api, specs)
+        _, by_queue = snapshot(api, specs, count=False)
         planner = auto_rerun.Planner(auto_rerun.Hub(api), skip=auto_rerun.Skip.from_env())
         plan = planner.plan(specs, by_queue, state_of)
         for rs in plan.values():
@@ -478,7 +516,7 @@ def main() -> None:
         allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
         # Jobs refuse a request over ~256 KiB (2026-12-22: "request entity too large" at 275 KB), so send only the
         # specs still to launch or running: finished, timed-out and given-up keys are never launched again anyway.
-        _, by_queue = snapshot(api)
+        _, by_queue = snapshot(api, [s for rows in allq.values() for s in rows], count=False)
         if controllers(api):
             sys.exit("Another controller started during the history scan")
         planner = rerun_planner(api)
@@ -497,6 +535,12 @@ def main() -> None:
                  for q in allq.values() for s in q}
         assert len(codes) == 1, "specs built from different commits: rebuild them"
         shared = json.loads(codes.pop())
+        import io
+        import tarfile
+        archive = "".join(shared[f"CODE_B64_{i}"] for i in range(len(shared)))
+        with tarfile.open(fileobj=io.BytesIO(base64.b64decode(archive)), mode="r:xz") as tar:
+            if "scripts/live_queue.py" not in tar.getnames():
+                sys.exit("Controller archive predates live controls: rebuild specs or use a staged handoff")
         for q in allq.values():
             for s in q:
                 s["env"] = {k: v for k, v in s["env"].items() if not k.startswith("CODE_B64_")}
@@ -504,6 +548,8 @@ def main() -> None:
         assert len(packed) < 120_000, len(packed)
         env = {**shared, "QUEUE_B64": packed,
                "H200_CAP": str(CAPS["h200"]), "RTX_CAP": str(CAPS["rtx-pro-6000"]), "CYCLE": str(CYCLE)}
+        from scripts.live_queue import controller_env
+        env.update(controller_env())
         boot = ""
         if planner:  # AUTO_RERUN=1: the planner's files (not in the job archive) and its off/held list ride along
             sys.path.insert(0, str(ROOT / "scripts"))
@@ -521,7 +567,7 @@ def main() -> None:
         # The controller runs scripts/gpu_queue.py from the specs' own code archive (same GIT_REF), not a second
         # copy: with both, the request reached Jobs' ~256 KiB limit (2026-12-23).
         j = api.run_job(image="python:3.12", flavor="cpu-basic", timeout="72h", namespace=NS,
-                        command=["bash", "-c", "pip -q install huggingface_hub && mkdir -p /code && "
+                        command=["bash", "-c", "pip -q install huggingface_hub cryptography && mkdir -p /code && "
                                  "for i in $(seq 0 99); do v=CODE_B64_$i; [ -n \"${!v:-}\" ] || break; printf '%s' \"${!v}\"; done"
                                  " | base64 -d | tar -xJ -C /code" + boot +
                                  f" && python -u /code/scripts/gpu_queue.py run {' '.join(args)}"],
