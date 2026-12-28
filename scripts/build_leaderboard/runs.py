@@ -60,6 +60,17 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "effort-nemo-tb21-pi": {"nemo-mxfp4-max"}, "effort-dsf-tb21-pi": {"api-dsf-max"},
               "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"}}
 
+# Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
+# Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
+# minimum does not apply; TB 2.1's still does; rank_exception says why) and scripts/grade_results_json.py (the DeepSWE
+# board row). A user decision per row, never a default.
+# neutrino2 (user, 2026-12-28: "Give it a score of 0 and include it in the index"): its DeepSWE run was stopped early by
+# the user's decision on 2026-12-27 with 52 of 113 tasks graded, none passed; n2-deepswe is off the queue for good.
+DEEPSWE_UNGRADED_AS_FAILED: dict[str, str] = {
+    "neutrino2": "DeepSWE scored 0: the run was stopped early at 52 of 113 tasks graded with 0 passed; the remaining "
+                 "61 tasks are counted as failed.",
+}
+
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].

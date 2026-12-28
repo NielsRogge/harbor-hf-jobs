@@ -779,7 +779,7 @@
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
       board: {name: Neutrino-2, quant: 1.45 bpw, precision: 1-bit, org: FermionResearch, family: Inkling 2 Mini,
-              base_model: Inkling 2 Mini, repo: FermionResearch/Neutrino-2}
+              base_model: Inkling 2 Mini, repo: FermionResearch/Neutrino-2, deepswe_pi: true}
 
 # Space request #63 (user, 2026-12-25 ~21:00: "Queue #63"): ISTA-DASLab's GSQ-RCO GGUFs of NemoChonk-Nano-95B-A7B, served like
 # the nemo-*-gt rows: the llama.cpp b13464 NemoChonk build, the GGUF's own chat template (it keeps earlier turns' reasoning;
