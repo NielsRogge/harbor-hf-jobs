@@ -3606,3 +3606,17 @@ REMAINING (pending + half of live, GPU-h H200 / RTX): AB coverage 132/85, ab-eff
 1,069/805, ab-rep2 529/648, ab-rep3 529/648, TB 4.1 141/367. ETAs (65 GPUs with RTX spill onto H200): AB attempt 1 for all
 kept rows ~Dec 29 evening (last ab-pi-eff jobs launch within hours, ~24 h each); DeepSWE/TB 2.1 at 3 attempts for the top 30
 ~Dec 30-31; AB at 3 attempts ~Jan 1; TB 4.1 after.
+
+### 2026-12-28 ~14:30 UTC: automatic reruns of crashed tasks merged OFF (PR #235, supersedes #93)
+
+The user approved (~14:10): merge #93 with the feature switched off. #235 is #93 rebased by hand onto this branch. Nothing
+changed in the running controller (6b326756) or the queue, and `AUTO_RERUN` is not set anywhere. Turning it on is **the
+user's call**: at a controller handoff, `AUTO_RERUN=1 python scripts/consolidate_queue.py stage ...`, previewed first with
+`python scripts/gpu_queue.py reruns CONTROLLER_ID` (docs/QUEUE_HANDOFF.md). With it on, ungraded tasks of ended jobs rerun
+as `<job>-auto1`, then `-auto2`, and the builders read `-auto<n>` after the run. Safeguards (user-agreed):
+(a) never a spec that costs money, i.e. an API row served by an inference provider (PROVIDER / OpenRouter / router env, a
+non-local *BASE_URL, an api- key, or cpu-basic with no GPU); (b) never a spec that is off or held (OFF_KEYS incl. PRUNED_1228
+and RQ_REP_DSF_SERIAL, PRUNED_1228_ROWS, RQ_1228, breadchonk, OFF_QUEUE, HOLD_ROWS unbound-q4km-xhigh), sent as
+AUTO_RERUN_SKIP; no list, no reruns. Each rerun launches at its parent's queue position (TB 4.1 stays last) under the GPU caps.
+Preview at merge (launched nothing): 3 reruns (gap2-tb41-pi nemogsq-iq2s 8 tasks, rq-tb21-pi hy41acu-adq5q4 1, ora-puli-tb21-pi
+muse15ora-31bpw qemu-startup), 5 Puli 30B jobs HELD (no task finished), 1 skipped by (b) (ab-pi-rest__inkling-q8-xhigh).
