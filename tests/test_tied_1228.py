@@ -6,8 +6,9 @@ from harbor_hf.reasoning_effort import twin_base
 from scripts import queue_suites as q
 from scripts.verify import logic as L
 
-# never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15-q5kxl", "muse15-q5km", "muse15-nvfp4",
+# never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
+# tied only with a smaller row that is itself dropped (nemogsq-iq3s: better than the kept nemogsq-iq2xxs, correction 15:40)
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "nemogsq-iq3s", "muse15-q5kxl", "muse15-q5km", "muse15-nvfp4",
         "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
         "puli15", "lfm3-q80", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-fp8-xhigh", "ablit-q2", "swift-fp8", q.HY41ACU)
 
@@ -16,8 +17,8 @@ class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 21)
-        self.assertEqual(len(q.TIED_1228), 163)
+        self.assertEqual(len(q.TIED_1228_ROWS), 20)
+        self.assertEqual(len(q.TIED_1228), 145)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -52,9 +53,10 @@ class TiedTest(unittest.TestCase):
         skip = ar.Skip.from_queue_suites()
         self.assertLessEqual(set(q.TIED_1228_ROWS), skip.rows)
         self.assertLessEqual(set(q.TIED_1228), skip.keys)
-        for key in ("ab-pi-rest__nemogsq-iq3s-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
+        for key in ("ab-pi-rest__nemogsq-iq2xs-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
             self.assertTrue(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
-        for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5kxl"):
+        for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__nemogsq-iq3s-max", "rep2top-deepswe-pi__nemogsq-iq3s-max-1",
+                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5kxl"):
             self.assertIsNone(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
 
 
@@ -102,3 +104,16 @@ class TiedVerifyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TiedChainTest(unittest.TestCase):
+    def test_nemogsq_iq3s_work_is_back_on(self):
+        # dominated only by a KEPT smaller row: nemogsq-iq3s's 18 pending specs are not off
+        back = ["effort-nemo-tb21-pi__nemogsq-iq3s-max", *[f"effort-nemo-deepswe-pi__nemogsq-iq3s-max-{i}" for i in range(1, 5)],
+                "rep3-tb21-pi__nemogsq-iq3s", "rep2top-tb21-pi__nemogsq-iq3s-max", "rep3top-tb21-pi__nemogsq-iq3s-max",
+                *[f"rep{r}top-deepswe-pi__nemogsq-iq3s-max-{i}" for r in (2, 3) for i in range(1, 5)],
+                "ab-pi-rep2__nemogsq-iq3s-max", "ab-pi-rep3__nemogsq-iq3s-max"]
+        self.assertEqual(len(back), 18)
+        self.assertFalse(set(back) & set(q.TIED_1228))
+        self.assertFalse(set(back) & set(q.OFF_KEYS))
+        self.assertNotIn("nemogsq-iq3s", q.TIED_1228_ROWS)
