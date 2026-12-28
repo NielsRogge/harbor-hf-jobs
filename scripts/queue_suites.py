@@ -916,6 +916,16 @@ for _a in (2, 3):
         _eff = {k: (s, p) for f in ("nemo", "dsf") for k, s, p in SUITES[f"effort-{f}-{_b}-pi"]["rows"]}
         SUITES[f"rep{_a}top-{_b}-pi"] = dict(SUITES[f"effort-nemo-{_b}-pi"], priority=False, job_prefix=f"rep{_a}-{_b}-pi",
                                              rows=[(k, *_eff[k]) for k in REPEAT_TOP30_EFF])
+# 2026-12-28 12:38 check: api-dsf-max's repeat parts launched 11:56 on code before PR #222 (Pi's provider-429 retries) and lost
+# about half their trials to upstream 429s (ungraded). The tasks the finished parts left unscored rerun on current code, as the
+# boards read them: rep2-deepswe-pi-api-dsf-max-fix (attempt 2, part 1: 30 tasks, FIX_TASKS rep2dsf_deepswe_fix.json) and
+# rep3-deepswe-pi-api-dsf-max-fix (attempt 3, part 2: 29 tasks, rep3dsf_deepswe_fix.json); cpu-basic, 4 requests. ONE job at a
+# time against the provider's rate limit: the rep3 fix is held (RQ_REP_DSF_SERIAL, OFF_KEYS) until the rep2 fix has ended; the
+# next check turns it on. The still-running parts' unscored tasks follow later as -fix-2 (fix_part=2). Fix tier (priority).
+for _a in (2, 3):
+    SUITES[f"rq-rep{_a}dsf-deepswe-pi-fix"] = dict(SUITES[f"rq-rep{_a}dsf-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi",
+                                                  row_tasks=False, max_part=57, priority=True)
+RQ_REP_DSF_SERIAL = True
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
@@ -993,6 +1003,10 @@ for _a in (2, 3):
 # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
 # gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
 SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])
+# Hy4.1-flash Uncensored (user-requested, kept by the 2026-12-28 pruning): its TB 2.1 is well above 20% (82 scored), so its
+# TB 4.1 first attempt goes in the TB 4.1 stage (last in the order, user 2026-12-28 ~13:35), same serving as its TB 2.1 run.
+# Job gap3-tb41-pi-hy41acu-adq5q4.
+SUITES["gap3-tb41-pi"]["rows"] += [(k, s, 1) for k, s, _ in models.rows(HY41ACU)]
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -1102,7 +1116,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
               if RQ_PROBE_GATE else ()),
             # 2026-12-28 ~13:10 (user: "...we can throw away low performing ones/not close to Pareto frontier from it"): rows off
             # the Pareto frontiers and outside the top 30 leave the coverage push (PRUNED_1228 above).
-            *PRUNED_1228)
+            *PRUNED_1228,
+            # one api-dsf-max repeat fix at a time (provider rate limit): rep3's waits for rep2's (RQ_REP_DSF_SERIAL)
+            *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
