@@ -3426,3 +3426,35 @@ pwntools-tube-multiplexing, returns-validated-error-accumula*. NEXT CHECK: once 
 Running: effort-qwen4-tb21-pi (21 rows), effort-dsf-tb21-pi dsf-q2kxl-max.
 Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (72 trials scored); DeepSWE parts 1-4, 6, 7 ended, 5 and 8 running; not
 published. LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+
+2026-12-28 ~10:45-11:41 USER DECISION: QUEUE THE SPACE REQUESTS (user: "Yeah you can", the seven models of the 2026-12-28
+discussion review; helper, scripts <scratchpad>/req1228). PR #218 (rows, rq-probe, VLLM_PREBENCH_ARGS, memory, sampling), PR #219
+(effort-nemo-deepswe-pi-fix). Rows (models.yaml, revisions pinned, top effort; check_template exit 0 = keep; sampling ->
+rules.SAMPLING_CHECKED): sabi15-q4km (#82, sabicap Q4_K_M @ 87a26989, LoopRes build, H200, xhigh; min VRAM 43.4 / unified 44.1 /
+experts 0), qwen4ora-3p5 (#96, Ora 3.5bpw @ 9ec7eff2, RTX, xhigh; 21.6 / 34.1 / 12.56), muse15hadrian-iq3s (#58, Hadrian
+Compact-IQ3_S @ 4912bfa1, image llama.cpp b13119: same arch, llama4 pre-tokenizer, template and standard quant types as Ora
+3.1bpw, so no b13649 build; RTX, xhigh; 14.5 / 15.1 / 0 at 131k), qwen4sl-nvfp4 (#77, shardiolabs @ 220667f9, vLLM qwen4 image,
+RTX, xhigh), qwen4gqx-nvfp4fp8 (#87, GargantuaLabs GQX @ 17662b9a, ModelOpt MIXED_PRECISION, RTX, xhigh), breadchonk-mxfp4
+(#105, chleba @ 9679b113, served exactly as nemo-mxfp4-max (tekken/params identical to the base), H200, max). vLLM memory:
+vllm_memory.CHECKPOINTS. Licences: Apache 2.0; breadchonk Mistral 5 ecosystem licence s.3(a) allows internal evaluation.
+PROBES: shared with sibling rows (same engine, base model, template): sabi15-q4km <- sabi-probe/sabi15-q8, qwen4ora-3p5 <-
+qwen4ora-2p6, muse15hadrian-iq3s <- muse15ora-3p1, qwen4sl-nvfp4 <- nvfp4, breadchonk-mxfp4 <- nemo-mxfp4-max. GQX gets its own:
+rq-probe (job rq-probe-qwen4gqx-nvfp4fp8, 1 RTX, priority, bench_openai.py at 1/4 requests via VLLM_PREBENCH_ARGS + the 8
+sabi-probe TB 2.1 tasks). Its rq-* specs are OFF while queue_suites.RQ_PROBE_GATE is True. NEXT CHECK: when the probe ends and
+passes (loads, preflights keep/xhigh, no empty/unparsed replies, sane score vs nvfp4-xhigh, >= ~20 tok/s per request at 4), set
+RQ_PROBE_GATE = False (PR) and swap; if it fails, leave it off and report.
+NOT QUEUED: #24 RedHatAI/Qwen4-35B-A3B-NVFP4 @ 6d56278d: its chat_template.jinja is a generic "<|user|>" template (no tools, no
+thinking; check_template: strip) and tokenizer_config.json has none, so vLLM would not serve Qwen4's template; needs a vLLM
+served-template override + probe (user's call).
+FULL RUNS: rq-tb21-pi / rq-deepswe-pi (requests tier, 4 DeepSWE parts of the 113, ROW_TASKS row_tasks_rq.json += the six rows):
+25 specs launchable now (GQX's 5 gated). Est.: sabi15-q4km ~45 H200-h, breadchonk ~18 H200-h, ora 3.5 ~20, hadrian ~22, sl ~22,
+gqx ~22 RTX-h (+ probe ~1-2). TB 4.1 / AutomationBench later by the usual rules.
+NEMO-Q8 DEEPSWE FIX: part 4 (6b31a72d) COMPLETED; harbor_hf.scoring over parts 1-4 = 108/113, unscored exactly the 5 of
+<scratchpad>/effort_nemo_deepswe_fix.json -> effort-nemo-deepswe-pi-fix (job effort-nemo-deepswe-pi-nemo-q8-gt-max-fix, 1 H200,
+priority, pebble/pwntools on cpu-xl).
+SWAP swap_rq1228.sh (= swap_c0608.sh + PR #218/#219 head checks + rq1228 checks; hy41ac/c0608 adjacency checks accept the new
+suites) via swap_rq1228_run.sh (rq-probe built/submitted after hy41ac-probe; effort-nemo-deepswe-pi-fix after
+effort-nemo-tb21-pi-fix): NEW CONTROLLER 6b324a8ede475a52db2edf2c (dry 6b324a5fde475a52db2edee0; ~175 KiB, 362 specs), READY
+11:40:38, sources retired 11:40:54, one controller. Head included PR #220 (rq-rep*dsf suites: NOT in the submit list; their
+helper adds them). Later swap scripts: start from swap_rq1228.sh.
+MONITOR: effort_table.json rebuilt (+4 repos) and uploaded to OpenEvals/eval-jobs-monitor (beaf1df7, parent 29429292).
