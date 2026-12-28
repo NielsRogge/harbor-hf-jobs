@@ -58,6 +58,9 @@ API_PRICES = {"zai-org/GLM-5.4": (1.40, 0.26, 4.40), "deepseek-ai/DeepSeek-V4.1-
 
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
 EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest")
+# EXTRA_SUITES rows kept off the board until the user decides (PLAN.md 00:38 / 03:38 notes, 2026-12-28): the xhigh run may
+# use other weights than its high row (unpinned GGUF revision) and its sampling is unresolved.
+HOLD_ROWS = frozenset({"unbound-q4km-xhigh"})
 
 
 def rows_spec(extra: bool = True):
@@ -70,7 +73,7 @@ def rows_spec(extra: bool = True):
         have = {k for k, _, _ in out}
         for suite in EXTRA_SUITES:
             for e in suite_entries(suite):
-                if e["key"] not in have:
+                if e["key"] not in have and e["key"] not in HOLD_ROWS:
                     have.add(e["key"])
                     out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"]))
     return out
