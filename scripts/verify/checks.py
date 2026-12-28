@@ -68,7 +68,24 @@ class Ctx:
                 self.states = live.spec_states(self.api, self.specs)
             except Exception as e:  # noqa: BLE001
                 self.errors.append(f"controller queue: {type(e).__name__}: {e}")
-        step(f"controller queue read: {len(self.specs)} specs")
+        # The stop list (scripts/stop_list.py, read by the controller every cycle): stopped pending specs are OFF in this
+        # view, so 2.2 and 2.8 ignore them; 2.4 fails a running job launched after its key was stopped.
+        self.stop, self.stopped = None, set()
+        try:
+            from scripts import gpu_queue as gq
+            st = gq.StopList(self.api, log=lambda *a: None)
+            st.refresh(force=True)
+            if not st.loaded:
+                raise RuntimeError(f"{gq.STOP_REPO}/{gq.STOP_FILE} not readable")
+            self.stop = st.data
+            for s in self.specs:
+                k = s["labels"]["queue"]
+                if gq.stop_match(self.stop, k) and self.states.get(k) == "pending":
+                    self.states[k] = "off"
+                    self.stopped.add(k)
+        except Exception as e:  # noqa: BLE001
+            self.errors.append(f"stop list: {type(e).__name__}: {e}")
+        step(f"controller queue read: {len(self.specs)} specs ({len(self.stopped)} pending specs on the stop list)")
         # Eval jobs: Harbor orchestrators and AutomationBench runs (not sandboxes, not controllers).
         self.evals = [j for j in self.jobs if j["stage"] == "RUNNING" and not j["labels"].get("hf-sandbox")
                       and not j["labels"].get("gpu-queue-controller")
@@ -498,6 +515,20 @@ def check_off(ctx: Ctx) -> Check:
             c.add(L.FAIL, f"controller would launch {key} ({state}): {'; '.join(why)}")
         elif why and key in ctx.off_keys and not s.get("off") and state not in ("pending", "live"):
             c.add(L.INFO, f"{key}: off in the repo, {state} in the controller (not launchable)")
+    stop = getattr(ctx, "stop", None)
+    if stop is None:
+        c.add(L.WARN, "stop list (OpenEvals/eval-queue-control stop.json) not read")
+    else:
+        from scripts.stop_list import launched_after_stop
+        for j, st, why in launched_after_stop(stop, ctx.evals):
+            if st == "FAIL":
+                c.add(L.FAIL, f"RUNNING {ctx.label(j)} ({j['id'][:8]}) launched after its key was stopped: {why}")
+            else:
+                c.add(L.INFO, f"RUNNING {ctx.label(j)} ({j['id'][:8]}): on the stop list, launched before the entry ({why}); "
+                      f"`python scripts/stop_list.py cancel ...` to stop it")
+        n = sum(map(len, stop.values()))
+        c.add(L.INFO, f"stop list: {n} entries, {len(getattr(ctx, 'stopped', ()))} pending specs held off by it"
+              + (" (fold them into OFF_KEYS at the next rebuild)" if n else ""))
     if c.status == L.PASS:
         c.add(L.PASS, f"no running job or launchable spec is off the queue ({len(ctx.off_keys)} OFF_KEYS)")
     return c

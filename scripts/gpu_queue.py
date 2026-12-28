@@ -91,6 +91,154 @@ def load(suites: list[str]) -> list[dict]:
     return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
 
 
+# ---------------------------------------------------------------- stop list (begin)
+# Taking work off the queue without a rebuild or a controller swap (user, 2026-12-28 ~19:35: "yes, build the stop list").
+# The controller reads stop.json from a PRIVATE OpenEvals dataset before every launch round (STOP_LIST_MAX_AGE s at most
+# between reads; a read is one repo-info call unless the file changed). A spec it matches is "stopped": never launched or
+# relaunched, like an off spec. Edit it with scripts/stop_list.py (add / remove / show / cancel). Rebuilds are only needed
+# to ADD work; fold entries into queue_suites.OFF_KEYS / OFF_QUEUE at the next rebuild and remove them here.
+#   {"rows": {"<row>": {"reason": ..., "added": "<UTC ISO>"}}, "keys": {"<suite>__<key>": {...}},
+#    "suites": {"<suite>": {...}}, "prefixes": {"<prefix of the row or of the queue key>": {...}}}
+STOP_REPO = os.environ.get("STOP_LIST_REPO", "OpenEvals/eval-queue-control")
+STOP_FILE = "stop.json"
+STOP_KINDS = ("rows", "keys", "suites", "prefixes")
+STOP_MAX_AGE = float(os.environ.get("STOP_LIST_MAX_AGE", 60))
+STOP_COLD_WAIT = float(os.environ.get("STOP_LIST_COLD_WAIT", 300))  # first start: launch nothing until read, at most this
+
+
+def stop_parts(queue: str) -> tuple[str, str, str]:
+    """(suite, key, row) of a queue label: an auto-rerun's -auto<n> and a part's -<n> are stripped for the row."""
+    suite, _, key = queue.partition("__")
+    key = re.sub(r"-auto\d+$", "", key)
+    return suite, key, re.sub(r"-\d+$", "", key)
+
+
+def stop_normalize(data) -> dict:
+    """stop.json -> {kind: {value: entry}}; a plain list of strings is accepted (entries without a reason)."""
+    if not isinstance(data, dict):
+        raise ValueError("stop.json is not a JSON object")
+    out = {}
+    for kind in STOP_KINDS:
+        v = data.get(kind) or {}
+        if isinstance(v, list):
+            v = {str(x): {} for x in v}
+        if not isinstance(v, dict):
+            raise ValueError(f"stop.json: {kind} is not an object")
+        out[kind] = {str(k): (e if isinstance(e, dict) else {"reason": str(e)}) for k, e in v.items() if str(k)}
+    return out
+
+
+def stop_match(stop: dict, queue: str) -> tuple[str, str, dict] | None:
+    """(kind, value, entry) of the first stop entry that matches this queue label, else None."""
+    suite, key, row = stop_parts(queue)
+    full = f"{suite}__{key}"
+    for kind, hit in (("keys", lambda v: v in (queue, full)), ("suites", lambda v: v == suite),
+                      ("rows", lambda v: v in (key, row)),
+                      ("prefixes", lambda v: key.startswith(v) or queue.startswith(v))):
+        for v, e in (stop.get(kind) or {}).items():
+            if hit(v):
+                return kind, v, e
+    return None
+
+
+def stop_fetch_hub(api, known: str | None):
+    """(revision, data or None if unchanged). A missing file in the repo is an empty list; a missing repo is an error."""
+    from huggingface_hub.utils import EntryNotFoundError
+    sha = api.dataset_info(STOP_REPO).sha
+    if sha == known:
+        return sha, None
+    try:
+        path = api.hf_hub_download(STOP_REPO, STOP_FILE, repo_type="dataset", revision=sha)
+    except EntryNotFoundError:
+        return sha, {}
+    return sha, json.loads(Path(path).read_text())
+
+
+class StopList:
+    """The stop list as last read. A failed read keeps the last good list; until the first good read (cold start) the
+    controller launches nothing, for at most STOP_COLD_WAIT s, then goes on with an empty list (logged loudly)."""
+
+    def __init__(self, api=None, fetch=None, clock=time.time, log=None):
+        self.fetch = fetch or (lambda known: stop_fetch_hub(api, known))
+        self.clock, self.log = clock, log or say
+        self.data = {k: {} for k in STOP_KINDS}
+        self.sha = None
+        self.loaded = False   # one good read (or the cold-start wait gave up)
+        self.read_ok = False  # the last read succeeded
+        self.first_try = self.last_try = None
+        self.skipped: dict[str, str] = {}  # queue -> why, logged once each
+
+    def refresh(self, force: bool = False) -> None:
+        now = self.clock()
+        if not force and self.last_try is not None and now - self.last_try < STOP_MAX_AGE:
+            return
+        self.first_try = now if self.first_try is None else self.first_try
+        self.last_try = now
+        try:
+            sha, data = self.fetch(self.sha)
+            if data is not None:
+                data = stop_normalize(data)
+                n = sum(map(len, data.values()))
+                if data != self.data or not self.loaded:
+                    self.log(f"STOP list {STOP_REPO}@{str(sha)[:8]}: {n} entries "
+                             + " ".join(f"{k}={sorted(v)}" for k, v in data.items() if v))
+                self.data = data
+            self.sha, self.loaded, self.read_ok = sha, True, True
+        except Exception as exc:  # noqa: BLE001 - keep the last good list
+            if self.read_ok or self.first_try == now:
+                self.log(f"STOP list read failed ({type(exc).__name__}: {str(exc)[:120]}); "
+                         + ("keeping the last good list" if self.loaded else "launching nothing new until it is read"))
+            self.read_ok = False
+
+    def blocking(self) -> bool:
+        """Cold start: True while the list was never read and the wait has not run out."""
+        if self.loaded:
+            return False
+        if self.first_try is not None and self.clock() - self.first_try >= STOP_COLD_WAIT:
+            self.loaded = True
+            self.log("!" * 20 + f" STOP LIST UNREADABLE for {STOP_COLD_WAIT:.0f} s ({STOP_REPO}/{STOP_FILE}): "
+                     "going on with an EMPTY stop list " + "!" * 20)
+            return False
+        return True
+
+    def why(self, spec: dict) -> str | None:
+        """Why this spec is stopped (logged once per key), else None (a release of a stopped key is logged)."""
+        queue = spec["labels"]["queue"]
+        m = stop_match(self.data, queue)
+        if m is None:
+            if self.skipped.pop(queue, None) is not None:
+                self.log("STOP released", queue)
+            return None
+        kind, value, entry = m
+        why = f"stop list {kind[:-1]} {value}: {entry.get('reason') or 'no reason'} ({entry.get('added') or '?'})"
+        if self.skipped.get(queue) != why:
+            self.skipped[queue] = why
+            self.log("STOP skip", queue, "--", why)
+        return why
+
+
+STOP: StopList | None = None
+
+
+def stop_list(api) -> StopList:
+    global STOP
+    if STOP is None:
+        STOP = StopList(api)
+    return STOP
+
+
+def apply_stop(stop: StopList, specs, states: dict) -> int:
+    """Pending specs the stop list matches become "stopped" (never launched). Returns how many."""
+    n = 0
+    for s in specs:
+        q = s["labels"]["queue"]
+        if stop.why(s) and states.get(q) == "pending":
+            states[q] = "stopped"
+            n += 1
+    return n
+# ---------------------------------------------------------------- stop list (end)
+
+
 ACTIVE = ["RUNNING", "SCHEDULING"]
 
 
@@ -207,15 +355,22 @@ def rerun_planner(api):
 
 def cycle(api, specs, dry=False, planner=None) -> bool:
     used, by_queue = snapshot(api, specs)
+    stop = stop_list(api)
+    stop.refresh(force=True)  # every cycle (CYCLE s): a stop entry takes effect within about a minute
     if planner:
         # Each rerun right after its own job's spec: it launches at its suite's place in the queue order (TB 4.1 last).
-        plan = planner.plan(specs, by_queue, state_of)
+        # Stopped specs get no rerun either (safeguard b); a rerun's own key (-auto<n>) matches its spec's entry too.
+        plan = planner.plan([s for s in specs if not stop.why(s)], by_queue, state_of)
         specs = [y for s in specs for y in (s, *plan.get(s["labels"]["queue"], []))]
     states = {s["labels"]["queue"]: state_of(s, by_queue) for s in specs}
+    n_stop = apply_stop(stop, specs, states)
     pending = [s for s in specs if states[s["labels"]["queue"]] == "pending"]
     say(f"H200 {used['h200']}/{CAPS['h200']}  RTX {used['rtx-pro-6000']}/{CAPS['rtx-pro-6000']}  "
         f"queue: {sum(v == 'live' for v in states.values())} live, {len(pending)} pending, "
-        f"{sum(v not in ('live', 'pending') for v in states.values())} ended")
+        f"{sum(v not in ('live', 'pending') for v in states.values())} ended, {n_stop} stopped")
+    if not dry and stop.blocking():
+        say("STOP list not read yet (cold start): launching nothing this cycle")
+        return True
     reserved = set()  # GPU kinds a waiting priority job holds back from non-priority jobs
     # Deferred specs (rows under 5% on that benchmark, DEFERRED) go last, and only onto GPU kinds no other spec waits for;
     # among the others, priority specs go first.
@@ -238,6 +393,10 @@ def cycle(api, specs, dry=False, planner=None) -> bool:
             if s.get("priority"):
                 reserved.add(kind)
             continue  # a smaller job further down may still fit
+        if not dry:
+            stop.refresh()  # re-read right before a launch if the last read is older than STOP_LIST_MAX_AGE
+            if stop.why(s):
+                continue
         if not dry and os.environ.get("QUEUE_B64") and controllers(api) != {os.environ["HF_JOB_ID"]}:
             say("Waiting for exclusive controller ownership")
             return True
