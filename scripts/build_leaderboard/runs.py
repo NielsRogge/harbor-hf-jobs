@@ -52,8 +52,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Neutrino-2 (queued 2026-12-26 ~11:40): its TB 2.1 run (n2-tb21-pi-neutrino2) ended 2026-12-27 by 18:38 UTC
               # (87 of 88 scored); published at the 18:38 check. Its DeepSWE run was stopped early (user, 09:20): unranked.
               "n2-tb21-pi": {"neutrino2"},
-              # Effort reruns (2026-12-27): rows go on the board as each is published (none yet).
-              "effort-nemo-tb21-pi": set(), "effort-dsf-tb21-pi": set(), "effort-qwen4-tb21-pi": set(),
+              # Effort reruns (2026-12-27): rows go on the board as each is published. DeepSeek API at max (api-dsf-max;
+              # TB 2.1 + its 429 fix ended 23:40, DeepSWE parts + fixes 00:11) and Qwen4 API at xhigh (api-qwen4-xhigh2;
+              # DeepSWE 22:50, TB 2.1 00:47): published at the 2026-12-28 00:38 check.
+              "effort-nemo-tb21-pi": set(), "effort-dsf-tb21-pi": {"api-dsf-max"}, "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2"},
               "effort-inkling-tb21-pi": set()}
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "

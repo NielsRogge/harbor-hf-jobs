@@ -833,6 +833,15 @@ SUITES["effort-dsf-deepswe-pi-fix"] = dict(SUITES["effort-dsf-deepswe-pi"], fix=
 SUITES["effort-dsf-tb21-pi-fix"] = dict(SUITES["effort-dsf-tb21-pi"], fix=True, fix_prefix="effort-dsf-tb21-pi", priority=True,
                                         rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
                                               for k, s, p in SUITES["effort-dsf-tb21-pi"]["rows"] if k == "api-dsf-max"])
+# 2026-12-28 00:38 check: api-qwen4-xhigh2's DeepSWE parts (effort-qwen4-deepswe-pi-api-qwen4-xhigh2-1..4) ended with 108 of
+# 113 graded: 4 trials lost to "HF sandbox unreachable ... Your endpoint is in error" and 1 to a verifier timeout (4,500 s),
+# below the 110 the board needs. The 5 rerun here: FIX_TASKS={"api-qwen4-xhigh2": [5 tasks]}, one job
+# effort-qwen4-deepswe-pi-api-qwen4-xhigh2-fix (cpu-basic), read after the parts (runs.DEEPSWE_ATTEMPT1). Same model, provider,
+# effort (xhigh), requests and time limits; priority (fix tier).
+SUITES["effort-qwen4-deepswe-pi-fix"] = dict(SUITES["effort-qwen4-deepswe-pi"], fix=True, fix_prefix="effort-qwen4-deepswe-pi",
+                                             row_tasks=False, max_part=53, priority=True,
+                                             rows=[(k, s, p) for k, s, p in SUITES["effort-qwen4-deepswe-pi"]["rows"]
+                                                   if k == "api-qwen4-xhigh2"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
