@@ -3263,3 +3263,12 @@ after the base row's TB 2.1 run, so the xhigh twin may run other weights than th
 uses --temp 0.7 (we serve 1.0, as the base row). Left running; not to be published as the twin without a decision.
 LOW SCORES: none under 5% at the thresholds; no deferral, no cancels. IDLE: none. GPU H200 50/50, RTX 15/15; busy slots 63% (147/232).
 Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 23/88 trials done at 02:15 (21 pass), DeepSWE 8 parts running; publish + TB 4.1 when done.
+
+03:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 68% (167/244,
+61 jobs); queue 55.1 h (H200 40.2 h, RTX 105.1 h); no idle jobs, no orphaned sandboxes; controller 6b31c730 (386 specs), one, cycling.
+WARN 3.3 flint-q4, quasar-q2kxl-xhigh, qwen4-iq1-xhigh: cards (@ 3a53d35c, 894b53b5, 3260a77d) = serve_llama defaults ->
+rules.SAMPLING_CHECKED (PR #201); unbound-q4km-xhigh left for the user. WARN 2.6: hy41acu-adq5q4 DeepSWE parts 7-10 tok/s (expected);
+ab-pi-rest sabi15-q8 6.1 tok/s per request (long AutomationBench prompts, server healthy, tasks finishing): no action. WARN 3.7:
+effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): llama-server segfault 02:31 (exit 139), restarted, 4 trials ModelServerError
+(raman-fitting, regex-chess, reshard-c4-data, rstan-to-pystan); still running: when it ends, queue a small fix for those tasks if the
+row is not complete. WARN 3.5 (rep3-tb41 dsf-q2kxl, older commit) and 3.10 (provisional rows): by design. No swap, no cancels.
