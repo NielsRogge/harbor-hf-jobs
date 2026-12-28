@@ -228,6 +228,17 @@ SAMPLING_CHECKED = {
                        "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
     "swift-fp8-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
                         "b26b5795); card: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence 0, repetition 1.0"),
+    # Space requests queued 2026-12-28 (models.yaml RQ_1228 rows; cards at the pinned revisions). muse15hadrian-iq3s
+    # (LLAMA_SAMPLING "--temp 1.0 --top-p 0.95", the Muse rows' flags; its GGUF embeds top_k 64 = the card) and
+    # breadchonk-mxfp4 (VLLM_ARGS --override-generation-config, as nemo-mxfp4-max) set their own flags.
+    "sabi15-q4km": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
+                    "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20 (the Q4_K_M GGUF embeds the same)"),
+    "qwen4ora-3p5": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                     "Ora Qwen4 card @ 9ec7eff2: --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0"),
+    "qwen4sl-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                      "220667f9); card: none of its own (base Qwen4 thinking mode: the same)"),
+    "qwen4gqx-nvfp4fp8": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                          "17662b9a); card: no sampling flags in its vllm serve command (base Qwen4 thinking mode: the same)"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (

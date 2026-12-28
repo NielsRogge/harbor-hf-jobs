@@ -813,6 +813,11 @@
   board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
   rows:
     qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
+    # Space request #96 (user, 2026-12-28: "Yeah you can"): the repo's 3.5bpw build (15.49 GB on the GPU + the same 11.52 GB
+    # n-gram shard in system RAM), same template (sha1 475a3f0b) and engine as 2.6bpw, so it shares that row's runs as its probe.
+    # At Qwen4's top level, xhigh. Sampling: serve_llama defaults (rules.SAMPLING_CHECKED). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py, 262k): min_vram_gb 21.6, min_unified_gb 34.1 (12.54 GB input tensors), experts_gb 12.56.
+    qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
 
 # User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
 - env:
@@ -846,6 +851,68 @@
     # 4 x 262144 like the other rows: 96 GiB of f16 KV + 27 GiB of weights fit one H200 (never an RTX PRO 6000; the queue
     # only spills RTX -> H200). Apache 2.0.
     sabi15-q8: {env: {GGUF_QUANT: Q8_0, JOB_FLAVOR: h200}, board: {quant: Q8_0}}
+    # Space request #82 Q4_K_M (user, 2026-12-28: "Yeah you can"): 16.6 GB, same LoopRes build, template (sha1 08a763ee) and
+    # loopres metadata as Q8_0, so it shares sabi-probe. 4 x 262144 of f16 KV (103 GB) + weights: one H200, like Q8_0. Qwen3.8-27B's
+    # top level, xhigh (its template's default, set explicitly so the effort preflight checks it). Sampling: serve_llama defaults
+    # = the card (rules.SAMPLING_CHECKED). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py --kv sabi-noema-1.5, 262k): min_vram_gb 43.4, min_unified_gb 44.1, experts_gb 0 (dense).
+    sabi15-q4km: {env: {GGUF_QUANT: Q4_K_M, GGUF_REVISION: 87a26989f9ece8fe9fbecc7ebd5d74d12e40f6d0, JOB_FLAVOR: h200, REASONING_EFFORT: xhigh}, board: {quant: Q4_K_M}}
+
+# ---- Space requests queued 2026-12-28 (user: "Yeah you can", the seven models of the 2026-12-28 discussion review). New rows
+# run at their model's TOP effort level (rules.TOP_EFFORT). Revisions pinned (GQX and breadchonk changed on 2026-12-28).
+# #58 HadrianLabs Muse Glimmer 1.5 Compact-IQ3_S (11.8 GB; Apache 2.0). The card asks for llama.cpp b13649+ ("older ones may
+# not know Muse 1.5"); the image's b13119 already serves Muse 1.5, and this file has the same architecture, pre-tokenizer
+# (llama4), template (sha1 5bd09ac6) and only standard i/k-quant types as Ora 3.1bpw (muse15ora-3p1, b13119), so it runs on the
+# image and shares that row's runs as its probe. Sampling: the Muse rows' "--temp 1.0 --top-p 0.95" (card: + top-k 64).
+- env:
+    GGUF_REPO: HadrianLabs/Muse-Glimmer-1.5-30B-Hadrian-GGUF
+    GGUF_REVISION: 4912bfa19629f34bcf07adf484546b9a495b82de
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+  board: {name: Muse-Glimmer-1.5-30B Hadrian, org: HadrianLabs, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, deepswe_pi: true}
+  rows:
+    # Min. memory (scripts/gguf_memory.py --kv muse-glimmer-30b --ctx 131072): min_vram_gb 14.5, min_unified_gb 15.1, experts_gb 0.
+    muse15hadrian-iq3s: {env: {GGUF_QUANT: Compact-IQ3_S, REASONING_EFFORT: xhigh}, board: {quant: Compact-IQ3_S, precision: 3-bit}}
+# Qwen4-35B-A3B NVFP4 checkpoints on stock vLLM (the qwen4 image, as nvfp4), one RTX PRO 6000 each (Blackwell FP4), xhigh.
+# Sampling: vLLM --generation-config auto = each repo's generation_config.json (rules.SAMPLING_CHECKED).
+# #77 shardiolabs (ModelOpt NVFP4, byte-identical repack of
+# RadixArk's, 46.9 GB, Apache 2.0); #87 GargantuaLabs GQX (ModelOpt MIXED_PRECISION: NVFP4 experts in 26 layers, FP8 in 14 and
+# the n-gram table, 51.9 GB, Apache 2.0; the card names vllm/vllm-openai:qwen4). GQX is the only new checkpoint format: it gets
+# its own probe (rq-probe), and its full runs wait for it (RQ_PROBE_GATE in scripts/queue_suites.py). Both templates keep
+# earlier reasoning (check_template OK). Minimum memory: scripts/vllm_memory.py CHECKPOINTS.
+# Not queued: #24 RedHatAI/Qwen4-35B-A3B-NVFP4 @ 6d56278d ships a generic chat_template.jinja ("<|user|>...", no tools, no
+# thinking; check_template: strip) and none in tokenizer_config.json, so vLLM would serve it without Qwen4's template; it
+# needs a served-template override for vLLM rows (as LLAMA_CHAT_TEMPLATE / EXL3_TEMPLATE) and a probe first.
+- env: {N_CONCURRENT: 4, JOB_FLAVOR: rtx-pro-6000, REASONING_EFFORT: xhigh}
+  rows:
+    qwen4sl-nvfp4:
+      env: {VLLM_MODEL: shardiolabs/Qwen4-35B-A3B-NVFP4, VLLM_REVISION: 220667f9377351cc398e1a98baedcf38fbfb8b20}
+      board: {name: Qwen4 shardiolabs, org: shardiolabs, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: NVFP4, precision: FP4, deepswe_pi: true}
+    qwen4gqx-nvfp4fp8:
+      env: {VLLM_MODEL: GargantuaLabs/Qwen4-35B-A3B-GQX, VLLM_REVISION: 17662b9a347df48d50e6a1fbae425fa376fc0941}
+      board: {name: Qwen4 GQX, org: GargantuaLabs, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: NVFP4+FP8, precision: FP4, deepswe_pi: true}
+# #105 chleba breadchonk-nano-95b v4.0 (Mistral 5 ecosystem licence: s.3(a) allows internal evaluation/benchmarking): a
+# NemoChonk-Nano fine-tune merged into the BF16 matrices of shard 1; shards 2-4 (MXFP4 experts, vision, MTP) are the base's.
+# Same layout (consolidated-*.safetensors, params.json, tekken.json) as mistralai/NemoChonk-Nano-95B-A7B-Preview, so it is
+# served exactly like nemo-mxfp4-max (fork, image, kernels, MTP-3, sampling override) and shares its runs as its probe.
+# NemoChonk's top level, max. One H200. tekken.json and params.json identical to the base's (sha1 32077d34); check_template OK
+# (mistral_common: keep). Minimum memory: scripts/vllm_memory.py CHECKPOINTS (same bytes as the base checkpoint).
+- env:
+    VLLM_MODEL: chleba/breadchonk-nano-95b
+    VLLM_REVISION: 9679b1136a04594f7012672117ee5a6871471b77
+    VLLM_IMAGE: vllm/vllm-openai:nightly-c389fd6fa035d0f650b1ceb9e653d3a9dcbd1247
+    VLLM_DOWNLOAD: 1
+    VLLM_GIT_REPO: https://github.com/mistral/Mistral5-NemoChonk-Preview.git
+    VLLM_GIT_REF: "16916ca8d880553d3fa46e40715654c1b6d2f2c3"
+    VLLM_PRECOMPILED_COMMIT: "5443de9e975463966b139b7d0432f074b3f0cfc2"
+    VLLM_TOOL_PARSER: mistral
+    VLLM_ARGS: '--tokenizer-mode mistral --config-format mistral --load-format mistral --reasoning-parser mistral --speculative-config {"method":"mtp","num_speculative_tokens":3} --override-generation-config {"temperature":1.0,"top_p":1.0,"min_p":0.005}'
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: breadchonk-nano-95b, org: chleba, family: breadchonk, base_model: NemoChonk-Nano-95B-A7B, quant: MXFP4, deepswe_pi: true}
+  rows:
+    breadchonk-mxfp4: {env: {REASONING_EFFORT: max}}
 
 # ---- Effort reruns (user, 2026-12-27 ~20:45: rank each model at the HIGHEST reasoning effort its developer officially
 # supports, every quant of a model at the same level; index v0.2). Each row below is its base row (named in the

@@ -18,6 +18,8 @@
 #                     https://github.com/mistral/Mistral5-NemoChonk-Preview), at VLLM_GIT_REF (default: its head),
 #                     with the precompiled kernels of vLLM commit VLLM_PRECOMPILED_COMMIT (no CUDA build); a ref that is
 #                     on no branch (a pull request's head commit) is fetched by name
+#   VLLM_PREBENCH_ARGS  run scripts/bench_openai.py with these options (e.g. "--concurrency|1,4") against the server
+#                     before the benchmark ("|" separates words), as LLAMA_PREBENCH_ARGS in serve_llama.sh (probes)
 # plus everything scripts/run_benchmark.sh takes (BENCHMARK, TASKS, N_ATTEMPTS, ...).
 set -euo pipefail
 : "${VLLM_MODEL:?Set VLLM_MODEL}"
@@ -104,6 +106,13 @@ grep -E "Powered by|Loading weights took|model weights took|KV cache|Maximum con
 # Every VLLM_METRICS_INTERVAL seconds (default 300; 0 = off): vLLM's own throughput log lines.
 ( interval="${VLLM_METRICS_INTERVAL:-300}"; [[ "$interval" -gt 0 ]] || exit 0
   while kill -0 "$SERVER_PID" 2>/dev/null; do sleep "$interval"; grep "throughput" "$LOG" | tail -1; done ) &
+
+if [[ -n "${VLLM_PREBENCH_ARGS:-}" ]]; then
+  echo "--- bench_openai.py before the benchmark: $VLLM_PREBENCH_ARGS ---"
+  # shellcheck disable=SC2046
+  timeout 2h python3 "$REPO_ROOT/scripts/bench_openai.py" --model "$ALIAS" --url "http://127.0.0.1:$PORT" \
+    $(tr '|' ' ' <<<"$VLLM_PREBENCH_ARGS") || echo "bench_openai.py failed (exit $?); running the benchmark anyway"
+fi
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=vllm
 export PATH="${HARBOR_VENV:+$HARBOR_VENV/bin:}$PATH"
