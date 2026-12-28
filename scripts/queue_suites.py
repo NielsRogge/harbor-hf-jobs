@@ -639,6 +639,9 @@ SUITES["rq-probe"] = dict(SUITES["sabi-probe"], rows=[
     for k, s, p in models.rows("qwen4gqx-nvfp4fp8")])
 RQ_PROBE_GATE = True
 RQ_GATED = ("qwen4gqx-nvfp4fp8",)
+# Off the queue (user, 2026-12-28 ~12:05: stop adding models; OFF_KEYS below): every RQ_1228 spec and the GQX probe.
+RQ_1228_OFF = (*(k for r in RQ_1228 for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5)))),
+               "rq-probe__qwen4gqx-nvfp4fp8")
 _N2 = models.rows("neutrino2")
 SUITES["n2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_N2, priority=False)
 SUITES["n2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_N2, priority=False)
@@ -931,8 +934,48 @@ AB_REST = [AB_REST_EFFORT.get(k, k) for k in AB_REST if k not in AB_REST_DROPPED
 # until they are ranked. Held by the same probe gate as their rq-* specs.
 AB_REST_REQUESTS = (HY41ACU,)
 AB_REST += list(AB_REST_REQUESTS)
-SUITES["ab-pi-rest"] = dict(SUITES["ab-pi-top30"], rows=sorted(
-    [(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_REST)], key=_ab_order))
+# 2026-12-28 ~12:05 (user: AutomationBench into the index is the main priority): ab-pi-rest runs in index order (AB_REST is
+# index order), so the highest-ranked rows without an AutomationBench score go first; it was sorted by flavor before.
+SUITES["ab-pi-rest"] = dict(SUITES["ab-pi-top30"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_REST)])
+# AutomationBench into the index (user, 2026-12-28 ~12:05: "We should also stop adding more models ... we need to evaluate all
+# existing models on the benchmarks we have, ensure we can include AutomationBench in the index. That should be our main
+# priority right now"). The 00:38 analysis: every ranked row needs AutomationBench at its TOP effort (index v0.2 policy), 300/300,
+# with 2-3 attempts (top-30 reliability ~0.5 with one). Same terms as ab-pi-rest (AGENT=pi, the 300-task subset, the 50-response
+# cap, string arguments where the vLLM tool parser needs them, private OpenEvals/automationbench-local-results, JOB_TIMEOUT 48h,
+# not priority), each row on its index serving at top effort: the models.yaml effort twin (<row>-max / -xhigh) for a
+# provisional row, else the row itself. Slots as ab-pi-top30 (_ab_settings). Rows in live index order (index.json @ 2026-12-28
+# 12:03). Left out: unbound-q4km (its xhigh twin is held off every board for the user), sa27-* (OFF_QUEUE), neutrino2 (DeepSWE
+# stopped by the user; AutomationBench for it is the user's call), and API rows (provider cost: api-dsf-max at max ~$15-20,
+# api-glm54 ~$54 per attempt, api-qwen4-xhigh2 / api-inkling-xhigh cost not recorded; each needs the user above ~$10).
+# - ab-pi-eff: top-effort reruns of the rows whose AutomationBench ran at high (AB_KEPT_HIGH, AB_REST_LAUNCHED_HIGH; tcap-fp8 is
+#   unranked and its xhigh twin already ran). Supersedes "keep the AutomationBench high rows" (2026-12-27 ~21:45) for the
+#   index: those high runs stay as unranked extras. Jobs ab-pi-eff-<twin>.
+# - ab-pi-rep2 / ab-pi-rep3: AutomationBench attempts 2 and 3 for every ranked row (same spec as its top-effort attempt 1).
+#   Jobs ab-pi-rep2-<row> / ab-pi-rep3-<row>.
+AB_IDX_TOP = ["dsf-q2kxl-max", "dsf-iq1s-max", "dsf-iq2xxs-max", "nemo-q4-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max",
+              "nemo-q8-gt-max", "muse15-q8", "nemogsq-iq3s-max", "muse15-q5km", "muse15-q5kxl", "muse15-nvfp4",
+              "nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "muse15ora-2p5", "dsfgsq-iq1m-max", "muse15ora-3p1", "muse15gsq-iq3s",
+              "muse15meta-nvfp4", "muse15ac-q8", "hy41f-int4", "muse15ac-q4km", "muse15-q4", "muse15gsq-iq3xxs",
+              "nemogsq-iq2s-max", "nemogsq-iq2xxs-max", "muse15mag-iq3xxs", "muse15gsq-iq2xs", "muse15gsq-iq2s",
+              "muse15ac-iq3srco", "q38fn-q4", "q38fn-q2", "dsfgsq-iq1s-max", "muse15ac-iq3xxs", "nvfp4-xhigh", "quasar-q8-xhigh",
+              "qwen4-q8-xhigh", "muse15ac-iq2xxsrm", "tcap-fp8-xhigh", "tcap-nvfp4-xhigh", "qwen4-exl3-xhigh", "gsq-iq3xxs-xhigh",
+              "ablit-q2-xhigh", "gsq-q3kxl-xhigh", "muse15mag-iq2xxs", "quasar-q4xl-xhigh", "gsq-iq3s-xhigh", "swift-fp8-xhigh",
+              "quasar-q4km-xhigh", "ablit-q4-xhigh", "qwen4-q4-xhigh", "gsq-q4ks-xhigh", "qwen4ora-2p6-xhigh",
+              "qwen4-exl3-16gb-xhigh", "qwen4-q2-xhigh", "gsq-q3k-xhigh", "gsq-q2kxl-xhigh", "tcap-q4km-xhigh",
+              "quasar-iq3s-xhigh", "tcap-q8-xhigh", "q38fn-iq1", "qwen4-piad-q8-xhigh", "swift-q4-xhigh", "quasar-iq2s-xhigh",
+              "gsq-iq2s-xhigh", "sabi15-q8", "gsq-q3kxxs-xhigh", "quasar-q2kxl-xhigh", "inkling-q4-xhigh", "inkling-q8-xhigh",
+              "muse15ac-gsqiq2xxss", "qwen4-iq1-xhigh", "inkling-q2-xhigh", "flint-q4", "inkling-iq1-xhigh",
+              "quasar-iq1s-xhigh", "nanb43-bf16v", "flint-q8", "flint-q2", "nanb43-q8", "flint-iq1m", "nanb43-q4km", "puli15",
+              "lfm3-q80", "muse15ac-iq2xxs", "lfm3-bf16", "lfm3-qadq40", "lfm3-nvfp4", "lfm3-q4km"]  # live index order, top effort
+_AB_HIGH = set(AB_KEPT_HIGH["ab-pi-top30"]) | set(AB_KEPT_HIGH["ab-pi-probe"]) | set(AB_REST_LAUNCHED_HIGH)
+AB_EFF = [k for k in AB_IDX_TOP if EFFORT_BASE.get(k) in _AB_HIGH]
+SUITES["ab-pi-eff"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_EFF)])
+for _a in (2, 3):
+    SUITES[f"ab-pi-rep{_a}"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1)
+                                                               for k, s, _ in models.rows(*AB_IDX_TOP)])
+# TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
+# gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
+SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
@@ -998,6 +1041,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # Hy4.1-flash Uncensored full runs wait for their probe (HY41ACU_PROBE_GATE, above).
             *((f"rq-tb21-pi__{HY41ACU}", *(f"rq-deepswe-pi__{HY41ACU}-{i}" for i in range(1, 9)), f"ab-pi-rest__{HY41ACU}")
               if HY41ACU_PROBE_GATE else ()),
+            # 2026-12-28 ~12:05 (user: "We should also stop adding more models, like .../chleba/breadchonk-nano-95b (absolutely no
+            # need to evaluate that one) ... That should be our main priority right now"): the six RQ_1228 rows and GQX's probe
+            # are off the queue. None had started a full run; the probe had just completed. Rows stay in models.yaml.
+            *RQ_1228_OFF,
             # GQX full runs wait for rq-probe (RQ_PROBE_GATE, above).
             *((k for r in RQ_GATED for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5))))
               if RQ_PROBE_GATE else ()))

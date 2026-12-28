@@ -50,14 +50,13 @@ class Requests1228Test(unittest.TestCase):
             self.assertTrue(set(ROWS) <= set(keys), suite)
             self.assertTrue(re.search(dict(R.QUEUE_ORDER)["requests"], suite))
         self.assertNotIn("qwen4rh-nvfp4", [r[0] for r in q.SUITES["rq-tb21-pi"]["rows"]])
-        held = {"rq-tb21-pi__qwen4gqx-nvfp4fp8", *(f"rq-deepswe-pi__qwen4gqx-nvfp4fp8-{i}" for i in range(1, 5))}
-        self.assertEqual(held <= set(q.OFF_KEYS), q.RQ_PROBE_GATE)
-        if not q.RQ_PROBE_GATE:
-            self.assertFalse(held & set(q.OFF_KEYS))
-        others = {f"rq-tb21-pi__{k}" for k in ROWS if k != "qwen4gqx-nvfp4fp8"}
-        self.assertFalse(others & set(q.OFF_KEYS))
-        for k in ROWS:  # not queued on AutomationBench or TB 4.1 yet
-            self.assertNotIn(k, [r[0] for r in q.SUITES["ab-pi-rest"]["rows"]])
+        # user 2026-12-28 ~12:05: no new models; every RQ_1228 spec and the GQX probe are off the queue
+        off = {"rq-probe__qwen4gqx-nvfp4fp8", *(f"rq-tb21-pi__{k}" for k in ROWS),
+               *(f"rq-deepswe-pi__{k}-{i}" for k in ROWS for i in range(1, 5))}
+        self.assertLessEqual(off, set(q.OFF_KEYS))
+        for k in ROWS:  # not queued on AutomationBench or TB 4.1
+            for s in ("ab-pi-rest", "ab-pi-eff", "ab-pi-rep2", "ab-pi-rep3", "gap3-tb41-pi"):
+                self.assertNotIn(k, [r[0] for r in q.SUITES[s]["rows"]], s)
 
     def test_gqx_probe_is_one_diagnostic_rtx_job_with_the_vllm_prebench(self):
         from scripts.queue_suites import SABI_PROBE_TASKS, SUITES, parse_settings

@@ -892,6 +892,11 @@
     qwen4gqx-nvfp4fp8:
       env: {VLLM_MODEL: GargantuaLabs/Qwen4-35B-A3B-GQX, VLLM_REVISION: 17662b9a347df48d50e6a1fbae425fa376fc0941}
       board: {name: Qwen4 GQX, org: GargantuaLabs, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: NVFP4+FP8, precision: FP4, deepswe_pi: true}
+# 2026-12-28 ~12:05 (user: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
+# (absolutely no need to evaluate that one), we need to evaluate all existing models on the benchmarks we have"): the six
+# 2026-12-28 request rows (sabi15-q4km, qwen4ora-3p5, muse15hadrian-iq3s, qwen4sl-nvfp4, qwen4gqx-nvfp4fp8, breadchonk-mxfp4)
+# are OFF the queue (scripts/queue_suites.py RQ_1228_OFF); none had started a full run. Rows kept here for the record only.
+# breadchonk-mxfp4 is dropped by the user for good. No new model rows from now on (PLAN.md standing rule).
 # #105 chleba breadchonk-nano-95b v4.0 (Mistral 5 ecosystem licence: s.3(a) allows internal evaluation/benchmarking): a
 # NemoChonk-Nano fine-tune merged into the BF16 matrices of shard 1; shards 2-4 (MXFP4 experts, vision, MTP) are the base's.
 # Same layout (consolidated-*.safetensors, params.json, tekken.json) as mistralai/NemoChonk-Nano-95B-A7B-Preview, so it is

@@ -94,6 +94,9 @@ def split_row(spec_key: str, known_rows) -> tuple[str, int | None]:
 def attempt_of(suite: str) -> int:
     """Attempt number a suite runs: rep2-* / rq-rep2* / tb41-pv2 / *-r2 -> 2, rep3-* / rq-rep3* -> 3, else 1 (fix suites keep
     their base's). rq-rep<n>dsf-*: api-dsf-max's repeats in the requests tier (2026-12-28)."""
+    m = re.match(r"ab-pi-rep(\d)$", suite)
+    if m:
+        return int(m.group(1))  # AutomationBench attempts 2 and 3 (2026-12-28)
     if suite.startswith("ab-"):
         return 1  # ab-pi-top30-r2 is a rerun of the first AutomationBench attempt, not a second attempt
     m = re.match(r"(?:rq-)?rep(\d)", suite)
