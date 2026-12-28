@@ -1082,22 +1082,25 @@ PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if 
 # Mistral's MXFP4 (nemo-mxfp4) stays tied (Unsloth's UD-Q4_K_XL is its lossless version); Magnitude gets nothing (SKIP_1228
 # below). nemogsq-iq3s goes back off (ISTA-DASLab is represented on NemoChonk by nemogsq-iq2xxs): its 16 pending specs of the
 # correction are off again; its two running effort-rerun jobs (TB 2.1, DeepSWE part 1) finish.
+# 2026-12-28 ~17:25: those two jobs were cancelled (with DeepSWE parts 2-4 off its top-effort twin could never be completed), so
+# their two specs are off too (the controller retries a cancelled job with tries left): every nemogsq-iq3s effort spec is off.
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
                   "lfm3-nvfp4", "lfm3-q4km")  # live index order (nemo-mxfp4: ranked as its -max twin)
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
+# nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
 _TD_PENDING = {
     "ab-pi-eff": ["dsfgsq-iq2xxs-max", "dsf-iq2xxs-max"],
     "effort-dsf-tb21-pi": ["dsfgsq-iq2xxs-max"],
     "effort-dsf-deepswe-pi": ["dsfgsq-iq2xxs-max-1", "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4",
         "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4"],
-    "effort-nemo-tb21-pi": ["nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
+    "effort-nemo-tb21-pi": ["nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
     "effort-nemo-deepswe-pi": ["nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4",
         "nemogsq-iq3xxs-max-1", "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1",
-        "nemogsq-iq2s-max-2", "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4", "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3",
-        "nemogsq-iq3s-max-4"],
+        "nemogsq-iq2s-max-2", "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4", "nemogsq-iq3s-max-1", "nemogsq-iq3s-max-2",
+        "nemogsq-iq3s-max-3", "nemogsq-iq3s-max-4"],
     "rep3-tb21-pi": ["nemogsq-iq2xs", "muse15ora-3p1", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq3s"],
     "rep2top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max", "dsf-iq2xxs-max",
         "nemogsq-iq3xxs-max", "nemogsq-iq2s-max", "nemogsq-iq3s-max"],

@@ -18,7 +18,7 @@ class TiedTest(unittest.TestCase):
         from harbor_hf import models
         m = models.load()
         self.assertEqual(len(q.TIED_1228_ROWS), 20)
-        self.assertEqual(len(q.TIED_1228), 158)
+        self.assertEqual(len(q.TIED_1228), 160)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -118,9 +118,16 @@ class LabDiversityTest(unittest.TestCase):
         self.assertEqual(len(off), 16)
         self.assertLessEqual(set(off), set(q.TIED_1228))
         self.assertIn("nemogsq-iq3s", q.TIED_1228_ROWS)
-        # its two effort-rerun jobs were running at the change: they finish, so they are not in the list
-        self.assertNotIn("effort-nemo-tb21-pi__nemogsq-iq3s-max", q.TIED_1228)
-        self.assertNotIn("effort-nemo-deepswe-pi__nemogsq-iq3s-max-1", q.TIED_1228)
+        # its two effort-rerun jobs, running at the change, were cancelled at ~17:25: their specs are off too, so every
+        # nemogsq-iq3s effort spec is off
+        self.assertIn("effort-nemo-tb21-pi__nemogsq-iq3s-max", q.TIED_1228)
+        self.assertIn("effort-nemo-deepswe-pi__nemogsq-iq3s-max-1", q.TIED_1228)
+        eff = [f"effort-nemo-tb21-pi__{k}" for k, _, _ in q.SUITES["effort-nemo-tb21-pi"]["rows"] if k.startswith("nemogsq-iq3s-")]
+        self.assertTrue(eff)
+        self.assertLessEqual(set(eff), set(q.TIED_1228))
+        self.assertEqual({k for k in q.TIED_1228 if k.startswith("effort-nemo-") and "__nemogsq-iq3s-" in k},
+                         {"effort-nemo-tb21-pi__nemogsq-iq3s-max",
+                          *[f"effort-nemo-deepswe-pi__nemogsq-iq3s-max-{i}" for i in range(1, 5)]})
 
     def test_meta_nvfp4_back_on(self):
         back = ["ab-pi-rep2__muse15meta-nvfp4", "ab-pi-rep3__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4"]
