@@ -57,6 +57,11 @@ A combined job has no single worker archive and cannot itself replace the origin
 
 ## Live controls for new controller jobs
 
+The four-source consolidated controller (see PLAN.md) is staged with this repository's
+`scripts/consolidate_queue.py` from a checkout at the merged revision, so its
+`CONTROLLER_FILES` carry `gpu_queue.py`, `consolidate_queue.py` and `live_queue.py`, and its
+env carries `QUEUE_CONTROL_VERSION=1`. CPU API specs (cpu-basic, cpu-upgrade) are accepted in
+the merge, and Puli side controllers (`queue-suites` puli-*) do not count as controllers.
 Merging code leaves running controllers and workers unchanged. At the next planned
 controller start, use a fresh build for submit or the existing staged handoff procedure.
 A standby checks the manifest in its dry run and never acknowledges a revision.
@@ -67,6 +72,10 @@ Use `python scripts/stop_list.py show` to check it. Only for a new dataset, use
 `python scripts/stop_list.py init` to seed an empty file. Restore a lost list from
 dataset history. A missing, malformed or unreadable list pauses new launches until
 the controller can read it. Existing workers continue.
+While paused, the controller logs `PAUSED: stop list unreadable since <UTC time>: <error>`
+every cycle (and `PAUSED: live queue file ...` for an unusable `queues/<channel>.json`).
+Verify 1.3 warns when a pause has lasted more than 10 minutes, or when the controller
+has not logged `QUEUE_ACK <job> <revision>` for the dataset's current revision.
 
 ### Stop or release work
 
@@ -93,8 +102,9 @@ when the queue drains. For a persistent queue, set a unique `QUEUE_CHANNEL` befo
 submit or stage. This keeps the CPU controller polling while idle until its job
 timeout. Reuse the same channel, public key and original worker revisions for recovery.
 A fresh channel starts without additions or priority overrides. Stop entries apply
-across channels. The external monitor's embedded QUEUE_B64 view covers the original
-manifest. Use the repository verification checks to include live changes.
+across channels. The external monitor (OpenEvals/eval-jobs-monitor) still reads the embedded QUEUE_B64
+manifest: it does not show stop entries, priority overrides or additions. Use the
+repository verification checks (`python -m scripts.verify`) to include live changes.
 
 ```bash
 python scripts/queue_control.py priority CONTROLLER_ID SUITE__KEY high
@@ -104,7 +114,13 @@ python scripts/stop_list.py wait
 Use `normal` to demote or `reset` to restore the spec's priority. Priority changes
 preserve deferred status and GPU limits. They never preempt running work.
 
-To enable additions, provision an Ed25519 signing key outside the checkout. For
+**Status (2026-12-28): signed additions are OFF.** No signing key is provisioned: there is
+no durable, private place for one yet (operator sessions are ephemeral), so controllers
+are staged without `QUEUE_PUBLIC_KEY` and reject every `add` entry. Until a key has a
+durable home, ADD work through a rebuild and a staged handoff. Priority changes need no
+key and work now; stop entries need no key either.
+
+To enable additions later, provision an Ed25519 signing key outside the checkout. For
 example, run the following once on a trusted operator machine with OpenSSL 3.
 
 ```bash
@@ -133,8 +149,9 @@ The helper rejects specs marked off and does not release held API rows. A new co
 Use stop entries to withdraw work. Avoid editing the manifest by hand.
 Both commands use parent-commit checks to preserve concurrent edits.
 
-The default cycle sleeps 20 seconds after each pass. The controller rechecks
-controls before dispatch if the read is at least 15 seconds old. These intervals
+The default cycle sleeps 60 seconds after each pass (the consolidated controller is
+staged with CYCLE=60). The controller rechecks controls before dispatch if the read is
+at least 30 seconds old. These intervals
 exclude API and planning time. Active GPU usage is checked every cycle and before
 GPU launches. History is reconciled on startup, changes to the key set, uncertain
 submissions and every 15 minutes. A disappearing active job is inspected by ID.

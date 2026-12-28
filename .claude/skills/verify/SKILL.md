@@ -22,7 +22,7 @@ PLAN.md sources, are in `.claude/skills/verify/RULES.md`; their constants are in
    ```
    python -m scripts.verify --json /tmp/verify.json
    ```
-   Sections: **1 GPUs busy** (1.1 caps exactly full, 1.2 flavors, 1.3 one consolidated controller with its 4 sources,
+   Sections: **1 GPUs busy** (1.1 caps exactly full, 1.2 flavors, 1.3 one consolidated controller with its 4 sources, its QUEUE_ACK and no long PAUSED,
    1.4 queue depth >= 8 h, 1.5 idle jobs, 1.6 24 h timeouts have a fix, 1.7 orphaned sandboxes, 1.8 busy-slot share and
    fermion `/health`); **2 Worth running** (2.1 low-score rules, 2.2 repeats/AutomationBench only for the live top 30,
    2.3 TB 4.1 only at TB 2.1 >= 20%, 2.4 OFF_KEYS, the stop list and licence holds, 2.5 Pi for AutomationBench and N_CONCURRENT,
@@ -42,9 +42,13 @@ PLAN.md sources, are in `.claude/skills/verify/RULES.md`; their constants are in
      never launches or relaunches a matching spec:
      ```
      python scripts/stop_list.py add --row X --reason "user 12-28 HH:MM: ..."   # or --key <suite>__<key>, --suite, --prefix
+     python scripts/stop_list.py wait                  # returns once the controller logged QUEUE_ACK for this revision
      python scripts/stop_list.py cancel --row X        # then cancel its running jobs (--dry-run first; lists sandboxes)
      python scripts/stop_list.py show | remove --row X
+     python scripts/queue_control.py priority <CONTROLLER_ID> <suite>__<key> high|normal|reset   # no key needed
      ```
+     If the list is unreadable the controller launches nothing and logs `PAUSED: ...` every cycle; 1.3 WARNs after
+     10 min, or when no `QUEUE_ACK` matches the dataset's current revision. Signed additions are off (no signing key yet).
      It lives in the private dataset OpenEvals/eval-queue-control (stop.json). Rebuilds are only needed to ADD work. At the
      next rebuild, fold every entry into OFF_KEYS / OFF_QUEUE in `scripts/queue_suites.py` and remove it from the stop list.
      Verify reads it too: stopped pending specs count as OFF (2.2, 2.8 ignore them), and 2.4 FAILs a running job launched

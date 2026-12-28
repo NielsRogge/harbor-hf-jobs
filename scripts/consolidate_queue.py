@@ -22,6 +22,10 @@ BOOTSTRAP = ("import base64,json,os,zlib,pathlib; "
              "json.loads(zlib.decompress(base64.b64decode(os.environ['CONTROLLER_FILES']))).items())]")
 
 
+# API rows (inference-provider jobs) run on a CPU orchestrator: the live queue holds such specs since 2026-12-24.
+CPU_WORKERS = ("cpu-basic", "cpu-upgrade")
+
+
 def pack(data):
     return base64.b64encode(zlib.compress(data, 9)).decode()
 
@@ -49,7 +53,8 @@ def merge(sources):
                     raise ValueError(f"Duplicate queue key or result name: {key}, {name}")
                 if (spec["namespace"] != q.NS or spec["secrets"] != ["HF_TOKEN"]
                         or not spec["env"]["TRACES_REPO"].startswith("OpenEvals/")
-                        or not q.gpus(spec["flavor"])[0] or code.keys() & spec["env"].keys()):
+                        or not (q.gpus(spec["flavor"])[0] or spec["flavor"] in CPU_WORKERS)
+                        or code.keys() & spec["env"].keys()):
                     raise ValueError(f"Unsupported worker: {key}")
                 queues.setdefault(suite, []).append(spec)
                 archives[key] = code
@@ -81,7 +86,7 @@ def stage(api, ids, recover=False):
     # Three worker archives exceed the Jobs request limit. The standby retrieves
     # them once from immutable job metadata and verifies them before handoff.
     env = {"QUEUE_B64": pack(json.dumps(queues).encode()), "SOURCES": " ".join(ids),
-           "DIGEST": digest(queues, archives), "CYCLE": str(q.CYCLE), "H200_CAP": "50", "RTX_CAP": "15"}
+           "DIGEST": digest(queues, archives), "CYCLE": "60", "H200_CAP": "50", "RTX_CAP": "15"}
     from scripts.live_queue import controller_env
     env.update(controller_env())
     files = FILES

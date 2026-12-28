@@ -56,7 +56,7 @@ sys.path.insert(0, str(ROOT))
 QUEUE_DIR = ROOT / "queue"
 NS = "huggingface"
 CAPS = {"h200": int(os.environ.get("H200_CAP", 50)), "rtx-pro-6000": int(os.environ.get("RTX_CAP", 15))}
-CYCLE = int(os.environ.get("CYCLE", 20))
+CYCLE = int(os.environ.get("CYCLE", 60))  # 60 s (user-approved follow-up to PR #261, 2026-12-28)
 MAX_TRIES = int(os.environ.get("MAX_TRIES", 3))
 MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a launch counts the namespace again afterwards
 
@@ -102,7 +102,7 @@ def load(suites: list[str]) -> list[dict]:
 STOP_REPO = os.environ.get("STOP_LIST_REPO", "OpenEvals/eval-queue-control")
 STOP_FILE = "stop.json"
 STOP_KINDS = ("rows", "keys", "suites", "prefixes")
-STOP_MAX_AGE = float(os.environ.get("STOP_LIST_MAX_AGE", 15))
+STOP_MAX_AGE = float(os.environ.get("STOP_LIST_MAX_AGE", 30))
 
 
 def stop_parts(queue: str) -> tuple[str, str, str]:
@@ -163,6 +163,8 @@ class StopList:
         self.read_ok = False  # the last read succeeded
         self.first_try = self.last_try = None
         self.skipped: dict[str, str] = {}  # queue -> why, logged once each
+        self.error = None          # the last read error while reads fail
+        self.failing_since = None  # UTC time of the first failed read in the current failing streak
 
     def refresh(self, force: bool = False) -> None:
         now = self.clock()
@@ -182,7 +184,10 @@ class StopList:
                              + " ".join(f"{k}={sorted(v)}" for k, v in data.items() if v))
                 self.data = data
             self.sha, self.loaded, self.read_ok = sha, True, True
+            self.error = self.failing_since = None
         except Exception as exc:  # noqa: BLE001 - keep the last good list
+            self.error = f"{type(exc).__name__}: {str(exc)[:160]}"
+            self.failing_since = self.failing_since or time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
             if self.read_ok or self.first_try == now:
                 self.log(f"STOP list read failed ({type(exc).__name__}: {str(exc)[:120]}); "
                          + ("keeping the last good list" if self.loaded else "launching nothing new until it is read"))
@@ -232,8 +237,14 @@ def apply_stop(stop: StopList, specs, states: dict) -> int:
 ACTIVE = ["RUNNING", "SCHEDULING"]
 
 
+# Side controllers of other sessions (Puli) carry the controller label but own their own keys: not ours to wait for
+# (as in the live controller code since 2026-12-26).
+SIDE_CONTROLLERS = {"puli-tb21-pi_puli-deepswe-pi", "puli-tb21-pi", "puli-deepswe-pi"}
+
+
 def controllers(api):
-    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)}
+    return {j.id for j in api.list_jobs(namespace=NS, labels={"gpu-queue-controller": "1"}, status=ACTIVE)
+            if (j.labels or {}).get("queue-suites") not in SIDE_CONTROLLERS}
 
 
 def snapshot(api, specs, *, count=True):
@@ -350,10 +361,19 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
     if stop.blocking():
         if dry:
             raise RuntimeError("Cannot validate queue without stop list")
+        # Loud, every cycle: verify 1.3 warns once this has lasted 10 min.
+        say(f"PAUSED: stop list unreadable since {stop.failing_since} UTC: {stop.error}; launching nothing new")
         return True
     revision = stop.sha
     if rt and rt.channel:
-        specs = rt.resolve(api, specs, revision, sys.modules[__name__])
+        try:
+            specs = rt.resolve(api, specs, revision, sys.modules[__name__])
+        except Exception as exc:  # noqa: BLE001 - a bad queues/<channel>.json pauses dispatch, loudly
+            if dry:
+                raise
+            say(f"PAUSED: live queue file queues/{rt.channel}.json at {str(revision)[:8]} unusable: "
+                f"{type(exc).__name__}: {str(exc)[:160]}; launching nothing new")
+            return True
     if rt and not dry:
         if rt.ack != revision and os.getenv("HF_JOB_ID"):
             say("QUEUE_ACK", os.environ["HF_JOB_ID"], revision)
