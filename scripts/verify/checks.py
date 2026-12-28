@@ -555,7 +555,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), "
-              "AutomationBench coverage (ab-pi-rest), ab-pi-eff, "
+              "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, ab-pi-rep2, ab-pi-rep3, all TB 4.1, "
               "requests")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]

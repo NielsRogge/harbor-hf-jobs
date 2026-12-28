@@ -88,6 +88,9 @@ TOP30_EXCEPTIONS = {
     # AutomationBench into the index (user, 2026-12-28 ~12:05; scripts/queue_suites.py AB_IDX_TOP / AB_EFF): top-effort reruns of
     # the rows that ran at high, and attempts 2 and 3, for every ranked row (twins excepted when their base row is ranked).
     "ab-pi-eff": "*", "ab-pi-rep2": "*", "ab-pi-rep3": "*",
+    # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have
+    # my OK)"; scripts/queue_suites.py AB_API): attempt 1 at the ranked effort.
+    "ab-pi-api": "*",
     # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
     "gap3-tb41-pi": "*",
 }
@@ -143,7 +146,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
-               ("ab-coverage", r"^ab-pi-(top30|frontier|rest)$"),
+               ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
                ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
@@ -152,6 +155,8 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # "ud35" (user, 2026-12-28 ~17:40, Unsloth Dynamic v3.5 Qwen4 quants): their DeepSWE + TB 2.1 first attempts, then their
 # AutomationBench attempt 1 (ab-pi-ud35), right after the fix suites; their ab-pi-rep2/3 specs sit in those stages and their
 # TB 4.1 (ud35-tb41-pi) in the TB 4.1 stage.
+# "ab-coverage" includes ab-pi-api (user, 2026-12-28 ~19:15: AutomationBench for the ranked API rows, CPU only); their attempts 2
+# and 3 go in ab-pi-rep2 / ab-pi-rep3 once approved.
 
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
 # supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
