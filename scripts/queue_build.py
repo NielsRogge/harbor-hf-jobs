@@ -57,7 +57,7 @@ def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fin
         if only and key not in only:
             continue
         selected = tasks
-        name = f"{suite}-{key}"
+        name = f"{cfg.get('job_prefix', suite)}-{key}"  # job_prefix: jobs named as another suite's (e.g. rep2-deepswe-pi)
         if row_tasks is not None:
             selected = row_tasks.get(key)
             if not selected:

@@ -164,6 +164,8 @@ class LowScore(unittest.TestCase):
     def test_attempt_of(self):
         self.assertEqual(L.attempt_of("rep2-deepswe-pi"), 2)
         self.assertEqual(L.attempt_of("rep3-tb41-pi-fix2"), 3)
+        self.assertEqual(L.attempt_of("rq-rep3dsf-deepswe-pi"), 3)
+        self.assertEqual(L.attempt_of("rq-deepswe-pi"), 1)
         self.assertEqual(L.attempt_of("tb41-pv2-rest"), 2)
         self.assertEqual(L.attempt_of("gap-tb41-pi"), 1)
         self.assertEqual(L.attempt_of("ab-pi-top30-r2"), 1)

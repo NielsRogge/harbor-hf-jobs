@@ -882,6 +882,20 @@ SUITES["effort-nemo-deepswe-pi-fix"] = dict(SUITES["effort-nemo-deepswe-pi"], fi
                                             "pebble-durability-wait-apis=cpu-xl,pwntools-tube-multiplexing=cpu-xl",
                                             rows=[(k, s, p) for k, s, p in SUITES["effort-nemo-deepswe-pi"]["rows"]
                                                   if k == "nemo-q8-gt-max"])
+# 2026-12-28 (user: "Yes, sounds good"): api-dsf-max (#2, 78.9, 1 attempt) vs dsf-q2kxl (#1, 81.4, 3 attempts) is not
+# separated by a paired test (index-level difference +2.4, 95% bootstrap [-2.9, +7.8], p = 0.39; PLAN.md), so api-dsf-max gets
+# its 2nd and 3rd attempts on DeepSWE-113 and TB 2.1 (~$50 of provider cost). Same model, provider, effort (max) and time
+# limits as effort-dsf-*-pi, cpu-basic orchestrator and sandboxes, but 4 requests per job (16 hit provider 429s) and DeepSWE
+# in 2 parts of <= 57 tasks (ROW_TASKS effort/row_tasks_effort.json) to keep the total load near the fix runs' that worked.
+# Requests tier (rq-), not priority. Jobs keep the names the boards read for repeats (job_prefix):
+# rep<n>-deepswe-pi-api-dsf-max-1/-2 and rep<n>-tb21-pi-api-dsf-max.
+for _a in (2, 3):
+    for _b in ("deepswe", "tb21"):
+        SUITES[f"rq-rep{_a}dsf-{_b}-pi"] = dict(
+            SUITES[f"effort-dsf-{_b}-pi"], priority=False, job_prefix=f"rep{_a}-{_b}-pi",
+            **({"max_part": 57} if _b == "deepswe" else {}),
+            rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
+                  for k, s, p in SUITES[f"effort-dsf-{_b}-pi"]["rows"] if k == "api-dsf-max"])
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
