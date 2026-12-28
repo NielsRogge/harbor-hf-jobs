@@ -3972,6 +3972,38 @@ RQ_REP_DSF_HELD. At 20:05 no job ran on primeintellect or modal, and inferact-vl
   - inferact-vllm: 6b32b731 ends ~21:30; then the 3 fixes, one per check, done ~Dec 29 morning.
 - Not published: no AutomationBench scores and nothing to the leaderboard. scripts/build_ab_json.py does not read ab-pi-api /
   the API ab-pi-rep runs yet (EXTRA_SUITES); add them when the AutomationBench index build is done. AUTO_RERUN stays off.
+- APPLIED (PR #260). SWAP: scratchpad swap_plan250_1228.sh + _run, a copy of swap_stoplist1228.sh with every entry kept.
+  - The ABAPI block is rewritten as "plan250 ok". It checks the PROVIDER, prices and effort of every API AutomationBench
+    spec, that exactly one spec is ON per provider (primeintellect: ab-pi-api__api-dsf-max; modal: ab-pi-rep2__api-glm54),
+    that 7 are held, and that every other api-dsf-max spec is on inferact-vllm at 9e-07 / 3.65e-06.
+  - Other changes: abidx counts ab-pi-rep2/3 at 89+4+3 and leaves the API rows to that check. The ab-pi-rest order lambda
+    maps ab-pi-api to its stage, since it is ON now. cmp_new30_plan250.py accepts the api-dsf PRICE change.
+  - Controller 6b32c9b407e612fe866f331b (dry 6b32c98607e612fe866f32fa) replaced 6b32c24a86e388ed32e6ad63.
+  - Checks: READY 239, Sources retired, one controller, request ~171 KiB, GIT_REF abe13ed3 (includes PR #261).
+  - Before the swap: H200 50/50 and RTX PRO 6000 15/15, with no other GPU flavors and no GPU change.
+  - LAUNCHED 20:43: ab-pi-api-api-dsf-max = 6b32c9ef07e612fe866f343e (primeintellect, effort preflight passed: "the
+    provider accepts reasoning_effort='max'") and ab-pi-rep2-api-glm54 = 6b32c9f007e612fe866f3440 (modal).
+  - Still running on inferact-vllm: 6b32b731 (rep2-deepswe-pi-api-dsf-max-fix-2).
+- MONITOR: SUITE_NOTES "ab-pi-api" -> "AutomationBench for API rows (user OK 12-28; DeepSeek via Prime Intellect, $250 plan)"
+  (Space commit 00225b9e).
+- FOR THE 3-HOURLY CHECK PROMPT ($250 plan; user OK 12-28 ~19:55). API jobs run one per provider. For each provider, release
+  at most one held key per check, and only once the provider has no RUNNING / SCHEDULING job (env PROVIDER) and the
+  controller will not retry its last spec.
+  - Order:
+    - primeintellect: ab-pi-api__api-dsf-max (running) > ab-pi-rep2__api-dsf-max > ab-pi-rep3__api-dsf-max >
+      ab-pi-rep2__api-qwen4-xhigh2 > ab-pi-rep3__api-qwen4-xhigh2 > ab-pi-rep2__api-inkling-xhigh >
+      ab-pi-rep3__api-inkling-xhigh
+    - modal: ab-pi-rep2__api-glm54 (running) > ab-pi-rep3__api-glm54
+    - inferact-vllm: 6b32b731 (running) > rq-rep2dsf-tb21-pi-fix__api-dsf-max > rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2 >
+      rq-rep3dsf-tb21-pi-fix__api-dsf-max
+  - How to release: move the key from AB_API_HELD to AB_API_RELEASED, or from RQ_REP_DSF_HELD to RQ_REP_DSF_RELEASED. Then
+    rebuild and swap on the newest swap script, updating its "plan250 ok" / "c1538 ok" assertions.
+  - Before each release:
+    - check the ended job is complete (AutomationBench summary.json tasks == 300; DeepSWE/TB fixes scored). If not, queue
+      its fix first;
+    - run python $S/plan250/spend.py. If it exits 3 (total over $300), or a finished AutomationBench attempt cost more than
+      2x its estimate, release nothing and report to the user.
+  - Never run two jobs on one provider. Publish no AutomationBench scores.
 
 ### 2026-12-28 18:38 UTC check (helper; Space 802ac6dc + ec486f0a; controller swap 19:22, PR #254)
 VERIFY (18:39): 15 PASS, 8 WARN, 1 FAIL. The FAIL was nanb-tb21-pi__nanb43-q6k pending in controller 6b32a794; the UD3.5
