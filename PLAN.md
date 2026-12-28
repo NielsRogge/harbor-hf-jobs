@@ -3391,3 +3391,38 @@ NOTE: a full index rebuild at 08:24 also showed 3 DSF GSQ-RCO rows (iq2xxs, iq1m
 Muse Uncensored IQ3_S_RCO TB 2.1 77.8 -> 78.4; not published here (Neutrino-2 only), for the next check to look at.
 DECISION (user 2026-12-28: "remove the provisional mark for Neutrino-2"): Neutrino-2 has no effort setting; never provisional (harbor_hf/reasoning_effort.py NO_EFFORT_ROWS; Inkling's top level xhigh unchanged for the other rows; verify 3.10 skips it).
 2026-12-28 MONITOR EFFORT: eval-jobs-monitor Effort column on every row (was blank without REASONING_EFFORT): REASONING_EFFORT, else the model template default from reasoning_effort.received ("none" without an effort setting, "default (provider)" for API rows, "?" unknown); harbor_hf/monitor_effort.py + effort_table.json (scripts/build_monitor_effort.py) uploaded to the Space, rebuild after adding a model.
+
+09:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0938_1228 (fresh; tools from c0638_1228, merge.py new); PRs
+#215, #216 and this note). VERIFY (verify_0938.json): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 61%
+(162/264, 63 jobs); queue 45.2 h (H200 29.1 h, RTX 98.6 h); controller 6b32067616600d2fc6ec717d (360 specs), one, cycling. No idle
+jobs, no orphaned sandboxes, no REASONING EFFORT MISMATCH. WARN 2.2 nemo-mxfp4 (TB 4.1 repeats only), 2.6 hy41acu-adq5q4 /
+sabi15-q8 / flint-q2 tok/s, 3.3 unbound-q4km-xhigh (its effort-qwen4-tb21-pi job is running; left for the user, off every
+board), 3.7 flint + inkling-q2-xhigh AutomationBench step caps, 3.10 provisional rows: no action. No swap, no cancels.
+GSQ-RCO TB 2.1 ANOMALY (08:24 full rebuild in cn2_1228: dsfgsq-iq2xxs / -iq1m / -iq1s TB 2.1 0/88): ROOT CAUSE runs.suite_entries'
+fallback for a checkout without queue/ (gitignored; the cn2 build ran from a fresh worktree) rebuilt n3-tb21-pi from queue_suites
+but ignored models.yaml `parts`, so the three 4-part rows read one run n3-tb21-pi-<row> that does not exist. FIX PR #215: the
+fallback emits <row>-1..N as the queue files do (test_parted_rows_read_every_part_without_queue_files; every non-fix suite's
+fallback keys now cover its queue file). This check's build (wt with queue/ copied from <scratchpad>/wt, at #216) reproduces live
+for every unchanged row: index.json differs from live only in nemo-q4-gt-max (new), nemo-q4-gt (-> unranked extra),
+muse15ac-iq3srco, the ranks of dsfgsq-iq2xxs (5 -> 6) and nemo-mxfp4-max (6 -> 7), and meta. Muse Uncensored IQ3_S_RCO 77.8 ->
+78.4 is legitimate: TB 2.1 attempt 3 rep3-tb21-pi-muse15ac-iq3srco (ended 07:53, 86/88 scored, 79.1).
+PUBLISHED 9999ed2f (parent 7901987a): nemo-q4-gt-max ranked (runs.SUITE_ROWS effort-nemo-tb21-pi, PR #216): NemoChonk UD-Q4_K_XL
+(llama.cpp, max) #5 76.5 [70.7, 81.9] (DeepSWE 65.5 110/113, TB 2.1 87.5 88/88); nemo-q4-gt (high, was #7 75.9) -> unranked
+extra. DeepSWE board row "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max, Pi)" from viz/build_rows.py key PI-NEMO-GT-Q4-MAX
+(collect_pigpu.py, 32.7 H200-h, $1.448/task; score file final_v8_PI-NEMO-GT-Q4-MAX.md, 72/110 passed); experts_gb from the high
+row; new key only in costs_pigpu / tokens.json (backups in c0938_1228). Muse Uncensored IQ3_S_RCO 68.25 -> 68.55 (#32). TB 4.1:
+later-attempt tasks (rep2 nemo-mxfp4 ended 08:33); dsfgsq-iq2xxs joins as rerunning (48/50, tb41-res fix running). index.html:
+one methodology note for the rerun. Ties + speed rebuilt (ties changed only next to the moved rows). GigaChat unscored_tasks
+restored. Memory guard ok; verify --only setup --publish-dir PASS 6, WARN 3, FAIL 0; page_check.js + check_ab.js local and live:
+no errors (one hover overlap on the tokens chart, next to the MXFP4 max point).
+AUTOMATIONBENCH: board republished (publish_ab.sh with EFFORT_LABELS=1 set in the environment; without it labels read "default"):
+Space 7901987a, 67 rows (+5 finished ab-pi-rest rows: quasar-iq1s-xhigh, lfm3-q80, lfm3-bf16, lfm3-qadq40, lfm3-q4km), default
+view top 30, check_ab.js pass, unbound-q4km-xhigh still held. Scores not here.
+EFFORT RERUNS: ranked api-dsf-max, nemo-mxfp4-max, api-qwen4-xhigh2, api-inkling-xhigh, nemo-q4-gt-max. nemo-q8-gt-max: TB 2.1
+89/89 scored (88/88 board, no TB fix); DeepSWE parts 1-3 ended, part 4 (6b31a72d) on its last trial at 10:16 -> 108/113 scored,
+unscored exactly pebble-durability-wait-apis, numba-stencil-boundary-modes, pest-character-class-coalescing,
+pwntools-tube-multiplexing, returns-validated-error-accumula*. NEXT CHECK: once part 4 ends, queue effort-nemo-deepswe-pi-fix
+(FIX_TASKS <scratchpad>/effort_nemo_deepswe_fix.json, plus any part-4 gap; model on effort-nemo-tb21-pi-fix, one H200, priority).
+Running: effort-qwen4-tb21-pi (21 rows), effort-dsf-tb21-pi dsf-q2kxl-max.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (72 trials scored); DeepSWE parts 1-4, 6, 7 ended, 5 and 8 running; not
+published. LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
