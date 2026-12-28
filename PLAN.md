@@ -3316,3 +3316,18 @@ reshard-c4-data, rstan-to-pystan; one H200, same serving). NEW: effort-nemo-deep
 segfault 04:35, restarted, 4 trials ModelServerError (numba-stencil-boundary-modes, pest-character-class-coalescing,
 pwntools-tube-multiplexing, returns-validated-error-accumula*); part 1 lost pebble-durability-wait-apis to a sandbox death. 5 unscored
 so far (< the 110 needed): when parts 1-4 end, queue effort-nemo-deepswe-pi-fix for the unscored tasks. No swap, no cancels.
+
+06:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 69% (189/272,
+64 jobs); queue 49.7 h (H200 34.2 h, RTX 101.4 h); no idle jobs (nemo-q4-gt-max-3 all 28 done, uploading), no orphaned sandboxes.
+WARN 3.3 qwen4-q8-xhigh, gsq-iq3xxs-xhigh, ablit-q2-xhigh: cards (@ 3260a77d, 5b8788d1, f0341d18) = serve_llama defaults ->
+rules.SAMPLING_CHECKED (PR #206). WARN 2.2 nemo-mxfp4 (running TB 4.1 repeats only), 2.6 hy41acu-adq5q4 / sabi15-q8 / flint-q2 tok/s,
+3.7 flint AutomationBench step cap + the known nemo-q8-gt-max-2 04:35 segfault (no new one), 3.10 provisional rows: no action.
+NEMO TB 2.1 FIX: effort-nemo-tb21-pi nemo-q4-gt-max (6b318301) COMPLETED (uploaded 88 traces): 85 of 89 scored, incl. the
+excluded install-windows-3.11 -> 84/88 board tasks (< 85). Queued effort-nemo-tb21-pi-fix (PR #206; FIX_TASKS
+<scratchpad>/effort_nemo_tb21_fix.json: raman-fitting, regex-chess, reshard-c4-data, rstan-to-pystan; one H200, priority; job
+effort-nemo-tb21-pi-nemo-q4-gt-max-fix, read last by runs.first_attempt_runs). nemo-q8-gt-max DeepSWE parts 1-4 all still running
+(6b319267, 6b319927, 6b319b54, 6b31a72d): wait, then effort-nemo-deepswe-pi-fix for the unscored tasks if < 110/113.
+SWAP swap_c0608.sh (= swap_c0038.sh + PR #206 head check + effort-nemo-tb21-pi-fix checks; the effort-order check's mxfp4-first
+assertion now skips -fix suites; run script swap_c0608_run.sh adds its build line after effort-qwen4-deepswe-pi-fix and submits it
+after puli15-deepswe-pi-fix2): NEW CONTROLLER 6b32067616600d2fc6ec717d (dry 6b320648de475a52db2e85f1; ~174 KiB, 360 specs), READY
+06:49:58, sources retired 06:50:14, one controller. Later swap scripts: start from swap_c0608.sh.
