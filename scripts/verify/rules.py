@@ -215,6 +215,18 @@ SAMPLING_CHECKED = {
     # Checked 2026-12-28 07:00: same repo and head as quasar-q8-xhigh (894b53b5).
     "quasar-q4xl-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
                           "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    # Checked 2026-12-28 08:20 against the cards at the repos' current heads (effort twins served like their base rows).
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+           "unsloth Qwen4 card @ 3260a77d (thinking mode): the same") for k in ("qwen4-q4-xhigh", "qwen4-q2-xhigh")},
+    **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); GSQ-RCO card "
+           "@ 5b8788d1: the GGUFs embed Qwen4's thinking-mode defaults temp 1.0, top-p 0.95, top-k 20")
+       for k in ("gsq-iq3s-xhigh", "gsq-q2kxl-xhigh")},
+    "quasar-q4km-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); QUASAR card "
+                          "@ 894b53b5: Qwen4 recommended temp 1.0, top_p 0.95, top_k 20"),
+    "ablit-q4-xhigh": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "abliterated card @ f0341d18 recommends none (base unsloth/Qwen4 thinking mode: the same)"),
+    "swift-fp8-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
+                        "b26b5795); card: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence 0, repetition 1.0"),
 }
 # Code markers that must be in a running job's GIT_REF: (file, marker, applies-to predicate name, why, severity)
 CODE_MARKERS = (

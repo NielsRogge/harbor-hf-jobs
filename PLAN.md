@@ -3350,3 +3350,17 @@ EFFORT RERUNS: nemo-q4-gt-max: TB 2.1 ended 84/88 (fix queued), DeepSWE parts 1-
 ended 06:07, DeepSWE part 2 ended, parts 1, 3, 4 running -> fix suite when all have ended and < 110/113. Neither ranked yet.
 Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 still running (56 trials scored by the scan), DeepSWE 8 parts running; not published.
 LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+
+08:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 19, WARN 5, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 61% (167/272,
+63 jobs); queue 46.9 h (H200 31.3 h, RTX 98.6 h); controller 6b32067616600d2fc6ec717d (360 specs), one, cycling. No idle jobs, no
+orphaned sandboxes. WARN 3.3 ablit-q4-xhigh, gsq-iq3s-xhigh, gsq-q2kxl-xhigh, quasar-q4km-xhigh, qwen4-q2-xhigh, qwen4-q4-xhigh,
+swift-fp8-xhigh: repo heads unchanged (f0341d18, 5b8788d1, 894b53b5, 3260a77d) and Swift FP8 generation_config @ b26b5795 = its card
+(temp 1.0, top_p 0.95, top_k 20) -> rules.SAMPLING_CHECKED (this PR). WARN 2.2 nemo-mxfp4 (TB 4.1 repeats running only), 2.6
+hy41acu-adq5q4 / sabi15-q8 / flint-q2 tok/s, 3.7 flint AutomationBench step caps, 3.10 provisional rows: no action. 3.7 also lists
+ab-pi-rest inkling-q2-xhigh at 37/140 AutomationBench tasks on the 50-step cap (watch).
+NEMO MAX ROWS: effort-nemo-tb21-pi-fix (6b3208a7) COMPLETED 4/4 scored -> nemo-q4-gt-max TB 2.1 88/88. nemo-q4-gt-max DeepSWE parts
+1-4 all ended: 27+28+28+27 = 110/113 scored (unscored: 3 "HF sandbox unreachable") -> complete, no DeepSWE fix; ready to rank.
+nemo-q8-gt-max DeepSWE: parts 1-3 ended (28+24+28 = 80), part 4 (6b31a72d) still running (25/28 scored, no new segfault, 0
+ModelServerError): at most 108/113 -> once it ends, queue effort-nemo-deepswe-pi-fix for its unscored tasks (part 1
+pebble-durability-wait-apis; part 2 numba-stencil-boundary-modes, pest-character-class-coalescing, pwntools-tube-multiplexing,
+returns-validated-error-accumula*; plus any in part 4). No new NemoChonk llama-server segfault. No swap, no cancels.
