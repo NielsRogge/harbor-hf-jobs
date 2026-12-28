@@ -3301,3 +3301,18 @@ EFFORT RERUNS: ranked so far api-dsf-max, nemo-mxfp4-max, api-qwen4-xhigh2, api-
 DeepSWE 1-4), nemo-q8-gt-max (TB 2.1 + DeepSWE 1-4); the rest pending in effort-nemo / effort-dsf / effort-qwen4 / effort-inkling.
 Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 25/88 scored at 04:15 (slow, ~17.6 tok/s per request), DeepSWE 8 parts running; publish and
 decide TB 4.1 (>= 20% on TB 2.1) when done.
+
+05:08 VERIFY (2026-12-28, scheduled, user asleep): PASS 18, WARN 6, FAIL 0, SKIP 2; H200 50/50, RTX 15/15, busy slots 66% (171/260,
+63 jobs); queue 51.5 h (H200 36.3 h, RTX 102.3 h); controller 6b31c730de475a52db2e187d (386 specs), one, cycling. No idle jobs, no
+orphaned sandboxes. WARN 3.3 flint-q8/-q2/-iq1m, quasar-iq1s-xhigh: same repos and heads as flint-q4 / quasar-q2kxl-xhigh (3a53d35c,
+894b53b5) -> rules.SAMPLING_CHECKED (this PR). WARN 2.2 nemo-mxfp4 unranked (superseded by nemo-mxfp4-max): rep2/rep3 TB 4.1 running
+only, nothing pending. WARN 2.6 hy41acu-adq5q4 (DeepSWE 7-8.5, TB 2.1 15.2), ab-pi-rest sabi15-q8 6.5, flint-iq1m 15.4, flint-q2 17.8
+tok/s per request: no action. WARN 3.7 ab-pi-rest flint-q4 16/18 AutomationBench tasks at the 50-step cap (watch); 3.5 rep3-tb41
+dsf-q2kxl and 3.10 provisional rows: by design.
+NEMO SEGFAULTS (llama.cpp b13119, max effort): effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): 88 of its 89 tasks finished at 04:16
+(84 scored, the 4 ModelServerError trials of the 02:31 segfault), one trial still running (agent limit to ~11:59), so the job has NOT
+ended: no fix suite yet. Next check: once it ends and the row is < 85/88, queue effort-nemo-tb21-pi-fix (raman-fitting, regex-chess,
+reshard-c4-data, rstan-to-pystan; one H200, same serving). NEW: effort-nemo-deepswe-pi nemo-q8-gt-max-2 (6b319927): llama-server
+segfault 04:35, restarted, 4 trials ModelServerError (numba-stencil-boundary-modes, pest-character-class-coalescing,
+pwntools-tube-multiplexing, returns-validated-error-accumula*); part 1 lost pebble-durability-wait-apis to a sandbox death. 5 unscored
+so far (< the 110 needed): when parts 1-4 end, queue effort-nemo-deepswe-pi-fix for the unscored tasks. No swap, no cancels.
