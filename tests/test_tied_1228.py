@@ -7,8 +7,8 @@ from scripts import queue_suites as q
 from scripts.verify import logic as L
 
 # never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
-# tied only with a smaller row that is itself dropped (nemogsq-iq3s: better than the kept nemogsq-iq2xxs, correction 15:40)
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "nemogsq-iq3s", "muse15-q5kxl", "muse15-q5km", "muse15-nvfp4",
+# the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5kxl", "muse15-q5km", "muse15-nvfp4",
         "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
         "puli15", "lfm3-q80", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-fp8-xhigh", "ablit-q2", "swift-fp8", q.HY41ACU)
 
@@ -18,7 +18,7 @@ class TiedTest(unittest.TestCase):
         from harbor_hf import models
         m = models.load()
         self.assertEqual(len(q.TIED_1228_ROWS), 20)
-        self.assertEqual(len(q.TIED_1228), 145)
+        self.assertEqual(len(q.TIED_1228), 158)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -55,7 +55,7 @@ class TiedTest(unittest.TestCase):
         self.assertLessEqual(set(q.TIED_1228), skip.keys)
         for key in ("ab-pi-rest__nemogsq-iq2xs-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
             self.assertTrue(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
-        for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__nemogsq-iq3s-max", "rep2top-deepswe-pi__nemogsq-iq3s-max-1",
+        for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4",
                     "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5kxl"):
             self.assertIsNone(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
 
@@ -106,14 +106,38 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TiedChainTest(unittest.TestCase):
-    def test_nemogsq_iq3s_work_is_back_on(self):
-        # dominated only by a KEPT smaller row: nemogsq-iq3s's 18 pending specs are not off
-        back = ["effort-nemo-tb21-pi__nemogsq-iq3s-max", *[f"effort-nemo-deepswe-pi__nemogsq-iq3s-max-{i}" for i in range(1, 5)],
-                "rep3-tb21-pi__nemogsq-iq3s", "rep2top-tb21-pi__nemogsq-iq3s-max", "rep3top-tb21-pi__nemogsq-iq3s-max",
-                *[f"rep{r}top-deepswe-pi__nemogsq-iq3s-max-{i}" for r in (2, 3) for i in range(1, 5)],
-                "ab-pi-rep2__nemogsq-iq3s-max", "ab-pi-rep3__nemogsq-iq3s-max"]
-        self.assertEqual(len(back), 18)
-        self.assertFalse(set(back) & set(q.TIED_1228))
+class LabDiversityTest(unittest.TestCase):
+    """2026-12-28 ~16:05-16:15 (user): one quant per lab and base model; nemogsq-iq3s back off; Mistral's MXFP4 stays tied;
+    Magnitude skipped."""
+
+    def test_nemogsq_iq3s_off_again(self):
+        off = [*[f"effort-nemo-deepswe-pi__nemogsq-iq3s-max-{i}" for i in (2, 3, 4)], "rep3-tb21-pi__nemogsq-iq3s",
+               "rep2top-tb21-pi__nemogsq-iq3s-max", "rep3top-tb21-pi__nemogsq-iq3s-max",
+               *[f"rep{r}top-deepswe-pi__nemogsq-iq3s-max-{i}" for r in (2, 3) for i in range(1, 5)],
+               "ab-pi-rep2__nemogsq-iq3s-max", "ab-pi-rep3__nemogsq-iq3s-max"]
+        self.assertEqual(len(off), 16)
+        self.assertLessEqual(set(off), set(q.TIED_1228))
+        self.assertIn("nemogsq-iq3s", q.TIED_1228_ROWS)
+        # its two effort-rerun jobs were running at the change: they finish, so they are not in the list
+        self.assertNotIn("effort-nemo-tb21-pi__nemogsq-iq3s-max", q.TIED_1228)
+        self.assertNotIn("effort-nemo-deepswe-pi__nemogsq-iq3s-max-1", q.TIED_1228)
+
+    def test_meta_nvfp4_back_on(self):
+        back = ["ab-pi-rep2__muse15meta-nvfp4", "ab-pi-rep3__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4"]
         self.assertFalse(set(back) & set(q.OFF_KEYS))
-        self.assertNotIn("nemogsq-iq3s", q.TIED_1228_ROWS)
+        self.assertNotIn("muse15meta-nvfp4", q.TIED_1228_ROWS)
+
+    def test_mistral_mxfp4_stays_tied(self):
+        self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
+        self.assertIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228)
+
+    def test_magnitude_skipped(self):
+        from scripts import auto_rerun as ar
+        self.assertEqual(q.SKIP_1228_ROWS, ("muse15mag-iq2xxs",))
+        self.assertEqual(set(q.SKIP_1228), {"ab-pi-rep2__muse15mag-iq2xxs", "ab-pi-rep3__muse15mag-iq2xxs"})
+        self.assertLessEqual(set(q.SKIP_1228), set(q.OFF_KEYS))
+        self.assertIn("muse15mag-iq3xxs", q.TIED_1228_ROWS)
+        self.assertFalse(set(q.SKIP_1228) & set(q.TIED_1228))
+        skip = ar.Skip.from_queue_suites()
+        self.assertIn("muse15mag-iq2xxs", skip.rows)
+        self.assertTrue(skip.why({"key": "muse15mag-iq2xxs", "labels": {"queue": "ab-pi-rep2__muse15mag-iq2xxs"}}))

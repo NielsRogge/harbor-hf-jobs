@@ -1074,11 +1074,20 @@ PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if 
 # A row counts as dominated only by a smaller row that is itself KEPT (fixed point over the kept set). Correction 2026-12-28
 # ~15:40: nemogsq-iq3s was dropped for a tie with nemogsq-iq3xxs, itself dropped; against the kept nemogsq-iq2xxs it is
 # better (+4.43, 95% CI [0.59, 8.37]), so it is kept and its pending work is back on (20 tied rows).
-TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq2xs",
-                  "nemogsq-iq3xxs", "muse15ora-3p1", "muse15meta-nvfp4", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
+# Lab diversity (user, 2026-12-28 ~16:05: "But if they are tied, just choose some. Diversity is nice so all labs can share and
+# compare their results"; ~16:10: "18 is too much, just ensure we get the reduced queue of models + diversity"; ~16:15: "Hmm
+# Unsloth told me their quant is lossless version of the MXFP4 of Mistral so probably no need to queue it. Also let's skip
+# Magnitudes one"). Every quantizer counts as a lab. The kept set is the reduced set above plus one quant for a lab left with
+# no kept quant of a base model: only Meta's official Muse NVFP4 (vLLM) comes back (muse15meta-nvfp4, the only Meta quant).
+# Mistral's MXFP4 (nemo-mxfp4) stays tied (Unsloth's UD-Q4_K_XL is its lossless version); Magnitude gets nothing (SKIP_1228
+# below). nemogsq-iq3s goes back off (ISTA-DASLab is represented on NemoChonk by nemogsq-iq2xxs): its 16 pending specs of the
+# correction are off again; its two running effort-rerun jobs (TB 2.1, DeepSWE part 1) finish.
+TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
+                  "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
                   "lfm3-nvfp4", "lfm3-q4km")  # live index order (nemo-mxfp4: ranked as its -max twin)
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
+# nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 _TD_PENDING = {
     "ab-pi-eff": ["dsfgsq-iq2xxs-max", "dsf-iq2xxs-max"],
     "effort-dsf-tb21-pi": ["dsfgsq-iq2xxs-max"],
@@ -1086,39 +1095,44 @@ _TD_PENDING = {
         "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4"],
     "effort-nemo-tb21-pi": ["nemogsq-iq2xs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
     "effort-nemo-deepswe-pi": ["nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4",
-        "nemogsq-iq3xxs-max-1",
-        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
-        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
-    "rep3-tb21-pi": ["nemogsq-iq2xs", "muse15ora-3p1", "nemogsq-iq3xxs", "nemogsq-iq2s"],
-    "rep2top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max",
-        "dsf-iq2xxs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
-    "rep2top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4", "dsfgsq-iq2xxs-max-1",
-        "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1", "nemo-mxfp4-max-2",
-        "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3",
-        "nemogsq-iq2xs-max-4",
-        "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1",
-        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
-        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
-    "rep3top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max",
-        "dsf-iq2xxs-max", "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
-    "rep3top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4", "dsfgsq-iq2xxs-max-1",
-        "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1", "nemo-mxfp4-max-2",
-        "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2", "nemogsq-iq2xs-max-3",
-        "nemogsq-iq2xs-max-4",
-        "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3", "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1",
-        "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2",
-        "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4"],
-    "ab-pi-rep2": ["muse15meta-nvfp4", "nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max",
-        "muse15ora-3p1", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8",
-        "muse15-q4", "dsf-iq2xxs-max", "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs",
-        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
-    "ab-pi-rep3": ["muse15meta-nvfp4", "nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max",
-        "muse15ora-3p1", "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8",
-        "muse15-q4", "dsf-iq2xxs-max", "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs",
-        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max"],
-    "rep3-tb41-pi": ["muse15meta-nvfp4", "muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8"],
+        "nemogsq-iq3xxs-max-1", "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4", "nemogsq-iq2s-max-1",
+        "nemogsq-iq2s-max-2", "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4", "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3",
+        "nemogsq-iq3s-max-4"],
+    "rep3-tb21-pi": ["nemogsq-iq2xs", "muse15ora-3p1", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq3s"],
+    "rep2top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max", "dsf-iq2xxs-max",
+        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
+    "rep2top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4",
+        "dsfgsq-iq2xxs-max-1", "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1",
+        "nemo-mxfp4-max-2", "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2",
+        "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4", "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3",
+        "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1", "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4",
+        "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2", "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4", "nemogsq-iq3s-max-1",
+        "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3", "nemogsq-iq3s-max-4"],
+    "rep3top-tb21-pi": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max", "dsf-iq2xxs-max",
+        "nemogsq-iq3xxs-max", "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
+    "rep3top-deepswe-pi": ["nemo-q8-gt-max-1", "nemo-q8-gt-max-2", "nemo-q8-gt-max-3", "nemo-q8-gt-max-4",
+        "dsfgsq-iq2xxs-max-1", "dsfgsq-iq2xxs-max-2", "dsfgsq-iq2xxs-max-3", "dsfgsq-iq2xxs-max-4", "nemo-mxfp4-max-1",
+        "nemo-mxfp4-max-2", "nemo-mxfp4-max-3", "nemo-mxfp4-max-4", "nemogsq-iq2xs-max-1", "nemogsq-iq2xs-max-2",
+        "nemogsq-iq2xs-max-3", "nemogsq-iq2xs-max-4", "dsf-iq2xxs-max-1", "dsf-iq2xxs-max-2", "dsf-iq2xxs-max-3",
+        "dsf-iq2xxs-max-4", "nemogsq-iq3xxs-max-1", "nemogsq-iq3xxs-max-2", "nemogsq-iq3xxs-max-3", "nemogsq-iq3xxs-max-4",
+        "nemogsq-iq2s-max-1", "nemogsq-iq2s-max-2", "nemogsq-iq2s-max-3", "nemogsq-iq2s-max-4", "nemogsq-iq3s-max-1",
+        "nemogsq-iq3s-max-2", "nemogsq-iq3s-max-3", "nemogsq-iq3s-max-4"],
+    "ab-pi-rep2": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max", "muse15ora-3p1",
+        "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8", "muse15-q4", "dsf-iq2xxs-max",
+        "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs", "nemogsq-iq3xxs-max",
+        "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
+    "ab-pi-rep3": ["nemo-q8-gt-max", "dsfgsq-iq2xxs-max", "nemo-mxfp4-max", "nemogsq-iq2xs-max", "muse15ora-3p1",
+        "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8", "muse15-q4", "dsf-iq2xxs-max",
+        "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs", "nemogsq-iq3xxs-max",
+        "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
+    "rep3-tb41-pi": ["muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8"],
 }
 TIED_1228 = tuple(f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
+# Magnitude's quants get no new work (user, 2026-12-28 ~16:15: "Also let's skip Magnitudes one"): muse15mag-iq3xxs is tied
+# (above); muse15mag-iq2xxs's pending AutomationBench attempts 2-3 are off here. Published scores stay. To reverse: empty
+# SKIP_1228_ROWS, rebuild, swap.
+SKIP_1228_ROWS = ("muse15mag-iq2xxs",)
+SKIP_1228 = tuple(k for k in ("ab-pi-rep2__muse15mag-iq2xxs", "ab-pi-rep3__muse15mag-iq2xxs") if SKIP_1228_ROWS)
 # AutomationBench runs with Pi ONLY (user, 2026-12-26 ~11:00: "Wait so we're still running AutomationBench with the custom
 # harness? I want to use Pi for them"): every spec of the auto-bench suites (ab-probe, ab-top30: BENCHMARK=automationbench
 # without AGENT=pi, evals/api/local.py) is built "off", so the queue never launches or relaunches one; their running jobs
@@ -1197,6 +1211,8 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # 2026-12-28 ~14:40 (user: "yes, apply the tied-quant rule"): larger quants tied with a smaller one of the same
             # model get no new work (TIED_1228 above).
             *TIED_1228,
+            # 2026-12-28 ~16:15 (user: "Also let's skip Magnitudes one"): Magnitude's IQ2_XXS gets no new work (SKIP_1228 above).
+            *SKIP_1228,
             # one api-dsf-max repeat fix at a time (provider rate limit): rep3's waits for rep2's (RQ_REP_DSF_SERIAL)
             *(("rq-rep3dsf-deepswe-pi-fix__api-dsf-max",) if RQ_REP_DSF_SERIAL else ()),
             # the four later api-dsf-max repeat fixes wait their turn (RQ_REP_DSF_HELD, above)
