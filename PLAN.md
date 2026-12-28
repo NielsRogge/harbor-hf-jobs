@@ -3272,3 +3272,32 @@ ab-pi-rest sabi15-q8 6.1 tok/s per request (long AutomationBench prompts, server
 effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): llama-server segfault 02:31 (exit 139), restarted, 4 trials ModelServerError
 (raman-fitting, regex-chess, reshard-c4-data, rstan-to-pystan); still running: when it ends, queue a small fix for those tasks if the
 row is not complete. WARN 3.5 (rep3-tb41 dsf-q2kxl, older commit) and 3.10 (provisional rows): by design. No swap, no cancels.
+
+03:38 CHECK (2026-12-28, scheduled, user asleep; scripts <scratchpad>/c0338_1228 (fresh; tools/publish.py, tools/merge.py, tools/ended.py);
+PRs #203 and this note). VERIFY: PASS 18, WARN 6, FAIL 0, SKIP 2. WARN 1.1 H200 49/50 at the read (a launch gap; 50/50 + RTX 15/15 at
+04:15 and 04:50). WARN 2.6 hy41acu-adq5q4 DeepSWE parts 7-9 tok/s per request, TB 2.1 17.6; ab-pi-rest sabi15-q8 7.7 (as at 03:08, no
+action). WARN 3.3 unbound-q4km-xhigh (left for the user). WARN 3.5 rep3-tb41 dsf-q2kxl (older commit, by design). WARN 3.7
+effort-nemo-tb21-pi nemo-q4-gt-max (6b318301): the 02:31 segfault, 4 trials ModelServerError; job STILL RUNNING (83/88 scored at 04:15)
+-> next check: when it ends and the row is < 85/88, queue effort-nemo-tb21-pi-fix for raman-fitting, regex-chess, reshard-c4-data,
+rstan-to-pystan (as the effort-*-fix suites). WARN 3.10 provisional rows (expected). No idle jobs, no orphaned sandboxes, no REASONING
+EFFORT MISMATCH. Queue 54.6 h (H200 39.7 h, RTX 104.2 h); controller 6b31c730de475a52db2e187d unchanged (one, cycling). No swap, no
+cancels. verify --only setup --publish-dir: PASS 5, WARN 4 (3.3, 3.5, 3.7, 3.10), FAIL 0.
+AUTOMATIONBENCH: board republished (publish_ab.sh, EFFORT_LABELS=1, EXTRA_SUITES): Space 61362c4b, 57 rows (+5 finished ab-pi-rest
+rows at xhigh: tcap-q8-xhigh, swift-q4-xhigh, tcap-q4km-xhigh, qwen4-piad-q8-xhigh, quasar-iq3s-xhigh), default view top 30, check_ab.js
+pass. The analysis is done (00:38): DROPPED FROM LATER CHECKS (only the board update for newly finished rows remains). Scores not here.
+PUBLISHED f3a94de0 (parent 61362c4b). Top-effort reruns ranked (runs.SUITE_ROWS effort-nemo-tb21-pi += nemo-mxfp4-max,
+effort-inkling-tb21-pi += api-inkling-xhigh; models.yaml deepswe_pi for both; PR #203): NemoChonk MXFP4 (vLLM, max) #6 76.35 (DeepSWE
+70.9 110/113, TB 2.1 81.8 88/88); Qwen4 FP8 (API, xhigh) (api-qwen4-xhigh2, fix job 6b31c76e ended 02:51) #35 64.45 (DeepSWE 56.2
+112/113, TB 2.1 72.7); Inkling 2 Mini FP4 (API, xhigh) #68 52.2 (DeepSWE 39.6 111/113, TB 2.1 64.8). Superseded -> unranked extras:
+nemo-mxfp4 (high), api-qwen4 / api-qwen4-xhigh (provider default / high), api-inkling (provider default). DeepSWE board rows from
+viz/build_rows.py keys PI-QWEN4-API-XHIGH2, PI-INK-API-XHIGH (collect_pi.py) and PI-NEMO-MXFP4-MAX (collect_pigpu.py, 13.4 H200-h;
+vllm_mem copied from the high row); score files final_v8_<key>.md; new keys only in costs_pi / costs_pigpu / tokens.json (backups
+in c0338_1228). Repeats: TB 2.1 attempt 3 of dsf-iq1s (77.45 -> 78.0, #3), muse15-nvfp4 (73.45 -> 74.4, #13), muse15mag-iq3xxs (69.2 ->
+69.85, #28). TB 4.1: later-attempt tasks; dsfgsq-iq1m joins done, dsfgsq-iq1s rerunning -> done (50/50), nemo-q8-gt "rerunning".
+index.html: note for the three reruns. GigaChat unscored_tasks restored. Memory guard ok. page_check.js local + live: no errors (hover
+overlaps on the frontier/scatter charts as before).
+LOW SCORES (scan_all): none under 5% at the thresholds; no deferral, no cancels.
+EFFORT RERUNS: ranked so far api-dsf-max, nemo-mxfp4-max, api-qwen4-xhigh2, api-inkling-xhigh. Running: nemo-q4-gt-max (TB 2.1 +
+DeepSWE 1-4), nemo-q8-gt-max (TB 2.1 + DeepSWE 1-4); the rest pending in effort-nemo / effort-dsf / effort-qwen4 / effort-inkling.
+Hy4.1 Uncensored (hy41acu-adq5q4): TB 2.1 25/88 scored at 04:15 (slow, ~17.6 tok/s per request), DeepSWE 8 parts running; publish and
+decide TB 4.1 (>= 20% on TB 2.1) when done.
