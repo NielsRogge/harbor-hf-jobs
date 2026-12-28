@@ -3491,3 +3491,59 @@ retired, one controller). Jobs (11:56): rep2-tb21-pi-api-dsf-max 6b324e7b16600d2
 6b324e7b16600d2fc6ecdbfc / 6b324e7b16600d2fc6ecdbfe, rep3-tb21-pi-api-dsf-max 6b324e7bde475a52db2ee738, rep3-deepswe-pi-api-dsf-max-1/-2
 6b324e7b16600d2fc6ecdc00 / 6b324e7bde475a52db2ee73a. The boards read them as attempts 2 and 3 (runs.deepswe_runs / tb21_runs).
 Also note: dsf-q2kxl-max (effort-dsf) is running; once ranked it supersedes dsf-q2kxl (high), so the #1/#2 comparison will change.
+
+2026-12-28 ~12:05 USER DECISION: NO NEW MODELS; COVER THE EXISTING ROWS; AUTOMATIONBENCH INTO THE INDEX (user, verbatim: "We should
+also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b (absolutely no need to evaluate that one), we
+need to evaluate all existing models on the benchmarks we have, ensure we can include AutomationBench in the index. That should be
+our main priority right now").
+- STANDING RULE: no new model rows (models.yaml, queue suites, Space requests) until the user says otherwise. Space requests
+  are noted, not queued.
+- breadchonk-mxfp4 dropped by the user: all its specs are off (RQ_1228_OFF), it has no AutomationBench, and its models.yaml row
+  stays but is marked off. It had never launched; nothing was cancelled.
+- The other RQ_1228 rows are off too: sabi15-q4km, qwen4ora-3p5, muse15hadrian-iq3s, qwen4sl-nvfp4, qwen4gqx-nvfp4fp8, and the
+  GQX rq-probe (finished on its own 12:01).
+  - Cancelled 12:31, about 30 min old: rq-tb21-pi__muse15hadrian-iq3s 6b325086de475a52db2ee9c4 and rq-tb21-pi__qwen4ora-3p5
+    6b32502716600d2fc6ecde9e, plus their 8 live sandboxes. Both were launched by the old controller just before the swap.
+  - Kept: hy41acu-adq5q4 (an earlier request, not RQ_1228) and the rq-rep{2,3}dsf api-dsf-max repeats (PR #220, approved).
+- New queue order, PR #225 (scripts/queue_suites.py; verify check 2.8 = rules.QUEUE_ORDER):
+  1. fix suites;
+  2. AutomationBench coverage at top effort: ab-pi-top30 / -frontier / -rest (ab-pi-rest now in index order);
+  3. ab-pi-eff: 22 GPU rows whose AutomationBench ran only at high, rerun at the top-effort twin. This supersedes the 12-27 ~21:45
+     "keep the AutomationBench high rows" decision for index purposes; the user should confirm;
+  4. effort-nemo / -dsf / -qwen4 / -inkling DeepSWE + TB 2.1 reruns;
+  5. ab-pi-rep2 and 6. ab-pi-rep3 (89 top-effort GPU rows each, attempts 2 and 3);
+  7. TB 4.1 gaps for rows with TB 2.1 >= 20%: gap2, gap3 (new: qwen4ora-2p6-xhigh, sabi15-q8), gapnanb;
+  8. rep2 / rep3;
+  9. requests (rq-*, incl. the rq-rep{2,3}dsf API repeats) and the rest.
+- What gets no AutomationBench, and why:
+  - unbound-q4km-xhigh and breadchonk are held off the boards;
+  - sa27-* are OFF_QUEUE;
+  - neutrino2 and the API rows (api-dsf-max ~$15-20 at max, api-glm54 ~$54, api-qwen4-xhigh2 and api-inkling-xhigh cost
+    unknown) were not queued: the user decides. API cost queued here: $0.
+  - Serving is unchanged per row: the existing AutomationBench settings (N_CONCURRENT 4; 6 on 2-GPU DSF; 16 for vLLM FP8), Pi,
+    on H200 or RTX PRO 6000 only.
+- Swap: swap_abidx.sh / swap_abidx_run.sh, from swap_dsfrep.sh with every check kept. The order assertions were moved to the new
+  order, and new checks confirm the RQ_1228 and breadchonk specs are off and the new suites are in, at top effort and in category
+  order. Dry run (STOP_BEFORE_SUBMIT) ok.
+  - Controller 6b324e35de475a52db2ee6d5 -> 6b3255bcde475a52db2ef327 (542 specs, request ~187 KiB, READY, Sources retired, one
+    controller).
+  - At 12:38: H200 50/50, RTX 15/15. verify: 2.8 PASS; 2.4 FAIL only for the two rq jobs, which were then cancelled.
+- Coverage summary (97 ranked rows; matrix <scratchpad>/coverage_1228.csv and .md):
+  - DeepSWE >= 110 and TB 2.1 >= 85 on every row except neutrino2 (decided);
+  - 47 rows provisional (11 in the top 30), each with its effort twin queued;
+  - AutomationBench at top effort: 43 done, 11 running, 23 only at high, 19 none (16 pending in ab-pi-rest; sa27 x2 and
+    neutrino2 need the user). Top 30: 16 done, 10 only at high, 4 none. Every row has 1 attempt.
+- Estimate (GPU-h still to run):
+  | stage | H200-h | RTX-h |
+  |---|---|---|
+  | ab-pi-rest | ~60 | ~95 |
+  | ab-pi-eff | ~430 | ~95 |
+  | effort reruns | ~1,560 | ~730 |
+  | ab-pi-rep2 | ~615 | ~270 |
+  | ab-pi-rep3 | ~615 | ~270 |
+  | TB 4.1 gaps | ~25 | ~80 |
+  | total | ~3,300 | ~1,530 |
+
+  That is about 75 h of full use at the caps. AutomationBench at top effort for every ranked GPU row (1 attempt) should be done
+  about 2026-12-30; the long pole is the seven 2-GPU DeepSeek -max jobs, about 35 h each. 3 attempts: about 2027-01-01. The index
+  definition is unchanged; adding AutomationBench to it is the user's call once coverage is complete.
