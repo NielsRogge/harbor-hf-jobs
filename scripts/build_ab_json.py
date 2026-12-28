@@ -5,10 +5,10 @@
     python3 scripts/build_ab_json.py OUT.json [--local DIR] [--no-jobs] [--require-done]
 
 Rows: the ab-pi-top30 suite (scripts/queue_suites.py) plus qwen4-q8, whose Pi run is the probe ab-pi-probe-qwen4-q8.
-These 31 rows are what --require-done waits for. The ab-pi-frontier suite (frontier rows outside the top 30, 2026-12-27)
-is not read here: its rows join the board later, once finished, without holding back the first publish. The same holds
-for ab-pi-rest (every other ranked index row, 2026-12-27 ~19:50): after the first publish its finished rows (300/300) join
-the board like the frontier rows; --require-done never waits for them.
+These 31 rows are what --require-done waits for. After the first publish (2026-12-28 00:38) the ab-pi-frontier suite
+(frontier rows outside the top 30, 2026-12-27) and ab-pi-rest (every other ranked index row, 2026-12-27 ~19:50) join
+the board: their finished rows (300/300, no job live) only, each under its effort label (EFFORT_LABELS=1); rows of those
+suites still queued or running are left out, and --require-done never waits for them (EXTRA_SUITES).
 Only Pi runs (AGENT=pi, summary harness "pi"); the auto-bench runs (ab-top30-*, ab-probe-*) in the same dataset are never
 read. Per row the run folders of the private OpenEvals/automationbench-local-results, read at one pinned revision:
   ab-pi-top30-<row>/attempt-1/ (evals/api/local.py: <domain>.json per finished domain, <domain>-full.json.gz, summary.json);
@@ -56,12 +56,23 @@ GPU_RATE = {"h200": 5.0, "rtx-pro-6000": 2.75}
 API_PRICES = {"zai-org/GLM-5.4": (1.40, 0.26, 4.40), "deepseek-ai/DeepSeek-V4.1-Flash-1214": (0.049, 0.008, 0.44)}
 
 
-def rows_spec():
-    """(row key, queue entry, run folders) for every expected row."""
+# Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
+EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest")
+
+
+def rows_spec(extra: bool = True):
+    """(row key, queue entry, run folders) for every expected row, then (extra) the EXTRA_SUITES rows."""
     from scripts.build_leaderboard.runs import suite_entries
     out = [(e["key"], e, RUNS.get(e["key"], [f"{SUITE}-{e['key']}"])) for e in suite_entries(SUITE)]
     out += [(e["key"], e, RUNS[e["key"]]) for e in suite_entries("ab-pi-probe") if e["key"] in PROBE_ROWS]
     assert len({k for k, _, _ in out}) == len(out), "duplicate rows"
+    if extra:
+        have = {k for k, _, _ in out}
+        for suite in EXTRA_SUITES:
+            for e in suite_entries(suite):
+                if e["key"] not in have:
+                    have.add(e["key"])
+                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"]))
     return out
 
 
@@ -189,7 +200,12 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
 
 
 def build(local: Path, jobs: dict | None, revision: str | None = None) -> dict:
-    rows = [build_row(k, e, runs, local, jobs) for k, e, runs in rows_spec()]
+    rows = []
+    for k, e, runs in rows_spec():
+        r = build_row(k, {x: v for x, v in e.items() if x != "extra"}, runs, local, jobs)
+        if e.get("extra") and r["ab_status"] != "done":
+            continue  # an EXTRA_SUITES row joins once finished
+        rows.append(r)
     rows.sort(key=lambda r: (r["ab_score"] is None, -(r["ab_score"] or 0), -r["ab_scored"], r["model"]))
     meta = [
         {"label": "build", "value": (
@@ -197,7 +213,7 @@ def build(local: Path, jobs: dict | None, revision: str | None = None) -> dict:
             f"pinned at {REVISION}. A fixed 300-task subset of its public tasks (subset {SUBSET}: the 50 task names with the "
             "lowest SHA-256 in each of finance, hr, marketing, operations, sales and support), run with the Pi agent (Pi 1.10.0) "
             "through a bridge to AutomationBench's api toolset (api_search, api_fetch, base64_encode), at most 50 model "
-            "responses per task, default reasoning effort unless the name says otherwise, graded by AutomationBench's own state "
+            "responses per task, at the reasoning effort the name gives (EFFORT_LABELS=1), graded by AutomationBench's own state "
             "assertions. ab_score: share of the 300 tasks with every assertion passed, x100; a row is scored once all 300 are "
             "done (ab_status done), else ab_status running, incomplete or queued and ab_score null. Not comparable to "
             "AutomationBench's official leaderboard (a private task set) or Artificial Analysis's AutomationBench-AA. "

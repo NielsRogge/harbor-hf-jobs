@@ -109,7 +109,19 @@ class BuildAbTest(unittest.TestCase):
         self.assertEqual(rows["qwen4-q8"], ["ab-pi-probe-qwen4-q8"])
         self.assertEqual(rows["api-dsf"], ["ab-pi-top30-api-dsf", "ab-pi-top30-api-dsf-fix"])
         self.assertTrue(all(not r.startswith(("ab-top30", "ab-probe")) for runs in rows.values() for r in runs))
-        self.assertEqual(len(rows), 31)
+        self.assertEqual(len({k for k, _, _ in ab.rows_spec(extra=False)}), 31)
+        extra = [(k, e, runs) for k, e, runs in ab.rows_spec() if e.get("extra")]
+        self.assertTrue(extra and all(runs[0] in (f"{s}-{k}" for s in ab.EXTRA_SUITES) for k, _, runs in extra))
+        self.assertEqual(len(rows), 31 + len(extra))
+
+    def test_extra_rows_only_when_done(self):
+        write_run(self.base, "ab-pi-rest-qwen4-q4", ab.DOMAINS)
+        write_run(self.base, "ab-pi-rest-qwen4-q2", ab.DOMAINS[:3])
+        spec = [x for x in ab.rows_spec() if x[0] in ("qwen4-q4", "qwen4-q2")]
+        self.assertEqual(len(spec), 2)
+        with mock.patch.object(ab, "rows_spec", return_value=spec):
+            rows = ab.build(self.base, None)["rows"]
+        self.assertEqual([r["ab_status"] for r in rows], ["done"])
 
 
 if __name__ == "__main__":
