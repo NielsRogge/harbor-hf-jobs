@@ -117,7 +117,7 @@ def describe(key: str, entry: dict | None = None, labels: bool | None = None) ->
         tags = ("tools template",) if "harbor_hf/templates/" in env.get("LLAMA_CHAT_TEMPLATE", "") else ()
         r["model"], r["deepswe_model"] = relabel(r["model"], got, tags), relabel(r["deepswe_model"], got, tags)
         r["reasoning_effort"] = got
-        top = reasoning_effort.top(b.get("base_model"))
+        top = reasoning_effort.row_top(key, b.get("base_model"))
         if top and got != top:  # ranked provisionally until the row's top-effort rerun lands (scripts/build_index_json.py)
             r["effort_top"] = top
     if engine == "vLLM":  # the page's "Minimum memory" card for a vLLM row (scripts/vllm_memory.py; results.json rows have it too)

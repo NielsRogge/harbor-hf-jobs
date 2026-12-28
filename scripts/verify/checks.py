@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from harbor_hf import reasoning_effort
 from scripts.verify import live, logic as L, rules as R
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -595,7 +596,7 @@ def check_effort(ctx: Ctx) -> Check:
         if not m:
             continue
         bm = (m.get("board") or {}).get("base_model")
-        top = R.TOP_EFFORT.get(bm or "")
+        top = None if r["key"] in reasoning_effort.NO_EFFORT_ROWS else R.TOP_EFFORT.get(bm or "")
         if top and L.effort_received(bm, m.get("env") or {}, api=r["key"].startswith("api-")) != top:
             prov.append(f"{r['key']} #{r.get('rank')}")
     if prov:

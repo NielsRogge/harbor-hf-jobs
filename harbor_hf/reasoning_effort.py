@@ -91,6 +91,18 @@ def top(base_model: str | None) -> str | None:
     return LEVELS.get(base_model or "", {}).get("top")
 
 
+# Rows with no top effort of their own, whatever their base model's LEVELS say: never provisional, never an effort twin's
+# base, not checked by verify 3.10 (models.yaml key -> why).
+NO_EFFORT_ROWS = {
+    "neutrino2": "user 2026-12-28: Neutrino-2 has no effort setting; not provisional",
+}
+
+
+def row_top(key: str, base_model: str | None) -> str | None:
+    """The top level of this row's model (top()), or None for a row in NO_EFFORT_ROWS."""
+    return None if key in NO_EFFORT_ROWS else top(base_model)
+
+
 def find(prompt: str) -> tuple[str, str] | None:
     """(marker name, value) of the first effort line in a rendered prompt."""
     for name, pat, _ in MARKERS:
