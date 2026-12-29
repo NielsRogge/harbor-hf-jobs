@@ -50,13 +50,15 @@ class Ctx:
             self.models, _ = {}, self.errors.append(f"models.yaml: {e}")
         try:
             from scripts.queue_suites import (OFF_KEYS, OFF_QUEUE, PRUNED_1228, SKIP_1228, SKIP_1228_ROWS, TIED_1228,
-                                              TIED_1228_ROWS)
+                                              TIED_1228_RELEASED, TIED_1228_ROWS)
             self.off_keys, self.off_queue, self.pruned = set(OFF_KEYS), tuple(OFF_QUEUE), set(PRUNED_1228)
+            # user-approved repeats of a tied row (2026-12-29: "yes, queue the NemoChonk Q8 max attempts")
+            self.tied_released = set(TIED_1228_RELEASED)
             # SKIP_1228 (user 2026-12-28 ~16:15, Magnitude's quants get no new work) is checked like TIED_1228
             self.tied, self.tied_rows = {*TIED_1228, *SKIP_1228}, {*TIED_1228_ROWS, *SKIP_1228_ROWS}
         except Exception as e:  # noqa: BLE001
             self.off_keys, self.off_queue, self.pruned = set(), (), set()
-            self.tied, self.tied_rows = set(), set()
+            self.tied, self.tied_rows, self.tied_released = set(), set(), set()
             self.errors.append(f"scripts/queue_suites.py: {e}")
         step(f"{len(self.jobs)} active jobs listed")
         self.controllers = [j for j in self.jobs if j["labels"].get("gpu-queue-controller") == "1"]
@@ -451,10 +453,12 @@ def check_repeats(ctx: Ctx) -> Check:
         return c
     rows, excepted, tied = defaultdict(set), defaultdict(set), defaultdict(set)
     tied_rows = getattr(ctx, "tied_rows", set())
+    # 2026-12-29 ~07:20 (user: "yes, queue the NemoChonk Q8 max attempts"): these specs of a tied row are approved new work
+    released = getattr(ctx, "tied_released", set())
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
-            if L.effort_base(row) in tied_rows:
+            if L.effort_base(row) in tied_rows and ctx.label(j) not in released:
                 tied[row].add(f"{suite} running")
                 continue
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
@@ -462,7 +466,7 @@ def check_repeats(ctx: Ctx) -> Check:
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             where = f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else "")
-            if L.effort_base(row) in tied_rows and "fix" not in suite:
+            if L.effort_base(row) in tied_rows and "fix" not in suite and s["labels"]["queue"] not in released:
                 tied[row].add(where)
                 continue
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(where)

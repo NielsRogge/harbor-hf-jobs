@@ -18,7 +18,7 @@ class TiedTest(unittest.TestCase):
         from harbor_hf import models
         m = models.load()
         self.assertEqual(len(q.TIED_1228_ROWS), 20)
-        self.assertEqual(len(q.TIED_1228), 160)
+        self.assertEqual(len(q.TIED_1228), 150)  # 160 less the 10 user-approved nemo-q8-gt-max repeats (2026-12-29)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
