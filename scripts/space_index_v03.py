@@ -39,9 +39,12 @@ V03_NOTE = (
     "GLM-5.4 at max. Each run's name says the level it ran at. Runs that ran below their model's top level are "
     'provisional (marked "prov." in the table) until their top-effort rerun lands; where their top-effort AutomationBench '
     "run is done, they take their AutomationBench score from it (the hover card says so). API runs call the model through "
-    "Hugging Face Inference Providers, as CPU jobs; their hover card names the AutomationBench provider. The index's 95% "
-    "interval combines the three scores' intervals as independent errors (index ± √(a² + b² + c²)/3, with a, b and c the "
-    "distances from each score to its own bound; AutomationBench's is a Wilson interval over its 300 tasks per attempt). "
+    "Hugging Face Inference Providers, as CPU jobs; their hover card names the AutomationBench provider. The index chart's "
+    "whiskers are 95% run-to-run intervals on the same tasks: how much a run's index would move if its tasks were run again. "
+    "Per benchmark the half-width is t × s / √k, with k the run's complete attempts and s the benchmark's run-to-run "
+    "standard deviation pooled over all runs with repeats; the three combine as √(a² + b² + c²)/3. More attempts narrow "
+    "it. The hover card also gives the wider interval over tasks, which says how much a score might change on a different "
+    "set of similar tasks; only more tasks would narrow that one (methodology page). "
     "PLE and Terminal-Bench 4.1 are not part of the index (their boards stay below). Cost, time, tokens and memory in the "
     "index charts are those of the run's DeepSWE row on this page. The previous version (DeepSWE + Terminal-Bench 2.1, half "
     'each) is on the methodology page. Data: <a href="index.json" target="_blank" rel="noopener">index.json</a>.')
@@ -50,6 +53,11 @@ V03_INDEX_TH = (
     "Intelligence index v0.3: DeepSWE, Terminal-Bench 2.1 and AutomationBench, a third each, all with Pi and averaged over a "
     "run's complete attempts, while the DeepSWE and TB 2.1 columns show the first attempt. Shown on the run whose DeepSWE "
     "score it uses; 'prov.' = provisional (ran below its model's top reasoning effort), ranked, will change")
+
+V03_WHISKERS = (
+    "Whiskers: <b>95% interval, run-to-run (same tasks)</b>: how much a run's index would move if the same tasks were run "
+    "again; more attempts narrow it. The wider interval over tasks (how much a score might change on a different set of "
+    'similar tasks) is in the hover card and on the <a href="methodology.html#v03-intervals">methodology</a> page.')
 
 V03_SCRIPT = MARK + r"""
 <script>
@@ -64,6 +72,14 @@ V03_SCRIPT = MARK + r"""
     document.querySelectorAll('[data-foot]').forEach((el) => { el.dataset.foot = swap(el.dataset.foot); });
     const walk = document.createTreeWalker(document.querySelector('.ds-page') || document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (n.nodeValue.includes('v0.2')) n.nodeValue = swap(n.nodeValue); }
+    // Index chart: what its whiskers are (run-to-run, fixed tasks).
+    const head = document.querySelector('#score .ds-cardhead');
+    if (head && !document.querySelector('#score [data-index-whiskers]')) {
+      const cap = document.createElement('p');
+      cap.className = 'ds-sub'; cap.dataset.indexWhiskers = '';
+      cap.innerHTML = __WHISKERS__;
+      head.after(cap);
+    }
     const tag = document.querySelector('#score .ds-tag-link');
     if (tag) { tag.textContent = 'v0.3'; tag.title = 'How the index is calculated: DeepSWE, Terminal-Bench 2.1 and AutomationBench, a third each'; }
     const th = document.querySelector('th[data-field="index_v1"]');
@@ -120,8 +136,12 @@ INDEX_EDITS = [
      "label: dsV03() ? 'AutomationBench: pass rate per run (first attempt) as columns, highest first, with 95% intervals' : 'AutomationBench (preview): pass rate per run as columns, highest first, with 95% intervals'}"),
     # 4. Hover cards and tooltips.
     ("        line(`Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);",
-     "        line(dsV03() ? `Intelligence index v0.3 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)}` + (d.provisional ? ' (provisional: below top reasoning effort)' : '')\n"
-     "          : `Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);"),
+     "        if (dsV03()) {\n"
+     "          line(`Intelligence index v0.3 ${f1(d.index)}` + (d.provisional ? ' (provisional: below top reasoning effort)' : ''));\n"
+     "          line(`95% interval, run-to-run (same tasks): ${f1(d.index_ci_low)}–${f1(d.index_ci_high)}`);\n"
+     "          if (d.index_task_ci_low != null) line(`95% interval over tasks (task sampling): ${f1(d.index_task_ci_low)}–${f1(d.index_task_ci_high)}`);\n"
+     "        } else line(\n"
+     "          `Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);"),
     ("        line(`Terminal-Bench 2.1 ${f1(d.tb21)} (${dsIndexPart(d, 'tb21')})`);",
      "        line(`Terminal-Bench 2.1 ${f1(d.tb21)} (${dsIndexPart(d, 'tb21')})`);\n"
      "        if (dsV03() && d.ab != null) line(`AutomationBench ${f1(d.ab)}% (300 tasks` + (d.ab_attempts > 1 ? `, mean of ${d.ab_attempts} attempts` : '') + (d.ab_effort ? `, at ${d.ab_effort}` : '') + (d.ab_provider ? `, via ${dsAbProvider(d.ab_provider)}` : '') + ')');"),
@@ -132,7 +152,7 @@ INDEX_EDITS = [
     ("tr.cells[11].title = 'Provisional: this DeepSWE score is not a Pi run on the board yet; the run is ranked, and its index will change once its Pi run is in';",
      "tr.cells[11].title = dsV03() ? 'Provisional: ran below its model\\'s top reasoning effort; ranked until its top-effort rerun lands' : 'Provisional: this DeepSWE score is not a Pi run on the board yet; the run is ranked, and its index will change once its Pi run is in';"),
     # 5. The static-text switch itself, last in the body.
-    ("</main>\n<p class=\"ds-foot\">", "</main>\n" + V03_SCRIPT.replace("__TH__", json.dumps(V03_INDEX_TH, ensure_ascii=False)).replace("__NOTE__", json.dumps(V03_NOTE, ensure_ascii=False)) + "<p class=\"ds-foot\">"),
+    ("</main>\n<p class=\"ds-foot\">", "</main>\n" + V03_SCRIPT.replace("__TH__", json.dumps(V03_INDEX_TH, ensure_ascii=False)).replace("__NOTE__", json.dumps(V03_NOTE, ensure_ascii=False)).replace("__WHISKERS__", json.dumps(V03_WHISKERS, ensure_ascii=False)) + "<p class=\"ds-foot\">"),
 ]
 
 # ---------------------------------------------------------------- methodology.html
@@ -173,7 +193,10 @@ M_V03 = MARK + """
     <p>Each score is from 0 to 100 and rounded to one decimal before the mean, so the index can be checked from the three numbers shown. DeepSWE and Terminal-Bench 2.1 are scored as in v0.2 (<a href="#formula">below</a>), over their graded tasks. AutomationBench pass rate = tasks passed ÷ 300 × 100. For example, a run that passes 62 of 113 DeepSWE tasks (54.9), solves 67 of 88 Terminal-Bench 2.1 tasks (76.1) and passes 150 of the 300 AutomationBench tasks (50.0) gets an index of (54.9 + 76.1 + 50.0) / 3 = 60.33. The benchmarks are not normalized: one where models spread out more contributes more to differences in the index.</p>
 
     <h3 id="v03-intervals">95% intervals</h3>
-    <p>The index's 95% interval combines the three benchmarks' intervals as independent errors: index ± √(a² + b² + c²) / 3, where a, b and c are the distances from each score to its own interval bound, computed separately for the lower and upper side. DeepSWE and Terminal-Bench 2.1 keep their intervals (<a href="#intervals">below</a>); AutomationBench's is a <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval" target="_blank" rel="noopener">Wilson score interval</a> over its 300 × n task results (n attempts). For example, with a = 9.2, b = 9.0 and c = 5.6 points the index's lower bound is √(84.64 + 81.00 + 31.36) / 3 = 4.7 points below it. Runs are evaluated on the same tasks, so for pairwise comparisons the leaderboard uses a paired bootstrap over the tasks of all three benchmarks (“Which gaps are real?”).</p>
+    <p>Two kinds of uncertainty matter for a score, and v0.3 reports both.</p>
+    <p><b>Run-to-run (same tasks): the whiskers on the index chart.</b> An agent run is not deterministic: run the same model on the same tasks again and its score moves by a few points. This interval says how far the run's mean score on these fixed tasks could move over further attempts. Per benchmark, half-width = t × s / √k, where k is the run's number of complete attempts on that benchmark and s is the benchmark's run-to-run standard deviation: the spread of the per-attempt scores within a run, pooled over every run with two or more complete attempts (with only one to three attempts per run, a run's own spread is too noisy to use on its own). A run with three or more attempts whose own spread is significantly larger than the pooled one (above the 95% chi-square bound) uses its own instead, so an unusually noisy run shows it. The three benchmarks combine as independent errors: index ± √(a² + b² + c²) / 3, with a, b and c their half-widths. A run with one attempt on each benchmark gets about ±3 index points, three attempts about ±1.7: more attempts narrow it. index.json's <code>meta</code> gives the pooled standard deviations (“run-to-run sd”); every complete attempt is pooled, as there is no machine-readable flag for a degraded attempt (tasks lost to provider errors are ungraded, not scored 0).</p>
+    <p><b>Task sampling: in the hover card.</b> Each benchmark is a sample of the tasks it could have had. This wider interval says how much a score might change on a different set of similar tasks; only more tasks would narrow it, not more attempts (a third attempt barely moves it). DeepSWE and AutomationBench use a <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval" target="_blank" rel="noopener">Wilson score interval</a> for one attempt, otherwise a t-interval of the per-task means, as does Terminal-Bench 2.1 (<a href="#intervals">below</a>); the index's combines the three as √(a² + b² + c²) / 3, per side. index.json has it as <code>index_task_ci_low</code>/<code>index_task_ci_high</code> and <code>&lt;benchmark&gt;_task_ci_low</code>/<code>_high</code>.</p>
+    <p>Runs are evaluated on the same tasks, so for pairwise comparisons the leaderboard uses a paired bootstrap over the tasks of all three benchmarks (“Which gaps are real?”), not either interval.</p>
 
     <h3 id="v03-automationbench">AutomationBench</h3>
     <div class="mt-card">
@@ -184,7 +207,7 @@ M_V03 = MARK + """
         <dt>Grading</dt><dd>AutomationBench's own state assertions check the apps at the end. A task passes only if every assertion passes; partial credit (the share of assertions passed) is shown on the AutomationBench board but is not part of the index.</dd>
         <dt>Step cap</dt><dd>Pi gets at most 50 model responses (steps) per task; a task still unfinished at the cap is graded on the state it left.</dd>
         <dt>Serving</dt><dd>Self-served rows serve the model as for their other benchmarks (same engine, weights, sampling and reasoning effort). API rows run as CPU jobs on Hugging Face Jobs and call the model through Hugging Face Inference Providers; the provider can differ from their other benchmarks' (DeepSeek-V4.1-Flash (API, max) ran AutomationBench on Prime Intellect), and the index hover card names it.</dd>
-        <dt>Metric</dt><dd>Pass rate over the 300 tasks (95% Wilson interval). Not comparable to AutomationBench's official leaderboard (Zapier's private task set), to Artificial Analysis's AutomationBench-AA, or to the public-set numbers in its README.</dd>
+        <dt>Metric</dt><dd>Pass rate over the 300 tasks (on the AutomationBench board, the first attempt with a 95% Wilson interval; in the index, the mean over attempts with the run-to-run interval above). Not comparable to AutomationBench's official leaderboard (Zapier's private task set), to Artificial Analysis's AutomationBench-AA, or to the public-set numbers in its README.</dd>
         <dt>Data</dt><dd>Only aggregate scores are published (<a href="automationbench.json">automationbench.json</a>, the board's first attempts; <a href="index.json">index.json</a>, the index's mean over attempts), no task contents, prompts or transcripts.</dd>
       </dl>
     </div>

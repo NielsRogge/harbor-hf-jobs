@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import statistics
 import tempfile
 import unittest
 from pathlib import Path
@@ -103,10 +104,27 @@ class V03Test(unittest.TestCase):
         self.assertEqual((d["ab"], d["ab_passed"], d["ab_attempts"], d["ab_attempt_scores"], d["ab_attempt_scored"]),
                          (61.7, 185, 2, [60.0, 63.3, None], [300, 300, 150]))
         self.assertEqual(d["ab_provider"], "primeintellect")
-        self.assertEqual([d["ab_ci_low"], d["ab_ci_high"]], ab.ab_merge.wilson(370 / 600, 600))
+        # task sampling (kept as *_task_ci_*): AutomationBench as DeepSWE, a t-interval of the per-task means with 2 attempts
+        xs = [1.0] * 180 + [0.5] * 10 + [0.0] * 110
+        _, tlo, thi = bi.interval(xs, True, True)
+        self.assertEqual([d["ab_task_ci_low"], d["ab_task_ci_high"]], [round(100 * tlo, 1), round(100 * thi, 1)])
         self.assertEqual(d["index"], round((d["deepswe"] + d["tb21"] + 61.7) / 3, 2))
-        lo = math.sqrt((d["deepswe"] - d["deepswe_ci_low"]) ** 2 + (d["tb21"] - d["tb21_ci_low"]) ** 2 + (61.7 - d["ab_ci_low"]) ** 2) / 3
-        self.assertEqual(d["index_ci_low"], round(d["index"] - lo, 1))
+        lo = math.sqrt((d["deepswe"] - d["deepswe_task_ci_low"]) ** 2 + (d["tb21"] - d["tb21_task_ci_low"]) ** 2
+                       + (61.7 - d["ab_task_ci_low"]) ** 2) / 3
+        self.assertEqual(d["index_task_ci_low"], round(d["index"] - lo, 1))
+        v02 = next(r for r in data["rows"] if r["key"] == "api-dsf-max")
+        self.assertEqual([d["deepswe_task_ci_low"], d["tb21_task_ci_high"]], [v02["deepswe_ci_low"], v02["tb21_ci_high"]])
+        # run-to-run (the bars): pooled sd per benchmark / sqrt(k), combined as sqrt(a^2 + b^2 + c^2) / 3
+        sd = {p: v for p, v in next(m["value"] for m in v3["meta"] if m["label"] == "run-to-run sd").items()}
+        self.assertEqual(sd["ab"], {"sd": round(statistics.stdev([60.0, 63.3]), 3), "df": 1, "rows": 1})
+        self.assertEqual(sd["deepswe"]["rows"], 1)   # only qwen4-q8 has two complete DeepSWE attempts (left out: still pooled)
+        h_ab = bi.t975(1) * sd["ab"]["sd"] / math.sqrt(2)
+        self.assertEqual([d["ab_ci_low"], d["ab_ci_high"]], [round(61.7 - h_ab, 1), round(61.7 + h_ab, 1)])
+        hs = [bi.t975(sd[p]["df"]) * sd[p]["sd"] / math.sqrt(k) for p, k in (("deepswe", 1), ("tb21", 1), ("ab", 2))]
+        h = math.sqrt(sum(x * x for x in hs)) / 3
+        self.assertEqual([d["index_ci_low"], d["index_ci_high"]], [round(d["index"] - h, 1), round(d["index"] + h, 1)])
+        self.assertEqual([d["deepswe_ci_low"], d["deepswe_ci_high"]],   # clipped to 0-100 (the synthetic sd is huge)
+                         [round(max(0.0, d["deepswe"] - hs[0]), 1), round(min(100.0, d["deepswe"] + hs[0]), 1)])
         self.assertEqual(d["index_v02"], data["rows"][0]["index"])
         self.assertNotIn("ab_provider", rows["q38fn-q4"])   # local rows have no provider
         n = rows["nvfp4"]
@@ -122,6 +140,11 @@ class V03Test(unittest.TestCase):
         meta = {m["label"]: m["value"] for m in v3["meta"]}
         self.assertEqual(meta["version"], "v0.3")
         self.assertIn("sqrt(a^2 + b^2 + c^2) / 3", meta["interval"])
+        self.assertEqual(meta["interval method"], "run-to-run")
+        self.assertTrue(meta["interval"].startswith("Run-to-run, fixed tasks"))
+        # unranked rows: DeepSWE / TB 2.1 intervals switched too, no index interval
+        self.assertEqual(un["tcap-q8"]["deepswe_task_ci_low"], next(r for r in data["rows"] if r["key"] == "tcap-q8")["deepswe_ci_low"])
+        self.assertIsNone(un["tcap-q8"]["index_ci_low"])
         self.assertTrue(meta["source"].endswith("OpenEvals/automationbench-local-results@abc"))
         self.assertIn("AutomationBench-300", meta["build"])
         ab_out = outcomes[d["model"]]["automationbench"]
@@ -160,6 +183,46 @@ class V03Test(unittest.TestCase):
             bi.main([str(self.tmp / "x.json"), "--version", "v0.3", "--base", str(out), "--ab-local", str(self.ab)])
 
 
+class RunToRunTest(unittest.TestCase):
+    """The pooled run-to-run sd and the half-width's scaling with the number of attempts."""
+    def test_pooled_sd(self):
+        self.assertIsNone(bi.pooled_sd([[50.0], []]))
+        g = [[70.4, 71.8, 71.3], [60.0, 62.0]]
+        ss = sum(sum((x - statistics.fmean(a)) ** 2 for x in a) for a in g)
+        self.assertEqual(bi.pooled_sd(g + [[1.0]]), {"sd": round(math.sqrt(ss / 3), 3), "df": 3, "rows": 2})
+        self.assertAlmostEqual(bi.pooled_sd([[1.0, 3.0]] * 4)["sd"], math.sqrt(2), places=3)
+
+    def test_chi2(self):
+        for df, q in ((1, 3.841), (2, 5.991), (3, 7.815), (4, 9.488), (10, 18.307)):
+            self.assertAlmostEqual(bi.chi2_95(df), q, places=2)
+        self.assertAlmostEqual(bi.t975(2), 4.303)
+        self.assertEqual(bi.t975(40), bi.grading.t975(40))
+
+    def test_k_scaling_and_own_sd(self):
+        pooled = {"sd": 2.0, "df": 60, "rows": 30}
+        h1, own1 = bi.run_half_width([70.0], 1, pooled)
+        h3, own3 = bi.run_half_width([70.0, 72.0, 71.0], 3, pooled)
+        self.assertAlmostEqual(h1, bi.grading.t975(60) * 2.0)
+        self.assertAlmostEqual(h1 / h3, math.sqrt(3))
+        self.assertFalse(own1 or own3)
+        self.assertAlmostEqual(bi.run_half_width([70.0, 72.0], 2, pooled)[0], h1 / math.sqrt(2))   # 2 attempts: always pooled
+        # a row whose spread is significantly larger than the pooled one shows its own sd
+        noisy = [75.0, 80.5, 83.9]
+        h, own = bi.run_half_width(noisy, 3, pooled)
+        self.assertTrue(own)
+        self.assertAlmostEqual(h, bi.grading.t975(60) * statistics.stdev(noisy) / math.sqrt(3))
+        # at the bound: variance just below sd^2 * chi2_95(2) / 2 stays pooled
+        s = 2.0 * math.sqrt(bi.chi2_95(2) / 2) * 0.99
+        self.assertFalse(bi.run_half_width([70.0 - s, 70.0, 70.0 + s], 3, pooled)[1])
+
+    def test_v02_build_has_no_run_to_run_fields(self):
+        golden = json.loads(GOLDEN.read_text())
+        text = GOLDEN.read_text()
+        self.assertNotIn("_task_ci_", text)
+        self.assertNotIn("run-to-run", text)
+        self.assertTrue(all("index_ci_low" in r for r in golden["rows"]))
+
+
 class PagePatchTest(unittest.TestCase):
     """The page switch: every edit's anchor once, applied once; the v0.2 strings stay behind the version check."""
     def test_edits(self):
@@ -175,7 +238,24 @@ class PagePatchTest(unittest.TestCase):
             page.apply(out, page.INDEX_EDITS, "index.html")   # already patched
         with self.assertRaises(SystemExit):
             page.apply("nothing here", page.METHODOLOGY_EDITS, "methodology.html")
-        self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH)
+        self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH + page.V03_WHISKERS)
+
+    def test_run_to_run_text(self):
+        """The index chart's whiskers are labelled run-to-run; the hover card gives both intervals (v0.3 only)."""
+        html = "".join(old + "\n" for old, _ in page.INDEX_EDITS)
+        out = page.apply(html, page.INDEX_EDITS, "index.html")
+        self.assertIn("95% interval, run-to-run (same tasks)", page.V03_WHISKERS)
+        self.assertIn("cap.innerHTML = " + json.dumps(page.V03_WHISKERS, ensure_ascii=False), out)
+        self.assertNotIn("__WHISKERS__", out)
+        tip = next(new for old, new in page.INDEX_EDITS if "Intelligence index v0.2 ${f1(d.index)}" in old)
+        self.assertIn("if (dsV03()) {", tip)
+        self.assertIn("95% interval, run-to-run (same tasks): ${f1(d.index_ci_low)}", tip)
+        self.assertIn("d.index_task_ci_low", tip)
+        self.assertIn("} else line(\n          `Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);", tip)
+        self.assertIn("run-to-run", page.V03_NOTE)
+        self.assertIn("Task sampling", page.M_V03)
+        self.assertIn("only more tasks would narrow it", page.M_V03)
+        self.assertNotIn("300 × n task results", page.M_V03)   # no more pooled Wilson as AutomationBench's precision
 
 
 if __name__ == "__main__":

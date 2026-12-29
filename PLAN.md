@@ -4667,3 +4667,18 @@ running jobs adopted with no relaunch, stop list ACKed at 19:02). The abreps ord
 - ETA: ab-pi-rep2/rep3__tcap-nvfp4-xhigh are first in the RTX launch order; they launch as the running 1-RTX AB repeats end
   (~21:30-23:00) and take ~2 h each, so both should land by ~01:00-02:00 on 12-30, well before the Dec 31 06:00 launch cutoff.
   The dsf-q2kxl-max fix launches at the next free H200 pair (fix tier).
+
+### 2026-12-29 ~21:45 UTC: index v0.3 bars show run-to-run intervals (helper; branch claude/v03-run-to-run-ci)
+
+User, ~21:20: "yes, show run-to-run intervals in v0.3". `build_index_json.py --version v0.3` only (v0.2 output byte-identical):
+`index_ci_low/high` and `<b>_ci_low/high` (b = deepswe, tb21, ab) are now 95% run-to-run intervals on the fixed tasks,
+half-width t x s / sqrt(k) per benchmark with s the pooled within-row sd of `<b>_attempt_scores` over every row with >= 2
+complete attempts, combined as sqrt(a^2 + b^2 + c^2) / 3. A row with >= 3 attempts uses its own sd only if its variance is
+above the 95% chi-square bound (`run_sd_own`). The task-sampling intervals stay as `index_task_ci_*` / `<b>_task_ci_*`
+(AutomationBench now as DeepSWE: Wilson for 1 attempt, t-interval of per-task means otherwise, no more Wilson over 300 x n).
+Meta: `interval method` = run-to-run, `run-to-run sd` = pooled sd / df / rows per benchmark. All complete attempts are
+pooled (no machine-readable flag for degraded attempts). Ties (paired task bootstrap) unchanged; nothing reads index_ci_*.
+Page patch: whisker caption "95% interval, run-to-run (same tasks)", hover card shows both intervals, methodology explains
+both. 18:38 preview data: pooled sd DeepSWE 3.2, TB 2.1 2.8 points; index half-width about +/-3.0 with one attempt
+everywhere, +/-2.1 with two, +/-1.7 with three (task-sampling: +/-4.6 typical for one attempt, +/-3.7 for three). Preview
+in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempts per ranked row.
