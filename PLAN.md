@@ -4483,3 +4483,9 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   timeout). Traces uploaded. The max row can be published.
 - nemo-q8-gt-max attempt 2: TB 2.1 and DeepSWE parts 3-4 are done; parts 1 and 2 are at 25/28 each. Attempt 3: TB 2.1 is done;
   DeepSWE parts 1-4 are at 24, 22, 17 and 16 finished.
+- 2026-12-29 MEMORY FIGURES CORRECTED (user; Space discussion 83; scripts/space_kv_cache.py). llama-fit-params b13638 on the GGUF
+  headers: KV cache at 262k is 8.8 GB for Inkling 2 Mini (was 4.4; looped layers, 48 slots), 6.8 for Qwen4-35B-A3B (was 5.7) and
+  8.2 for Qwen3.8-Flash-Next (was 7.4; both: indexer keys 512 B per layer and token). All their llama.cpp rows in results.json
+  went up by that much, with index.html's KV_SPLIT and the KV_GB in results.json's meta. Any generator copy with the old KV_GB
+  (viz/build_rows.py) must take the new values before it republishes results.json; EXL3 rows keep 5.7. Qwen4's vLLM rows
+  (vllm_memory.py KV) also keep 5.7: not measured there. New rows: use scripts/gguf_memory.py, whose presets are updated.

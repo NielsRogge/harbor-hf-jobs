@@ -117,9 +117,9 @@
 # b13119 served), 4 slots x 262,144 tokens, f16 KV, both shards on the GPU, no MTP draft. One RTX PRO 6000 each, at Qwen4's top
 # level, xhigh. Sampling: serve_llama defaults = the card's thinking mode (rules.SAMPLING_CHECKED). Apache 2.0.
 # Min. memory (scripts/gguf_memory.py, 262k; experts_gb = the *_exps tensors):
-#   IQ2_XS   12.70 GB core: min_vram_gb 19.8, min_unified_gb 31.6 (11.81 GB input tensors), experts_gb 10.64
-#   IQ3_S    18.00 GB core: min_vram_gb 25.1, min_unified_gb 37.0 (11.87 GB input tensors), experts_gb 15.97
-#   Q4_K_XL  24.55 GB core: min_vram_gb 31.7, min_unified_gb 43.7 (12.06 GB input tensors), experts_gb 21.94
+#   IQ2_XS   12.70 GB core: min_vram_gb 21.0, min_unified_gb 32.8 (11.81 GB input tensors), experts_gb 10.64
+#   IQ3_S    18.00 GB core: min_vram_gb 26.3, min_unified_gb 38.1 (11.87 GB input tensors), experts_gb 15.97
+#   Q4_K_XL  24.55 GB core: min_vram_gb 32.8, min_unified_gb 44.9 (12.06 GB input tensors), experts_gb 21.94
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
     GGUF_REVISION: b068eeccbecff93347583944ec4d42bca763b8ce
@@ -849,7 +849,7 @@
     # Space request #96 (user, 2026-12-28: "Yeah you can"): the repo's 3.5bpw build (15.49 GB on the GPU + the same 11.52 GB
     # n-gram shard in system RAM), same template (sha1 475a3f0b) and engine as 2.6bpw, so it shares that row's runs as its probe.
     # At Qwen4's top level, xhigh. Sampling: serve_llama defaults (rules.SAMPLING_CHECKED). Apache 2.0.
-    # Min. memory (scripts/gguf_memory.py, 262k): min_vram_gb 21.6, min_unified_gb 34.1 (12.54 GB input tensors), experts_gb 12.56.
+    # Min. memory (scripts/gguf_memory.py, 262k): min_vram_gb 22.7, min_unified_gb 35.3 (12.54 GB input tensors), experts_gb 12.56.
     qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
 
 # User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
