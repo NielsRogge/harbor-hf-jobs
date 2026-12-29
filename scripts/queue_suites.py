@@ -233,7 +233,19 @@ REPEAT_TOP30 = ["dsfgsq-iq2xxs", "nemo-q4-gt", "nemo-mxfp4", "muse15-q5km", "nem
 # after the rows the overnight brief named first (Muse 1.5 Ora 3.1/2.5bpw, NemoChonk GSQ-RCO IQ3_XXS/IQ2_S/IQ2_XS).
 REPEAT_TOP30_B = ["muse15ora-3p1", "muse15ora-2p5", "nemogsq-iq3xxs", "nemogsq-iq2s", "nemogsq-iq2xs", "nemogsq-iq3s",
                   "hy41f-int4", "nemogsq-iq2xxs"]
-REPEAT_TOP30 = REPEAT_TOP30 + REPEAT_TOP30_B
+# Index v0.3 top-30 filler (2026-12-29 ~22:30, user asleep: "make autonomous decisions"; standing rule to keep the GPUs full
+# with approved work, verify FILLERS #1). Kept local rows ranked in the v0.3 preview's top 30 (21:38 check,
+# <scratchpad>/c2138_1229/preview/index.json) with only their first DeepSWE-113 / TB 2.1 attempt: attempts 2 and 3 on both,
+# with exactly their first attempt's models.yaml settings (engine, build, effort, N_CONCURRENT, flavor); the suite envs of
+# their first-attempt suites (rq-, ud35-, mag-/peg-, ac2-, effort-qwen4-, nanb-, puli15-) equal rep2's. The ud35 rows stay
+# pinned to GGUF revision b068eecc as their attempt 1. v0.3 rank order. Left out: API rows (paid); nemo-mxfp4-max (tied,
+# TIED_1228: Unsloth's UD-Q4_K_XL is its lossless version); the provisional rows ranked at high until their xhigh rerun lands
+# (nvfp4, qwen4-piad-q8, inkling-q4: high repeats would become unranked extras). swift-fp8-xhigh is an 8-bit row kept by the
+# 8-bit policy (EIGHTBIT_ROWS_1229), not a new one. tcap-nvfp4-xhigh (#20, two attempts) gets its 3rd back below (OFF_KEYS).
+# The live v0.2 index ranks these rows below 30, so verify 2.2 excepts them (rules.TOP30_EXCEPTIONS, "v03-top30").
+REPEAT_TOP30_V03 = ["hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "qwen4ud35-iq3s", "muse15ac-iq2xxsrm",
+                    "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nanb43-bf16v", "flint-q4", "puli15"]
+REPEAT_TOP30 = REPEAT_TOP30 + REPEAT_TOP30_B + REPEAT_TOP30_V03
 _TOP30_SETTINGS = {k: s for k, s, _ in models.rows(*REPEAT_TOP30)}
 REPEAT_ROWS = REPEAT_ROWS + REPEAT_TOP30
 # Their TB 2.1 first attempt (n3-tb21-pi, parts 4 from models.yaml, no task subset) ran all 88 tasks in each of its 4
@@ -1540,8 +1552,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # 2026-12-27 ~11:30 (first verify run, top-30 rule): rows that fell out of the index top 30 (live index.json of
             # the 10:02 publish: Qwen4 NVFP4 (vLLM) #37, ThinkingCap NVFP4 xhigh #42). Their pending 3rd attempts are taken
             # off; their earlier attempts stay on the boards. Nothing was running, so nothing was cancelled.
-            "rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
-            *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9)),
+            # 2026-12-29 ~22:30 (v0.3 top-30 filler, REPEAT_TOP30_V03): ThinkingCap NVFP4 xhigh is #20 on the v0.3 preview with
+            # two attempts, so its 3rd TB 2.1 / DeepSWE attempt is back on. Qwen4 NVFP4 (#18) stays off: it is provisional (high)
+            # until its xhigh rerun lands.
+            "rep3-tb21-pi__nvfp4",
             # 2026-12-27 ~11:45 (user: "Ok"): the TB 4.1 2nd-attempt remainders of two rows outside the index top 30
             # (Uncensored IQ2_XXS_RM #40, Qwen4 PIAD Q8_0 #68), queued before the top-30 rule, are dropped. Neither was running.
             "tb41-pv2-rest__qwen4-piad-q8", "tb41-pv2-rest__muse15ac-iq2xxsrm-1", "tb41-pv2-rest__muse15ac-iq2xxsrm-2",

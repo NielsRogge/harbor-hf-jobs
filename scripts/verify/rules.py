@@ -56,6 +56,10 @@ TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 3
 #   Repeats for a row near the cutoff are what decide whether it belongs in the top 30, so a row that slipped to 31-35
 #   after its repeats were queued keeps them. New repeats are still queued only for the top 30; verify can't tell a new
 #   pending spec from one queued while the row was in, so the margin is by rank alone.
+# v0.3 preview top-30 rows given repeats on 2026-12-29 ~22:30 (= scripts/queue_suites.py REPEAT_TOP30_V03 + tcap-nvfp4-xhigh;
+# tests/test_top30_filler_1229.py keeps them equal).
+V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-nvfp4-xhigh", "qwen4ud35-iq3s",
+                  "muse15ac-iq2xxsrm", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nanb43-bf16v", "flint-q4", "puli15")
 # Exceptions to the top-30 rule, by suite: rows the user approved outside the top 30 (verify 2.2 shows them as INFO).
 TOP30_EXCEPTIONS = {
     # AutomationBench for the index-vs-VRAM Pareto frontier rows outside the top 30 (user, 2026-12-27 ~13:40: "yes, queue
@@ -77,6 +81,10 @@ TOP30_EXCEPTIONS = {
     # effort twins whose BASE row is in the live top 30 ("top30-twin"; not every ranked row).
     "rep2top-deepswe-pi": "top30-twin", "rep2top-tb21-pi": "top30-twin",
     "rep3top-deepswe-pi": "top30-twin", "rep3top-tb21-pi": "top30-twin",
+    # Index v0.3 top-30 filler (2026-12-29 ~22:30, autonomous overnight fill within FILLERS #1; scripts/queue_suites.py
+    # REPEAT_TOP30_V03): DeepSWE / TB 2.1 attempts 2 and 3 for kept local rows in the v0.3 preview's top 30 with one attempt,
+    # plus ThinkingCap NVFP4 xhigh's 3rd (#20 on v0.3). The live index is still v0.2, which ranks them below 30.
+    **{f"rep{a}-{b}-pi": V03_TOP30_FILL for a in (2, 3) for b in ("deepswe", "tb21")},
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
