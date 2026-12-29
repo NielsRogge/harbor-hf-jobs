@@ -46,7 +46,8 @@ class TB41GapSuitesTest(unittest.TestCase):
         self.assertEqual(len(gap["rows"]), 17)
         self.assertTrue(all(p == 1 for _, _, p in gap["rows"] + nanb["rows"]))
         self.assertFalse(any(k.startswith(("flint-", "lfm3-")) for k, _, _ in gap["rows"] + nanb["rows"]))
-        self.assertTrue(nanb["defer"] and not nanb["priority"] and not gap["priority"])
+        # 2026-12-29 15:38 check: gapnanb-tb41-pi is no longer deferred (H200 1-GPU gap); its pruned rows are off
+        self.assertTrue(not nanb["defer"] and not nanb["priority"] and not gap["priority"])
         self.assertEqual(gap["subset"], "terminal-bench-4.1-50.txt")
         self.assertTrue({"gap-tb41-pi", "gapnanb-tb41-pi"} <= set(BOARDS["tb41"]["suites"]))
 
@@ -405,3 +406,25 @@ class ApiDsfMaxRepeatsTest(unittest.TestCase):
             (tb_job,) = [p[3] for p in plan_parts(f"rq-rep{a}dsf-tb21-pi", tb)]
             self.assertEqual(tb_job, f"rep{a}-tb21-pi-api-dsf-max")
             self.assertEqual(tb21_runs("api-dsf-max", "x", a, RunIndex({tb_job})), [tb_job])
+
+
+class H200FillerTB41Test(unittest.TestCase):
+    """2026-12-29 15:38 check: TB 4.1 H200 filler (nemo-q4-gt-max attempt 1, dsfgsq-iq1m attempts 2-3)."""
+
+    def test_filler_suites(self):
+        from scripts.build_leaderboard.runs import BOARDS
+        from scripts.queue_suites import OFF_KEYS, SUITES, _first_tb41_settings
+        from scripts.verify import logic as L
+        self.assertIn("nemo-q4-gt-max", [k for k, _, _ in SUITES["gap3-tb41-pi"]["rows"]])
+        self.assertNotIn("gap3-tb41-pi__nemo-q4-gt-max", OFF_KEYS)
+        for a in (2, 3):
+            cfg = SUITES[f"rep{a}b-tb41-pi"]
+            self.assertEqual({k: v for k, v in cfg.items() if k not in ("rows", "job_prefix")},
+                             {k: v for k, v in SUITES["rep3-tb41-pi"].items() if k != "rows"})
+            self.assertEqual(cfg["rows"], [("dsfgsq-iq1m", _first_tb41_settings("dsfgsq-iq1m"), 1)])
+            self.assertEqual([p[3] for p in plan_parts(f"rep{a}b-tb41-pi", cfg)], [f"rep{a}-tb41-pi-dsfgsq-iq1m"])
+            self.assertEqual(BOARDS["tb41"]["repeats"]("dsfgsq-iq1m", a), f"rep{a}-tb41-pi-dsfgsq-iq1m")
+            self.assertEqual(L.attempt_of(f"rep{a}b-tb41-pi"), a)
+            self.assertNotIn(f"rep{a}b-tb41-pi__dsfgsq-iq1m", OFF_KEYS)
+            self.assertTrue(L.top30_exception(f"rep{a}b-tb41-pi", "dsfgsq-iq1m", ["x"] * 17 + ["dsfgsq-iq1m-max"]))
+            self.assertIsNone(L.top30_exception(f"rep{a}b-tb41-pi", "dsfgsq-iq1m", ["x"] * 40 + ["dsfgsq-iq1m-max"]))
