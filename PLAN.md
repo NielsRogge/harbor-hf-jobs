@@ -4635,3 +4635,35 @@ running jobs adopted with no relaunch, stop list ACKed at 19:02). The abreps ord
 - Follow-up for the checks: trials lost to provider errors or sandbox deaths get fix suites (rep<n>-deepswe-pi-api-nemoflash-
   preview-fix, rep<n>-tb21-pi-…-fix: the names runs.py reads after the attempt; paid API row, auto_rerun never reruns it).
   The row still needs the board plumbing for its suites (the 18:38 check's helper) before it can be ranked.
+
+### 2026-12-29 ~20:45 UTC: no new 8-bit quants; ThinkingCap NVFP4 replaces FP8 in v0.3, LFM3 Q8_0 out (helper; PR #311, controller 6b341e43)
+- USER (~20:40, "go with your 8-bit suggestion"), to: "Policy: no new 8-bit quants from here on. v0.3: swap ThinkingCap FP8 for
+  ThinkingCap NVFP4 and re-queue NVFP4's AutomationBench repeats. Drop LFM3 Q8_0. Keep Qwen4 Swift FP8, Qwen4 pi-adapted Q8_0
+  and Sabi-Noema Q8_0 for now, since they're those fine-tunes' only rows. Existing 8-bit scores stay on the v0.2 board."
+  Data: live v0.2 ThinkingCap FP8 xhigh 61.70 [54.8, 68.4] vs NVFP4 xhigh 61.60 [55.8, 67.4]; v0.3 preview FP8 #22 (57.87),
+  LFM3 Q8_0 #32 (10.17) vs QAD-Q4_0 #33 (8.93).
+- Facts: rows tcap-fp8-xhigh, tcap-nvfp4-xhigh, lfm3-q80. tcap-nvfp4-xhigh at xhigh: AutomationBench attempt 1 (ab-pi-rest)
+  300/300 (1 h 45 min on 1 RTX); DeepSWE 111/113 and TB 2.1 88/88, 2 attempts each (its rep3 DeepSWE/TB 2.1 stay off: OFF_KEYS
+  top-30 rule of 12-27, so its v0.3 index_attempts will be 2). tcap-fp8-xhigh and lfm3-q80: every job COMPLETED (AB 3 x 300/300,
+  DeepSWE + TB 2.1 attempt 1, TB 4.1 for FP8); nothing pending or running, so nothing came off the queue.
+- PR #311: `queue_suites.NO_NEW_8BIT`, `EIGHTBIT_ROWS_1229` (the 30 8-bit local rows of models.yaml, grandfathered), `is_8bit`,
+  `new_8bit_rows`; tests/test_8bit_policy.py fails and verify 2.4 WARNs on any other 8-bit row (models.yaml or queue); RULES.md 2.
+  tcap-nvfp4-xhigh out of PRUNED_1228_ROWS, STOP_1229 = (), so ab-pi-rep2/rep3__tcap-nvfp4-xhigh are ON (rtx-pro-6000, xhigh).
+  tcap-fp8-xhigh and lfm3-q80 = `EIGHTBIT_1229_ROWS`, in TIED_1228_ROWS (24 rows, still 163 tied specs: no pending keys) with
+  TIED_REASON "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3" / "... ; QAD-Q4_0 kept"; their
+  v0.2 rows stay. Verify 2.2 also matches a tied row listed under its own key (tcap-fp8-xhigh), not only its base.
+- Same PR, the 18:38 to-do: `rep2top-deepswe-pi-fix2` = dsf-q2kxl-max DeepSWE attempt 2 (109/113 scored): koota-composite-trait-
+  aspects, pwntools-tube-multiplexing (verifier timeouts; cpu-xl sandboxes), pest-character-class-coalescing, sqlfmt-create-table-
+  ddl-formatting (sandbox 503). Job rep2-deepswe-pi-dsf-q2kxl-max-fix, h200x2, max, fix tier; FIX_TASKS
+  $S/dsf_q2kxl_rep2_deepswe_fix.json; submitted right after ud35-deepswe-pi-fix.
+- SWAP $S/swap_8bit_1229*.sh (copies of swap_q8drop_1229*, all entries kept; tied count check 22 -> 24 rows; the c0938 STOP_1229
+  check became the 8bit check; + dsffix rebuild edit/check; + 8bit post check). Dry run then real swap under swap.lock: controller
+  **6b341e43d7c8c7969f511577** (GIT_REF 49dd505c, request 162 KiB), READY 138 at 20:56:06, "Sources retired", old 6b340384
+  cancelled, exactly one controller, 50 live jobs adopted, nothing launched by the swap. ab-pi-rep2/rep3 still right after
+  ab-pi-eff, new1229 last. The Mistral 5 Flash Preview CPU jobs (nfp-*, rep2nfp-*, rep3nfp-*, ab-pi-*nfp) are not in the
+  submit list (checked by the run script) and kept running. Caps H200 50/50, RTX 15/15.
+- Stop list: "row nemo-q8-gt-max" (a controller built after PR #306 is live) and the two tcap-nvfp4-xhigh keys removed; ACKed by
+  6b341e43 at e11da65b. The stop list is empty.
+- ETA: ab-pi-rep2/rep3__tcap-nvfp4-xhigh are first in the RTX launch order; they launch as the running 1-RTX AB repeats end
+  (~21:30-23:00) and take ~2 h each, so both should land by ~01:00-02:00 on 12-30, well before the Dec 31 06:00 launch cutoff.
+  The dsf-q2kxl-max fix launches at the next free H200 pair (fix tier).
