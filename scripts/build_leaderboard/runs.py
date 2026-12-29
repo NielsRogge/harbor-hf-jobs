@@ -160,7 +160,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -192,7 +192,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

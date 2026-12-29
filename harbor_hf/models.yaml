@@ -1284,3 +1284,19 @@
     api-inkling-xhigh:
       env: {MODEL_ID: thinkingmachines/Inkling-2-Mini, PROVIDER: primeintellect, PRICE_IN: '6e-08', PRICE_OUT: '2.4e-07', N_CONCURRENT: '16', REASONING_EFFORT: xhigh}
       board: {label: Inkling 2 Mini FP4, org: thinkingmachines, family: Inkling 2 Mini, base_model: Inkling 2 Mini, precision: FP4, deepswe_pi: true}
+# api-nemoflash-preview: Mistral 5 Flash Preview (NemoChonk family; 422.1B total / 24.1B active MoE, routed experts MXFP4)
+# through HF Inference Providers (user, 2026-12-29 ~18:45: "launch a CPU (API) eval"; an exception to "no new rows" for this
+# row only). The router's only provider is Mistral itself (list $0.105 in / $0.0125 cached / $0.30 out per M, 1M context,
+# 262k max output; probed 2026-12-29: structured tool calls over multi-turn, ~140 tok/s decode, 64 concurrent requests with
+# no 429s, prompt cache hit 99% on a repeated 10k prefix). Effort: max, the card's top level (low / high / max; default high).
+# Sampling: the provider's (the router takes no temperature / min_p for it; the card recommends 1.0 / 1.0 / 0.005).
+- rows:
+    api-nemoflash-preview:
+      env: {MODEL_ID: mistralai/NemoChonk-Flash-422B-A24B-Preview, PROVIDER: mistral, PRICE_IN: "1.05e-07", PRICE_OUT: "3e-07", N_CONCURRENT: 16, REASONING_EFFORT: max}
+      board:
+        label: Mistral 5 Flash Preview MXFP4
+        org: mistralai
+        family: Mistral 5 Flash Preview
+        base_model: Mistral-5-Flash-Preview
+        precision: MXFP4
+        deepswe_pi: true

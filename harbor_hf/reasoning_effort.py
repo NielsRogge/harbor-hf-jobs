@@ -59,6 +59,7 @@ LEVELS = {
     "Qwen3.8-27B": {"default": "xhigh", "top": "xhigh"},
     "Hy4.1-flash": {"default": "high", "top": "high"},             # official card: "high" (default) and "no_think"
     "GLM-5.4": {"default": "max", "top": "max"},                   # the router's default (API row)
+    "Mistral-5-Flash-Preview": {"default": "high", "top": "max"},  # model card: low, high (default) or max (API row)
 }
 # API rows that set no REASONING_EFFORT get the provider's default, which we can't read: labelled as such.
 API_DEFAULT = "provider default"
