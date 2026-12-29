@@ -4187,3 +4187,35 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   rep3top-tb21-pi-fix right after rep2top-tb21-pi-fix; its legacy-view sed drops both.
   - NEXT SWAPS: build on swap_c0208_1229*.sh.
 - Not done this check: Hy4.1 Uncensored publish prep (00:38 NEXT CHECK item) needs a Space publish, which this sweep may not do.
+
+### 2026-12-29 03:38 UTC check (helper; Space 0348e41c; swap 04:10, PR #277)
+- verify at 03:39: PASS 18, WARN 6, FAIL 0. H200 50/50, RTX 15/15, 87% of slots busy (186/214 over 51 jobs), no idle jobs or
+  orphan sandboxes, stop list empty. Queue depth: H200 9.4 h at 50 GPUs (close to the 8 h refill line), RTX 100.4 h. WARNs:
+  2.3 hy41acu-adq5q4 TB 2.1 not on the board (published this check), 2.6 slow serving, 2.7 dsf-iq1s-max ~362 GPU-h, 3.3
+  nvfp4-xhigh sampling not recorded (PR #277 records it), 3.7 inkling-q4-xhigh AutomationBench 4/13 at the step cap, 3.10
+  provisional rows. Setup verify before the publish: PASS 7, WARN 2, FAIL 0.
+- Space publish 0348e41c (parent a418de19):
+  - Hy4.1-flash Uncensored AD-Q5_K-Q4_K (llama.cpp, high) ranked #31 at 69.35 (DeepSWE 71/113 = 62.8 over 113/113 graded,
+    77.6 H200-h, $387.94; TB 2.1 75.9 over 87/88). New viz row, KV_GB "Hy4.1-flash" 5.27 GB at 262k, index.html KV_SPLIT
+    and MEM_NGRAM entries for Hy4.1-flash; SUITE_ROWS rq-tb21-pi gains hy41acu-adq5q4 (PR #277).
+  - DeepSeek-V4.1-Flash FP8 (API, max): attempt 2 complete (DeepSWE reads fix-3 in place of fix-2's ETARGET trials; TB 2.1
+    88/88 with the 19-task fix); the c2138 EXTRA_LEFT_OUT is dropped. #2 78.9 -> #1 82.15 (DeepSWE 75.0 -> 77.9, TB 2.1
+    82.8 -> 86.4); tied with #2.
+  - NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max): TB 2.1 attempts 2 and 3 at 88/88 after their fix runs. TB 2.1 87.5 ->
+    86.4, index 76.5 -> 75.95, still #8. DeepSWE attempts 2/3 part 4 still running (86 and 48 of 113 scored).
+  - page_check (local and live) ok; check_fam has the 3 known "no Base model chip" FAILs.
+  - DeepSeek API price was already at inferact's list price (0.90/0.085/3.65) since the c2138 publish.
+- AutomationBench board: dry run (publish_ab.sh + check_ab) passed with no row changes, so nothing was uploaded.
+  ab-pi-rest-hy41acu-adq5q4 is at 278/300 (ETA ~05:30) and joins at the next AB publish. Averaging the API AB attempts and an
+  ab_provider label need build_ab_json/apply_ab changes; deferred to the AB index build.
+- $250 plan (PR #277): released rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2 (inferact) and ab-pi-rep2__api-qwen4-xhigh2
+  (primeintellect; ab-pi-rep3-api-dsf-max ended 300/300). spend.py rc 0, $165.78. Both launched at 04:11; the first DSF
+  launch failed its reasoning-effort preflight on a provider 429 and the controller relaunched it at 04:12 (running).
+- Controller: CONTROLLER 6b3332ca07e612fe866fb6da (04:10, swap_c0338_1229*.sh; dry 6b33329c). 183 specs, READY, "Sources
+  retired", QUEUE_ACK 3403e5ec, livectl post ok. No new rebuild-script edit.
+  - NEXT SWAPS: build on swap_c0338_1229*.sh.
+- AutomationBench index preview: kept ranked rows without an attempt-1 result are sabi15-q8 (ab-pi-rest, 153/300 TASK lines)
+  and flint-q4 (238/300). nvfp4, qwen4-piad-q8 and inkling-q4 are covered by their -xhigh AB runs.
+- ud35: DeepSWE parts iq2xs-4, iq3s-4, q4kxl-1, q4kxl-4 still running; TB 2.1 iq2xs/iq3s/q4kxl running; AB iq2xs/iq3s/q4kxl
+  running (launched 02:50-03:00); no ud35 TB 4.1 job yet.
+- Low scan: no rows under 5%, no cancellations.
