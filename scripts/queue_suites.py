@@ -1135,6 +1135,30 @@ SUITES["ud35-deepswe-pi-fix"] = dict(SUITES["ud35-deepswe-pi"], fix=True, fix_pr
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "pebble-durability-wait-apis")))
+# New rows (user, 2026-12-29 ~18:15: "As for new models, I'd like to queue: * 1 or 2 quants of
+# https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF * 2 Gemma 4 quants based on https://unsloth.ai/docs/models/gemma-4
+# Note: these should go after everything queued now"; overrides "no new models" for these rows only). models.yaml
+# hy41gsq-iq2xxs / -iq2s (ISTA-DASLab GSQ-RCO IQ2_XXS / IQ2_S at 3391f588, upstream llama.cpp b13681, effort high, one RTX PRO
+# 6000 each) and gemma4-q4kxl / -iq3xxs (Unsloth Gemma 4 31B UD-Q4_K_XL / UD-IQ3_XXS at c1ac76e9, image b13119, thinking on,
+# one H200 each). Tier "new1229" (rules.QUEUE_ORDER): LAST, after the requests and after all TB 4.1: DeepSWE (all 113, ROW_TASKS;
+# Hy4.1 in 8 parts of <= 15 tasks as hy41acu-adq5q4, which serves ~2.3 of 4 slots on long tasks; Gemma in 4) and TB 2.1 first
+# attempts (bench_llama.py at 1 and 4 requests first, for the speed figure), then AutomationBench attempt 1 (ab-pi-new1229).
+# TB 4.1 only once a row's TB 2.1 is >= 20% (a later check adds it in the TB 4.1 stage); attempts 2-3 only for the top 30.
+# Probe first (n1229-probe: one job per row on its row's flavor, bench_llama.py at 1 and 4 requests, then the 8 sabi-probe TB 2.1
+# tasks with Pi; priority, diagnostic, its suite outside every tier). The full-run specs were held by stop-list entries until
+# the probes passed. Jobs new1229-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-new1229-<row>, n1229-probe-<row>. Never pruned, tied
+# or skipped (kept by the user's request).
+NEW1229_ROWS = ("hy41gsq-iq2xxs", "hy41gsq-iq2s", "gemma4-q4kxl", "gemma4-iq3xxs")
+NEW1229_PARTS = {"hy41gsq-iq2xxs": 8, "hy41gsq-iq2s": 8}
+_NEW1229 = [(k, s, NEW1229_PARTS.get(k, p)) for k, s, p in models.rows(*NEW1229_ROWS)]
+NEW1229_PREBENCH = " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256"
+SUITES["n1229-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS) + NEW1229_PREBENCH, 1) for k, s, _ in _NEW1229])
+SUITES["new1229-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NEW1229, priority=False)
+SUITES["new1229-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + NEW1229_PREBENCH, 1) for k, s, _ in _NEW1229],
+                                 priority=False)
+SUITES["ab-pi-new1229"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NEW1229])
+NEW1229_SUITES = ("new1229-deepswe-pi", "new1229-tb21-pi", "ab-pi-new1229")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in

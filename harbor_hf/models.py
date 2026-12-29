@@ -29,6 +29,9 @@ EXPECTED_REASONING = {
     "GLM-5.4": "keep",  # clear_thinking defaults to false
     "LFM3-1.7B": "keep",  # preserve_thinking defaults to false (last-turn); we serve it with preserve_thinking=true
     "Hy4.1-flash": "keep",  # preserved_thinking defaults to true with tools; we serve it with preserved_thinking=true
+    # google/gemma-4-31B-it: last-turn by default; with preserve_thinking=true earlier tool-calling turns keep their reasoning,
+    # earlier final answers never do (reasoning_history "tool-turns")
+    "Gemma-4-31B": "tool-turns",
 }
 
 BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}

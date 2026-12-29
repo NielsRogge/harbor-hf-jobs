@@ -62,6 +62,9 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   AutomationBench attempts 1-3 (`ab-pi-ud35`, `ab-pi-rep2/3`) and TB 4.1 (`ud35-tb41-pi`, queued before their TB 2.1
   lands: 2.3 INFO) are approved while unranked. Their tier `ud35` (DeepSWE + TB 2.1 + AB attempt 1) comes right after the
   fix suites in `rules.QUEUE_ORDER`.
+  Exception (user request, 2026-12-29 ~18:15): the new rows `rules.NEW1229_ROWS` (ISTA-DASLab Hy4.1-flash GSQ-RCO IQ2_XXS / IQ2_S
+  `hy41gsq-*`, Unsloth Gemma 4 31B UD-Q4_K_XL / UD-IQ3_XXS `gemma4-*`): AutomationBench attempt 1 (`ab-pi-new1229`) is approved
+  while unranked. Their tier `new1229` (DeepSWE + TB 2.1 + AB attempt 1) is LAST in `rules.QUEUE_ORDER`; TB 4.1 only by 2.3.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -79,7 +82,8 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **Queue order** (2026-12-28 ~13:35, ~17:40; 2026-12-29 ~17:15, `rules.QUEUE_ORDER`): fix suites (not TB 4.1) > ud35
   (Unsloth v3.5 Qwen4 first attempts) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
   ab-pi-eff > ab-pi-rep2 > ab-pi-rep3 > effort reruns (effort-nemo > -dsf > -qwen4 > -inkling) > DeepSWE + TB 2.1 repeats
-  (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests (rq-*). Since 2026-12-29 ~17:15 ("Option 2 sounds good") AutomationBench
+  (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests (rq-*) > new1229 (the rows requested 2026-12-29 ~18:15, "after
+  everything queued now"; their probe suite `n1229-probe` is in no tier). Since 2026-12-29 ~17:15 ("Option 2 sounds good") AutomationBench
   attempts 2 and 3 go before the effort reruns and repeats, so DeepSeek IQ1_S's max row waits and stays provisional at launch.
   In controller 6b33dc14 this is live priority overrides (`queues/<channel>.json`) on the ab-pi-rep2/3 specs.
   Deferred specs launch last by design.
@@ -87,7 +91,8 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 ## 3. Setup is right
 
 - **Interleaved thinking**: the reasoning-history preflight runs in FAIL mode (`REASONING_HISTORY_MODE` unset or
-  `fail`) and logs `Reasoning history: keep`. For a new row, run `python scripts/check_template.py --row <key>` first.
+  `fail`) and logs `Reasoning history: keep` (Gemma 4 rows: `tool-turns`, the most google/gemma-4-31B-it's official template
+  keeps with preserve_thinking=true, and what their REASONING_HISTORY expects; 2026-12-29). For a new row, run `python scripts/check_template.py --row <key>` first.
   Fermion has no render endpoint: its keep comes from the offline render at the probe.
 - **Engine and build per row** (model cards; 2026-12-25 21:00, 2026-12-26 19:40 / 22:45):
   - Sabi-Noema 1.5: llama.cpp cbe28bb3c with the card's LoopRes patch (`loopres-cbe28bb` build);
@@ -123,6 +128,7 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
   developer officially supports, every quant of a model at the same level (`rules.TOP_EFFORT`, the same table as
   `harbor_hf/reasoning_effort.py` LEVELS): Qwen4 and fine-tunes xhigh, Inkling 2 Mini xhigh, NemoChonk max,
   DeepSeek-V4.1-Flash max, Muse Glimmer 1.5 xhigh (its default), Qwen3.8 xhigh (its default), Hy4.1 high, GLM-5.4 max.
+  Gemma 4 has no effort levels: its top setting is thinking on (`enable_thinking`), not in the table (2026-12-29).
   - Every job that sets `REASONING_EFFORT` runs the effort preflight in FAIL mode (`REASONING_EFFORT_MODE` unset or
     `fail`; a spec with warn = FAIL in 3.1): it renders a prompt with that effort through the running server and checks
     the template's effort line ("Reasoning Effort: 100", `"reasoning_effort": "max"`, "Reasoning effort is set to
