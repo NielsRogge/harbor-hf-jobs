@@ -269,8 +269,10 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
 # results are elsewhere, with their -fix runs, merged by evals/api/ab_merge.py); attempt n >= 2 is ab-pi-rep<n>-<row>.
 # ab-pi-ud35: attempt 1 of the Unsloth v3.5 Qwen4 rows (queue_suites UD35_ROWS; their attempts 2-3 are in ab-pi-rep2/3). Left out
 # until the 2026-12-29 12:38 check, which put those rows in "incomplete" although their attempt 1 had 300/300.
+# ab-pi-nfp: attempt 1 of Mistral 5 Flash Preview (api-nemoflash-preview, 2026-12-29); read only once the row is on the index
+# (runs.SUITE_ROWS["nfp-tb21-pi"]). No attempts 2-3 without the user.
 AB_ATTEMPT1 = ("ab-pi-eff", "ab-pi-api", "ab-pi-top30-r2", "ab-pi-top30", "ab-pi-frontier", "ab-pi-rest", "ab-pi-ud35",
-               "ab-pi-probe")
+               "ab-pi-nfp", "ab-pi-probe")
 AB_REPEATS = ("ab-pi-rep2", "ab-pi-rep3")
 AB_PROVIDER_NAMES = {"primeintellect": "Prime Intellect", "modal": "Modal", "inferact-vllm": "Inferact (vLLM)"}
 V03_BUILD = (
