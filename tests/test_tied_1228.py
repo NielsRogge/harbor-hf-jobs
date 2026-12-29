@@ -8,7 +8,7 @@ from scripts.verify import logic as L
 
 # never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
 # the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5km", "muse15-nvfp4",
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5km",
         "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
         "puli15", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-nvfp4-xhigh", "ablit-q2", "swift-fp8", "qwen4-piad-q8",
         "sabi15-q8", q.HY41ACU)  # 2026-12-29 ~20:40 8-bit policy: tcap-fp8-xhigh, lfm3-q80 out; tcap-nvfp4-xhigh in
@@ -18,8 +18,8 @@ class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 24)  # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows (2026-12-29)
-        self.assertEqual(len(q.TIED_1228), 163)  # 160, + 3 muse15-q5kxl; the 10 nemo-q8-gt-max repeats tied again (2026-12-29 ~19:45)
+        self.assertEqual(len(q.TIED_1228_ROWS), 25)  # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29)
+        self.assertEqual(len(q.TIED_1228), 165)  # 160, + 3 muse15-q5kxl, + 2 muse15-nvfp4; the 10 nemo-q8-gt-max repeats tied again
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -152,6 +152,17 @@ class LabDiversityTest(unittest.TestCase):
         self.assertIn("nemo-q8-gt-max", q.TIED_1228_ROWS)
         self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
         self.assertEqual(bij.v03_off_rows()["nemo-q8-gt-max"], "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max")
+
+    def test_muse_unsloth_nvfp4_dropped(self):
+        # user 2026-12-29 ~21:45: Unsloth's NVFP4 GGUF duplicates Meta's official NVFP4, which stays
+        from scripts import build_index_json as bij
+        self.assertIn("muse15-nvfp4", q.TIED_1228_ROWS)
+        self.assertNotIn("muse15meta-nvfp4", q.TIED_1228_ROWS)
+        self.assertLessEqual({"ab-pi-rep3__muse15-nvfp4", "rep3-tb41-pi__muse15-nvfp4"}, set(q.OFF_KEYS))
+        off = bij.v03_off_rows()
+        self.assertEqual(off["muse15-nvfp4"],
+                         "user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's official NVFP4 (muse15meta-nvfp4, kept)")
+        self.assertNotIn("muse15meta-nvfp4", off)
 
     def test_mistral_mxfp4_stays_tied(self):
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
