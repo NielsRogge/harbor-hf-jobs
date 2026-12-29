@@ -4088,3 +4088,32 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   from `origin/main`.
 - No controller swap was needed: controller 6b32cd3c86e388ed32e6c3d0 runs code identical to 63f8ab15.
 - NEXT SWAPS: build on swap_main1228*.sh (copies of swap_livectl1228*.sh that fetch `main` and assert 63f8ab15 is an ancestor).
+
+### 2026-12-28 21:38 UTC check (helper; Space d36c403a + 10ab1739; swaps 22:28 and 23:51, PRs #268 + #269)
+- verify at 21:40: PASS 17, WARN 7, FAIL 0. H200 50/50, RTX 15/15, 81% of slots busy, no idle jobs or orphan sandboxes.
+  Two WARNs fixed: tcap-fp8-xhigh sampling is now recorded (rules.SAMPLING_CHECKED, generation_config at 4aba5d78), and the
+  effort-qwen4-tb21-pi SUITE_ROWS gate now includes swift-fp8-xhigh. Low-score scan: nothing below 5%, no cancellations.
+- $250 plan (one release per provider per check, and only when that provider is free):
+  - modal: ab-pi-rep2__api-glm54 COMPLETED 300/300 ($52.87), so ab-pi-rep3__api-glm54 was released (PR #268). It ran
+    300/300 ($54.78), so both of modal's approved attempts are done.
+  - inferact-vllm: rep2-deepswe-pi-api-dsf-max-fix-2 ended with 20/25 scored (4 Pi-install npm ETARGET, 1 verifier
+    timeout). The incomplete fix comes first, so new suite rq-rep2dsf-deepswe-pi-fix3 (fix_part=3, 5 tasks) was queued and
+    ran 5/5 scored. Attempt 2's DeepSWE is now 113/113 (4 graded tasks are from fix-3).
+  - primeintellect: ab-pi-api__api-dsf-max COMPLETED 300/300 ($15.27), so ab-pi-rep2__api-dsf-max was released (PR #269,
+    AB_API_DONE).
+  - spend.py: $122.93 + fix-3. The fix-3 run is now on the list in $S/plan250/spend.py.
+- Swaps:
+  - 22:28: CONTROLLER 6b32e28707e612fe866f5510, from swap_c2138_1228*.sh. The '-fix3' suffix had to join the endswith
+    tuples (6 places), or the c1020 gap2 order assertion fails.
+  - 23:51: CONTROLLER 6b32f60607e612fe866f685d, from swap_c2138b_1228*.sh (215 specs, READY, "Sources retired", QUEUE_ACK).
+  - The c2138 run script edits $S/rebuild_submit_wt.sh in place (backup .bak-c2138) to build and submit the fix-3 suite.
+  - NEXT SWAPS: build on swap_c2138b_1228*.sh.
+- Space publishes:
+  - d36c403a: AutomationBench board with EFFORT_LABELS=1, 80/80 rows done.
+  - 10ab1739: Qwen4 Swift FP8 (vLLM, xhigh) ranked #34 at 66.35 (DeepSWE 57.7 over 111/113, TB 2.1 75.0 over 88/88). The
+    high row becomes an extra. A new DeepSWE board row (viz key PI-FT-Swift-FP8-XHIGH) comes with its vLLM memory figures.
+  - The DeepSeek API rows are now costed at inferact-vllm's list price, 0.90/0.085/3.65 per M tokens (token counts unchanged).
+  - TB 4.1 later attempts (Muse UD-Q5_K_XL, GSQ IQ3_XXS and IQ2_XS; Hy4.1 INT4).
+  - page_check ok. check_fam: the 3 known stale "Base model chip" FAILs.
+- Index build caveat: the builder counts the 4 npm-ETARGET trials of rep2 DeepSWE fix-2 as scored 0, which would move the
+  DeepSeek API max row. For this publish, that job was left out (index_ended EXTRA_LEFT_OUT). Fix-3 covers those tasks now.
