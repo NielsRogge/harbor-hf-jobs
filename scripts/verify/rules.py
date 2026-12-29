@@ -221,6 +221,10 @@ SAMPLING_CHECKED = {
                                                                                                     "gsq-q2kxl")},
     **{k: ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
            "abliterated card recommends none (base unsloth/Qwen4 thinking mode: the same)") for k in ("ablit-q4", "ablit-q2")},
+    # Checked 2026-12-29 03:38 check: nvidia/Qwen4-35B-NVFP4 @ 00b1f612 generation_config.json (temperature 1.0, top_p 0.95,
+    # top_k 20), no VLLM_ARGS override; its card benchmarks with the same at reasoning_effort=xhigh.
+    "nvfp4-xhigh": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM --generation-config auto); card: benchmarked "
+                    "with temperature=1.0, top_p=0.95, top_k=20 at xhigh"),
     "muse15meta-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 64 (vLLM --generation-config auto); card: "
                          "the same"),
     # Checked 2026-12-28 00:20 (GGUF repo @ 0b8f56d3: "Use the sampling settings from the main model card").
