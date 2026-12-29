@@ -1257,6 +1257,18 @@ NFP_ROWS = models.rows("api-nemoflash-preview")
 SUITES["nfp-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=NFP_ROWS, priority=False)
 SUITES["nfp-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=NFP_ROWS, priority=False)
 SUITES["ab-pi-nfp"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_api_settings(k, s), 1) for k, s, _ in NFP_ROWS])
+# Attempts 2 and 3 of the same row (user, 2026-12-29 ~19:20: "Yes, run attempts 2 and 3", before the Dec 31 index launch; est.
+# $40-140 more). Same specs as attempt 1 (DeepSWE all 113 in 4 parts, ROW_TASKS; TB 2.1; AutomationBench 300 at 6 requests),
+# cpu-basic, launched by hand, NOT in any controller's queue. Jobs keep the names the boards and the index read as attempts 2
+# and 3 (job_prefix): rep<n>-deepswe-pi-api-nemoflash-preview-1..4, rep<n>-tb21-pi-api-nemoflash-preview and
+# ab-pi-rep<n>-api-nemoflash-preview. Provider load: attempt 1 ran 86 requests at once with no 429s, so attempt 2 keeps 16
+# requests per job; attempt 3's DeepSWE / TB 2.1 jobs run at 8 to keep the total near the load seen to work.
+for _a, _nc in ((2, 16), (3, 8)):
+    for _b in ("deepswe", "tb21"):
+        SUITES[f"rep{_a}nfp-{_b}-pi"] = dict(SUITES[f"nfp-{_b}-pi"], job_prefix=f"rep{_a}-{_b}-pi",
+                                            rows=[(k, s.replace("N_CONCURRENT=16", f"N_CONCURRENT={_nc}"), p)
+                                                  for k, s, p in SUITES[f"nfp-{_b}-pi"]["rows"]])
+    SUITES[f"ab-pi-rep{_a}nfp"] = dict(SUITES["ab-pi-nfp"], job_prefix=f"ab-pi-rep{_a}")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
