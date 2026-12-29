@@ -195,7 +195,8 @@ class Eligibility(unittest.TestCase):
         for row in ("puli15", "muse15ac-gsqiq2xxss", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm"):
             self.assertTrue(L.top30_exception("ab-pi-frontier", row))
         self.assertIsNone(L.top30_exception("ab-pi-frontier", "lfm3-q80"))  # not approved
-        self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "puli15"))  # only AutomationBench is excepted
+        self.assertIsNone(L.top30_exception("rep2-deepswe-pi", "lfm3-qadq40"))  # only AutomationBench is excepted
+        self.assertTrue(L.top30_exception("rep2-deepswe-pi", "puli15"))  # since 2026-12-29: v0.3 top-30 filler
         # top-effort repeats (2026-12-28): the effort twin of a top-30 row only
         ranked = ["a"] * 29 + ["nemogsq-iq2s", "dsf-q2kxl"]
         self.assertTrue(L.top30_exception("rep2top-deepswe-pi", "nemogsq-iq2s-max", ranked))

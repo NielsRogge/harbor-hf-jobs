@@ -221,9 +221,8 @@ class MorningFixSuitesTest(unittest.TestCase):
 
     def test_rows_out_of_the_top30_have_their_pending_3rd_attempts_off(self):
         from scripts.queue_suites import OFF_KEYS
-        for k in ("rep3-tb21-pi__nvfp4", "rep3-tb21-pi__tcap-nvfp4-xhigh",
-                  *(f"rep3-deepswe-pi__tcap-nvfp4-xhigh-{i}" for i in range(1, 9))):
-            self.assertIn(k, OFF_KEYS)
+        # tcap-nvfp4-xhigh's came back on 2026-12-29 (#20 on index v0.3; tests/test_top30_filler_1229.py)
+        self.assertIn("rep3-tb21-pi__nvfp4", OFF_KEYS)
         # approved before the top-30 rule, then dropped by the user (2026-12-27): off too
         for k in ("tb41-pv2-rest__qwen4-piad-q8", "tb41-pv2-rest__muse15ac-iq2xxsrm-1", "tb41-pv2-rest__muse15ac-iq2xxsrm-2"):
             self.assertIn(k, OFF_KEYS)
