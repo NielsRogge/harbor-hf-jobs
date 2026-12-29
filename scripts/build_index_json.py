@@ -9,6 +9,8 @@ DeepSWE-113 and Terminal-Bench 2.1 (both Pi), one row per quant, averaged over r
     ... --compare index.json           # diff against a published index.json (or --compare-space [REVISION])
     ... --unscored zero                # count ungraded tasks as 0: the rule the index was published with
     ... --outcomes FILE                # also write every task's reward per attempt (keep it private)
+    ... --version v0.3                 # index v0.3: (DeepSWE + TB 2.1 + AutomationBench) / 3 (default v0.2)
+    ... --version v0.3 --base INDEX.json   # v0.3 over the DeepSWE / TB 2.1 scores of an index.json built as v0.2
 
 Reads results/<run>.json from the two private traces datasets (HF_TOKEN with read access to OpenEvals); it
 publishes nothing. A rewrite, from the rules in PLAN.md, of a script that was never committed.
@@ -37,6 +39,9 @@ officially supports. Once a row's top-effort twin (models.yaml <row>-max / <row>
 other lower-effort row of the same quant (same twin_base) move to `unranked` with status "extra" and `superseded_by`
 naming the twin. A ranked row below its model's top level carries `provisional` (and `effort_top`) until then. With
 EFFORT_LABELS=1 (scripts/build_leaderboard/models.py) rows name the level they ran at and meta carries version v0.2.
+
+Index v0.3 (user, 2026-12-28; goes live as the official version, not a preview; --version v0.3): the index becomes
+(DeepSWE-113 + Terminal-Bench 2.1 + AutomationBench-300) / 3, see v03() below. The default stays v0.2, byte for byte.
 
 Field names are the ones the page reads (index, status, rank, deepswe, deepswe_passed, tb21, ...). The page lays a row
 over its DeepSWE board row (deepswe_model), so a new field here must not reuse a results.json name (base_model does: same value).
@@ -74,6 +79,7 @@ MAX_ATTEMPTS = 3
 RANK_EXCEPTIONS: dict[str, str] = {}
 
 INDEX_VERSION = "v0.2"
+VERSIONS = ("v0.2", "v0.3")
 EFFORT_NOTE = (
     "Each model is ranked at the highest reasoning effort its developer officially supports, and every quant of a model at "
     "the same level: Qwen4 (and its fine-tunes) and Inkling 2 Mini at xhigh, NemoChonk-Nano and DeepSeek-V4.1-Flash at "
@@ -256,6 +262,220 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
     return {"rows": rows, "unranked": unranked, "meta": meta}, outcomes
 
 
+# ---------------------------------------------------------------- index v0.3: + AutomationBench
+
+# AutomationBench results (private OpenEvals/automationbench-local-results, read with scripts/build_ab_json.py's reader).
+# A row's attempt 1 is the first of these run folders that exists, <suite>-<row> (build_ab_json.RUNS names the rows whose
+# results are elsewhere, with their -fix runs, merged by evals/api/ab_merge.py); attempt n >= 2 is ab-pi-rep<n>-<row>.
+AB_ATTEMPT1 = ("ab-pi-eff", "ab-pi-api", "ab-pi-top30-r2", "ab-pi-top30", "ab-pi-frontier", "ab-pi-rest", "ab-pi-probe")
+AB_REPEATS = ("ab-pi-rep2", "ab-pi-rep3")
+AB_PROVIDER_NAMES = {"primeintellect": "Prime Intellect", "modal": "Modal", "inferact-vllm": "Inferact (vLLM)"}
+V03_BUILD = (
+    "Index v0.3 = (DeepSWE-113 + Terminal-Bench 2.1 + AutomationBench-300) / 3, all three with Pi, equal weights, of the three "
+    "rounded scores. Each benchmark's score is the mean over the row's complete attempts (up to 3): DeepSWE and Terminal-Bench "
+    "2.1 as in v0.2 (a repeat counts once it has the minimum of tasks scored); an AutomationBench attempt counts only once all "
+    "300 tasks are done (ab_attempt_scored), and its score is the share of the 300 tasks whose every assertion passed x100 "
+    "(AutomationBench 6d21054, subset 16f725b25a1b: the 50 lowest-SHA-256 task names of each of its 6 domains). "
+    "Kept set: rows that were pruned, tied with a smaller quant of the same model, skipped or dropped on 2026-12-28 "
+    "(scripts/queue_suites.py *_1228_ROWS) are left out of the ranking (unranked, status \"left out\", unranked_reason); their "
+    "scores stay on the benchmark boards. Built by "
+    "scripts/build_index_json.py --version v0.3 in harbor-hf-jobs.")
+V03_INTERVAL = (
+    "index_ci_low/index_ci_high: index -/+ sqrt(a^2 + b^2 + c^2) / 3, with a, b and c the distances from each benchmark's score "
+    "to its own 95% bound, per side. AutomationBench's bound is a Wilson interval over the 300 x ab_attempts task results "
+    "(ab_ci_low/ab_ci_high). It mostly reflects which tasks are in the benchmarks, so repeats barely narrow it.")
+V03_EFFORT = (
+    " AutomationBench runs at the same level: a provisional row whose top-effort AutomationBench run has finished takes its "
+    "AutomationBench score from that run (ab_effort names the level), the other two from the row's own runs.")
+
+
+def v03_off_rows() -> dict[str, str]:
+    """{row key: why it is left out of the v0.3 ranking}: the 2026-12-28 pruned, tied, skipped and dropped rows."""
+    from scripts import queue_suites as q
+    out = {}
+    for rows, why in ((q.DROP_1228_ROWS, "dropped (2026-12-28): a fine-tune that scores no better than its base model's quants"),
+                      (q.SKIP_1228_ROWS, "skipped (2026-12-28): no new work for this quantizer's quants"),
+                      (q.TIED_1228_ROWS, "tied (2026-12-28): no better than a smaller kept quant of the same model"),
+                      (q.PRUNED_1228_ROWS, "pruned (2026-12-28): outside the top 30, away from the memory, time and cost "
+                       "frontiers and not its model's best row")):
+        out.update({k: why for k in rows})
+    return out
+
+
+def ab_attempts(local: Path, key: str) -> list[dict]:
+    """The row's AutomationBench attempts as {runs, scored, tasks (domain/name -> passed), provider}; tasks is None until
+    the attempt has all 300 tasks (50 per domain), with every -fix run finished."""
+    from scripts import build_ab_json as ab
+    first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in AB_ATTEMPT1 if (local / f"{s}-{key}" / "attempt-1").exists()), None)
+    out = []
+    for runs in [first] + [[f"{s}-{key}"] for s in AB_REPEATS]:
+        if not runs or not (local / runs[0] / "attempt-1").exists():
+            continue
+        res, meta, _ = ab.load_run(local, runs[0])
+        if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
+                     or meta.get("revision") not in (None, ab.REVISION)):
+            raise SystemExit(f"{runs[0]}: harness {meta.get('harness')}, subset {meta.get('subset')}, revision "
+                             f"{meta.get('revision')}: not a Pi run of subset {ab.SUBSET} at {ab.REVISION}")
+        scored = sum(len(res.get(d, [])) for d in ab.DOMAINS)
+        done = scored == ab.TOTAL and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS)
+        fixes = []
+        for run in runs[1:]:
+            fres, fmeta, _ = ab.load_run(local, run) if (local / run / "attempt-1").exists() else ({}, {}, {})
+            done = done and bool(fmeta) and sum(map(len, fres.values())) == fmeta.get("tasks_expected")
+            fixes.append(fres)
+        if done and fixes:
+            res, _ = ab.ab_merge.merge(res, fixes)
+        tasks = {f"{d}/{t['name']}": bool(t["passed"]) for d in ab.DOMAINS for t in res.get(d, [])} if done else None
+        if tasks is not None and len(tasks) != ab.TOTAL:
+            raise SystemExit(f"{runs[0]}: {len(tasks)} distinct task names, not {ab.TOTAL}")
+        out.append({"runs": [r for r in runs if (local / r / "attempt-1").exists()], "scored": scored, "tasks": tasks,
+                    "provider": meta.get("provider")})
+    return out
+
+
+def ab_fields(attempts: list[dict], api: bool) -> dict:
+    """The AutomationBench fields of an index row, from its complete attempts: pass rate x100 to 1 decimal (the mean over the
+    attempts: every one has the same 300 tasks), a 95% Wilson interval over the 300 x n task results."""
+    from scripts import build_ab_json as ab
+    done = [a for a in attempts if a["tasks"] is not None]
+    n, passed = len(done), sum(sum(a["tasks"].values()) for a in done)
+    lo, hi = ab.ab_merge.wilson(passed / (ab.TOTAL * n), ab.TOTAL * n)
+    mean_passed = round(passed / n, 2)
+    providers = sorted({a["provider"] for a in done if a["provider"]})
+    return {"ab": round(100 * passed / (ab.TOTAL * n), 1), "ab_passed": int(mean_passed) if mean_passed == int(mean_passed) else mean_passed,
+            "ab_ci_low": lo, "ab_ci_high": hi, "ab_total": ab.TOTAL, "ab_attempts": n,
+            "ab_attempt_scored": [a["scored"] for a in attempts],
+            "ab_attempt_scores": [round(100 * sum(a["tasks"].values()) / ab.TOTAL, 1) if a["tasks"] is not None else None
+                                  for a in attempts],
+            "ab_runs": [r for a in attempts for r in a["runs"]],
+            **({"ab_provider": ", ".join(providers)} if api and providers else {})}
+
+
+def index_fields_v03(r: dict) -> dict:
+    """The v0.3 index of a row from its three (rounded) benchmark scores, and its interval: sqrt(a^2 + b^2 + c^2) / 3 of
+    the three half-widths, per side."""
+    parts = [("deepswe", r["deepswe"]), ("tb21", r["tb21"]), ("ab", r["ab"])]
+    idx = sum(x for _, x in parts) / 3
+    lo = math.sqrt(sum((x - r[f"{p}_ci_low"]) ** 2 for p, x in parts)) / 3
+    hi = math.sqrt(sum((r[f"{p}_ci_high"] - x) ** 2 for p, x in parts)) / 3
+    return {"index": round(idx, 2), "index_ci_low": round(idx - lo, 1), "index_ci_high": round(idx + hi, 1)}
+
+
+def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str = "local") -> dict:
+    """index.json v0.3 from a v0.2 one (`data`, ranked by build(), effort policy applied): every ranked row outside the kept
+    set gets its AutomationBench score (at its model's top effort where that run is done) and the three-way index; rows
+    left out go to `unranked` with `unranked_reason`. `outcomes` (build()'s) gains each row's "automationbench" per-task
+    results, {domain/task: [1.0 or 0.0 per complete attempt]}, for harbor_hf.ties."""
+    from scripts.queue_suites import EFFORT_BASE
+    twin = {base: top for top, base in EFFORT_BASE.items()}   # a row below top effort -> its top-effort row
+    off = v03_off_rows()
+    rows, unranked = [], [dict(r) for r in data["unranked"]]
+    for r0 in data["rows"]:
+        r = {k: v for k, v in r0.items() if k != "rank"}
+        r["index_v02"] = r0["index"]
+        if r["key"] in off:
+            unranked.append(r | {"index": None, "index_ci_low": None, "index_ci_high": None, "status": "left out",
+                                 "unranked_reason": off[r["key"]]})
+            continue
+        ab_key, attempts = r["key"], []
+        top = twin.get(r["key"]) if r.get("provisional") else None
+        if top:   # AutomationBench at the model's top effort, where that run has a complete attempt 1
+            top_attempts = ab_attempts(ab_local, top)
+            if top_attempts and top_attempts[0]["tasks"] is not None:
+                ab_key, attempts = top, top_attempts
+        if ab_key == r["key"]:
+            attempts = ab_attempts(ab_local, r["key"])
+        if not any(a["tasks"] is not None for a in attempts):
+            unranked.append(r | {"index": None, "index_ci_low": None, "index_ci_high": None, "status": "incomplete",
+                                 "ab_attempt_scored": [a["scored"] for a in attempts],
+                                 "unranked_reason": "AutomationBench: no complete attempt yet (300 of 300 tasks)"})
+            continue
+        r.update(ab_fields(attempts, api=r["key"].startswith("api-")))
+        if ab_key != r["key"]:
+            r.update(ab_key=ab_key, ab_effort=r.get("effort_top"))
+        r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"], r["ab_attempts"])
+        r.update(index_fields_v03(r))
+        rows.append(r)
+        if outcomes is not None and r["model"] in outcomes:
+            done = [a["tasks"] for a in attempts if a["tasks"] is not None]
+            outcomes[r["model"]]["automationbench"] = {t: [float(a[t]) for a in done] for t in done[0]}
+    rows.sort(key=lambda r: (-r["index"], r["model"]))
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    meta = []
+    for m in data["meta"]:
+        label = m["label"]
+        if label == "build":
+            v02 = (m["value"].replace("Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, ", "")
+                   .replace("full attempts on both benchmarks", "full attempts on all three benchmarks")
+                   .replace(" Built by scripts/build_index_json.py in harbor-hf-jobs.", ""))
+            m = {"label": "build", "value": V03_BUILD + " DeepSWE and Terminal-Bench 2.1, as in v0.2: " + v02}
+        elif label == "version":
+            m = {"label": "version", "value": "v0.3"}
+        elif label == "reasoning effort":
+            m = {"label": label, "value": m["value"] + V03_EFFORT}
+        elif label == "interval":
+            m = {"label": label, "value": V03_INTERVAL}
+        elif label == "updated":
+            m = updated()
+        elif label == "source":
+            from scripts import build_ab_json as ab
+            m = {"label": label, "value": f"{m['value']}, {ab.REPO}@{ab_source}"}
+        meta.append(m)
+    if not any(m["label"] == "version" for m in meta):
+        meta.insert(1, {"label": "version", "value": "v0.3"})
+    return {"rows": rows, "unranked": unranked, "meta": meta}
+
+
+def download_ab(revision: str | None = None) -> tuple[Path, str]:
+    """The AutomationBench results' slim per-domain task files and summaries (no transcripts), at one revision."""
+    from huggingface_hub import HfApi, snapshot_download
+    from scripts import build_ab_json as ab
+    assert ab.REPO.startswith("OpenEvals/")
+    rev = revision or HfApi().dataset_info(ab.REPO).sha
+    return Path(snapshot_download(ab.REPO, repo_type="dataset", revision=rev, allow_patterns=["ab-pi-*/attempt-1/*.json"])), rev
+
+
+def main_v03(a) -> int:
+    """--version v0.3: build v0.2 from the traces (or take --base), then v03()."""
+    if a.ab_local:
+        ab_local, ab_rev = a.ab_local, a.ab_revision or "local"
+    else:
+        ab_local, ab_rev = download_ab(a.ab_revision)
+    outcomes, published = None, None
+    if a.base:
+        base = json.loads(Path(a.base).read_text())
+        version = next((m["value"] for m in base.get("meta", []) if m["label"] == "version"), "v0.2")
+        if version != "v0.2":
+            raise SystemExit(f"{a.base} is index {version}: --base takes an index.json built as v0.2")
+    else:
+        if a.compare:
+            published = json.loads(Path(a.compare).read_text())
+        elif a.compare_space:
+            from huggingface_hub import hf_hub_download
+            published = json.loads(Path(hf_hub_download(SPACE, "index.json", repo_type="space", revision=a.compare_space)).read_text())
+        if a.as_of and a.as_of.tzinfo is None:
+            a.as_of = a.as_of.replace(tzinfo=datetime.timezone.utc)
+        cfg = BOARDS["tb21"]
+        ids = [t for t in benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
+        base, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
+    data = v03(base, ab_local, outcomes, ab_rev)
+    write_json(a.out, data)
+    if a.outcomes:
+        write_json(a.outcomes, outcomes)
+    for r in data["rows"]:
+        print(f"{r['rank']:3d} {r['index']:6.2f}  DeepSWE {r['deepswe']:5.1f}  TB 2.1 {r['tb21']:5.1f}  AB {r['ab']:5.1f} "
+              f"({r['ab_attempts']})  v0.2 {r['index_v02']:6.2f}{'  prov.' if r.get('provisional') else ''}  {r['model']}")
+    for r in data["unranked"]:
+        if r.get("unranked_reason"):
+            print(f"  -      -  {r['status']}: {r['unranked_reason']}  {r['model']}")
+    if published is not None:
+        diffs = compare(data, published)
+        print(f"\n{len(diffs)} difference(s) from the published index" + "".join(f"\n  {d}" for d in diffs))
+        return 1 if diffs else 0
+    return 0
+
+
 # ---------------------------------------------------------------- comparing with a published index
 
 
@@ -294,12 +514,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--unscored", choices=["drop", "zero"], default="drop",
                     help="tasks lost to infrastructure: left out of the score (default), or 0 as published until 2026-12-24")
     ap.add_argument("--outcomes", metavar="FILE", help="write {model: {benchmark: {task: [reward per attempt]}}}")
+    ap.add_argument("--version", choices=VERSIONS, default=VERSIONS[0],
+                    help="index version: v0.2 (DeepSWE + TB 2.1, the default) or v0.3 (+ AutomationBench, equal thirds)")
+    ap.add_argument("--base", metavar="INDEX.json", help="v0.3 only: take the DeepSWE / TB 2.1 scores and ranking from this "
+                    "index.json (built as v0.2) instead of the traces; no --outcomes, --compare or --as-of then")
+    ap.add_argument("--ab-local", type=Path, metavar="DIR", help="v0.3: a local copy of the AutomationBench results dataset "
+                    "(default: download it at its current revision, or at --ab-revision)")
+    ap.add_argument("--ab-revision", metavar="SHA", help="v0.3: read the AutomationBench results dataset at this revision")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--compare", metavar="FILE", help="compare with this published index.json")
     g.add_argument("--compare-space", nargs="?", const="main", metavar="REVISION", help="... with the Space's, at REVISION; --as-of then defaults to when that file was published")
     a = ap.parse_args(argv)
     if a.max_attempts < 1:
         ap.error("--max-attempts must be at least 1")
+    if a.version == "v0.2" and (a.base or a.ab_local or a.ab_revision):
+        ap.error("--base, --ab-local and --ab-revision are for --version v0.3")
+    if a.base and (a.outcomes or a.compare or a.compare_space or a.as_of):
+        ap.error("--base takes the scores from that file: no --outcomes, --compare, --compare-space or --as-of")
+    if a.version == "v0.3":
+        return main_v03(a)
     if a.as_of and a.as_of.tzinfo is None:
         a.as_of = a.as_of.replace(tzinfo=datetime.timezone.utc)
     published = None

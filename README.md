@@ -414,6 +414,12 @@ python scripts/space_memory_check.py DIR        # DIR: the new results.json, ind
 python scripts/space_memory_check.py --space    # the live Space
 ```
 
+## Index v0.3 (not live yet)
+
+`scripts/build_index_json.py --version v0.3` builds index v0.3, (DeepSWE + Terminal-Bench 2.1 + AutomationBench) / 3;
+the default is still v0.2. `scripts/space_index_v03.py` makes the Space's pages follow index.json's version. Go-live
+steps: [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md).
+
 ## Ties between leaderboard rows
 
 Which gaps in the index are real? `harbor_hf/ties.py` compares each row with the next one, overall and within
