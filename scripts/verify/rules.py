@@ -95,6 +95,10 @@ TOP30_EXCEPTIONS = {
     # Mistral 5 Flash Preview API row (user request 2026-12-29 ~18:45: "launch a CPU (API) eval"; scripts/queue_suites.py
     # NFP_ROWS): AutomationBench attempt 1 with its first DeepSWE / TB 2.1 attempts, before it is ranked. CPU only.
     "ab-pi-nfp": ("api-nemoflash-preview",),
+    # Its attempts 2 and 3 (user, 2026-12-29 ~19:20: "Yes, run attempts 2 and 3"; scripts/queue_suites.py rep<n>nfp-*,
+    # ab-pi-rep<n>nfp): DeepSWE, TB 2.1 and AutomationBench, before the row is ranked. CPU only.
+    **{s: ("api-nemoflash-preview",) for a in (2, 3)
+       for s in (f"rep{a}nfp-deepswe-pi", f"rep{a}nfp-tb21-pi", f"ab-pi-rep{a}nfp")},
     # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
     "gap3-tb41-pi": "*",
     # TB 4.1 attempts 2 and 3 of dsfgsq-iq1m, whose max twin is ranked in the top 30 (2026-12-29 15:38 check, H200 filler in
