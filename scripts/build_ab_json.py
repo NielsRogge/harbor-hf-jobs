@@ -69,7 +69,8 @@ API_PRICES = {("zai-org/GLM-5.4", "modal"): (1.40, 0.26, 4.40),
 EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff", "ab-pi-nfp")
 # EXTRA_SUITES whose rows join one by one, as each is published (as runs.SUITE_ROWS): ab-pi-nfp is Mistral 5 Flash Preview's
 # AutomationBench (api-nemoflash-preview, 2026-12-29); add the row at the check that publishes its DeepSWE and TB 2.1 rows.
-SUITE_ROWS = {"ab-pi-nfp": set()}
+# 2026-12-29 21:38 check: api-nemoflash-preview joins (attempt 1 300/300, published with its DeepSWE and TB 2.1 rows).
+SUITE_ROWS = {"ab-pi-nfp": {"api-nemoflash-preview"}}
 EFFORT_SUITE = "ab-pi-eff"
 # EXTRA_SUITES rows kept off the board until the user decides (PLAN.md 00:38 / 03:38 notes, 2026-12-28): the xhigh run may
 # use other weights than its high row (unpinned GGUF revision) and its sampling is unresolved.
