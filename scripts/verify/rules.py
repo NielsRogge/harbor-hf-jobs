@@ -92,6 +92,9 @@ TOP30_EXCEPTIONS = {
     # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have
     # my OK)"; scripts/queue_suites.py AB_API): attempt 1 at the ranked effort.
     "ab-pi-api": "*",
+    # Mistral 5 Flash Preview API row (user request 2026-12-29 ~18:45: "launch a CPU (API) eval"; scripts/queue_suites.py
+    # NFP_ROWS): AutomationBench attempt 1 with its first DeepSWE / TB 2.1 attempts, before it is ranked. CPU only.
+    "ab-pi-nfp": ("api-nemoflash-preview",),
     # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
     "gap3-tb41-pi": "*",
     # TB 4.1 attempts 2 and 3 of dsfgsq-iq1m, whose max twin is ranked in the top 30 (2026-12-29 15:38 check, H200 filler in
@@ -185,7 +188,7 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 TOP_EFFORT = {
     "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
     "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
-    "GLM-5.4": "max",
+    "GLM-5.4": "max", "Mistral-5-Flash-Preview": "max",
 }
 # Effort twin -> base row: harbor_hf/reasoning_effort.py twin_base (a twin key is its base row's key + -max / -xhigh).
 

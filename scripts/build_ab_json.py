@@ -59,7 +59,8 @@ API_PRICES = {("zai-org/GLM-5.4", "modal"): (1.40, 0.26, 4.40),
               ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "inferact-vllm"): (0.90, 0.085, 3.65),
               ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "primeintellect"): (0.12, 0.0024, 0.48),
               ("Qwen/Qwen4-35B-A3B", "primeintellect"): (0.06, 0.003, 0.36),
-              ("thinkingmachines/Inkling-2-Mini", "primeintellect"): (0.06, 0.012, 0.24)}
+              ("thinkingmachines/Inkling-2-Mini", "primeintellect"): (0.06, 0.012, 0.24),
+              ("mistralai/NemoChonk-Flash-422B-A24B-Preview", "mistral"): (0.105, 0.0125, 0.30)}  # checked 2026-12-29
 
 
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
