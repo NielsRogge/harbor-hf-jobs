@@ -373,12 +373,12 @@ def spec(key, flavor="h200", bench="deep-swe", tasks=15, **kw):
 
 class Queue(unittest.TestCase):
     def test_order(self):
-        # user 2026-12-28 ~13:35: fix (not TB 4.1) > ab-pi-rest > ab-pi-eff > effort-nemo/-dsf/-qwen4/-inkling > DeepSWE/TB 2.1
-        # repeats (rep2/rep3, rep{2,3}top) > ab-pi-rep2 > ab-pi-rep3 > all TB 4.1 > requests
+        # user 2026-12-28 ~13:35, 2026-12-29 ~17:15: fix (not TB 4.1) > ab-pi-rest > ab-pi-eff > ab-pi-rep2 > ab-pi-rep3 >
+        # effort-nemo/-dsf/-qwen4/-inkling > DeepSWE/TB 2.1 repeats (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests
         good = [spec("rep2-tb21-pi-fix__a", priority=True), spec("ab-pi-rest__b", "rtx-pro-6000"), spec("ab-pi-eff__c-max"),
-                spec("effort-nemo-tb21-pi__n-max"), spec("effort-dsf-deepswe-pi__d-max-1"), spec("effort-qwen4-tb21-pi__q-xhigh"),
+                spec("ab-pi-rep2__b"), spec("ab-pi-rep3__b"), spec("effort-nemo-tb21-pi__n-max"), spec("effort-dsf-deepswe-pi__d-max-1"), spec("effort-qwen4-tb21-pi__q-xhigh"),
                 spec("effort-inkling-deepswe-pi__i-xhigh-1"), spec("rep2-deepswe-pi__d-1"), spec("rep3-tb21-pi__f"),
-                spec("rep2top-deepswe-pi__d-max-1"), spec("rep3top-tb21-pi__d-max"), spec("ab-pi-rep2__b"), spec("ab-pi-rep3__b"),
+                spec("rep2top-deepswe-pi__d-max-1"), spec("rep3top-tb21-pi__d-max"),
                 spec("gap3-tb41-pi__e"), spec("rep3-tb41-pi__e"), spec("tb41-res-fix__e"), spec("rq-tb21-pi__h")]
         self.assertEqual(L.order_violations(good), [])
         self.assertEqual(L.queue_category("ab-pi-rest"), "ab-coverage")
@@ -391,7 +391,9 @@ class Queue(unittest.TestCase):
         self.assertEqual(L.attempt_of("rep3top-deepswe-pi"), 3)
         self.assertEqual(L.attempt_of("ab-pi-top30-r2"), 1)
         self.assertEqual(len(L.order_violations([spec("effort-nemo-tb21-pi__x-max"), spec("ab-pi-rest__h")])), 1)
-        self.assertEqual(len(L.order_violations([spec("ab-pi-rep2__h"), spec("rep2-tb21-pi__y")])), 1)
+        self.assertEqual(len(L.order_violations([spec("rep2-tb21-pi__y"), spec("ab-pi-rep2__h")])), 1)
+        self.assertEqual(len(L.order_violations([spec("effort-dsf-tb21-pi__d-max"), spec("ab-pi-rep3__h")])), 1)
+        self.assertEqual(len(L.order_violations([spec("ab-pi-rep3__g"), spec("ab-pi-rep2__h")])), 1)
         self.assertEqual(len(L.order_violations([spec("rep3-tb41-pi__f"), spec("ab-pi-rep3__g")])), 1)
         self.assertEqual(len(L.order_violations([spec("tb41-res-fix__f", priority=True), spec("ab-pi-rest__g")])), 1)
         self.assertEqual(len(L.order_violations([spec("effort-inkling-tb21-pi__x"), spec("effort-qwen4-tb21-pi__y")])), 1)

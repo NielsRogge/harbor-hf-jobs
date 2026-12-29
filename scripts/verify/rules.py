@@ -151,10 +151,14 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
-               ("ab-effort", r"^ab-pi-eff$"), ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
+               ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
+               ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
-               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
-               ("tb41", r"tb41"), ("requests", r"^rq-"))
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"tb41"), ("requests", r"^rq-"))
+# 2026-12-29 ~17:15 (user, "Option 2 sounds good"): AutomationBench attempts 2 and 3 (ab-pi-rep2, then ab-pi-rep3) now launch
+# right after ab-pi-eff, BEFORE the effort reruns and the DeepSWE + TB 2.1 repeats, so most kept rows reach 3 AutomationBench
+# attempts by ~Dec 31; DeepSeek IQ1_S's max row (its effort reruns and repeats) waits and stays provisional at launch. Applied
+# live as priority overrides on the ab-pi-rep2/3 specs (queue_control.py priority), and in the rebuild's submit order.
 # (effort-* order among themselves: user, 2026-12-27 ~20:45.)
 # "ud35" (user, 2026-12-28 ~17:40, Unsloth Dynamic v3.5 Qwen4 quants): their DeepSWE + TB 2.1 first attempts, then their
 # AutomationBench attempt 1 (ab-pi-ud35), right after the fix suites; their ab-pi-rep2/3 specs sit in those stages and their

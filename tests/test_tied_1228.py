@@ -8,7 +8,7 @@ from scripts.verify import logic as L
 
 # never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
 # the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5kxl", "muse15-q5km", "muse15-nvfp4",
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5km", "muse15-nvfp4",
         "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
         "puli15", "lfm3-q80", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-fp8-xhigh", "ablit-q2", "swift-fp8", q.HY41ACU)
 
@@ -17,8 +17,8 @@ class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 20)
-        self.assertEqual(len(q.TIED_1228), 150)  # 160 less the 10 user-approved nemo-q8-gt-max repeats (2026-12-29)
+        self.assertEqual(len(q.TIED_1228_ROWS), 21)  # + muse15-q5kxl (2026-12-29)
+        self.assertEqual(len(q.TIED_1228), 153)  # 160 less the 10 user-approved nemo-q8-gt-max repeats, + 3 muse15-q5kxl (2026-12-29)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -56,7 +56,7 @@ class TiedTest(unittest.TestCase):
         for key in ("ab-pi-rest__nemogsq-iq2xs-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
             self.assertTrue(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
         for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4",
-                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5kxl"):
+                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5km"):
             self.assertIsNone(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
 
 
@@ -133,6 +133,14 @@ class LabDiversityTest(unittest.TestCase):
         back = ["ab-pi-rep2__muse15meta-nvfp4", "ab-pi-rep3__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4"]
         self.assertFalse(set(back) & set(q.OFF_KEYS))
         self.assertNotIn("muse15meta-nvfp4", q.TIED_1228_ROWS)
+
+    def test_muse_q5kxl_dropped(self):
+        # user 2026-12-29 ~17:20: muse15-q5kxl leaves index v0.3 (tied with muse15-q5km, now Muse's best row)
+        from scripts import build_index_json as bij
+        self.assertIn("muse15-q5kxl", q.TIED_1228_ROWS)
+        self.assertNotIn("muse15-q5km", q.TIED_1228_ROWS)
+        self.assertLessEqual({f"{s}__muse15-q5kxl" for s in ("ab-pi-rep2", "ab-pi-rep3", "rep3-tb41-pi")}, set(q.OFF_KEYS))
+        self.assertEqual(bij.v03_off_rows()["muse15-q5kxl"], "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km")
 
     def test_mistral_mxfp4_stays_tied(self):
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
