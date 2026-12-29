@@ -4260,3 +4260,25 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
 - Filler: H200 pending 349 GPU-h (7.0 h at 50) after the fixes, RTX 94.5 h. Candidates if it drops under ~6 h (not queued): TB 4.1
   attempts 2-3 for dsfgsq-iq1m (#18, h200x2) and a TB 4.1 attempt at max for nemo-q4-gt-max (#8; its TB 4.1 rows are high or
   tools-template runs). muse15ora-2p5 (#17) has no TB 4.1 result and its gap2-tb41-pi spec is neither pending nor live: check.
+
+### 2026-12-29 ~08:20 UTC: nemo-q8-gt-max attempts 2 and 3 queued (helper; PR #281, swap 08:21)
+- User, 2026-12-29 ~07:20 UTC: "yes, queue the NemoChonk Q8 max attempts". This is the request deferred on 12-28 ("We can queue
+  that later yes").
+- NemoChonk-Nano-95B-A7B UD-Q8_K_XL (llama.cpp, max; nemo-q8-gt-max, #4 at 77.8, 1 attempt) gets attempts 2 and 3 on DeepSWE-113
+  (parts 1-4) and TB 2.1. Its base nemo-q8-gt stays in TIED_1228_ROWS. The user's approval overrides the tie for these 10
+  specs only: `queue_suites.TIED_1228_RELEASED` = `rep{2,3}top-deepswe-pi__nemo-q8-gt-max-{1..4}` and
+  `rep{2,3}top-tb21-pi__nemo-q8-gt-max`. TIED_1228 goes from 160 to 150 specs.
+- Everything else stays off: its AutomationBench repeats (ab-pi-rep2/3), TB 4.1, and every other tied row.
+- verify 2.2 treats the 10 released specs as approved work, not as a tied-quant FAIL.
+- Serving is the same as nemo-q4-gt-max's repeats: 1 H200 per job, N_CONCURRENT=4, not priority, in the "DeepSWE + TB 2.1
+  repeats (top-30)" tier.
+- Controller: CONTROLLER 6b336d8586e388ed32e7baff (08:21; dry 6b336d56; replaces c0638b's 6b33643b). Swap script
+  swap_q8rep_1229*.sh, copied from swap_c0638b_1229*.sh. It adds the q8rep build assertion and a post-swap pending check (the
+  post check's import was fixed in the run script after the swap and then run by hand: ok). No rebuild-script edit.
+  - Checks: 178 specs, READY, "Sources retired", QUEUE_ACK 3403e5ec, request ~166 KiB, exactly one controller.
+  - Caps: H200 50/50, RTX 15/15. The 2 l40s jobs are another team's pwc-paper-markdown jobs, not ours.
+  - NEXT SWAPS: build on swap_q8rep_1229*.sh.
+- All 10 specs are pending. They sit at positions 12, 17-20, 24 and 35-38 of 97 pending. Only 5 H200 GPUs of work are ahead of
+  the attempt-2 TB 2.1 spec, and 21 ahead of the attempt-3 DeepSWE parts.
+- Estimate: ~80 H200-h in all (~40 per attempt, from nemo-q4-gt-max's 32.7 H200-h DeepSWE plus TB 2.1; Q8 is a bit
+  slower). Expected launches: attempt 2 ~09:30-11:30 UTC, attempt 3 ~12:00-16:00 UTC, as H200s free up.
