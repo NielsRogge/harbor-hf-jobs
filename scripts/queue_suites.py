@@ -1289,7 +1289,15 @@ _TD_PENDING = {
         "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
     "rep3-tb41-pi": ["muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8"],
 }
-TIED_1228 = tuple(f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
+# 2026-12-29 ~07:20 UTC (user: "yes, queue the NemoChonk Q8 max attempts"; deferred 2026-12-28: "We can queue that later
+# yes"): nemo-q8-gt-max (#4, 77.8, 1 attempt) gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4) and TB 2.1 despite its
+# base nemo-q8-gt being tied. This user approval overrides the tie for these 10 repeat specs only (REPEAT_TOP30_EFF tier, same
+# spec and H200 serving as nemo-q4-gt-max's repeats); its AutomationBench repeats and TB 4.1 stay off, as does every other
+# tied row's work. To reverse: empty TIED_1228_RELEASED, rebuild, swap.
+TIED_1228_RELEASED = tuple(f"rep{a}top-{b}-pi__nemo-q8-gt-max{p}" for a in (2, 3)
+                           for b, parts in (("deepswe", ("-1", "-2", "-3", "-4")), ("tb21", ("",))) for p in parts)
+TIED_1228 = tuple(k for k in (f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
+                  if k not in TIED_1228_RELEASED)
 # Magnitude's quants get no new work (user, 2026-12-28 ~16:15: "Also let's skip Magnitudes one"): muse15mag-iq3xxs is tied
 # (above); muse15mag-iq2xxs's pending AutomationBench attempts 2-3 are off here. Published scores stay. To reverse: empty
 # SKIP_1228_ROWS, rebuild, swap.
