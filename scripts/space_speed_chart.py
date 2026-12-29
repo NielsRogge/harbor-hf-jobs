@@ -1,7 +1,7 @@
 """Add the "Intelligence index vs. speed" scatter: the index against each run's measured tokens per second (speed.json).
 
-It is drawn by dsFrontier like the time and token scatters, but more is better on its x axis, so the green quadrant is the
-top right and the frontiers run the other way (option `high`).
+It is drawn by dsFrontier like the time and token scatters, but more is better, so its x axis is reversed (fast on
+the left, option `high`): the green quadrant is the top left, as in every other scatter.
 
 A patch at anchors of the current index.html (several sessions edit the page):
     python3 scripts/space_speed_chart.py IN.html OUT.html
@@ -15,7 +15,7 @@ FOOT = "Local LLM Leaderboard · Local AI Intelligence Index v0.2 (DeepSWE + Ter
 
 CARD = f"""  <section class="ds-card" id="frontier-speed" data-embeddable data-foot="{FOOT.format('output tokens per second per request, as served in our evals')}">
     <div class="ds-cardhead"><h2>Intelligence index vs. speed</h2><div class="ds-pick" data-for="frontierSpeed"></div></div>
-    <p class="ds-sub">One dot per run: its index v0.2 score against its output speed, in tokens per second per request (log scale). Up and to the right is better. Speed was measured during our evals on data-center GPUs (H200 or RTX PRO 6000), with several requests at once (usually 4), and includes reading the prompt. So compare runs with each other: your own hardware will give different numbers. The DeepSeek-V4.1-Flash quants ran on two GPUs, most others on one, and vLLM is usually faster than llama.cpp. Hover a dot for its hardware and spread. Dotted: the Pareto frontier of local runs, those that no other local run beats on both speed and index. API runs (dashed grey rings) are for reference only.</p>
+    <p class="ds-sub">One dot per run: its index v0.2 score against its output speed, in tokens per second per request (log scale). The speed axis runs from fast (left) to slow (right), so up and to the left is better, as in the other charts. Speed was measured during our evals on data-center GPUs (H200 or RTX PRO 6000), with several requests at once (usually 4), and includes reading the prompt. So compare runs with each other: your own hardware will give different numbers. The DeepSeek-V4.1-Flash quants ran on two GPUs, most others on one, and vLLM is usually faster than llama.cpp. Hover a dot for its hardware and spread. Dotted: the Pareto frontier of local runs, those that no other local run beats on both speed and index. API runs (dashed grey rings) are for reference only.</p>
     <ul class="ds-legend ds-legend-plain" aria-label="Chart key">
       <li><span class="ds-sw ds-sw-quad"></span>Most attractive: above the middle of the index axis, faster than the median run</li>
       <li><span class="ds-line-pareto"></span>Pareto frontier (local runs)</li>
@@ -50,17 +50,14 @@ EDITS = [
     ("ds && rows.every((r) => sel(r) === ds.set.has(r.model))", "ds && rows.every((r) => sel(r) === ds.has(r.model))"),
     ("the Pareto frontier and each model's best run. Faint dots: other runs.", "the Pareto frontier and each model's best run${o.high ? ' per engine' : ''}. Faint dots: other runs."),
     ("    const x = d3.scaleLog().domain([medTok / k, medTok * k]).range([m.l, W - m.r]);",
-     "    const x = d3.scaleLog().domain(o.high ? [t0 / 1.25, t1 * 1.35] : [medTok / k, medTok * k]).range([m.l, W - m.r]);"),
+     "    const x = d3.scaleLog().domain(o.high ? [t1 * 1.35, t0 / 1.25] : [medTok / k, medTok * k]).range([m.l, W - m.r]);"),
+    ("o.ticks.filter((v) => v >= x.domain()[0] && v <= x.domain()[1]).forEach((v) => { if (!xt.length || x(v) - x(xt[xt.length - 1]) >= 44) xt.push(v); });",
+     "o.ticks.filter((v) => v >= d3.min(x.domain()) && v <= d3.max(x.domain())).forEach((v) => { if (!xt.length || Math.abs(x(v) - x(xt[xt.length - 1])) >= 44) xt.push(v); });"),
     ("const cx = (m.l + W - m.r) / 2, cy = (m.t + H - m.b) / 2;", "const cx = o.high ? x(medTok) : (m.l + W - m.r) / 2, cy = (m.t + H - m.b) / 2;"),
-    ("g.append('rect').attr('x', m.l).attr('y', m.t).attr('width', cx - m.l).attr('height', cy - m.t)",
-     "g.append('rect').attr('x', o.high ? cx : m.l).attr('y', m.t).attr('width', o.high ? W - m.r - cx : cx - m.l).attr('height', cy - m.t)"),
-    ("g.append('rect').attr('x', cx).attr('y', cy).attr('width', W - m.r - cx).attr('height', H - m.b - cy)",
-     "g.append('rect').attr('x', o.high ? m.l : cx).attr('y', cy).attr('width', o.high ? cx - m.l : W - m.r - cx).attr('height', H - m.b - cy)"),
     (".sort((a, b) => a.tok - b.tok || b.pass_rate - a.pass_rate).forEach((r) => { if (!front.length",
      ".sort((a, b) => dir * (a.tok - b.tok) || b.pass_rate - a.pass_rate).forEach((r) => { if (!front.length"),
-    ("const f = []; ps.sort((a, c) => a.px - c.px || c.r.pass_rate - a.r.pass_rate)", "const f = []; ps.sort((a, c) => dir * (a.px - c.px) || c.r.pass_rate - a.r.pass_rate)"),
     ("  dsDraw('frontierTokens', (el) =>",
-     """  dsDraw('frontierSpeed', (el) => dsFrontier(el, {val: dsTokS, high: true, what: 'output speed', axis: 'Output tokens per second per request, as served in our evals (log scale)',
+     """  dsDraw('frontierSpeed', (el) => dsFrontier(el, {val: dsTokS, high: true, what: 'output speed', axis: '← Faster · output tokens per second per request, as served in our evals (log scale, reversed)',
     ticks: [10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], fmt: (v) => v}));
   dsDraw('frontierTokens', (el) =>"""),
     ("        line(`Per DeepSWE task: $",
