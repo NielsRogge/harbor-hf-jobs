@@ -1181,9 +1181,11 @@ AB_API_ORDER = {"primeintellect": ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-ds
 # AutomationBench attempts are done), so primeintellect's next key is released: api-qwen4-xhigh2 attempt 2. Plan spend $165.78.
 # 2026-12-29 06:38 check: ab-pi-rep2__api-qwen4-xhigh2 ended COMPLETED with 300/300 tasks ($1.97 at list), so primeintellect's
 # next key is released: api-qwen4-xhigh2 attempt 3. Plan spend $195.99.
+# 2026-12-29 09:38 check: ab-pi-rep3__api-qwen4-xhigh2 ended COMPLETED with 300/300 tasks ($1.90 at list), so primeintellect's
+# next key is released: api-inkling-xhigh attempt 2. Plan spend $203.78.
 AB_API_DONE = ("ab-pi-rep2__api-glm54", "ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54", "ab-pi-rep2__api-dsf-max",
-               "ab-pi-rep3__api-dsf-max", "ab-pi-rep2__api-qwen4-xhigh2")
-AB_API_RELEASED = ("ab-pi-rep3__api-qwen4-xhigh2",)
+               "ab-pi-rep3__api-dsf-max", "ab-pi-rep2__api-qwen4-xhigh2", "ab-pi-rep3__api-qwen4-xhigh2")
+AB_API_RELEASED = ("ab-pi-rep2__api-inkling-xhigh",)
 AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED + AB_API_DONE)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
@@ -1338,6 +1340,9 @@ OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k", *DROP_1228_ROWS)
 # nanbf16-tb21-pi__nanb43-q8 / __nanb43-q4km (2026-12-26 ~01:30, overnight decision): both TB 2.1 runs finished all 88 tasks
 # and uploaded their archives (22:10 / 22:14 on 12-25), but their jobs then ended in ERROR (exit 1), so the queue relaunched
 # them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
+# Stop list rev 142dd43e (2026-12-29, ACKed): the AutomationBench repeats of the pruned ThinkingCap NVFP4 xhigh row slipped past
+# _PR_PENDING (they were queued after the 12-28 prune snapshot). Taken off live with the stop list; folded here at the next rebuild.
+STOP_1229 = ("ab-pi-rep2__tcap-nvfp4-xhigh", "ab-pi-rep3__tcap-nvfp4-xhigh")
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)
@@ -1399,7 +1404,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # the four later api-dsf-max repeat fixes wait their turn (RQ_REP_DSF_HELD, above)
             *RQ_REP_DSF_HELD,
             # AutomationBench API specs wait their provider's turn (AB_API_HELD, above; one running job per provider)
-            *AB_API_HELD)
+            *AB_API_HELD,
+            # stop list rev 142dd43e, folded at the 2026-12-29 09:38 check (STOP_1229)
+            *STOP_1229)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
