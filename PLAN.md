@@ -4522,3 +4522,40 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   on 12-30.
 - Follow-up for the checks: trials lost to provider 429s or sandbox deaths get fix suites (paid API row: auto_rerun never reruns
   it). Attempts 2 and 3 only if the row ranks in the top 30 and the user approves the cost.
+
+### 2026-12-29 18:38 UTC check (helper)
+
+- Verify at 18:40: PASS 18, WARN 4, FAIL 2. H200 50/50, RTX PRO 6000 15/15; busy slots 176/204 (86%). No idle jobs, no
+  orphaned sandboxes. FAILs: 3.4 one off-branch GIT_REF (known, expected); 2.5 the Mistral 5 Flash Preview probe job ran
+  N_CONCURRENT=8 (that helper's probe; left as is). Pending work at 18:40: H200 0 GPU-h queued (H200 is filled by RTX spill
+  once its jobs end), RTX 766 GPU-h (51 h at 15).
+- Controller: 6b340384d7c8c7969f50ef4b since 19:01 (the new1229 helper's swap, GIT_REF c1b38d91, 148 specs). Its q8rep post
+  check failed: the nemo-q8-gt-max repeat specs that had ended are no longer in the spec list. rep3top-deepswe-pi parts 3-4 of
+  nemo-q8-gt-max still run (live). No duplicate launches. Stop list: "row muse15-q5kxl" removed (a controller built after
+  PR #296 is live; no q5kxl spec in it), QUEUE_ACK by 6b340384 at cb1736e8. Left: 2 tcap keys, 3 new1229 holds.
+- rep3top-deepswe-pi__nemogsq-iq2xxs-max-1: the stop entry removed at 17:40 worked: spec pending (not error). It waits
+  behind the priority ab-pi-rep3 specs on RTX.
+- PR #302: SUITE_ROWS["effort-dsf-tb21-pi"] + dsf-q2kxl-max. Viz key PI-DSG-UD-Q2_K_XL-MAX in $S/viz/build_rows.py
+  (score file final_v8_PI-DSG-UD-Q2_K_XL-MAX.md: parts 1-4 + fix, 111/113 graded, 86 passed); costs_pigpu/tokens key from 5
+  jobs (61.6 H200-h, $307.97).
+- Space publish 115a0ad0 (parent b397bb5d). Memory guard ok; verify --only setup 3.8 PASS; page_check before, local and after:
+  no errors.
+  - DeepSeek-V4.1-Flash UD-Q2_K_XL (llama.cpp, max) is the ranked row for this GGUF: #2, 81.65. DeepSWE 77.7 (attempts
+    [111, 109, 111] scored), TB 2.1 85.6 (88/88 x3). The high row (81.4) is an unranked extra.
+  - NemoChonk UD-Q8_K_XL max: TB 2.1 attempts 2-3 counted, index 77.8 to 75.7 (#4 to #9). DeepSWE attempt 2 has 109/113
+    scored, so it does not count yet. Attempt 3's DeepSWE parts 3-4 are still running.
+  - NemoChonk UD-Q4_K_XL max: DeepSWE attempt 3 counted, index 76.75 to 77.3 (#6 to #5).
+- AutomationBench board b397bb5d: 84 to 86 rows (Flint UD-Q2_K_XL and Nanbeige Q8_0, both pruned rows whose runs began before
+  the pruning; their sibling quants were already on the board). check_ab.js all ok; no row labelled "default".
+- PR #303: Mistral 5 Flash Preview (api-nemoflash-preview) is wired into the TB 2.1 board, the AutomationBench extras and the
+  v0.3 AB attempt-1 suites, gated off (SUITE_ROWS["nfp-tb21-pi"] and build_ab_json.SUITE_ROWS["ab-pi-nfp"] empty). To publish
+  it after ~05:00 12-30: add the row to both gates and add a DeepSWE viz key. Board name stays "Mistral 5 Flash Preview": that
+  is the card's own title.
+- Coverage gaps: DeepSWE attempt 2 has 109/113 for both dsf-q2kxl-max and nemo-q8-gt-max (4 unscored tasks each), so neither
+  attempt 2 counts. Fix suites not queued in this check, to avoid a second swap right after the new1229 one; next check.
+- Low scan: nothing deferrable; no cancellations.
+- $250 plan: $210.92, nothing released.
+- Index v0.3 preview (private): $S/c1838_1229/preview/ (top20_diff.txt). 33 ranked rows. dsf-q2kxl-max and dsfgsq-iq1m-max wait
+  on AB attempt 1 (ab-pi-eff 270/300 and 261/300 at 19:30); sabi15-q8 at 219/300 (48 h limit 01:54 12-30).
+- NEXT CHECK: queue the attempt-2 DeepSWE fixes for dsf-q2kxl-max and nemo-q8-gt-max; rank the two DeepSeek max rows in the
+  preview once their ab-pi-eff ends; sabi15-q8 AB fix after 01:54.
