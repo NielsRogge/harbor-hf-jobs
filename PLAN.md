@@ -4434,3 +4434,31 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   - Publish the dsf-q2kxl-max max row once its fix ends.
   - Watch the nanb43-bf16v and nemo-q4-gt-max TB 4.1 launches into 1-GPU gaps.
   - Handle the sabi15-q8 AutomationBench fix after 01:54 on 12-30.
+
+### 2026-12-29 ~17:20 UTC: AutomationBench attempts 2-3 ahead of DeepSeek IQ1_S max work; Muse Q5_K_XL leaves v0.3 (helper)
+
+- USER (~17:15, "Option 2 sounds good", to: "Move AutomationBench attempts ahead of the DeepSeek IQ1_S max-effort runs. That
+  gets most models to 3 attempts by about Dec 31, but delays IQ1_S's max row, which then stays provisional at launch.").
+- New queue order (verify 2.8, `rules.QUEUE_ORDER`, RULES.md): fix suites (not TB 4.1) > ud35 > AutomationBench coverage >
+  ab-pi-eff > **ab-pi-rep2 > ab-pi-rep3** > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 > requests.
+- Applied LIVE, no rebuild or swap: one commit to queues/6b33dc1462d8b2d468cd18bf.json (rev 02df119d) sets priority high on the
+  23 pending ab-pi-rep2 (8) and ab-pi-rep3 (15) specs; QUEUE_ACK by 6b33dc14 at 17:19:56. Priority is a stable class, so the
+  launch order is now rep2 > rep3 > dsf-iq1s-max's effort-dsf-deepswe parts 1-4 > its rep2top/rep3top DeepSWE + TB 2.1 > TB 4.1.
+  At the change the only pending effort reruns and repeats were dsf-iq1s-max's, so the category move and a dsf-iq1s-max-only
+  move launch the same jobs. A priority spec that waits holds its GPU kind from non-priority specs (RTX here).
+- A fresh controller channel drops these overrides, so the rebuild's submit order ($S/rebuild_submit_wt.sh) now lists
+  `ab-pi-rep2 ab-pi-rep3` right after `ab-pi-eff`; the next swap builds on swap_abreps_1229.sh (order assertion updated).
+- USER (~17:20, "Yeah we can drop it"): muse15-q5kxl (Muse Q5_K_XL) leaves index v0.3: tied with the smaller muse15-q5km (Dec-28
+  diff +0.31, 95% CI -2.89..3.49), not Muse's best row any more nor on the frontier. TIED_1228_ROWS + muse15-q5kxl (21 rows);
+  its ab-pi-rep2 (job 6b33bf62 cancelled), ab-pi-rep3 and rep3-tb41-pi specs are off (TIED_1228 150 -> 153), folding stop-list
+  entry "row muse15-q5kxl" (rev 9e4ee188). build_index_json --version v0.3 lists it as "left out: user 2026-12-29 ~17:20:
+  dropped from v0.3, tied with muse15-q5km" (queue_suites.TIED_REASON). Muse's best row is now muse15-q5km (#7 in a local
+  build); no rule or assertion assumed q5kxl was the best row (tests/test_tied_1228.py KEPT updated). Keep the stop entry until
+  a swap built from this commit is live; then remove it.
+- ETAs (UTC, rough; Muse/Qwen4 AutomationBench ~4-5 h on 1 RTX, NemoChonk ~6 h, DeepSeek IQ1_S ~31 h on 2 RTX):
+  - attempt 2: 1-RTX rows ~12-30 03:00; dsf-iq1s-max (2 RTX, launched 17:22) ~12-31 01:00; H200 rows unaffected.
+  - attempt 3: 1-RTX rows ~12-30 12:00; dsf-iq1s-max ~12-31 08:00 (launches when ab-pi-eff__dsf-iq1s-max frees 2 RTX, ~12-30 01:00).
+  - dsf-iq1s-max max row: DeepSWE parts 1-4 launch ~12-30 06:00-12:00 -> ranked (1 attempt, provisional) ~12-31 morning
+    at the earliest, ~18 h later than before; its 2nd/3rd attempts ~01-01/01-02.
+- Verify (gpus, worth) with the new rules: PASS 13, WARN 3 (2.2, 2.6, 2.7 as before), FAIL 0; 2.8 "ab-rep2 > ab-rep3 >
+  effort-dsf > index-repeats > tb41". H200 50/50, RTX 15/15.

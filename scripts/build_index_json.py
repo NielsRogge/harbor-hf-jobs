@@ -302,6 +302,7 @@ def v03_off_rows() -> dict[str, str]:
                       (q.PRUNED_1228_ROWS, "pruned (2026-12-28): outside the top 30, away from the memory, time and cost "
                        "frontiers and not its model's best row")):
         out.update({k: why for k in rows})
+    out.update({k: why for k, why in q.TIED_REASON.items() if k in out})
     return out
 
 

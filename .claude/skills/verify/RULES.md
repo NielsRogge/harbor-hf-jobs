@@ -76,9 +76,12 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
-- **Queue order** (2026-12-27 10:00, 13:40, 19:50, 20:45): fix suites > ab-pi-top30 > request rows > rep2 > TB 4.1 gap
-  rows > ab-pi-frontier > rep3 > effort-nemo > ab-pi-rest > effort-dsf > effort-qwen4 > effort-inkling (end of the
-  approved queue; new models are not queued yet).
+- **Queue order** (2026-12-28 ~13:35, ~17:40; 2026-12-29 ~17:15, `rules.QUEUE_ORDER`): fix suites (not TB 4.1) > ud35
+  (Unsloth v3.5 Qwen4 first attempts) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
+  ab-pi-eff > ab-pi-rep2 > ab-pi-rep3 > effort reruns (effort-nemo > -dsf > -qwen4 > -inkling) > DeepSWE + TB 2.1 repeats
+  (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests (rq-*). Since 2026-12-29 ~17:15 ("Option 2 sounds good") AutomationBench
+  attempts 2 and 3 go before the effort reruns and repeats, so DeepSeek IQ1_S's max row waits and stays provisional at launch.
+  In controller 6b33dc14 this is live priority overrides (`queues/<channel>.json`) on the ab-pi-rep2/3 specs.
   Deferred specs launch last by design.
 
 ## 3. Setup is right

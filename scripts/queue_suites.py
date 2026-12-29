@@ -1284,7 +1284,12 @@ PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if 
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
-                  "lfm3-nvfp4", "lfm3-q4km")  # live index order (nemo-mxfp4: ranked as its -max twin)
+                  "lfm3-nvfp4", "lfm3-q4km",  # live index order (nemo-mxfp4: ranked as its -max twin)
+                  "muse15-q5kxl")  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
+# A tied row's own "left out" reason in index v0.3 (build_index_json.v03_off_rows), where it differs from the 2026-12-28 rule.
+# muse15-q5kxl (user 2026-12-29 ~17:20, "Yeah we can drop it"): tied with the smaller muse15-q5km (Dec-28 paired diff +0.31,
+# 95% CI -2.89..3.49), no longer Muse's best row nor on the frontier; Muse's best row is now muse15-q5km.
+TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km"}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
@@ -1325,8 +1330,12 @@ _TD_PENDING = {
         "muse15gsq-iq3xxs", "muse15gsq-iq2s", "lfm3-q4km", "lfm3-nvfp4", "muse15-q8", "muse15-q4", "dsf-iq2xxs-max",
         "muse15mag-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15ac-iq3xxs", "nemogsq-iq3xxs-max",
         "nemogsq-iq2s-max", "nemogsq-iq3s-max"],
-    "rep3-tb41-pi": ["muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8"],
+    "rep3-tb41-pi": ["muse15gsq-iq3xxs", "muse15ac-q4km", "muse15ac-iq3srco", "muse15ac-q8", "muse15-q5kxl"],
 }
+# muse15-q5kxl (2026-12-29 ~17:20, controller 6b33dc14): ab-pi-rep3 and rep3-tb41-pi were pending, ab-pi-rep2's running job
+# (6b33bf62) was cancelled (the controller would retry it), so all three are off; folds stop-list entry "row muse15-q5kxl".
+_TD_PENDING["ab-pi-rep2"].append("muse15-q5kxl")
+_TD_PENDING["ab-pi-rep3"].append("muse15-q5kxl")
 # 2026-12-29 ~07:20 UTC (user: "yes, queue the NemoChonk Q8 max attempts"; deferred 2026-12-28: "We can queue that later
 # yes"): nemo-q8-gt-max (#4, 77.8, 1 attempt) gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4) and TB 2.1 despite its
 # base nemo-q8-gt being tied. This user approval overrides the tie for these 10 repeat specs only (REPEAT_TOP30_EFF tier, same
