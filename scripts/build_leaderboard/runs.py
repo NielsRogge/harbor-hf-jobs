@@ -87,9 +87,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
               # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published.
               "new1229-tb21-pi": set(),
-              # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50, due ~12-30 05:00. Add the row
-              # here at the check that publishes it (TB 2.1 >= 85/88, DeepSWE >= 110/113); until then it is on no board or index.
-              "nfp-tb21-pi": set()}
+              # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
+              # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
+              # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
+              "nfp-tb21-pi": {"api-nemoflash-preview"}}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
