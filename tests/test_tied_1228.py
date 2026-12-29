@@ -10,14 +10,15 @@ from scripts.verify import logic as L
 # the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
 KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5km", "muse15-nvfp4",
         "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
-        "puli15", "lfm3-q80", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-fp8-xhigh", "ablit-q2", "swift-fp8", q.HY41ACU)
+        "puli15", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-nvfp4-xhigh", "ablit-q2", "swift-fp8", "qwen4-piad-q8",
+        "sabi15-q8", q.HY41ACU)  # 2026-12-29 ~20:40 8-bit policy: tcap-fp8-xhigh, lfm3-q80 out; tcap-nvfp4-xhigh in
 
 
 class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 22)  # + muse15-q5kxl, nemo-q8-gt-max (2026-12-29)
+        self.assertEqual(len(q.TIED_1228_ROWS), 24)  # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows (2026-12-29)
         self.assertEqual(len(q.TIED_1228), 163)  # 160, + 3 muse15-q5kxl; the 10 nemo-q8-gt-max repeats tied again (2026-12-29 ~19:45)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
@@ -29,7 +30,9 @@ class TiedTest(unittest.TestCase):
             self.assertIn(row, [k for k, _, _ in q.SUITES[suite]["rows"]], key)
             self.assertIn(twin_base(row), q.TIED_1228_ROWS, key)
         self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228},
-                         {twin_base(r) for r in q.TIED_1228_ROWS})  # nemo-q8-gt-max is listed beside its base nemo-q8-gt
+                         {twin_base(r) for r in q.TIED_1228_ROWS if r not in q.EIGHTBIT_1229_ROWS})  # nemo-q8-gt-max beside nemo-q8-gt
+        # the 8-bit rows (2026-12-29 ~20:40) had nothing pending: no key of theirs
+        self.assertFalse([k for k in q.TIED_1228 if L.split_row(k.partition("__")[2], m)[0] in q.EIGHTBIT_1229_ROWS])
 
     def test_only_new_work(self):
         # effort reruns, repeats, AutomationBench, TB 4.1; never a fix suite
