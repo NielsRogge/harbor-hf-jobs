@@ -1,5 +1,6 @@
 """2026-12-29 ~07:20 UTC (user: "yes, queue the NemoChonk Q8 max attempts"): nemo-q8-gt-max's attempts 2 and 3 on DeepSWE
-(parts 1-4) and TB 2.1 come off the tied-quant rule (queue_suites.TIED_1228_RELEASED); nothing else of a tied row does."""
+(parts 1-4) and TB 2.1 came off the tied-quant rule (queue_suites.TIED_1228_RELEASED). 2026-12-29 ~19:45 (user: "drop NemoChonk
+Q8 max"): the release is withdrawn, the row leaves index v0.3 and those 10 specs are tied (off) again."""
 import unittest
 
 from scripts import queue_suites as q
@@ -9,15 +10,18 @@ RELEASED = {f"rep{a}top-deepswe-pi__nemo-q8-gt-max-{i}" for a in (2, 3) for i in
 
 
 class Q8RepTest(unittest.TestCase):
-    def test_released_exactly(self):
-        self.assertEqual(set(q.TIED_1228_RELEASED), RELEASED)
-        self.assertEqual(len(q.TIED_1228_RELEASED), 10)
+    def test_release_withdrawn(self):
+        self.assertEqual(q.TIED_1228_RELEASED, ())
+        self.assertIn("nemo-q8-gt-max", q.TIED_1228_ROWS)
         for k in RELEASED:
-            self.assertNotIn(k, q.OFF_KEYS, k)
-            self.assertNotIn(k, q.TIED_1228, k)
+            self.assertIn(k, q.TIED_1228, k)
+            self.assertIn(k, q.OFF_KEYS, k)
             suite, _, spec = k.partition("__")
             row = spec.rsplit("-", 1)[0] if "deepswe" in suite else spec
             self.assertIn(row, [r[0] for r in q.SUITES[suite]["rows"]], k)
+        # no DeepSWE fix for its attempt 2
+        self.assertFalse([s for s in q.SUITES if "fix" in s and any(r[0].startswith("nemo-q8-gt-max") for r in q.SUITES[s].get("rows", ()))
+                          and s.startswith(("rep2", "rq-rep2"))])
 
     def test_rest_of_row_stays_off(self):
         for k in ("ab-pi-rep2__nemo-q8-gt-max", "ab-pi-rep3__nemo-q8-gt-max"):
@@ -39,7 +43,7 @@ class Q8RepTest(unittest.TestCase):
 
 
 class Q8RepVerifyTest(unittest.TestCase):
-    def test_released_pending_is_not_a_tied_fail(self):
+    def test_pending_repeat_is_a_tied_fail_again(self):
         from scripts.verify import checks as C
         from scripts.verify import logic as L
         ctx = object.__new__(C.Ctx)
@@ -50,15 +54,11 @@ class Q8RepVerifyTest(unittest.TestCase):
         ctx.specs = [{"key": key.split("__")[1], "labels": {"queue": key}, "env": {}, "flavor": "h200"}]
         ctx.states, ctx.evals = {key: "pending"}, []
         ctx.index = {"rows": [{"key": k, "rank": i + 1} for i, k in enumerate(("dsf-q2kxl", "nemo-q4-gt", "api-dsf",
-                                                                               "nemo-q8-gt-max"))]}
+                                                                               "nemo-mxfp4-max"))]}
         ctx.space_sha, ctx.now = "abcdef12", None
         r = C.check_repeats(ctx)
-        self.assertNotIn("tied/skipped quant", " ".join(str(x) for x in r.lines))
-        # an un-released tied spec of the same row still FAILs
-        key2 = "ab-pi-rep2__nemo-q8-gt-max"
-        ctx.specs.append({"key": key2.split("__")[1], "labels": {"queue": key2}, "env": {}, "flavor": "h200"})
-        ctx.states[key2] = "pending"
-        self.assertEqual(C.check_repeats(ctx).status, L.FAIL)
+        self.assertEqual(r.status, L.FAIL)
+        self.assertIn("tied/skipped quant", " ".join(str(x) for x in r.lines))
 
 
 if __name__ == "__main__":

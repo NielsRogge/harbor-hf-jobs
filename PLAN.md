@@ -4559,3 +4559,48 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   on AB attempt 1 (ab-pi-eff 270/300 and 261/300 at 19:30); sabi15-q8 at 219/300 (48 h limit 01:54 12-30).
 - NEXT CHECK: queue the attempt-2 DeepSWE fixes for dsf-q2kxl-max and nemo-q8-gt-max; rank the two DeepSeek max rows in the
   preview once their ab-pi-eff ends; sabi15-q8 AB fix after 01:54.
+### 2026-12-29 ~19:15 UTC: new rows Hy4.1-flash GSQ-RCO and Gemma 4 31B, queued last (controller 6b340384, helper)
+
+User, ~18:15: "As for new models, I'd like to queue: 1 or 2 quants of [ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF], 2 Gemma 4 quants
+based on [unsloth.ai/docs/models/gemma-4]. Note: these should go after everything queued now". PR #299 adds the rows and a new
+last tier `new1229` (verify 2.8, RULES.md); swap `$S/swap_new1229_1229*.sh` (built on swap_abreps_1229) started controller
+**6b340384d7c8c7969f50ef4b** at 19:01 (request 163 KiB, recover READY, old 6b33dc14 retired, exactly one controller, the 48
+running jobs adopted with no relaunch, stop list ACKed at 19:02). The abreps order holds: ab-pi-rep2/rep3 right after ab-pi-eff.
+
+| Row | Quant | Core / min VRAM (4 x 262k KV) | Flavor | Effort / history |
+|---|---|---|---|---|
+| hy41gsq-iq2xxs | GSQ-RCO-IQ2_XXS | 43.7 / 50.4 GB | rtx-pro-6000 | high (top), keep |
+| hy41gsq-iq2s | GSQ-RCO-IQ2_S | 53.4 / 60.1 GB | rtx-pro-6000 | high (top), keep |
+| gemma4-q4kxl | UD-Q4_K_XL (31B dense) | 17.8 / 42.1 GB | h200 | thinking on (no levels), tool-turns |
+| gemma4-iq3xxs | UD-IQ3_XXS (31B dense) | 11.2 / 35.4 GB | h200 | thinking on (no levels), tool-turns |
+
+- Hy GSQ: pinned 3391f588, Engram table via `--ple`, llama.cpp b13681 build (as hy41acu); its template equals hy41acu's served one.
+  IQ2_XXS is the card's closest to base, IQ2_S has its best DeepSWE. Near the board's memory frontier NemoChonk holds 75-78 at
+  42-61 GB, so these land on it only at ~75+. Licence: Tencent Hy License 1.0, like the other Hy4.1 rows.
+- Gemma 4: 31B dense over 26B-A4B (much stronger at agentic tool use per the card); pinned c1ac76e9; sampling 1.0/0.95/64 from
+  the docs. KV is the bulk of its memory (80 KiB/token f16 on 10 global layers: ~91 GB for 4 x 262k), hence h200. Its template
+  keeps reasoning inside a tool loop and drops it from earlier final answers: new REASONING_HISTORY value `tool-turns`
+  (preflight + verify 3.1). Licence: Apache 2.0.
+- Suites: n1229-probe (8 TB 2.1 tasks + tok/s at 1 and 4 in flight, priority, diagnostic), then new1229-deepswe-pi (Hy 8 parts,
+  Gemma 4 parts), new1229-tb21-pi, ab-pi-new1229, all last. TB 4.1 only by rule 2.3 (TB 2.1 >= 20%), later.
+- Probes (n1229-probe, launched 19:12-19:31, 8 TB 2.1 tasks each; per-request gen tok/s at 1 / 4 in flight, 16k | 64k ctx):
+  - hy41gsq-iq2xxs (rtx-pro-6000, 6b340624): **8/8**; 49.2 / 28.9 | 33.9 / 14.4; preflight keep, effort high; 0 unparsed.
+  - gemma4-q4kxl (h200, 6b34071c): **5/8**; 73.9 / 48.2 | 68.9 / 40.1; preflight tool-turns; reasoning_content on every agent
+    step (thinking on), no empty replies, 0 unparsed.
+  - hy41gsq-iq2s (rtx-pro-6000, 6b340a4f): 48.3 / 28.2 | 32.9 / 13.8; preflight keep, effort high; trials running at 19:55.
+  - gemma4-iq3xxs (h200, 6b340a92): 67.1 / 41.8 | 63.0 / 36.1; preflight tool-turns; trials running at 19:55.
+  - Hy on one RTX PRO 6000 is under the ~20 tok/s rule at 64k with 4 in flight (14) but over it at 16k (29); it is like
+    hy41acu on H200, a WARN for verify 2.6, not a blocker.
+- The full runs are held by stop-list suite entries (rev 2ba66222) until the probes pass; then
+  `stop_list.py remove --suite new1229-deepswe-pi`, `--suite new1229-tb21-pi`, `--suite ab-pi-new1229` and `wait`.
+- Stop list: row muse15-q5kxl removed at 19:09 (rev cb1736e8, ACKed by 6b340384; the row is tied, built off since PR #296).
+- Estimate, from hy41acu on H200 (DeepSWE ~10 h a part, TB 2.1 ~14 h, AutomationBench ~27 h): ~120-170 RTX-h per Hy row,
+  ~90-120 H200-h per Gemma row. Gemma starts ~2-3 h after its stop entries go (H200 queue ~130 GPU-h); Hy starts after the
+  ~70 h of RTX work ahead (around 2027-01-01).
+- PR #300's Mistral 5 Flash Preview CPU API row is not in this swap's submit list (its own session queues it).
+- **NemoChonk Q8 max dropped** (user ~19:45: "drop NemoChonk Q8 max"): nemo-q8-gt-max is tied with the smaller nemo-mxfp4-max
+  (+0.15, 95% CI -5.0..5.5) and leaves index v0.3 ("left out", TIED_REASON "user 2026-12-29 ~19:45: dropped from v0.3, tied
+  with nemo-mxfp4-max"). It joins TIED_1228_ROWS and TIED_1228_RELEASED is now empty, so its 10 DeepSWE/TB 2.1 repeat specs are
+  tied (off) again (TIED_1228 163). Attempt 3's DeepSWE parts still running (6b33a6d2, 6b339b97) finish; no DeepSWE fix for
+  attempt 2. Its v0.2 row stays on the live board. Stop-list entry "row nemo-q8-gt-max" (rev 124bd81e, ACKed by 6b340384)
+  stays until a controller built from this PR is live. The next swap script copy drops the nemo-q8 repeat assertions.

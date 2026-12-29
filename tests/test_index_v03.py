@@ -98,7 +98,7 @@ class V03Test(unittest.TestCase):
         v3 = bi.v03(data, self.ab, outcomes, "abc")
         rows = {r["key"]: r for r in v3["rows"]}
         un = {r["key"]: r for r in v3["unranked"]}
-        self.assertEqual(list(rows), ["api-dsf-max", "nemo-q8-gt-max", "q38fn-q4", "nvfp4"])
+        self.assertEqual(list(rows), ["api-dsf-max", "q38fn-q4", "nvfp4"])   # nemo-q8-gt-max left out (user 2026-12-29 ~19:45)
         d = rows["api-dsf-max"]
         self.assertEqual((d["ab"], d["ab_passed"], d["ab_attempts"], d["ab_attempt_scores"], d["ab_attempt_scored"]),
                          (61.7, 185, 2, [60.0, 63.3, None], [300, 300, 150]))
@@ -112,7 +112,9 @@ class V03Test(unittest.TestCase):
         n = rows["nvfp4"]
         self.assertEqual((n["ab"], n["ab_key"], n["ab_effort"], n["provisional"]), (33.0, "nvfp4-xhigh", "xhigh", True))
         self.assertNotIn("ab_effort", rows["q38fn-q4"])
-        self.assertEqual([r["rank"] for r in v3["rows"]], [1, 2, 3, 4])
+        self.assertEqual([r["rank"] for r in v3["rows"]], [1, 2, 3])
+        self.assertEqual((un["nemo-q8-gt-max"]["status"], un["nemo-q8-gt-max"]["unranked_reason"]),
+                         ("left out", "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max"))
         self.assertEqual((un["tcap-q8"]["status"], un["qwen4-q8"]["status"]), ("left out", "left out"))
         self.assertIn("pruned", un["tcap-q8"]["unranked_reason"])
         self.assertIsNone(un["tcap-q8"]["index"])
