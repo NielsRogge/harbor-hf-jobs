@@ -267,7 +267,10 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
 # AutomationBench results (private OpenEvals/automationbench-local-results, read with scripts/build_ab_json.py's reader).
 # A row's attempt 1 is the first of these run folders that exists, <suite>-<row> (build_ab_json.RUNS names the rows whose
 # results are elsewhere, with their -fix runs, merged by evals/api/ab_merge.py); attempt n >= 2 is ab-pi-rep<n>-<row>.
-AB_ATTEMPT1 = ("ab-pi-eff", "ab-pi-api", "ab-pi-top30-r2", "ab-pi-top30", "ab-pi-frontier", "ab-pi-rest", "ab-pi-probe")
+# ab-pi-ud35: attempt 1 of the Unsloth v3.5 Qwen4 rows (queue_suites UD35_ROWS; their attempts 2-3 are in ab-pi-rep2/3). Left out
+# until the 2026-12-29 12:38 check, which put those rows in "incomplete" although their attempt 1 had 300/300.
+AB_ATTEMPT1 = ("ab-pi-eff", "ab-pi-api", "ab-pi-top30-r2", "ab-pi-top30", "ab-pi-frontier", "ab-pi-rest", "ab-pi-ud35",
+               "ab-pi-probe")
 AB_REPEATS = ("ab-pi-rep2", "ab-pi-rep3")
 AB_PROVIDER_NAMES = {"primeintellect": "Prime Intellect", "modal": "Modal", "inferact-vllm": "Inferact (vLLM)"}
 V03_BUILD = (
