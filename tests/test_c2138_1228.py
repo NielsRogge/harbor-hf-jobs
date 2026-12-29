@@ -23,7 +23,7 @@ class C2138Test(unittest.TestCase):
         key = "rq-rep2dsf-deepswe-pi-fix3__api-dsf-max-3"
         self.assertIn(key, q.RQ_REP_DSF_RELEASED)
         self.assertNotIn(key, q.OFF_KEYS)
-        self.assertEqual(len(q.RQ_REP_DSF_HELD), 3)
+        self.assertLessEqual(len(q.RQ_REP_DSF_HELD), 3)  # later checks release one at a time
         self.assertTrue(all(k in q.OFF_KEYS for k in q.RQ_REP_DSF_HELD))
 
     def test_swift_fp8_xhigh_ranked(self):

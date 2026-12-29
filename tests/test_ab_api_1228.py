@@ -77,7 +77,7 @@ class AbApiTest(unittest.TestCase):
         for k in q.AB_API_DONE:
             self.assertNotIn(k, q.OFF_KEYS)
         self.assertEqual(set(q.AB_API_HELD) | set(q.AB_API_RELEASED) | set(q.AB_API_DONE), set(keys))
-        self.assertEqual(len(q.RQ_REP_DSF_HELD), 3)  # inferact-vllm: api-dsf-max repeat fixes one at a time
+        self.assertLessEqual(len(q.RQ_REP_DSF_HELD), 3)  # inferact-vllm: api-dsf-max repeat fixes one at a time
 
     def test_ab_prices(self):
         from scripts.build_ab_json import API_PRICES
