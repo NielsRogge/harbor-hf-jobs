@@ -949,6 +949,32 @@ SUITES["rep2top-tb21-pi-fix"] = dict(SUITES["rep2top-tb21-pi"], fix=True, fix_pr
 # after the attempt), same serving and effort as the attempt (rep3top-tb21-pi), FIX_TASKS <scratchpad>/rep3top_tb21_fix.json.
 SUITES["rep3top-tb21-pi-fix"] = dict(SUITES["rep3top-tb21-pi"], fix=True, fix_prefix="rep3-tb21-pi", priority=True,
                                      rows=[r for r in SUITES["rep3top-tb21-pi"]["rows"] if r[0] == "nemo-q4-gt-max"])
+# 2026-12-29 06:38 check: the same npm ETARGET/404 on "Preinstalling pi@1.10.0" (12-28 ~19:59 UTC) also hit DeepSWE and TB 2.1
+# jobs of kept rows that were running then; their logs show the lost trials (plus a few sandbox deaths and verifier timeouts in
+# the same jobs). Each row's unscored tasks rerun once, same serving, effort and time limits as the run they complete, read
+# after it (runs.DEEPSWE_ATTEMPT1 / rep<a>-deepswe-pi-<row>-fix / <first>-fix for TB 2.1); fix tier (priority). FIX_TASKS
+# <scratchpad>/pi1228_{rep2_deepswe,rep3_deepswe,effort_deepswe,effort_tb21}_fix.json, keyed by row:
+#   DeepSWE attempt 2 of nemo-q4-gt-max: 86 of 113 graded -> 27 tasks (rep2-deepswe-pi-nemo-q4-gt-max-fix)
+#   DeepSWE attempt 3 of nemo-q4-gt-max: 75 of 113 graded -> 38 tasks (rep3-deepswe-pi-nemo-q4-gt-max-fix)
+#   effort DeepSWE: dsf-q2kxl-max 20, inkling-q4-xhigh 37 (parts 1, 3, 4; part 2 still running), nemogsq-iq2xxs-max 13
+#     (parts 1-3; part 4 still running), qwen4-piad-q8-xhigh 14
+#   effort TB 2.1: nemogsq-iq2xxs-max 81/88 scored -> 8 tasks, qwen4-piad-q8-xhigh 78/88 -> 11 tasks
+# Rows that are pruned, tied, skipped or dropped (PRUNED_1228 etc.) lost trials too but get no fix (no new work for them).
+# The api-qwen4/swift/nemo-q8 fix suites of these families are unchanged: these are new suites with their own rows.
+PI1228_FIX = {
+    "rep2top-deepswe-pi-fix": ("rep2top-deepswe-pi", "rep2-deepswe-pi", ("nemo-q4-gt-max",)),
+    "rep3top-deepswe-pi-fix": ("rep3top-deepswe-pi", "rep3-deepswe-pi", ("nemo-q4-gt-max",)),
+    "effort-dsf-deepswe-pi-fix2": ("effort-dsf-deepswe-pi", "effort-dsf-deepswe-pi", ("dsf-q2kxl-max",)),
+    "effort-inkling-deepswe-pi-fix": ("effort-inkling-deepswe-pi", "effort-inkling-deepswe-pi", ("inkling-q4-xhigh",)),
+    "effort-nemo-deepswe-pi-fix2": ("effort-nemo-deepswe-pi", "effort-nemo-deepswe-pi", ("nemogsq-iq2xxs-max",)),
+    "effort-qwen4-deepswe-pi-fix3": ("effort-qwen4-deepswe-pi", "effort-qwen4-deepswe-pi", ("qwen4-piad-q8-xhigh",)),
+    "effort-nemo-tb21-pi-fix2": ("effort-nemo-tb21-pi", "effort-nemo-tb21-pi", ("nemogsq-iq2xxs-max",)),
+    "effort-qwen4-tb21-pi-fix": ("effort-qwen4-tb21-pi", "effort-qwen4-tb21-pi", ("qwen4-piad-q8-xhigh",)),
+}
+for _s, (_base, _prefix, _keys) in PI1228_FIX.items():
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_prefix, row_tasks=False, max_part=53, priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] in _keys])
+    assert [r[0] for r in SUITES[_s]["rows"]] == list(_keys), _s
 # 2026-12-28 12:38 check: api-dsf-max's repeat parts launched 11:56 on code before PR #222 (Pi's provider-429 retries) and lost
 # about half their trials to upstream 429s (ungraded). The tasks the finished parts left unscored rerun on current code, as the
 # boards read them: rep2-deepswe-pi-api-dsf-max-fix (attempt 2, part 1: 30 tasks, FIX_TASKS rep2dsf_deepswe_fix.json) and
