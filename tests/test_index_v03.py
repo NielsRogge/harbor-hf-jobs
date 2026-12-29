@@ -1,0 +1,180 @@
+"""Index v0.3 (DeepSWE + TB 2.1 + AutomationBench, equal thirds) behind build_index_json.py --version v0.3, on synthetic data.
+
+The default build must stay v0.2 byte for byte: tests/fixtures/index_v02_golden.json is the output of the builder as it was
+before v0.3 (origin/main 14e96e6) on the synthetic scenario below. Every AutomationBench number here is made up.
+"""
+import json
+import math
+import os
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from harbor_hf import ties
+from scripts import build_ab_json as ab
+from scripts import build_index_json as bi
+from scripts import space_index_v03 as page
+from scripts.build_leaderboard import io
+
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN = ROOT / "tests/fixtures/index_v02_golden.json"
+DS = [t for f in ("deep-swe-40.txt", "deep-swe-rest-73.txt") for t in (bi.SUBSETS / f).read_text().split()]
+TB = [f"task-{i:02d}" for i in range(88)]
+STAMP = {"label": "updated", "value": "2026-12-29 00:00 UTC"}
+# key: ([(DeepSWE run, solved, graded)], [(TB 2.1 run, solved, graded)])
+ROWS = {
+    "qwen4-q8": ([("deepswe40-pi-qwen4-q8", 70, 113), ("rep2-deepswe-pi-qwen4-q8-1", 40, 60), ("rep2-deepswe-pi-qwen4-q8-2", 30, 113)],
+                 [("tb21-pilot2-pi-qwen4-q8-0", 60, 88), ("rep2-tb21-pi-qwen4-q8", 55, 88)]),
+    "tcap-q8": ([("deepswe40-pi-tcap-q8", 50, 111)], [("tb21-pi-tcap-q8", 40, 88)]),
+    "nemo-q8-gt": ([("nemogt-deepswe-pi-nemo-q8-gt-1", 66, 113)], [("nemogt-tb21-pi-nemo-q8-gt", 70, 88)]),
+    "nemo-q8-gt-max": ([("effort-nemo-deepswe-pi-nemo-q8-gt-max-1", 77, 112)], [("effort-nemo-tb21-pi-nemo-q8-gt-max", 76, 87)]),
+    "nvfp4": ([("deepswe40-pi-nvfp4", 64, 113)], [("tb21-pi-nvfp4", 61, 88)]),
+    "q38fn-q4": ([("deepswe40-pi-q38fn-q4", 68, 113)], [("tb21-pi-q38fn-q4", 67, 86)]),
+    "api-dsf-max": ([("effort-dsf-deepswe-pi-api-dsf-max-1", 90, 113)], [("effort-dsf-tb21-pi-api-dsf-max", 77, 88)]),
+    "flint-q4": ([("deepswe40-pi-flint-q4", 20, 100)], [("tb21-pi-flint-q4", 30, 88)]),
+}
+KEEP = set(ROWS) | {"api-dsf", "nemo-q8-gt"}
+
+
+def ab_run(local: Path, run: str, passed: int, done: int = 300, provider: str = "local/llama.cpp") -> None:
+    """A synthetic AutomationBench run folder: the first `passed` of its `done` tasks pass (50 per domain, in order)."""
+    d = local / run / "attempt-1"
+    d.mkdir(parents=True)
+    k = 0
+    for dom in ab.DOMAINS:
+        tasks = []
+        for i in range(ab.PER_DOMAIN):
+            if k < done:
+                tasks.append({"name": f"{dom}.task_{i:02d}", "score": 1.0, "passed": k < passed, "steps": 10})
+            k += 1
+        if tasks:
+            (d / f"{dom}.json").write_text(json.dumps(tasks))
+    (d / "summary.json").write_text(json.dumps({"harness": "pi", "subset": ab.SUBSET, "revision": ab.REVISION, "provider": provider,
+                                                "tasks": done, "tasks_expected": 300, "pass_rate": round(100 * passed / 300, 1)}))
+
+
+class V03Test(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.dirs = {"ds": self.tmp / "ds", "tb": self.tmp / "tb"}
+        for d in self.dirs.values():
+            d.mkdir()
+        for key, (ds, tb) in ROWS.items():
+            for bench, ids, runs in (("ds", DS, ds), ("tb", TB, tb)):
+                for name, solved, graded in runs:
+                    (self.dirs[bench] / f"{name}.json").write_text(json.dumps(
+                        {"tasks": {t: {"rewards": [1.0 if i < solved else 0.0]} for i, t in enumerate(ids[:graded])}}))
+        self.ab = self.tmp / "ab"
+        self.ab.mkdir()
+        rows = [x for x in bi.queue_rows(bi.BOARDS["tb21"]) if x[0] in KEEP]
+        for p in (mock.patch.object(bi, "queue_rows", lambda board: rows), mock.patch.object(bi, "updated", lambda: STAMP),
+                  mock.patch.dict(os.environ, {"EFFORT_LABELS": "1"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def build(self):
+        return bi.build(bi.Results("ds", local=self.dirs["ds"]), bi.Results("tb", local=self.dirs["tb"]), TB)
+
+    def test_default_is_v02_byte_for_byte(self):
+        data, _ = self.build()
+        out = self.tmp / "index.json"
+        io.write_json(out, data)
+        self.assertEqual(out.read_bytes(), GOLDEN.read_bytes())
+
+    def test_v03_rows_index_and_interval(self):
+        ab_run(self.ab, "ab-pi-api-api-dsf-max", 180, provider="primeintellect")
+        ab_run(self.ab, "ab-pi-rep2-api-dsf-max", 190, provider="primeintellect")
+        ab_run(self.ab, "ab-pi-rep3-api-dsf-max", 100, done=150, provider="primeintellect")   # unfinished: not counted
+        ab_run(self.ab, "ab-pi-eff-nemo-q8-gt-max", 150)
+        ab_run(self.ab, "ab-pi-rest-q38fn-q4", 120)
+        ab_run(self.ab, "ab-pi-rest-nvfp4", 90)            # its own (high) run
+        ab_run(self.ab, "ab-pi-rest-nvfp4-xhigh", 99)      # its top-effort twin's: used
+        ab_run(self.ab, "ab-pi-top30-tcap-q8", 30)         # pruned row: left out anyway
+        data, outcomes = self.build()
+        v3 = bi.v03(data, self.ab, outcomes, "abc")
+        rows = {r["key"]: r for r in v3["rows"]}
+        un = {r["key"]: r for r in v3["unranked"]}
+        self.assertEqual(list(rows), ["api-dsf-max", "nemo-q8-gt-max", "q38fn-q4", "nvfp4"])
+        d = rows["api-dsf-max"]
+        self.assertEqual((d["ab"], d["ab_passed"], d["ab_attempts"], d["ab_attempt_scores"], d["ab_attempt_scored"]),
+                         (61.7, 185, 2, [60.0, 63.3, None], [300, 300, 150]))
+        self.assertEqual(d["ab_provider"], "primeintellect")
+        self.assertEqual([d["ab_ci_low"], d["ab_ci_high"]], ab.ab_merge.wilson(370 / 600, 600))
+        self.assertEqual(d["index"], round((d["deepswe"] + d["tb21"] + 61.7) / 3, 2))
+        lo = math.sqrt((d["deepswe"] - d["deepswe_ci_low"]) ** 2 + (d["tb21"] - d["tb21_ci_low"]) ** 2 + (61.7 - d["ab_ci_low"]) ** 2) / 3
+        self.assertEqual(d["index_ci_low"], round(d["index"] - lo, 1))
+        self.assertEqual(d["index_v02"], data["rows"][0]["index"])
+        self.assertNotIn("ab_provider", rows["q38fn-q4"])   # local rows have no provider
+        n = rows["nvfp4"]
+        self.assertEqual((n["ab"], n["ab_key"], n["ab_effort"], n["provisional"]), (33.0, "nvfp4-xhigh", "xhigh", True))
+        self.assertNotIn("ab_effort", rows["q38fn-q4"])
+        self.assertEqual([r["rank"] for r in v3["rows"]], [1, 2, 3, 4])
+        self.assertEqual((un["tcap-q8"]["status"], un["qwen4-q8"]["status"]), ("left out", "left out"))
+        self.assertIn("pruned", un["tcap-q8"]["unranked_reason"])
+        self.assertIsNone(un["tcap-q8"]["index"])
+        self.assertEqual(un["tcap-q8"]["index_v02"], next(r["index"] for r in data["rows"] if r["key"] == "tcap-q8"))
+        meta = {m["label"]: m["value"] for m in v3["meta"]}
+        self.assertEqual(meta["version"], "v0.3")
+        self.assertIn("sqrt(a^2 + b^2 + c^2) / 3", meta["interval"])
+        self.assertTrue(meta["source"].endswith("OpenEvals/automationbench-local-results@abc"))
+        self.assertIn("AutomationBench-300", meta["build"])
+        ab_out = outcomes[d["model"]]["automationbench"]
+        self.assertEqual((len(ab_out), ab_out["finance/finance.task_00"], ab_out["support/support.task_49"]), (300, [1.0, 1.0], [0.0, 0.0]))
+        # the paired bootstrap weighs all three benchmarks and reproduces every row's index
+        t = ties.build(ties.load(v3, outcomes), draws=200)
+        self.assertEqual(set(t["meta"]["weights"]), {"deep-swe", "terminal-bench-2-1", "automationbench"})
+        self.assertFalse([r for r in t["rows"] if r["vs_next"] and r["vs_next"]["verdict"] == "unknown"])
+
+    def test_row_without_a_complete_attempt_is_unranked(self):
+        ab_run(self.ab, "ab-pi-api-api-dsf-max", 180, done=299, provider="primeintellect")
+        data, _ = self.build()
+        un = {r["key"]: r for r in bi.v03(data, self.ab)["unranked"]}
+        self.assertEqual((un["api-dsf-max"]["status"], un["api-dsf-max"]["ab_attempt_scored"]), ("incomplete", [299]))
+        self.assertIn("AutomationBench", un["api-dsf-max"]["unranked_reason"])
+
+    def test_ties_keeps_two_benchmarks_without_automationbench(self):
+        data, outcomes = self.build()
+        self.assertEqual(set(ties.load(data, outcomes)["weights"]), {"deep-swe", "terminal-bench-2-1"})
+
+    def test_cli_default_and_flags(self):
+        with self.assertRaises(SystemExit):
+            bi.main(["out.json", "--base", "x.json"])   # --base is v0.3 only
+        with self.assertRaises(SystemExit):
+            bi.main(["out.json", "--version", "v0.3", "--base", "x.json", "--outcomes", "o.json"])
+
+    def test_base_mode_matches_traces_mode(self):
+        ab_run(self.ab, "ab-pi-eff-nemo-q8-gt-max", 150)
+        data, _ = self.build()
+        base = self.tmp / "v02.json"
+        io.write_json(base, data)
+        out = self.tmp / "v03.json"
+        self.assertEqual(bi.main([str(out), "--version", "v0.3", "--base", str(base), "--ab-local", str(self.ab)]), 0)
+        self.assertEqual(json.loads(out.read_text())["rows"], bi.v03(data, self.ab)["rows"])
+        with self.assertRaises(SystemExit):   # a v0.3 file is not a base
+            bi.main([str(self.tmp / "x.json"), "--version", "v0.3", "--base", str(out), "--ab-local", str(self.ab)])
+
+
+class PagePatchTest(unittest.TestCase):
+    """The page switch: every edit's anchor once, applied once; the v0.2 strings stay behind the version check."""
+    def test_edits(self):
+        html = "".join(old + "\n" for old, _ in page.INDEX_EDITS)
+        out = page.apply(html, page.INDEX_EDITS, "index.html")
+        self.assertIn(page.MARK, out)
+        self.assertIn("window.dsV03 = () => window.dsIndexVersion === 'v0.3'", out)
+        for old, new in page.INDEX_EDITS:
+            if "v0.2" in old and "dsV03()" in new:
+                for text in re.findall(r"[^'`]*v0\.2[^'`]*", old):
+                    self.assertIn(text, new)   # the v0.2 text is kept for v0.2
+        with self.assertRaises(SystemExit):
+            page.apply(out, page.INDEX_EDITS, "index.html")   # already patched
+        with self.assertRaises(SystemExit):
+            page.apply("nothing here", page.METHODOLOGY_EDITS, "methodology.html")
+        self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH)
+
+
+if __name__ == "__main__":
+    unittest.main()

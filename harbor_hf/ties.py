@@ -1,6 +1,6 @@
 """Is the gap between neighbouring leaderboard rows real? Paired bootstrap for a whole ranking.
 
-    python scripts/build_index_json.py INDEX.json --outcomes OUTCOMES.json
+    python scripts/build_index_json.py INDEX.json --outcomes OUTCOMES.json [--version v0.3]
     python -m harbor_hf.ties INDEX.json OUTCOMES.json TIES.json [--draws 10000] [--seed 0]
 
 Reads the index's rows and the per-task rewards behind them, {model: {benchmark: {task: [reward per attempt
@@ -41,8 +41,11 @@ import json
 import random
 
 DRAWS = 10000
-# The index is the plain mean of these benchmarks; tasks each one is scored over.
+# The index is the plain mean of these benchmarks; tasks each one is scored over. AutomationBench is in index v0.3
+# only (scripts/build_index_json.py --version v0.3 writes its per-task results, every complete attempt, to --outcomes):
+# load() weighs it in when the outcomes have it, so v0.2 outcomes give the v0.2 index's two halves.
 TOTALS = {"deep-swe": 113, "terminal-bench-2-1": 88}
+OPTIONAL = {"automationbench": 300}
 INDEX_TOLERANCE = 0.1   # index points: the board rounds each component to 0.1 before averaging
 
 
@@ -150,12 +153,13 @@ def load(index: dict, outcomes: dict) -> dict:
         raise ValueError(f"the index mixes rules for unscored tasks: {sorted(rules)}")
     [unscored] = rules
     tasks = {}
-    for b, total in TOTALS.items():
+    benches = {**TOTALS, **{b: n for b, n in OPTIONAL.items() if any(b in o for o in outcomes.values())}}
+    for b, total in benches.items():
         names = sorted({t for o in outcomes.values() for t in o.get(b, {})})
         if len(names) > total:
             raise ValueError(f"{b}: rewards for {len(names)} tasks, the index counts {total}")
         tasks[b] = names + [f"unscored in every row {i}" for i in range(total - len(names))]
-    return {"weights": {b: 1 / len(TOTALS) for b in TOTALS}, "tasks": tasks, "unscored": unscored, "rows": rows}
+    return {"weights": {b: 1 / len(benches) for b in benches}, "tasks": tasks, "unscored": unscored, "rows": rows}
 
 
 def main(argv: list[str] | None = None) -> None:

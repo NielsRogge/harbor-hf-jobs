@@ -4315,3 +4315,12 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   changed; check_ab passed. Slip: a first run without EFFORT_LABELS=1 went up as 5c0fcc58 (every row labelled "default") and was
   replaced ~4 min later by 68aa7da0. publish_ab.sh does not set EFFORT_LABELS itself: always run it as
   `EFFORT_LABELS=1 bash $S/abboard/publish_ab.sh`.
+
+### 2026-12-29 ~11:00 UTC: index v0.3 goes live once, as the official version (helper)
+
+- User decision ("Let's go with option 2"): no public preview of index v0.3. v0.3 (DeepSWE-113 + Terminal-Bench 2.1 +
+  AutomationBench-300, a third each; definition of 2026-12-28) goes live once, as the official version, around 2026-12-31,
+  after the user confirms. Until then the Space stays on v0.2.
+- The code is behind a switch: `scripts/build_index_json.py --version v0.3` (default v0.2, byte-identical) and
+  `scripts/space_index_v03.py` (pages read index.json's `meta.version`; with v0.2 they render exactly as now). Go-live steps:
+  docs/INDEX_V03_SWITCH.md. Nothing uploaded.
