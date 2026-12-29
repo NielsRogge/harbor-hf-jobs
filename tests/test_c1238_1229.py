@@ -30,7 +30,7 @@ class C1238Test(unittest.TestCase):
 
     def test_ud35_iq2xs_on_board(self):
         from scripts.build_leaderboard import runs
-        self.assertEqual(runs.SUITE_ROWS["ud35-tb21-pi"], {"qwen4ud35-iq2xs"})
+        self.assertIn("qwen4ud35-iq2xs", runs.SUITE_ROWS["ud35-tb21-pi"])  # 15:38: + iq3s, q4kxl
 
     def test_dsfgsq_iq1m_max_on_board(self):
         from scripts.build_leaderboard import runs
