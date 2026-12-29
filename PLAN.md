@@ -4693,3 +4693,46 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   specs), so the next rebuild builds them off and the stop-list entry can then go. Its v0.2 scores stay on the boards.
 - v0.3 preview (18:38 data, AB d40e37f, not published) in $S/c_mnv_1229/preview/: muse15-nvfp4 was #9 (68.17), now "left
   out"; every row below it moves up one, no score changes. No rebuild or swap here: the next scheduled check does it.
+
+### 2026-12-29 21:38 UTC check (helper; Space 4f829752 + AutomationBench board e1493a6e; PRs #315, #316)
+
+- Verify at 21:39: PASS 18, WARN 4, FAIL 2. FAILs: 3.4 one off-branch GIT_REF (known, another session's CPU jobs); 2.1 the
+  low-score rule on gemma4-q4kxl DeepSWE (below). H200 50/50, RTX PRO 6000 15/15; busy slots 194/218 (89%); one controller
+  6b341e43, not paused, QUEUE_ACK current; no idle jobs or orphaned sandboxes. At 23:40: H200 50/50, RTX 15/15, busy 78%.
+- H200: the H200 queue ran dry as expected (0 GPU-h pending at 22:20). Freed H200s went to RTX-kind work (effort-dsf-deepswe-pi
+  dsf-iq1s-max parts 2-3 on h200x2, tb41-res-nemogsq-iq2xs-fix on one H200) and ab-pi-new1229: the spill works, H200 stays 50/50.
+- LOW SCORE: new1229-deepswe-pi__gemma4-q4kxl, DeepSWE attempt 1 at 1/75 scored (1.3%) over its 4 parts; weights 17.8 GB, above
+  the ~16 GB small-model exemption. Traces read: the agent loop works (bash/read/edit calls, reasoning on every step); the model
+  edits without running the tests and ends early. Rule 2026-12-24 applies: stop-list entry `prefix new1229-deepswe-pi__gemma4-
+  q4kxl` (rev b83e8db5, ACKed by 6b341e43), the 4 parts cancelled at ~21:58 (6b341297, 6b3412da, 6b3412e0, 6b34161c). NEXT
+  REBUILD: fold it into deferred_low.json "deepswe" ({"gemma4-q4kxl": [1.3, 75]}), not OFF_KEYS, then remove the stop entry.
+  gemma4-iq3xxs (11.2 GB) is exempt and runs to the end; Gemma TB 2.1 and AutomationBench run as queued.
+- NPM 404 (19:59-20:18 UTC): npm served a 404 for a just-published @aws-sdk/nested-clients tarball, so every Pi install in a
+  sandbox started then failed (trial without a reward). Hit: Mistral 5 Flash Preview attempt 2 (DeepSWE 45 tasks, TB 2.1 53) and
+  attempt 3 (DeepSWE all 113, TB 2.1 54); 1 trial of rep3-deepswe-pi-dsfgsq-iq1m-max-4 (yjs-map-conflict-detection; the attempt
+  still has 110/113) and 2 of gap3-tb41-pi-hy41acu-adq5q4 (running; check its TB 4.1 coverage when it ends). Not seen after 20:18.
+- PR #315: fix suites nfp-deepswe-pi-fix (attempt 1's 4 unscored DeepSWE tasks), rep2nfp-/rep3nfp-{deepswe,tb21}-pi-fix
+  (FIX_TASKS $S/c2138_1229/nfpfix/fix_<suite>.json), cpu-basic, launched by hand at merge 33bdd271 (~22:16):
+  nfp-deepswe-pi-...-fix 6b34311bd7c8c7969f5137a3 (ended 22:5x, 3 of 4 scored); rep2-deepswe-pi-...-fix-1/-2 6b34311bd7c8c7969f5137a5,
+  6b34311bd7c8c7969f5137a7; rep2-tb21-pi-...-fix 6b34311bd7c8c7969f5137a9; rep3-deepswe-pi-...-fix-1..4 6b34311bd7c8c7969f5137ab,
+  6b34311b62d8b2d468cda96f, 6b34311b62d8b2d468cda971, 6b34311c62d8b2d468cda973; rep3-tb21-pi-...-fix 6b34311cd7c8c7969f5137ae.
+  Healthy at 23:05 (no unscored trials, a few provider 429 lines that Pi retries).
+- PUBLISHED Space 4f829752 (parent 454ac4e5). Memory guard ok; verify --only setup 3.8 PASS (GigaChat unscored_tasks restored);
+  page_check local and live: no errors (frontier charts: the known "no tip").
+  - Mistral 5 Flash Preview MXFP4 (API, max): new at #3, index 79.20. DeepSWE 73.2 (attempt 1, 112/113 graded with its fix),
+    TB 2.1 85.2 (88/88). PR #316 adds it to runs.SUITE_ROWS["nfp-tb21-pi"] and build_ab_json.SUITE_ROWS["ab-pi-nfp"]; DeepSWE
+    viz key PI-NEMOFLASH-API in $S/viz/build_rows.py (score file final_v8_PI-NEMOFLASH-API.md: 4 parts + fix; collect_pi.py:
+    $16.96 at list price, reasoning share with the DeepSeek tokenizer as a proxy, the model ships only tekken.json).
+    Ties: tied with #2 (+2.4, -2.5..7.5) and #4. Its attempts 2-3 count once their fix runs end.
+  - DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (max): DeepSWE attempt 3 counted (110/113), index 72.85 to 73.70 (#18 to #17).
+  - NemoChonk UD-Q8_K_XL max: attempt 3 DeepSWE ended at 109/113, so it does not count (dropped from v0.3; no fix queued).
+- AutomationBench board e1493a6e (parent 4f829752): 86 to 87 rows, + Mistral 5 Flash Preview (300/300). check_ab.js all ok.
+- Low scan: gemma4-q4kxl DeepSWE (above); nothing else deferrable.
+- Index v0.3 preview (private, not published): $S/c2138_1229/preview/ (top20_diff.txt, vs $S/c_rtr_1229). 31 ranked rows; Mistral
+  5 Flash Preview enters at #2; muse15-nvfp4 left out (user ~21:45). Waiting: dsf-q2kxl-max and dsfgsq-iq1m-max (AutomationBench
+  attempt 1, ab-pi-eff), sabi15-q8 (attempt 1; 48 h limit 01:54 12-30).
+- Queue depth (verify 1.4 WARN at 23:40): H200 0 GPU-h, RTX 406 GPU-h, combined 6.2 h. Proposed filler for the next check (PR +
+  swap): DeepSWE/TB 2.1 attempts 2-3 for top-30 v0.3 rows with one attempt (nemo-mxfp4-max, hy41acu-adq5q4, qwen4ud35-*,
+  muse15ac-iq2xxsrm, muse15ac-gsqiq2xxss), within REPEAT_TOP30 rules.
+- NEXT CHECK: fold the gemma4-q4kxl stop entry into deferred_low.json at the next rebuild; sabi15-q8 AutomationBench fix after
+  01:54; Mistral attempts 2-3 count once the fix runs end (publish then); hy41acu TB 4.1 coverage; queue filler.
