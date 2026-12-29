@@ -1283,6 +1283,18 @@ for _a, _nc in ((2, 16), (3, 8)):
                                             rows=[(k, s.replace("N_CONCURRENT=16", f"N_CONCURRENT={_nc}"), p)
                                                   for k, s, p in SUITES[f"nfp-{_b}-pi"]["rows"]])
     SUITES[f"ab-pi-rep{_a}nfp"] = dict(SUITES["ab-pi-nfp"], job_prefix=f"ab-pi-rep{_a}")
+# Fix runs for the same row (2026-12-29 21:38 check): npm served a 404 for a just-published @aws-sdk tarball between ~19:59 and
+# ~20:18 UTC, so every Pi install in a sandbox started then failed (trials without a reward). Lost: attempt 2 DeepSWE 45 tasks,
+# TB 2.1 53; attempt 3 DeepSWE all 113, TB 2.1 54. Attempt 1's DeepSWE has 109/113 (sandbox deaths / verifier timeouts before
+# the npm error): its 4 tasks rerun too. FIX_TASKS={"api-nemoflash-preview": [tasks]}, one file per suite. Jobs are named as the
+# boards and the index read them, after the attempt's own runs: nfp-deepswe-pi-<row>-fix, rep<n>-deepswe-pi-<row>-fix[-<k>],
+# rep<n>-tb21-pi-<row>-fix. Same settings as the attempt (cpu-basic, launched by hand, not in any controller's queue).
+SUITES["nfp-deepswe-pi-fix"] = dict(SUITES["nfp-deepswe-pi"], fix=True, fix_prefix="nfp-deepswe-pi", row_tasks=False,
+                                   max_part=29)
+for _a in (2, 3):
+    SUITES[f"rep{_a}nfp-deepswe-pi-fix"] = dict(SUITES[f"rep{_a}nfp-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi",
+                                               row_tasks=False, max_part=29)
+    SUITES[f"rep{_a}nfp-tb21-pi-fix"] = dict(SUITES[f"rep{_a}nfp-tb21-pi"], fix=True, fix_prefix=f"rep{_a}-tb21-pi")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
