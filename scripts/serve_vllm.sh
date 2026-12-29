@@ -6,6 +6,8 @@
 # so that Harbor's dependencies don't change the image's vLLM install.
 #
 #   VLLM_MODEL        Hub repo to serve, e.g. ukisai/Swift-Qwen4-35B-A3B-FP8
+#   VLLM_PIP_EXTRA    optional pip package(s) installed into the vLLM image before launch (e.g. subfp4==0.6.0)
+#   SUBFP4_E8_KV      optional SubFP4 E8-KV mode (e8_k4v2 or e8_k2v2_qjl); auto-adds HND layout, block-size 128, TRITON_ATTN & sliding_window skip
 #   VLLM_MAX_LEN      context length (default 262144)
 #   VLLM_MAX_SEQS     concurrent sequences (default N_CONCURRENT, else 16)
 #   VLLM_ARGS         extra `vllm serve` flags (default: the Qwen4 reasoning parser and trust-remote-code)
@@ -83,6 +85,19 @@ fi
 if [[ "$ARGS" == *"--middleware"* ]]; then export PYTHONPATH="$REPO_ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"; fi
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
+if [[ -n "${VLLM_PIP_EXTRA:-}" ]]; then
+  # shellcheck disable=SC2086
+  PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-deps -q $VLLM_PIP_EXTRA
+fi
+if [[ -n "${SUBFP4_E8_KV:-}" ]]; then
+  export SUBFP4_E8_KV
+  export SUBFP4_E8KV_DTYPE="${SUBFP4_E8KV_DTYPE:-$SUBFP4_E8_KV}"
+  export VLLM_KV_CACHE_LAYOUT="${VLLM_KV_CACHE_LAYOUT:-HND}"
+  [[ "$ARGS" == *"--kv-cache-dtype"* ]] || ARGS="$ARGS --kv-cache-dtype $SUBFP4_E8_KV"
+  [[ "$ARGS" == *"--kv-cache-dtype-skip-layers"* ]] || ARGS="$ARGS --kv-cache-dtype-skip-layers sliding_window"
+  [[ "$ARGS" == *"--block-size"* ]] || ARGS="$ARGS --block-size 128"
+  [[ "$ARGS" == *"--attention-backend"* ]] || ARGS="$ARGS --attention-backend TRITON_ATTN"
+fi
 python3 -c "import vllm; print('vllm', vllm.__version__)" || true
 
 LOG=/tmp/vllm-server.log
