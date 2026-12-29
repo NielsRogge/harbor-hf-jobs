@@ -4169,3 +4169,21 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   - ab-pi-rep2-lfm3-qadq40 was relaunched at 00:03 (6b32f8ef) and is progressing.
   - effort_table.json is unchanged.
   - ud35-tb21-pi-qwen4ud35-iq2xs launched at 23:45 (6b32f47d).
+
+### 2026-12-29 02:08 UTC check (helper; swap 02:32, PR #275)
+- verify at 02:09: PASS 19, WARN 5, FAIL 0. H200 50/50, RTX 15/15, 76% of slots busy, no idle jobs or orphan sandboxes, stop
+  list empty. Queue depth: H200 14.6 h, RTX 108.5 h. WARNs are the known ones: 2.3 hy41acu-adq5q4 TB 2.1 not on the board,
+  2.6 slow serving (Sabi, Hy4.1 Uncensored, Flint), 2.7 dsf-iq1s-max ~362 GPU-h, 3.7 Flint AutomationBench runs mostly at the
+  50-step cap, 3.10 provisional below-top-effort rows. After the swap (02:34, gpus+worth): FAIL 0; H200 49/50 was one cycle
+  between a job ending and the next launch (50/50 from 02:35).
+- rep3-tb21-pi-nemo-q4-gt-max ended at 77/88 scored: 11 trials lost to the 12-28 ~19:59 npm ETARGET on "Preinstalling
+  pi@1.10.0". New suite rep3top-tb21-pi-fix (PR #275, same pattern as rep2top-tb21-pi-fix) reruns the 11 as
+  rep3-tb21-pi-nemo-q4-gt-max-fix (FIX_TASKS $S/rep3top_tb21_fix.json, H200, fix tier). Launched 02:33 (6b331bef).
+- rq-rep2dsf-tb21-pi-fix__api-dsf-max ended COMPLETED (19 traces uploaded). Attempt 2 of the DeepSeek API max row is now
+  complete on both benchmarks; the index rebuild with fix-3 in place of fix-2's ETARGET trials (and dropping the c2138
+  EXTRA_LEFT_OUT) is still to do at the next publish.
+- Controller: CONTROLLER 6b331bb207e612fe866f9cfc (02:32, swap_c0208_1229*.sh; dry 6b331b84). 206 specs, READY, "Sources
+  retired", QUEUE_ACK. The c0208 run script edits $S/rebuild_submit_wt.sh in place (backup .bak-c0208): it builds and submits
+  rep3top-tb21-pi-fix right after rep2top-tb21-pi-fix; its legacy-view sed drops both.
+  - NEXT SWAPS: build on swap_c0208_1229*.sh.
+- Not done this check: Hy4.1 Uncensored publish prep (00:38 NEXT CHECK item) needs a Space publish, which this sweep may not do.
