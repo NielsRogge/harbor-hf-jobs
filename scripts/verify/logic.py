@@ -403,6 +403,11 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
             r = top_rank(base, ranked) if ranked is not None and base != row else None
             if r is not None and r <= R.TOP_N:
                 return f"{s}: top-effort repeat of #{r} {base} (user 2026-12-28)"
+        elif rows == "top30-base":
+            twins = [(top_rank(k, ranked), k) for k in (ranked or []) if k != row and effort_base(k) == row]
+            twins = [(r, k) for r, k in twins if r is not None and r <= R.TOP_N]
+            if twins:
+                return f"{s}: lower-effort row of #{min(twins)[0]} {min(twins)[1]} (H200 filler, 2026-12-29)"
         elif row in rows:
             return f"{s}: user-approved outside the top {R.TOP_N} (2026-12-27)"
     return None

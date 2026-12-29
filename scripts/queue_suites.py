@@ -531,6 +531,12 @@ SUITES["hy41-tb41-pi-fix2"] = dict(SUITES["hy41-tb41-pi-fix"], fix_part=2)
 # setup of nanbf16-tb21-pi), deferred: they launch only on GPUs nothing else waits for. Jobs gapnanb-tb41-pi-<row>.
 SUITES["gapnanb-tb41-pi"] = dict(SUITES["mag-tb41-pi"], priority=False, defer=True,
                                  rows=models.rows("nanb43-bf16v", "nanb43-q8", "nanb43-q4km"))
+# 2026-12-29 15:38 check (H200 1-GPU gap): H200 sat at 49/50 from 15:02 because the only H200 specs waiting were h200x2, and the
+# only 1-GPU H200 specs were deferred, so gpu_queue.cycle() skipped them (a deferred spec only takes a GPU kind nothing else
+# waits for). Nanbeige4.3-3B BF16 is the kept Nanbeige row (user, 12-29: "keep BF16"; its GGUF quants are pruned, so their specs
+# here are off), TB 2.1 47.1% (>= 20%), and was deferred by design, not by the low-score rule: no longer deferred. It stays
+# in the TB 4.1 stage (not priority), so it only takes an H200 that the h200x2 specs ahead of it cannot use.
+SUITES["gapnanb-tb41-pi"]["defer"] = False
 # TB 4.1 first attempts for the rows that entered the index top 30 since (REPEAT_TOP30_B) and have no TB 4.1 run yet (user,
 # 2026-12-27 ~09:55: "queue them ahead of the 3rd attempts"); all have TB 2.1 >= 20%. Hy4.1-flash INT4 is left out (its
 # hy41-tb41-pi run is on the board). Same terms as gap-tb41-pi (models.yaml settings, one job each, not priority);
@@ -1129,6 +1135,20 @@ SUITES["ud35-deepswe-pi-fix"] = dict(SUITES["ud35-deepswe-pi"], fix=True, fix_pr
                                          f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
                                                                  "kombu-virtual-queue-dead-lettering",
                                                                  "pebble-durability-wait-apis")))
+# 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
+# H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
+# - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
+#   gap3-tb41-pi, same terms (one H200 as its TB 2.1 / DeepSWE specs). Job gap3-tb41-pi-nemo-q4-gt-max.
+# - DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (dsfgsq-iq1m; TB 2.1 75.0%; its TB 4.1 attempt 1 is complete, 48 of 50 scored after the
+#   tb41-res fixes): TB 4.1 attempts 2 and 3 with its first attempt's settings (h200x2, as gap-tb41-pi), JOB_TIMEOUT 48h as
+#   rep3-tb41-pi. Own suites (rep2b-/rep3b-tb41-pi), so rep2-/rep3-tb41-pi keep their specs; jobs keep the names the TB 4.1
+#   board reads for attempts 2 and 3 (job_prefix): rep2-tb41-pi-dsfgsq-iq1m, rep3-tb41-pi-dsfgsq-iq1m. Its max twin is ranked
+#   (#18); these are the high row's TB 4.1 repeats, like its attempt 1 (verify 2.2: rules.TOP30_EXCEPTIONS "top30-base").
+SUITES["gap3-tb41-pi"]["rows"] += [(k, s, 1) for k, s, _ in models.rows("nemo-q4-gt-max")]
+REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
+for _a in (2, 3):
+    SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
+                                       rows=[(k, _first_tb41_settings(k), 1) for k in REPEAT_TB41_FILL])
 # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have my
 # OK)"): AutomationBench joins the index with equal weight, so every ranked API row needs it at its ranked effort, 3 attempts,
 # like the kept local rows. Ranked API rows of the live index.json (12-28 evening): api-dsf-max #2 (max), api-glm54 #31 (max,
