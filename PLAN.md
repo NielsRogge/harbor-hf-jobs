@@ -4604,3 +4604,32 @@ running jobs adopted with no relaunch, stop list ACKed at 19:02). The abreps ord
   tied (off) again (TIED_1228 163). Attempt 3's DeepSWE parts still running (6b33a6d2, 6b339b97) finish; no DeepSWE fix for
   attempt 2. Its v0.2 row stays on the live board. Stop-list entry "row nemo-q8-gt-max" (rev 124bd81e, ACKed by 6b340384)
   stays until a controller built from this PR is live. The next swap script copy drops the nemo-q8 repeat assertions.
+
+### 2026-12-29 ~19:57 UTC: Mistral 5 Flash Preview API row, attempts 2 and 3 launched on CPU (helper; PR #305)
+- USER (~19:20): "Yes, run attempts 2 and 3", for api-nemoflash-preview, before the Dec 31 index launch (asked at an estimated
+  $40-140 more). Suites rep2nfp-/rep3nfp-{deepswe,tb21}-pi and ab-pi-rep2nfp / ab-pi-rep3nfp (scripts/queue_suites.py) copy
+  attempt 1's specs: DeepSWE all 113 in the same 4 parts (ROW_TASKS = attempt 1's row_tasks_nfp.json), TB 2.1 all 88,
+  AutomationBench 300 at 6 requests; Mistral, effort max, cpu-basic. Job names are the ones the boards and the index read as
+  attempts 2 and 3 (job_prefix): rep<n>-deepswe-pi-api-nemoflash-preview-1..4, rep<n>-tb21-pi-api-nemoflash-preview,
+  ab-pi-rep<n>-api-nemoflash-preview. verify: attempt_of reads ab-pi-rep<n>nfp as attempt n; the six suites are top-30
+  exceptions for this row only. NOT in any controller's queue, no GPU.
+- ATTEMPT 1 HEALTH (19:40): no 429s and no 5xx from the provider in any of the six jobs' logs or in the 172 finished traces. One
+  provider error: 11 x 403 "Request blocked by guardrail policy" on TB 2.1 feal-differential-cryptanalysis (Mistral's guardrail;
+  graded 0, as a model refusal). Sandbox errors only: 3 DeepSWE trials (503 / sandbox death). DeepSWE parts 2 and 4 COMPLETED
+  (28/28), parts 1 and 3 at 29/29 and 27/28; TB 2.1 at 73/88 (long tail); AutomationBench 87/300.
+- LOAD: attempt 1 ran 86 requests at once with no 429s. Attempt 2 keeps 16 per job (5 x 16 + 6 = 86); attempt 3's DeepSWE / TB
+  2.1 jobs run 8 per job (5 x 8 + 6 = 46). Attempt 2 was launched first (19:44) and ran ~11 min with attempt 1's tail with no
+  429s before attempt 3 (19:57). Peak ~150 while attempt 1's TB tail runs, ~132 after. Pi retries provider 429s (PR #222).
+- JOBS, attempt 2 (19:44, merge e2465a5): rep2-tb21-pi 6b340dd1d7c8c7969f50ff13; rep2-deepswe-pi-1..4 6b340dd162d8b2d468cd766d,
+  6b340dd1d7c8c7969f50ff15, 6b340dd162d8b2d468cd766f, 6b340dd162d8b2d468cd7671; ab-pi-rep2 6b340dd162d8b2d468cd7673.
+- JOBS, attempt 3 (19:57, merge e2465a5): rep3-tb21-pi 6b341080d7c8c7969f51036c; rep3-deepswe-pi-1..4 6b341080d7c8c7969f51036e,
+  6b34108062d8b2d468cd7a17, 6b34108062d8b2d468cd7a1a, 6b34108062d8b2d468cd7a1c; ab-pi-rep3 6b341080d7c8c7969f510370.
+- COST ESTIMATE from attempt 1's recorded tokens (99 DeepSWE trials 819M in / 7.3M out; 73 TB 2.1 trials 60M / 1.4M), scaled
+  to 113 + 88: ~1.0B in / 9.9M out per attempt. At list ($0.105 in / $0.0125 cached / $0.30 out per M) and the probe's ~96%
+  cache hits that is ~$19 for DeepSWE + TB 2.1; AutomationBench ~$17 (api-dsf-max's tokens). So ~$25-40 per attempt, ~$50-80
+  for both; ~$100 if cache hits are nearer 80%.
+- ETA: attempt 2 DeepSWE ~21:00, AutomationBench ~22:30, TB 2.1 ~23:00 (attempt 1's TB tail is long); attempt 3 (8 requests)
+  DeepSWE ~22:30, AutomationBench ~23:00, TB 2.1 ~01:00 on 12-30. All well before the Dec 31 06:00 cutoff.
+- Follow-up for the checks: trials lost to provider errors or sandbox deaths get fix suites (rep<n>-deepswe-pi-api-nemoflash-
+  preview-fix, rep<n>-tb21-pi-…-fix: the names runs.py reads after the attempt; paid API row, auto_rerun never reruns it).
+  The row still needs the board plumbing for its suites (the 18:38 check's helper) before it can be ranked.
