@@ -4280,5 +4280,5 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   - NEXT SWAPS: build on swap_q8rep_1229*.sh.
 - All 10 specs are pending. They sit at positions 12, 17-20, 24 and 35-38 of 97 pending. Only 5 H200 GPUs of work are ahead of
   the attempt-2 TB 2.1 spec, and 21 ahead of the attempt-3 DeepSWE parts.
-- Estimate: ~80 H200-h in all (~40 per attempt, from nemo-q4-gt-max-max's 32.7 H200-h DeepSWE plus TB 2.1; Q8 is a bit
+- Estimate: ~80 H200-h in all (~40 per attempt, from nemo-q4-gt-max's 32.7 H200-h DeepSWE plus TB 2.1; Q8 is a bit
   slower). Expected launches: attempt 2 ~09:30-11:30 UTC, attempt 3 ~12:00-16:00 UTC, as H200s free up.
