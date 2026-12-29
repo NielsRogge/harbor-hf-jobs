@@ -32,6 +32,10 @@ class C1238Test(unittest.TestCase):
         from scripts.build_leaderboard import runs
         self.assertEqual(runs.SUITE_ROWS["ud35-tb21-pi"], {"qwen4ud35-iq2xs"})
 
+    def test_dsfgsq_iq1m_max_on_board(self):
+        from scripts.build_leaderboard import runs
+        self.assertEqual(runs.SUITE_ROWS["effort-dsf-tb21-pi"], {"api-dsf-max", "dsfgsq-iq1m-max"})
+
 
 if __name__ == "__main__":
     unittest.main()
