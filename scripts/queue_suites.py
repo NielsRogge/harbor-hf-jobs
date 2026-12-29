@@ -1382,6 +1382,7 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
                   "lfm3-nvfp4", "lfm3-q4km",  # live index order (nemo-mxfp4: ranked as its -max twin)
                   "muse15-q5kxl",  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
                   "nemo-q8-gt-max",  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
+                  "muse15-nvfp4",  # user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's NVFP4 (muse15meta-nvfp4)
                   *EIGHTBIT_1229_ROWS)  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
 # tcap-fp8-xhigh / lfm3-q80 (EIGHTBIT_1229_ROWS, above TIED_1228_ROWS) are not tied by the test: they leave v0.3 by the
 # 8-bit policy, each with its own reason. All their specs had finished at the decision (AutomationBench 3 x 300/300, DeepSWE +
@@ -1392,8 +1393,12 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
 # 95% CI -2.89..3.49), no longer Muse's best row nor on the frontier; Muse's best row is now muse15-q5km.
 # nemo-q8-gt-max (user 2026-12-29 ~19:45, "drop NemoChonk Q8 max"): tied with the smaller nemo-mxfp4-max (+0.15, 95% CI
 # -5.0..5.5). Its base nemo-q8-gt was already tied; the -max twin is listed itself because v0.3 ranks it under its own key.
+# muse15-nvfp4 (user 2026-12-29 ~21:45, "I would also drop one the Muse NVFP4 duplicates (Unsloth one is a lossless
+# version)"): Unsloth's NVFP4 GGUF (llama.cpp) is a lossless conversion of Meta's official NVFP4 checkpoint, so it duplicates
+# muse15meta-nvfp4 (vLLM), which stays as Muse's NVFP4 row. Not a statistical tie: a duplicate, so its own reason below.
 TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km",
                "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max",
+               "muse15-nvfp4": "user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's official NVFP4 (muse15meta-nvfp4, kept)",
                "tcap-fp8-xhigh": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3",
                "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept"}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
@@ -1442,6 +1447,10 @@ _TD_PENDING = {
 # (6b33bf62) was cancelled (the controller would retry it), so all three are off; folds stop-list entry "row muse15-q5kxl".
 _TD_PENDING["ab-pi-rep2"].append("muse15-q5kxl")
 _TD_PENDING["ab-pi-rep3"].append("muse15-q5kxl")
+# muse15-nvfp4 (2026-12-29 ~21:45, controller 6b341e43): rep3-tb41-pi was pending, ab-pi-rep3's running job (6b33fad3) was
+# cancelled (the controller would retry it); its other specs had finished. Folds stop-list entry "row muse15-nvfp4".
+_TD_PENDING["ab-pi-rep3"].append("muse15-nvfp4")
+_TD_PENDING["rep3-tb41-pi"].append("muse15-nvfp4")
 # 2026-12-29 ~07:20 UTC (user: "yes, queue the NemoChonk Q8 max attempts"; deferred 2026-12-28: "We can queue that later
 # yes"): nemo-q8-gt-max (#4, 77.8, 1 attempt) gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4) and TB 2.1 despite its
 # base nemo-q8-gt being tied. This user approval overrides the tie for these 10 repeat specs only (REPEAT_TOP30_EFF tier, same

@@ -4682,3 +4682,14 @@ Page patch: whisker caption "95% interval, run-to-run (same tasks)", hover card 
 both. 18:38 preview data: pooled sd DeepSWE 3.2, TB 2.1 2.8 points; index half-width about +/-3.0 with one attempt
 everywhere, +/-2.1 with two, +/-1.7 with three (task-sampling: +/-4.6 typical for one attempt, +/-3.7 for three). Preview
 in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempts per ranked row.
+
+### 2026-12-29 ~21:50 UTC: Unsloth Muse 1.5 NVFP4 GGUF leaves v0.3 (helper; branch claude/drop-muse15-nvfp4)
+- USER (~21:45): "I would also drop one the Muse NVFP4 duplicates (Unsloth one is a lossless version)". muse15-nvfp4
+  (Unsloth NVFP4 GGUF, llama.cpp) is out; Meta's official NVFP4 muse15meta-nvfp4 (vLLM) stays as Muse's NVFP4 row.
+- Live already: stop-list entry "row muse15-nvfp4" (ACKed by controller 6b341e43); its running ab-pi-rep3__muse15-nvfp4
+  (6b33fad3) cancelled. rep3-tb41-pi__muse15-nvfp4 was pending (now off by the stop list); its other specs had finished.
+- Code: muse15-nvfp4 in TIED_1228_ROWS (25 rows) with TIED_REASON "user 2026-12-29 ~21:45: dropped from v0.3, duplicates
+  Meta's official NVFP4 (muse15meta-nvfp4, kept)"; ab-pi-rep3 and rep3-tb41-pi keys folded into _TD_PENDING (165 tied
+  specs), so the next rebuild builds them off and the stop-list entry can then go. Its v0.2 scores stay on the boards.
+- v0.3 preview (18:38 data, AB d40e37f, not published) in $S/c_mnv_1229/preview/: muse15-nvfp4 was #9 (68.17), now "left
+  out"; every row below it moves up one, no score changes. No rebuild or swap here: the next scheduled check does it.
