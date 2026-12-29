@@ -4623,7 +4623,9 @@ running jobs adopted with no relaunch, stop list ACKed at 19:02). The abreps ord
 - JOBS, attempt 2 (19:44, merge e2465a5): rep2-tb21-pi 6b340dd1d7c8c7969f50ff13; rep2-deepswe-pi-1..4 6b340dd162d8b2d468cd766d,
   6b340dd1d7c8c7969f50ff15, 6b340dd162d8b2d468cd766f, 6b340dd162d8b2d468cd7671; ab-pi-rep2 6b340dd162d8b2d468cd7673.
 - JOBS, attempt 3 (19:57, merge e2465a5): rep3-tb21-pi 6b341080d7c8c7969f51036c; rep3-deepswe-pi-1..4 6b341080d7c8c7969f51036e,
-  6b34108062d8b2d468cd7a17, 6b34108062d8b2d468cd7a1a, 6b34108062d8b2d468cd7a1c; ab-pi-rep3 6b341080d7c8c7969f510370.
+  6b34108062d8b2d468cd7a17, 6b34108062d8b2d468cd7a1a, 6b34108062d8b2d468cd7a1c; ab-pi-rep3 6b3411cd62d8b2d468cd7cf8 (20:03, same spec, 48h).
+  The first ab-pi-rep3 job (6b341080d7c8c7969f510370) ended ERROR at its Pi install: npm 404 on a just-published
+  @aws-sdk/nested-clients 3.998.12 tarball (listed in the registry, not yet served; served from 20:01). Relaunched once it was.
 - COST ESTIMATE from attempt 1's recorded tokens (99 DeepSWE trials 819M in / 7.3M out; 73 TB 2.1 trials 60M / 1.4M), scaled
   to 113 + 88: ~1.0B in / 9.9M out per attempt. At list ($0.105 in / $0.0125 cached / $0.30 out per M) and the probe's ~96%
   cache hits that is ~$19 for DeepSWE + TB 2.1; AutomationBench ~$17 (api-dsf-max's tokens). So ~$25-40 per attempt, ~$50-80
