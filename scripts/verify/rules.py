@@ -99,6 +99,9 @@ TOP30_EXCEPTIONS = {
     # ab-pi-rep<n>nfp): DeepSWE, TB 2.1 and AutomationBench, before the row is ranked. CPU only.
     **{s: ("api-nemoflash-preview",) for a in (2, 3)
        for s in (f"rep{a}nfp-deepswe-pi", f"rep{a}nfp-tb21-pi", f"ab-pi-rep{a}nfp")},
+    # Their fix runs (2026-12-29 21:38 check: trials lost to an npm 404 at Pi install; attempt 1's 4 unscored DeepSWE tasks).
+    "nfp-deepswe-pi-fix": ("api-nemoflash-preview",),
+    **{f"rep{a}nfp-{b}-pi-fix": ("api-nemoflash-preview",) for a in (2, 3) for b in ("deepswe", "tb21")},
     # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and none yet (2026-12-28 coverage matrix).
     "gap3-tb41-pi": "*",
     # TB 4.1 attempts 2 and 3 of dsfgsq-iq1m, whose max twin is ranked in the top 30 (2026-12-29 15:38 check, H200 filler in
