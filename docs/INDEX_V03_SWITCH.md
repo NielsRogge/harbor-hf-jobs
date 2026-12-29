@@ -12,6 +12,16 @@ What is ready (PR "index v0.3 behind a switch"):
   `index_v02`; the v0.3 index and interval; rows outside the kept set (queue_suites `PRUNED/TIED/SKIP/DROP_1228_ROWS`)
   or without a complete AutomationBench attempt go to `unranked` with `unranked_reason`; meta `version` is `v0.3`.
   `--outcomes` also writes AutomationBench per-task results, and `harbor_hf.ties` then weighs all three benchmarks.
+- Intervals (user 2026-12-29 ~21:20, "yes, show run-to-run intervals in v0.3"): in v0.3, `index_ci_low/high` and each
+  `<b>_ci_low/high` (b = deepswe, tb21, ab) are **run-to-run** 95% intervals on the fixed task set: per benchmark,
+  t x s / sqrt(k), k the row's complete attempts and s the benchmark's pooled within-row sd of `<b>_attempt_scores` (every
+  row with >= 2 complete attempts; a row with >= 3 attempts whose variance is above the 95% chi-square bound uses its own
+  sd and lists the benchmark in `run_sd_own`), combined as sqrt(a^2 + b^2 + c^2) / 3. The task-sampling intervals stay as
+  `index_task_ci_low/high` and `<b>_task_ci_low/high` (AutomationBench like DeepSWE: Wilson for one attempt, else a
+  t-interval of the per-task means). Meta: `interval method` = `run-to-run`, `run-to-run sd` = {benchmark: {sd, df,
+  rows}}. Every complete attempt is pooled: no flag marks a degraded attempt. `harbor_hf.ties` (paired task bootstrap)
+  does not read either interval. Check the printout's pooled sds at go-live (2026-12-29 18:38 data: DeepSWE 3.2, TB 2.1
+  2.8 points; index about +/-3.0 with one attempt everywhere, +/-1.7 with three).
 - `scripts/space_index_v03.py patch IN OUT`: makes the Space's `index.html` and `methodology.html` read `meta.version`
   from index.json. With a v0.2 index.json they render exactly as today (checked pixel for pixel on 2026-12-29); with v0.3
   they show the v0.3 text, and methodology keeps v0.2 as the previous version.
@@ -44,7 +54,8 @@ always `env -u TRACES_REPO`.
    NODE_PATH=$(npm root -g) node scripts/verify/page_check.js http://127.0.0.1:PORT/ 'DeepSeek|NemoChonk|Muse'
    python scripts/space_memory_check.py $W/site
    ```
-   Also check: no console errors, no "v0.2" left in index.html's text, titles, data-foot or SVG text (methodology keeps
+   Also check: no console errors, the index card's whisker caption ("95% interval, run-to-run (same tasks)") and both
+   intervals in its hover card, no "v0.2" left in index.html's text, titles, data-foot or SVG text (methodology keeps
    it as the previous version), the v0.3 badge, and an index hover card shows an AutomationBench line (API rows: "via
    Prime Intellect" / "via Modal").
 5. Upload in one commit to `OpenEvals/local-llm-leaderboard`: `index.json`, `ties.json`, `index.html`,

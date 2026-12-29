@@ -286,9 +286,21 @@ V03_BUILD = (
     "scores stay on the benchmark boards. Built by "
     "scripts/build_index_json.py --version v0.3 in harbor-hf-jobs.")
 V03_INTERVAL = (
-    "index_ci_low/index_ci_high: index -/+ sqrt(a^2 + b^2 + c^2) / 3, with a, b and c the distances from each benchmark's score "
-    "to its own 95% bound, per side. AutomationBench's bound is a Wilson interval over the 300 x ab_attempts task results "
-    "(ab_ci_low/ab_ci_high). It mostly reflects which tasks are in the benchmarks, so repeats barely narrow it.")
+    "Run-to-run, fixed tasks (user 2026-12-29 ~21:20). index_ci_low/index_ci_high and each benchmark's <b>_ci_low/<b>_ci_high "
+    "(b = deepswe, tb21, ab) are 95% intervals of the row's mean score on this fixed task set over repeat attempts: how much "
+    "the score would move if the same tasks were run again. Per benchmark, half-width = t(0.975, df) x sd / sqrt(k), with k "
+    "the row's complete attempts on it and sd the pooled run-to-run standard deviation of that benchmark (the within-row "
+    "standard deviation of the per-attempt scores, <b>_attempt_scores, pooled over every row with 2 or more complete "
+    "attempts; df = the pooled degrees of freedom; see \"run-to-run sd\"). A row with 3 or more attempts whose own spread is "
+    "significantly larger than the pooled one (its variance above the 95% chi-square bound for k - 1 degrees of freedom) uses "
+    "its own sd instead (run_sd_own lists those benchmarks). The index's half-width is sqrt(a^2 + b^2 + c^2) / 3 of the "
+    "three. Every complete attempt is pooled: there is no machine-readable flag for a degraded attempt (e.g. provider "
+    "429s), and tasks lost to such failures are ungraded rather than scored 0. "
+    "Task sampling: index_task_ci_low/index_task_ci_high and <b>_task_ci_low/<b>_task_ci_high are the intervals over tasks "
+    "(how much a score might change on a different set of similar tasks; only more tasks would narrow it, not more "
+    "attempts): DeepSWE and AutomationBench a Wilson interval for one attempt, else a t-interval of the per-task means, "
+    "Terminal-Bench 2.1 a t-interval of the per-task means; the index's is sqrt(a^2 + b^2 + c^2) / 3 of the three, per side.")
+V03_BENCHES = ("deepswe", "tb21", "ab")
 V03_EFFORT = (
     " AutomationBench runs at the same level: a provisional row whose top-effort AutomationBench run has finished takes its "
     "AutomationBench score from that run (ab_effort names the level), the other two from the row's own runs.")
@@ -341,15 +353,21 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
 
 def ab_fields(attempts: list[dict], api: bool) -> dict:
     """The AutomationBench fields of an index row, from its complete attempts: pass rate x100 to 1 decimal (the mean over the
-    attempts: every one has the same 300 tasks), a 95% Wilson interval over the 300 x n task results."""
+    attempts: every one has the same 300 tasks) and its task-sampling interval, as DeepSWE's: a 95% Wilson interval for one
+    attempt, else a t-interval of the 300 per-task means. Its run-to-run interval (ab_ci_low/high) is set by run_intervals()."""
     from scripts import build_ab_json as ab
     done = [a for a in attempts if a["tasks"] is not None]
     n, passed = len(done), sum(sum(a["tasks"].values()) for a in done)
-    lo, hi = ab.ab_merge.wilson(passed / (ab.TOTAL * n), ab.TOTAL * n)
+    if n == 1:
+        lo, hi = ab.ab_merge.wilson(passed / ab.TOTAL, ab.TOTAL)
+    else:
+        xs = [sum(a["tasks"][t] for a in done) / n for t in done[0]["tasks"]]
+        _, lo, hi = interval(xs, True, True)
+        lo, hi = round(100 * lo, 1), round(100 * hi, 1)
     mean_passed = round(passed / n, 2)
     providers = sorted({a["provider"] for a in done if a["provider"]})
     return {"ab": round(100 * passed / (ab.TOTAL * n), 1), "ab_passed": int(mean_passed) if mean_passed == int(mean_passed) else mean_passed,
-            "ab_ci_low": lo, "ab_ci_high": hi, "ab_total": ab.TOTAL, "ab_attempts": n,
+            "ab_task_ci_low": lo, "ab_task_ci_high": hi, "ab_total": ab.TOTAL, "ab_attempts": n,
             "ab_attempt_scored": [a["scored"] for a in attempts],
             "ab_attempt_scores": [round(100 * sum(a["tasks"].values()) / ab.TOTAL, 1) if a["tasks"] is not None else None
                                   for a in attempts],
@@ -357,14 +375,116 @@ def ab_fields(attempts: list[dict], api: bool) -> dict:
             **({"ab_provider": ", ".join(providers)} if api and providers else {})}
 
 
-def index_fields_v03(r: dict) -> dict:
-    """The v0.3 index of a row from its three (rounded) benchmark scores, and its interval: sqrt(a^2 + b^2 + c^2) / 3 of
-    the three half-widths, per side."""
-    parts = [("deepswe", r["deepswe"]), ("tb21", r["tb21"]), ("ab", r["ab"])]
+def chi2_sf(x: float, df: int) -> float:
+    """P(X > x) for a chi-square variable with an integer number of degrees of freedom (closed forms, no scipy)."""
+    if x <= 0:
+        return 1.0
+    if df % 2 == 0:
+        term, total = 1.0, 1.0
+        for i in range(1, df // 2):
+            term *= x / 2 / i
+            total += term
+        return math.exp(-x / 2) * total
+    total, term = 0.0, math.sqrt(2 * x / math.pi) * math.exp(-x / 2)
+    for i in range(1, (df - 1) // 2 + 1):
+        total += term
+        term *= x / (2 * i + 1)
+    return math.erfc(math.sqrt(x / 2)) + total
+
+
+def chi2_95(df: int) -> float:
+    """95% quantile of chi-square with df degrees of freedom (bisection on chi2_sf)."""
+    lo, hi = 0.0, 10.0 * df + 20
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if chi2_sf(mid, df) > 0.05 else (lo, mid)
+    return (lo + hi) / 2
+
+
+def attempt_values(r: dict, p: str) -> list[float]:
+    """The row's complete attempts' scores on benchmark p (x100)."""
+    return [x for x in r.get(f"{p}_attempt_scores") or [] if x is not None]
+
+
+def pooled_sd(groups: list[list[float]]) -> dict | None:
+    """Pooled within-group standard deviation over groups of 2 or more values: sqrt(sum of squared deviations from each
+    group's mean / sum of (n - 1)). None without any such group."""
+    groups = [g for g in groups if len(g) >= 2]
+    df = sum(len(g) - 1 for g in groups)
+    if not df:
+        return None
+    ss = sum(sum((x - statistics.fmean(g)) ** 2 for x in g) for g in groups)
+    return {"sd": round(math.sqrt(ss / df), 3), "df": df, "rows": len(groups)}
+
+
+T975_SMALL = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
+
+
+def t975(df: int) -> float:
+    """97.5% quantile of Student's t: the table below 10 degrees of freedom (grading.t975's expansion is off there)."""
+    return T975_SMALL.get(df) or grading.t975(df)
+
+
+def run_half_width(values: list[float], k: int, pooled: dict) -> tuple[float, bool]:
+    """(95% run-to-run half-width of the mean of k attempts, whether the row's own sd was used). The pooled sd, unless the
+    row has 3 or more attempts and its own variance is significantly larger (above the 95% chi-square bound for k - 1
+    degrees of freedom, scaled by the pooled variance): then its own sd, so an unusually noisy row shows it."""
+    sd, own = pooled["sd"], False
+    if len(values) >= 3:
+        s = statistics.stdev(values)
+        if s * s > pooled["sd"] ** 2 * chi2_95(len(values) - 1) / (len(values) - 1):
+            sd, own = s, True
+    return t975(pooled["df"]) * sd / math.sqrt(max(k, 1)), own
+
+
+def index_fields_v03(r: dict, suffix: str = "_ci") -> dict:
+    """The v0.3 index of a row from its three (rounded) benchmark scores, and an interval from the three benchmarks'
+    <b><suffix>_low/high: sqrt(a^2 + b^2 + c^2) / 3 of the three half-widths, per side. suffix "_ci" gives index_ci_*,
+    "_task_ci" index_task_ci_*."""
+    parts = [(p, r[p]) for p in V03_BENCHES]
     idx = sum(x for _, x in parts) / 3
-    lo = math.sqrt(sum((x - r[f"{p}_ci_low"]) ** 2 for p, x in parts)) / 3
-    hi = math.sqrt(sum((r[f"{p}_ci_high"] - x) ** 2 for p, x in parts)) / 3
-    return {"index": round(idx, 2), "index_ci_low": round(idx - lo, 1), "index_ci_high": round(idx + hi, 1)}
+    lo = math.sqrt(sum((x - r[f"{p}{suffix}_low"]) ** 2 for p, x in parts)) / 3
+    hi = math.sqrt(sum((r[f"{p}{suffix}_high"] - x) ** 2 for p, x in parts)) / 3
+    return {"index": round(idx, 2), f"index{suffix}_low": round(idx - lo, 1), f"index{suffix}_high": round(idx + hi, 1)}
+
+
+def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, list[float]]) -> dict:
+    """Index v0.3's run-to-run intervals, in place. The pooled sd per benchmark comes from every row of the build with 2 or
+    more complete attempts (DeepSWE and TB 2.1: ranked and unranked rows alike; AutomationBench: the runs read for the
+    ranking, once per AutomationBench row key). Every row's v0.2 interval (over tasks) moves to <b>_task_ci_low/high; its
+    <b>_ci_low/high becomes the run-to-run one, and a ranked row's index_ci_low/high their combination (index_task_ci_* the
+    task-sampling one). Returns {benchmark: {sd, df, rows}} (None where no row has 2 attempts: the task interval then)."""
+    seen, groups = set(), {"deepswe": [], "tb21": []}
+    for r in rows + unranked:
+        if r["key"] not in seen:
+            seen.add(r["key"])
+            for p in groups:
+                groups[p].append(attempt_values(r, p))
+    pooled = {p: pooled_sd(g) for p, g in groups.items()}
+    pooled["ab"] = pooled_sd(list(ab_groups.values()))
+    for r in rows + unranked:
+        own = []
+        for p in V03_BENCHES:
+            if r.get(p) is None or (p != "ab" and f"{p}_ci_low" not in r):
+                continue
+            if p != "ab":
+                r[f"{p}_task_ci_low"], r[f"{p}_task_ci_high"] = r[f"{p}_ci_low"], r[f"{p}_ci_high"]
+            if pooled[p] is None:
+                r[f"{p}_ci_low"], r[f"{p}_ci_high"] = r[f"{p}_task_ci_low"], r[f"{p}_task_ci_high"]
+                continue
+            h, mine = run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])
+            r[f"{p}_ci_low"], r[f"{p}_ci_high"] = round(max(0.0, r[p] - h), 1), round(min(100.0, r[p] + h), 1)
+            if mine:
+                own.append(p)
+        if own:
+            r["run_sd_own"] = own
+    for r in rows:
+        r.update(index_fields_v03(r, "_task_ci"))
+        hs = [run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])[0] if pooled[p] else
+              (r[f"{p}_task_ci_high"] - r[f"{p}_task_ci_low"]) / 2 for p in V03_BENCHES]
+        h = math.sqrt(sum(x * x for x in hs)) / 3
+        r["index_ci_low"], r["index_ci_high"] = round(r["index"] - h, 1), round(r["index"] + h, 1)
+    return pooled
 
 
 def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str = "local") -> dict:
@@ -376,6 +496,7 @@ def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str
     twin = {base: top for top, base in EFFORT_BASE.items()}   # a row below top effort -> its top-effort row
     off = v03_off_rows()
     rows, unranked = [], [dict(r) for r in data["unranked"]]
+    ab_groups: dict[str, list[float]] = {}   # AutomationBench row key -> its complete attempts' pass rates
     for r0 in data["rows"]:
         r = {k: v for k, v in r0.items() if k != "rank"}
         r["index_v02"] = r0["index"]
@@ -397,14 +518,16 @@ def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str
                                  "unranked_reason": "AutomationBench: no complete attempt yet (300 of 300 tasks)"})
             continue
         r.update(ab_fields(attempts, api=r["key"].startswith("api-")))
+        ab_groups[ab_key] = attempt_values(r, "ab")
         if ab_key != r["key"]:
             r.update(ab_key=ab_key, ab_effort=r.get("effort_top"))
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"], r["ab_attempts"])
-        r.update(index_fields_v03(r))
+        r["index"] = round((r["deepswe"] + r["tb21"] + r["ab"]) / 3, 2)
         rows.append(r)
         if outcomes is not None and r["model"] in outcomes:
             done = [a["tasks"] for a in attempts if a["tasks"] is not None]
             outcomes[r["model"]]["automationbench"] = {t: [float(a[t]) for a in done] for t in done[0]}
+    pooled = run_intervals(rows, unranked, ab_groups)
     rows.sort(key=lambda r: (-r["index"], r["model"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
@@ -421,7 +544,9 @@ def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str
         elif label == "reasoning effort":
             m = {"label": label, "value": m["value"] + V03_EFFORT}
         elif label == "interval":
-            m = {"label": label, "value": V03_INTERVAL}
+            meta.append({"label": label, "value": V03_INTERVAL})
+            meta.append({"label": "interval method", "value": "run-to-run"})
+            m = {"label": "run-to-run sd", "value": {p: pooled[p] for p in V03_BENCHES}}
         elif label == "updated":
             m = updated()
         elif label == "source":
@@ -472,6 +597,9 @@ def main_v03(a) -> int:
     for r in data["rows"]:
         print(f"{r['rank']:3d} {r['index']:6.2f}  DeepSWE {r['deepswe']:5.1f}  TB 2.1 {r['tb21']:5.1f}  AB {r['ab']:5.1f} "
               f"({r['ab_attempts']})  v0.2 {r['index_v02']:6.2f}{'  prov.' if r.get('provisional') else ''}  {r['model']}")
+    sd = next(m["value"] for m in data["meta"] if m["label"] == "run-to-run sd")
+    print("run-to-run sd (pooled): " + ", ".join(f"{p} {v['sd']} (df {v['df']}, {v['rows']} rows)" if v else f"{p} none: task interval"
+                                                for p, v in sd.items()))
     for r in data["unranked"]:
         if r.get("unranked_reason"):
             print(f"  -      -  {r['status']}: {r['unranked_reason']}  {r['model']}")
