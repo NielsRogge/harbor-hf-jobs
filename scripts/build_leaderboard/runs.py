@@ -51,7 +51,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Sabi-Noema-1.5 Q8_0 (#82): published 2026-12-26 15:38 check; NemoChonk GSQ-RCO IQ3_XXS / IQ2_S / IQ2_XS (queued
               # 2026-12-26 ~11:10): TB 2.1 ended 15:57-17:27 UTC, 88/88 each, their DeepSWE parts still running)
               "rq-tb21-pi": {"nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8", "nemogsq-iq3xxs", "nemogsq-iq2s",
-                             "nemogsq-iq2xs", "muse15ora-3p1", "muse15ora-2p5"},  # Muse 1.5 Ora: TB 2.1 ended 2026-12-27 before 03:38 UTC
+                             "nemogsq-iq2xs", "muse15ora-3p1", "muse15ora-2p5",  # Muse 1.5 Ora: TB 2.1 ended 2026-12-27 before 03:38 UTC
+                             # AtomicChat Hy4.1-flash Uncensored: TB 2.1 88/88 (ended 12-28), DeepSWE 8 parts + rq-deepswe-pi-fix
+                             # (ended 12-28 ~18:30); published at the 2026-12-29 03:38 check.
+                             "hy41acu-adq5q4"},
               # Neutrino-2 (queued 2026-12-26 ~11:40): its TB 2.1 run (n2-tb21-pi-neutrino2) ended 2026-12-27 by 18:38 UTC
               # (87 of 88 scored); published at the 18:38 check. Its DeepSWE run was stopped early (user, 09:20): unranked.
               "n2-tb21-pi": {"neutrino2"},

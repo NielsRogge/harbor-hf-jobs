@@ -979,9 +979,12 @@ for _a in (2, 3):
 SUITES["rq-rep2dsf-deepswe-pi-fix3"] = dict(SUITES["rq-rep2dsf-deepswe-pi-fix"], fix_part=3)
 # 2026-12-29 00:38 check: fix-3 ended COMPLETED with 5/5 scored (attempt 2 DeepSWE 113/113) and inferact-vllm has no running job,
 # so its next held key is released: attempt 2 TB 2.1 (19 tasks, rep2-tb21-pi-api-dsf-max-fix). Plan spend $127.37 (spend.py).
+# 2026-12-29 03:38 check: that fix ended COMPLETED with 19/19 scored (attempt 2 of api-dsf-max is complete on both boards) and
+# inferact-vllm has no running job, so its next held key is released: attempt 3 DeepSWE part 1 (29 tasks,
+# rep3-deepswe-pi-api-dsf-max-fix-2). Plan spend $165.78 (spend.py).
 RQ_REP_DSF_RELEASED = ("rq-rep2dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep2dsf-deepswe-pi-fix3__api-dsf-max-3",
-                       "rq-rep2dsf-tb21-pi-fix__api-dsf-max")
-RQ_REP_DSF_HELD = ("rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2", "rq-rep3dsf-tb21-pi-fix__api-dsf-max")
+                       "rq-rep2dsf-tb21-pi-fix__api-dsf-max", "rq-rep3dsf-deepswe-pi-fix2__api-dsf-max-2")
+RQ_REP_DSF_HELD = ("rq-rep3dsf-tb21-pi-fix__api-dsf-max",)
 AB_REST = ["nemogsq-iq2xs", "nemogsq-iq3s", "nemogsq-iq3xxs", "nemogsq-iq2s", "nvfp4", "quasar-q8", "tcap-fp8-xhigh",
            "tcap-nvfp4-xhigh", "tcap-nvfp4", "qwen4-exl3", "gsq-iq3xxs", "ablit-q2", "tcap-fp8", "gsq-q3kxl", "quasar-q4xl",
            "gsq-iq3s", "swift-fp8", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
@@ -1145,8 +1148,11 @@ AB_API_ORDER = {"primeintellect": ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-ds
 # api-dsf-max fix-3 (spend.py).
 # 2026-12-29 00:38 check (~01:40): ab-pi-rep2__api-dsf-max ended COMPLETED with 300/300 tasks ($15.30 at list), so
 # primeintellect's next key is released. Plan spend $143.72 (spend.py).
-AB_API_DONE = ("ab-pi-rep2__api-glm54", "ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54", "ab-pi-rep2__api-dsf-max")
-AB_API_RELEASED = ("ab-pi-rep3__api-dsf-max",)
+# 2026-12-29 03:38 check: ab-pi-rep3__api-dsf-max ended COMPLETED with 300/300 tasks ($15.30 at list; api-dsf-max's three
+# AutomationBench attempts are done), so primeintellect's next key is released: api-qwen4-xhigh2 attempt 2. Plan spend $165.78.
+AB_API_DONE = ("ab-pi-rep2__api-glm54", "ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54", "ab-pi-rep2__api-dsf-max",
+               "ab-pi-rep3__api-dsf-max")
+AB_API_RELEASED = ("ab-pi-rep2__api-qwen4-xhigh2",)
 AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED + AB_API_DONE)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
