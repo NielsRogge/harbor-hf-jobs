@@ -4378,3 +4378,59 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   - Publish ud35 iq3s and q4kxl when TB 2.1 reaches at least 85/88.
   - Rank dsfgsq-iq1m-max in the v0.3 preview once ab-pi-eff ends.
   - Handle the sabi15-q8 AB fix after 01:54.
+
+### 2026-12-29 15:38 UTC check (helper)
+
+- Verify (gpus, worth) at 15:39: PASS 12, WARN 4, FAIL 0. H200 49/50, RTX PRO 6000 15/15. Busy slots 181/202 (90%). One
+  controller, not paused, no idle jobs. Pending work: H200 2.8 h at 50 GPUs, RTX 75 h. dsf-iq1s-max still has ~334 GPU-h queued
+  (WARN 2.7, as before).
+- H200 1-GPU gap (H200 had been at 49/50 since 15:02):
+  - Cause: the only H200 specs waiting were h200x2 (AutomationBench attempts 2-3 of dsf-q2kxl-max and dsfgsq-iq1m-max). The only
+    1-GPU H200 specs were deferred, and `gpu_queue.cycle()` gives a deferred spec only a GPU kind nothing else waits for. The
+    RTX spill onto H200 is also off while an H200 spec waits.
+  - PR #292 fixes it:
+    - `gapnanb-tb41-pi` is no longer deferred. Its only live row is nanb43-bf16v, the kept Nanbeige row. It was deferred by
+      design, not by the low-score rule, and its TB 2.1 is 47.1%, so rule 2.3 allows TB 4.1. Its pruned Q8_0 / Q4_K_M specs
+      stay off.
+    - TB 4.1 stage filler, all on H200:
+      - gap3-tb41-pi + nemo-q4-gt-max: a first attempt at max on one H200 (TB 2.1 87.5%).
+      - New suites rep2b-/rep3b-tb41-pi: dsfgsq-iq1m TB 4.1 attempts 2-3, on h200x2 with its first attempt's settings, 48 h.
+        Its TB 2.1 is 75.0%, and attempt 1 scored 48/50. The jobs are named rep2-/rep3-tb41-pi-dsfgsq-iq1m, the names the
+        board reads.
+      - Verify 2.2 has a new `top30-base` exception, for the lower-effort row of a twin ranked in the top 30.
+    - rep3-tb41-pi__q38fn-q4 stays deferred: its first TB 4.1 attempt scored under 5% (rule 2.1), and the row is #34.
+  - Swap swap_c1538_1229.sh + _run.sh (copies of the c1238 scripts):
+    - All checks kept. Updated assertions: gap3 keys + nemo-q4-gt-max; the stray-rep2-tb41 check allows dsfgsq-iq1m; two
+      submit-order greps ignore the rep2b/rep3b insertion; the order lambda knows rep2b-/rep3b-.
+    - Added a c1538 block. rep2b/rep3b are built after the ud35fix line (`# c1538fill`) and submitted right after rep3-tb41-pi.
+    - The STOP_BEFORE_SUBMIT dry run passed on the second try. The first failed on the stray-rep2-tb41 assertion.
+    - NEW CONTROLLER 6b33dc1462d8b2d468cd18bf (16:13): READY 140, "Sources retired", QUEUE_ACK 142dd43e. Request ~160 KiB.
+      livectl and q8rep post checks ok. H200 50/50 at 16:13.
+    - NEXT SWAPS: build on swap_c1538_1229*.sh.
+  - Proposal, not changed: in `cycle()`, while an h200x2 spec waits and only 1 H200 is free, let a 1-GPU spec (deferred, or an
+    RTX spill) take it. Hold that back only once the x2 has waited more than N cycles, so 1-GPU jobs don't starve it.
+- Space publish b97509fb (parent b3d77aff). Memory guard ok; verify `--only setup --publish-dir` 3.8 PASS. page_check before,
+  local and after: no errors (the frontier charts show the known "no tip").
+  - Qwen4 UD3.5 Q4_K_XL (xhigh): new at #42, index 62.20. DeepSWE 55.4, 112/113; TB 2.1 69.0, 87/88.
+  - Qwen4 UD3.5 IQ3_S (xhigh): new at #44, index 62.05. DeepSWE 58.6, 111/113 with its fix (re-scored; viz key PI-UD35-IQ3S, 5
+    jobs); TB 2.1 65.5, 87/88. experts_gb 15.97 (IQ3_S) and 21.94 (Q4_K_XL).
+  - NemoChonk UD-Q4_K_XL at max: DeepSWE attempt 2 is complete with its fix (111/113). Index 75.95 to 76.75, still #6.
+  - PR #293: SUITE_ROWS["ud35-tb21-pi"] gains iq3s and q4kxl. GigaChat unscored_tasks restored. index.html unchanged (the
+    Nanbeige note is kept).
+- dsf-q2kxl-max: its DeepSWE fix (6b3375dd) was still at 19/20 at 16:30 (2 verifier timeouts), so the max row is not published
+  yet.
+- AutomationBench board: dry run with EFFORT_LABELS=1 changed no rows (84 rows; only dataset revisions moved), so nothing was
+  uploaded. No row is labelled "default".
+- Low scan: nothing deferrable, no cancellations. ab-pi-rest__flint-q2 ended (pruned row, launched before the pruning).
+- $250 plan: inkling AutomationBench attempt 3 is done (300/300). spend.py total $210.92. Nothing is held.
+- Index v0.3 preview (private, not published): $S/c1538_1229/preview/ (top20_diff.txt).
+  - 35 ranked rows (+ qwen4ud35-iq3s #23 and -q4kxl #21). 14 have 3 AutomationBench attempts, 1 has 2 (nanb43-bf16v), 20 have 1.
+  - Top-20 unchanged versus 12:38, apart from nemo-q4-gt-max 70.30 to 70.83.
+  - Waiting on:
+    - dsfgsq-iq1m-max and sabi15-q8: AutomationBench attempt 1;
+    - dsf-q2kxl-max and dsf-iq1s-max: their max rows;
+    - AutomationBench attempts 2-3 for 21 rows, mostly RTX, queued behind dsf-iq1s-max's effort work.
+- NEXT CHECK:
+  - Publish the dsf-q2kxl-max max row once its fix ends.
+  - Watch the nanb43-bf16v and nemo-q4-gt-max TB 4.1 launches into 1-GPU gaps.
+  - Handle the sabi15-q8 AutomationBench fix after 01:54 on 12-30.
