@@ -4489,3 +4489,36 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   went up by that much, with index.html's KV_SPLIT and the KV_GB in results.json's meta. Any generator copy with the old KV_GB
   (viz/build_rows.py) must take the new values before it republishes results.json; EXL3 rows keep 5.7. Qwen4's vLLM rows
   (vllm_memory.py KV) also keep 5.7: not measured there. New rows: use scripts/gguf_memory.py, whose presets are updated.
+
+### 2026-12-29 ~19:00 UTC: Mistral 5 Flash Preview API row launched on CPU (helper; PR #300)
+- USER (~18:45): "launch a CPU (API) eval" of Mistral 5 Flash Preview (NemoChonk family). An exception to "no new rows" and to the
+  $250 plan, for this row only. Model: public, not gated, released 2026-12-17 under the Mistral 5 Ecosystem Open-Weight Licence
+  (modified MIT; Model-as-a-Service or companies above $1B revenue need a separate agreement). 422.1B total / 24.1B active MoE
+  (512 routed experts, top-10, routed experts MXFP4, GDP linear-attention hybrid, 3-token MTP), 1M context, text + image in.
+  Reasoning effort low / high (default) / max; card sampling temp 1.0, top_p 1.0, min_p 0.005.
+- Served by HF Inference Providers through one provider, Mistral (`:mistral`), billed to huggingface. List price $0.105 in /
+  $0.0125 cached / $0.30 out per M tokens, 262k max output. Probes (18:50): structured tool calls over multi-turn with the
+  reasoning passed back. Efforts low/high/max are accepted. "xhigh" is also accepted without an error, so max is set
+  explicitly. Decode is ~140 tok/s with a ~1 s TTFT. A burst of 64 concurrent requests got no 429s (~9.2k tok/s aggregate).
+  Prompt cache hit 10,752 of 10,828 tokens on a repeated prefix. The router takes no temperature / min_p for it, so the
+  provider's sampling applies.
+- Row `api-nemoflash-preview` (models.yaml: effort max, 16 requests). Suites nfp-tb21-pi, nfp-deepswe-pi (113 tasks in 4 parts,
+  ROW_TASKS) and ab-pi-nfp (AutomationBench attempt 1, 6 requests, as ab-pi-api). All cpu-basic, launched by hand at merge
+  c1b38d9 from their built specs (gpu_queue.launch, labels queue=<suite>__<key>). They are NOT in any controller's queue and
+  use no GPU. No board lists these suites yet, so the row stays off the boards until its runs are complete. Publishing it then
+  needs the suites added to runs.BOARDS["tb21"]["suites"] and build_ab_json, plus memory figures if it is to appear on the
+  memory charts.
+- PROBE nfp-probe-tb21-pi-api-nemoflash-preview (6b33fd60d7c8c7969f50e54b, 8 TB 2.1 tasks, 8 requests): 8/8 passed in 4.5 min,
+  0 errors, incl. large-scale-text-editing, which api-dsf-max failed at max. Tokens 1.28M in / 80k out. api-dsf-max used
+  2.19M / 137k on the same 8 tasks, so ~0.58x.
+- JOBS (18:54): nfp-tb21-pi-api-nemoflash-preview 6b3401f8d7c8c7969f50ec54; nfp-deepswe-pi-api-nemoflash-preview-1..4
+  6b3401f9d7c8c7969f50ec58, 6b3401f962d8b2d468cd64c8, 6b3401f9d7c8c7969f50ec5c, 6b3401f962d8b2d468cd64ca;
+  ab-pi-nfp-api-nemoflash-preview 6b3401f962d8b2d468cd64cc. Preflights: effort max accepted on all six. Reasoning history is not
+  checked (API provider).
+- COST ESTIMATE at list prices, from api-dsf-max's tokens: DeepSWE + TB 2.1 at 827M in / 797M cached / 13.1M out gives ~$17, and
+  AutomationBench at 532M in / 456M cached / 10.6M out gives ~$17. So ~$34 at 1x tokens, ~$20 at the probe's 0.58x, and ~$70 at
+  2x. Well under the ~$150 line, so all three benchmarks were launched.
+- ETA (rough): TB 2.1 ~3-5 h, AutomationBench ~3-4 h, DeepSWE parts ~6-10 h (TIMEOUT_MULTIPLIER 2.5). Expected done by ~05:00 UTC
+  on 12-30.
+- Follow-up for the checks: trials lost to provider 429s or sandbox deaths get fix suites (paid API row: auto_rerun never reruns
+  it). Attempts 2 and 3 only if the row ranks in the top 30 and the user approves the cost.
