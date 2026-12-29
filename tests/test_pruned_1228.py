@@ -28,8 +28,8 @@ class PrunedTest(unittest.TestCase):
                                       *(f"effort-{f}-{b}-pi" for f in ("dsf", "inkling", "qwen4") for b in ("tb21", "deepswe"))})
 
     def test_kept_rows(self):
-        for kept in ("nanb43-bf16v", "puli15", "muse15ac-iq3srco", "muse15ac-iq3xxs", "nvfp4", "tcap-fp8-xhigh", "swift-fp8",
-                     "q38fn-q4", "inkling-q4", "flint-q4", "sabi15-q8", "lfm3-q80", "muse15ac-gsqiq2xxss", q.HY41ACU):
+        for kept in ("nanb43-bf16v", "puli15", "muse15ac-iq3srco", "muse15ac-iq3xxs", "nvfp4", "tcap-nvfp4-xhigh", "swift-fp8",
+                     "q38fn-q4", "inkling-q4", "flint-q4", "sabi15-q8", "lfm3-qadq40", "muse15ac-gsqiq2xxss", q.HY41ACU):
             self.assertNotIn(kept, q.PRUNED_1228_ROWS)
             self.assertFalse([k for k in q.PRUNED_1228 if twin_base(L.split_row(k.partition("__")[2], [kept, kept + "-xhigh",
                                                                                                          kept + "-max"])[0]) == kept])

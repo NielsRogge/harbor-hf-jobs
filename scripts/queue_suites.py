@@ -1,5 +1,7 @@
 """Leaderboard evaluation suites and their ordered model rows."""
 
+import re
+
 from harbor_hf import models
 
 # The models themselves (repo, quant, serving settings, sampling, GPU) are in harbor_hf/models.yaml. Here: which rows run
@@ -981,6 +983,18 @@ for _s, (_base, _prefix, _keys) in PI1228_FIX.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_prefix, row_tasks=False, max_part=53, priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] in _keys])
     assert [r[0] for r in SUITES[_s]["rows"]] == list(_keys), _s
+# 2026-12-29 18:38 check (queued ~20:45): dsf-q2kxl-max's 2nd DeepSWE attempt (rep2-deepswe-pi-dsf-q2kxl-max-1..4) ended at 109
+# of 113 scored, under the 110 an attempt needs to count: koota-composite-trait-aspects and pwntools-tube-multiplexing (verifier
+# timeout after 4500 s; cpu-xl sandboxes, as in rq-deepswe-pi-fix), pest-character-class-coalescing and
+# sqlfmt-create-table-ddl-formatting (sandbox 503). The 4 rerun as rep2-deepswe-pi-dsf-q2kxl-max-fix (one job, h200x2 as the
+# row, same serving and max effort), read after the parts; FIX_TASKS <scratchpad>/dsf_q2kxl_rep2_deepswe_fix.json. Fix tier
+# (priority). A kept row (#2 on v0.3): standing autonomy. nemo-q8-gt-max had the same 109/113 but is dropped: no fix.
+SUITES["rep2top-deepswe-pi-fix2"] = dict(SUITES["rep2top-deepswe-pi"], fix=True, fix_prefix="rep2-deepswe-pi", row_tasks=False,
+                                         max_part=53, priority=True,
+                                         rows=[r for r in SUITES["rep2top-deepswe-pi"]["rows"] if r[0] == "dsf-q2kxl-max"],
+                                         env=SUITES["rep2top-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                             f"{t}=cpu-xl" for t in ("koota-composite-trait-aspects",
+                                                                     "pwntools-tube-multiplexing")))
 # 2026-12-28 12:38 check: api-dsf-max's repeat parts launched 11:56 on code before PR #222 (Pi's provider-429 retries) and lost
 # about half their trials to upstream 429s (ungraded). The tasks the finished parts left unscored rerun on current code, as the
 # boards read them: rep2-deepswe-pi-api-dsf-max-fix (attempt 2, part 1: 30 tasks, FIX_TASKS rep2dsf_deepswe_fix.json) and
@@ -1278,7 +1292,11 @@ for _a, _nc in ((2, 16), (3, 8)):
 # are dropped by the user. The same rows drop at 3 and at 5 points. Every dropped row's PENDING specs of the push (AutomationBench
 # attempts 1-3 and top-effort reruns, the effort reruns, TB 4.1 gaps) are off; jobs already running finish; fix suites and
 # published scores are untouched. GigaChat4 and Neutrino-2 had nothing pending. To reverse: empty PRUNED_1228_ROWS, rebuild, swap.
-PRUNED_1228_ROWS = ("q38fn-q2", "dsfgsq-iq1s", "quasar-q8", "qwen4-q8", "tcap-nvfp4-xhigh", "qwen4-exl3", "gsq-iq3xxs", "gsq-q3kxl",
+# 2026-12-29 ~20:40 (user: "go with your 8-bit suggestion", to: "v0.3: swap ThinkingCap FP8 for ThinkingCap NVFP4 and re-queue
+# NVFP4's AutomationBench repeats"): tcap-nvfp4-xhigh (pruned here on 12-28) is back in: it takes tcap-fp8-xhigh's place in
+# index v0.3 (live v0.2: FP8 61.70 [54.8, 68.4], NVFP4 61.60 [55.8, 67.4]). Its pending AutomationBench attempts 2 and 3
+# (ab-pi-rep2/rep3, one RTX PRO 6000 each) are on again (STOP_1229 below emptied).
+PRUNED_1228_ROWS = ("q38fn-q2", "dsfgsq-iq1s", "quasar-q8", "qwen4-q8", "qwen4-exl3", "gsq-iq3xxs", "gsq-q3kxl",
                     "quasar-q4xl", "gsq-iq3s", "quasar-q4km", "ablit-q4", "qwen4-q4", "gsq-q4ks", "qwen4ora-2p6", "qwen4-exl3-16gb",
                     "qwen4-q2", "gsq-q3k", "gsq-q2kxl", "tcap-q4km", "quasar-iq3s", "tcap-q8", "q38fn-iq1", "swift-q4", "quasar-iq2s",
                     "gsq-iq2s", "gsq-q3kxxs", "sa27-q8", "quasar-q2kxl", "inkling-q8", "sa27-q4km", "qwen4-iq1", "inkling-q2",
@@ -1327,19 +1345,57 @@ PRUNED_1228 = tuple(f"{s}__{k}" for s, ks in _PR_PENDING.items() for k in ks if 
 # correction are off again; its two running effort-rerun jobs (TB 2.1, DeepSWE part 1) finish.
 # 2026-12-28 ~17:25: those two jobs were cancelled (with DeepSWE parts 2-4 off its top-effort twin could never be completed), so
 # their two specs are off too (the controller retries a cancelled job with tries left): every nemogsq-iq3s effort spec is off.
+# 8-bit policy (user, 2026-12-29 ~20:40: "go with your 8-bit suggestion", to: "Policy: no new 8-bit quants from here on. v0.3:
+# swap ThinkingCap FP8 for ThinkingCap NVFP4 and re-queue NVFP4's AutomationBench repeats. Drop LFM3 Q8_0. Keep Qwen4 Swift
+# FP8, Qwen4 pi-adapted Q8_0 and Sabi-Noema Q8_0 for now, since they're those fine-tunes' only rows. Existing 8-bit scores stay
+# on the v0.2 board"). No 8-bit quant (Q8_* / FP8 / INT8) of a local model scored meaningfully above its 4-bit-or-lower sibling
+# (ThinkingCap FP8 xhigh 61.70 vs NVFP4 61.60 on v0.2; LFM3 Q8_0 10.17 vs QAD-Q4_0 8.93 in the v0.3 preview).
+# - NO_NEW_8BIT: no new 8-bit local row is added or queued. EIGHTBIT_ROWS_1229 are the 8-bit rows of models.yaml at the
+#   decision (API rows are not quants and are exempt); tests/test_8bit_policy.py fails, and verify 2.4 WARNs, on any other.
+# - EIGHTBIT_1229_ROWS: the two 8-bit rows that leave index v0.3 (TIED_1228_ROWS + TIED_REASON below); their v0.2 rows stay.
+NO_NEW_8BIT = True
+EIGHTBIT_ROWS_1229 = frozenset((
+    "tcap-q8", "tcap-fp8", "tcap-fp8-xhigh", "quasar-q8", "qwen4-q8", "swift-fp8", "inkling-q8", "sa27-q8", "flint-q8",
+    "qwen4-piad-q8", "muse15-q8", "nemo-q8", "nemo-q8-tpl", "nemo-q8-gt", "nemo-q8-max", "muse15ac-q8", "lfm3-q80", "giga4-q8",
+    "nanb43-q8", "q8-xhigh-262k", "q8-xhigh-1m", "sabi15-q8-128k", "sabi15-q8", "nemo-q8-gt-max", "quasar-q8-xhigh",
+    "qwen4-q8-xhigh", "swift-fp8-xhigh", "tcap-q8-xhigh", "qwen4-piad-q8-xhigh", "inkling-q8-xhigh"))
+EIGHTBIT_1229_ROWS = ("tcap-fp8-xhigh", "lfm3-q80")
+_8BIT_RE = re.compile(r"(?i)(?<![a-z0-9])(q8|fp8|int8|w8a8|8-?bit|8\.0bpw)(?![0-9])")
+
+
+def is_8bit(key: str, env: dict) -> bool:
+    """A local row served from an 8-bit quant: GGUF Q8_* (incl. UD-Q8_K_XL), FP8 / INT8 / W8A8 / 8-bit / 8.0bpw checkpoints."""
+    if key.startswith("api-"):
+        return False
+    return bool(_8BIT_RE.search(" ".join(str(env.get(k, "")) for k in (
+        "GGUF_QUANT", "VLLM_MODEL", "EXL3_MODEL", "FERMION_MODEL", "MODEL_ID"))))
+
+
+def new_8bit_rows(m: dict) -> list[str]:
+    """models.yaml rows that break NO_NEW_8BIT: 8-bit local rows not in EIGHTBIT_ROWS_1229."""
+    return sorted(k for k, v in m.items() if is_8bit(k, v.get("env", {})) and k not in EIGHTBIT_ROWS_1229) if NO_NEW_8BIT else []
+
+
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
                   "lfm3-nvfp4", "lfm3-q4km",  # live index order (nemo-mxfp4: ranked as its -max twin)
                   "muse15-q5kxl",  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
-                  "nemo-q8-gt-max")  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
+                  "nemo-q8-gt-max",  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
+                  *EIGHTBIT_1229_ROWS)  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
+# tcap-fp8-xhigh / lfm3-q80 (EIGHTBIT_1229_ROWS, above TIED_1228_ROWS) are not tied by the test: they leave v0.3 by the
+# 8-bit policy, each with its own reason. All their specs had finished at the decision (AutomationBench 3 x 300/300, DeepSWE +
+# TB 2.1 attempt 1, TB 4.1), so no key of theirs is in _TD_PENDING; listing them here keeps any later spec of theirs off
+# (verify 2.2 FAILs a pending one) and the auto-rerun skip list covers them.
 # A tied row's own "left out" reason in index v0.3 (build_index_json.v03_off_rows), where it differs from the 2026-12-28 rule.
 # muse15-q5kxl (user 2026-12-29 ~17:20, "Yeah we can drop it"): tied with the smaller muse15-q5km (Dec-28 paired diff +0.31,
 # 95% CI -2.89..3.49), no longer Muse's best row nor on the frontier; Muse's best row is now muse15-q5km.
 # nemo-q8-gt-max (user 2026-12-29 ~19:45, "drop NemoChonk Q8 max"): tied with the smaller nemo-mxfp4-max (+0.15, 95% CI
 # -5.0..5.5). Its base nemo-q8-gt was already tied; the -max twin is listed itself because v0.3 ranks it under its own key.
 TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km",
-               "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max"}
+               "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max",
+               "tcap-fp8-xhigh": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3",
+               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept"}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
@@ -1439,7 +1495,9 @@ OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k", *DROP_1228_ROWS)
 # them from scratch and the reruns' live syncs overwrote results/<run>.json. Reruns cancelled; results restored from the archives.
 # Stop list rev 142dd43e (2026-12-29, ACKed): the AutomationBench repeats of the pruned ThinkingCap NVFP4 xhigh row slipped past
 # _PR_PENDING (they were queued after the 12-28 prune snapshot). Taken off live with the stop list; folded here at the next rebuild.
-STOP_1229 = ("ab-pi-rep2__tcap-nvfp4-xhigh", "ab-pi-rep3__tcap-nvfp4-xhigh")
+# 2026-12-29 ~20:40 (user: "go with your 8-bit suggestion", to: "swap ThinkingCap FP8 for ThinkingCap NVFP4 and re-queue NVFP4's
+# AutomationBench repeats"): emptied, so ab-pi-rep2/rep3__tcap-nvfp4-xhigh are on again (its attempt 1, ab-pi-rest, is 300/300).
+STOP_1229 = ()
 OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-tb21-pi__qwen4-exl3",
             "rep3-tb21-pi__qwen4-q8", "nanbf16-tb21-pi__nanb43-q8", "nanbf16-tb21-pi__nanb43-q4km",
             *(f"ab-top30__{k}" for k in AB_TOP30_PAUSED),  # AutomationBench top 30 paused (2026-12-26, see AB_TOP30_HOLD)

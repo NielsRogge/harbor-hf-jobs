@@ -69,6 +69,13 @@ user changes a rule, change it in rules.py and here, with the PLAN.md entry.
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
   (`ab-top30`, Pi only now).
+- **No new 8-bit quants** (user, 2026-12-29 ~20:40, "go with your 8-bit suggestion"; `queue_suites.NO_NEW_8BIT`): no 8-bit
+  quant (GGUF Q8_*, FP8, INT8) beat its 4-bit-or-lower sibling meaningfully, so no new 8-bit local row is added or queued.
+  The 8-bit rows of models.yaml at the decision are grandfathered (`EIGHTBIT_ROWS_1229`; API rows are exempt); 2.4 WARNs on
+  any other 8-bit row in models.yaml or in the queue, and `tests/test_8bit_policy.py` fails on one. In index v0.3 ThinkingCap
+  NVFP4 xhigh replaces ThinkingCap FP8 xhigh, and LFM3 Q8_0 leaves (QAD-Q4_0 kept): `EIGHTBIT_1229_ROWS`, listed "left out"
+  with their own reasons (`TIED_REASON`). Qwen4 Swift FP8, Qwen4 pi-adapted Q8_0 and Sabi-Noema Q8_0 stay (those fine-tunes'
+  only rows). Existing 8-bit scores stay on the v0.2 board.
 - **Licences**: Omko waits on a licence answer. Loyal-Puli-30B 1.0 is never published, and its later revision is never
   relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
   Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
