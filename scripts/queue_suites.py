@@ -1331,11 +1331,15 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
                   "lfm3-nvfp4", "lfm3-q4km",  # live index order (nemo-mxfp4: ranked as its -max twin)
-                  "muse15-q5kxl")  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
+                  "muse15-q5kxl",  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
+                  "nemo-q8-gt-max")  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
 # A tied row's own "left out" reason in index v0.3 (build_index_json.v03_off_rows), where it differs from the 2026-12-28 rule.
 # muse15-q5kxl (user 2026-12-29 ~17:20, "Yeah we can drop it"): tied with the smaller muse15-q5km (Dec-28 paired diff +0.31,
 # 95% CI -2.89..3.49), no longer Muse's best row nor on the frontier; Muse's best row is now muse15-q5km.
-TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km"}
+# nemo-q8-gt-max (user 2026-12-29 ~19:45, "drop NemoChonk Q8 max"): tied with the smaller nemo-mxfp4-max (+0.15, 95% CI
+# -5.0..5.5). Its base nemo-q8-gt was already tied; the -max twin is listed itself because v0.3 ranks it under its own key.
+TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km",
+               "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max"}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
@@ -1386,9 +1390,11 @@ _TD_PENDING["ab-pi-rep3"].append("muse15-q5kxl")
 # yes"): nemo-q8-gt-max (#4, 77.8, 1 attempt) gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4) and TB 2.1 despite its
 # base nemo-q8-gt being tied. This user approval overrides the tie for these 10 repeat specs only (REPEAT_TOP30_EFF tier, same
 # spec and H200 serving as nemo-q4-gt-max's repeats); its AutomationBench repeats and TB 4.1 stay off, as does every other
-# tied row's work. To reverse: empty TIED_1228_RELEASED, rebuild, swap.
-TIED_1228_RELEASED = tuple(f"rep{a}top-{b}-pi__nemo-q8-gt-max{p}" for a in (2, 3)
-                           for b, parts in (("deepswe", ("-1", "-2", "-3", "-4")), ("tb21", ("",))) for p in parts)
+# tied row's work.
+# 2026-12-29 ~19:45 (user: "drop NemoChonk Q8 max"): the release is withdrawn, so those 10 specs are tied (off) again.
+# Attempt 2 and attempt 3's TB 2.1 and DeepSWE part 1 had finished; parts 2-4 of attempt 3 were running and are left to finish
+# (not cancelled). No DeepSWE fix is made for attempt 2. Folds stop-list entry "row nemo-q8-gt-max" (rev 124bd81e).
+TIED_1228_RELEASED = ()
 TIED_1228 = tuple(k for k in (f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
                   if k not in TIED_1228_RELEASED)
 # Magnitude's quants get no new work (user, 2026-12-28 ~16:15: "Also let's skip Magnitudes one"): muse15mag-iq3xxs is tied

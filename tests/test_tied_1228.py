@@ -17,8 +17,8 @@ class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 21)  # + muse15-q5kxl (2026-12-29)
-        self.assertEqual(len(q.TIED_1228), 153)  # 160 less the 10 user-approved nemo-q8-gt-max repeats, + 3 muse15-q5kxl (2026-12-29)
+        self.assertEqual(len(q.TIED_1228_ROWS), 22)  # + muse15-q5kxl, nemo-q8-gt-max (2026-12-29)
+        self.assertEqual(len(q.TIED_1228), 163)  # 160, + 3 muse15-q5kxl; the 10 nemo-q8-gt-max repeats tied again (2026-12-29 ~19:45)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -28,7 +28,8 @@ class TiedTest(unittest.TestCase):
             row, _ = L.split_row(spec, m)
             self.assertIn(row, [k for k, _, _ in q.SUITES[suite]["rows"]], key)
             self.assertIn(twin_base(row), q.TIED_1228_ROWS, key)
-        self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228}, set(q.TIED_1228_ROWS))
+        self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228},
+                         {twin_base(r) for r in q.TIED_1228_ROWS})  # nemo-q8-gt-max is listed beside its base nemo-q8-gt
 
     def test_only_new_work(self):
         # effort reruns, repeats, AutomationBench, TB 4.1; never a fix suite
@@ -141,6 +142,13 @@ class LabDiversityTest(unittest.TestCase):
         self.assertNotIn("muse15-q5km", q.TIED_1228_ROWS)
         self.assertLessEqual({f"{s}__muse15-q5kxl" for s in ("ab-pi-rep2", "ab-pi-rep3", "rep3-tb41-pi")}, set(q.OFF_KEYS))
         self.assertEqual(bij.v03_off_rows()["muse15-q5kxl"], "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km")
+
+    def test_nemo_q8_max_dropped(self):
+        # user 2026-12-29 ~19:45 ("drop NemoChonk Q8 max"): tied with nemo-mxfp4-max, leaves index v0.3
+        from scripts import build_index_json as bij
+        self.assertIn("nemo-q8-gt-max", q.TIED_1228_ROWS)
+        self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
+        self.assertEqual(bij.v03_off_rows()["nemo-q8-gt-max"], "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max")
 
     def test_mistral_mxfp4_stays_tied(self):
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
