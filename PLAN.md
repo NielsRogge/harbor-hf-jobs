@@ -4117,3 +4117,55 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   - page_check ok. check_fam: the 3 known stale "Base model chip" FAILs.
 - Index build caveat: the builder counts the 4 npm-ETARGET trials of rep2 DeepSWE fix-2 as scored 0, which would move the
   DeepSeek API max row. For this publish, that job was left out (index_ended EXTRA_LEFT_OUT). Fix-3 covers those tasks now.
+
+### 2026-12-29 00:38 UTC check (helper; Space a418de19; swaps 01:03, 01:33 and 01:47, PRs #271-#273)
+- verify at 00:39: PASS 19, WARN 5, FAIL 0. After the swaps (01:50, gpus+worth): PASS 13, WARN 3, FAIL 0. H200 50/50, RTX 15/15,
+  82% of slots busy, no idle jobs. Queue depth: H200 15.2 h, RTX 108.5 h. The WARNs are the known ones: Hy4.1 Uncensored's TB 2.1
+  is not on the board yet, slow serving (Sabi, Hy4.1 Uncensored, Flint), dsf-iq1s-max at ~362 GPU-h. Low-score scan: nothing
+  under 5%, no cancellations.
+- $250 plan (one release per provider per check, each only once its provider was free):
+  - inferact-vllm: rep2-deepswe-pi-api-dsf-max-fix-3 ended COMPLETED with 5/5 scored, so attempt 2 DeepSWE is 113/113.
+    rq-rep2dsf-tb21-pi-fix was released (PR #271) and launched at 01:04 (6b33071b07e612fe866f7de3).
+  - primeintellect: ab-pi-rep2__api-dsf-max COMPLETED with 300/300 ($15.30), so ab-pi-rep3__api-dsf-max was released (PR #273) and
+    launched at 01:48 (6b33116e86e388ed32e72641).
+  - modal: both approved attempts were already done.
+  - spend.py: $143.72 (guard $300).
+- Pi npm incident, ~19:59 UTC 12-28: "Preinstalling pi@1.10.0" failed with an npm registry 404/ETARGET for one batch of trials.
+  Later trials installed fine. Damage:
+  - rep2-tb21-pi-nemo-q4-gt-max ended at 67/88 scored. New suite rep2top-tb21-pi-fix (PR #272) reruns the 22 tasks as
+    rep2-tb21-pi-nemo-q4-gt-max-fix (FIX_TASKS $S/rep2top_tb21_fix.json, H200, fix tier).
+  - rep3-tb21-pi-nemo-q4-gt-max (still running) lost 11 trials, so it will end near 77/88. NEXT CHECK: queue its fix
+    (rep3top-tb21-pi-fix, same pattern) once it ends.
+  - effort-dsf-tb21-pi-dsfgsq-iq1m-max lost 3 trials and should still reach 85.
+- Controller: 6b3306df86e388ed32e7125a (01:03, swap_c0038_1229*.sh), then 6b330de907e612fe866f8600 (01:33, swap_c0038b_1229*.sh),
+  then CONTROLLER 6b33113186e388ed32e7260e (01:47, swap_c0038c_1229*.sh; dry 6b33110386e388ed32e724a8). 209 specs, READY,
+  "Sources retired", QUEUE_ACK.
+  - The c0038b run script edits $S/rebuild_submit_wt.sh in place (backup .bak-c0038b): it builds rep2top-tb21-pi-fix after
+    rq-rep2dsf-deepswe-pi-fix3 and submits it after rep2-deepswe-pi-fix. Its legacy-view sed drops both lines.
+  - NEXT SWAPS: build on swap_c0038c_1229*.sh.
+- AutomationBench board a418de19 (EFFORT_LABELS=1), 80/80 rows done. The NemoChonk UD-Q8_K_XL and UD-Q4_K_XL rows are now their
+  max runs (ab-pi-eff), replacing the high rows.
+- Nanbeige4.3-3B BF16 AutomationBench attempt 1 (ab-pi-rest-nanb43-bf16v), a read-only check of all 300 *-full.json.gz traces:
+  - No leaks. The system/user/tool messages hold no grader text. The hits for "assertion", "rubric" and "expected_" were task data
+    (a SAML ticket, the rubric sheets the tasks name, sheet column names).
+  - Only the api_search / api_fetch / base64_encode tools were used.
+  - No loops: one task had 4 identical consecutive calls; 3.1% of all calls were duplicates. DeepSeek IQ1_S had 2.8%.
+  - Every passed task made write calls, and no pass rests on negative assertions alone.
+  - Its passes follow task difficulty, as the other 95 runs' do: 2 of the 69 hardest tasks, 99 of the 107 easiest.
+  - It uses more tool calls per task than the median run (59 vs 38).
+  - Verdict: the score is genuine. Script: $S/nanbchk/bin/abcheck.py, agree.py.
+- Hy4.1 Uncensored (hy41acu-adq5q4) is ready to publish: DeepSWE 112/113 graded (with rq-deepswe-pi-hy41acu-adq5q4-fix), TB 2.1
+  88/88. It is not published yet because, as a new llama.cpp row, it needs:
+  - its viz row ($S/viz/build_rows.py: final_v8 score file, collect_pigpu costs, tokens with the Hy41 tokenizer, GGUF sizes);
+  - a Hy4.1-flash KV entry (viz KV_GB and index.html KV_SPLIT; the memory guard);
+  - runs.SUITE_ROWS "rq-tb21-pi" += hy41acu-adq5q4.
+  NEXT CHECK: do it.
+- DeepSeek API max: attempt 2 is complete on DeepSWE but not on TB 2.1 (its fix runs now), so the live index row stays at
+  attempt 1. When the TB 2.1 fix lands, rebuild the index with fix-3 in place of fix-2's ETARGET trials and drop the c2138
+  EXTRA_LEFT_OUT.
+- Checked:
+  - 6 old hf-sandbox jobs (TB 4.1 task images, created 12-28 08:21-12:13) are in no running log, and no ended job's log names
+    their trial ids. They are not clearly ours, so they were left running.
+  - ab-pi-rep2-lfm3-qadq40 was relaunched at 00:03 (6b32f8ef) and is progressing.
+  - effort_table.json is unchanged.
+  - ud35-tb21-pi-qwen4ud35-iq2xs launched at 23:45 (6b32f47d).
