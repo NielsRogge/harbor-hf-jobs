@@ -4462,3 +4462,24 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
     at the earliest, ~18 h later than before; its 2nd/3rd attempts ~01-01/01-02.
 - Verify (gpus, worth) with the new rules: PASS 13, WARN 3 (2.2, 2.6, 2.7 as before), FAIL 0; 2.8 "ab-rep2 > ab-rep3 >
   effort-dsf > index-repeats > tb41". H200 50/50, RTX 15/15.
+
+### 2026-12-29 17:08 UTC verify (helper)
+
+- Full verify at 17:09: PASS 15, WARN 7, FAIL 2. H200 50/50 and RTX PRO 6000 15/15 at 17:09; busy slots 174/204 (85%). One
+  controller (6b33dc14), cycling. Pending work: H200 129 GPU-h (2.6 h at 50), RTX 1103 GPU-h (73.5 h at 15).
+- 1.5 IDLE, fixed: rep3top-deepswe-pi__nemogsq-iq2xxs-max-1 (6b338f7c, rtx-pro-6000, created 10:46). It returned 0 log lines and
+  /health, /metrics and /v1/models all gave 503 at 17:09 and again at 17:26. It was not flagged at 15:09 or 15:39, so it probably
+  died or restarted after that. The cancel dry run found no sandboxes. Stop-list key added (rev 4e5eaaa7, QUEUE_ACK by 6b33dc14),
+  then the job was cancelled at ~17:30. The key stays on the stop list, so the controller will not relaunch it on its own. A
+  relaunch would rerun the part under the same run name. Removing the stop entry relaunches it (1 of MAX_TRIES 3 used).
+- 1.1, after the cancel: H200 at 49/50 from 17:22. The only H200 specs waiting are rep2b-/rep3b-tb41-pi__dsfgsq-iq1m (h200x2)
+  and the deferred rep3-tb41-pi__q38fn-q4. The RTX spill is off while an H200 spec waits, so this is the same gap as at 15:38.
+  One-GPU kept-row specs that could fill it are pending on RTX: gap2-tb41-res-fix__nemogsq-iq2s/-iq2xs/-iq2xxs (fix tier), and
+  the ab-pi-rep2 specs for qwen4ud35-iq2xs/-iq3s/-q4kxl. Nothing was changed (it needs a queue change).
+- Known WARNs, no action: 2.2 inkling-q4-xhigh effort fix (running, let it finish); 2.6 slow servers (hy41acu-adq5q4,
+  sabi15-q8); 2.7 dsf-iq1s-max ~334 GPU-h; 3.7 flint-q4 AutomationBench step cap; 3.10 provisional rows. 3.1 and 3.2 WARNed
+  only for the cancelled job.
+- dsf-q2kxl-max DeepSWE fix (6b3375dd) COMPLETED: 20 finished, 18 scored, 2 errored (one sandbox exit 137, one verifier
+  timeout). Traces uploaded. The max row can be published.
+- nemo-q8-gt-max attempt 2: TB 2.1 and DeepSWE parts 3-4 are done; parts 1 and 2 are at 25/28 each. Attempt 3: TB 2.1 is done;
+  DeepSWE parts 1-4 are at 24, 22, 17 and 16 finished.
