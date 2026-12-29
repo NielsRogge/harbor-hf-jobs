@@ -750,6 +750,64 @@
       board: {name: Hy4.1-flash AngelSlim, org: tencent, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true,
               quant: Q4_K_M, label: Hy4.1-flash AngelSlim Q4_K_M b13681}
 
+# ISTA-DASLab's GSQ-RCO GGUFs of Hy4.1-flash (user, 2026-12-29 ~18:15: "1 or 2 quants of ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+# queued after everything already queued: tier new1229). The repo's files at 3391f588 (uploaded 2026-12-28 21:44), pinned. Four
+# builds: IQ2_XXS 2.25 bpw (43.66 GB on the GPU), IQ2_S 2.75 (53.36), Q2_K_XL 3.00 (58.19), Q3_K_S 3.50 (67.92); we take the two IQ
+# builds: IQ2_XXS (the smallest; the card scores it as the BF16 base on TB 2.1 / DeepSWE) and IQ2_S (the card's best DeepSWE),
+# both on one RTX PRO 6000 with 4 x 262k of KV (Q3_K_S would need an H200). The shared 126.72 GB BF16 Engram table is a separate
+# file passed with --ple (GGUF_PLE) and read lazily from the mmap (neither VRAM nor counted in min_vram_gb); the BF16 token
+# embedding stays in system RAM. Upstream llama.cpp b13681 (hy_v4_flash with Engram and --ple; the build hy41acu-adq5q4 runs);
+# the GGUFs embed the official template unchanged (17,159 chars, identical to hy41acu-adq5q4's: effort high / no_think,
+# preserved_thinking); served as that row: effort high (Hy4.1's top official level = its default), preserved_thinking=true,
+# Tencent's card sampling (temp 0.9, top-p 1.0, no top-k / min-p; the card says the same), no DFly draft (needs unmerged
+# llama.cpp PR #35929), no mmproj. Tencent Hy License 1.0, as the other Hy4.1 rows. Probe first (n1229-probe).
+# Min. memory (scripts/gguf_memory.py --kv hy4.1-flash, 262k; Engram excluded as for hy41acu-adq5q4):
+#   IQ2_XXS  43.66 GB core: min_vram_gb 50.4, min_unified_gb 51.2 (0.74 GB token embedding)
+#   IQ2_S    53.35 GB core: min_vram_gb 60.1, min_unified_gb 60.9
+- env:
+    GGUF_REPO: ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF
+    GGUF_REVISION: 3391f58804da748d8eb037a9c9be68d99726088e
+    GGUF_PLE: Hy4.1-flash-Engram-BF16.gguf
+    LLAMA_BUILD_REPO: OpenEvals/llama-cpp-b13681-build
+    LLAMA_BUILD_FILE: llama-server-b13681-1d113fe-sm80-90-120.tgz
+    LLAMA_SAMPLING: "--temp 0.9 --top-p 1.0 --top-k 0 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"preserved_thinking":true}'
+    REASONING_EFFORT: high
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Hy4.1-flash GSQ-RCO, org: ISTA-DASLab, family: Hy4.1-flash, base_model: Hy4.1-flash, deepswe_pi: true}
+  rows:
+    hy41gsq-iq2xxs: {env: {GGUF_QUANT: GSQ-RCO-IQ2_XXS}, board: {quant: IQ2_XXS, precision: 2-bit}}
+    hy41gsq-iq2s: {env: {GGUF_QUANT: GSQ-RCO-IQ2_S}, board: {quant: IQ2_S, precision: 2-bit}}
+
+# Gemma 4 31B, Unsloth GGUFs (user, 2026-12-29 ~18:15: "2 Gemma 4 quants based on https://unsloth.ai/docs/models/gemma-4", tier
+# new1229). The family's most capable model (dense 31B; the docs' Tau2 76.9% vs 68.2% for 26B-A4B), 262,144-token context. The
+# repo's files at c1ac76e9, pinned: UD-Q4_K_XL (18.82 GB file; the docs' recommended quant) and UD-IQ3_XXS (11.84 GB; a smaller
+# Unsloth Dynamic 3-bit point, about as big as UD-Q2_K_XL). Image llama.cpp b13119 (gemma4 architecture and the Gemma 4 chat
+# format: tool calls, <|channel>thought reasoning). The GGUF's own template (18,922 chars, the same in both files): its rendering
+# of earlier reasoning matches google/gemma-4-31B-it's official template (check_template: last-turn by default; with
+# llama-server's preserve_thinking=true, the reasoning of earlier tool-calling turns is kept and that of earlier final answers
+# dropped: "tool-turns", the most the official template keeps). Top reasoning setting = thinking on (the docs: no effort levels;
+# enable_thinking, off by default in the template, which llama-server turns on; set explicitly). Sampling: the docs' and
+# generation_config.json's temp 1.0, top-p 0.95, top-k 64 (min-p 0). No MTP draft, no mmproj. KV: 10 of 60 layers global with 4
+# KV heads x 512 (80 KiB/token f16, 21.5 GB per 262k request) + 50 sliding layers x 1,536: 4 x 262k needs ~91 GB of KV, more
+# than an RTX PRO 6000 holds next to the weights, so one H200 each. Licence: Apache 2.0 (Gemma 4; card and docs).
+# Min. memory (scripts/gguf_memory.py --kv gemma-4-31b, 262k; experts_gb 0, dense):
+#   UD-Q4_K_XL  17.84 GB core: min_vram_gb 42.1, min_unified_gb 43.0 (0.97 GB token embedding)
+#   UD-IQ3_XXS  11.22 GB core: min_vram_gb 35.4, min_unified_gb 36.1 (0.61 GB token embedding)
+- env:
+    GGUF_REPO: unsloth/gemma-4-31B-it-GGUF
+    GGUF_REVISION: c1ac76e99d5513b141e8adde7288b85c3f9c32ec
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 64 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+    REASONING_HISTORY: tool-turns
+    N_CONCURRENT: 4
+    JOB_FLAVOR: h200
+  board: {name: Gemma 4 31B, org: unsloth, family: Gemma-4-31B, base_model: Gemma-4-31B, deepswe_pi: true}
+  rows:
+    gemma4-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: UD-Q4_K_XL}}
+    gemma4-iq3xxs: {env: {GGUF_QUANT: UD-IQ3_XXS}, board: {quant: UD-IQ3_XXS}}
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF

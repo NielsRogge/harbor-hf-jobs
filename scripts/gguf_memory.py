@@ -32,6 +32,11 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   sabi-noema-1.5   Qwen3.8-27B with LoopRes R=2: layers 16-47 run twice with their own KV and DeltaNet state, so
                    16 + 8 = 24 full-attention layers x 4 KV heads x 256: 96 KiB/token (25.8 GB at 262k), + the state of
                    48 + 24 = 72 DeltaNet layers (patched llama.cpp: n_layer_mem() KV layers)
+  hy4.1-flash      12 of 42 layers sparse attention, K-only MLA latent (576 f16) + 2 x 128 f16 pooled-indexer keys:
+                   19.5 KiB/token (5.27 GB at 262k), + 30 sliding layers x 512 (~0.04 GB): hy41acu-adq5q4's figure
+                   (PLAN.md 2026-12-27 21:15). Its Engram table (--ple) stays memory-mapped (not counted).
+  gemma-4-31b      10 of 60 layers global, 4 KV heads x 512 (K and V cached apart): 80 KiB/token (21.5 GB at 262k),
+                   + 50 sliding layers x (1,024 window + 512 ubatch) x 16 KV heads x 256 (1.26 GB)
 The qwen4, flash-next and inkling presets match llama-fit-params b13638 (Space discussion 83). For a new base model, check the
 preset the same way: its context figure at `-c 262144 -np 1`, on a sparse file with the GGUF's header, needs no weights.
 Use --kv-gb to give the KV cache directly for other models.
@@ -54,6 +59,8 @@ KV_PRESETS = {
     "muse-glimmer-30b": (13 * 2 * 128 * 2 * 2, 39 * 2048 * 2 * 128 * 2 * 2),
     "nanbeige4.3-3b": (2 * 22 * 8 * 128 * 2 * 2, 0),
     "sabi-noema-1.5": (24 * 4 * 256 * 2 * 2, 0.15e9 * 72 / 48),
+    "hy4.1-flash": (12 * (576 + 2 * 128) * 2, 0.04e9),
+    "gemma-4-31b": (10 * 4 * 512 * 2 * 2, 50 * 1536 * 16 * 256 * 2 * 2),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}

@@ -8,12 +8,14 @@ official one keeps it costs a lot (NemoChonk on llama.cpp with harbor_hf/templat
 DeepSWE), so this renders a canned conversation with marked reasoning and reads which markers reach the prompt:
 
     keep       every earlier turn's reasoning is in the prompt
+    tool-turns the reasoning of every tool-calling turn, not that of earlier final answers (Gemma 4's official template
+               with preserve_thinking=true: it drops thoughts at a new user turn except on turns that called tools)
     last-turn  only the reasoning after the last user message (the current tool loop)
     strip      none of it
     other      some other mix (e.g. the current loop's reasoning dropped while older turns keep theirs)
 
 harbor_hf/run.py calls preflight() once the model server is up and before Harbor starts. A row states what it expects
-in REASONING_HISTORY (keep | last-turn | strip; default unchecked: only logged), derived from the model's official
+in REASONING_HISTORY (keep | tool-turns | last-turn | strip; default unchecked: only logged), derived from the model's official
 template (scripts/check_template.py renders that offline). Policy: where a template can keep earlier reasoning through a
 kwarg (preserve_thinking, clear_thinking=false, ...: PRESERVE_KWARGS), our serving must set it, so the check also
 renders with those kwargs and fails when that keeps more than what the server does by default. A mismatch stops the
@@ -31,7 +33,7 @@ import urllib.request
 MARK_EARLY = "RHMARK_EARLYTURN_Q7"  # reasoning of a tool-calling turn before the last user message
 MARK_EARLY_FINAL = "RHMARK_EARLYFINAL_K3"  # reasoning of that turn's final answer
 MARK_LOOP = "RHMARK_TOOLLOOP_Z5"  # reasoning of a turn after the last user message, followed by a tool result
-VALUES = ("keep", "last-turn", "strip")
+VALUES = ("keep", "tool-turns", "last-turn", "strip")
 
 # Chat-template kwargs that make a template write earlier turns' reasoning back: the set llama-server passes by default
 # (its --reasoning-preserve, on unless --no-reasoning-preserve) and scripts/serve_vllm.sh passes to vLLM.
@@ -84,6 +86,8 @@ def classify(prompt: str) -> tuple[str, dict]:
         return "keep", seen
     if seen["loop"] and not (seen["early"] or seen["early_final"]):
         return "last-turn", seen
+    if seen["loop"] and seen["early"] and not seen["early_final"]:
+        return "tool-turns", seen
     if not any(seen.values()):
         return "strip", seen
     return "other", seen
@@ -210,7 +214,7 @@ def preflight(server: str | None, base_url: str | None, model: str, field: str |
                             f"--default-chat-template-kwargs, see scripts/serve_vllm.sh)")
     if problems:
         msg = (f"REASONING HISTORY MISMATCH: {'; '.join(problems)}. Earlier assistant reasoning would be "
-               f"{'dropped' if observed in ('strip', 'last-turn', 'other') else 'kept'} in the agent's prompts. Fix the "
+               f"{'dropped' if observed in ('strip', 'last-turn', 'tool-turns', 'other') else 'kept'} in the agent's prompts. Fix the "
                f"template (LLAMA_CHAT_TEMPLATE / the server's chat template), its kwargs, or the row's REASONING_HISTORY; "
                f"REASONING_HISTORY_MODE=warn runs anyway.\nEnd of the rendered prompt:\n{prompt[-1500:]}")
         if mode == "warn":

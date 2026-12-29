@@ -19,7 +19,9 @@ BOARDS = {
                             # place of their base rows (scripts/build_index_json.py supersede).
                             "effort-nemo-tb21-pi", "effort-dsf-tb21-pi", "effort-qwen4-tb21-pi", "effort-inkling-tb21-pi",
                             # Unsloth Dynamic v3.5 Qwen4 quants (user, 2026-12-28 ~17:40): gated by SUITE_ROWS until published.
-                            "ud35-tb21-pi"],
+                            "ud35-tb21-pi",
+                            # New rows of 2026-12-29 (user, ~18:15: Hy4.1-flash GSQ-RCO, Gemma 4 31B): gated by SUITE_ROWS.
+                            "new1229-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None,
                  # Rows a rerun replaced on this board (and in the index, which reads this board's rows): NemoChonk Unsloth
                  # quants rerun with the GGUF's own chat template (nemo-q8-gt / nemo-q4-gt, published 2026-12-25); the
@@ -77,7 +79,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # UD-IQ2_XS: TB 2.1 ended 2026-12-29 ~12:00 (89/89 scored), DeepSWE 110/113 graded: published at the 12:38 check.
               # UD-IQ3_S (DeepSWE 111/113 graded with ud35-deepswe-pi-qwen4ud35-iq3s-fix, ended ~14:35) and UD-Q4_K_XL (DeepSWE
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
-              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set()}
+              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
+              # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published.
+              "new1229-tb21-pi": set()}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
@@ -156,7 +160,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -188,7 +192,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

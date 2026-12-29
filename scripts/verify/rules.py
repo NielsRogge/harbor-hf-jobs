@@ -109,6 +109,12 @@ AB_REST_REQUESTS = {
 UD35_ROWS = {k: "Unsloth Dynamic v3.5 Qwen4 quant: user request 2026-12-28 ~17:40"
              for k in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")}
 UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
+# New rows of 2026-12-29 (user request ~18:15: ISTA-DASLab Hy4.1-flash GSQ-RCO and Unsloth Gemma 4 31B quants, "after everything
+# queued now"; scripts/queue_suites.py NEW1229_ROWS): their AutomationBench attempt 1 (ab-pi-new1229) is user-approved while
+# they are unranked (2.2). Their tier "new1229" is the last in QUEUE_ORDER.
+NEW1229_ROWS = {k: "new row: user request 2026-12-29 ~18:15" for k in ("hy41gsq-iq2xxs", "hy41gsq-iq2s", "gemma4-q4kxl",
+                                                                        "gemma4-iq3xxs")}
+NEW1229_SUITES = ("ab-pi-new1229",)
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
@@ -154,7 +160,11 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
-               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"tb41"), ("requests", r"^rq-"))
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"tb41"), ("requests", r"^rq-"),
+               ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"))
+# "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
+# 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
+# suite (n1229-probe, priority) is in no tier, like the earlier probes.
 # 2026-12-29 ~17:15 (user, "Option 2 sounds good"): AutomationBench attempts 2 and 3 (ab-pi-rep2, then ab-pi-rep3) now launch
 # right after ab-pi-eff, BEFORE the effort reruns and the DeepSWE + TB 2.1 repeats, so most kept rows reach 3 AutomationBench
 # attempts by ~Dec 31; DeepSeek IQ1_S's max row (its effort reruns and repeats) waits and stays provisional at launch. Applied
@@ -169,8 +179,9 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # --- Reasoning effort (index v0.2; user 2026-12-27 ~20:45): each model ranked at the HIGHEST effort its developer officially
 # supports, every quant of a model at the same level. Per base model (models.yaml board base_model); the same table as
 # harbor_hf/reasoning_effort.py LEVELS (tests/test_reasoning_effort.py keeps them equal). Models without an effort setting
-# in their template (LFM3, Flint, Nanbeige, GigaChat4) are not listed and not checked (3.10); nor are rows in
-# harbor_hf/reasoning_effort.py NO_EFFORT_ROWS (neutrino2, user 2026-12-28: Neutrino-2 has no effort setting; not provisional).
+# in their template (LFM3, Flint, Nanbeige, GigaChat4; Gemma 4, whose top setting is thinking on) are not listed and not
+# checked (3.10); nor are rows in harbor_hf/reasoning_effort.py NO_EFFORT_ROWS (neutrino2, user 2026-12-28: Neutrino-2 has no
+# effort setting; not provisional).
 TOP_EFFORT = {
     "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
     "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
@@ -183,7 +194,7 @@ TOP_EFFORT = {
 ENGINE_RULES = (
     (r"^sabi15-", "LLAMA_BUILD_FILE", "loopres-cbe28bb", "Sabi-Noema 1.5 needs llama.cpp cbe28bb3c + the card's LoopRes patch"),
     (r"^hy41ag-", "LLAMA_BUILD_FILE", "hy41flash-6234f7e", "AngelSlim Hy4.1 GGUF needs llama.cpp PR #32517 (head 6234f7e)"),
-    (r"^hy41(acu?|agb)-", "LLAMA_BUILD_FILE", "b13681-1d113fe",
+    (r"^hy41(acu?|agb|gsq)-", "LLAMA_BUILD_FILE", "b13681-1d113fe",
      "Hy4.1 GGUFs on upstream llama.cpp b13681 (1d113fe; AtomicChat's tested build), not the image's b13119"),
     (r"^puli15", "VLLM_GIT_REF", "ae66c5e", "Puli 1.5 needs the patched vLLM (PR #75696) with Loyal's unpack/middleware"),
     (r"^puli15", "VLLM_UNPACK", "1", "Puli 1.5 packed weights need Loyal's unpack (VLLM_UNPACK=1)"),

@@ -389,6 +389,8 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
         return f"ab-pi-rest: {R.AB_REST_REQUESTS[row]}"
     if suite in R.UD35_SUITES and row in R.UD35_ROWS:
         return f"{suite}: {R.UD35_ROWS[row]}"
+    if suite in R.NEW1229_SUITES and row in R.NEW1229_ROWS:
+        return f"{suite}: {R.NEW1229_ROWS[row]}"
     for s, rows in R.TOP30_EXCEPTIONS.items():
         if suite != s:
             continue
@@ -670,6 +672,10 @@ def preflight_verdict(info: LogInfo, env: dict, age_min: float | None) -> tuple[
     if p.startswith("keep"):
         field = re.search(r"sent as (\w+)", p)
         return PASS, f"keep (earlier reasoning sent as {field.group(1) if field else '?'})"
+    if p.startswith("tool-turns") and (env.get("REASONING_HISTORY") or "").lower() == "tool-turns":
+        # Gemma 4 (2026-12-29): the most its official template keeps with preserve_thinking=true, and what the row expects
+        field = re.search(r"sent as (\w+)", p)
+        return PASS, f"tool-turns as the official template (earlier reasoning sent as {field.group(1) if field else '?'})"
     if p.startswith("not checked (fermion"):
         return INFO, "not checked: fermion has no prompt-rendering endpoint (offline render at the probe = keep)"
     if p.startswith("not checked (API"):
