@@ -4219,3 +4219,44 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
 - ud35: DeepSWE parts iq2xs-4, iq3s-4, q4kxl-1, q4kxl-4 still running; TB 2.1 iq2xs/iq3s/q4kxl running; AB iq2xs/iq3s/q4kxl
   running (launched 02:50-03:00); no ud35 TB 4.1 job yet.
 - Low scan: no rows under 5%, no cancellations.
+
+### 2026-12-29 06:38 UTC check (helper; AutomationBench board 0c334871; swaps 07:19 and 07:41, PRs #279 + #280)
+- verify at 06:39 (gpus+worth): PASS 14, WARN 2, FAIL 0. H200 50/50, RTX 15/15, 85% of slots busy (176/206 over 49 jobs), no idle
+  jobs or orphan sandboxes, stop list empty, QUEUE_ACK current. WARNs are the known ones: 2.6 slow serving (Sabi ~6 tok/s, Hy4.1
+  Uncensored, Flint), 2.7 dsf-iq1s-max ~362 GPU-h. H200 sat at 49/50 from 06:42 to 07:44: the next H200 specs were h200x2; the new
+  1-GPU fix specs filled it. Low-score scan: nothing under 5% at the rule's thresholds, no cancellations.
+- Pi npm incident (12-28 ~19:59, "Preinstalling pi@1.10.0" ETARGET/404), follow-up: a scan of the logs of every ended eval job
+  created 12-27 20:00 - 12-28 21:00 found more lost trials than the TB 2.1 repeats fixed at 00:38/02:08. Kept rows get fixes now
+  (PR #280, PI1228_FIX, fix tier; FIX_TASKS $S/pi1228_{rep2_deepswe,rep3_deepswe,effort_deepswe,effort_tb21}_fix.json, full
+  task names from the subset files since trial ids truncate them at 32 characters):
+  - nemo-q4-gt-max DeepSWE attempt 2 86/113 -> rep2top-deepswe-pi-fix (27 tasks); attempt 3 75/113 -> rep3top-deepswe-pi-fix (38).
+    That is why NemoChonk Q4 max's DeepSWE repeats are not on the board yet.
+  - effort DeepSWE: dsf-q2kxl-max 20, inkling-q4-xhigh 37 (parts 1/3/4; part 2 still running), nemogsq-iq2xxs-max 13 (parts 1-3;
+    part 4 still running), qwen4-piad-q8-xhigh 14 (effort-{dsf,inkling,nemo,qwen4}-deepswe-pi-fix{2,,2,3}).
+  - effort TB 2.1: nemogsq-iq2xxs-max 81/88 -> 8, qwen4-piad-q8-xhigh 78/88 -> 11 (effort-nemo-tb21-pi-fix2, effort-qwen4-tb21-pi-fix).
+  - Pruned/tied/dropped rows lost trials too (ablit-q2-xhigh, quasar-*, gsq-*, qwen4-q4/-q8/-iq1, tcap-q4km, nemogsq-iq2xs/iq3xxs
+    effort TB 2.1): no fix (no new work for them).
+  - NEXT CHECK: when inkling-q4-xhigh part 2 and nemogsq-iq2xxs-max part 4 end, check them for lost trials (fix_part=2 suite if
+    needed). Scan script: $S/c0638_1229/unscored.py.
+- $250 plan (PR #279): inferact-vllm's rq-rep3dsf-deepswe-pi-fix2 ended COMPLETED 29/29 scored, so the last held fix,
+  rq-rep3dsf-tb21-pi-fix__api-dsf-max (19 tasks), is released (RQ_REP_DSF_HELD now empty). primeintellect's
+  ab-pi-rep2__api-qwen4-xhigh2 ended 300/300 ($1.97) -> AB_API_DONE; ab-pi-rep3__api-qwen4-xhigh2 released. Both launched 07:20.
+  spend.py rc 0, $195.99 (DeepSWE fix-2 $28.23 for 29 tasks, under 2x). Still held: the two api-inkling-xhigh AB attempts.
+- Controller: 6b335ef886e388ed32e7a21d (07:19, swap_c0638_1229*.sh, 166 specs), then CONTROLLER 6b33643b07e612fe8670061d (07:41,
+  swap_c0638b_1229*.sh; dry 6b33640b86e388ed32e7ac8c). 173 specs, READY, "Sources retired", QUEUE_ACK 3403e5ec, livectl post ok.
+  - The c0638b run script edits $S/rebuild_submit_wt.sh in place (backup .bak-c0638b): one `for p in ...; do FIX_TASKS=... build
+    ...; done  # pi1228` line after the rep3top-tb21-pi-fix build, and the 8 suites right after rep3top-tb21-pi-fix in the submit
+    list; its legacy-view sed drops both. swap_c0638b_1229.sh: the effort-order filters now skip -fix2/-fix3 suites too.
+  - NEXT SWAPS: build on swap_c0638b_1229*.sh.
+- Publish: none. The only index change since 0348e41c would be DeepSeek API max attempt 3 (its DeepSWE fix-2 is in; TB 2.1 fix
+  running), which publishes only when complete. NemoChonk Q4 max's DeepSWE repeats wait for the fixes above. ud35 TB 2.1 still
+  running (iq2xs 58, iq3s 33, q4kxl 39 of 88 at 06:55), so no ud35 publish; their DeepSWE and AutomationBench attempt 1 are done.
+- AutomationBench board 0c334871 (parent 0348e41c, EFFORT_LABELS=1): Hy4.1-flash Uncensored AD-Q5_K-Q4_K joins (ab-pi-rest,
+  300/300, ended ~08:00); no other row changed; check_ab passed. flint-q4 attempt 1 at 282/300 (07:47, ETA ~09:00).
+- sabi15-q8 AutomationBench attempt 1 (6b31c15c): 164/300 at 07:47, ~3 tasks/h; its 48 h limit ends ~12-30 01:54, so it will end
+  near 215-220/300. NEXT CHECK after it ends: queue a fix suite for its unscored tasks (ab-pi-rest-fix pattern, kept row).
+- Index preview: not built. Attempt-1 AutomationBench is still missing for flint-q4 (282/300) and sabi15-q8 (164/300); the
+  other 32 kept ranked rows are covered (nvfp4, qwen4-piad-q8, inkling-q4 by their -xhigh runs).
+- Filler: H200 pending 349 GPU-h (7.0 h at 50) after the fixes, RTX 94.5 h. Candidates if it drops under ~6 h (not queued): TB 4.1
+  attempts 2-3 for dsfgsq-iq1m (#18, h200x2) and a TB 4.1 attempt at max for nemo-q4-gt-max (#8; its TB 4.1 rows are high or
+  tools-template runs). muse15ora-2p5 (#17) has no TB 4.1 result and its gap2-tb41-pi spec is neither pending nor live: check.
