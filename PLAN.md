@@ -4324,3 +4324,57 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
 - The code is behind a switch: `scripts/build_index_json.py --version v0.3` (default v0.2, byte-identical) and
   `scripts/space_index_v03.py` (pages read index.json's `meta.version`; with v0.2 they render exactly as now). Go-live steps:
   docs/INDEX_V03_SWITCH.md. Nothing uploaded.
+
+### 2026-12-29 12:38 UTC check (helper)
+
+- Verify (gpus, worth) ~12:45: PASS 10, WARN 4, FAIL 0. H200 49/50, RTX PRO 6000 15/15; one controller, 4 sources, not paused.
+  H200 pending ~190 GPU-h (3.8 h at 50), under the 8 h mark. dsf-iq1s-max needs ~362 GPU-h (WARN 2.7). Busy share not measured.
+- Space: two publishes, both with parent_commit and page_check before and after (the frontier charts show the known "no tip").
+  - e9400c3b (parent 68aa7da0):
+    - Qwen4 UD3.5 IQ2_XS (llama.cpp, xhigh) is new at #63, index 57.35.
+    - NemoChonk GSQ-RCO IQ2_XXS (high) TB 2.1 attempt 3 is complete; the row stays #27 at 70.1.
+    - The Nanbeige page note is added.
+  - b3d77aff:
+    - DeepSeek-V4.1-Flash GSQ-RCO IQ1_M at max is now the ranked row for that GGUF, at #18 with 72.85. The high row is an
+      unranked extra (PR #290: SUITE_ROWS; viz key PI-DSGSQ-IQ1_M-MAX in $S/viz/build_rows.py).
+    - Muse 1.5 Ora 2.5bpw TB 2.1 attempt 3 is complete: index 73.1 to 72.8.
+- Nanbeige (user decision, 12-29: "keep BF16 and add the page note"):
+  - BF16 (vLLM) stays the ranked row, and its GGUF quants stay pruned.
+  - Note text, in index.html DS_ROW_NOTES for the three Nanbeige4.3-3B rows (BF16, Q8_0, Q4_K_M), shown in their hover cards and
+    table notes: "Nanbeige4.3-3B is ranked on its BF16 weights served with vLLM. Nanbeige's own GGUF quants (Q8_0, Q4_K_M) score
+    lower (index 26.9 and 25.2 vs 32.0), mostly on DeepSWE. llama.cpp serves this architecture at only 6–8 tokens/s per request,
+    so many of their DeepSWE trials hit the agent time limit. On Terminal-Bench 2.1 the three are within about 4 points."
+  - scripts/space_index_v03.py still applies to the noted index.html and keeps the note.
+- PR #288:
+  - ud35-deepswe-pi-fix covers 4 qwen4ud35-iq3s DeepSWE tasks, priority, on RTX, with the kombu/pebble tasks on cpu-xl.
+  - SUITE_ROWS gains qwen4ud35-iq2xs.
+  - $250 plan: rep2 inkling AutomationBench is done ($3.59) and rep3 inkling is released. spend.py total $207.38; nothing is held.
+- Controller 6b33b3ad6653ff6ce528465b (13:21, swap_c1238_1229*.sh): 149 specs, READY, "Sources retired", QUEUE_ACK 142dd43e,
+  livectl and q8rep posts ok.
+  - The run script edits rebuild_submit_wt.sh in place (backup .bak-c1238). The legacy-view sed drops `# ud35fix` lines.
+  - The ud35 greps match 'build ud35-deepswe-pi |'. The first try failed when the new fix line made the count 2.
+  - NEXT SWAPS: build on swap_c1238_1229*.sh.
+- PR #289: the v0.3 builder now reads ab-pi-ud35 as an AutomationBench attempt-1 suite. Before, the ud35 rows showed as incomplete.
+- Index v0.3 preview (private, not published): $S/c1238_1229/preview/ (top20_diff.txt).
+  - 33 ranked rows; 12 have all 3 AutomationBench attempts.
+  - Top-20 versus the 09:38 preview: dsfgsq-iq1m (high) left, replaced by its max row, which waits for its own AB attempt 1.
+    Qwen4 FP8 (API, xhigh) entered at #20. Ora 2.5bpw slipped 0.2. Every other row is the same.
+  - Waiting on:
+    - (a) AB attempts 2-3 for the 21 kept rows that have fewer than 3. Most are pending on RTX behind the DeepSWE/TB work.
+    - (b) the max rows of dsf-q2kxl and dsf-iq1s.
+    - (c) sabi15-q8 AB attempt 1 (48 h limit ~01:54 12-30).
+- ud35:
+  - iq2xs is published.
+  - iq3s: DeepSWE 109/113 with the fix queued; TB 2.1 is still running.
+  - q4kxl: DeepSWE 112/113; TB 2.1 is still running.
+- dsf-q2kxl-max DeepSWE fix: 18 of 20 done at ~13:50.
+- nemo-q8-gt-max attempts 2-3 are running.
+- Low scan: nothing deferrable; no cancellations. gap3-tb41-pi__hy41acu-adq5q4 is very slow (6/50 at 12:50) and may hit 24 h.
+- AutomationBench board: dry run with EFFORT_LABELS=1 changed no rows, so nothing was uploaded.
+- Filler: the H200 queue is under 8 h. Candidates (not queued; ask the user): TB 4.1 attempts 2-3 for dsfgsq-iq1m, and a TB 4.1
+  attempt at max for nemo-q4-gt-max.
+- NEXT CHECK:
+  - Publish the dsf-q2kxl max row once its fix is graded.
+  - Publish ud35 iq3s and q4kxl when TB 2.1 reaches at least 85/88.
+  - Rank dsfgsq-iq1m-max in the v0.3 preview once ab-pi-eff ends.
+  - Handle the sabi15-q8 AB fix after 01:54.
