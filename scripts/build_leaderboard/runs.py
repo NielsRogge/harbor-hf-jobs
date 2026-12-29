@@ -71,7 +71,8 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # graded, the fix ended 20:18): published at the 2026-12-28 21:38 check.
               "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2", "swift-fp8-xhigh"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"},
               # Unsloth Dynamic v3.5 Qwen4 quants (queued 2026-12-28 ~18:00, user request): rows join as each is published.
-              "ud35-tb21-pi": set(), "ud35-tb41-pi": set()}
+              # UD-IQ2_XS: TB 2.1 ended 2026-12-29 ~12:00 (89/89 scored), DeepSWE 110/113 graded: published at the 12:38 check.
+              "ud35-tb21-pi": {"qwen4ud35-iq2xs"}, "ud35-tb41-pi": set()}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task

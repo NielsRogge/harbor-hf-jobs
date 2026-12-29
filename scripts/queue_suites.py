@@ -1116,6 +1116,19 @@ for _a in (2, 3):
     SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + SUITES["ab-pi-ud35"]["rows"]
 SUITES["ud35-tb41-pi"] = dict(SUITES["gap3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _UD35])
 UD35_SUITES = ("ud35-deepswe-pi", "ud35-tb21-pi", "ab-pi-ud35", "ud35-tb41-pi")
+# 2026-12-29 12:38 check: qwen4ud35-iq3s's DeepSWE first attempt (ud35-deepswe-pi-qwen4ud35-iq3s-1..4) ended at 109 of 113
+# graded, under the 110 a row needs: kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering and
+# pebble-durability-wait-apis (no trial: the sandbox deaths seen on these tasks before, so cpu-xl sandboxes as in
+# rq-deepswe-pi-fix) and yaegi-go-embed-directives (no trial). The 4 rerun as ud35-deepswe-pi-qwen4ud35-iq3s-fix (one job,
+# RTX PRO 6000 as the row, same serving and effort), read after the parts (runs.DEEPSWE_ATTEMPT1 "ud35"), FIX_TASKS
+# <scratchpad>/ud35_deepswe_fix.json. Fix tier (priority).
+SUITES["ud35-deepswe-pi-fix"] = dict(SUITES["ud35-deepswe-pi"], fix=True, fix_prefix="ud35-deepswe-pi", row_tasks=False,
+                                     max_part=53, priority=True,
+                                     rows=[r for r in SUITES["ud35-deepswe-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"],
+                                     env=SUITES["ud35-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                         f"{t}=cpu-xl" for t in ("kombu-single-active-consumer-priority",
+                                                                 "kombu-virtual-queue-dead-lettering",
+                                                                 "pebble-durability-wait-apis")))
 # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have my
 # OK)"): AutomationBench joins the index with equal weight, so every ranked API row needs it at its ranked effort, 3 attempts,
 # like the kept local rows. Ranked API rows of the live index.json (12-28 evening): api-dsf-max #2 (max), api-glm54 #31 (max,
@@ -1183,9 +1196,12 @@ AB_API_ORDER = {"primeintellect": ("ab-pi-api__api-dsf-max", "ab-pi-rep2__api-ds
 # next key is released: api-qwen4-xhigh2 attempt 3. Plan spend $195.99.
 # 2026-12-29 09:38 check: ab-pi-rep3__api-qwen4-xhigh2 ended COMPLETED with 300/300 tasks ($1.90 at list), so primeintellect's
 # next key is released: api-inkling-xhigh attempt 2. Plan spend $203.78.
+# 2026-12-29 12:38 check: ab-pi-rep2__api-inkling-xhigh ended COMPLETED 300/300 ($3.59) -> AB_API_DONE; primeintellect had no
+# running job, so its last held key, ab-pi-rep3__api-inkling-xhigh, is released (spend.py rc 0, $207.38). Nothing is held now.
 AB_API_DONE = ("ab-pi-rep2__api-glm54", "ab-pi-api__api-dsf-max", "ab-pi-rep3__api-glm54", "ab-pi-rep2__api-dsf-max",
-               "ab-pi-rep3__api-dsf-max", "ab-pi-rep2__api-qwen4-xhigh2", "ab-pi-rep3__api-qwen4-xhigh2")
-AB_API_RELEASED = ("ab-pi-rep2__api-inkling-xhigh",)
+               "ab-pi-rep3__api-dsf-max", "ab-pi-rep2__api-qwen4-xhigh2", "ab-pi-rep3__api-qwen4-xhigh2",
+               "ab-pi-rep2__api-inkling-xhigh")
+AB_API_RELEASED = ("ab-pi-rep3__api-inkling-xhigh",)
 AB_API_HELD = tuple(k for ks in AB_API_ORDER.values() for k in ks if k not in AB_API_RELEASED + AB_API_DONE)
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
