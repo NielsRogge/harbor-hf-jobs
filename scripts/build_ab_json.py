@@ -66,7 +66,10 @@ API_PRICES = {("zai-org/GLM-5.4", "modal"): (1.40, 0.26, 4.40),
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
 # ab-pi-eff (2026-12-28 15:38 check): top-effort reruns of rows whose AutomationBench ran at high; once done, each REPLACES its
 # high row (queue_suites.EFFORT_BASE) on the board, as the index ranks a row at its top effort.
-EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff")
+EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff", "ab-pi-nfp")
+# EXTRA_SUITES whose rows join one by one, as each is published (as runs.SUITE_ROWS): ab-pi-nfp is Mistral 5 Flash Preview's
+# AutomationBench (api-nemoflash-preview, 2026-12-29); add the row at the check that publishes its DeepSWE and TB 2.1 rows.
+SUITE_ROWS = {"ab-pi-nfp": set()}
 EFFORT_SUITE = "ab-pi-eff"
 # EXTRA_SUITES rows kept off the board until the user decides (PLAN.md 00:38 / 03:38 notes, 2026-12-28): the xhigh run may
 # use other weights than its high row (unpinned GGUF revision) and its sampling is unresolved.
@@ -83,7 +86,7 @@ def rows_spec(extra: bool = True):
         have = {k for k, _, _ in out}
         for suite in EXTRA_SUITES:
             for e in suite_entries(suite):
-                if e["key"] not in have and e["key"] not in HOLD_ROWS:
+                if e["key"] not in have and e["key"] not in HOLD_ROWS and e["key"] in SUITE_ROWS.get(suite, {e["key"]}):
                     have.add(e["key"])
                     out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"]))
     return out

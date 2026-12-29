@@ -21,7 +21,10 @@ BOARDS = {
                             # Unsloth Dynamic v3.5 Qwen4 quants (user, 2026-12-28 ~17:40): gated by SUITE_ROWS until published.
                             "ud35-tb21-pi",
                             # New rows of 2026-12-29 (user, ~18:15: Hy4.1-flash GSQ-RCO, Gemma 4 31B): gated by SUITE_ROWS.
-                            "new1229-tb21-pi"],
+                            "new1229-tb21-pi",
+                            # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
+                            # gated by SUITE_ROWS until its runs are complete and published.
+                            "nfp-tb21-pi"],
                  runs=lambda k: [f"tb21-pi-{k}", f"tb21-pi-{k}-fix"], r2=None,
                  # Rows a rerun replaced on this board (and in the index, which reads this board's rows): NemoChonk Unsloth
                  # quants rerun with the GGUF's own chat template (nemo-q8-gt / nemo-q4-gt, published 2026-12-25); the
@@ -83,7 +86,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
               "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
               # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published.
-              "new1229-tb21-pi": set()}
+              "new1229-tb21-pi": set(),
+              # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50, due ~12-30 05:00. Add the row
+              # here at the check that publishes it (TB 2.1 >= 85/88, DeepSWE >= 110/113); until then it is on no board or index.
+              "nfp-tb21-pi": set()}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
