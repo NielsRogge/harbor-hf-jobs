@@ -18,12 +18,13 @@ Reported:
 
 KV presets are f16 KV per token from each model's config.json, plus fixed per-request state:
   qwen4-35b-a3b    10 of 40 layers full attention, 2 KV heads x 256: 20 KiB/token, + sparse-attention
-                   indexer (~640 B/token) + Gated DeltaNet state of the 30 linear layers (~0.1 GB)
-  inkling-2-mini   4 global layers of 24, 8 KV heads x 128: 16 KiB/token, + 20 sliding layers x 1,024 tokens
+                   indexer keys (5 KiB/token) + Gated DeltaNet state of the 30 linear layers (~0.1 GB)
+  inkling-2-mini   looped: layers 6-17 of 24 run 3 times, each pass with its own cache = 48 slots, 8 of them global,
+                   8 KV heads x 128: 32 KiB/token, + 40 sliding slots x 1,536 cells
   qwen3.8-27b      16 of 64 layers full attention, 4 KV heads x 256: 64 KiB/token, + DeltaNet state
   qwen3.8-27b-mtp  the same plus the MTP draft layer's KV (4 KiB/token)
   flint-v1.1       14 of 49 layers full attention, 4 KV heads x 128: 28 KiB/token, + 35 sliding layers x 513 tokens
-  qwen3.8-flash-next  12 of 48 layers sparse attention, 2 KV heads x 256: 24 KiB/token, + indexer (3 KiB/token)
+  qwen3.8-flash-next  12 of 48 layers sparse attention, 2 KV heads x 256: 24 KiB/token, + indexer keys (6 KiB/token)
                    + Gated DeltaNet state of the 36 linear layers; its n-gram table is an input tensor
   muse-glimmer-30b 13 of 52 layers global, 2 KV heads x 128: 13 KiB/token (use --ctx 131072, its maximum),
                    + 39 sliding layers x 2,048 tokens
@@ -31,6 +32,8 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   sabi-noema-1.5   Qwen3.8-27B with LoopRes R=2: layers 16-47 run twice with their own KV and DeltaNet state, so
                    16 + 8 = 24 full-attention layers x 4 KV heads x 256: 96 KiB/token (25.8 GB at 262k), + the state of
                    48 + 24 = 72 DeltaNet layers (patched llama.cpp: n_layer_mem() KV layers)
+The qwen4, flash-next and inkling presets match llama-fit-params b13638 (Space discussion 83). For a new base model, check the
+preset the same way: its context figure at `-c 262144 -np 1`, on a sparse file with the GGUF's header, needs no weights.
 Use --kv-gb to give the KV cache directly for other models.
 """
 import argparse
@@ -42,12 +45,12 @@ from huggingface_hub.utils import build_hf_headers
 
 # (bytes per token, fixed bytes per request)
 KV_PRESETS = {
-    "qwen4-35b-a3b": (20480 + 640, 0.1e9),
-    "inkling-2-mini": (16384, 20 * 1024 * 8 * 128 * 2 * 2),
+    "qwen4-35b-a3b": (20480 + 10 * 512, 0.07e9),
+    "inkling-2-mini": (8 * 8 * 128 * 2 * 2, 40 * 1536 * 8 * 128 * 2 * 2),
     "qwen3.8-27b": (65536, 0.15e9),
     "qwen3.8-27b-mtp": (65536 + 4096, 0.15e9),
     "flint-v1.1": (14 * 4 * 128 * 2 * 2, 35 * 513 * 4 * 128 * 2 * 2),
-    "qwen3.8-flash-next": (12 * 2 * 256 * 2 * 2 + 12 * 128 * 2, 0.15e9),
+    "qwen3.8-flash-next": (12 * 2 * 256 * 2 * 2 + 12 * 512, 0.12e9),
     "muse-glimmer-30b": (13 * 2 * 128 * 2 * 2, 39 * 2048 * 2 * 128 * 2 * 2),
     "nanbeige4.3-3b": (2 * 22 * 8 * 128 * 2 * 2, 0),
     "sabi-noema-1.5": (24 * 4 * 256 * 2 * 2, 0.15e9 * 72 / 48),
