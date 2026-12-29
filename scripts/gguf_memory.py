@@ -5,17 +5,16 @@ from tensor headers alone (HTTP range requests, zero weight downloads).
   python scripts/gguf_memory.py unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_XL
   python scripts/gguf_memory.py ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF RCO-IQ2_S- --extra ngram/Qwen4-35B-A3B-ngram-BF16.gguf
   python scripts/gguf_memory.py nvidia/Qwen4-35B-NVFP4 --safetensors --kv qwen4-35b-a3b
-  python scripts/gguf_memory.py ThalientLabs/DeepSeek-V4.1-Flash-SubFP4 --safetensors --cpu-embed --fp8-lm-head --kv deepseek-v4.1-flash
   python scripts/gguf_memory.py ThalientLabs/Muse-Glimmer-1.5-30B-SubFP4 --safetensors --cpu-embed --kv muse-glimmer-1.5-e8-k4v2
 
 Reported:
   core        weights loaded on the GPU (excluding vision/MTP when text-only, and CPU-offloaded tables)
-  input       CPU-offloaded embedding/n-gram/Engram tables (system RAM; counted in unified memory)
+  input       CPU-offloaded embedding / per-layer n-gram tables (system RAM; counted in unified memory)
   min VRAM    core + KV cache at --ctx tokens for one request + --overhead (compute buffers, CUDA/Metal context)
   min unified min VRAM + input. macOS lets the GPU use about 75% of RAM by default, so a Mac needs about
               a third more RAM than this.
 
-KV presets are f16 KV per token from each model's config.json (or measured compressed MLA for DeepSeek-V4.1),
+KV presets are f16 KV per token from each model's config.json (or SubFP4 compressed E8-KV where noted),
 plus fixed per-request state:
   qwen4-35b-a3b      10 of 40 layers full attention, 2 KV heads x 256: 20 KiB/token, + sparse-attention
                      indexer (~640 B/token) + Gated DeltaNet state of the 30 linear layers (~0.1 GB)
@@ -35,7 +34,6 @@ plus fixed per-request state:
   muse-glimmer-1.5-e8-k4v2     SubFP4 v0.6.0 E8-KV (106 B/head/tok global + 39 SWA BF16 x 2,048 + 2.38 MB/L side-state): 0.835 GB @ 262k
   muse-glimmer-1.5-e8-k2v2     SubFP4 v0.6.0 E8-KV QJL (84 B/head/tok global + 39 SWA BF16 x 2,048 + 3.43 MB/L side-state): 0.699 GB @ 262k
   muse-glimmer-1.5-e8-k2v2-qjl alias for muse-glimmer-1.5-e8-k2v2 (0.699 GB @ 262k)
-  deepseek-v4.1-flash      compressed MLA (ratio 2, 4 KV source layers, 128-tok SWA): ~0.9 GB measured @ 262,144 tokens
 Use --kv-gb to give the KV cache directly for other models.
 """
 import argparse
@@ -61,7 +59,6 @@ KV_PRESETS = {
     "muse-glimmer-1.5-e8-k4v2": (13 * 2 * 106, 39 * 2048 * 2 * 128 * 2 * 2 + 13 * 2377728),  # 0.835 GB @ 262,144
     "muse-glimmer-1.5-e8-k2v2": (13 * 2 * 84, 39 * 2048 * 2 * 128 * 2 * 2 + 13 * (2377728 + 1054720)),  # 0.699 GB @ 262,144
     "muse-glimmer-1.5-e8-k2v2-qjl": (13 * 2 * 84, 39 * 2048 * 2 * 128 * 2 * 2 + 13 * (2377728 + 1054720)),  # 0.699 GB @ 262,144
-    "deepseek-v4.1-flash": (3320, 0.03e9),  # 0.90 GB @ 262,144 tokens (matches build_rows.py KV_GB)
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}
@@ -153,8 +150,7 @@ def safetensors_tensor_sizes(url):
     return out
 
 
-def classify_safetensor(name, *, include_vision=False, include_mtp=False, cpu_embed=False,
-                        offload_engram=True):
+def classify_safetensor(name, *, include_vision=False, include_mtp=False, cpu_embed=False):
     """Classify a safetensors tensor into 'skip', 'input' (CPU/RAM), or 'core' (GPU VRAM)."""
     low = name.lower()
     if not include_vision and (
@@ -171,10 +167,8 @@ def classify_safetensor(name, *, include_vision=False, include_mtp=False, cpu_em
         return "skip"
     if not include_mtp and (low.startswith("mtp.") or ".mtp." in low or ".mtp_block." in low):
         return "skip"
-    if offload_engram and (
-        ".engram.embed." in low
-        or ".engram.embed_tokens." in low
-        or "per_layer_token_embd" in low
+    if (
+        "per_layer_token_embd" in low
         or ".ple_embedding." in low
         or ".ngram_embedding." in low
     ):
@@ -201,13 +195,11 @@ def main():
     ap.add_argument("--safetensors", action="store_true",
                     help="compute memory from safetensors shard headers (for vLLM / ExLlamaV3 checkpoints)")
     ap.add_argument("--include-vision", action="store_true", help="include vision tower weights (safetensors)")
-    ap.add_argument("--include-mtp", action="store_true", help="include MTP / DSpark draft weights (safetensors)")
+    ap.add_argument("--include-mtp", action="store_true", help="include MTP draft weights (safetensors)")
     ap.add_argument("--cpu-embed", action="store_true",
                     help="count input token embeddings in system RAM (`--cpu-embed`, matching llama.cpp token_embd)")
     ap.add_argument("--fp8-lm-head", action="store_true",
                     help="account for on-load per-row FP8 E4M3 lm_head quantization (halves BF16 lm_head VRAM)")
-    ap.add_argument("--no-engram-offload", action="store_true",
-                    help="count Engram / PLE n-gram tables in GPU VRAM instead of system RAM")
     ap.add_argument("--extra", action="append", default=[], help="another file of the repo to count (e.g. a shared n-gram shard)")
     ap.add_argument("--kv", default="qwen4-35b-a3b", choices=sorted(KV_PRESETS))
     ap.add_argument("--kv-gb", type=float, help="KV cache in GB, overriding --kv")
@@ -233,7 +225,6 @@ def main():
                     include_vision=a.include_vision,
                     include_mtp=a.include_mtp,
                     cpu_embed=a.cpu_embed,
-                    offload_engram=not a.no_engram_offload,
                 )
                 if bucket == "skip":
                     cat["skipped"] += nbytes
