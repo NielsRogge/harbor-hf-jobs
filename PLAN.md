@@ -4282,3 +4282,36 @@ USER (~20:10): "yes, merge #261 with those changes and deploy".
   the attempt-2 TB 2.1 spec, and 21 ahead of the attempt-3 DeepSWE parts.
 - Estimate: ~80 H200-h in all (~40 per attempt, from nemo-q4-gt-max's 32.7 H200-h DeepSWE plus TB 2.1; Q8 is a bit
   slower). Expected launches: attempt 2 ~09:30-11:30 UTC, attempt 3 ~12:00-16:00 UTC, as H200s free up.
+
+### 2026-12-29 09:38 UTC check (helper; Space fc82e60f; swap 10:18, PR #285)
+- verify at 09:40 (gpus+worth): PASS 13, WARN 3, FAIL 0. H200 50/50, RTX 15/15, 83% of slots busy (175/210 over 51 jobs), no idle
+  jobs. WARNs: 2.2 effort twins (dsf-q2kxl-max, inkling-q4-xhigh, nemogsq-iq2xxs-max, qwen4-piad-q8-xhigh) not ranked yet, running
+  only; 2.6 slow serving (Sabi ~5-6 tok/s, Hy4.1 Uncensored TB 4.1, Flint); 2.7 dsf-iq1s-max ~362 GPU-h. Queue depth before the
+  swap: H200 355 GPU-h (7.1 h at 50), RTX 88.9 h. Setup verify before the publish: PASS 7, WARN 2 (3.7, 3.10), FAIL 0.
+- Space publish fc82e60f (parent ae33b158; index.json + ties.json only): DeepSeek-V4.1-Flash FP8 (API, max) attempt 3 complete
+  (rep3 DeepSWE fix-2 29/29, rep3 TB 2.1 fix 19/19). Index over 3 attempts: 82.15 -> 83.7 (DeepSWE 77.9 -> 79.9, TB 2.1
+  86.4 -> 87.5), still #1, tied with #2 (+2.3, -1.3 to +5.9), first ahead of #3. build_index_json --compare: no other row
+  changed. Memory guard ok; page_check local and live ok. The DeepSeek API price stays at inferact's list price.
+- $250 plan (PR #285): primeintellect's ab-pi-rep3__api-qwen4-xhigh2 ended 300/300 ($1.90) -> AB_API_DONE; ab-pi-rep2__api-inkling-xhigh
+  released, launched 10:19 (6b338930). inferact-vllm: rq-rep3dsf-tb21-pi-fix ended COMPLETED 19/19 scored ($5.90); inferact's
+  plan work is done. spend.py rc 0, $203.78. Still held: ab-pi-rep3__api-inkling-xhigh.
+- Stop list rev 142dd43e (ab-pi-rep2/rep3__tcap-nvfp4-xhigh) folded into OFF_KEYS as STOP_1229 (PR #285).
+- Controller: CONTROLLER 6b3388f55a1feff1998fc4d3 (10:18, swap_c0938_1229*.sh; dry 6b3388c7). 162 specs, READY, "Sources retired",
+  QUEUE_ACK 142dd43e, livectl post ok, request ~165 KiB. swap_c0938_1229.sh: prune assertion counts STOP_1229 as off, plan250
+  assertions updated, c0938 stop-fold check. The run script's q8rep post check accepts live/completed (attempt 2 launched).
+  - NEXT SWAPS: build on swap_c0938_1229*.sh.
+- PI1228 scan: inkling-q4-xhigh effort DeepSWE part 2 (28/28 scored) and nemogsq-iq2xxs-max part 4 (28/28) lost no trials: no
+  fix_part=2 suite needed.
+- Index preview (private, not published): $S/c0938_1229/preview/ (build_preview.py). All 33 kept ranked rows but sabi15-q8 have
+  AutomationBench attempt 1 (user: "You can leave it out" for sabi15-q8).
+- nemo-q8-gt-max: attempt 2 running (DeepSWE parts 1-4, TB 2.1); attempt 3 DeepSWE part 1 and TB 2.1 launched ~10:15.
+- dsf-q2kxl-max: DeepSWE fix (effort-dsf-deepswe-pi-fix2) running since 08:57 (5 of 20 done at ~10:20); publish its max row once
+  graded. Its max AutomationBench (ab-pi-eff) and attempts 2/3 are running too; dsf-iq1s-max and dsfgsq-iq1m-max likewise.
+- ud35: TB 2.1 iq2xs 84, iq3s 57, q4kxl 65 of 88; no ud35 publish yet.
+- Low scan: nothing under the defer thresholds; no cancellations.
+- Filler: H200 queue under 8 h (7.1 h). Candidates (not queued): TB 4.1 attempts 2-3 for dsfgsq-iq1m, a TB 4.1 attempt at max for
+  nemo-q4-gt-max.
+- AutomationBench board 68aa7da0 (EFFORT_LABELS=1): the three finished Flint rows join (Q8_0, UD-Q4_K_XL, UD-IQ1_M); no other row
+  changed; check_ab passed. Slip: a first run without EFFORT_LABELS=1 went up as 5c0fcc58 (every row labelled "default") and was
+  replaced ~4 min later by 68aa7da0. publish_ab.sh does not set EFFORT_LABELS itself: always run it as
+  `EFFORT_LABELS=1 bash $S/abboard/publish_ab.sh`.
