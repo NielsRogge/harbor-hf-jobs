@@ -938,6 +938,12 @@ for _a in (2, 3):
         _eff = {k: (s, p) for f in ("nemo", "dsf") for k, s, p in SUITES[f"effort-{f}-{_b}-pi"]["rows"]}
         SUITES[f"rep{_a}top-{_b}-pi"] = dict(SUITES[f"effort-nemo-{_b}-pi"], priority=False, job_prefix=f"rep{_a}-{_b}-pi",
                                              rows=[(k, *_eff[k]) for k in REPEAT_TOP30_EFF])
+# 2026-12-29 00:38 check: nemo-q4-gt-max's 2nd TB 2.1 attempt (rep2-tb21-pi-nemo-q4-gt-max) ended with 67 of 88 scored: 22
+# trials failed "Preinstalling pi@1.10.0" on an npm registry 404 (~19:59 UTC 12-28, transient; later trials installed fine),
+# below the 85 the board needs. The 22 rerun as rep2-tb21-pi-nemo-q4-gt-max-fix (read after the attempt), same serving and
+# effort as the attempt (rep2top-tb21-pi), FIX_TASKS <scratchpad>/rep2top_tb21_fix.json. Fix tier (priority).
+SUITES["rep2top-tb21-pi-fix"] = dict(SUITES["rep2top-tb21-pi"], fix=True, fix_prefix="rep2-tb21-pi", priority=True,
+                                     rows=[r for r in SUITES["rep2top-tb21-pi"]["rows"] if r[0] == "nemo-q4-gt-max"])
 # 2026-12-28 12:38 check: api-dsf-max's repeat parts launched 11:56 on code before PR #222 (Pi's provider-429 retries) and lost
 # about half their trials to upstream 429s (ungraded). The tasks the finished parts left unscored rerun on current code, as the
 # boards read them: rep2-deepswe-pi-api-dsf-max-fix (attempt 2, part 1: 30 tasks, FIX_TASKS rep2dsf_deepswe_fix.json) and
