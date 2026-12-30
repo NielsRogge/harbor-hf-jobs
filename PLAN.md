@@ -5191,3 +5191,25 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   - Qwen4 TB 4.1 attempt-1 fix (needs sign-off);
   - build_speed_json hidden-rows fix;
   - rep3-tb41-pi__muse15meta-nvfp4.
+
+### 2026-12-30 ~11:10 UTC: DeepSeek API (max) on TB 4.1 via primeintellect (helper; user ~09:55 "yes we can run DeepSeek API on TB 4.1 via primeintellect")
+
+- PR #340 (merged 44329f3d): api-dsf-max's TB 4.1 specs (apitop-tb41-pi, rep2/rep3apitop-tb41-pi) use primeintellect, as its
+  AutomationBench runs (queue_suites APITOP_TB41_PROVIDER, from AB_API_PROVIDER): same model, effort max, Pi, list
+  $0.12 in / $0.0024 cached / $0.48 out per M. 6 requests per job, the AutomationBench specs' value, not the 4 it used on
+  inferact-vllm. Its DeepSWE / TB 2.1 specs keep inferact-vllm. The TB 4.1 board's serving field reads PROVIDER from these
+  specs, so the row shows "PrimeIntellect via HF router". It stays gated (SUITE_ROWS["apitop-tb41-pi"] empty) until attempt 1
+  has >= 48/50 scored and its job has ended.
+- Launched by hand from main 44329f3d (gpu_queue.launch on the built specs; cpu-basic, TRACES_REPO OpenEvals/terminal-bench-
+  harbor-traces, JOB_TIMEOUT 48h, the 50-task subset), not in any controller's queue:
+  - attempt 1 (10:11): apitop-tb41-pi-api-dsf-max 6b34d8d7d7c8c7969f52b565;
+  - attempts 2-3 (11:07, after 11 tasks of attempt 1): rep2-tb41-pi-api-dsf-max 6b34e5f662d8b2d468cf1d5e, rep3-tb41-pi-api-dsf-max
+    6b34e5f6d7c8c7969f52c85f.
+- Spend, measured at 11:07: 11 tasks, 65M in / 1.5M out = $1.17 at list (96% cached assumed, as spend.py; the traces carry no
+  cached count). Projected from api-dsf's earlier TB 4.1 attempts' tokens on the same 11 tasks: $8-13 per attempt at 96% cached,
+  $11-18 at 90%. So ~$24-38 for the three attempts ($35-55 at 90%), under the $60 cap. Early score: 3/11 scored, no errors.
+  No 429s so far. Qwen4 xhigh's three TB 4.1 jobs share primeintellect (16 requests each).
+- NEXT CHECK: paid API rows are skipped by auto-rerun. Rerun sandbox deaths and 429s as fix runs (tb41-pv-api-dsf-max-fix for
+  attempt 1, rep<n>-tb41-pi-api-dsf-max-fix for the others). Publish the row by adding api-dsf-max to
+  runs.SUITE_ROWS["apitop-tb41-pi"] once attempt 1 is >= 48/50 scored and ended. Stop the jobs if the measured spend heads
+  past $60.
