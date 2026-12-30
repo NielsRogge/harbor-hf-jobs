@@ -5318,6 +5318,9 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
 - Boards: these rows are hidden at the filter level with the generated comparison as hover text (`hidden_vs`, rendered by
   `scripts/space_hidden_vs.py`). `hidden.lower_effort` hides, per board, every row whose quant has a higher-effort row with
   a score there (user ~09:50 top-effort rule). `TWIN_KEEP` is empty.
+- Done ~15:00-15:25: controller 6b351ca0 (swap_keep1230_1230_run.sh; READY 161, request ~177 KiB, H200 50/50, RTX 15/15);
+  stop entries of the seven rows and the ud35 TB 4.1 key removed (folded; row muse15-nvfp4 stays). Space 5f3d73f2. PR #359:
+  on the DeepSWE and speed boards a lower-effort row the index shows stays shown (the page builds index rows on DeepSWE rows).
 
 ### 2026-12-30 ~14:50 UTC: column-chart names no longer overlap (helper; Space bfe4b34b then 072b498e)
 
