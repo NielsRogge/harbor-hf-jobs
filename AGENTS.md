@@ -108,3 +108,6 @@ This cap is permanent, with no end date:
 See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state of past runs).
 Runs execute committed code (`scripts/launch_job.sh` ships `GIT_REF`), so commit before
 launching.
+
+Leaderboard rules (what is shown, hidden, ranked, queued) live in `docs/LEADERBOARD_RULES.md`; change them only with the
+user's approval and update that file in the same PR.

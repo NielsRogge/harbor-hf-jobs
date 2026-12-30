@@ -1,0 +1,156 @@
+# Leaderboard rules
+
+The rules in force today for the [Local LLM Leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard):
+what is shown, hidden, ranked and queued. History and evidence stay where they were decided: PLAN.md (recent notes),
+[docs/plan_archive/](plan_archive/) (older notes) and the pull requests named below. The design and evidence behind the
+index are in [intelligence_index.md](intelligence_index.md).
+
+These rules change only with the user's approval. Change this file in the same PR as the code, and log the decision in
+PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/skills/verify/RULES.md`),
+`scripts/build_leaderboard/hidden.py`, `scripts/queue_suites.py` and `scripts/build_index_json.py`.
+
+## 1. Index
+
+| Version | Index = | Status |
+|---|---|---|
+| **v0.2** (live) | (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi | on the Space since 2026-12-28 |
+| **v0.3** | (DeepSWE-113 + Terminal-Bench 2.1 + AutomationBench-300) / 3, equal weights, all with Pi | ready behind a switch; goes live once, around 2026-12-31, only after the user confirms |
+
+- v0.3 bars show **run-to-run** 95% intervals on the fixed tasks; the task-sampling intervals stay in the hover card
+  (user 2026-12-29 ~21:20, PR #313). Go-live steps: [INDEX_V03_SWITCH.md](INDEX_V03_SWITCH.md).
+- v0.3 launches when (a) every ranked row has its AutomationBench attempts (up to 3), (b) the DeepSeek-V4.1-Flash max
+  rows are ranked (dsf-q2kxl-max, dsfgsq-iq1m-max, dsf-iq1s-max), and (c) Sabi-Noema Q8_0's AutomationBench attempt 1 is
+  complete (PLAN.md readiness lists; user approved bringing it forward to ~Dec 31, 2026-12-30 ~08:05).
+- **PLE** is in no index, and its board is off the page (user 2026-12-30 ~09:50; `ple.json` stays on the Space). PLE runs
+  are paused (user 2026-12-18 ~18:10).
+- **Terminal-Bench 4.1** is a separate board (50-task subset, 2 attempts), not in the index. It runs only for rows with
+  TB 2.1 >= 20% (2026-12-25 20:10).
+- API rows are references: ranked and drawn grey, never a GPU run, never dropped by the keep rule (a lower-effort API row
+  is hidden like any other, section 3).
+
+## 2. Inclusion: charts and index
+
+User, 2026-12-30 ~13:45 UTC: "we should always add them to the individual charts once evals are in, and to the index once
+all benchmarks that the index requires are in" (PR #352).
+
+- **Charts**: a row that is not hidden is drawn on a benchmark's board and charts as soon as it has a complete score there.
+  The page has no top-30 cutoff.
+- **Index**: a row is ranked only once every benchmark the published index needs is complete (v0.2: DeepSWE + TB 2.1;
+  v0.3: + AutomationBench attempt 1). Until then `build_index_json` lists it as unranked "incomplete", which the page does
+  not draw.
+- **Complete** means: DeepSWE >= 110 of 113 tasks graded, TB 2.1 >= 85 of 88 (install-windows-3.11 is left out for
+  everyone), AutomationBench 300 of 300, TB 4.1 >= 48 of 50 on the first attempt. A repeat counts under the same thresholds.
+- **Attempts**: up to 3 per benchmark; a task's score is its mean over the attempts that graded it. The benchmark boards
+  show attempt 1; the index uses every complete attempt.
+
+## 3. Reasoning effort
+
+Every model is ranked at the highest reasoning effort its developer officially supports, every quant of a model at the
+same level (user 2026-12-27 ~20:45; `rules.TOP_EFFORT` = `harbor_hf/reasoning_effort.py` LEVELS): Qwen4 and fine-tunes,
+Inkling 2 Mini, Muse Glimmer 1.5 and Qwen3.8 at xhigh; NemoChonk, DeepSeek-V4.1-Flash and GLM-5.4 at max; Hy4.1 at high;
+Gemma 4 with thinking on (no levels). Each row's name says its level.
+
+- A lower-effort row is provisional until its top-effort twin lands; the twin is then ranked and the lower-effort row is
+  hidden on every board where the twin has a score (`hidden.lower_effort`; twins: `queue_suites.EFFORT_BASE`).
+- Every job with `REASONING_EFFORT` runs the effort preflight in FAIL mode.
+
+## 4. Which quants are kept, which are hidden
+
+User, 2026-12-30 ~14:00 ("Update the rules of what to keep vs what to hide based on this", after "keep Q4_K_XL and drop
+MXFP4" for NemoChonk) and ~14:52 ("Yes you can apply them"). Implemented in `harbor_hf/keep_rule.py` (candidates only;
+evidence in `scripts/build_leaderboard/keep_evidence.json`); details and the command in [KEEP_RULE.md](KEEP_RULE.md).
+
+1. **Same weights family**: rows are grouped by base model, whoever made the quant (official release, Unsloth, AtomicChat,
+   ISTA-DASLab, ...) and whatever the engine, and compared at their ranked effort.
+2. **A smaller quant that ties or beats a larger one wins.** Ties are the paired task bootstrap of `harbor_hf/ties.py`
+   (same draws for both rows, 95% interval of larger minus smaller, over the index and each benchmark): the larger quant is
+   a candidate when a smaller kept quant is tied with it or better on the index and not significantly worse on any
+   benchmark. Size is weights GB.
+3. **Within 5% of size** the quants count as the same size: prefer more completed attempts, then llama.cpp, then the
+   official release (the module applies the first two).
+4. **A larger quant is kept only if significantly better** than every smaller kept quant of its family (a fixed point over
+   the kept set: only a kept row can make another a candidate).
+5. **Fine-tunes** (Uncensored, ThinkingCap, Swift, pi-adapted, ...) are their own group, and a fine-tune row is also a
+   candidate when it is **no better than a kept quant of its base model** that is no larger (within 5%). A fine-tune row
+   smaller than every kept base quant stays, as a memory-frontier point.
+6. **Exceptions**, never candidates (flagged instead): API rows; user-requested rows (Meta's Muse NVFP4, Unsloth Dynamic v3.5
+   Qwen4, Hy4.1-flash Uncensored, Loyal Puli 1.5, Nanbeige BF16, Gemma 4, Hy4.1 GSQ; `keep_rule.EXCEPTIONS`); the
+   DeepSeek-V4.1-Flash max rows of launch condition (b).
+7. **Dropping a row is the user's decision.** The module and the checks only report candidates. An approved drop goes into
+   `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop list, then `OFF_KEYS` at the next swap.
+   First batch (2026-12-30): NemoChonk MXFP4 max and six more (`KEEP_1230_ROWS`).
+
+The same decision applies on every board (DeepSWE, TB 2.1, TB 4.1, AutomationBench, index, speed), so a model shows the same
+quants everywhere (PR #334). On each board a row is also hidden when the same quant at a higher reasoning effort has a score
+there (label "lower effort"). Older decisions that still stand: lossless copies of an official release are hidden (Unsloth's
+NemoChonk UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far below its UD-Q4_K_XL (PR #348).
+
+## 5. Hidden levels
+
+`scripts/build_leaderboard/hidden.py` moves hidden rows to each file's `hidden_rows` with `hidden_reason`, `hidden_label`,
+`hidden_level` and `hidden_from`. Data and scores are kept; `unhide()` restores them for scripts that read a published file.
+
+- **filter**: off the default view of every table and chart. The page's "Show hidden quants" toggle shows them muted, with
+  a short label ("tied with a smaller quant", "worse than a smaller quant", "lower effort", "8-bit not better than 4-bit",
+  ...) and the full reason in the hover card (keep-rule rows: the generated comparison, `hidden_vs`).
+  They never get an index rank and are never on a frontier or base-model line (user 2026-12-30 ~09:50).
+- **removed**: never on the page, not even behind the toggle: GigaChat4 (both rows; low scores, noncommercial) and
+  DeepSeek-V4.1-Flash GSQ-RCO IQ1_S at high effort (its max twin stays at "filter"). `REMOVED_ON` removes a row from some
+  files only (Gemma 4 UD-Q4_K_XL is off the index and speed files: no full DeepSWE score).
+
+## 6. Pruned, tied, skipped and dropped sets
+
+`scripts/queue_suites.py`; v0.3 leaves them out (`build_index_json.v03_off_rows`) and every board hides them.
+
+| Set | What it means | Source |
+|---|---|---|
+| `PRUNED_1228_ROWS` | outside the top 30, more than 5 index points from the memory, time and cost frontiers, not its model's best row | 2026-12-28 ~13:45, PR #227 |
+| `TIED_1228_ROWS` | tied with or no better than a smaller kept quant of its family; also the user drops since (8-bit policy, lossless duplicates, `TIED_REASON`) | PRs #238, #240, #245, #311 |
+| `SKIP_1228_ROWS` | skipped by the user (Magnitude's Muse IQ2_XXS) | PR #245 |
+| `DROP_1228_ROWS` | fine-tunes no better than their base model's quants | PR #256 |
+
+All four mean the same in practice: **no new work** (their pending specs are in `OFF_KEYS`; running jobs finish) and **scores
+kept** (the data stays in the Space files under `hidden_rows`). Emptying a tuple brings its rows back.
+
+## 7. No new 8-bit quants
+
+User 2026-12-29 ~20:40 (PR #311): no 8-bit quant (GGUF Q8_*, FP8, INT8) beat its 4-bit-or-lower sibling meaningfully, so no
+new 8-bit local row is added or queued (`queue_suites.NO_NEW_8BIT`; `tests/test_8bit_policy.py`). The 8-bit rows that
+existed then are grandfathered (`EIGHTBIT_ROWS_1229`); API rows are exempt. ThinkingCap NVFP4 replaced ThinkingCap FP8 in
+v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 Swift FP8, pi-adapted Q8_0, Sabi-Noema Q8_0).
+
+## 8. Queue
+
+- **Low scores** (2026-12-23 15:00 / 16:10, 2026-12-24 09:10): defer a first attempt under 5% once >= 50% of the
+  benchmark's tasks are scored, except small models (weights <= ~16 GB), which run to the end; defer a 2nd or 3rd attempt
+  under 5% after 25+ scored tasks. Record it in `harbor_hf/benchmarks/deferred_low.json`. Finished work is kept.
+- **Repeats only for the top 30** of the index (2026-12-25 20:40; the v0.3 preview's top 30 since PR #318). A row that
+  fell to #31-35 after its repeats were queued keeps them (they decide whether it belongs); at #36 or lower its pending
+  repeats are deferred (2026-12-27 12:04). User-approved exceptions are in `rules.TOP30_EXCEPTIONS`.
+- **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > AutomationBench
+  coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
+  requests (rq-*) > the rows added 2026-12-29 (new1229). Deferred specs launch last.
+- New engines get a probe first (8 TB 2.1 tasks + tok/s; pass at >= ~20 tok/s per request with 4 in flight). More than
+  ~300 GPU-h queued for one row needs the user's OK. Never touch what the user paused (PLE).
+
+## 9. Licences
+
+| Model | Note |
+|---|---|
+| Neutrino-2 | Fermion Community 1.1: evaluation only, 30 days from 2026-12-23; publications must credit "Neutrino-2 by Fermion Research" |
+| Loyal Puli 1.5 | credit line "Powered by Loyal Puli 1.5 by Loyal" (licence s.10), linked to loyal.ai; Puli 30B 1.0 is never published |
+| GigaChat4 | noncommercial, evaluation only (and removed from the page) |
+| Omko | on hold until the licence question is answered |
+| Mistral 5 Flash Preview | Mistral 5 Ecosystem Open-Weight Licence (modified MIT) |
+| Gemma 4 | Apache 2.0 |
+| Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |
+
+## 10. Publishing and compute
+
+- Everything goes to the **OpenEvals** org; trace datasets and run archives stay **private** (AGENTS.md).
+- Space uploads: from the live files at the current head, with `parent_commit`; never drop another helper's rows, fields
+  or notes; run `space_memory_check.py` and `page_check.js` before and after.
+- AutomationBench pass rates stay out of git and logs until the user says so.
+- **Paid API runs need the user's approval** first (provider, budget).
+- GPU caps, both a ceiling and a target: **H200 <= 50**, **RTX PRO 6000 <= 15**, counted in GPUs over every running and
+  queued job in the `huggingface` namespace.
