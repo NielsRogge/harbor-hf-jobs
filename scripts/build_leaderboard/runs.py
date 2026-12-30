@@ -43,7 +43,12 @@ BOARDS = {
                             "gap3-tb41-pi", "ud35-tb41-pi",
                             # Top API rows at top effort (user, 2026-12-30 ~08:15; queue_suites APITOP_TB41): attempt 1
                             # apitop-tb41-pi-<row>, attempts 2-3 rep<n>-tb41-pi-<row>. Gated by SUITE_ROWS until complete.
-                            "apitop-tb41-pi"],
+                            "apitop-tb41-pi",
+                            # TB 4.1 attempt 1 at max for the three DeepSeek-V4.1-Flash max rows (queue_suites FILL_1230_TB41; jobs
+                            # gap3-tb41-pi-<row>) and, from the 3-attempt coverage of 2026-12-30 (user ~22:15; queue_suites
+                            # COV3_TB41_A1), NemoChonk GSQ-RCO IQ2_XXS max and the rows added 2026-12-30 (jobs cov3-tb41-pi-<row>).
+                            # Attempts 2-3 are rep<n>-tb41-pi-<row>. Gated by SUITE_ROWS until each row's attempt 1 is complete.
+                            "fill1230-tb41-pi", "cov3-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}",
@@ -103,6 +108,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # UD-IQ3_S (DeepSWE 111/113 graded with ud35-deepswe-pi-qwen4ud35-iq3s-fix, ended ~14:35) and UD-Q4_K_XL (DeepSWE
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
               "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
+              # TB 4.1 attempt 1 of the DeepSeek max rows (fill1230) and of the 3-attempt coverage rows (cov3, 2026-12-30 ~22:15):
+              # a check adds each row once its attempt 1 has >= 48/50 scored and ended.
+              "fill1230-tb41-pi": set(), "cov3-tb41-pi": set(),
               # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published. Gemma 4 31B (user
               # 2026-12-30 ~12:30: "Gemma 4 can be on the plots"): TB 2.1 ended 12-29 (board: UD-Q4_K_XL 40.9, 88/88; UD-IQ3_XXS 28.7, 87/88);
               # gemma4-iq3xxs is hidden at the filter level (hidden.py); published at the 2026-12-30 12:38 check.
@@ -164,6 +172,8 @@ def suite_entries(suite):
     out = []
     for key, settings, parts in cfg.get("rows", queue_suites.ROWS):
         env = queue_suites.parse_settings(settings)
+        if cfg.get("job_prefix") and parts == 1:  # jobs named as another suite's (queue_build.plan_parts): fill1230-tb41-pi
+            env = dict(env, JOB_NAME=f"{cfg['job_prefix']}-{key}")
         flavor = env.get("JOB_FLAVOR", "cpu-basic" if "MODEL_ID" in env else "h200")
         for i in range(parts):
             out.append({"key": key + (f"-{i + 1}" if parts > 1 else ""), "env": env, "flavor": flavor})
