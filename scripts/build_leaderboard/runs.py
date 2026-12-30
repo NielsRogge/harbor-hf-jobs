@@ -24,6 +24,9 @@ BOARDS = {
                             "new1229-tb21-pi",
                             # Ora 2.5bpw v2 (muse15ora-2p5v2; Space discussion #125, user 2026-12-30 ~17:30): gated by SUITE_ROWS.
                             "ora2-tb21-pi",
+                            # NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B (nemoflash-mxfp4, gemma426-q4kxl; user 2026-12-30 ~17:50):
+                            # gated by SUITE_ROWS.
+                            "nfg-tb21-pi",
                             # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
                             # gated by SUITE_ROWS until its runs are complete and published.
                             "nfp-tb21-pi"],
@@ -99,6 +102,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Ora 2.5bpw v2 (muse15ora-2p5v2, queued 2026-12-30 ~17:45, user request, Space discussion #125): joins when a check
               # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "ora2-tb21-pi": set(),
+              # NemoChonk-Flash MXFP4 (nemoflash-mxfp4) and Gemma 4 26B-A4B UD-Q4_K_XL (gemma426-q4kxl), queued 2026-12-30 ~18:30
+              # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
+              "nfg-tb21-pi": set(),
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
@@ -107,8 +113,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # once its first attempt is complete (>= 48/50 scored) and published by a check. api-glm54's attempt 1 is
               # gap-tb41-pi (already on the board); its attempts 2-3 are read as rep<n>-tb41-pi-api-glm54.
               # DeepSeek API at max (attempt 1 49/50 scored, ended 12-30) and Mistral 5 Flash Preview (48/50 scored, ended
-              # 12-30): published at the 2026-12-30 15:38 check. Qwen4 API at xhigh waits for its attempt-1 fix (45 scored).
-              "apitop-tb41-pi": {"api-dsf-max", "api-nemoflash-preview"}}
+              # 12-30): published at the 2026-12-30 15:38 check. Qwen4 API at xhigh: attempt 1 ended at 46/50 scored (4 sandbox
+              # OOM kills); its fix tb41-pv-api-qwen4-xhigh2-fix (queue_suites apitop-tb41-pi-fix) brought it to >= 48.
+              "apitop-tb41-pi": {"api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"}}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
@@ -187,7 +194,7 @@ def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -219,7 +226,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

@@ -14,14 +14,14 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-30 ~15:30 UTC)
+## Current state (as of 2026-12-30 ~20:30 UTC)
 
-- **Controller**: **6b351ca096fdc27e8a60640b** (since ~15:00 12-30; before it 6b34ddac) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
+- **Controller**: **6b3566bc96fdc27e8a6126df** (since ~20:17 12-30, adds the fill1230 queue filler of PR #380 to 6b35577f (19:12-20:17), which carries Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376); before them 6b355247 (18:50-19:11, missed both, see the 19:25 note) and 6b354372) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_keep1230_1230_run.sh`, which runs `$S/swap_keep1230_1230.sh` (S = the scratchpad; the keep-rule batch). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_fill1230_1230_run.sh`, which runs `$S/swap_fill1230_1230.sh` (S = the scratchpad; copies of swap_nfg_1230* + the five fill1230 suites of PR #380, row tasks `$S/row_tasks_fill1230.json`; swapped 20:17, all post checks pass). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
+  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
@@ -554,3 +554,156 @@ still wait while new models are paused.
   (191/300), ETA ~Dec 31 05:00-06:00 UTC.
 - NEXT CHECK: Qwen4 TB 4.1 attempt-1 fix once it ends (needs the OK above); Mistral attempt 3 / DeepSeek attempt 2 count into the TB 4.1
   repeats; rebuild DeepSWE and speed on the new index (dsf-iq1s high row).
+
+### 2026-12-30 17:08 UTC verify (helper; controller 6b351ca0 -> 6b354372)
+
+- Verify at 17:09: PASS 17, WARN 5, FAIL 2. H200 50/50, RTX 15/15; one controller, QUEUE_ACK current; 60 pending (H200 1.8 h, RTX 40.4 h,
+  combined 10.7 h); no idle jobs, no orphaned sandboxes. FAIL 3.4: the known off-branch GIT_REF. WARN 2.3 / 2.6 / 3.7 / 3.10: known.
+- FAIL 2.2: dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its pending rep3-tb41-pi__dsf-iq1s is deferred: stop list
+  `key rep3-tb41-pi__dsf-iq1s` (rev 2ddaab19, ACKed). Nothing of it was running.
+- WARN 1.6: two kept rows' TB 4.1 first attempts hit the 24 h limit with no fix: gap3-tb41-pi-nemo-q4-gt-max (38/50 scored) and
+  gapnanb-tb41-pi-nanb43-bf16v (21/50; small model, runs to the end). PR #372: gap4-tb41-res-fix reruns their 12 / 29 unscored tasks
+  (FIX_TASKS $S/gap4_tb41_res_fix.json; jobs tb41-res-nemo-q4-gt-max-fix, tb41-res-nanb43-bf16v-fix-1..3; one H200 each, TB 4.1 stage,
+  not priority, right after gap3-tb41-res-fix).
+- SWAP (swap_c1708_1230_run.sh at f5b503ca): new controller 6b35437296fdc27e8a60d5ef, READY 143 (digest d4fa72dd...), "Sources retired",
+  QUEUE_ACK 2ddaab19; gap4 specs pending. Post checks pass; abrep3fix / abdom / dsftbfix were loosened because their fix specs finished
+  (out of the request). PR #373 (Ora 2.5bpw v2, merged 17:45) is NOT in this controller: it needs the next swap, on swap_c1708_1230_run.sh.
+- Quick verify after the swap: 1.6 PASS. New FAIL 2.5: another session's perceptionbench CPU jobs (cpu-basic, N_CONCURRENT=32, AGENT=none)
+  that the check counts as AutomationBench; not ours, not touched.
+
+### 2026-12-30 ~18:30 UTC: NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B queued (helper; tier nfg)
+
+- User ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs" (an exception to "no new rows" for these two).
+  - `nemoflash-mxfp4`: ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF at 0ae3ff01, MXFP4 (3 shards, 233.3 GB; Space discussion
+    #70's file, the most downloaded; same expert format as api-nemoflash-preview). NemoChonk llama.cpp build (b13464, has PRs
+    #35028 + #35052 that the card needs), GGUF template (check_template: keep, = mistral_common), effort max, card sampling,
+    h200x2 (231.8 GB on the GPU + 4 x 4.1 GB KV). Shown as "Mistral 5 Flash Preview MXFP4 (llama.cpp, max)", next to the API row.
+  - `gemma426-q4kxl`: unsloth/gemma-4-26B-A4B-it-GGUF at c099eb48, UD-Q4_K_XL (17.0 GB), served as gemma4-q4kxl (image b13119,
+    thinking on, tool-turns; check_template OK vs google's template), one RTX PRO 6000 (16.2 GB + 4 x 5.7 GB KV). Apache 2.0.
+  - No probe: both architectures already run on these builds (NemoChonk-Nano rows; gemma4-q4kxl); the TB 2.1 jobs run
+    bench_llama.py at 1 and 4 requests first. Check their first minutes (load on 2 GPUs, tok/s) after launch.
+- Tier `nfg` (rules.QUEUE_ORDER) right after `ora2`: nfg-deepswe-pi (4 parts, ROW_TASKS), nfg-tb21-pi, ab-pi-nfg (6 requests for the
+  2-GPU row). No TB 4.1, no attempts 2-3 without the user. Boards gated by runs.SUITE_ROWS["nfg-tb21-pi"].
+- Memory: gguf_memory.py presets `nemochonk-flash` (15 KiB/token) and `gemma-4-26b-a4b` (20 KiB/token); figures in models.yaml.
+  Before the publish that first shows either row, patch index.html with `scripts/space_nfg_page.py` (KV_SPLIT for
+  Gemma-4-26B-A4B and Mistral-5-Flash-Preview, BASE_MAKER, ggml-org colour/name); space_memory_check fails without it.
+- serve_llama.sh never picks a `mtp-*` sidecar as the model file (ggml-org ships mtp-<model>-MXFP4.gguf next to the shards).
+- Folded the stop-list key `rep3-tb41-pi__dsf-iq1s` into OFF_KEYS. verify ignores other sessions' PerceptionBench jobs
+  (label perceptionbench=1 / BENCHMARK=perceptionbench) as evals (2.5 and the AutomationBench checks); never touch them.
+
+### 2026-12-30 ~18:15 UTC: Ora 2.5bpw v2 row queued in code, swap left to the combined swap (helper; PR #373)
+
+- User ~17:30: "Run the Ora 2.5bpw v2 rerun for #125". Ora replaced Muse-Glimmer-1.5-30B-Ora-2.5bpw.gguf under the same name:
+  old 58f7004c (2026-12-22 13:08, 8,878,685,888 bytes, sha256 4d89510f), v2 a3a81973 (2026-12-28 10:09, "fix agentic tool-call
+  aborts", 8,878,616,000 bytes, sha256 491b53f9). 3.1bpw unchanged.
+- muse15ora-2p5 was unpinned. Job logs (MODEL_REVISION): DeepSWE attempts 1-3, TB 2.1 attempts 1-2, TB 4.1 and AutomationBench
+  attempt 1 on 58f7004c; TB 2.1 attempt 3 (rep3-tb21-pi 6b3343a3, 12-29 05:22) and AutomationBench attempts 2-3 (ab-pi-rep2
+  6b33cafd, ab-pi-rep3 6b33fb52) on a3a81973. So its published TB 2.1 (3 attempts) and its v0.3 AB mix both files. Scores left as
+  they are; reattributing those runs to the v2 row is the user's call.
+- PR #373 (bd1cc50f): muse15ora-2p5 pinned to 58f7004c (its completed specs never relaunch: keyed by queue label);
+  muse15ora-2p5v2 ("Muse-Glimmer-1.5-30B Ora 2.5bpw v2") at a3a81973, same engine/sampling/slots/flavor (rtx-pro-6000), xhigh;
+  check_template keep; tier "ora2" (ora2-deepswe-pi 4 parts, ora2-tb21-pi with prebench, ab-pi-ora2) right after ud35, before
+  AB coverage; rules.ORA2_ROWS/ORA2_SUITES; runs.SUITE_ROWS["ora2-tb21-pi"] empty (publish by adding the row once DeepSWE >= 110/113
+  graded and TB 2.1 >= 85/88); LEADERBOARD_RULES "pinned weights". Viz key needed at publish (file 8.88 GB, min memory as the old row).
+- Row note for the next publish: `python3 scripts/space_ora_v2_note.py IN.html OUT.html` (DS_ROW_NOTES on the old row only).
+- Swap NOT done here (coordinator: one combined swap with the NemoChonk-Flash / Gemma 4 26B rows). Built and dry-run:
+  `$S/swap_ora2_1230_run.sh` -> `$S/swap_ora2_1230.sh` (copies of swap_c1708_1230*, all checks kept; ora2 build/submit block,
+  every submit-list view drops the ora2 suites, ora2 post check). STOP_BEFORE_SUBMIT at 18:13 on main 6a44a6ab: all checks passed.
+  `$S/rebuild_submit_wt.sh` now carries the two `# ora2` build lines and the ora2 suites after ab-pi-ud35 (backup .bak-ora2).
+  The combined swap must build on swap_ora2_1230*.sh and still fold "key rep3-tb41-pi__dsf-iq1s" into OFF_KEYS.
+- ETA once swapped (old row's runtimes: DeepSWE parts 3.7-5.8 h, TB 2.1 8-9 h, AB 4-5 h; 6 x 1 GPU, first non-priority RTX work,
+  H200 spill possible): start within ~0.5-2 h of the swap; AB ~+5 h, DeepSWE ~+6 h, TB 2.1 ~+9-10 h. Swapped ~19:00 -> done ~04:00-06:00
+  Dec 31, one attempt per benchmark (provisional, no AB attempts 2-3).
+
+### 2026-12-30 18:38 UTC check (helper; Space 4fe869a5; controller swapped by the nfg helper during the check)
+
+- Verify at 18:39 (controller 6b354372): PASS 18, WARN 4, FAIL 2. H200 50/50, RTX PRO 6000 15/15; busy slots 174/240 (72%); no idle jobs, no
+  orphaned sandboxes; QUEUE_ACK current. FAIL 3.4: the known off-branch GIT_REF. WARN 2.2 / 2.3 / 2.6 / 3.10: known (2.6 Hy4.1 Uncensored and
+  Sabi-Noema AutomationBench serving speed).
+- FAIL 2.1: rep2-deepswe-pi__puli15 part 1 at 3.6% over 28. Nothing cancelled: that part had already finished its trials and uploaded (the
+  attempt ended at 109/113 scored, below the 110 minimum, so it does not count; attempt 1 is 3.5%). Attempt 3 (rep3-deepswe-pi__puli15, 4 parts)
+  is at 0.0% over 17 scored: the later-attempt rule (< 5% after 25+) applies at the next check, which should defer and cancel it if it stays there.
+- The combined controller swap (nfg helper, swap_nfg_1230_run.sh) ran during the check: new controllers 6b355289 then 6b35577f, exactly one
+  running at ~19:05; that helper owns its post checks and the "Current state" update. The stop list no longer holds pending specs.
+- PUBLISHED Space 4fe869a5 (parent 4c4b2493). verify --only setup 3.8 PASS; memory guard ok; page_check (incl. the hidden-quants switch) and
+  label_overlap local and live: no errors, 40/40.
+  - DeepSWE and speed boards rebuilt on the current index: DeepSeek-V4.1-Flash UD-IQ1_S (high) now sits behind "Show hidden quants" (lower
+    effort), as on the index and TB 2.1 boards. Checked live in speed.json.
+  - TB 4.1: Mistral 5 Flash Preview attempt 3 counts (43.2 -> 42.9, 49/50); DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (high) 24.5 -> 22.0 (50/50).
+  - index.html: the Ora 2.5bpw old-row note (`scripts/space_ora_v2_note.py`); the v2 row is not published (no scores yet).
+  - Index v0.2 scores and ties unchanged. The live index stays v0.2.
+- AutomationBench board: rebuilt (EFFORT_LABELS=1, dry run, check_ab.js all passed): 93/93 done, no row changed, so not republished (live 4c4b2493
+  board files equal the rebuild).
+- API TB 4.1 spend (list prices, 96% cached assumed): ~$104.6 over 9 runs, all attempts now ended (Mistral attempt 3 49/50 scored; Qwen4 xhigh
+  attempts 1-2 46 and 47 scored). The Qwen4 attempt-1 fix runs are another helper's and not counted here.
+- v0.3 private preview $S/c1838_1230/preview/ (top20_diff.txt vs c1538_1230): 27 ranked; only change in the top 20: Hy4.1-flash Uncensored
+  AD-Q5_K-Q4_K now has 3 AutomationBench attempts (#13, 64.13 -> 64.23). Still 1 AB attempt: dsf-q2kxl-max, dsf-iq1s-max, dsfgsq-iq1m-max and
+  Sabi-Noema Q8_0. Their attempts 2-3: dsf-q2kxl-max 274 / 262 of 300, dsfgsq-iq1m-max 265 / 262, dsf-iq1s-max 248 / 212, Sabi 228 / 211
+  (Sabi attempt 2 hits 48 h at ~22:10). Slowest, dsf-iq1s-max attempt 3: ETA ~Dec 31 05:00-07:30 UTC.
+
+### 2026-12-30 ~19:25 UTC: combined swap (Ora v2 + NemoChonk-Flash / Gemma 4 26B-A4B), controller 6b35577f (helper)
+
+- New controller **6b35577f8ed4b5948f9dc320** from `$S/swap_nfg_1230_run.sh` (copies of swap_ora2_1230* with every check kept, plus nfg
+  checks): READY 154, "Sources retired", QUEUE_ACK at stop-list rev 2ddaab19, one controller, request ~174 KiB, 57 live jobs adopted,
+  H200 50/50 and RTX 15/15. All post checks pass, ora2 and nfg included. Its 18 new specs are pending at launch positions 0-17 of 65
+  (ora2 6, nfg 12), ahead of the coverage, effort, repeat and TB 4.1 tiers.
+- First try (18:50, controller 6b3552478ed4b5948f9db9e5) went out without the ora2 and nfg suites: swap_ora2_1230.sh's submit `LIST=` line
+  used the same sed as the check views, which drops the ora2 suites. Fixed in swap_nfg_1230.sh: the submit list is the full list and must
+  contain all six suites. Two post checks had stale expectations and were relaxed: a top30fill spec that finished between build and
+  check, and the ora2 check needing old-row muse15ora-2p5 specs in the request (all have finished). Nothing was lost: the old controller
+  held neither row set either.
+- Queue depth after: H200 154 GPU-h (3.1 h at 50), RTX 647 GPU-h (43.1 h at 15), combined 12.3 h. The H200 queue is short: fill it.
+
+### 2026-12-30 ~20:17 UTC: queue filler for shown rows (tier fill1230), controller 6b3566bc96fdc27e8a6126df (helper)
+
+- Why: after the 19:12 swap the queue held H200 154 GPU-h (3.1 h at 50) and RTX 647 GPU-h (43 h at 15). The user agreed (~17:40)
+  to fill the GPUs with useful work for rows shown by default only (nothing behind "Show hidden quants", no new rows).
+- PR #380 adds tier `fill1230` (after every other tier, before new1229), not priority, same model settings as each row's first attempt:
+  - `rep2fill-` / `rep3fill-deepswe-pi`: Sabi-Noema Q8_0 (sabi15-q8) DeepSWE attempts 2-3, h200, 4 parts each, 34.8 GPU-h per attempt
+    (job names rep<n>-deepswe-pi-sabi15-q8-<k>, row tasks `$S/row_tasks_fill1230.json`);
+  - `rep2fill-` / `rep3fill-tb21-pi`: TB 2.1 attempts 2-3 for sabi15-q8 (h200, 13.8 GPU-h each) and lfm3-qadq40 (h200, 7.2 GPU-h each);
+  - `fill1230-tb41-pi`: TB 4.1 attempt 1 at max effort for the three DeepSeek-V4.1-Flash max rows (they had TB 4.1 only at high):
+    dsf-q2kxl-max and dsfgsq-iq1m-max on h200x2, dsf-iq1s-max on rtx-pro-6000x2, 46.8 GPU-h each, job names gap3-tb41-pi-<row>.
+  - Totals: H200 ~205 GPU-h, RTX ~47 GPU-h. Verify 2.2 exceptions in `rules.TOP30_EXCEPTIONS`; 2.8 order tier in `rules.QUEUE_ORDER`.
+- Left out: AutomationBench (every ranked row has attempts 2-3 done or live); lfm3-qadq40 DeepSWE (0.0%); Puli15 (under 5%);
+  provisional rows (nvfp4, inkling-q4) per the REPEAT_TOP30_V03 policy; API rows (paid); TB 4.1 for sabi15-q8 and qwen4ud35-q4kxl
+  (deferred low) and rows under 20% TB 2.1. The old muse15ora-2p5 gap2 TB 4.1 run has 47/50 scored (needs 48): not fixed because
+  the row is superseded by v2.
+- Swap: `$S/swap_fill1230_1230_run.sh` (copies of the nfg pair, every check kept; full submit LIST checked for all five suites;
+  fill1230 pre and post checks). Two fixes on the way: the new1229 / 8bit tail checks in the run script now accept the fill block
+  (the first dry run's new1229 check restored a 12-29 backup over the rebuild script; restored from `.bak-fill1230`), and the
+  fill check reads the spec's `timeout` field. Checks: READY 167, "Sources retired", QUEUE_ACK, one controller, request ~177 KiB,
+  57 live jobs adopted (57 live before and after), ora2 / nfg specs pending or live, the 15 fill specs pending at launch positions
+  45-59 of 77 (after all other non-new1229 pending specs, before new1229).
+- Queue depth after: H200 359 GPU-h (7.2 h at 50), RTX 667 GPU-h (44.5 h at 15), combined 15.8 h. Still under the 10 h H200
+  target: no more eligible shown-row filler was left that fits the rules; more H200 work needs the user (e.g. provisional rows'
+  repeats or new rows).
+
+### 2026-12-30 ~21:40 UTC: Qwen4 (API, xhigh) TB 4.1 attempt-1 fix; row published (helper; Space 44f3edb3)
+
+- User approved the paid fix (~17:20, "Yes, launch the Qwen4 fix"; budget ~$0.70, ask above ~$1.50). This closes the open decision above.
+- Attempt 1 (apitop-tb41-pi-api-qwen4-xhigh2, 6b34c33c62d8b2d468cee83f) ended COMPLETED at 17:40: 46/50 scored. 4 errored, all sandbox
+  OOM kills (exit 137): formal-crypto, interleaved-vigenere, sglang-qwen-burst, layout-config-recreation2. wdm-design was an agent
+  timeout, so it counts as scored.
+- PR #371: suite apitop-tb41-pi-fix (fix_prefix tb41-pv, the api-qwen4-xhigh2 row of apitop-tb41-pi). The spec matches attempt 1
+  except JOB_NAME and TASKS: primeintellect, xhigh, 16 requests, v4.1.0, Pi, 1x limits, 48h, cpu-basic. Launched by hand from main
+  11d7d64 (gpu_queue.launch, FIX_TASKS = the 4 tasks), outside every controller: tb41-pv-api-qwen4-xhigh2-fix 6b3543ad96fdc27e8a60d62c,
+  17:48-20:58. It scored 4/4 (sglang-qwen-burst passed). Spend $0.81 at list (87M in / 0.98M out, 96% cached assumed, apitb41/prog.py).
+- Attempt 1 is now 50/50 scored (runs.first_attempt_runs reads tb41-pv-<row>-fix after attempt 1). PR #382 adds api-qwen4-xhigh2 to
+  SUITE_ROWS["apitop-tb41-pi"].
+- PUBLISHED Space 44f3edb3 (parent 4fe869a5, tb41.json only; flow $S/c2110_1230). TB 4.1: Qwen4 FP8 (API, xhigh) 14.0 [6.4, 21.6],
+  3 attempts (r1 12.0, 50/50; r2 50; r3 43 scored). Its high (8.0) and provider-default rows are hidden as lower effort.
+  DeepSeek GSQ-RCO IQ1_M (high) 22.0 -> 22.7 (attempt 2 now 48 scored). Memory guard ok. verify --only setup: only the known
+  3.4 off-branch GIT_REF FAIL. page_check and label_overlap (40/40) ok, local and live. One token-chart hover is unconfirmed
+  (frontierTokens, Qwen4 FP8 API xhigh); tb41.json does not feed that chart.
+
+### 2026-12-30 ~21:20 UTC: hourly verify; Puli 1.5 DeepSWE attempt 3 deferred (low score)
+
+- verify 21:08: PASS 17 WARN 5 FAIL 2 SKIP 2. FAIL 2.1: rep3-deepswe-pi__puli15 0.0% over 50 scored (attempt 3, < 5% after 25+);
+  FAIL 3.4 is the expected one. 1.1 H200 50/50, RTX 15/15; 1.3 one controller (6b3566bc), QUEUE_ACK current; 1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--prefix rep3-deepswe-pi__puli15-` (the queue labels are per part,
+  so a whole-label `--key rep3-deepswe-pi__puli15` matches nothing), QUEUE_ACK at rev 183aefd1, then cancelled parts 1-4 (6b35372c,
+  6b35389e, 6b353eb1, 6b353eb7; all mid-run at 0.0, none uploading) with `--sandboxes`. The 4 specs are pending and held by the stop
+  list: fold them into OFF_KEYS at the next rebuild. Puli 1.5 TB 2.1 attempts 2-3 keep running.
+- Queue after: H200 295 GPU-h (5.9 h at 50), RTX 659 GPU-h (43.9 h at 15), combined 14.7 h. The H200 queue is under 8 h and no
+  eligible shown-row filler is left (see the 20:17 note): more H200 work needs the user.
