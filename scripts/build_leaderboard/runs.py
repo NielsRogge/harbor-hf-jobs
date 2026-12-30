@@ -101,7 +101,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # TB 4.1 for the top API rows at top effort (user, 2026-12-30 ~08:15; CPU runs launched by hand): a row joins
               # once its first attempt is complete (>= 48/50 scored) and published by a check. api-glm54's attempt 1 is
               # gap-tb41-pi (already on the board); its attempts 2-3 are read as rep<n>-tb41-pi-api-glm54.
-              "apitop-tb41-pi": set()}
+              # DeepSeek API at max (attempt 1 49/50 scored, ended 12-30) and Mistral 5 Flash Preview (48/50 scored, ended
+              # 12-30): published at the 2026-12-30 15:38 check. Qwen4 API at xhigh waits for its attempt-1 fix (45 scored).
+              "apitop-tb41-pi": {"api-dsf-max", "api-nemoflash-preview"}}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task

@@ -34,6 +34,7 @@ index keeps its composite, its shown rows are renumbered 1..n.
 from __future__ import annotations
 
 import json
+import re
 from functools import cache
 from pathlib import Path
 from typing import Callable
@@ -141,13 +142,12 @@ def lower_effort(shown: dict[str, dict], keep: frozenset[str] | set[str] = froze
         e = _effort_of(k)
         if k not in keep and e and e[0] in top and EFFORT_ORDER.index(e[1]) < EFFORT_ORDER.index(top[e[0]]):
             out[k] = (f"Ran at {e[1]} reasoning effort; the same quant at {top[e[0]]} has a score on this board, and every model is "
-                      "shown at its highest reasoning effort (user 2026-12-30 ~09:50).")
+                      "shown at its highest reasoning effort.")
     return out
 
 
 FILTER, REMOVED_LEVEL = "filter", "removed"
-_GIGA = ("removed (user 2026-12-30 ~09:50): GigaChat4 scores low (\"these models score low so yes we can hide them\"); "
-         "noncommercial licence, evaluation only")
+_GIGA = ("removed (user 2026-12-30 ~09:50): GigaChat4 scores low; noncommercial licence, evaluation only")
 REMOVED: dict[str, str] = {
     # only the high-effort row: its max twin (dsfgsq-iq1s-max) and every other effort twin stay at the filter level
     "dsfgsq-iq1s": ("removed (user 2026-12-30 ~09:50): DeepSeek-V4.1-Flash GSQ-RCO IQ1_S at high effort; every quant is "
@@ -186,6 +186,47 @@ def label(reason: str) -> str:
         if words in r:
             return short + (" (effort twin)" if r.startswith("effort twin") and short != "removed" else "")
     return "hidden"
+
+
+# The page shows hidden_reason as it is: it carries the reason and the evidence only. Internal notes in the decision texts
+# (who decided and when, PR numbers, queue row keys) stay in the code and PLAN.md; public() takes them out of the published
+# string. The full text is still what label() and the logic here read.
+_INTERNAL = (
+    (re.compile(r"\s*\(user \d{4}-\d{2}-\d{2}[^)]*\)"), ""),                      # "(user 2026-12-30 ~09:50)"
+    (re.compile(r"\buser \d{4}-\d{2}-\d{2}(?: ~?\d{1,2}:\d{2})?(?: UTC)?:\s*"), ""),  # "user 2026-12-30 ~14:52: "
+    (re.compile(r"\s*\(\d{4}-\d{2}-\d{2}\)"), ""),                               # "tied (2026-12-28): " -> "tied: "
+    (re.compile(r"\s*\(keep rule\)"), ""),
+    (re.compile(r"\s*\(?\bPRs? #\d+(?:[/, ]+#?\d+)*\)?"), ""),
+)
+_KEY = re.compile(r"(?<![\w.\-/])[a-z0-9][a-z0-9.\-]*[a-z0-9](?![\w\-/])")
+
+
+@cache
+def _index_names() -> dict[str, str]:
+    """{row key: run name} from the live Space's index.json (every list) and the keep-rule evidence; empty if unreadable."""
+    out = {v["key"]: v["row"] for v in evidence().values() if v.get("key") and v.get("row")}
+    try:
+        from huggingface_hub import hf_hub_download
+        d = json.loads(Path(hf_hub_download(SPACE, "index.json", repo_type="space")).read_text())
+    except Exception:
+        return out
+    for name in ("rows", "unranked", "hidden_rows"):
+        for r in d.get(name, []):
+            if r.get("key") and r.get("model"):
+                out[r["key"]] = r["model"]
+    return out
+
+
+def public(reason: str, names: dict[str, str] | None = None) -> str:
+    """hidden_reason as published: `reason` without internal notes (user/date attributions, PR numbers, the keep-rule tag),
+    with queue row keys replaced by run names (`names`, else the live index's; a key without a name is left as is)."""
+    for rx, sub in _INTERNAL:
+        reason = rx.sub(sub, reason)
+    nm = names if names is not None else {}
+    idx = _index_names()
+    reason = _KEY.sub(lambda m: nm.get(m.group(0)) or idx.get(m.group(0)) or m.group(0), reason)
+    reason = re.sub(r"\s{2,}", " ", reason).replace(" ,", ",").replace(" ;", ";").replace(" .", ".").strip().rstrip(",;").strip()
+    return reason[:1].upper() + reason[1:] if reason else reason
 
 
 def reasons(board: str) -> dict[str, str]:
@@ -246,13 +287,16 @@ def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: t
     if board in INDEX_LINKED:
         keep = index_shown() if index_keys is None else frozenset(index_keys)
     why.update(lower_effort(shown, keep))
+    names = {k: r.get("model") or r.get("name") for name in lists for r in data.get(name, [])
+             if (k := key_of(r)) is not None and (r.get("model") or r.get("name"))}
     hidden = []
     for name in lists:
         keep = []
         for r in data.get(name, []):
             k = key_of(r)
             if k is not None and k in why:
-                h = dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k, board), hidden_from=name)
+                h = dict(r, hidden_reason=public(why[k], names), hidden_label=label(why[k]), hidden_level=level(k, board),
+                         hidden_from=name)
                 if k in evidence() and not why[k].startswith("effort twin"):
                     h["hidden_vs"] = evidence()[k]
                 hidden.append(h)

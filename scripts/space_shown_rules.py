@@ -50,7 +50,7 @@ SECTION = """    <h2 id="shown">Which models are shown, and why</h2>
       <li><b>Near-equal sizes.</b> Quants within 5% of each other in size count as the same size; we keep the one with more attempts, then the llama.cpp one, then the developer's official release.</li>
       <li><b>Fine-tunes</b> are compared with their own quants, and a fine-tune is hidden when it does no better than a quant of its base model of the same size or smaller.</li>
       <li><b>Copies.</b> A quant that is a lossless copy of the developer's own release is hidden in favour of the release.</li>
-      <li><b>Always shown:</b> API rows (references for the full-precision model) and runs we added at a specific request.</li>
+      <li><b>Always shown:</b> each API model at its highest reasoning effort (a reference for the full-precision model; its runs at a lower effort are hidden like any other) and runs we added at a specific request.</li>
     </ul>
     <p>Hiding a run is a decision we take by hand, checked against these rules; the scores of hidden runs are never changed or deleted.</p>
 
