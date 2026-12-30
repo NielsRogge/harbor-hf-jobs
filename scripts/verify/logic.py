@@ -36,6 +36,20 @@ def is_farm(job: dict) -> bool:
     return (job.get("labels") or {}).get("project") == "farm"
 
 
+# Benchmarks other sessions run on HF Jobs that are not Harbor / AutomationBench evals of this queue (no slots, no Pi, no
+# model server): e.g. PerceptionBench CPU jobs (cpu-basic, label perceptionbench=1, BENCHMARK=perceptionbench, AGENT=none,
+# N_CONCURRENT=32; 2026-12-30). Verify never judges them as evals (2.5 harness / N_CONCURRENT, AutomationBench, idle, logs)
+# and never touches them; their GPUs, if any, still count against the caps (count_gpus reads every job).
+FOREIGN_BENCH_LABELS = ("perceptionbench",)
+FOREIGN_BENCHMARKS = ("perceptionbench",)
+
+
+def is_foreign_bench(job: dict) -> bool:
+    """A job of another session's benchmark (FOREIGN_BENCH_LABELS / FOREIGN_BENCHMARKS), not an eval of this queue."""
+    lab, env = job.get("labels") or {}, job.get("env") or {}
+    return any(lab.get(k) for k in FOREIGN_BENCH_LABELS) or str(env.get("BENCHMARK") or "").lower() in FOREIGN_BENCHMARKS
+
+
 def is_ours(job: dict) -> bool:
     """A job this project launched: queue runs, Harbor orchestrators and their sandboxes, controllers, builds, API evals."""
     lab = job.get("labels") or {}
@@ -393,6 +407,8 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
         return f"{suite}: {R.NEW1229_ROWS[row]}"
     if suite in R.ORA2_SUITES and row in R.ORA2_ROWS:
         return f"{suite}: {R.ORA2_ROWS[row]}"
+    if suite in R.NFG_SUITES and row in R.NFG_ROWS:
+        return f"{suite}: {R.NFG_ROWS[row]}"
     if suite in R.AB_REP_1230_SUITES and row in R.AB_REP_1230_ROWS:
         return f"{suite}: {R.AB_REP_1230_ROWS[row]}"
     for s, rows in R.TOP30_EXCEPTIONS.items():
@@ -492,7 +508,7 @@ def off_reasons(key: str, row: str, off_keys, off_queue) -> list[str]:
 def concurrency_verdict(env: dict, model_env: dict | None = None) -> tuple[str, str]:
     """N_CONCURRENT=4 (AutomationBench: AB_SLOTS); a row whose models.yaml entry sets fewer slots (memory: e.g. an f16 KV
     cache that fits 3 x 128K) keeps that value. AutomationBench on one GPU keeps the row's server slots (models.yaml, else
-    4), as ab-pi-top30 does (scripts/queue_suites.py _ab_settings: 6 only for API rows and the 2-GPU DeepSeek rows)."""
+    4), as ab-pi-top30 does (scripts/queue_suites.py _ab_settings: 6 only for API rows and the 2-GPU DeepSeek and NemoChonk-Flash rows)."""
     want = R.AB_SLOTS if env.get("BENCHMARK") == "automationbench" else R.N_CONCURRENT
     got = env.get("N_CONCURRENT")
     if str(got) == str(want):

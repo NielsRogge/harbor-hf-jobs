@@ -69,6 +69,10 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   Exception (user request, 2026-12-30 ~17:30, Space discussion #125): Ora's 2.5bpw v2 file (`rules.ORA2_ROWS`,
   `muse15ora-2p5v2`, pinned to a3a81973; Ora replaced the file under the same name on 2026-12-28): AutomationBench attempt 1
   (`ab-pi-ora2`) is approved while unranked. Its tier `ora2` (DeepSWE + TB 2.1 + AB attempt 1) comes right after `ud35`.
+  Exception (user request, 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"): the new rows
+  `rules.NFG_ROWS` (ggml-org's MXFP4 GGUF of Mistral 5 Flash Preview `nemoflash-mxfp4`, h200x2, effort max; Unsloth Gemma 4
+  26B-A4B UD-Q4_K_XL `gemma426-q4kxl`, one RTX PRO 6000): AutomationBench attempt 1 (`ab-pi-nfg`, 6 requests for the 2-GPU
+  row) is approved while unranked. Their tier `nfg` (DeepSWE + TB 2.1 + AB attempt 1) comes right after `ora2`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -83,7 +87,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
 - **Licences**: the Omko hold is lifted (user, 2026-12-30). Loyal-Puli-30B 1.0 is never published, and its later revision is never
   relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
   Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
-- **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows; a one-GPU row keeps its server's slots,
+- **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows: the DeepSeek-V4.1-Flash and NemoChonk-Flash ones; a one-GPU row keeps its server's slots,
   models.yaml or 4, as in `ab-pi-top30`); scores stay private until the user says so (never print them).
 - **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
   memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
@@ -91,7 +95,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
 - **Queue order** (2026-12-28 ~13:35, ~17:40; 2026-12-29 ~17:15, `rules.QUEUE_ORDER`): fix suites (not TB 4.1) > ud35
-  (Unsloth v3.5 Qwen4 first attempts) > ora2 (Ora 2.5bpw v2, 2026-12-30 ~17:30) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
+  (Unsloth v3.5 Qwen4 first attempts) > ora2 (Ora 2.5bpw v2, 2026-12-30 ~17:30) > nfg (NemoChonk-Flash MXFP4 + Gemma 4 26B-A4B, 2026-12-30 ~17:50) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
   ab-pi-eff > ab-pi-rep2 > ab-pi-rep3 > effort reruns (effort-nemo > -dsf > -qwen4 > -inkling) > DeepSWE + TB 2.1 repeats
   (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests (rq-*) > new1229 (the rows requested 2026-12-29 ~18:15, "after
   everything queued now"; their probe suite `n1229-probe` is in no tier). Since 2026-12-29 ~17:15 ("Option 2 sounds good") AutomationBench

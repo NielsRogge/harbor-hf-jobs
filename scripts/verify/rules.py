@@ -144,6 +144,11 @@ NEW1229_SUITES = ("ab-pi-new1229",)
 # attempt 1 (ab-pi-ora2) is user-approved while it is unranked (2.2). Tier "ora2" comes right after "ud35" in QUEUE_ORDER.
 ORA2_ROWS = {"muse15ora-2p5v2": "Ora 2.5bpw v2 (file replaced 2026-12-28): user request 2026-12-30 ~17:30, discussion #125"}
 ORA2_SUITES = ("ab-pi-ora2",)
+# Two new local rows (user request 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs";
+# scripts/queue_suites.py NFG_ROWS): their AutomationBench attempt 1 (ab-pi-nfg) is user-approved while they are unranked
+# (2.2). Tier "nfg" comes right after "ora2" in QUEUE_ORDER.
+NFG_ROWS = {k: "new row: user request 2026-12-30 ~17:50" for k in ("nemoflash-mxfp4", "gemma426-q4kxl")}
+NFG_SUITES = ("ab-pi-nfg",)
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -193,6 +198,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora2-(deepswe|tb21)-pi|ab-pi-ora2)$"),
+               ("nfg", r"^(nfg-(deepswe|tb21)-pi|ab-pi-nfg)$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -202,6 +208,10 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # "ora2" (user, 2026-12-30 ~17:30: "Run the Ora 2.5bpw v2 rerun for #125"): muse15ora-2p5v2's DeepSWE + TB 2.1 first attempts
 # and AutomationBench attempt 1, right after "ud35" and ahead of AutomationBench coverage, ab-pi-eff and ab-pi-rep2/3 (the
 # AutomationBench attempts already running keep their GPUs).
+# "nfg" (user, 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"): nemoflash-mxfp4 and
+# gemma426-q4kxl's DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, right after "ora2" (after the running v0.3
+# AutomationBench attempts, the fix suites and the Ora v2 rerun), ahead of AutomationBench coverage, ab-pi-eff, ab-pi-rep2/3,
+# the effort reruns, repeats and all TB 4.1.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.
@@ -240,6 +250,8 @@ ENGINE_RULES = (
     (r"^puli15", "VLLM_UNPACK", "1", "Puli 1.5 packed weights need Loyal's unpack (VLLM_UNPACK=1)"),
     (r"^muse15meta-nvfp4", "VLLM_GIT_REF", "ae66c5e", "Meta Muse NVFP4 needs vLLM PR #75696 (muse_glimmer parsers)"),
     (r"^nemo(-q\d-gt|gsq-)", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build", "NemoChonk needs the newer llama.cpp build"),
+    (r"^nemoflash-", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build",
+     "NemoChonk-Flash GGUF needs llama.cpp PRs #35028 + #35052 (the NemoChonk build, b13464), not the image's b13119"),
     (r"^glm54", "LLAMA_BUILD_REPO", "llama-cpp-glm54-build", "GLM-5.4 GGUF needs llama.cpp with GLM Loop (PR #35707)"),
     (r"^giga4-", "LLAMA_BUILD_REPO", "llama-cpp-gigachat4-build", "GigaChat4 needs its llama.cpp build"),
 )

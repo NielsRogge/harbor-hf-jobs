@@ -32,6 +32,8 @@ EXPECTED_REASONING = {
     # google/gemma-4-31B-it: last-turn by default; with preserve_thinking=true earlier tool-calling turns keep their reasoning,
     # earlier final answers never do (reasoning_history "tool-turns")
     "Gemma-4-31B": "tool-turns",
+    "Gemma-4-26B-A4B": "tool-turns",  # google/gemma-4-26B-A4B-it: the same template behaviour as the 31B
+    "Mistral-5-Flash-Preview": "keep",  # mistral_common (tekken.json) writes every turn's [THINK] back, as NemoChonk-Nano
 }
 
 BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}
