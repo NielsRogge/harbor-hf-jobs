@@ -15,6 +15,10 @@ class Mxfp4RepTest(unittest.TestCase):
         self.assertEqual(set(q.TIED_1228_RELEASED), MXFP4)
         for k in MXFP4:
             self.assertNotIn(k, q.TIED_1228, k)
+            # 2026-12-30 ~08:30: its AutomationBench attempts run per domain (ab-pi-rep<n>-split; tests/test_ab_domain_split.py)
+            if k.startswith("ab-pi-rep"):
+                self.assertIn(k, q.AB_SPLIT_OFF, k)
+                continue
             self.assertNotIn(k, q.OFF_KEYS, k)
             suite, _, spec = k.partition("__")
             row = spec.rsplit("-", 1)[0] if "deepswe" in suite else spec
@@ -54,11 +58,11 @@ class Mxfp4RepTest(unittest.TestCase):
             self.assertEqual(rows["hy41acu-adq5q4"], rest["hy41acu-adq5q4"])
             self.assertEqual(q.SUITES[suite]["env"], q.SUITES["ab-pi-rest"]["env"])
             self.assertFalse(q.SUITES[suite].get("priority"))
-        for k in HY:
-            self.assertNotIn(k, q.OFF_KEYS, k)
-        # the ab-pi-rep3 fix suite has no new row from this change (dsfgsq-iq1m-max, plus sabi15-q8's job-log fix runs:
-        # tests/test_ab_from_log.py)
-        self.assertEqual([r[0] for r in q.SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max", "sabi15-q8"])
+        for k in HY:  # 2026-12-30 ~08:30: off here, run per domain as ab-pi-rep<n>-split (tests/test_ab_domain_split.py)
+            self.assertIn(k, q.AB_SPLIT_OFF, k)
+        # the ab-pi-rep3 fix suite: dsfgsq-iq1m-max, sabi15-q8's job-log fix runs (tests/test_ab_from_log.py), and dsf-iq1s-max
+        # (2026-12-30 ~08:30, tests/test_ab_domain_split.py)
+        self.assertEqual([r[0] for r in q.SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max", "sabi15-q8", "dsf-iq1s-max"])
 
     def test_verify_excepts_hy41acu(self):
         ranked = [f"r{i}" for i in range(31)] + ["hy41acu-adq5q4"]  # #32 on the live v0.2 index

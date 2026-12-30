@@ -4936,6 +4936,29 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   (FIX_TASKS=... python scripts/gpu_queue.py build ab-pi-rep<n>-fix). Linear projection at 08:00: ~200 tasks rebuilt and ~45-50
   rerun per attempt (operations may upload on its own).
 
+## 2026-12-30 ~08:25 UTC: nemo-mxfp4-max repeats and hy41acu-adq5q4 AutomationBench attempts 2-3 (user ~07:45, "Yes to all")
+
+- User approval ~07:45 UTC ("Yes to all") for two additions. PR #329 (merged be4c8dd0):
+  - nemo-mxfp4-max (v0.3 #5): attempts 2 and 3 on DeepSWE (rep{2,3}top-deepswe-pi parts 1-4) and TB 2.1 (rep{2,3}top-tb21-pi),
+    in the index-repeats tier, plus AutomationBench (ab-pi-rep2/rep3) in the ab-rep2/ab-rep3 tiers. The 12 specs come off
+    TIED_1228 via TIED_1228_RELEASED (165 -> 153 tied specs). Its base nemo-mxfp4 stays tied, and the row stays ranked in v0.3.
+    The user dropped nemo-q8-gt-max in favour of this row; its specs stay off.
+  - hy41acu-adq5q4 (v0.3 #16, live v0.2 #32): AutomationBench attempts 2 and 3, appended to ab-pi-rep2/rep3 with its ab-pi-rest
+    spec unchanged. verify 2.2 excepts the row (rules.AB_REP_1230_ROWS) while it is outside the live top 30.
+  - Same engine, build, flavor (h200) and N_CONCURRENT as each row's attempt 1. Checked in the swap against the attempt-1 specs:
+    the env differs only in JOB_NAME and GIT_REF.
+- Controller swap: old 6b34b5c5 -> new **6b34bf8d62d8b2d468cee110**. Script: $S/swap_nemohy_1230_run.sh, which runs
+  $S/swap_nemohy_1230.sh (a copy of the abrep3fix pair; all checks kept, plus the nemohy check). Logs are in $S/nemohy/.
+  - Swap checks: dry run passed; request ~178 KiB; READY 213; "Sources retired"; exactly one controller; the 55 live jobs
+    adopted; H200 50/50, RTX 15/15. All 14 new specs are pending.
+  - Stop list rev 25e455b6 holds row muse15-nvfp4 and four keys: ab-pi-rep{2,3}__nemo-mxfp4-max and
+    ab-pi-rep{2,3}__hy41acu-adq5q4. Another helper added those four at ~08:20 so that these attempts can run as 6 per-domain jobs
+    (claude/ab-domain-split) rather than one 300-task job.
+- v0.3 launch, condition (a): hy41acu's AutomationBench attempt 1 took ~27 h as one job, because each domain runs one task at a
+  time. Run that way, attempts 2-3 would end ~27 h after they start, i.e. around Jan 1, and (a) would move to ~Jan 1. Per-domain
+  jobs (one domain each with 6 in flight, as ab-pi-rest-fix) use 6 H200s per attempt but take roughly 5-10 h. That is the
+  purpose of the hold above.
+
 ### 2026-12-30 ~08:30 UTC: TB 4.1 for the top API rows at top effort (helper; user ~08:15 "can we benchmark the top API models we have on TB 4.1 too?")
 
 - Suites (scripts/queue_suites.py APITOP_TB41): apitop-tb41-pi (attempt 1: api-dsf-max, api-nemoflash-preview, api-qwen4-xhigh2)

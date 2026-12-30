@@ -183,7 +183,8 @@ class LiveConfigTest(unittest.TestCase):
             self.assertIn([r for r in base["rows"] if r[0] == ROW][0], cfg["rows"])
             self.assertEqual(V.attempt_of(f"ab-pi-rep{n}-fix"), n)
             self.assertEqual(V.queue_category(f"ab-pi-rep{n}-fix"), "fix")
-        self.assertEqual([r[0] for r in SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max", ROW])
+        # + dsf-iq1s-max (2026-12-30 ~08:30: attempt 3's hr and sales per domain, tests/test_ab_domain_split.py)
+        self.assertEqual([r[0] for r in SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max", ROW, "dsf-iq1s-max"])
 
 
 if __name__ == "__main__":

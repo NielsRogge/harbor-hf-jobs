@@ -65,9 +65,16 @@ MERGED = {"api-dsf": "ab-pi-top30-api-dsf-fix"}  # rows that need <fix>/attempt-
 # which fix_runs(local=...) appends after it. Until the joblog is uploaded (or while a fix run it names is unfinished) the
 # attempt is not complete.
 JOBLOG_SUFFIX = "-joblog"
+# 2026-12-30 ~08:30 (user ~08:05 "Ok"): the domains of running repeats that would finish after ~06:00 12-31 rerun one domain per
+# job ("ab-pi-rep2-fix" / "ab-pi-rep3-fix": dsfgsq-iq1m-max attempt 2 hr, dsf-iq1s-max attempt 3 hr and sales), and the new
+# attempts 2-3 of AB_SPLIT_ROWS run ONLY as 6 one-domain jobs ("ab-pi-rep<n>-split", no base run: build_index_json.ab_attempts
+# reads the attempt from its fix runs alone).
+AB_SPLIT_ROWS = ("hy41acu-adq5q4", "nemo-mxfp4-max")  # queue_suites.AB_SPLIT_ROWS
 FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)],
                           2: ["ab-pi-rep2-sabi15-q8" + JOBLOG_SUFFIX], 3: ["ab-pi-rep3-sabi15-q8" + JOBLOG_SUFFIX]},
-            "dsfgsq-iq1m-max": {3: ["ab-pi-rep3-dsfgsq-iq1m-max-fix"]}}
+            "dsfgsq-iq1m-max": {2: ["ab-pi-rep2-dsfgsq-iq1m-max-fix"], 3: ["ab-pi-rep3-dsfgsq-iq1m-max-fix"]},
+            "dsf-iq1s-max": {3: [f"ab-pi-rep3-dsf-iq1s-max-fix-{i}" for i in (1, 2)]},
+            **{k: {a: [f"ab-pi-rep{a}-split-{k}-fix-{i}" for i in range(1, 7)] for a in (2, 3)} for k in AB_SPLIT_ROWS}}
 
 
 def fix_runs(key: str, attempt: int = 1, local: Path | None = None) -> list[str]:

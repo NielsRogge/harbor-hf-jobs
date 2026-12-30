@@ -329,32 +329,39 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     for attempt, runs in enumerate([first] + [[f"{s}-{key}"] for s in AB_REPEATS], 1):
         # The fix runs of this attempt (build_ab_json.FIX_RUNS, by attempt), e.g. sabi15-q8 attempt 1's five lost domains,
         # dsfgsq-iq1m-max attempt 3's hr: they add the tasks a timed-out run never finished. A job-log rebuild (<run>-joblog,
-        # scripts/ab_from_log.py) brings the fix runs its summary names; it can exist with no domain of the run uploaded.
+        # scripts/ab_from_log.py) brings the fix runs its summary names; it can exist with no domain of the run uploaded. An
+        # attempt split into one job per domain (ab-pi-rep<n>-split, 2026-12-30) has no base run: its fix runs alone make it.
         fill = ab.fix_runs(key, attempt, local) if runs else []
         joblog = [r for r in fill if r.endswith(ab.JOBLOG_SUFFIX) and (local / r / "attempt-1").exists()]
-        if not runs or not ((local / runs[0] / "attempt-1").exists() or joblog):
+        if not runs or not any((local / r / "attempt-1").exists() for r in runs[:1] + fill):
             continue
         runs = runs + fill
-        res, meta, _ = ab.load_run(local, runs[0])
+        res, meta, _ = ab.load_run(local, runs[0]) if (local / runs[0] / "attempt-1").exists() else ({}, {}, {})
         if not meta and joblog:  # nothing of the run uploaded: the rebuild's summary (harness, subset, revision, provider)
             meta = ab.load_run(local, joblog[0])[1]
         if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
                      or meta.get("revision") not in (None, ab.REVISION)):
             raise SystemExit(f"{runs[0]}: harness {meta.get('harness')}, subset {meta.get('subset')}, revision "
                              f"{meta.get('revision')}: not a Pi run of subset {ab.SUBSET} at {ab.REVISION}")
-        fixes, fixes_done = [], True
+        fixes, pending = [], []
         for run in runs[1:]:
             fres, fmeta, _ = ab.load_run(local, run) if (local / run / "attempt-1").exists() else ({}, {}, {})
             if bool(fmeta) and sum(map(len, fres.values())) == fmeta.get("tasks_expected"):
+                if fmeta.get("harness") != "pi" or fmeta.get("revision") not in (None, ab.REVISION):  # subset: its TASKS only
+                    raise SystemExit(f"{run}: harness {fmeta.get('harness')}, revision {fmeta.get('revision')}: not a Pi "
+                                     f"run at {ab.REVISION}")
                 fixes.append((run, fres))
+                meta = meta or fmeta  # a split attempt's provider: its first finished part's
             else:
-                fixes_done = False
+                pending.append(run)
         # Finished fix runs add the tasks the run never finished (a timed-out run's lost domains), so they count toward
         # 300/300; a task done in both keeps the original's result (FIX_RUNS fill gaps; RUNS' extra runs, e.g. api-dsf's
-        # 429 reruns, replace by name). The attempt is done once every fix run has finished.
+        # 429 reruns, replace by name). The attempt is done once it has all 300 tasks and no replacing run is unfinished: a
+        # fill run still running cannot change a task the attempt already has (2026-12-30: the original may finish first).
         res = ab.merge_fixes(res, fixes, set(fill))
         scored = len({(d, t["name"]) for d in ab.DOMAINS for t in res.get(d, [])})
-        done = (fixes_done and scored == ab.TOTAL and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS))
+        done = (all(r in fill for r in pending) and scored == ab.TOTAL
+                and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS))
         tasks = {f"{d}/{t['name']}": bool(t["passed"]) for d in ab.DOMAINS for t in res.get(d, [])} if done else None
         if tasks is not None and len(tasks) != ab.TOTAL:
             raise SystemExit(f"{runs[0]}: {len(tasks)} distinct task names, not {ab.TOTAL}")
