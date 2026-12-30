@@ -242,6 +242,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         from huggingface_hub import hf_hub_download
         index = json.loads(Path(hf_hub_download(SPACE, "index.json", repo_type="space")).read_text())
+    # A published index.json keeps its hidden rows in hidden_rows: put them back first, so their speed rows are built too
+    # (hidden.apply below hides them again in speed.json). Without this a hidden index dropped every hidden speed row.
+    hidden.unhide(index)
     tb21, deepswe = Results(TB_REPO), Results(DEEPSWE_REPO)
     data = build(index, deepswe, tb21, Archives(TB_REPO, tb21.revision, a.cache / "tb"),
                  Archives(DEEPSWE_REPO, deepswe.revision, a.cache / "deepswe"))

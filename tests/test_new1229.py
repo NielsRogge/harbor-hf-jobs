@@ -109,7 +109,8 @@ class New1229Test(unittest.TestCase):
 
     def test_boards_gated(self):
         self.assertIn("new1229-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["new1229-tb21-pi"], set())
+        # Gemma 4 joined at the 2026-12-30 12:38 check (user ~12:30); the Hy4.1-flash GSQ-RCO rows are still gated
+        self.assertEqual(runs.SUITE_ROWS["new1229-tb21-pi"], {"gemma4-q4kxl", "gemma4-iq3xxs"})
         self.assertIn("new1229-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
 
 
