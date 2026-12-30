@@ -1429,6 +1429,13 @@ SUITES["apitop-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False,
 for _a in (2, 3):
     SUITES[f"rep{_a}apitop-tb41-pi"] = dict(SUITES["apitop-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
                                            rows=[(k, _apitop_settings(k, s), 1) for k, s, _ in models.rows(*APITOP_TB41_REPS)])
+# 2026-12-30 (user ~17:20: "Yes, launch the Qwen4 fix", budget ~$0.70, ~$1.50 max): api-qwen4-xhigh2's attempt 1
+# (apitop-tb41-pi-api-qwen4-xhigh2) lost trials to sandbox OOM kills (exit 137), so it ended under the board's 48 of 50 scored.
+# Its tasks with no scored trial rerun here: FIX_TASKS={"api-qwen4-xhigh2": [tasks]}, job tb41-pv-api-qwen4-xhigh2-fix
+# (cpu-basic orchestrator, not in any controller's queue), read after attempt 1 by runs.first_attempt_runs (tb41-pv-<row>-fix).
+# Same model, provider, effort, requests and TB 4.1 terms as attempt 1 (the apitop-tb41-pi spec).
+SUITES["apitop-tb41-pi-fix"] = dict(SUITES["apitop-tb41-pi"], fix=True, fix_prefix="tb41-pv", priority=True,
+                                    rows=[r for r in SUITES["apitop-tb41-pi"]["rows"] if r[0] == "api-qwen4-xhigh2"])
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
