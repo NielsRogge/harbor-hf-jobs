@@ -5,8 +5,8 @@
 //    so marks are found by their __data__, not by table rows).
 // 2. "Download image" on each chart card (desktop light): the canvas text drawn into the PNG must not contain the card's
 //    description paragraphs (title, key and source line only).
-// 3. Hidden quants (desktop light, when the page has the "Show hidden quants" toggle in its run menus): open the TB 2.1
-//    board's run menu, turn the toggle on there (the menu must stay open and its button count the hidden runs), hover a revealed chart mark
+// 3. Hidden quants (desktop light, when the page has the "Show hidden quants" toggle switch in its run menus): open the TB 2.1
+//    board's run menu, turn the switch at the bottom on there (the menu must stay open and its button count the hidden runs), hover a revealed chart mark
 //    whose row has hidden_vs (scripts/build_leaderboard/hidden.py) and require its card to say "Hidden by default (...): Not
 //    better than <row>" or "Worse than <row>" with the "95% CI"; every table badge of such a row must carry the same sentence.
 //    Then turn the toggle off again from the same menu. Screenshot SHOT_DIR/hidden-vs-card.png.
@@ -72,25 +72,28 @@ const { chromium, devices } = require('playwright');
       console.log('download', bad ? 'FAIL' : 'ok', 'cards exported', dl, 'strings drawn', drawnN, 'descriptions checked', descN,
                   'description text in image', JSON.stringify(leaks.slice(0, 5)));
     }
-    // The toggle lives at the top of each chart's run menu (scripts/space_hidden_in_menu.py): open the TB 2.1 board's menu
-    // (or the first menu that has it), click it, check the menu is still open and the button counts the hidden runs.
+    // The toggle is a switch (role="switch") at the bottom of each chart's run menu, under the run list (scripts/space_hidden_in_menu.py):
+    // open the TB 2.1 board's menu (or the first menu that has it), flip it with the keyboard, check the menu is still open,
+    // aria-checked follows and the button counts the hidden runs.
     const hidMenu = async (on) => {
       const host = await p.evaluate(() => { const h = document.querySelector('.ds-pick[data-for="lbTb21"] .ds-phid') ? document.querySelector('.ds-pick[data-for="lbTb21"]') : (document.querySelector('.ds-pick .ds-phid') || {}).closest?.('.ds-pick'); return h ? h.dataset.for : null; });
       if (!host) return 'no menu with the toggle';
       const btn = p.locator(`.ds-pick[data-for="${host}"] .ds-pbtn`);
       await btn.scrollIntoViewIfNeeded(); await btn.click(); await p.waitForTimeout(300);
-      const cb = p.locator(`.ds-pick[data-for="${host}"] .ds-phid input`);
-      if (!(await cb.isVisible())) return 'toggle not visible in the open menu';
-      if ((await cb.isChecked()) !== on) await cb.click();
+      const sw = p.locator(`.ds-pick[data-for="${host}"] .ds-phid[role="switch"]`);
+      if (!(await sw.isVisible())) return 'switch not visible in the open menu';
+      const where = await p.evaluate((h) => { const k = [...document.querySelector(`.ds-pick[data-for="${h}"] .ds-ppanel`).children].map((e) => e.className), i = k.indexOf('ds-phid'); return k[i - 1] === 'ds-plist' && k[i + 1] === 'ds-pfoot' ? '' : JSON.stringify(k); }, host);
+      if (where) return 'switch not between the run list and the buttons: ' + where;
+      if ((await sw.getAttribute('aria-checked')) !== String(on)) { await sw.focus(); await p.keyboard.press('Space'); }
       await p.waitForTimeout(on ? 2500 : 1500);
-      const st = await p.evaluate((h) => ({on: window.dsShowHidden, open: !document.querySelector(`.ds-pick[data-for="${h}"] .ds-ppanel`).hidden, label: document.querySelector(`.ds-pick[data-for="${h}"] .ds-pbtn`).innerText}), host);
+      const st = await p.evaluate((h) => ({on: window.dsShowHidden, open: !document.querySelector(`.ds-pick[data-for="${h}"] .ds-ppanel`).hidden, checked: document.querySelector(`.ds-pick[data-for="${h}"] .ds-phid`).getAttribute('aria-checked'), label: document.querySelector(`.ds-pick[data-for="${h}"] .ds-pbtn`).innerText}), host);
       await p.mouse.click(2, 2); await p.waitForTimeout(200);
-      if (st.on !== on || !st.open || /hidden/.test(st.label) !== on) return 'after the click: ' + JSON.stringify(st);
+      if (st.on !== on || !st.open || st.checked !== String(on) || /hidden/.test(st.label) !== on) return 'after the switch: ' + JSON.stringify(st);
       return '';
     };
     if (name === 'desktop-light' && await p.evaluate(() => !!(window.dash && window.dash.setHidden && document.querySelector('.ds-phid')))) {
       const herr = await hidMenu(true);
-      if (herr) { fails++; console.log('hidden-menu FAIL', herr); } else console.log('hidden-menu ok', 'toggle in the run menu turned on, menu still open, button counts hidden runs');
+      if (herr) { fails++; console.log('hidden-menu FAIL', herr); } else console.log('hidden-menu ok', 'switch under the run list turned on (Space key), menu still open, aria-checked true, button counts hidden runs');
       const hv = await p.evaluate(() => { const out = []; const seen = {};
         document.querySelectorAll('[data-draw] svg *').forEach((e, i) => { const d = e.__data__; const r = d && (d.hidden_vs ? d : d.r);
           if (r && r._hid && r.hidden_vs && ['circle', 'rect', 'path'].includes(e.tagName) && !seen[r.model]) {
