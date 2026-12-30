@@ -510,3 +510,12 @@ still wait while new models are paused.
   "hidden" badge in the menu list. What is revealed, and which rows are hidden, is unchanged.
 - page_check.js now turns the toggle on and off from the TB 2.1 run menu. On the live page after publishing: page_check
   (incl. hidden-menu, hidden-vs), label_overlap 40/40 and check_ab ok.
+
+### 2026-12-30 ~17:10 UTC: hidden-quants switch at the bottom of the run menu (helper)
+
+- User, on the menu screenshot: "I would prefer to have it as a toggle at the bottom of the model selectors."
+  scripts/space_hidden_in_menu.py now ends with a pill switch (button role="switch", aria-checked, Space/Enter, focus ring,
+  light/dark) under the run list, above Clear / Select all / Reset; the list scrolls on its own, so the switch stays put.
+  An already-patched page (Space 66fe4187, checkbox at the top) is upgraded to the same result as a fresh build. Shared state,
+  menu staying open, the "+ N of M hidden" button text and the "hidden" badges are unchanged.
+- page_check.js flips the switch with the keyboard in the TB 2.1 menu and checks its place and aria-checked.

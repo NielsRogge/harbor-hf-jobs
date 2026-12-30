@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-""""Show hidden quants" moves into each chart's run menu on the Local LLM Leaderboard Space's index.html.
+""""Show hidden quants" as a switch at the bottom of each chart's run menu on the Local LLM Leaderboard Space's index.html.
 
 User, 2026-12-30 ~16:40 UTC: "Regarding the 'Show hidden quants' toggle, I would prefer to have that within the filter
-menu." scripts/space_hidden_filter.py put a "Show hidden quants (N)" checkbox in the header row of the index card, the
+menu", then, on seeing it at the top of the menu: "I would prefer to have it as a toggle at the bottom of the model
+selectors." scripts/space_hidden_filter.py put a "Show hidden quants (N)" checkbox in the header row of the index card, the
 DeepSWE, TB 2.1, TB 4.1 and AutomationBench boards and the All runs table. This patch, applied after it:
 - removes those header checkboxes (the hidtoggles draw and its CSS);
-- puts the same checkbox at the top of the run menu (the "44 of 45 runs" button) of every chart whose runs include hidden
-  ones (the boards, the table, the index card and the index scatters), with a one-line grey explanation; it is the same
-  state everywhere (dash.setHidden), and the menu stays open, scrolled to the same place, after it is clicked;
+- puts "Show hidden quants (N)" in the run menu (the "44 of 45 runs" button) of every chart whose runs include hidden ones
+  (the boards, the table, the index card and the index scatters): a switch (role="switch", aria-checked) under the run list,
+  above Clear / Select all / Reset; the list scrolls on its own, so the switch stays in place. It is the same state
+  everywhere (dash.setHidden), and the menu stays open, scrolled to the same place, after it is flipped;
 - makes the button say "44 of 45 runs + 3 of 76 hidden" while hidden rows are shown, and marks hidden runs in the menu's
   list with a "hidden" badge (their label in its tooltip).
 What the toggle reveals (muted marks, labels, hidden_vs in the hover card, never ranked) is unchanged. The menu is HTML
 outside the chart's SVG, so "Download image" exports never contain it.
 
+Two steps: EDITS (the first version, a checkbox at the top of the menu, published as Space 66fe4187), then UPGRADE (the
+switch at the bottom). A page with either version is brought to the last one; a page that has it is left unchanged.
 The page is edited by several sessions, so this is a patch at anchors of the current index.html; each anchor must occur
-exactly as often as expected, and a page that already has the patch is left unchanged.
+exactly as often as expected.
 
     python3 scripts/space_hidden_in_menu.py patch IN.html OUT.html
 """
@@ -100,17 +104,81 @@ EDITS = [
 ]
 
 
-def patch(html: str) -> str:
-    if MARK in html:
-        return html
-    if shf.MARK not in html:
-        raise SystemExit("apply scripts/space_hidden_filter.py first")
-    for old, new, n in EDITS:
+MARK2 = "hidden-toggle-bottom-1230"
+
+CSS2 = """  /* hidden-toggle-bottom-1230: "Show hidden quants" as a switch at the bottom of each run menu */
+  .ds-phid { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 8px 4px 2px; border: 0; border-top: 1px solid var(--color-border-line); border-radius: 0; background: transparent; color: var(--color-fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .ds-phid:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; border-radius: 6px; }
+  .ds-phid-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .ds-phid-t b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ds-phid-t small { font-size: 12px; line-height: 1.35; color: var(--color-fg-muted); }
+  .ds-switch { flex: none; position: relative; width: 36px; height: 20px; border-radius: 9999px; background: var(--gray-300, #D1D5DB); transition: background .15s; }
+  .ds-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px #0000004D; transition: transform .15s; }
+  .ds-phid[aria-checked="true"] .ds-switch { background: #2563EB; }
+  .ds-phid[aria-checked="true"] .ds-switch::after { transform: translateX(16px); }
+  @media (prefers-color-scheme: dark) { .ds-switch { background: #4B5563; } .ds-phid[aria-checked="true"] .ds-switch { background: #3B82F6; } }
+  @media (prefers-reduced-motion: reduce) { .ds-switch, .ds-switch::after { transition: none; } }
+  .ds-plist .ds-hidbadge { font-size: 10.5px; }
+"""
+
+ROW2 = """  // hidden-toggle-bottom-1230: "Show hidden quants (N)", a switch at the bottom of each run menu (under the run list, above
+  // Clear / Select all / Reset; the list scrolls on its own, so the switch stays put). One state for every chart
+  // (dash.setHidden); N counts the hidden runs that chart would add. Flipping it redraws every chart and rebuilds the menus,
+  // so the menu that was used is opened again, with its switch where it was on the screen and focused.
+  const dsMemKeep = (n, rows) => (MEMCHARTS.has(n) ? rows.filter((r) => n === 'frontierOff' ? r.min_offload_vram_gb : Object.values(MEM_KIND).some((f) => r[f]) || dsVllmMem(r)) : rows);   // runs without a memory figure are never drawn (vLLM: its vllm_mem figure, not on the experts-in-RAM chart)
+  const dsHidPool = (n) => dsMemKeep(n, dash.hiddenRows(DS_SRC[n] || 'results'));
+  let dsPickQuiet = false;   // reopening a menu after the switch: don't move the focus to its search box (the phone keyboard)
+  const dsHidRow = (n) => {
+    const k = dsHidPool(n).length;
+    if (!k) return null;
+    const on = !!window.dsShowHidden, row = mk('button', 'ds-phid'), t = mk('span', 'ds-phid-t');
+    const lab = mk('b', null, `Show hidden quants (${k})`), why = mk('small', null, 'Tied or worse than a smaller quant, lower effort, pruned or dropped');
+    lab.id = `ds-phid-l-${n}`; why.id = `ds-phid-d-${n}`;
+    row.type = 'button'; row.setAttribute('role', 'switch'); row.setAttribute('aria-checked', String(on));
+    row.setAttribute('aria-labelledby', lab.id); row.setAttribute('aria-describedby', why.id);
+    row.title = 'Quants hidden by default: tied with or no better than a smaller quant of the same model, a lower reasoning effort, pruned, dropped, or a lossless copy of an official release. Shown muted, never ranked; hover one for why it is hidden. One setting for every chart.';
+    t.append(lab, why); row.append(t, mk('span', 'ds-switch'));
+    row.addEventListener('click', () => {
+      const host = row.closest('.ds-pick'), y = row.getBoundingClientRect().top;
+      dash.setHidden(!on);
+      const btn = host && host.querySelector('.ds-pbtn');
+      if (!btn) return;
+      dsPickQuiet = true; try { btn.click(); } finally { dsPickQuiet = false; }
+      const nrow = host.querySelector('.ds-phid');
+      if (nrow) { window.scrollBy({top: nrow.getBoundingClientRect().top - y, behavior: 'instant'}); nrow.focus({preventScroll: true}); }
+    });
+    return row;
+  };
+"""
+
+ROW1 = HELPERS[HELPERS.index("  // hidden-in-menu-1230:"):]
+APPEND1 = "    const hrow = dsHidRow(n);\n    panel.append(...(hrow ? [hrow] : []), search, chips, list, foot);\n"
+APPEND2 = "    const hrow = dsHidRow(n);\n    panel.append(search, chips, list, ...(hrow ? [hrow] : []), foot);\n"
+
+UPGRADE = [
+    (CSS, CSS2, 1),
+    (ROW1, ROW2, 1),
+    (APPEND1, APPEND2, 1),
+]
+
+
+def _apply(html: str, edits) -> str:
+    for old, new, n in edits:
         got = html.count(old)
         if got != n:
             raise SystemExit(f"anchor found {got} times, expected {n}: {old[:100]!r}")
         html = html.replace(old, new)
     return html
+
+
+def patch(html: str) -> str:
+    if MARK2 in html:
+        return html
+    if MARK not in html:
+        if shf.MARK not in html:
+            raise SystemExit("apply scripts/space_hidden_filter.py first")
+        html = _apply(html, EDITS)
+    return _apply(html, UPGRADE)
 
 
 if __name__ == "__main__":
