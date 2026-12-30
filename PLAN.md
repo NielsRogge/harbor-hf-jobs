@@ -5235,3 +5235,13 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   25 edits were cut by Pi's 32,768-token output limit, and identifiers are dropped ("Hoo" for "Hook"). On TB 2.1 the same rows
   run commands constantly (1,339 bash calls), so they score there. Fix proposal for the user: none at the template or build
   level; the score is real. Optional check: an 8-task DeepSWE A/B on q4kxl with a newer llama.cpp build.
+
+### 2026-12-30 12:08 UTC check (helper; controller 6b34ddac)
+
+- Verify at 12:08: PASS 18, WARN 4, FAIL 2. H200 50/50, RTX 15/15; one controller with its 4 sources, QUEUE_ACK current; 128
+  pending (H200 8.1 h, RTX 56.8 h, combined 19.4 h); no idle jobs. FAIL 3.4 is the known off-branch GIT_REF. WARN 2.2 / 2.3 (running
+  API preview rows), 2.6 (slow serving) and 3.10 (provisional rows): known.
+- LOW SCORE (FAIL 2.1): ud35-tb41-pi__qwen4ud35-q4kxl (TB 4.1 first attempt) at 3.8% over 26/50 scored (25.1 GB, not a small
+  model). Rule 2026-12-23: stop-list entry `key ud35-tb41-pi__qwen4ud35-q4kxl` (rev 5ace3e07, ACKed by 6b34ddac), job 6b343f7f
+  cancelled at ~12:20 (not uploading, no sandboxes listed). This PR adds `"qwen4ud35-q4kxl": [3.8, 26]` to deferred_low.json "tb41".
+  NEXT REBUILD: the stop entry can then go (the spec builds deferred, at the end of the H200 queue).
