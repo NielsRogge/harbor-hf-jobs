@@ -240,7 +240,7 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("cov3a", r"^(rep[23]cov3-(deepswe|tb21)-pi|ab-pi-rep[23]cov3)$"),
                ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"),
                ("cov3gsq", r"^(rep[23]cov3gsq-(deepswe|tb21)-pi|ab-pi-rep[23]cov3gsq)$"),
-               ("cov3b", r"^(cov3-tb41-pi(-fix)?|rep[23]cov3-tb41-pi)$"))
+               ("cov3b", r"^(cov3-tb41-pi(-fix2?)?|cov3-tb41-pv2-fix|rep[23]cov3-tb41-pi)$"))
 # "cov3a" / "cov3gsq" / "cov3b" (user 2026-12-30 ~22:15, "Yes, queue it all"; scripts/queue_suites.py COV3_*): three attempts on
 # all four benchmarks for every row shown by default. cov3a: DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows added
 # 2026-12-30, right after "prov1230" and before "new1229"; cov3gsq: the same for the Hy4.1-flash GSQ-RCO rows, right after their

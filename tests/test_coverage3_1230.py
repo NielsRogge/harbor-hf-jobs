@@ -169,6 +169,20 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(runs.tb21_runs("api-qwen4-xhigh2", "effort-qwen4-tb21-pi-api-qwen4-xhigh2", 3, idx),
                          ["rep3-tb21-pi-api-qwen4-xhigh2"])
 
+    def test_short_attempt2_tb41_fixes(self):
+        # PR #387: TB 4.1 attempts 2-3 need >= 48 of 50 scored; finished short attempt 2s get fix reruns read as that attempt
+        f2, pv2, api = q.SUITES["cov3-tb41-pi-fix2"], q.SUITES["cov3-tb41-pv2-fix"], q.SUITES["apiq4-tb41-pi-fix2"]
+        self.assertEqual((f2["fix_prefix"], [r[0] for r in f2["rows"]]), ("rep2-tb41-pi", ["hy41f-int4"]))
+        self.assertEqual((pv2["fix_prefix"], [r[0] for r in pv2["rows"]]), ("tb41-pv2", ["q38fn-q4"]))
+        self.assertEqual((api["fix_prefix"], [r[0] for r in api["rows"]]), ("rep2-tb41-pi", ["api-qwen4-xhigh2"]))
+        self.assertEqual(f2["rows"], [r for r in q.SUITES["rep2-tb41-pi"]["rows"] if r[0] == "hy41f-int4"])
+        self.assertEqual(pv2["rows"], [r for r in q.SUITES["tb41-pv2"]["rows"] if r[0] == "q38fn-q4"])
+        for s in q.COV3_SUITES_B2:
+            self.assertTrue(q.SUITES[s]["fix"] and not q.SUITES[s].get("priority"))
+            self.assertEqual(L.queue_category(s), "cov3b", s)
+        self.assertNotIn("apiq4-tb41-pi-fix2", q.COV3_SUITES + q.COV3_SUITES_B2)
+        self.assertIn("apiq4-tb41-pi-fix2", q.COV3_API_SUITES)
+
 
 if __name__ == "__main__":
     unittest.main()
