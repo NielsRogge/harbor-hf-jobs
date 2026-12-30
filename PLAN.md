@@ -64,6 +64,23 @@ Using all of them is as important as not exceeding them.
   before launching by hand. On 2026-12-18 two cancelled RTX runs were refilled within minutes,
   and a hand launch then made RTX 16/15; one run moved to an H200 to fix it.
 
+## Publishing rule: new rows on the charts and the index (standing, user 2026-12-30 ~13:45 UTC)
+
+USER (2026-12-30 ~13:45 UTC): "we should always add them to the individual charts once evals are in, and to the index once
+all benchmarks that the index requires are in".
+
+- Charts: every row that is not hidden (hidden.py: not in hidden_rows) and has a completed score on a benchmark is drawn in
+  that benchmark's chart by default: DeepSWE (and its time, cost and token charts), TB 2.1, TB 4.1, AutomationBench and the
+  index bar chart. The page has no top-30 cutoff any more (scripts/space_all_rows_default.py; the charts scroll sideways).
+  Rows with no score yet stay off; hidden rows stay behind "Show hidden quants"; removed rows are never shown; the DeepSWE
+  charts keep the Pi harness chip on by default. The index scatters keep their default set (frontier, each model's best,
+  API references, model lines); every ranked row is still drawn there.
+- AutomationBench board: scripts/build_ab_json.py reads every attempt-1 suite (attempt1_suites: any ab-pi-* suite that is not
+  a fix, repeat or base suite), so a row's attempt 1 joins once it is 300/300, with no code change per suite.
+- Index: a row is ranked only once every benchmark the published index needs is complete (v0.2: DeepSWE + TB 2.1; v0.3:
+  + AutomationBench); until then build_index_json lists it as unranked "incomplete", which the page does not draw.
+  build_index_json.ab_attempt1_suites reads the same AutomationBench suites as the board.
+
 ## Phases
 
 Status as of 2026-12-18 17:30 UTC.

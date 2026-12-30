@@ -115,7 +115,25 @@ API_PRICES = {("zai-org/GLM-5.4", "modal"): (1.40, 0.26, 4.40),
 # Suites whose finished rows join the board after the first publish (never waited for); run folder <suite>-<row>.
 # ab-pi-eff (2026-12-28 15:38 check): top-effort reruns of rows whose AutomationBench ran at high; once done, each REPLACES its
 # high row (queue_suites.EFFORT_BASE) on the board, as the index ranks a row at its top effort.
-EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff", "ab-pi-nfp")
+# 2026-12-30 ~13:45 (user, standing policy: "we should always add them to the individual charts once evals are in"): every other
+# AutomationBench attempt-1 suite with Pi is read too, generically (attempt1_suites): ab-pi-ud35, ab-pi-api, ab-pi-new1229 and any
+# later one, so a row's attempt 1 joins the board once it is 300/300 without a code change here.
+NAMED_EXTRA_SUITES = ("ab-pi-frontier", "ab-pi-rest", "ab-pi-eff", "ab-pi-nfp")
+# Suites that are not a row's attempt 1 of their own: the base suites (SUITE, ab-pi-probe), the rerun RUNS names, repeats
+# (ab-pi-rep<n>..., the index's attempts 2-3) and fix suites (queue_suites "fix": True).
+_NOT_ATTEMPT1 = re.compile(r"ab-pi-(top30|probe|top30-r2|rep\d.*)")
+
+
+def attempt1_suites() -> tuple[str, ...]:
+    """Every AutomationBench (Pi) attempt-1 suite after the base ones, in reading order: NAMED_EXTRA_SUITES, then every
+    other ab-pi-* suite of queue_suites.SUITES that is not a fix suite, a repeat or a base/rerun suite, in definition order."""
+    from scripts import queue_suites
+    rest = [n for n, cfg in queue_suites.SUITES.items()
+            if n.startswith("ab-pi-") and not cfg.get("fix") and not _NOT_ATTEMPT1.fullmatch(n) and n not in NAMED_EXTRA_SUITES]
+    return NAMED_EXTRA_SUITES + tuple(rest)
+
+
+EXTRA_SUITES = attempt1_suites()
 # EXTRA_SUITES whose rows join one by one, as each is published (as runs.SUITE_ROWS): ab-pi-nfp is Mistral 5 Flash Preview's
 # AutomationBench (api-nemoflash-preview, 2026-12-29); add the row at the check that publishes its DeepSWE and TB 2.1 rows.
 # 2026-12-29 21:38 check: api-nemoflash-preview joins (attempt 1 300/300, published with its DeepSWE and TB 2.1 rows).
