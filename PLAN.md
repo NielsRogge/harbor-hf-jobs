@@ -4774,3 +4774,37 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   20 h combined over 65 GPUs.
 - Stop list: "row muse15-nvfp4" stays. The repo build turns its specs off, but the fixed source peg/ac2 still has a launchable
   peg-deepswe-pi__muse15-nvfp4 that the controller skips only because of this entry.
+
+### 2026-12-30 00:38 UTC check (helper; Space c2997442 + AutomationBench board 4ae322f3)
+
+- Verify at 00:39: PASS 19, WARN 4, FAIL 1. FAIL: 3.4 one off-branch GIT_REF (known, another session's CPU jobs). H200 50/50,
+  RTX PRO 6000 15/15; busy slots 179/216 (83%); one controller 6b344e29 with its 4 sources, QUEUE_ACK current (rev 51cf340d);
+  queue 137 pending, H200 406 GPU-h, RTX 890 GPU-h, ~20 h combined; no idle jobs, no orphaned sandboxes. WARNs: 2.2 INFO-only
+  exceptions, 2.6 slow serving (Sabi ~5.5 tok/s, Hy4.1 rows, Gemma Q4_K_XL AutomationBench), 3.7 flint-q4 AutomationBench
+  attempts 2-3 mostly at the 50-step cap (as attempt 1), 3.10 provisional rows. No cancellations.
+- PUBLISHED Space c2997442 (parent e1493a6e). verify --only setup 3.8 PASS (memory guard, GigaChat unscored_tasks restored,
+  costs kept); page_check local: no errors; live: the known frontier "no tip" only.
+  - DeepSeek-V4.1-Flash UD-Q2_K_XL (llama.cpp, max): DeepSWE attempt 2 counts with its fix (rep2-deepswe-pi-dsf-q2kxl-max-fix,
+    112/113): DeepSWE 77.7 -> 78.6, index 81.65 -> 82.10 (#2).
+  - Mistral 5 Flash Preview (API, max): TB 2.1 attempts 2-3 complete with their fixes (88/88 each): TB 2.1 85.2 -> 86.4, index
+    79.20 -> 79.80 (#3). Its DeepSWE attempts 2-3 (68/113 and 0/113 before the fixes) count once the relaunched fix parts end.
+  - TB 4.1: third attempts for Muse NVFP4 (vLLM), GSQ-RCO IQ3_S and IQ2_XS; DSF GSQ-RCO IQ1_M (high) 49/50 graded.
+  - Ties and speed rebuilt; results.json and tb21.json rows unchanged. The live index stays v0.2.
+- AutomationBench board 4ae322f3 (EFFORT_LABELS=1, parent c2997442): 87 rows. DeepSeek-V4.1-Flash UD-Q2_K_XL's high row is
+  replaced by its max rerun (ab-pi-eff, 300/300), as build_ab_json's EFFORT_SUITE does. check_ab.js local and live: all ok.
+- Low scan: nothing new to defer. gemma4-iq3xxs DeepSWE is at 0% but exempt (11.2 GB). flint-q4 AutomationBench attempt 2 reads
+  2% at 50 scored (attempt 1 was 5.0%), with ~263/300 and ~223/300 done on attempts 2-3: let finish (little GPU time left; they
+  complete the row's three attempts for v0.3), not deferred.
+- Index v0.3 private preview: $S/c0038_1230/preview/ (top20_diff.txt vs c2138_1229). 32 ranked: DSF UD-Q2_K_XL max enters at #2
+  (AB attempt 1); Qwen4 ThinkingCap NVFP4 drops from #20 to #21. Readiness:
+  - (a) ranked rows with fewer than 3 AutomationBench attempts: dsf-q2kxl-max (attempts 2-3 running), dsf-iq1s (high, provisional;
+    its max twin's attempt 1 at ~286/300), flint-q4 (attempts 2-3 running), hy41acu-adq5q4 (one attempt, no repeat queued) and
+    nemo-mxfp4-max (one attempt of every benchmark: its repeats are off as TIED_1228, yet the preview ranks it #5). The last
+    two need a decision before go-live.
+  - (b) dsf-q2kxl-max ranked. dsfgsq-iq1m-max: ab-pi-eff at ~294/300, joins at the next build. dsf-iq1s-max: effort DeepSWE
+    parts 1-4 running (part 4 began 23:47), ab-pi-eff ~286/300, TB 2.1 attempt 2 running.
+  - (c) sabi15-q8 AutomationBench attempt 1 (ab-pi-rest) ends at its 48 h limit ~01:54 at ~250/300. A fix needs work first:
+    build_ab_json counts ab_scored before merging a fix run, so a fix that adds missing tasks would never read as done. Left for
+    the 03:38 check.
+- NEXT CHECK: sabi15-q8 AutomationBench fix (code + rebuild); dsfgsq-iq1m-max into the preview; Mistral DeepSWE attempts 2-3 once
+  the fix parts end (publish then); the nemo-mxfp4-max / hy41acu-adq5q4 AutomationBench repeats question.
