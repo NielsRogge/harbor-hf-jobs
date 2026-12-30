@@ -5126,3 +5126,68 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   rank, never on a Pareto frontier or base-model line, they link only to other hidden rows; the bar charts add those scoring at
   least the lowest run shown. Default view: identical to the live page except the PLE board and nemo-q8 on TB 4.1 (checked
   mark by mark in light mode with $S/boardfilter/tools/toggle_check.js).
+
+### 2026-12-30 09:38 UTC check (helper; Space 861aa215; controller 6b34ddac)
+
+- Verify at 09:40: PASS 19, WARN 3, FAIL 2. H200 50/50, RTX PRO 6000 15/15; busy slots 197/232 (85%); one controller, QUEUE_ACK
+  current; queue 147 pending (H200 9.5 h at 50, RTX 58.8 h at 15, combined 20.9 h); no idle jobs, no orphaned sandboxes.
+  - FAIL 3.4: the known off-branch GIT_REF.
+  - FAIL 2.2: nemo-mxfp4-max's ab-pi-rep{2,3}-split specs. This is a false positive: user-approved (PR #331), and verify's
+    TIED_1228 test does not know hidden.TWIN_KEEP.
+  - WARN 2.6 (slow serving) and WARN 3.10 (provisional rows): known.
+- dsf-iq1s-max (DeepSeek UD-IQ1_S, max): its DeepSWE effort parts 1-4 ended by 09:04 with 112/113 graded, 83.0. That is #2 on the
+  DeepSWE board.
+  - Viz key PI-DSG-UD-IQ1_S-MAX in $S/viz/build_rows.py, from score file final_v8_PI-DSG-UD-IQ1_S-MAX.md. collect_pigpu: 70.7
+    GPU-h, $312.22.
+  - Its TB 2.1 job effort-dsf-tb21-pi-dsf-iq1s-max (ended 12-29) has only 69/88 scored: 19 trials hit "Preinstalling pi@1.10.0
+    failed" (npm registry errors, ungraded). So the row is unranked (index "incomplete") until the fix is graded.
+  - PR #342 (merged 8fdb1334):
+    - SUITE_ROWS["effort-dsf-tb21-pi"] gains the row;
+    - effort-dsf-tb21-pi-fix gains it with its own spec (rtx-pro-6000x2, N_CONCURRENT 4, effort max, priority);
+    - FIX_TASKS $S/effort_dsf_tb21_fix.json += its 19 tasks (backup .bak-dsftbfix).
+    - The fix job is effort-dsf-tb21-pi-dsf-iq1s-max-fix, read last by runs.first_attempt_runs.
+- Controller swap: old 6b34c835 -> new **6b34ddac62d8b2d468cf142e** at 10:32.
+  - Scripts: $S/swap_dsftbfix_1230_run.sh, which runs $S/swap_dsftbfix_1230.sh. They are copies of the abdom pair with every
+    check kept: the c2138 checks now expect 2 keys and 4 effort-dsf fix specs, plus a dsftbfix check and post check. There is no
+    rebuild-script edit: the suite is already built and submitted. The generator is $S/dsftbfix/mkswap.py; logs are in
+    $S/dsftbfix/.
+  - Checks: the dry run passed; request ~187 KiB; READY 231; "Sources retired"; exactly one controller; the live jobs were adopted.
+  - The sabifix post check failed only because ab-pi-rest-fix__sabi15-q8-3 (marketing, 50/50) finished and dropped out of the
+    request. The check now allows finished parts (fixed in the script). $S/dsftbfix/post_rerun.sh then passed every post check
+    (sabifix, gap3fix, abrep3fix, nemohy, abdom, dsftbfix: the fix spec is pending).
+  - The stop list is unchanged ("row muse15-nvfp4").
+  - RTX ran at 14/15 from 10:36: the priority 2-GPU RTX specs (the dsf-iq1s-max AB rep3 fixes, the TB 2.1 fix) wait for a second
+    free GPU.
+- PUBLISHED Space 861aa215 (parent 7f2f1a1b).
+  - Changes: results.json + the max row; index.json lists it as unranked (incomplete); TB 4.1 third-attempt updates; speed rebuilt.
+    The v0.2 ranking is unchanged.
+  - Shown/hidden counts: DeepSWE 55/109, TB 2.1 44/73, TB 4.1 30/66, index 34 ranked + 12 unranked, speed 46/73.
+    - The +3 in TB 4.1's hidden_rows are rows that were never shown.
+  - Checks: memory guard ok; verify --only setup 3.8 PASS; page_check local and live ok.
+  - Flow fixes in $S/c0938_1230/p/tools:
+    - assemble.py also walks hidden_rows, so GigaChat's unscored_tasks are restored there too;
+    - speed.json is built from an unhide()d index.json. build_speed_json reads index rows + unranked only, so a hidden index drops
+      the 73 hidden speed rows. Bug to fix in code.
+- AutomationBench board: no new data (87/87 done, same 30 rows), so it was not republished. check_ab.js on the live page fails the
+  maker-colour check in every view: the Flint v1.1 UD-Q4_K_XL bar is grey, because the page has no ORG colour for RecursiveSI.
+  Flint has been in the top-30 set since the hide (7f2f1a1b). check_ab.js's maker map now includes Flint (backup .bak-flint1230).
+- Low scan: nothing to defer, no cancellations.
+- Sabi attempt 1 per-domain fixes:
+  - marketing 50/50 (done);
+  - finance 32, hr 24, sales 29, support 36;
+  - ETA ~12:00-17:00.
+- New rows (not published):
+  - Gemma 4 TB 2.1: Q4_K_XL 40.4 (89/89), IQ3_XXS 28.4 (88/89).
+  - gemma4-iq3xxs DeepSWE: 0.0 (111/113). gemma4-q4kxl DeepSWE is deferred (low score).
+  - hy41gsq-iq2xxs DeepSWE: parts 1-3 of 8 ended.
+  - AB new1229 is running.
+- API TB 4.1 (CPU, outside the controller): Qwen4 xhigh attempt 1 lost 3 trials to sandbox OOM deaths, so its best case is 47/50
+  (below the 48 needed): it needs a fix run. Mistral attempt 1 lost 1 to a sandbox death and 1 to a missing cad-model reward file.
+  apitop-tb41-pi-api-dsf-max (PR #340) was launched by another session at 10:11.
+- Index v0.3 private preview: $S/c0938_1230/preview/ (top20_diff.txt vs c0638_1230). 33 ranked, top 20 unchanged.
+- NEXT CHECK:
+  - dsf-iq1s-max TB 2.1 fix: rank its max row once graded;
+  - Sabi attempt 1 fixes;
+  - Qwen4 TB 4.1 attempt-1 fix (needs sign-off);
+  - build_speed_json hidden-rows fix;
+  - rep3-tb41-pi__muse15meta-nvfp4.
