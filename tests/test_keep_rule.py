@@ -146,3 +146,19 @@ class LowerEffortTest(unittest.TestCase):
         # only the lower rows have a score: the best of them stays shown
         self.assertEqual(set(H.lower_effort({"api-qwen4": {"tb41_score": 1.0}, "api-qwen4-xhigh": {"tb41_score": 2.0},
                                              "api-qwen4-xhigh2": {}})), {"api-qwen4"})
+
+
+class LowerEffortIndexLinkTest(unittest.TestCase):
+    """A lower-effort DeepSWE / speed row stays shown while the index shows it (the page builds index rows on DeepSWE rows)."""
+
+    def test_keep(self):
+        from scripts.build_leaderboard import hidden as H
+        shown = {"dsf-iq1s": {"pass_rate": 70.0}, "dsf-iq1s-max": {"pass_rate": 75.0}}
+        self.assertEqual(set(H.lower_effort(shown)), {"dsf-iq1s"})
+        self.assertEqual(H.lower_effort(shown, {"dsf-iq1s"}), {})
+        d = {"rows": [{"model": "a", "pass_rate": 70.0}, {"model": "b", "pass_rate": 75.0}]}
+        keys = {"a": "dsf-iq1s", "b": "dsf-iq1s-max"}
+        H.apply("deepswe", d, lambda r: keys[r["model"]], index_keys={"dsf-iq1s"})
+        self.assertEqual([r["model"] for r in d["rows"]], ["a", "b"])
+        H.apply("tb21", d, lambda r: keys[r["model"]], index_keys={"dsf-iq1s"})   # not index-linked: hidden
+        self.assertEqual([r["model"] for r in d["hidden_rows"]], ["a"])
