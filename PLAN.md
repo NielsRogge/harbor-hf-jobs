@@ -4935,3 +4935,22 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   $S/sabi_rebuild/fix_rep<n>.json (rep3's keeps dsfgsq-iq1m-max's hr) and prints the queue build for the swap owner
   (FIX_TASKS=... python scripts/gpu_queue.py build ab-pi-rep<n>-fix). Linear projection at 08:00: ~200 tasks rebuilt and ~45-50
   rerun per attempt (operations may upload on its own).
+
+### 2026-12-30 ~08:30 UTC: TB 4.1 for the top API rows at top effort (helper; user ~08:15 "can we benchmark the top API models we have on TB 4.1 too?")
+
+- Suites (scripts/queue_suites.py APITOP_TB41): apitop-tb41-pi (attempt 1: api-dsf-max, api-nemoflash-preview, api-qwen4-xhigh2)
+  and rep2apitop-/rep3apitop-tb41-pi (attempts 2-3, + api-glm54, whose attempt 1 is gap-tb41-pi-api-glm54 at 30.0). Jobs
+  apitop-tb41-pi-<row> and rep<n>-tb41-pi-<row>. Model, provider, prices and effort as the rows' ranked TB 2.1 / DeepSWE specs;
+  16 requests, api-dsf-max 4 (its repeats' level). TB 4.1 terms as rep3-tb41-pi (50-task subset, 1x limits, JOB_TIMEOUT 48h).
+  cpu-basic, launched by hand from the built specs, not in any controller's queue. Inkling (#52) left out. TB 4.1 is not in index
+  v0.3; the index is unchanged.
+- Board: runs.BOARDS["tb41"] lists apitop-tb41-pi, gated (SUITE_ROWS["apitop-tb41-pi"] empty). A check adds a row once its first
+  attempt is >= 48/50 scored and finished. api-glm54's attempts 2-3 count as they land (rep<n>-tb41-pi-api-glm54).
+- COST (router list prices x the earlier TB 4.1 API runs' tokens, from trace session lines; 96% cached assumed, as spend.py):
+  TB 4.1 runs 8-17M prompt tokens per task, ~7-13x TB 2.1. Per attempt: api-dsf-max on inferact-vllm ~$110-150 (api-dsf's TB 4.1
+  attempts: 619-867M in, 11-14M out); api-glm54 on modal ~$160-185 (its attempt 1: 399M in / 6.6M out for 47 traces; modal's
+  cached share on AutomationBench was 91%); api-nemoflash-preview ~$15-20; api-qwen4-xhigh2 ~$5-8. All four rows x 3 attempts
+  is ~$800+, far over the $200 cap of the request. So only the two rows that fit all three attempts run now:
+  api-nemoflash-preview and api-qwen4-xhigh2 (attempt 1 first; attempts 2-3 after measuring ~10 tasks). api-dsf-max and api-glm54
+  are built but not launched: they wait for the user (one api-dsf-max attempt alone is ~$150; api-dsf-max on primeintellect,
+  as its AutomationBench, would be ~$13 per attempt but changes the provider of its TB specs).

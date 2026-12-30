@@ -35,7 +35,10 @@ BOARDS = {
                  # graded with the confined one (localhost blocked) and are not used.
                  suites=["tb41-pv", "new2-tb41-pi", "nemo-tb41-pi", "nemo-tb41-max", "mag-tb41-pi", "tb41-1m",
                             "n3nemo-tb41-pi", "nemogt-tb41-pi", "hy41-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi", "gap2-tb41-pi",
-                            "gap3-tb41-pi", "ud35-tb41-pi"],
+                            "gap3-tb41-pi", "ud35-tb41-pi",
+                            # Top API rows at top effort (user, 2026-12-30 ~08:15; queue_suites APITOP_TB41): attempt 1
+                            # apitop-tb41-pi-<row>, attempts 2-3 rep<n>-tb41-pi-<row>. Gated by SUITE_ROWS until complete.
+                            "apitop-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}",
@@ -90,7 +93,11 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
-              "nfp-tb21-pi": {"api-nemoflash-preview"}}
+              "nfp-tb21-pi": {"api-nemoflash-preview"},
+              # TB 4.1 for the top API rows at top effort (user, 2026-12-30 ~08:15; CPU runs launched by hand): a row joins
+              # once its first attempt is complete (>= 48/50 scored) and published by a check. api-glm54's attempt 1 is
+              # gap-tb41-pi (already on the board); its attempts 2-3 are read as rep<n>-tb41-pi-api-glm54.
+              "apitop-tb41-pi": set()}
 
 # Rows whose DeepSWE tasks left ungraded count as failed (0), so their DeepSWE score is over all 113 tasks: {row key: why}.
 # Read by scripts/build_index_json.py (such a row is ranked: its DeepSWE coverage is complete by this rule, so the 110-task
