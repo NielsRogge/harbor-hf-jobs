@@ -18,10 +18,18 @@ The rule, the same on every board, so a model shows the same quants everywhere:
    are not retested: they follow the index. Decisions of 2026-12-30 are in BOARD below with their numbers.
 API rows, Loyal Puli (its own model, not a quant of Muse's weights) and single-quant models are never hidden by test 2.
 
+Two levels (user 2026-12-30 ~09:50: "of the remaining hidden, I feel like it would still be useful for people to be able to
+filter them (although they shouldn't be shown by default in the charts)"):
+- "filter": left out of the default view of every table and chart; the page's "Show hidden quants" toggle brings them back,
+  muted, with their `hidden_label` (short) and `hidden_reason` (full), and never with an index rank.
+- "removed": REMOVED below, never on the page, not even behind the toggle (same message: "DeepSeek GSQ-RCO IQ1_S (high) =>
+  we can indeed hide that one, since we do everything on highest reasoning effort now"; "GigaChat4 => these models score low
+  so yes we can hide them").
+
 Hidden rows keep their data: apply() moves them from `rows` (or `unranked`) to the file's `hidden_rows`, each with
-`hidden_reason` and `hidden_from`, and adds a "hidden" meta note; unhide() restores them, for scripts that read a published
-file back (grade_results_json, build_index_json --base). Scores are untouched: the v0.2 index keeps its composite, its shown
-rows are renumbered 1..n.
+`hidden_reason`, `hidden_label`, `hidden_level` and `hidden_from`, and adds a "hidden" meta note; unhide() restores them,
+for scripts that read a published file back (grade_results_json, build_index_json --base). Scores are untouched: the v0.2
+index keeps its composite, its shown rows are renumbered 1..n.
 """
 from __future__ import annotations
 
@@ -38,7 +46,43 @@ BOARD: dict[str, dict[str, str]] = {
     "tb41": {"nemo-q8-max": "TB 4.1 overlap test (2026-12-30): NemoChonk UD-Q8_K_XL (max, tools template) is worse than the "
                             "smaller UD-Q4_K_XL (max, tools template), paired diff -10.4, 95% CI [-20.8, -1.0], 48 tasks"},
 }
+# NemoChonk (user 2026-12-30 ~09:50: "check whether Unsloth's quants of NemoChonk aren't lossless versions of Mistral's one => if
+# yes we can hide them"). Unsloth's page (unsloth.ai/docs/models/mistral-5-nemochonk, read 2026-12-30): "UD-Q8_K_XL is a
+# lossless conversion of the original checkpoint" ("keeps the MXFP4 experts and stores the rest in BF16"), while
+# "UD-Q4_K_XL keeps the original MXFP4 experts losslessly and stores the rest in Q8_0" (avg KLD 0.0016 against UD-Q8_K_XL,
+# 98.28% top-1): only UD-Q8_K_XL is a lossless copy. Its other rows were already hidden (nemo-q8-gt, nemo-q8-gt-max,
+# nemo-q8-max); nemo-q8 (high, tools template, TB 4.1 only) is hidden for it here. The UD-Q4_K_XL rows stay: not lossless,
+# and nemo-q4-gt-max is ranked in index v0.2 and v0.3.
+LOSSLESS = "lossless copy of Mistral's official MXFP4"
+_NEMO_Q8 = (f"{LOSSLESS} checkpoint (mistralai/NemoChonk-Nano-95B-A7B-Preview): Unsloth's UD-Q8_K_XL keeps its MXFP4 experts "
+            "and stores the rest in BF16, \"a lossless conversion of the original checkpoint\" (unsloth.ai/docs/models/"
+            "mistral-5-nemochonk)")
+BOARD[ALL]["nemo-q8"] = _NEMO_Q8
+
+FILTER, REMOVED_LEVEL = "filter", "removed"
+_GIGA = ("removed (user 2026-12-30 ~09:50): GigaChat4 scores low (\"these models score low so yes we can hide them\"); "
+         "noncommercial licence, evaluation only")
+REMOVED: dict[str, str] = {
+    # only the high-effort row: its max twin (dsfgsq-iq1s-max) and every other effort twin stay at the filter level
+    "dsfgsq-iq1s": ("removed (user 2026-12-30 ~09:50): DeepSeek-V4.1-Flash GSQ-RCO IQ1_S at high effort; every quant is "
+                    "ranked at its highest reasoning effort now"),
+    "giga4-q8": _GIGA,
+    "giga4-q4km": _GIGA,
+}
 BOARDS = ("deepswe", "tb21", "tb41", "ab", "index", "speed")
+
+
+def label(reason: str) -> str:
+    """A few words for the page's hidden-row badge, from a hidden_reason."""
+    r = reason.lower()
+    for words, short in (("removed (", "removed"), (LOSSLESS.lower(), LOSSLESS), ("overlap test", "no better than a smaller quant"),
+                         ("tied with the smaller", "tied with a smaller quant"), ("8-bit", "8-bit not better than 4-bit"),
+                         ("duplicates", "duplicate of an official release"), ("dropped from v0.3, tied", "tied with a smaller quant"),
+                         ("dropped (", "dropped by us"), ("tied (", "tied with a smaller quant"), ("pruned (", "pruned"),
+                         ("skipped (", "skipped")):
+        if words in r:
+            return short + (" (effort twin)" if r.startswith("effort twin") and short != "removed" else "")
+    return "hidden"
 
 
 def reasons(board: str) -> dict[str, str]:
@@ -55,14 +99,21 @@ def reasons(board: str) -> dict[str, str]:
                 out[k] = f"effort twin of {twin}, left out of index v0.3: {off[twin]}"
     out.update(BOARD[ALL])
     out.update(BOARD.get(board, {}))
+    out.update(REMOVED)
     return out
+
+
+def level(key: str) -> str:
+    """"removed" (never on the page) or "filter" (behind the page's toggle) for a hidden row's key."""
+    return REMOVED_LEVEL if key in REMOVED else FILTER
 
 
 def unhide(data: dict) -> dict:
     """Put a published file's hidden rows back where they came from (in place); returns data."""
     for r in data.pop("hidden_rows", []):
         r = dict(r)
-        r.pop("hidden_reason", None)
+        for f in ("hidden_reason", "hidden_label", "hidden_level"):
+            r.pop(f, None)
         data.setdefault(r.pop("hidden_from", "rows"), []).append(r)
     data["meta"] = [m for m in data.get("meta", []) if m.get("label") != "hidden"]
     return data
@@ -79,7 +130,7 @@ def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: t
         for r in data.get(name, []):
             k = key_of(r)
             if k is not None and k in why:
-                hidden.append(dict(r, hidden_reason=why[k], hidden_from=name))
+                hidden.append(dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k), hidden_from=name))
             else:
                 keep.append(r)
         if name in data:
@@ -89,10 +140,18 @@ def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: t
         for i, r in enumerate(sorted(ranked, key=lambda r: r["rank"]), 1):
             r["rank"] = i
     data["hidden_rows"] = hidden
-    data.setdefault("meta", []).append({"label": "hidden", "value": (
+    data.setdefault("meta", []).append(meta_note(hidden))
+    return data
+
+
+def meta_note(hidden: list[dict]) -> dict:
+    """The "hidden" meta entry for a file's hidden_rows."""
+    n_rm = sum(r.get("hidden_level") == REMOVED_LEVEL for r in hidden)
+    return {"label": "hidden", "value": (
         f"{len(hidden)} rows are hidden from this board and listed in hidden_rows with hidden_reason (data kept, scores "
         "unchanged): quants index v0.3 leaves out (tied with or no better than a smaller quant of the same model, pruned, "
-        "skipped or dropped) and their effort twins, and on each board a larger quant of the same model that a paired "
-        "bootstrap over that board's tasks puts no better than, or tied with, a smaller shown quant. "
-        "scripts/build_leaderboard/hidden.py in harbor-hf-jobs.")})
-    return data
+        "skipped or dropped) and their effort twins, on each board a larger quant of the same model that a paired "
+        "bootstrap over that board's tasks puts no better than, or tied with, a smaller shown quant, and lossless copies "
+        f"of an official release. {len(hidden) - n_rm} have hidden_level \"filter\": the page's \"Show hidden quants\" "
+        f"toggle shows them, muted and unranked; {n_rm} have hidden_level \"removed\" and are never shown. "
+        "scripts/build_leaderboard/hidden.py in harbor-hf-jobs.")}

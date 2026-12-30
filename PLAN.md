@@ -5103,3 +5103,26 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   ("row muse15-nvfp4" kept).
 - Not covered: ple.json (PLE paused). The DeepSWE board's terminus-2 row "Qwen4 ThinkingCap FP8 (vLLM, xhigh)" stays shown: its
   name maps to no queue key.
+
+### 2026-12-30 ~10:15 UTC: hidden quants behind a toggle; PLE board off the page; NemoChonk check
+- Asks (user ~09:50): hide the PLE leaderboard; hide DeepSeek GSQ-RCO IQ1_S (high) ("we do everything on highest reasoning effort
+  now"); hide GigaChat4 ("these models score low"); hide Unsloth's NemoChonk quants if they are lossless copies of Mistral's
+  release; and "of the remaining hidden ... it would still be useful for people to be able to filter them (although they
+  shouldn't be shown by default in the charts)".
+- hidden.py: every hidden row now has `hidden_level` ("filter" or "removed") and a short `hidden_label` beside `hidden_reason`.
+  REMOVED (never shown, not even behind the toggle): dsfgsq-iq1s (high only; dsfgsq-iq1s-max and other effort twins stay
+  "filter"), giga4-q8, giga4-q4km (noncommercial licence note kept in models.yaml / verify rules). Data and scores kept.
+- NemoChonk (unsloth.ai/docs/models/mistral-5-nemochonk): "UD-Q8_K_XL is a lossless conversion of the original checkpoint"
+  (MXFP4 experts kept, the rest in BF16); "UD-Q4_K_XL keeps the original MXFP4 experts losslessly and stores the rest in Q8_0"
+  (avg KLD 0.0016, top-1 98.28% vs UD-Q8_K_XL): only UD-Q8_K_XL is lossless. Mistral's official rows: nemo-mxfp4 /
+  nemo-mxfp4-max (mistralai/NemoChonk-Nano-95B-A7B-Preview, MXFP4, vLLM). Unsloth's (unsloth/...-GGUF): nemo-q8-gt,
+  nemo-q8-gt-max, nemo-q8-max (already hidden), nemo-q8 (high, tools template, TB 4.1: newly hidden, "lossless copy of
+  Mistral's official MXFP4"), and the UD-Q4_K_XL rows nemo-q4-gt-max (ranked: v0.2 #5, v0.3 preview #6), nemo-q4-gt,
+  nemo-q4, nemo-q4-max: kept (not lossless; the ranked one is the user's call).
+- Page (scripts/space_hidden_filter.py, a patch at anchors of the live index.html): PLE board and its chart removed (ple.json
+  and the table's PLE column stay). "Show hidden quants (N)" on the index card, the DeepSWE, TB 2.1, TB 4.1 and AutomationBench
+  boards and the All runs table, one shared state, off by default. Revealed rows: muted bars/columns, faint dots on the index
+  scatters, muted table rows with a "hidden: <label>" badge, "Hidden by default (<label>): <reason>" in hover cards; no index
+  rank, never on a Pareto frontier or base-model line, they link only to other hidden rows; the bar charts add those scoring at
+  least the lowest run shown. Default view: identical to the live page except the PLE board and nemo-q8 on TB 4.1 (checked
+  mark by mark in light mode with $S/boardfilter/tools/toggle_check.js).
