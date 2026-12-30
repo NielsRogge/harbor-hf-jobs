@@ -1131,6 +1131,16 @@ SUITES["ab-pi-eff"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1
 for _a in (2, 3):
     SUITES[f"ab-pi-rep{_a}"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1)
                                                                for k, s, _ in models.rows(*AB_IDX_TOP)])
+# 2026-12-30 ~07:30 (kept ranked row, at-risk run: fix suite): ab-pi-rep3__dsfgsq-iq1m-max (job 6b33ecf5, 48 h limit 17:25
+# 12-31) had its hr domain at 15/50 at 07:23 (one task at a time, ~0.9-1.2 h each) while its other five domains finish in time:
+# run.py uploads a domain only once all 50 of its tasks are done, so a timeout would lose hr and leave attempt 3 at 250/300.
+# All 50 hr tasks (FIX_TASKS={"dsfgsq-iq1m-max": [50 hr tasks]}: the finished ones too, since they are lost with the domain if
+# the job times out) rerun now, in parallel, as one job, ab-pi-rep3-dsfgsq-iq1m-max-fix: the ab-pi-rep3 spec (same serving,
+# build, effort, flavor and N_CONCURRENT), one domain so 6 tasks at once, JOB_TIMEOUT=24h, fix tier, priority. The original
+# runs on; build_ab_json.FIX_RUNS (attempt 3) adds the fix's hr only if the original's is missing (its results win).
+SUITES["ab-pi-rep3-fix"] = dict(SUITES["ab-pi-rep3"], fix=True, fix_prefix="ab-pi-rep3", priority=True, max_part=50,
+                                env=SUITES["ab-pi-rep3"]["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"),
+                                rows=[r for r in SUITES["ab-pi-rep3"]["rows"] if r[0] == "dsfgsq-iq1m-max"])
 # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
 # gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
 SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])

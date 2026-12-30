@@ -325,12 +325,14 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     the attempt has all 300 tasks (50 per domain), with every -fix run finished."""
     from scripts import build_ab_json as ab
     first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in AB_ATTEMPT1 if (local / f"{s}-{key}" / "attempt-1").exists()), None)
-    if first:
-        first = first + ab.FIX_RUNS.get(key, [])  # e.g. sabi15-q8: the fix runs of its timed-out attempt 1 add the missing domains
     out = []
-    for runs in [first] + [[f"{s}-{key}"] for s in AB_REPEATS]:
+    for attempt, runs in enumerate([first] + [[f"{s}-{key}"] for s in AB_REPEATS], 1):
         if not runs or not (local / runs[0] / "attempt-1").exists():
             continue
+        # The fix runs of this attempt (build_ab_json.FIX_RUNS, by attempt), e.g. sabi15-q8 attempt 1's five lost domains,
+        # dsfgsq-iq1m-max attempt 3's hr: they add the tasks a timed-out run never finished.
+        fill = ab.fix_runs(key, attempt)
+        runs = runs + fill
         res, meta, _ = ab.load_run(local, runs[0])
         if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
                      or meta.get("revision") not in (None, ab.REVISION)):
@@ -340,13 +342,13 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
         for run in runs[1:]:
             fres, fmeta, _ = ab.load_run(local, run) if (local / run / "attempt-1").exists() else ({}, {}, {})
             if bool(fmeta) and sum(map(len, fres.values())) == fmeta.get("tasks_expected"):
-                fixes.append(fres)
+                fixes.append((run, fres))
             else:
                 fixes_done = False
-        # Finished fix runs replace the original's task results by name and add the tasks it never finished (a timed-out
-        # run's lost domains), so they count toward 300/300; the attempt is done once every fix run has finished.
-        if fixes:
-            res, _ = ab.ab_merge.merge(res, fixes, add_missing=True)
+        # Finished fix runs add the tasks the run never finished (a timed-out run's lost domains), so they count toward
+        # 300/300; a task done in both keeps the original's result (FIX_RUNS fill gaps; RUNS' extra runs, e.g. api-dsf's
+        # 429 reruns, replace by name). The attempt is done once every fix run has finished.
+        res = ab.merge_fixes(res, fixes, set(fill))
         scored = len({(d, t["name"]) for d in ab.DOMAINS for t in res.get(d, [])})
         done = (fixes_done and scored == ab.TOTAL and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS))
         tasks = {f"{d}/{t['name']}": bool(t["passed"]) for d in ab.DOMAINS for t in res.get(d, [])} if done else None

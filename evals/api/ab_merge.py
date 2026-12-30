@@ -27,10 +27,12 @@ def wilson(p: float, n: int) -> list[float]:
 
 
 def merge(orig: dict[str, list[dict]], fixes: list[dict[str, list[dict]]],
-          add_missing: bool = False) -> tuple[dict[str, list[dict]], list[str]]:
+          add_missing: bool = False, keep_existing: bool = False) -> tuple[dict[str, list[dict]], list[str]]:
     """Per domain, the original's slim task results with each fix run's (later fix runs win) in place by name.
     add_missing: a fix task the original never finished (e.g. a domain lost when its job hit the time limit: run.py writes a
-    domain only once all its tasks are done) is added to its domain instead of refused."""
+    domain only once all its tasks are done) is added to its domain instead of refused.
+    keep_existing (with add_missing, a fix run that only fills gaps): a task already there keeps its result (the original's,
+    or an earlier fix run's), so a task done in both counts once, as the original; only the missing tasks are added."""
     out, replaced = {d: list(ts) for d, ts in orig.items()}, []
     for fix in fixes:
         for dom, tasks in fix.items():
@@ -38,6 +40,8 @@ def merge(orig: dict[str, list[dict]], fixes: list[dict[str, list[dict]]],
                 out.setdefault(dom, [])
             pos = {t["name"]: i for i, t in enumerate(out.get(dom) or [])}
             for t in tasks:
+                if t["name"] in pos and keep_existing and add_missing:
+                    continue
                 if t["name"] in pos:
                     out[dom][pos[t["name"]]] = dict(t, fix=True)
                     replaced.append(t["name"])

@@ -50,11 +50,29 @@ SUITE, PROBE_ROWS = "ab-pi-top30", ("qwen4-q8",)
 RUNS = {"muse15meta-nvfp4": ["ab-pi-top30-r2-muse15meta-nvfp4"], "qwen4-q8": ["ab-pi-probe-qwen4-q8"],
         "api-dsf": ["ab-pi-top30-api-dsf", "ab-pi-top30-api-dsf-fix"]}
 MERGED = {"api-dsf": "ab-pi-top30-api-dsf-fix"}  # rows that need <fix>/attempt-1/merged-summary.json (ab_merge.py)
-# Fix runs read after a row's run folder(s), for any row (EXTRA_SUITES rows included): their task results replace the original's
-# by name, and tasks the original never finished are ADDED (ab_merge.merge add_missing), so a fix of a timed-out run completes
-# the row. 2026-12-30: ab-pi-rest-sabi15-q8 hit its 48 h limit with only operations done; the other five domains rerun as
-# queue_suites "ab-pi-rest-fix", one domain per job.
-FIX_RUNS = {"sabi15-q8": [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)]}
+# Fix runs of a timed-out AutomationBench attempt, per row and attempt (1: the row's first attempt, read by this board and the
+# index; 2 / 3: ab-pi-rep2 / ab-pi-rep3, read by the index's build_index_json.ab_attempts), any row (EXTRA_SUITES rows
+# included). They fill gaps only (merge_fixes): tasks the attempt's run never finished are ADDED (run.py uploads a domain only
+# once all 50 of its tasks are done, so a timed-out run loses its unfinished domains), and a task the run (or an earlier fix
+# run) also finished keeps that result, so it counts once. The attempt counts as complete at 300/300 once every fix run has
+# finished. 2026-12-30: ab-pi-rest-sabi15-q8 hit its 48 h limit with only operations done; the other five domains rerun as
+# queue_suites "ab-pi-rest-fix", one domain per job. 2026-12-30 ~07:30: ab-pi-rep3-dsfgsq-iq1m-max's hr domain (one task at a
+# time) would miss its 48 h limit; its 50 hr tasks rerun in parallel as "ab-pi-rep3-fix" (the original's hr wins if it finishes).
+FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)]},
+            "dsfgsq-iq1m-max": {3: ["ab-pi-rep3-dsfgsq-iq1m-max-fix"]}}
+
+
+def fix_runs(key: str, attempt: int = 1) -> list[str]:
+    """The FIX_RUNS of a row's AutomationBench attempt, in the order they apply."""
+    return list(FIX_RUNS.get(key, {}).get(attempt, []))
+
+
+def merge_fixes(res: dict[str, list[dict]], fixes: list[tuple[str, dict[str, list[dict]]]], fill) -> dict[str, list[dict]]:
+    """A run's task results with its finished fix runs [(run, results)], in order. A run in `fill` (FIX_RUNS) only adds the
+    tasks nothing before it has (the original's results win); any other (RUNS: e.g. api-dsf's 429 reruns) replaces by name."""
+    for run, fres in fixes:
+        res, _ = ab_merge.merge(res, [fres], add_missing=True, keep_existing=run in fill)
+    return res
 # $ per GPU-hour, as results.json's cost_basis ("H200 time at $5/h", "RTX PRO 6000 time at $2.75/h").
 GPU_RATE = {"h200": 5.0, "rtx-pro-6000": 2.75}
 # Router list prices, $ per million tokens (input, cached input, output), per (model, provider) the run used (its summary.json
@@ -85,8 +103,8 @@ HOLD_ROWS = frozenset({"unbound-q4km-xhigh"})
 def rows_spec(extra: bool = True):
     """(row key, queue entry, run folders) for every expected row, then (extra) the EXTRA_SUITES rows."""
     from scripts.build_leaderboard.runs import suite_entries
-    out = [(e["key"], e, RUNS.get(e["key"], [f"{SUITE}-{e['key']}"]) + FIX_RUNS.get(e["key"], [])) for e in suite_entries(SUITE)]
-    out += [(e["key"], e, RUNS[e["key"]] + FIX_RUNS.get(e["key"], [])) for e in suite_entries("ab-pi-probe")
+    out = [(e["key"], e, RUNS.get(e["key"], [f"{SUITE}-{e['key']}"]) + fix_runs(e["key"])) for e in suite_entries(SUITE)]
+    out += [(e["key"], e, RUNS[e["key"]] + fix_runs(e["key"])) for e in suite_entries("ab-pi-probe")
             if e["key"] in PROBE_ROWS]
     assert len({k for k, _, _ in out}) == len(out), "duplicate rows"
     if extra:
@@ -95,7 +113,7 @@ def rows_spec(extra: bool = True):
             for e in suite_entries(suite):
                 if e["key"] not in have and e["key"] not in HOLD_ROWS and e["key"] in SUITE_ROWS.get(suite, {e["key"]}):
                     have.add(e["key"])
-                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"] + FIX_RUNS.get(e["key"], [])))
+                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"] + fix_runs(e["key"])))
     return out
 
 
@@ -172,10 +190,9 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
             raise SystemExit(f"{run}: harness {fmeta.get('harness')!r}, not a Pi run")
         if fmeta.get("revision") not in (None, REVISION):  # its subset digest is of its TASKS only
             raise SystemExit(f"{run}: revision {fmeta.get('revision')}, not {REVISION}")
-        fixes.append(fres)
-        walls.update(fwalls)
-    if fixes:
-        res, _ = ab_merge.merge(res, fixes, add_missing=True)
+        fixes.append((run, fres))
+        walls = {**fwalls, **walls} if run in fix_runs(key) else {**walls, **fwalls}  # wall time of the result that counts
+    res = merge_fixes(res, fixes, set(fix_runs(key)))
     tasks = [t for ts in res.values() for t in ts]
     # Scored tasks after the merge: a fix run that adds tasks the original never finished counts toward 300/300.
     tasks_done = len({t["name"] for t in tasks})

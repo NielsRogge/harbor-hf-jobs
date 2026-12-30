@@ -123,5 +123,115 @@ class FixSuiteTest(unittest.TestCase):
         self.assertEqual(L.bench_of_name("ab-pi-rest-fix__sabi15-q8-1"), "ab")
 
 
+# 2026-12-30 ~07:30: FIX_RUNS keyed by attempt. dsfgsq-iq1m-max's attempt 3 (ab-pi-rep3) would lose its hr domain at the 48 h
+# limit; ab-pi-rep3-dsfgsq-iq1m-max-fix reruns its 50 hr tasks in parallel. The fix fills attempt 3 only, and the original's
+# results win for any task both finished.
+ROW3 = "dsfgsq-iq1m-max"
+REP3, FIX3 = f"ab-pi-rep3-{ROW3}", f"ab-pi-rep3-{ROW3}-fix"
+OTHER5 = [d for d in ab.DOMAINS if d != "hr"]
+
+
+class MergeKeepExistingTest(unittest.TestCase):
+    def test_original_wins_and_missing_added(self):
+        orig = {"hr": [{"name": "hr.a", "passed": True}]}
+        fix = {"hr": [{"name": "hr.a", "passed": False}, {"name": "hr.b", "passed": False}]}
+        out, replaced = ab.ab_merge.merge(orig, [fix], add_missing=True, keep_existing=True)
+        self.assertEqual(replaced, [])
+        self.assertEqual([(t["name"], t["passed"]) for t in out["hr"]], [("hr.a", True), ("hr.b", False)])
+
+    def test_merge_fixes_fill_vs_replace(self):
+        orig = {"hr": [{"name": "hr.a", "passed": True}]}
+        rerun = {"hr": [{"name": "hr.a", "passed": False}]}
+        self.assertFalse(ab.merge_fixes(orig, [("r", rerun)], fill=set())["hr"][0]["passed"])  # RUNS extra (api-dsf): replaces
+        self.assertTrue(ab.merge_fixes(orig, [("r", rerun)], fill={"r"})["hr"][0]["passed"])  # FIX_RUNS: fills gaps only
+
+
+class FixRunsByAttemptTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def test_fix_runs_lookup(self):
+        self.assertEqual(ab.fix_runs(ROW), [f"{ORIG}-fix-{i}" for i in range(1, 6)])
+        self.assertEqual(ab.fix_runs(ROW, 2), [])
+        self.assertEqual(ab.fix_runs(ROW3), [])
+        self.assertEqual(ab.fix_runs(ROW3, 3), [FIX3])
+
+    def test_board_reads_attempt_1_fixes_only(self):
+        runs = {k: r for k, _, r in ab.rows_spec()}
+        self.assertNotIn(FIX3, [r for rs in runs.values() for r in rs])
+        self.assertEqual(runs[ROW][1:], ab.fix_runs(ROW))
+
+    def test_attempt_3_hr_fix(self):
+        write_run(self.base, f"ab-pi-eff-{ROW3}", ab.DOMAINS, passed_per_domain=20)
+        write_run(self.base, f"ab-pi-rep2-{ROW3}", ab.DOMAINS, passed_per_domain=20)
+        write_run(self.base, REP3, OTHER5, passed_per_domain=20, summary=False)  # timed out: hr lost, no summary
+        a = bi.ab_attempts(self.base, ROW3)
+        self.assertEqual([x["scored"] for x in a], [300, 300, 250])
+        self.assertIsNone(a[2]["tasks"])
+        write_run(self.base, FIX3, ["hr"], summary=False)  # fix still running: nothing counted
+        a = bi.ab_attempts(self.base, ROW3)
+        self.assertEqual((a[2]["scored"], a[2]["tasks"]), (250, None))
+        write_run(self.base, FIX3, ["hr"], passed_per_domain=10, extra={"tasks_expected": 50})
+        a = bi.ab_attempts(self.base, ROW3)
+        self.assertEqual(a[2]["scored"], 300)
+        self.assertEqual(sum(a[2]["tasks"].values()), 5 * 20 + 10)
+        self.assertEqual(a[2]["runs"], [REP3, FIX3])
+        self.assertEqual([x["runs"] for x in a[:2]], [[f"ab-pi-eff-{ROW3}"], [f"ab-pi-rep2-{ROW3}"]])  # attempts 1-2 untouched
+        self.assertEqual([sum(x["tasks"].values()) for x in a[:2]], [120, 120])
+
+    def test_original_hr_wins_once_both_finish(self):
+        write_run(self.base, f"ab-pi-eff-{ROW3}", ab.DOMAINS)
+        write_run(self.base, REP3, ab.DOMAINS, passed_per_domain=40)  # the original made it after all
+        write_run(self.base, FIX3, ["hr"], passed_per_domain=10, summary=False)  # fix not finished: the attempt waits for it
+        a = bi.ab_attempts(self.base, ROW3)
+        self.assertEqual((a[1]["scored"], a[1]["tasks"]), (300, None))
+        write_run(self.base, FIX3, ["hr"], passed_per_domain=10, extra={"tasks_expected": 50})
+        a = bi.ab_attempts(self.base, ROW3)
+        self.assertEqual(sum(a[1]["tasks"].values()), 6 * 40)  # each hr task counted once, with the original's result
+        self.assertEqual(len(a[1]["tasks"]), 300)
+
+    def test_attempt_1_fix_not_read_into_repeats(self):
+        write_run(self.base, ORIG, ["operations"], passed_per_domain=30)
+        fix_runs(self.base)
+        write_run(self.base, f"ab-pi-rep2-{ROW}", ["operations"], summary=False)
+        a = bi.ab_attempts(self.base, ROW)
+        self.assertEqual([x["scored"] for x in a], [300, 50])
+        self.assertEqual(a[1]["runs"], [f"ab-pi-rep2-{ROW}"])
+
+    def test_sabi_repeat_fixes_would_work(self):
+        """Sabi's attempts 2-3 can take their own fix runs later (not queued: the user's call), e.g. ab-pi-rep2-sabi15-q8-fix-<n>."""
+        write_run(self.base, ORIG, ["operations"], passed_per_domain=30)
+        fix_runs(self.base)
+        write_run(self.base, f"ab-pi-rep2-{ROW}", ["operations"], passed_per_domain=30, summary=False)
+        rep2 = [f"ab-pi-rep2-{ROW}-fix-{i}" for i in range(1, 6)]
+        for run, dom in zip(rep2, LOST):
+            write_run(self.base, run, [dom], passed_per_domain=10, extra={"tasks_expected": 50})
+        with mock.patch.dict(ab.FIX_RUNS, {ROW: {1: ab.fix_runs(ROW), 2: rep2}}):
+            a = bi.ab_attempts(self.base, ROW)
+        self.assertEqual([x["scored"] for x in a], [300, 300])
+        self.assertEqual([sum(x["tasks"].values()) for x in a], [80, 80])
+
+
+class Rep3FixSuiteTest(unittest.TestCase):
+    def test_one_job_same_serving(self):
+        from scripts import queue_build as qb
+        from scripts.queue_suites import SUITES
+        from scripts.verify import logic as L
+        cfg, rep3 = SUITES["ab-pi-rep3-fix"], SUITES["ab-pi-rep3"]
+        self.assertTrue(cfg["fix"] and cfg["priority"])
+        self.assertEqual(cfg["env"], rep3["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"))
+        self.assertIn("JOB_TIMEOUT=24h", cfg["env"])
+        self.assertEqual(cfg["rows"], [r for r in rep3["rows"] if r[0] == ROW3])
+        self.assertTrue(cfg["rows"][0][1].endswith("N_CONCURRENT=6"))  # the ab-pi-rep3 spec's slots, unchanged
+        hr = [f"hr.t{i:02d}" for i in range(50)]
+        parts = list(qb.plan_parts("ab-pi-rep3-fix", cfg, fix={ROW3: hr}))
+        self.assertEqual([(p[2], p[3], p[4]) for p in parts], [(ROW3, FIX3, hr)])
+        self.assertEqual(L.queue_category("ab-pi-rep3-fix"), "fix")
+        self.assertEqual(L.bench_of_name(f"ab-pi-rep3-fix__{ROW3}"), "ab")
+        self.assertEqual((L.attempt_of("ab-pi-rep3-fix"), L.attempt_of("ab-pi-rep3"), L.attempt_of("ab-pi-rest-fix")), (3, 3, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
