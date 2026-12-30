@@ -49,8 +49,8 @@ LI_ADD = ("      <li>Gemma 4 31B: unsloth/gemma-4-31B-it-GGUF, Unsloth's UD-Q4_K
           "no effort levels), the card's sampling (temperature 1.0, top-p 0.95, top-k 64), 262,144-token context, one H200 per job, "
           "4 tasks at a time. The UD-IQ3_XXS is hidden by default (Show hidden quants): it scores far below the UD-Q4_K_XL, with "
           "signs of quantization damage in its traces. The UD-Q4_K_XL's DeepSWE run was stopped early under our low-score rule "
-          "(1 of 75 passed): the model rarely runs tests on DeepSWE, so it has no DeepSWE score. Not in the index: no "
-          "AutomationBench run yet.</li>\n")
+          "(1 of 75 passed): the model rarely runs tests on DeepSWE, so it has no DeepSWE score. Not in the index, "
+          "which needs a DeepSWE score.</li>\n")
 
 
 def patch(html: str) -> str:
