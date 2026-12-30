@@ -571,3 +571,22 @@ still wait while new models are paused.
 - Quick verify after the swap: 1.6 PASS. New FAIL 2.5: another session's perceptionbench CPU jobs (cpu-basic, N_CONCURRENT=32, AGENT=none)
   that the check counts as AutomationBench; not ours, not touched.
 
+### 2026-12-30 ~18:30 UTC: NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B queued (helper; tier nfg)
+
+- User ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs" (an exception to "no new rows" for these two).
+  - `nemoflash-mxfp4`: ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF at 0ae3ff01, MXFP4 (3 shards, 233.3 GB; Space discussion
+    #70's file, the most downloaded; same expert format as api-nemoflash-preview). NemoChonk llama.cpp build (b13464, has PRs
+    #35028 + #35052 that the card needs), GGUF template (check_template: keep, = mistral_common), effort max, card sampling,
+    h200x2 (231.8 GB on the GPU + 4 x 4.1 GB KV). Shown as "Mistral 5 Flash Preview MXFP4 (llama.cpp, max)", next to the API row.
+  - `gemma426-q4kxl`: unsloth/gemma-4-26B-A4B-it-GGUF at c099eb48, UD-Q4_K_XL (17.0 GB), served as gemma4-q4kxl (image b13119,
+    thinking on, tool-turns; check_template OK vs google's template), one RTX PRO 6000 (16.2 GB + 4 x 5.7 GB KV). Apache 2.0.
+  - No probe: both architectures already run on these builds (NemoChonk-Nano rows; gemma4-q4kxl); the TB 2.1 jobs run
+    bench_llama.py at 1 and 4 requests first. Check their first minutes (load on 2 GPUs, tok/s) after launch.
+- Tier `nfg` (rules.QUEUE_ORDER) right after `ora2`: nfg-deepswe-pi (4 parts, ROW_TASKS), nfg-tb21-pi, ab-pi-nfg (6 requests for the
+  2-GPU row). No TB 4.1, no attempts 2-3 without the user. Boards gated by runs.SUITE_ROWS["nfg-tb21-pi"].
+- Memory: gguf_memory.py presets `nemochonk-flash` (15 KiB/token) and `gemma-4-26b-a4b` (20 KiB/token); figures in models.yaml.
+  Before the publish that first shows either row, patch index.html with `scripts/space_nfg_page.py` (KV_SPLIT for
+  Gemma-4-26B-A4B and Mistral-5-Flash-Preview, BASE_MAKER, ggml-org colour/name); space_memory_check fails without it.
+- serve_llama.sh never picks a `mtp-*` sidecar as the model file (ggml-org ships mtp-<model>-MXFP4.gguf next to the shards).
+- Folded the stop-list key `rep3-tb41-pi__dsf-iq1s` into OFF_KEYS. verify ignores other sessions' PerceptionBench jobs
+  (label perceptionbench=1 / BENCHMARK=perceptionbench) as evals (2.5 and the AutomationBench checks); never touch them.

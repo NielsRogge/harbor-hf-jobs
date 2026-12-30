@@ -75,7 +75,9 @@ class Ud35Test(unittest.TestCase):
         self.assertEqual(names.index("ud35"), names.index("fix") + 1)
         # 2026-12-30 ~17:30 (user, Space discussion #125): tier "ora2" (Ora 2.5bpw v2) sits between ud35 and ab-coverage
         self.assertEqual(names.index("ora2"), names.index("ud35") + 1)
-        self.assertEqual(names.index("ab-coverage"), names.index("ora2") + 1)
+        # 2026-12-30 ~17:50 (user: NemoChonk-Flash + Gemma 4 26B-A4B): tier "nfg" right after ora2, before ab-coverage
+        self.assertEqual(names.index("nfg"), names.index("ora2") + 1)
+        self.assertEqual(names.index("ab-coverage"), names.index("nfg") + 1)
 
         def spec(key, **kw):
             return {"labels": {"queue": key}, "env": {}, **kw}

@@ -708,7 +708,7 @@ def _ab_order(row):
 
 def _ab_settings(key, settings):
     env = dict(t.split("=", 1) for t in settings.split())
-    if key.startswith("api-") or env.get("JOB_FLAVOR", "").endswith("x2") and key.startswith(("dsf-", "dsfgsq-")):
+    if key.startswith("api-") or env.get("JOB_FLAVOR", "").endswith("x2") and key.startswith(("dsf-", "dsfgsq-", "nemoflash-")):
         return settings + f" N_CONCURRENT={AB_SLOTS}"
     return settings
 
@@ -1282,6 +1282,27 @@ SUITES["ora2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_ORA2, priority=
 SUITES["ora2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + ORA2_PREBENCH, 1) for k, s, _ in _ORA2], priority=False)
 SUITES["ab-pi-ora2"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _ORA2])
 ORA2_SUITES = ("ora2-deepswe-pi", "ora2-tb21-pi", "ab-pi-ora2")
+# Two new local rows (user, 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"; overrides "no new
+# models" for these rows only). models.yaml nemoflash-mxfp4: ggml-org's MXFP4 GGUF of Mistral 5 Flash Preview
+# (NemoChonk-Flash-422B-A24B, Space discussion #70) at 0ae3ff01, the NemoChonk llama.cpp build (b13464), effort max (its top
+# level, as api-nemoflash-preview), h200x2; gemma426-q4kxl: Unsloth's UD-Q4_K_XL of Gemma 4 26B-A4B at c099eb48, served as
+# gemma4-q4kxl (image b13119, thinking on), one RTX PRO 6000. Tier "nfg" (rules.QUEUE_ORDER): right after "ora2", before
+# AutomationBench coverage, ab-pi-eff and ab-pi-rep2/3, the effort reruns, repeats and all TB 4.1 (the running v0.3
+# AutomationBench attempts, the fix suites and the Ora v2 rerun go first): the v0.3 index benchmarks' first attempts, DeepSWE
+# (all 113 in 4 parts, ROW_TASKS) and TB 2.1 (bench_llama.py at 1 and 4 requests first, for the speed figure), and
+# AutomationBench attempt 1 with Pi (ab-pi-nfg; 6 requests for the 2-GPU row, as the DeepSeek rows, _ab_settings). No TB 4.1,
+# no attempts 2-3 without the user. No probe: both architectures already run on the same builds (NemoChonk on the b13464
+# build: the nemo-*-gt and nemogsq rows; Gemma 4 on the image's b13119: gemma4-q4kxl), check_template --row passes (keep /
+# tool-turns, as mistral_common and google's template), and the reasoning-history and effort preflights stop a job before
+# Harbor on a mismatch. Jobs nfg-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-nfg-<row>. Never pruned, tied or skipped (user
+# request). On the boards only once published (runs.SUITE_ROWS["nfg-tb21-pi"]).
+NFG_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl")
+_NFG = [(k, s, 4) for k, s, _ in models.rows(*NFG_ROWS)]
+NFG_PREBENCH = " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256"
+SUITES["nfg-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NFG, priority=False)
+SUITES["nfg-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _NFG], priority=False)
+SUITES["ab-pi-nfg"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NFG])
+NFG_SUITES = ("nfg-deepswe-pi", "nfg-tb21-pi", "ab-pi-nfg")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1796,7 +1817,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *KEEP_1230_FIX_OFF,
             # stop-list key (verify 12-30 12:08, rule 2.1): Qwen4 UD3.5 Q4_K_XL's TB 4.1 first attempt scored 3.8% over 26 of 50
             # tasks; deferred (deferred_low.json) and folded here at the 2026-12-30 ~14:00 rebuild (PR #347 had left it on the list)
-            "ud35-tb41-pi__qwen4ud35-q4kxl")
+            "ud35-tb41-pi__qwen4ud35-q4kxl",
+            # stop-list key (verify 12-30 17:09, rule 2.2): dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its
+            # pending TB 4.1 attempt 3 is off under the top-30 rule; folded here at the 2026-12-30 ~18:30 rebuild (nfg).
+            "rep3-tb41-pi__dsf-iq1s")
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

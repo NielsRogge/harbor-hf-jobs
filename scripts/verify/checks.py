@@ -96,9 +96,10 @@ class Ctx:
         except Exception as e:  # noqa: BLE001
             self.errors.append(f"stop list: {type(e).__name__}: {e}")
         step(f"controller queue read: {len(self.specs)} specs ({len(self.stopped)} pending specs on the stop list)")
-        # Eval jobs: Harbor orchestrators and AutomationBench runs (not sandboxes, not controllers).
+        # Eval jobs: Harbor orchestrators and AutomationBench runs (not sandboxes, not controllers, not other sessions'
+        # benchmarks such as PerceptionBench: L.is_foreign_bench).
         self.evals = [j for j in self.jobs if j["stage"] == "RUNNING" and not j["labels"].get("hf-sandbox")
-                      and not j["labels"].get("gpu-queue-controller")
+                      and not j["labels"].get("gpu-queue-controller") and not L.is_foreign_bench(j)
                       and (j["labels"].get("queue") or j["labels"].get("harbor-orchestrator")
                            or j["env"].get("BENCHMARK"))]
         self.logs, self.infos = {}, {}
@@ -631,6 +632,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
+              "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "new1229 (rows requested 2026-12-29, last)")

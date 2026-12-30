@@ -808,6 +808,68 @@
     gemma4-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: UD-Q4_K_XL}}
     gemma4-iq3xxs: {env: {GGUF_QUANT: UD-IQ3_XXS}, board: {quant: UD-IQ3_XXS}}
 
+# Gemma 4 26B-A4B, Unsloth UD-Q4_K_XL (user, 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs";
+# an exception to "no new rows" for this row only, tier "nfg"). The same quantizer and quant as gemma4-q4kxl (Unsloth Dynamic
+# UD-Q4_K_XL; not the fine-tune of Space discussion #10): unsloth/gemma-4-26B-A4B-it-GGUF at c099eb48 (2026-07-17), pinned;
+# gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf, 17,010,980,576 bytes (sha256 ef728c8e). MoE (128 experts), 262,144-token context. Served
+# as gemma4-q4kxl: image llama.cpp b13119 (gemma4 architecture), the GGUF's own template with thinking on (Gemma 4's top
+# setting; no effort levels), "tool-turns" reasoning history (check_template --row: as google/gemma-4-26B-A4B-it's official
+# template with preserve_thinking), the card's / generation_config.json's sampling (temp 1.0, top-p 0.95, top-k 64). No MTP
+# draft, no mmproj. KV: 5 of 30 layers global, 2 KV heads x 512 (20 KiB/token, 5.4 GB per 262k request) + 25 sliding layers:
+# 4 x 262k = ~23 GB next to 16.2 GB of weights, so one RTX PRO 6000 (96 GB) per job. Licence: Apache 2.0.
+# Min. memory (scripts/gguf_memory.py --kv gemma-4-26b-a4b, 262k): 16.21 GB core: min_vram_gb 23.4, min_unified_gb 24.2
+# (0.78 GB token embedding), experts_gb 14.42.
+- env:
+    GGUF_REPO: unsloth/gemma-4-26B-A4B-it-GGUF
+    GGUF_REVISION: c099eb48e663fd284577b04978a94ffccb261841
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 64 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+    REASONING_HISTORY: tool-turns
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Gemma 4 26B-A4B, org: unsloth, family: Gemma-4-26B-A4B, base_model: Gemma-4-26B-A4B, deepswe_pi: true}
+  rows:
+    gemma426-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: UD-Q4_K_XL}}
+
+# Mistral 5 Flash Preview (mistralai/NemoChonk-Flash-422B-A24B-Preview) as a local GGUF (user, 2026-12-30 ~17:50: "We can queue
+# the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"; Space discussion #70; an exception to "no new rows" for this row only, tier
+# "nfg"). ggml-org's MXFP4 GGUF, the one #70 asked for and the most downloaded: routed experts MXFP4 (as the official
+# checkpoint and the API row api-nemoflash-preview, so local vs API compares directly), other tensors Q8_0, small
+# hyper-connection / indexer tensors BF16. ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF at 0ae3ff01 (2026-12-19), pinned;
+# NemoChonk-Flash-422B-A24B-Preview-MXFP4-0000{1,2,3}-of-00003.gguf, 233,344,687,200 bytes (sha256 b99aee8b / 7e22b353 /
+# b26ae2e4). serve_llama.sh also downloads the mtp-*.gguf sidecar and the mmproj (11.3 GB) but serves neither (no MTP draft,
+# as the NemoChonk-Nano rows).
+# Engine: the card needs llama.cpp PRs #35028 (NemoChonk Nano and Flash) and #35052 (built-in MTP), both in the NemoChonk
+# build the nemo-*-gt / nemogsq rows run (master 28c8a81 = b13464; the later #35206 only touches MTP rollback). The GGUF's own
+# template (#35028's mistral_common port; check_template --row: keep, as mistral_common), effort max (the card's top level:
+# low / high / max; api-nemoflash-preview's), the card's sampling (temp 1.0, top-p 1.0, min-p 0.005), 4 slots x 262,144.
+# KV (params.json): 12 of 92 layers attention, 1 KV head x 256, + 8-head indexer keys x 128: 15 KiB/token f16 (4.03 GB per
+# 262k request) + Gated DeltaNet state of 40 layers (0.06 GB). 231.8 GB on the GPU + 16.4 GB of KV for 4 slots: h200x2.
+# Licence: Mistral 5 Ecosystem Open-Weight (as the NemoChonk-Nano rows).
+# Min. memory (scripts/gguf_memory.py --kv nemochonk-flash, 262k): 231.76 GB core: min_vram_gb 237.3, min_unified_gb 238.9
+# (1.57 GB token embedding), experts_gb 215.62.
+- rows:
+    nemoflash-mxfp4:
+      env:
+        GGUF_REPO: ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
+        GGUF_REVISION: 0ae3ff0111b4c61970dbc979d863cb626a465179
+        GGUF_QUANT: MXFP4
+        LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build
+        LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
+        REASONING_EFFORT: max
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200x2
+      board:
+        label: Mistral 5 Flash Preview MXFP4
+        org: ggml-org
+        family: Mistral 5 Flash Preview
+        base_model: Mistral-5-Flash-Preview
+        quant: MXFP4
+        precision: MXFP4
+        deepswe_pi: true
+
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.
 - env:
     GGUF_REPO: unsloth/Qwen4-35B-A3B-GGUF
