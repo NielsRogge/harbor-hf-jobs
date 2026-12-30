@@ -77,7 +77,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   NVFP4 xhigh replaces ThinkingCap FP8 xhigh, and LFM3 Q8_0 leaves (QAD-Q4_0 kept): `EIGHTBIT_1229_ROWS`, listed "left out"
   with their own reasons (`TIED_REASON`). Qwen4 Swift FP8, Qwen4 pi-adapted Q8_0 and Sabi-Noema Q8_0 stay (those fine-tunes'
   only rows). Existing 8-bit scores stay on the v0.2 board.
-- **Licences**: Omko waits on a licence answer. Loyal-Puli-30B 1.0 is never published, and its later revision is never
+- **Licences**: the Omko hold is lifted (user, 2026-12-30). Loyal-Puli-30B 1.0 is never published, and its later revision is never
   relaunched. GigaChat4 is noncommercial (evaluate only). Neutrino-2 may be evaluated for 30 days from 2026-12-23.
   Hy4.1: only the official INT4 runs; AngelSlim GGUFs wait for merged llama.cpp support (user, 2026-12-27).
 - **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows; a one-GPU row keeps its server's slots,

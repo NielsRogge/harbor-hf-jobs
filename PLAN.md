@@ -33,7 +33,7 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   - (a) every ranked v0.3 row has its AutomationBench attempts 2-3 (the per-domain split jobs; ETA ~Dec 31 morning);
   - (b) the DeepSeek-V4.1-Flash max rows ranked: dsf-q2kxl-max and dsfgsq-iq1m-max are; dsf-iq1s-max waits on its TB 2.1 fix;
   - (c) Sabi-Noema Q8_0's AutomationBench attempt 1 complete (per-domain fixes).
-- **Paused / held**: PLE (user 2026-12-18); AUTO_RERUN off (user's call to turn on); Omko (licence); paid API runs need the
+- **Paused / held**: PLE (user 2026-12-18); AUTO_RERUN off (user's call to turn on); paid API runs need the
   user's approval and a budget.
 
 ## Who does what
@@ -54,7 +54,6 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 3 trials lost to sandbox OOM (best case 47/50 < 48); a paid fix run needs sign-off.
 - **Gemma 4 DeepSWE**: the low score is real (11:08 diagnosis); optional 8-task A/B on UD-Q4_K_XL with a newer llama.cpp build.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
-- **Omko**: waits on the licence answer.
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
 
 ## Notes (newest last)
@@ -495,3 +494,9 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   token-chart totals only where they fit (hover card has them); in-column scores at 11 px down to 14 px columns.
 - scripts/verify/label_overlap.js (rotated text boxes, desktop/iPhone, light/dark): before 6 desktop charts FAIL per scheme (index columns, DeepSWE, TB 2.1, TB 4.1, AB columns, tokens),
   after 40/40 ok on the live page. page_check.js and check_ab.js on the live page: ok.
+
+### 2026-12-30 ~16:50 UTC: Omko licence hold lifted
+
+The user lifted the Omko licence hold. Omko's CTO had confirmed in the Space discussions (2026-12-26) that a public
+leaderboard is not commercial use. `rules.OFF_ROWS` no longer blocks `omko` rows; no Omko row is queued, and new Omko rows
+still wait while new models are paused.

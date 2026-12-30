@@ -158,7 +158,7 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 | Neutrino-2 | Fermion Community 1.1: evaluation only, 30 days from 2026-12-23; publications must credit "Neutrino-2 by Fermion Research" |
 | Loyal Puli 1.5 | credit line "Powered by Loyal Puli 1.5 by Loyal" (licence s.10), linked to loyal.ai; Puli 30B 1.0 is never published |
 | GigaChat4 | noncommercial, evaluation only (and removed from the page) |
-| Omko | on hold until the licence question is answered |
+| Omko | licence hold lifted by the user (2026-12-30): Omko's CTO confirmed in the Space discussions (2026-12-26) that a public leaderboard is not commercial use. New Omko rows still wait while new models are paused |
 | Mistral 5 Flash Preview | Mistral 5 Ecosystem Open-Weight Licence (modified MIT) |
 | Gemma 4 | Apache 2.0 |
 | Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |

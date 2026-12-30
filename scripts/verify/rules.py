@@ -159,7 +159,6 @@ OFF_ROWS = {
     r"^glm54ac-iq1m$": "GLM-5.4 Uncensored IQ1_M: user, 2026-12-24 14:25 (leave off the queue)",
     r"^muse15np-lfq5km$": "netprojects Muse LayerFit-Q5_K_M: user, 2026-12-24 10:25 (off the queue)",
     r"^hy41ag-": "AngelSlim Hy4.1 GGUF: wait for merged llama.cpp support (user, 2026-12-27 09:20)",
-    r"omko": "Omko: waits on a licence answer",
     # User 2026-12-28 ~12:05: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
     # (absolutely no need to evaluate that one)": the 2026-12-28 request rows are off (scripts/queue_suites.py RQ_1228_OFF).
     r"^breadchonk-": "breadchonk-nano-95b: dropped by the user (2026-12-28 ~12:05, no need to evaluate it)",
