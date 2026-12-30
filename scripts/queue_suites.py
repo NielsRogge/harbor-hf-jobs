@@ -878,9 +878,14 @@ SUITES["effort-dsf-deepswe-pi-fix"] = dict(SUITES["effort-dsf-deepswe-pi"], fix=
 # Same check: api-dsf-max's TB 2.1 job (16 requests) finished 88/88 with 67 graded; 21 trials ended on the same provider
 # 429s (ungraded), below the 85 the board needs. They rerun at 4 requests: FIX_TASKS={"api-dsf-max": [21 tasks]}, one job
 # effort-dsf-tb21-pi-api-dsf-max-fix (cpu-basic), read last (runs.first_attempt_runs). Priority (fix tier).
+# 2026-12-30 09:38 check: dsf-iq1s-max's TB 2.1 job (effort-dsf-tb21-pi-dsf-iq1s-max, 2x RTX PRO 6000, ended 12-29) has 69 of 88
+# scored: 19 trials stopped on "Preinstalling pi@1.10.0 failed" (npm ETARGET / registry errors; ungraded), below the 85 its max
+# row needs to rank. They rerun with the row's own spec (same GGUF, build, serving, effort max, flavor, N_CONCURRENT):
+# FIX_TASKS += {"dsf-iq1s-max": [19 tasks]}, one job effort-dsf-tb21-pi-dsf-iq1s-max-fix, read last (runs.first_attempt_runs).
 SUITES["effort-dsf-tb21-pi-fix"] = dict(SUITES["effort-dsf-tb21-pi"], fix=True, fix_prefix="effort-dsf-tb21-pi", priority=True,
                                         rows=[(k, s.replace("N_CONCURRENT=16", "N_CONCURRENT=4"), p)
-                                              for k, s, p in SUITES["effort-dsf-tb21-pi"]["rows"] if k == "api-dsf-max"])
+                                              for k, s, p in SUITES["effort-dsf-tb21-pi"]["rows"]
+                                              if k in ("api-dsf-max", "dsf-iq1s-max")])
 # 2026-12-28 00:38 check: api-qwen4-xhigh2's DeepSWE parts (effort-qwen4-deepswe-pi-api-qwen4-xhigh2-1..4) ended with 108 of
 # 113 graded: 4 trials lost to "HF sandbox unreachable ... Your endpoint is in error" and 1 to a verifier timeout (4,500 s),
 # below the 110 the board needs. The 5 rerun here: FIX_TASKS={"api-qwen4-xhigh2": [5 tasks]}, one job
