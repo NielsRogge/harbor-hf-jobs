@@ -357,6 +357,11 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(L.concurrency_verdict(dict(ab4, JOB_FLAVOR="h200"), {"N_CONCURRENT": 4})[0], L.PASS)
         self.assertEqual(L.concurrency_verdict(dict(ab4, JOB_FLAVOR="h200x2"))[0], L.FAIL)
         self.assertEqual(L.concurrency_verdict(dict(ab4, N_CONCURRENT="3"))[0], L.FAIL)
+        # API CPU jobs on primeintellect send 6 requests (DeepSeek API TB 4.1, user 2026-12-30 ~09:55); elsewhere 4
+        api6 = {"BENCHMARK": "terminal-bench", "N_CONCURRENT": "6", "JOB_FLAVOR": "cpu-basic", "PROVIDER": "primeintellect"}
+        self.assertEqual(L.concurrency_verdict(api6)[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict(dict(api6, PROVIDER="inferact-vllm"))[0], L.FAIL)
+        self.assertEqual(L.concurrency_verdict(dict(api6, JOB_FLAVOR="h200"))[0], L.FAIL)
         self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench", "AGENT": "pi"})[0], L.PASS)
         self.assertEqual(L.ab_harness_verdict({"BENCHMARK": "automationbench"})[0], L.FAIL)
 

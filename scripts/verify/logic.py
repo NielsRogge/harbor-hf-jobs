@@ -501,6 +501,10 @@ def concurrency_verdict(env: dict, model_env: dict | None = None) -> tuple[str, 
         return PASS, f"N_CONCURRENT={got}: one-GPU AutomationBench row keeps its server slots"
     if card is not None and str(got) == str(card) and env.get("BENCHMARK") != "automationbench":
         return PASS, f"N_CONCURRENT={got} as set for this row in models.yaml"
+    prov = env.get("PROVIDER")
+    if str(env.get("JOB_FLAVOR") or "").startswith("cpu") and prov in R.API_PROVIDER_SLOTS \
+            and str(got) == R.API_PROVIDER_SLOTS[prov]:
+        return PASS, f"N_CONCURRENT={got}: API requests per CPU job on {prov} (no GPU slots)"
     return FAIL, f"N_CONCURRENT={got}, want {want}"
 
 

@@ -456,12 +456,16 @@ def check_repeats(ctx: Ctx) -> Check:
     # 2026-12-29 ~07:20 (user: "yes, queue the NemoChonk Q8 max attempts"): these specs of a tied row are approved new work
     released = getattr(ctx, "tied_released", set())
 
+    def is_released(label):  # ab-pi-rep<n>-split parts of a released ab-pi-rep<n> spec (AB_SPLIT_ROWS, PR #329) count as it
+        m = re.match(r"(ab-pi-rep\d)-split(?:-fix)?__(.+?)(?:-\d+)?$", label)
+        return label in released or bool(m and f"{m.group(1)}__{m.group(2)}" in released)
+
     def tied_row(row):  # a tied twin is listed under its base (nemo-q8-gt) or itself (tcap-fp8-xhigh, 2026-12-29 8-bit policy)
         return row in tied_rows or L.effort_base(row) in tied_rows
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
-            if tied_row(row) and ctx.label(j) not in released:
+            if tied_row(row) and not is_released(ctx.label(j)):
                 tied[row].add(f"{suite} running")
                 continue
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
@@ -469,7 +473,7 @@ def check_repeats(ctx: Ctx) -> Check:
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             where = f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else "")
-            if tied_row(row) and "fix" not in suite and s["labels"]["queue"] not in released:
+            if tied_row(row) and "fix" not in suite and not is_released(s["labels"]["queue"]):
                 tied[row].add(where)
                 continue
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(where)
