@@ -40,15 +40,15 @@ SECTION = """    <h2 id="shown">Which models are shown, and why</h2>
     </ul>
 
     <h3 id="shown-effort">Top reasoning effort</h3>
-    <p>Each model is ranked at the highest reasoning effort its developer officially supports, every quant of a model at the same level (<a href="#principles">Principles</a>). A run at a lower level is ranked as provisional only until its top-effort rerun is in; it is then hidden, and the top-effort run takes its place.</p>
+    <p>Each model is ranked at the highest reasoning effort its developer officially supports, every quant of a model at the same level (<a href="#principles">Principles</a>). A run at a lower level is ranked as provisional only until its top-effort rerun is in; the top-effort run then takes its place, and the lower-level run is hidden on every leaderboard where the top-effort run has a score.</p>
 
     <h3 id="shown-quants">Which quants are kept</h3>
     <p>Quants of the same weights are compared with each other, whoever made them (the model's developer, Unsloth, community quantizers) and whichever engine serves them:</p>
     <ul>
       <li><b>Smaller wins a tie.</b> If a smaller quant scores the same as a larger one, or better, the smaller one is shown and the larger one is hidden. “The same” means a paired bootstrap over the tasks both runs were graded on cannot tell them apart (the 95% interval of the difference includes zero).</li>
       <li><b>A larger quant is shown only if it is significantly better</b> than the smaller quants that are shown.</li>
-      <li><b>Near-equal sizes.</b> Quants within 5% of each other in memory count as the same size; we keep the one with more attempts, then the llama.cpp one, then the developer's official release.</li>
-      <li><b>Fine-tunes</b> are compared with their own quants, not with the base model's, and are shown only if they do better than the base model.</li>
+      <li><b>Near-equal sizes.</b> Quants within 5% of each other in size count as the same size; we keep the one with more attempts, then the llama.cpp one, then the developer's official release.</li>
+      <li><b>Fine-tunes</b> are compared with their own quants, and a fine-tune is hidden when it does no better than a quant of its base model of the same size or smaller.</li>
       <li><b>Copies.</b> A quant that is a lossless copy of the developer's own release is hidden in favour of the release.</li>
       <li><b>Always shown:</b> API rows (references for the full-precision model) and runs we added at a specific request.</li>
     </ul>
@@ -56,7 +56,7 @@ SECTION = """    <h2 id="shown">Which models are shown, and why</h2>
 
     <h3 id="shown-hidden">Hidden and removed runs</h3>
     <ul>
-      <li><b>Hidden runs</b> are left out of every chart and table by default. The “Show hidden quants” toggle on the index card, on each leaderboard and on the table of all runs brings them back, muted, with a short label (for example “tied with a smaller quant”, “no better than a smaller quant”, “8-bit not better than 4-bit”, “effort twin”) and the full reason in the hover card. They never get an index rank and are never part of a Pareto frontier or a model's line.</li>
+      <li><b>Hidden runs</b> are left out of every chart and table by default. The “Show hidden quants” toggle on the index card, on each leaderboard and on the table of all runs brings them back, muted, with a short label (for example “tied with a smaller quant”, “worse than a smaller quant”, “lower effort”, “8-bit not better than 4-bit”) and the full reason in the hover card, including the comparison behind the decision where there is one. They never get an index rank and are never part of a Pareto frontier or a model's line.</li>
       <li><b>Removed runs</b> are not shown at all, not even with the toggle: for example a model whose runs scored very low and whose licence allows evaluation only, and a lower-effort run superseded by the same quant at its top effort. A run can also be removed from one view only, such as the index, while it has no complete score for one of the index's benchmarks.</li>
       <li>Every hidden or removed run keeps its data: the JSON files on this Space list them under <code>hidden_rows</code>, with <code>hidden_level</code> (“filter” or “removed”) and <code>hidden_reason</code>.</li>
     </ul>
