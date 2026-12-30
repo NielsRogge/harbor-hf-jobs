@@ -56,8 +56,9 @@ class Mxfp4RepTest(unittest.TestCase):
             self.assertFalse(q.SUITES[suite].get("priority"))
         for k in HY:
             self.assertNotIn(k, q.OFF_KEYS, k)
-        # the ab-pi-rep3 fix suite is unchanged (dsfgsq-iq1m-max only)
-        self.assertEqual([r[0] for r in q.SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max"])
+        # the ab-pi-rep3 fix suite has no new row from this change (dsfgsq-iq1m-max, plus sabi15-q8's job-log fix runs:
+        # tests/test_ab_from_log.py)
+        self.assertEqual([r[0] for r in q.SUITES["ab-pi-rep3-fix"]["rows"]], ["dsfgsq-iq1m-max", "sabi15-q8"])
 
     def test_verify_excepts_hy41acu(self):
         ranked = [f"r{i}" for i in range(31)] + ["hy41acu-adq5q4"]  # #32 on the live v0.2 index
