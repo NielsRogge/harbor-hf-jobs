@@ -4915,6 +4915,31 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
 - NEXT CHECK: dsf-iq1s-max max row (effort DeepSWE parts); sabi15-q8 attempt 1 fixes; dsfgsq-iq1m-max rep3 hr pace; ud35 TB 4.1
   low-score check; Sabi rep2 at its 22:10 limit.
 
+### 2026-12-30 ~07:40 UTC: dsfgsq-iq1m-max AutomationBench attempt 3 hr fix (helper; PR #328; controller 6b34b5c5)
+
+- ab-pi-rep3__dsfgsq-iq1m-max (job 6b33ecf5, 48 h limit 17:25 12-31) is attempt 3 of a kept, ranked v0.3 row. At 07:23 its hr
+  domain was at 15/50 (finance 25, marketing 26, sales 26, operations 30, support 30). hr runs one task at a time, 0.9-1.2 h per
+  task, so it probably misses the limit. run.py uploads a domain only when all 50 of its tasks are done, so a timeout would lose hr
+  and leave attempt 3 at 250/300.
+- PR #328 (merged b6ede00e):
+  - build_ab_json.FIX_RUNS is keyed by attempt ({row: {attempt: [runs]}}). build_index_json.ab_attempts merges each attempt's own
+    fix runs; the board reads attempt 1's.
+  - Fix runs only fill gaps (ab_merge.merge keep_existing). The original's result wins for a task both finished, so each task
+    counts once. The attempt is complete at 300/300 once every fix run has finished.
+  - New suite ab-pi-rep3-fix: one job, ab-pi-rep3-dsfgsq-iq1m-max-fix. It reruns all 50 hr tasks, not just the 35 unfinished
+    ones: if 6b33ecf5 times out, the hr tasks it finished are lost with the domain. It uses the rep3 spec (h200x2,
+    N_CONCURRENT 6, same build and effort) and JOB_TIMEOUT 24h, in the fix tier (priority). FIX_TASKS: $S/ab_rep3_fix.json.
+  - 6b33ecf5 runs on untouched. If it finishes hr too, its results win.
+- Controller swap ($S/swap_abrep3fix_1230_run.sh, which runs $S/swap_abrep3fix_1230.sh; copies of the gap3fix scripts with every
+  check kept plus an abrep3fix pre/post check). STOP_BEFORE_SUBMIT first, then the swap at 07:41.
+  - New controller **6b34b5c5d7c8c7969f527515** (GIT_REF b6ede00e, request ~176 KiB): READY 199, "Sources retired", one
+    controller, live jobs adopted, H200 50/50, RTX 15/15. The stop list row muse15-nvfp4 stays.
+  - Later swaps by other helpers (nemohy, abdom) carry the spec.
+- The fix job launched at 09:02 as **6b34c8b362d8b2d468cef451** (h200x2, controller 6b34c835). Its env matches 6b33ecf5's except
+  GIT_REF, JOB_NAME and TASKS. With 6 hr tasks at once, ETA ~19:00-21:00 12-30.
+- Sabi attempts 2-3: the attempt-keyed FIX_RUNS covers them ({"sabi15-q8": {2: [...], 3: [...]}}; tested). Queuing them is the
+  user's call.
+
 ### 2026-12-30 ~08:00 UTC: Sabi AutomationBench attempts 2-3 rebuilt from the job logs (helper; user "Yes to all" ~07:45)
 
 - ab-pi-rep2-sabi15-q8 (6b32de4d, 48 h limit ~22:10 12-30) and ab-pi-rep3-sabi15-q8 (6b3320ef, ~02:54 12-31) cannot finish every
