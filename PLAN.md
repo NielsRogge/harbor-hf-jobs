@@ -5245,3 +5245,43 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   model). Rule 2026-12-23: stop-list entry `key ud35-tb41-pi__qwen4ud35-q4kxl` (rev 5ace3e07, ACKed by 6b34ddac), job 6b343f7f
   cancelled at ~12:20 (not uploading, no sandboxes listed). This PR adds `"qwen4ud35-q4kxl": [3.8, 26]` to deferred_low.json "tb41".
   NEXT REBUILD: the stop entry can then go (the spec builds deferred, at the end of the H200 queue).
+
+### 2026-12-30 12:38 UTC check (helper; Space e21723b9; controller 6b34ddac)
+
+- Verify at 12:39: PASS 19, WARN 4, FAIL 1. H200 50/50, RTX 15/15; one controller (6b34ddac) with its 4 sources, QUEUE_ACK current
+  (5ace3e07); 123 pending (H200 7.8 h, RTX 56.3 h, combined 19.0 h); no idle jobs. FAIL 3.4: the known off-branch GIT_REF. WARN 2.2 /
+  2.3 (running API preview rows), 2.6 (slow serving), 3.10 (provisional rows): known. Low scan: nothing to defer, no cancellations.
+  No queue change, no rebuild; stop list unchanged (row muse15-nvfp4, key ud35-tb41-pi__qwen4ud35-q4kxl until the next rebuild).
+- Gemma 4 31B published (user ~12:30: "Gemma 4 can be on the plots, you determine whether it should be hidden by default or not"):
+  - PR #348 (2219b86d): runs.SUITE_ROWS["new1229-tb21-pi"] += gemma4-q4kxl, gemma4-iq3xxs; hidden.py: gemma4-iq3xxs at the filter
+    level on every board, label "far below the Q4_K_XL" (REASON_LABELS); scripts/space_gemma4_page.py (page patch): Google as
+    Gemma-4-31B's maker (ORG_COLORS google, green), KV_SPLIT 'Gemma-4-31B' 21.47 + 1.26 GB, a DS_ROW_NOTES note for the Q4_K_XL
+    ("DeepSWE run stopped early under the low-score rule (1 of 75 passed); ..."), a notes line with the licence (Apache 2.0); Flint's
+    maker RecursiveSI moved from the grey MAKER_EXTRA to ORG_COLORS (pink), so its AutomationBench bar is coloured and check_ab's
+    maker check passes; build_speed_json unhides a published index first (the hidden speed rows were dropped).
+  - PR #349 (546f0794): the hidden reason quotes the TB 2.1 board's figures, 28.7 (87/88) vs 40.9 (88/88): the board grades 88
+    tasks (not install-windows-3.11) and leaves out the IQ3_XXS's one infrastructure failure.
+  - PR #350 (5313a69b): hidden.REMOVED_ON removes a row on some boards only; gemma4-q4kxl is removed on index and speed (otherwise
+    the v0.2 index listed it as incomplete with DeepSWE 1.3, 78/113). It stays shown on TB 2.1.
+  - Viz key PI-GEMMA4-IQ3XXS in $S/viz/build_rows.py (score file final_v8_PI-GEMMA4-IQ3XXS.md, 111/113 graded, 0 passed;
+    collect_pigpu: 21.0 H200-h, $105.00; tokenizer $S/tok/Gemma4 from unsloth/gemma-4-31B-it; KV_GB["Gemma-4-31B"] 22.73; OWN_BASE).
+    Its results row is named "Gemma 4 31B UD-IQ3_XXS (llama.cpp, Pi)", the board name, so grade_results_json finds and hides it.
+  - Gemma UD-Q4_K_XL AutomationBench attempt 1 is complete: 17.3%. It is not on the AB board (build_ab_json does not read
+    ab-pi-new1229) and not in v0.3 (no DeepSWE score).
+- PUBLISHED Space e21723b9 (parent 1be035d7). Changes: TB 2.1 Gemma rows; results.json + the IQ3_XXS DeepSWE row (hidden); the page
+  patch; v0.2 updates from the ended repeat attempts: Qwen4 UD3.5 Q4_K_XL 62.2 -> 63.95 (#21 -> #20), Muse 1.5 Uncensored
+  IQ2_XXS_RM 61.7 -> 62.8 (#23 -> #22), Flint v1.1 UD-Q4_K_XL 36.15 -> 34.3 (#31); TB 4.1 repeat updates; speed.json from the hidden
+  index directly (46 shown, 75 hidden). Shown/hidden: DeepSWE 55/110, TB 2.1 45/74 (+ Gemma Q4_K_XL / IQ3_XXS), TB 4.1 29/67, AB
+  30/57, index 34 ranked + 12 unranked / 75 hidden. Memory guard ok; verify --only setup 3.8 PASS; page_check local and live ok;
+  check_ab.js on the live page now passes (62 ok; its PLE-board check was dropped, backup check_ab.js.bak-ple1230).
+- AutomationBench board: same data as live (87/87 done, 30 rows), not republished.
+- dsf-iq1s-max TB 2.1 fix (effort-dsf-tb21-pi-dsf-iq1s-max-fix): 16/19 at 13:29 (14 passed); its max row ranks once it ends.
+- Sabi attempt 1 fixes: marketing and support done; finance 50/50 (finishing), sales 43, hr 36 of 50: ETA ~15:00 / ~17:00.
+- API TB 4.1 (CPU; spend at list, 96% cached assumed, $S/dsftb41/prog.py): Mistral attempt 1 46/48 scored (2 errored, 2 to go), attempts
+  2-3 48 and 46 scored; Qwen4 xhigh 43/46 (3 errored: best case 47, fix run once it ends), 42, 41 scored; DeepSeek max 36, 21, 21 scored,
+  no errors. Measured $68.05: DeepSeek $11.81 (~$22-32 projected for 3 attempts), Mistral + Qwen4 $56.25 (~$63 projected). No attempt
+  has ended, so no fix runs and no SUITE_ROWS change yet.
+- v0.3 private preview $S/c1238_1230/preview/ (top20_diff.txt vs c0938_1230): 33 ranked; NemoChonk UD-Q4_K_XL max and MXFP4 max swap #5
+  and #6 (MXFP4 max's AB now 3 attempts, 61.7 -> 60.4); Qwen4 UD3.5 Q4_K_XL #21 -> #19 (its DeepSWE repeat); Qwen4 NVFP4 leaves the top 20.
+- NEXT CHECK: dsf-iq1s-max TB 2.1 fix -> rank its max row; Sabi attempt 1 (publish when all 5 fixes are done); API TB 4.1 fixes as
+  attempts end (Qwen4 attempt 1 needs one for its 3 lost trials); fold the qwen4ud35-q4kxl stop entry into OFF_KEYS at the next rebuild.
