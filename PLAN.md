@@ -4825,3 +4825,42 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
 - fix-1 (finance) launched at 02:45 as job 6b34702c. fix-2..5 are pending at the top of the fix tier and take H200s as they free up.
   The row reaches 300/300 once all five have uploaded, likely ~12-30 evening, depending on when H200s free up. v0.3 does not wait
   for it.
+
+### 2026-12-30 03:38 UTC check (helper; Space 16bdcaa7 + AutomationBench board 29f1fd45)
+
+- Verify at 03:39: PASS 18, WARN 4, FAIL 2. FAILs: 3.4 one off-branch GIT_REF (known, another session's CPU jobs); 2.1 the
+  low-score rule on gap3-tb41-pi__sabi15-q8 (below). H200 50/50, RTX PRO 6000 15/15; busy slots 180/242 (74%); one controller
+  6b346fa8 with its 4 sources, QUEUE_ACK current; queue 130 pending, H200 373 GPU-h (7.5 h), RTX 880 GPU-h, ~19.3 h combined
+  (H200 spills onto RTX-kind work, so no filler needed); no idle jobs, no orphaned sandboxes.
+- LOW SCORE: gap3-tb41-pi__sabi15-q8 (TB 4.1 first attempt) at 3.7% over 27/50 scored, not a small model. Rule 2026-12-24:
+  stop-list entry `key gap3-tb41-pi__sabi15-q8` (rev 230487da, ACKed by 6b346fa8), job 6b332ddd cancelled at 03:45 (6 min before
+  its 24 h limit, no sandboxes left). This PR adds `"sabi15-q8": [3.7, 27]` to deferred_low.json "tb41". NEXT REBUILD: the stop
+  entry can then go (the spec builds deferred, at the end of the H200 queue).
+- PUBLISHED Space 16bdcaa7 (parent 4ae322f3). verify --only setup 3.8 PASS; page_check local and live: no errors (frontier "no tip").
+  - Mistral 5 Flash Preview MXFP4 (API, max): all six relaunched DeepSWE fix parts COMPLETED; attempts 2 and 3 reach 112/113 and
+    111/113 graded, so all three attempts count: DeepSWE 73.2 -> 74.6, index 79.80 -> 80.50 (#3, rank unchanged). TB 2.1 88/88 x3,
+    AutomationBench 3 attempts at 300/300: every attempt passes the gates, nothing left to open.
+  - TB 4.1: NemoChonk GSQ-RCO IQ2_S (high) rerun shown; third attempts update for Muse NVFP4, UD-Q5_K_M, GSQ-RCO IQ2_XS/IQ3_S and
+    DSF GSQ-RCO IQ1_M (high). results.json unchanged. Ties and speed rebuilt. The live index stays v0.2.
+- AutomationBench board 29f1fd45 (EFFORT_LABELS=1, parent 16bdcaa7): 87 rows. ab-pi-eff finished for dsfgsq-iq1m-max (300/300) and
+  dsf-iq1s-max (300/300, job 6b329cdb COMPLETED), so their max rows replace the high rows. check_ab.js local and live: all ok.
+- Low scan: nothing else to defer. ud35-tb41-pi__qwen4ud35-iq3s is at 0/12 (the rule applies at 25 scored); check next time.
+- Index v0.3 private preview: $S/c0338_1230/preview/ (top20_diff.txt vs c0038_1230). 33 ranked: dsfgsq-iq1m-max enters at #11
+  (AutomationBench attempt 1); Qwen4 UD3.5 Q4_K_XL drops from #20 to #21; Mistral 75.07 -> 75.53 (#3). Readiness:
+  - (a) AutomationBench attempts 2-3 still running (from each domain's own pace; a domain runs one task at a time): flint-q4 rep3
+    ~12:00 12-30; dsf-q2kxl-max rep2 ~01:00 / rep3 ~04:40 12-31; dsf-iq1s-max rep2 ~06:00 / rep3 ~10:30 12-31; dsfgsq-iq1m-max
+    rep2 ~10:20 / rep3 ~15:00 12-31 (its hr domain at 12/50; 48 h limit 17:25 12-31, ~2.5 h margin). nemo-mxfp4-max and
+    hy41acu-adq5q4 have one attempt and none queued (waiting for the user).
+  - (b) dsf-q2kxl-max (#2) and dsfgsq-iq1m-max (#11) ranked. dsf-iq1s-max: effort DeepSWE parts at 26/29, 19/28, 19/28, 15/28 (all
+    scored), ETA ~08:30 12-30; its AutomationBench attempt 1 is done (61.7%).
+  - (c) sabi15-q8 attempt 1: the five ab-pi-rest-fix jobs all run (fix-1..5 launched 02:45-03:11), ~10 h each, ETA ~13:00-14:00 12-30.
+- Sabi AutomationBench attempts 2-3 will hit the 48 h limit (every finished task is in the job log, saved as
+  $S/c0338_1230/logs/<job>.txt). At 03:38: ab-pi-rep2__sabi15-q8 (6b32de4d, started 22:10 12-28, limit 22:10 12-30) at 160/300:
+  operations 33, support 28, marketing 28, sales 27, finance 25, hr 19 of 50; only operations should finish (~18:50), so ~250 tasks
+  will be lost. ab-pi-rep3__sabi15-q8 (6b3320ef, started 02:54 12-29, limit 02:54 12-31) at 139/300: operations 29, sales 26,
+  support 25, marketing 23, finance 20, hr 16; operations should finish (~21:30), sales barely (~02:25 12-31), so 4-5 domains
+  will be lost. Plan once each ends: fix suites ab-pi-rep2-fix / ab-pi-rep3-fix on the ab-pi-rest-fix pattern (one missing
+  domain per job, same serving, JOB_TIMEOUT 24h, fix tier), and FIX_RUNS keyed by attempt: today build_ab_json.FIX_RUNS and
+  build_index_json.ab_attempts merge fix runs into attempt 1 only. That is ~4-5 + 3-4 H200 jobs of ~10 h each.
+- NEXT CHECK: dsf-iq1s-max ranks once its effort DeepSWE parts end; the sabi15-q8 attempt 1 fixes; flint-q4 rep3; ud35 TB 4.1
+  low-score check; fold the gap3-tb41-pi__sabi15-q8 stop entry at the next rebuild.
