@@ -4717,6 +4717,14 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   6b34311bd7c8c7969f5137a7; rep2-tb21-pi-...-fix 6b34311bd7c8c7969f5137a9; rep3-deepswe-pi-...-fix-1..4 6b34311bd7c8c7969f5137ab,
   6b34311b62d8b2d468cda96f, 6b34311b62d8b2d468cda971, 6b34311c62d8b2d468cda973; rep3-tb21-pi-...-fix 6b34311cd7c8c7969f5137ae.
   Healthy at 23:05 (no unscored trials, a few provider 429 lines that Pi retries).
+  - 12-30 ~00:5x: the six rep2/rep3 DeepSWE fix parts above (…a5, …a7, …ab, …96f, …971, …973) had ended in ERROR at startup,
+    "Tasks not found in deep-swe": their FIX_TASKS came from results keys, which for unrewarded trials are Harbor's 32-character
+    trial-name prefixes. They wrote no results. PR #320: run.fetch_tasks resolves exact ids or unique prefixes (TaskIds).
+    Missing (no reward): attempt 2 DeepSWE 45 tasks, attempt 3 all 113. Relaunched from main 582928c3 with full names
+    (FIX_TASKS $S/nfpfix2/fix_rep<n>nfp-deepswe-pi-fix.json), same settings (cpu-basic, N_CONCURRENT 16 / 8, effort max), same
+    job names: rep2-...-fix-1/-2 6b345380d7c8c7969f519ed2, 6b345380d7c8c7969f519ed4; rep3-...-fix-1..4 6b345380d7c8c7969f519ed6,
+    6b345380d7c8c7969f519ed8, 6b34538062d8b2d468ce0b88, 6b345380d7c8c7969f519eda. All found their tasks, Pi installed, trials
+    running. Est. ~$25-30 (158 tasks at attempt 1's ~$0.15/task list price, plus CPU).
 - PUBLISHED Space 4f829752 (parent 454ac4e5). Memory guard ok; verify --only setup 3.8 PASS (GigaChat unscored_tasks restored);
   page_check local and live: no errors (frontier charts: the known "no tip").
   - Mistral 5 Flash Preview MXFP4 (API, max): new at #3, index 79.20. DeepSWE 73.2 (attempt 1, 112/113 graded with its fix),
