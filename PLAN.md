@@ -4977,3 +4977,20 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   api-nemoflash-preview and api-qwen4-xhigh2 (attempt 1 first; attempts 2-3 after measuring ~10 tasks). api-dsf-max and api-glm54
   are built but not launched: they wait for the user (one api-dsf-max attempt alone is ~$150; api-dsf-max on primeintellect,
   as its AutomationBench, would be ~$13 per attempt but changes the provider of its TB specs).
+
+### 2026-12-30 ~09:45 UTC: TB 4.1 top API rows launched (helper; follows the ~08:30 note, PR #333 merged 00b841db)
+
+- Launched by hand from main 00b841db (gpu_queue.launch on the built specs; cpu-basic, TRACES_REPO OpenEvals/terminal-bench-harbor-
+  traces, 16 requests, labels queue=<suite>__<row>), not in any controller's queue:
+  - attempt 1 (~08:55): apitop-tb41-pi-api-nemoflash-preview 6b34c33c62d8b2d468cee83d, apitop-tb41-pi-api-qwen4-xhigh2
+    6b34c33c62d8b2d468cee83f.
+  - attempts 2-3 (~09:40): rep2-tb41-pi-api-nemoflash-preview 6b34cab6d7c8c7969f529e0b, rep3-... 6b34cab6d7c8c7969f529e0e;
+    rep2-tb41-pi-api-qwen4-xhigh2 6b34cab662d8b2d468cef771, rep3-... 6b34cab662d8b2d468cef773.
+- Measured at ~09:35 (trace session tokens, 96% cached assumed, list prices): Mistral 5 Flash Preview 8 tasks $0.49, Qwen4 xhigh
+  19 tasks $1.46. Early finishers are the short tasks, so the projection keeps the token-based estimate: ~$15-20 + ~$5-8 per
+  attempt, ~$60-85 for all six jobs, under the $200 cap. Early scores: Mistral 3/8, Qwen4 2/19 (formal-crypto: sandbox OOM, ungraded).
+- Not launched (over the cap; wait for the user): api-dsf-max attempts 1-3 (~$110-150 each on inferact-vllm) and api-glm54
+  attempts 2-3 (~$160-185 each on modal). Their specs are in apitop-tb41-pi / rep<n>apitop-tb41-pi.
+- NEXT CHECK: paid API rows are skipped by auto-rerun: rerun sandbox deaths / 429s as fix runs (rep<n>-tb41-pi-<row>-fix, or
+  tb41-pv-<row>-fix for attempt 1). Publish a row by adding it to runs.SUITE_ROWS["apitop-tb41-pi"] once attempt 1 has >= 48/50
+  scored and its job has ended.
