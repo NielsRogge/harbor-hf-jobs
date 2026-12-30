@@ -1281,6 +1281,16 @@ SUITES["gap3-tb41-pi"]["rows"] += [(k, s, 1) for k, s, _ in models.rows("nemo-q4
 # (runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), so not priority: after the index work and AutomationBench.
 SUITES["gap3-tb41-res-fix"] = dict(SUITES["gap3-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12,
                                    rows=[r for r in SUITES["gap3-tb41-pi"]["rows"] if r[0] == HY41ACU])
+# 2026-12-30 17:08 verify (1.6): two more TB 4.1 first attempts hit the 24 h job limit with no fix: NemoChonk UD-Q4_K_XL at max
+# (gap3-tb41-pi-nemo-q4-gt-max, 6b33df28: 38 of 50 scored, 11 never run + cad-model RewardFileNotFoundError) and Nanbeige4.3-3B
+# BF16 (gapnanb-tb41-pi-nanb43-bf16v, 6b33e701: 21 of 50 scored, 28 never run + 1 "HF sandbox unreachable"; a small model, so it
+# runs to the end under the low-score rule). Both kept rows. Their 12 / 29 unscored tasks rerun with each row's first-attempt
+# serving (both suites are mag-tb41-pi with priority off, so only the rows differ): FIX_TASKS <scratchpad>/gap4_tb41_res_fix.json,
+# parts of <= 12 (max_part), jobs tb41-res-nemo-q4-gt-max-fix and tb41-res-nanb43-bf16v-fix-1..3 (one H200 each), read after the
+# first attempt (runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after gap3-tb41-res-fix.
+SUITES["gap4-tb41-res-fix"] = dict(SUITES["gap3-tb41-res-fix"], rows=(
+    [r for r in SUITES["gap3-tb41-pi"]["rows"] if r[0] == "nemo-q4-gt-max"]
+    + [(k, s, 1) for k, s, _ in SUITES["gapnanb-tb41-pi"]["rows"] if k == "nanb43-bf16v"]))
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
