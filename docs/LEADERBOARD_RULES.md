@@ -50,15 +50,19 @@ same level (user 2026-12-27 ~20:45; `rules.TOP_EFFORT` = `harbor_hf/reasoning_ef
 Inkling 2 Mini, Muse Glimmer 1.5 and Qwen3.8 at xhigh; NemoChonk, DeepSeek-V4.1-Flash and GLM-5.4 at max; Hy4.1 at high;
 Gemma 4 with thinking on (no levels). Each row's name says its level.
 
-- A lower-effort row is provisional until its top-effort twin lands; the twin is then ranked and the lower-effort row is
-  hidden on every board where the twin has a score (`hidden.lower_effort`; twins: `queue_suites.EFFORT_BASE`).
+- A lower-effort row is provisional until its top-effort twin lands; the twin is then ranked.
+- **Lower effort on the boards** (`hidden.lower_effort`, user ~09:50 "we do everything on highest reasoning effort now"): on
+  each board, a row is hidden at the filter level, label "lower effort (ranked at <effort>)", when the same quant at a higher
+  effort has a score on that board. API and local rows alike. Until the top-effort row has a score on a board, the
+  lower-effort row stays shown there; on the DeepSWE and speed boards it also stays while the index still shows it (PR #359).
 - Every job with `REASONING_EFFORT` runs the effort preflight in FAIL mode.
 
 ## 4. Which quants are kept, which are hidden
 
 User, 2026-12-30 ~14:00 ("Update the rules of what to keep vs what to hide based on this", after "keep Q4_K_XL and drop
-MXFP4" for NemoChonk) and ~14:52 ("Yes you can apply them"). Implemented in `harbor_hf/keep_rule.py` (candidates only;
-evidence in `scripts/build_leaderboard/keep_evidence.json`); details and the command in [KEEP_RULE.md](KEEP_RULE.md).
+MXFP4" for NemoChonk), ~14:52 ("Yes you can apply them") and ~14:58 (show the dropped rows behind the toggle, "so that
+people know they aren't significantly better and sometimes a lot worse"). Code: `harbor_hf/keep_rule.py` (`EXCEPTIONS`,
+`FINETUNES`, `SAME_SIZE`); this section is its spec (it replaced docs/KEEP_RULE.md).
 
 1. **Same weights family**: rows are grouped by base model, whoever made the quant (official release, Unsloth, AtomicChat,
    ISTA-DASLab, ...) and whatever the engine, and compared at their ranked effort.
@@ -76,14 +80,28 @@ evidence in `scripts/build_leaderboard/keep_evidence.json`); details and the com
 6. **Exceptions**, never candidates (flagged instead): API rows; user-requested rows (Meta's Muse NVFP4, Unsloth Dynamic v3.5
    Qwen4, Hy4.1-flash Uncensored, Loyal Puli 1.5, Nanbeige BF16, Gemma 4, Hy4.1 GSQ; `keep_rule.EXCEPTIONS`); the
    DeepSeek-V4.1-Flash max rows of launch condition (b).
-7. **Dropping a row is the user's decision.** The module and the checks only report candidates. An approved drop goes into
-   `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop list, then `OFF_KEYS` at the next swap.
-   First batch (2026-12-30): NemoChonk MXFP4 max and six more (`KEEP_1230_ROWS`).
+7. **Dropping a row is the user's decision.** The module and the checks only report candidates (or a batch the user has
+   approved). An approved drop goes into `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop
+   list, then `OFF_KEYS` at the next swap. First batch (2026-12-30, `KEEP_1230_ROWS`): NemoChonk MXFP4 max, Muse UD-Q5_K_M,
+   Muse GSQ-RCO IQ2_XS, Qwen4 pi-adapted Q8_0, Muse Uncensored IQ2_XXS_RM, Qwen4 Swift FP8 and ThinkingCap NVFP4.
+
+Candidates and the evidence for the boards:
+
+    python -m harbor_hf.keep_rule INDEX.json OUTCOMES.json RESULTS.json [--out CANDIDATES.json] \
+        --evidence-out scripts/build_leaderboard/keep_evidence.json
+
+INDEX.json and OUTCOMES.json come from `build_index_json.py --version v0.3 --outcomes` (OUTCOMES stays private); RESULTS.json
+is the Space's results.json (weights sizes). The evidence file holds aggregates only: the smaller row, both sizes, the index
+difference and its interval, and the benchmarks where the row was significantly worse. `hidden.py` turns it into the hidden
+row's `hidden_reason` and `hidden_vs`, and `scripts/space_hidden_vs.py` renders it in the hover card and the table badge,
+generated, never hand-written, e.g. "Not better than Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh) (17.4 GB vs 19.2 GB): index
++0.9 points [95% CI -1.6, +3.4]; significantly worse on AutomationBench" (or "Worse than ..." when significantly below);
+`page_check.js` checks it.
 
 The same decision applies on every board (DeepSWE, TB 2.1, TB 4.1, AutomationBench, index, speed), so a model shows the same
-quants everywhere (PR #334). On each board a row is also hidden when the same quant at a higher reasoning effort has a score
-there (label "lower effort"). Older decisions that still stand: lossless copies of an official release are hidden (Unsloth's
-NemoChonk UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far below its UD-Q4_K_XL (PR #348).
+quants everywhere (PR #334); dropped rows stay behind the toggle with their comparison. Lower-effort twins are hidden per
+board (section 3). Older decisions that still stand: lossless copies of an official release are hidden (Unsloth's NemoChonk
+UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far below its UD-Q4_K_XL (PR #348).
 
 ## 5. Hidden levels
 

@@ -1,4 +1,4 @@
-"""The keep rule (harbor_hf/keep_rule.py, docs/KEEP_RULE.md; user 2026-12-30 ~14:00 / ~14:52) and its first batch."""
+"""The keep rule (harbor_hf/keep_rule.py, docs/LEADERBOARD_RULES.md section 4; user 2026-12-30 ~14:00 / ~14:52) and its first batch."""
 import random
 import unittest
 

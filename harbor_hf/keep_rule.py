@@ -1,4 +1,4 @@
-"""The keep rule: which ranked index v0.3 rows to keep, and which the user may drop (docs/KEEP_RULE.md).
+"""The keep rule: which ranked index v0.3 rows to keep, and which the user may drop (docs/LEADERBOARD_RULES.md, section 4).
 
     python -m harbor_hf.keep_rule INDEX.json OUTCOMES.json RESULTS.json [--out CANDIDATES.json] [--draws 10000]
 
