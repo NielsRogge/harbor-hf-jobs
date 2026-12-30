@@ -97,6 +97,9 @@ TOP30_EXCEPTIONS = {
     # AutomationBench into the index (user, 2026-12-28 ~12:05; scripts/queue_suites.py AB_IDX_TOP / AB_EFF): top-effort reruns of
     # the rows that ran at high, and attempts 2 and 3, for every ranked row (twins excepted when their base row is ranked).
     "ab-pi-eff": "*", "ab-pi-rep2": "*", "ab-pi-rep3": "*",
+    # The same attempts run per domain (2026-12-30 ~08:30, user ~08:05 "Ok"; scripts/queue_suites.py AB_DOMAIN_FIX /
+    # AB_SPLIT_ROWS): one-domain fix jobs of running repeats, and the split new attempts 2-3 (ab-pi-rep<n>-split).
+    "ab-pi-rep2-fix": "*", "ab-pi-rep3-fix": "*", "ab-pi-rep2-split": "*", "ab-pi-rep3-split": "*",
     # AutomationBench for the ranked API rows (user, 2026-12-28 ~19:15: "yes we can queue CPU jobs for the API ones (you have
     # my OK)"; scripts/queue_suites.py AB_API): attempt 1 at the ranked effort.
     "ab-pi-api": "*",
@@ -136,7 +139,7 @@ NEW1229_SUITES = ("ab-pi-new1229",)
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
-AB_REP_1230_SUITES = ("ab-pi-rep2", "ab-pi-rep3")
+AB_REP_1230_SUITES = ("ab-pi-rep2", "ab-pi-rep3", "ab-pi-rep2-split", "ab-pi-rep3-split")  # -split: per domain
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
@@ -179,7 +182,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
-               ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2$"), ("ab-rep3", r"^ab-pi-rep3$"),
+               ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
                ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"tb41"), ("requests", r"^rq-"),

@@ -184,9 +184,10 @@ class FixRunsByAttemptTest(unittest.TestCase):
     def test_original_hr_wins_once_both_finish(self):
         write_run(self.base, f"ab-pi-eff-{ROW3}", ab.DOMAINS)
         write_run(self.base, REP3, ab.DOMAINS, passed_per_domain=40)  # the original made it after all
-        write_run(self.base, FIX3, ["hr"], passed_per_domain=10, summary=False)  # fix not finished: the attempt waits for it
+        write_run(self.base, FIX3, ["hr"], passed_per_domain=10, summary=False)  # fix not finished
         a = bi.ab_attempts(self.base, ROW3)
-        self.assertEqual((a[1]["scored"], a[1]["tasks"]), (300, None))
+        # 2026-12-30: a fill run still running cannot change a task the attempt has, so the attempt no longer waits for it
+        self.assertEqual((a[1]["scored"], sum(a[1]["tasks"].values())), (300, 6 * 40))
         write_run(self.base, FIX3, ["hr"], passed_per_domain=10, extra={"tasks_expected": 50})
         a = bi.ab_attempts(self.base, ROW3)
         self.assertEqual(sum(a[1]["tasks"].values()), 6 * 40)  # each hr task counted once, with the original's result
@@ -223,8 +224,9 @@ class Rep3FixSuiteTest(unittest.TestCase):
         self.assertTrue(cfg["fix"] and cfg["priority"])
         self.assertEqual(cfg["env"], rep3["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"))
         self.assertIn("JOB_TIMEOUT=24h", cfg["env"])
-        # + sabi15-q8 (2026-12-30: attempt 3's job-log rebuild fix runs, test_ab_from_log)
-        self.assertEqual(cfg["rows"], [r for r in rep3["rows"] if r[0] in (ROW3, ROW)])
+        # + sabi15-q8 (2026-12-30: attempt 3's job-log rebuild fix runs, test_ab_from_log); + dsf-iq1s-max (2026-12-30 ~08:30:
+        # attempt 3's hr and sales, tests/test_ab_domain_split.py)
+        self.assertEqual(cfg["rows"], [r for r in rep3["rows"] if r[0] in (ROW3, ROW)] + [r for r in rep3["rows"] if r[0] == "dsf-iq1s-max"])
         self.assertTrue(cfg["rows"][0][1].endswith("N_CONCURRENT=6"))  # the ab-pi-rep3 spec's slots, unchanged
         hr = [f"hr.t{i:02d}" for i in range(50)]
         parts = list(qb.plan_parts("ab-pi-rep3-fix", cfg, fix={ROW3: hr}))
