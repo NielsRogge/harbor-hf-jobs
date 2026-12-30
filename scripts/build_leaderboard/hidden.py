@@ -78,6 +78,13 @@ REMOVED: dict[str, str] = {
     "giga4-q8": _GIGA,
     "giga4-q4km": _GIGA,
 }
+# Removed on some boards only: {board: {row key: why}}. gemma4-q4kxl (user 2026-12-30 ~12:30, Gemma 4 on the plots; the
+# orchestrator's call: "Don't show a DeepSWE score"): its DeepSWE run was stopped early under the low-score rule (1 of 75 passed),
+# so the v0.2 index would list it as incomplete with that partial DeepSWE score, and speed.json would give that run's timeouts.
+# It stays on the TB 2.1 board (shown) and is left off the index and speed files until it has a full DeepSWE score.
+_GEMMA4_Q4_DS = ("removed (2026-12-30) from the index and speed files: Gemma 4 31B UD-Q4_K_XL has no DeepSWE score; its DeepSWE run was stopped "
+                 "early under the low-score rule (1 of 75 passed), so it is not in the index")
+REMOVED_ON: dict[str, dict[str, str]] = {"index": {"gemma4-q4kxl": _GEMMA4_Q4_DS}, "speed": {"gemma4-q4kxl": _GEMMA4_Q4_DS}}
 BOARDS = ("deepswe", "tb21", "tb41", "ab", "index", "speed")
 
 
@@ -111,12 +118,13 @@ def reasons(board: str) -> dict[str, str]:
     out.update(BOARD[ALL])
     out.update(BOARD.get(board, {}))
     out.update(REMOVED)
+    out.update(REMOVED_ON.get(board, {}))
     return out
 
 
-def level(key: str) -> str:
-    """"removed" (never on the page) or "filter" (behind the page's toggle) for a hidden row's key."""
-    return REMOVED_LEVEL if key in REMOVED else FILTER
+def level(key: str, board: str | None = None) -> str:
+    """"removed" (never on the page) or "filter" (behind the page's toggle) for a hidden row's key (on `board`: REMOVED_ON)."""
+    return REMOVED_LEVEL if key in REMOVED or key in REMOVED_ON.get(board or "", {}) else FILTER
 
 
 def unhide(data: dict) -> dict:
@@ -141,7 +149,7 @@ def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: t
         for r in data.get(name, []):
             k = key_of(r)
             if k is not None and k in why:
-                hidden.append(dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k), hidden_from=name))
+                hidden.append(dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k, board), hidden_from=name))
             else:
                 keep.append(r)
         if name in data:

@@ -15,7 +15,8 @@ class GemmaHiddenTest(unittest.TestCase):
         for board in hidden.BOARDS:
             why = hidden.reasons(board)
             self.assertIn("gemma4-iq3xxs", why, board)
-            self.assertNotIn("gemma4-q4kxl", why, board)
+            if board not in hidden.REMOVED_ON:
+                self.assertNotIn("gemma4-q4kxl", why, board)
         self.assertEqual(hidden.level("gemma4-iq3xxs"), "filter")
         why = hidden.reasons("tb21")["gemma4-iq3xxs"]
         self.assertEqual(hidden.label(why), "far below the Q4_K_XL")
@@ -28,6 +29,18 @@ class GemmaHiddenTest(unittest.TestCase):
         self.assertEqual([r["model"] for r in data["rows"]], ["Gemma 4 31B UD-Q4_K_XL (llama.cpp)"])
         (h,) = data["hidden_rows"]
         self.assertEqual((h["hidden_level"], h["hidden_label"]), ("filter", "far below the Q4_K_XL"))
+
+    def test_q4kxl_off_index_and_speed_only(self):
+        for board in ("index", "speed"):
+            self.assertIn("gemma4-q4kxl", hidden.reasons(board))
+            self.assertEqual(hidden.level("gemma4-q4kxl", board), "removed")
+        for board in ("deepswe", "tb21", "tb41", "ab"):
+            self.assertNotIn("gemma4-q4kxl", hidden.reasons(board))
+        self.assertEqual(hidden.level("gemma4-q4kxl"), "filter")
+        data = {"rows": [], "unranked": [{"key": "gemma4-q4kxl", "model": "Gemma 4 31B UD-Q4_K_XL (llama.cpp)"}]}
+        hidden.apply("index", data, lambda r: r["key"], lists=("rows", "unranked"))
+        self.assertEqual(data["unranked"], [])
+        self.assertEqual(data["hidden_rows"][0]["hidden_level"], "removed")
 
     def test_tb21_board_gate(self):
         self.assertEqual(runs.SUITE_ROWS["new1229-tb21-pi"], {"gemma4-q4kxl", "gemma4-iq3xxs"})
