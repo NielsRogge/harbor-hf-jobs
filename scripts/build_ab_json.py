@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals" / "api"))
 import ab_merge  # noqa: E402
+from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import updated, write_json  # noqa: E402
 
 REPO = "OpenEvals/automationbench-local-results"
@@ -337,6 +338,11 @@ def main(argv=None) -> int:
         print(f"{s} {r['ab_scored']:3d}/{TOTAL}  {c}  {r['model']}")
     waiting = [r for r in data["rows"] if r["ab_status"] != "done"]
     print(f"{len(data['rows']) - len(waiting)} of {len(data['rows'])} rows done")
+    # rows hidden by the one rule of every board (scripts/build_leaderboard/hidden.py): to hidden_rows, data kept
+    from scripts.build_leaderboard.models import describe
+    keys = {describe(k, {x: v for x, v in e.items() if x != "extra"})["model"]: k for k, e, _ in rows_spec()}
+    hidden.apply("ab", data, lambda r: keys.get(r["model"]))
+    print(f"{len(data['hidden_rows'])} rows hidden: {', '.join(r['model'] for r in data['hidden_rows']) or '-'}")
     write_json(a.out, data)
     if a.require_done and waiting:
         print("not done: " + ", ".join(f"{r['model']} ({r['ab_status']}, {r['ab_scored']}/{TOTAL})" for r in waiting), file=sys.stderr)

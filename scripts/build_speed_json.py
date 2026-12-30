@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.task_ids import TaskIds  # noqa: E402
+from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from scripts.build_leaderboard.runs import BOARDS  # noqa: E402
 
@@ -244,6 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     tb21, deepswe = Results(TB_REPO), Results(DEEPSWE_REPO)
     data = build(index, deepswe, tb21, Archives(TB_REPO, tb21.revision, a.cache / "tb"),
                  Archives(DEEPSWE_REPO, deepswe.revision, a.cache / "deepswe"))
+    hidden.apply("speed", data, lambda r: r.get("key"))
     write_json(a.out, data)
     pct = lambda x: "  -  " if x is None else f"{100 * x:4.1f}%"  # noqa: E731
     for r in data["rows"]:
