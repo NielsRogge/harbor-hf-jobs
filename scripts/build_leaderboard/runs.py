@@ -90,8 +90,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # UD-IQ3_S (DeepSWE 111/113 graded with ud35-deepswe-pi-qwen4ud35-iq3s-fix, ended ~14:35) and UD-Q4_K_XL (DeepSWE
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
               "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
-              # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published.
-              "new1229-tb21-pi": set(),
+              # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published. Gemma 4 31B (user
+              # 2026-12-30 ~12:30: "Gemma 4 can be on the plots"): TB 2.1 ended 12-29 (UD-Q4_K_XL 89/89, UD-IQ3_XXS 88/89);
+              # gemma4-iq3xxs is hidden at the filter level (hidden.py); published at the 2026-12-30 12:38 check.
+              "new1229-tb21-pi": {"gemma4-q4kxl", "gemma4-iq3xxs"},
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).

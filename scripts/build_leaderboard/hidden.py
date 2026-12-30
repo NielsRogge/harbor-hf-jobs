@@ -58,6 +58,15 @@ _NEMO_Q8 = (f"{LOSSLESS} checkpoint (mistralai/NemoChonk-Nano-95B-A7B-Preview): 
             "and stores the rest in BF16, \"a lossless conversion of the original checkpoint\" (unsloth.ai/docs/models/"
             "mistral-5-nemochonk)")
 BOARD[ALL]["nemo-q8"] = _NEMO_Q8
+# Gemma 4 31B (user 2026-12-30 ~12:30: "Gemma 4 can be on the plots, you determine whether it should be hidden by default or
+# not"): UD-Q4_K_XL is shown; the smaller UD-IQ3_XXS is hidden at the filter level on every board, as decided then. It scores far
+# below the Q4_K_XL (TB 2.1 28.4 vs 40.4 over 88-89 tasks; DeepSWE 0.0 over 111 graded) and its traces show quantization damage
+# the Q4_K_XL does not (51% failed edits vs 20%, dropped identifier letters; PLAN.md 2026-12-30 11:08). An exception to test 2's
+# direction (there the larger quant is hidden): a set decision with a label of its own (REASON_LABELS).
+_GEMMA4_IQ3 = ("Lower-scoring smaller quant (TB 2.1 28.4 vs 40.4, DeepSWE 0.0) with signs of quantization damage")
+BOARD[ALL]["gemma4-iq3xxs"] = _GEMMA4_IQ3
+# hidden_reason -> hidden_label for reasons that are a decision of their own (label() would not know their words)
+REASON_LABELS = {_GEMMA4_IQ3: "far below the Q4_K_XL"}
 
 FILTER, REMOVED_LEVEL = "filter", "removed"
 _GIGA = ("removed (user 2026-12-30 ~09:50): GigaChat4 scores low (\"these models score low so yes we can hide them\"); "
@@ -74,6 +83,8 @@ BOARDS = ("deepswe", "tb21", "tb41", "ab", "index", "speed")
 
 def label(reason: str) -> str:
     """A few words for the page's hidden-row badge, from a hidden_reason."""
+    if reason in REASON_LABELS:
+        return REASON_LABELS[reason]
     r = reason.lower()
     for words, short in (("removed (", "removed"), (LOSSLESS.lower(), LOSSLESS), ("overlap test", "no better than a smaller quant"),
                          ("tied with the smaller", "tied with a smaller quant"), ("8-bit", "8-bit not better than 4-bit"),
@@ -151,7 +162,8 @@ def meta_note(hidden: list[dict]) -> dict:
         f"{len(hidden)} rows are hidden from this board and listed in hidden_rows with hidden_reason (data kept, scores "
         "unchanged): quants index v0.3 leaves out (tied with or no better than a smaller quant of the same model, pruned, "
         "skipped or dropped) and their effort twins, on each board a larger quant of the same model that a paired "
-        "bootstrap over that board's tasks puts no better than, or tied with, a smaller shown quant, and lossless copies "
-        f"of an official release. {len(hidden) - n_rm} have hidden_level \"filter\": the page's \"Show hidden quants\" "
+        "bootstrap over that board's tasks puts no better than, or tied with, a smaller shown quant, lossless copies "
+        "of an official release, and a smaller quant far below its larger one with signs of quantization damage."
+        f" {len(hidden) - n_rm} have hidden_level \"filter\": the page's \"Show hidden quants\" "
         f"toggle shows them, muted and unranked; {n_rm} have hidden_level \"removed\" and are never shown. "
         "scripts/build_leaderboard/hidden.py in harbor-hf-jobs.")}
