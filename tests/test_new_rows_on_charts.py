@@ -27,6 +27,14 @@ class PageDefaultSetTest(unittest.TestCase):
         self.assertIn(page.MARK, out)
         self.assertEqual(page.patch(out), out)   # applied twice: unchanged
 
+    def test_gemma_index_note(self):
+        li = "<li>Gemma ... so it has no DeepSWE score. Not in the index: no AutomationBench run yet.</li>\n"
+        out = page.patch(stand_in() + li)
+        self.assertIn("Not in the index, which needs a DeepSWE score.</li>", out)
+        self.assertNotIn("no AutomationBench run yet", out)
+        done = page.patch(page.patch(stand_in()) + li)   # a page that already has the default-set patch
+        self.assertIn("which needs a DeepSWE score", done)
+
     def test_missing_anchor_refuses(self):
         with self.assertRaises(SystemExit):
             page.patch(stand_in().replace("slice(0, TOP_N)", "slice(0, 40)"))

@@ -43,7 +43,19 @@ EDITS = [
 ]
 
 
+# Text made stale by the AutomationBench board reading every attempt-1 suite (build_ab_json.attempt1_suites): Gemma 4 31B
+# UD-Q4_K_XL's attempt 1 is now on that board, and it is off the index because it has no DeepSWE score (v0.2 needs DeepSWE and
+# TB 2.1). Applied where found (once), independently of MARK.
+TEXT_EDITS = [
+    ("so it has no DeepSWE score. Not in the index: no AutomationBench run yet.</li>",
+     "so it has no DeepSWE score. Not in the index, which needs a DeepSWE score.</li>"),
+]
+
+
 def patch(html: str) -> str:
+    for old, new in TEXT_EDITS:
+        if html.count(old) == 1:
+            html = html.replace(old, new)
     if MARK in html:
         return html
     for old, new in EDITS:
