@@ -1,5 +1,7 @@
 """2026-12-30 ~07:45 UTC (user: "Yes to all"): nemo-mxfp4-max gets attempts 2 and 3 on DeepSWE (parts 1-4), TB 2.1 and
-AutomationBench (queue_suites.TIED_1228_RELEASED); hy41acu-adq5q4 gets AutomationBench attempts 2 and 3 (AB_REP_1230_ROWS)."""
+AutomationBench (queue_suites.TIED_1228_RELEASED); hy41acu-adq5q4 gets AutomationBench attempts 2 and 3 (AB_REP_1230_ROWS).
+2026-12-30 ~13:55 (user: "Yes, keep Q4_K_XL and drop MXFP4"): the release is withdrawn; nemo-mxfp4-max leaves v0.3 (KEEP_1230_ROWS).
+Its AutomationBench attempts 2-3 (per domain) had ended; its 10 DeepSWE / TB 2.1 repeat specs, never started, are tied (off)."""
 import unittest
 
 from scripts import queue_suites as q
@@ -11,23 +13,18 @@ HY = {f"ab-pi-rep{a}__hy41acu-adq5q4" for a in (2, 3)}
 
 
 class Mxfp4RepTest(unittest.TestCase):
-    def test_released_and_on(self):
-        self.assertEqual(set(q.TIED_1228_RELEASED), MXFP4)
+    def test_release_withdrawn(self):
+        self.assertEqual(q.TIED_1228_RELEASED, ())
         for k in MXFP4:
-            self.assertNotIn(k, q.TIED_1228, k)
-            # 2026-12-30 ~08:30: its AutomationBench attempts run per domain (ab-pi-rep<n>-split; tests/test_ab_domain_split.py)
-            if k.startswith("ab-pi-rep"):
-                self.assertIn(k, q.AB_SPLIT_OFF, k)
-                continue
-            self.assertNotIn(k, q.OFF_KEYS, k)
+            self.assertIn(k, q.TIED_1228, k)
+            self.assertIn(k, q.OFF_KEYS, k)
             suite, _, spec = k.partition("__")
             row = spec.rsplit("-", 1)[0] if "deepswe" in suite else spec
             self.assertIn(row, [r[0] for r in q.SUITES[suite]["rows"]], k)
-        # its base stays tied; the row itself stays ranked in v0.3
         from scripts import build_index_json as bij
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
-        self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
-        self.assertNotIn("nemo-mxfp4-max", bij.v03_off_rows())
+        self.assertIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
+        self.assertIn("nemo-mxfp4-max", bij.v03_off_rows())
         # no other tied row's work comes back
         self.assertIn("ab-pi-rep2__nemo-q8-gt-max", q.TIED_1228)
         self.assertIn("rep2top-tb21-pi__nemo-q8-gt-max", q.TIED_1228)
@@ -71,7 +68,7 @@ class Mxfp4RepTest(unittest.TestCase):
 
 
 class Mxfp4RepVerifyTest(unittest.TestCase):
-    def test_released_pending_repeat_is_not_a_tied_fail(self):
+    def test_withdrawn_pending_repeat_is_a_tied_fail(self):
         from scripts.verify import checks as C
         ctx = object.__new__(C.Ctx)
         ctx.models, ctx.off_keys, ctx.off_queue = {}, set(q.OFF_KEYS), tuple(q.OFF_QUEUE)
@@ -83,8 +80,8 @@ class Mxfp4RepVerifyTest(unittest.TestCase):
         ctx.index = {"rows": [{"key": k, "rank": i + 1} for i, k in enumerate(("dsf-q2kxl", "nemo-q4-gt", "nemo-mxfp4-max"))]}
         ctx.space_sha, ctx.now = "abcdef12", None
         r = C.check_repeats(ctx)
-        self.assertNotEqual(r.status, L.FAIL, r.lines)
-        self.assertNotIn("tied/skipped quant", " ".join(str(x) for x in r.lines))
+        self.assertEqual(r.status, L.FAIL, r.lines)   # dropped 2026-12-30 ~13:55: a pending spec of it must not launch
+        self.assertIn("tied/skipped quant", " ".join(str(x) for x in r.lines))
 
 
 if __name__ == "__main__":

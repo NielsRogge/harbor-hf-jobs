@@ -8,20 +8,24 @@ from scripts.verify import logic as L
 
 # never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
 # the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4", "muse15-q5km",
-        "muse15gsq-iq3s", "muse15ora-2p5", "muse15gsq-iq2xs", "muse15mag-iq2xxs", "muse15ac-iq2xxsrm", "muse15ac-gsqiq2xxss",
-        "puli15", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "tcap-nvfp4-xhigh", "ablit-q2", "swift-fp8", "qwen4-piad-q8",
-        "sabi15-q8", q.HY41ACU)  # 2026-12-29 ~20:40 8-bit policy: tcap-fp8-xhigh, lfm3-q80 out; tcap-nvfp4-xhigh in
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4",
+        "muse15gsq-iq3s", "muse15ora-2p5", "muse15mag-iq2xxs", "muse15ac-gsqiq2xxss",
+        "puli15", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "ablit-q2",
+        "sabi15-q8", q.HY41ACU)  # 2026-12-29 ~20:40 8-bit policy: tcap-fp8-xhigh, lfm3-q80 out
+# keep rule (user 2026-12-30 ~13:55 / ~14:52): muse15-q5km, muse15gsq-iq2xs, muse15ac-iq2xxsrm, tcap-nvfp4-xhigh, qwen4-piad-q8,
+# swift-fp8-xhigh and nemo-mxfp4-max left KEPT (queue_suites.KEEP_1230_ROWS; swift-fp8 is the high twin, not listed itself)
 
 
 class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        self.assertEqual(len(q.TIED_1228_ROWS), 25)  # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29)
+        # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29); + the keep rule's 7 (2026-12-30)
+        self.assertEqual(len(q.TIED_1228_ROWS), 32)
         # 160, + 3 muse15-q5kxl, + 2 muse15-nvfp4; the 10 nemo-q8-gt-max repeats tied again; - 12 nemo-mxfp4-max repeats released
         # (user, 2026-12-30 ~07:45)
-        self.assertEqual(len(q.TIED_1228), 153)
+        # + 10 nemo-mxfp4-max repeats tied again and 25 specs of the other keep-rule rows (2026-12-30): 188
+        self.assertEqual(len(q.TIED_1228), 188)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -30,10 +34,10 @@ class TiedTest(unittest.TestCase):
             suite, _, spec = key.partition("__")
             row, _ = L.split_row(spec, m)
             self.assertIn(row, [k for k, _, _ in q.SUITES[suite]["rows"]], key)
-            self.assertIn(twin_base(row), q.TIED_1228_ROWS, key)
+            self.assertTrue(row in q.TIED_1228_ROWS or twin_base(row) in q.TIED_1228_ROWS, key)
         self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228},
                          {twin_base(r) for r in q.TIED_1228_ROWS if r not in q.EIGHTBIT_1229_ROWS}
-                         - {"nemo-mxfp4"})  # nemo-q8-gt-max beside nemo-q8-gt; nemo-mxfp4-max's pending repeats released 12-30
+                         - {"qwen4-piad-q8"})  # keep rule 2026-12-30: qwen4-piad-q8 had nothing pending
         # the 8-bit rows (2026-12-29 ~20:40) had nothing pending: no key of theirs
         self.assertFalse([k for k in q.TIED_1228 if L.split_row(k.partition("__")[2], m)[0] in q.EIGHTBIT_1229_ROWS])
 
@@ -63,7 +67,7 @@ class TiedTest(unittest.TestCase):
         for key in ("ab-pi-rest__nemogsq-iq2xs-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
             self.assertTrue(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
         for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4",
-                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15-q5km"):
+                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15gsq-iq3s"):
             self.assertIsNone(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
 
 
@@ -145,7 +149,7 @@ class LabDiversityTest(unittest.TestCase):
         # user 2026-12-29 ~17:20: muse15-q5kxl leaves index v0.3 (tied with muse15-q5km, now Muse's best row)
         from scripts import build_index_json as bij
         self.assertIn("muse15-q5kxl", q.TIED_1228_ROWS)
-        self.assertNotIn("muse15-q5km", q.TIED_1228_ROWS)
+        self.assertIn("muse15-q5km", q.TIED_1228_ROWS)   # itself left v0.3 on 2026-12-30 (keep rule)
         self.assertLessEqual({f"{s}__muse15-q5kxl" for s in ("ab-pi-rep2", "ab-pi-rep3", "rep3-tb41-pi")}, set(q.OFF_KEYS))
         self.assertEqual(bij.v03_off_rows()["muse15-q5kxl"], "user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km")
 
@@ -153,7 +157,7 @@ class LabDiversityTest(unittest.TestCase):
         # user 2026-12-29 ~19:45 ("drop NemoChonk Q8 max"): tied with nemo-mxfp4-max, leaves index v0.3
         from scripts import build_index_json as bij
         self.assertIn("nemo-q8-gt-max", q.TIED_1228_ROWS)
-        self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
+        self.assertIn("nemo-mxfp4-max", q.TIED_1228_ROWS)   # itself dropped on 2026-12-30 ~13:55
         self.assertEqual(bij.v03_off_rows()["nemo-q8-gt-max"], "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max")
 
     def test_muse_unsloth_nvfp4_dropped(self):
@@ -168,14 +172,15 @@ class LabDiversityTest(unittest.TestCase):
         self.assertNotIn("muse15meta-nvfp4", off)
 
     def test_mistral_mxfp4_stays_tied(self):
-        # the base row stays tied; its max twin (ranked in v0.3 under its own key) got its repeats back on 2026-12-30
-        # (tests/test_mxfp4rep_1230.py)
+        # the base row stays tied; its max twin got its repeats back on 2026-12-30 ~07:45 and was dropped at ~13:55 (user: "keep
+        # Q4_K_XL and drop MXFP4"): its pending DeepSWE / TB 2.1 repeats are tied again, its AutomationBench attempts 2-3 had ended
         from scripts import build_index_json as bij
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
-        self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
-        self.assertNotIn("nemo-mxfp4-max", bij.v03_off_rows())
-        self.assertNotIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228)
-        self.assertIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228_RELEASED)
+        self.assertIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
+        self.assertIn("~13:55: dropped from v0.3", bij.v03_off_rows()["nemo-mxfp4-max"])
+        self.assertIn("rep2top-tb21-pi__nemo-mxfp4-max", q.TIED_1228)
+        self.assertIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228)
+        self.assertEqual(q.TIED_1228_RELEASED, ())
 
     def test_magnitude_skipped(self):
         from scripts import auto_rerun as ar

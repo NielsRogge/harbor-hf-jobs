@@ -23,8 +23,10 @@ class HiddenLevelTest(unittest.TestCase):
             why = hidden.reasons(board)
             self.assertTrue(why["nemo-q8"].startswith(hidden.LOSSLESS), board)
             self.assertEqual(hidden.label(why["nemo-q8"]), hidden.LOSSLESS)
-            for k in ("nemo-q4", "nemo-q4-max", "nemo-q4-gt", "nemo-q4-gt-max", "nemo-mxfp4-max"):
+            for k in ("nemo-q4", "nemo-q4-max", "nemo-q4-gt", "nemo-q4-gt-max"):
                 self.assertNotIn(k, why, (board, k))   # UD-Q4_K_XL is not lossless; nemo-q4-gt-max is ranked
+            # user 2026-12-30 ~13:55 ("keep Q4_K_XL and drop MXFP4"): Mistral's MXFP4 max is the hidden one now
+            self.assertEqual(hidden.label(why["nemo-mxfp4-max"]), "tied with a smaller quant")
 
     def test_labels(self):
         self.assertEqual(hidden.label("left out of index v0.3: tied (2026-12-28): no better than a smaller kept quant"),

@@ -1,0 +1,479 @@
+{
+ "source": "harbor_hf/keep_rule.py --evidence-out (private v0.3 preview with per-task outcomes)",
+ "rows": {
+  "dsf-iq2xxs": {
+   "key": "dsf-iq1s-max",
+   "row": "DeepSeek-V4.1-Flash UD-IQ1_S (llama.cpp, max)",
+   "gb": 232.98,
+   "own_gb": 300.48,
+   "diff": -4.7,
+   "ci_low": -8.0,
+   "ci_high": -1.2,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [
+    "DeepSWE"
+   ],
+   "finetune": false
+  },
+  "dsfgsq-iq2xxs": {
+   "key": "dsf-iq1s-max",
+   "row": "DeepSeek-V4.1-Flash UD-IQ1_S (llama.cpp, max)",
+   "gb": 232.98,
+   "own_gb": 249.41,
+   "diff": -5.7,
+   "ci_low": -10.0,
+   "ci_high": -1.4,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [
+    "DeepSWE"
+   ],
+   "finetune": false
+  },
+  "lfm3-nvfp4": {
+   "key": "lfm3-qadq40",
+   "row": "LFM3-1.7B QAD-Q4_0 (llama.cpp)",
+   "gb": 1.05,
+   "own_gb": 1.28,
+   "diff": -0.6,
+   "ci_low": -2.9,
+   "ci_high": 1.8,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "lfm3-q4km": {
+   "key": "lfm3-qadq40",
+   "row": "LFM3-1.7B QAD-Q4_0 (llama.cpp)",
+   "gb": 1.05,
+   "own_gb": 1.1,
+   "diff": -1.2,
+   "ci_low": -4.2,
+   "ci_high": 1.8,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "lfm3-q80": {
+   "key": "lfm3-qadq40",
+   "row": "LFM3-1.7B QAD-Q4_0 (llama.cpp)",
+   "gb": 1.05,
+   "own_gb": 1.85,
+   "diff": 1.7,
+   "ci_low": -0.6,
+   "ci_high": 4.1,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15-nvfp4": {
+   "key": "muse15gsq-iq3s",
+   "row": "Muse-Glimmer-1.5-30B GSQ-RCO IQ3_S (llama.cpp, xhigh)",
+   "gb": 13.44,
+   "own_gb": 16.36,
+   "diff": 0.8,
+   "ci_low": -2.6,
+   "ci_high": 4.3,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15-q4": {
+   "key": "muse15gsq-iq3s",
+   "row": "Muse-Glimmer-1.5-30B GSQ-RCO IQ3_S (llama.cpp, xhigh)",
+   "gb": 13.44,
+   "own_gb": 15.69,
+   "diff": -2.1,
+   "ci_low": -5.6,
+   "ci_high": 1.4,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [
+    "TB 2.1"
+   ],
+   "finetune": false
+  },
+  "muse15-q5km": {
+   "key": "muse15meta-nvfp4",
+   "row": "Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh)",
+   "gb": 17.4,
+   "own_gb": 19.19,
+   "diff": 0.9,
+   "ci_low": -1.6,
+   "ci_high": 3.4,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [
+    "AutomationBench"
+   ],
+   "finetune": false
+  },
+  "muse15-q5kxl": {
+   "key": "muse15meta-nvfp4",
+   "row": "Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh)",
+   "gb": 17.4,
+   "own_gb": 21.78,
+   "diff": 3.0,
+   "ci_low": -0.4,
+   "ci_high": 6.4,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15-q8": {
+   "key": "muse15meta-nvfp4",
+   "row": "Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh)",
+   "gb": 17.4,
+   "own_gb": 29.61,
+   "diff": 2.4,
+   "ci_low": -1.6,
+   "ci_high": 6.3,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15ac-iq2xxsrm": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 8.7,
+   "diff": -9.1,
+   "ci_low": -12.9,
+   "ci_high": -5.2,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "finetune": true
+  },
+  "muse15ac-iq3srco": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 10.65,
+   "diff": -4.3,
+   "ci_low": -7.7,
+   "ci_high": -0.8,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [
+    "DeepSWE"
+   ],
+   "finetune": true
+  },
+  "muse15ac-iq3xxs": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 11.14,
+   "diff": -9.2,
+   "ci_low": -13.4,
+   "ci_high": -4.9,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "finetune": true
+  },
+  "muse15ac-q4km": {
+   "key": "muse15meta-nvfp4",
+   "row": "Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh)",
+   "gb": 17.4,
+   "own_gb": 16.94,
+   "diff": -1.6,
+   "ci_low": -5.4,
+   "ci_high": 2.1,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": true
+  },
+  "muse15ac-q8": {
+   "key": "muse15meta-nvfp4",
+   "row": "Muse-Glimmer-1.5-30B NVFP4 (vLLM, xhigh)",
+   "gb": 17.4,
+   "own_gb": 29.61,
+   "diff": -1.6,
+   "ci_low": -5.4,
+   "ci_high": 2.3,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": true
+  },
+  "muse15gsq-iq2s": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 11.81,
+   "diff": -3.3,
+   "ci_low": -7.3,
+   "ci_high": 0.6,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15gsq-iq2xs": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 10.99,
+   "diff": -1.9,
+   "ci_low": -4.5,
+   "ci_high": 0.6,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15gsq-iq3xxs": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 12.63,
+   "diff": -1.4,
+   "ci_low": -4.8,
+   "ci_high": 2.0,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15mag-iq3xxs": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 11.29,
+   "diff": -3.0,
+   "ci_low": -6.7,
+   "ci_high": 0.7,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "muse15ora-3p1": {
+   "key": "muse15ora-2p5",
+   "row": "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+   "gb": 8.88,
+   "own_gb": 10.74,
+   "diff": 0.1,
+   "ci_low": -3.7,
+   "ci_high": 3.8,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemo-mxfp4": {
+   "key": "nemo-q4-gt-max",
+   "row": "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max)",
+   "gb": 53.38,
+   "own_gb": 61.41,
+   "diff": -2.2,
+   "ci_low": -6.3,
+   "ci_high": 1.7,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemo-mxfp4-max": {
+   "key": "nemo-q4-gt-max",
+   "row": "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max)",
+   "gb": 53.38,
+   "own_gb": 61.41,
+   "diff": -0.2,
+   "ci_low": -3.6,
+   "ci_high": 3.1,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemo-q8-gt": {
+   "key": "nemo-q4-gt-max",
+   "row": "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max)",
+   "gb": 53.38,
+   "own_gb": 58.02,
+   "diff": -2.0,
+   "ci_low": -5.4,
+   "ci_high": 1.4,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemo-q8-gt-max": {
+   "key": "nemo-q4-gt-max",
+   "row": "NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max)",
+   "gb": 53.38,
+   "own_gb": 58.02,
+   "diff": -1.7,
+   "ci_low": -5.7,
+   "ci_high": 2.3,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemogsq-iq2s": {
+   "key": "nemogsq-iq2xxs",
+   "row": "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (llama.cpp, high)",
+   "gb": 28.14,
+   "own_gb": 34.05,
+   "diff": 0.4,
+   "ci_low": -3.5,
+   "ci_high": 4.5,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "nemogsq-iq3xxs": {
+   "key": "nemogsq-iq2xxs",
+   "row": "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (llama.cpp, high)",
+   "gb": 28.14,
+   "own_gb": 37.01,
+   "diff": 3.8,
+   "ci_low": -0.4,
+   "ci_high": 8.0,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": false
+  },
+  "qwen4-piad-q8": {
+   "key": "qwen4ud35-q4kxl",
+   "row": "Qwen4 UD3.5 Q4_K_XL (llama.cpp, xhigh)",
+   "gb": 36.61,
+   "own_gb": 59.98,
+   "diff": -5.0,
+   "ci_low": -9.8,
+   "ci_high": -0.2,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [],
+   "finetune": true
+  },
+  "swift-fp8-xhigh": {
+   "key": "qwen4ud35-q4kxl",
+   "row": "Qwen4 UD3.5 Q4_K_XL (llama.cpp, xhigh)",
+   "gb": 36.61,
+   "own_gb": 38.78,
+   "diff": 1.2,
+   "ci_low": -3.1,
+   "ci_high": 5.6,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [],
+   "finetune": true
+  },
+  "tcap-fp8-xhigh": {
+   "key": "qwen4ud35-q4kxl",
+   "row": "Qwen4 UD3.5 Q4_K_XL (llama.cpp, xhigh)",
+   "gb": 36.61,
+   "own_gb": 38.78,
+   "diff": -1.9,
+   "ci_low": -8.6,
+   "ci_high": 4.5,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1"
+   ],
+   "worse_on": [],
+   "finetune": true
+  },
+  "tcap-nvfp4-xhigh": {
+   "key": "nvfp4",
+   "row": "Qwen4 NVFP4 (vLLM, high)",
+   "gb": 24.68,
+   "own_gb": 24.68,
+   "diff": -1.2,
+   "ci_low": -4.5,
+   "ci_high": 2.0,
+   "benchmarks": [
+    "DeepSWE",
+    "TB 2.1",
+    "AutomationBench"
+   ],
+   "worse_on": [],
+   "finetune": true
+  }
+ }
+}

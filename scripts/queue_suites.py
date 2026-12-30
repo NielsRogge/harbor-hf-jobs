@@ -1522,6 +1522,26 @@ def new_8bit_rows(m: dict) -> list[str]:
     return sorted(k for k, v in m.items() if is_8bit(k, v.get("env", {})) and k not in EIGHTBIT_ROWS_1229) if NO_NEW_8BIT else []
 
 
+# Keep rule (user 2026-12-30 ~13:55: "Yes, keep Q4_K_XL and drop MXFP4" for NemoChonk; ~14:00: "If there are any other such
+# quants currently kept that can be dropped, let's do it. Update the rules of what to keep vs what to hide based on this"; ~14:52:
+# "Yes you can apply them"). harbor_hf/keep_rule.py states the rule and computes its candidates (docs/KEEP_RULE.md); it never
+# drops a row by itself. This first batch was computed on the private v0.3 preview of 2026-12-30 ~13:42 (paired task bootstrap
+# over DeepSWE, TB 2.1 and AutomationBench, 95% interval of the larger row minus the smaller one, index points). Rows that are
+# not quants (fine-tunes) are dropped by the fine-tune clause: no better than a smaller kept quant of their base model. Kept as
+# exceptions although flagged: dsf-q2kxl-max (launch condition b), muse15meta-nvfp4 and the three qwen4ud35 rows (user-requested),
+# hy41acu-adq5q4 and puli15 (user-requested). muse15ac-gsqiq2xxss stays as the smallest Muse Uncensored quant (memory frontier).
+# Their pending specs are off (KEEP_1230 below); nothing of them was running, so nothing was cancelled. Their twins at a lower
+# effort are hidden with them (build_leaderboard.hidden: effort twins).
+KEEP_1230_ROWS = ("nemo-mxfp4-max", "muse15-q5km", "muse15gsq-iq2xs", "qwen4-piad-q8", "muse15ac-iq2xxsrm", "swift-fp8-xhigh",
+                  "tcap-nvfp4-xhigh")
+_K30 = "user 2026-12-30 ~14:52: dropped from v0.3"
+_FT30 = f"{_K30}, a fine-tune no better than its base model"
+# The numbers behind each drop (smaller row, sizes, paired difference and interval) are not written here: the boards read them
+# from scripts/build_leaderboard/keep_evidence.json, written by `python -m harbor_hf.keep_rule ... --evidence-out`.
+KEEP_1230_REASON = {k: (f"{_FT30} (keep rule)" if k in ("qwen4-piad-q8", "muse15ac-iq2xxsrm", "swift-fp8-xhigh", "tcap-nvfp4-xhigh")
+                        else f"{_K30}, tied with or worse than a smaller kept quant of the same model (keep rule)")
+                    for k in KEEP_1230_ROWS}
+KEEP_1230_REASON["nemo-mxfp4-max"] = KEEP_1230_REASON["nemo-mxfp4-max"].replace("~14:52", "~13:55")
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
@@ -1529,7 +1549,8 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
                   "muse15-q5kxl",  # user 2026-12-29 ~17:20: dropped from v0.3, tied with muse15-q5km
                   "nemo-q8-gt-max",  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
                   "muse15-nvfp4",  # user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's NVFP4 (muse15meta-nvfp4)
-                  *EIGHTBIT_1229_ROWS)  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
+                  *EIGHTBIT_1229_ROWS,  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
+                  *KEEP_1230_ROWS)  # user 2026-12-30 ~13:55 / ~14:52: the keep rule's first batch (harbor_hf/keep_rule.py)
 # tcap-fp8-xhigh / lfm3-q80 (EIGHTBIT_1229_ROWS, above TIED_1228_ROWS) are not tied by the test: they leave v0.3 by the
 # 8-bit policy, each with its own reason. All their specs had finished at the decision (AutomationBench 3 x 300/300, DeepSWE +
 # TB 2.1 attempt 1, TB 4.1), so no key of theirs is in _TD_PENDING; listing them here keeps any later spec of theirs off
@@ -1546,7 +1567,7 @@ TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied 
                "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max",
                "muse15-nvfp4": "user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's official NVFP4 (muse15meta-nvfp4, kept)",
                "tcap-fp8-xhigh": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3",
-               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept"}
+               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept", **KEEP_1230_REASON}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
@@ -1610,9 +1631,17 @@ _TD_PENDING["rep3-tb41-pi"].append("muse15-nvfp4")
 # gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4), TB 2.1 and AutomationBench. The user dropped nemo-q8-gt-max for
 # this row (2026-12-29 ~19:45). This approval overrides the tie for these 12 specs only: DeepSWE / TB 2.1 in the index-repeats
 # tier (rep{2,3}top-*, same spec and H200 serving as its attempt 1), AutomationBench in the ab-rep2 / ab-rep3 tiers.
-TIED_1228_RELEASED = (*(f"rep{a}top-deepswe-pi__nemo-mxfp4-max-{i}" for a in (2, 3) for i in range(1, 5)),
-                      *(f"rep{a}top-tb21-pi__nemo-mxfp4-max" for a in (2, 3)),
-                      *(f"ab-pi-rep{a}__nemo-mxfp4-max" for a in (2, 3)))
+# 2026-12-30 ~13:55 (user: "Yes, keep Q4_K_XL and drop MXFP4"): the release is withdrawn (KEEP_1230_ROWS). Its AutomationBench
+# attempts 2-3 had finished (ab-pi-rep<n>-split); the 10 DeepSWE / TB 2.1 repeat specs had not started and are tied (off) again.
+TIED_1228_RELEASED = ()
+# KEEP_1230_ROWS' specs pending at the decision (controller 6b34ddac, ~13:55), folding stop-list entries "row <key>" for each.
+# Fix suites stay exempt from TIED_1228 (test_tied_1228): muse15ac-iq2xxsrm's deferred TB 4.1 timeout rerun is in KEEP_1230_FIX_OFF.
+_TD_PENDING["rep2-tb21-pi"] = ["swift-fp8-xhigh", "muse15ac-iq2xxsrm"]
+_TD_PENDING["rep3-tb21-pi"] += ["tcap-nvfp4-xhigh", "swift-fp8-xhigh", "muse15ac-iq2xxsrm"]
+_TD_PENDING["rep3-deepswe-pi"] = ([f"tcap-nvfp4-xhigh-{i}" for i in range(1, 9)] + [f"swift-fp8-xhigh-{i}" for i in range(1, 5)]
+                                  + [f"muse15ac-iq2xxsrm-{i}" for i in range(1, 5)])
+_TD_PENDING["rep3-tb41-pi"] += ["muse15-q5km", "muse15gsq-iq2xs"]
+KEEP_1230_FIX_OFF = ("tb41-res-fix__muse15ac-iq2xxsrm",)
 TIED_1228 = tuple(k for k in (f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
                   if k not in TIED_1228_RELEASED)
 # Magnitude's quants get no new work (user, 2026-12-28 ~16:15: "Also let's skip Magnitudes one"): muse15mag-iq3xxs is tied
@@ -1727,7 +1756,12 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop list rev 142dd43e, folded at the 2026-12-29 09:38 check (STOP_1229)
             *STOP_1229,
             # nemo-mxfp4-max / hy41acu-adq5q4 AutomationBench attempts 2-3 run per domain (ab-pi-rep<n>-split, AB_SPLIT_ROWS)
-            *AB_SPLIT_OFF)
+            *AB_SPLIT_OFF,
+            # the keep rule's first batch (2026-12-30, KEEP_1230_ROWS): a deferred fix rerun of a dropped row
+            *KEEP_1230_FIX_OFF,
+            # stop-list key (verify 12-30 12:08, rule 2.1): Qwen4 UD3.5 Q4_K_XL's TB 4.1 first attempt scored 3.8% over 26 of 50
+            # tasks; deferred (deferred_low.json) and folded here at the 2026-12-30 ~14:00 rebuild (PR #347 had left it on the list)
+            "ud35-tb41-pi__qwen4ud35-q4kxl")
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

@@ -33,9 +33,13 @@ index keeps its composite, its shown rows are renumbered 1..n.
 """
 from __future__ import annotations
 
+import json
+from functools import cache
+from pathlib import Path
 from typing import Callable
 
-TWIN_KEEP = frozenset({"nemo-mxfp4-max"})   # user 2026-12-30 ~07:45: released, ranked in v0.3 (its high row is tied)
+# nemo-mxfp4-max was here from 2026-12-30 ~07:45 (released, ranked in v0.3) until ~13:55 (user: "keep Q4_K_XL and drop MXFP4").
+TWIN_KEEP: frozenset[str] = frozenset()
 ALL = "*"
 # Test 2, run 2026-12-30 ~08:50 on the Space files of 8aeb6b90 and the traces then (scratchpad tbprune/perboard2.py).
 _TCAP_FP8 = ("ThinkingCap FP8 (high): its xhigh row left v0.3 under the 8-bit policy (user 2026-12-29 ~20:40); "
@@ -68,6 +72,59 @@ BOARD[ALL]["gemma4-iq3xxs"] = _GEMMA4_IQ3
 # hidden_reason -> hidden_label for reasons that are a decision of their own (label() would not know their words)
 REASON_LABELS = {_GEMMA4_IQ3: "far below the Q4_K_XL"}
 
+# Evidence (user 2026-12-30 ~14:58: "we could still show them (not by default) with the toggle so that people know they aren't
+# significantly better and sometimes a lot worse"): for a row index v0.3 leaves out as a tied or dropped quant, the closest
+# smaller kept row it is tied with or worse than, and the paired difference (harbor_hf.keep_rule.evidence, written to
+# keep_evidence.json by `python -m harbor_hf.keep_rule ... --evidence-out`). The row's hidden_reason starts with the sentence
+# (keep_rule.sentence), its label says "tied with a smaller quant" or "worse than a smaller quant", and its hidden_vs holds the
+# numbers for the page. Rows without evidence keep their earlier text.
+EVIDENCE_FILE = Path(__file__).with_name("keep_evidence.json")
+
+
+@cache
+def evidence() -> dict[str, dict]:
+    return json.loads(EVIDENCE_FILE.read_text())["rows"] if EVIDENCE_FILE.exists() else {}
+
+
+# Lower-effort twins (the user's top-effort rule, 2026-12-30 ~09:50: "we do everything on highest reasoning effort now"; applied
+# to every board ~15:05 after PR #352 put every shown row on the charts): on a board, a row is hidden at the filter level when a
+# row of the same quant at a HIGHER reasoning effort (harbor_hf.reasoning_effort: same twin_base, effort as received) is shown
+# on that board with a score. Where the higher-effort row has no score on a board yet (e.g. TB 4.1 runs still going), the
+# lower-effort row stays shown there. API rows and local rows alike. Decided per board file in apply(), from its rows.
+EFFORT_ORDER = ("off", "low", "medium", "default", "provider default", "high", "xhigh", "max")
+SCORE_FIELDS = ("pass_rate", "tb21_score", "tb41_score", "ab_score", "tok_s", "index")
+
+
+@cache
+def _effort_of(key: str) -> tuple[str, str] | None:
+    """(twin group, effort level as received) of a models.yaml row; None if unknown."""
+    from harbor_hf import models
+    from harbor_hf.reasoning_effort import received, twin_base
+    m = models.load().get(key)
+    if m is None:
+        return None
+    lvl = received((m.get("board") or {}).get("base_model"), (m.get("env") or {}).get("REASONING_EFFORT"),
+                   api=key.startswith("api-"))
+    return (twin_base(key), lvl) if lvl in EFFORT_ORDER else None
+
+
+def lower_effort(shown: dict[str, dict]) -> dict[str, str]:
+    """{row key: hidden_reason} for the shown rows of a board file ({key: row}) that have a higher-effort twin with a score."""
+    top: dict[str, str] = {}
+    for k, r in shown.items():
+        e = _effort_of(k)
+        if e and any(r.get(f) is not None for f in SCORE_FIELDS):
+            if e[0] not in top or EFFORT_ORDER.index(e[1]) > EFFORT_ORDER.index(top[e[0]]):
+                top[e[0]] = e[1]
+    out = {}
+    for k in shown:
+        e = _effort_of(k)
+        if e and e[0] in top and EFFORT_ORDER.index(e[1]) < EFFORT_ORDER.index(top[e[0]]):
+            out[k] = (f"Ran at {e[1]} reasoning effort; the same quant at {top[e[0]]} has a score on this board, and every model is "
+                      "shown at its highest reasoning effort (user 2026-12-30 ~09:50).")
+    return out
+
+
 FILTER, REMOVED_LEVEL = "filter", "removed"
 _GIGA = ("removed (user 2026-12-30 ~09:50): GigaChat4 scores low (\"these models score low so yes we can hide them\"); "
          "noncommercial licence, evaluation only")
@@ -93,7 +150,15 @@ def label(reason: str) -> str:
     if reason in REASON_LABELS:
         return REASON_LABELS[reason]
     r = reason.lower()
-    for words, short in (("removed (", "removed"), (LOSSLESS.lower(), LOSSLESS), ("overlap test", "no better than a smaller quant"),
+    if r.startswith("ran at ") and " reasoning effort; the same quant at " in r:
+        return f"lower effort (ranked at {r.split(' reasoning effort; the same quant at ', 1)[1].split(' ', 1)[0]})"
+    if r.startswith("worse than "):
+        return "worse than a smaller quant"
+    if r.startswith("not better than "):
+        return "tied with a smaller quant"
+    for words, short in (("removed (", "removed"), (LOSSLESS.lower(), LOSSLESS),
+                         ("fine-tune no better than its base model", "no better than its base model"),  # keep rule 2026-12-30
+                         ("overlap test", "no better than a smaller quant"),
                          ("tied with the smaller", "tied with a smaller quant"), ("8-bit", "8-bit not better than 4-bit"),
                          ("duplicates", "duplicate of an official release"), ("dropped from v0.3, tied", "tied with a smaller quant"),
                          ("dropped (", "dropped by us"), ("tied (", "tied with a smaller quant"), ("pruned (", "pruned"),
@@ -109,12 +174,22 @@ def reasons(board: str) -> dict[str, str]:
     from scripts.queue_suites import EFFORT_BASE
     if board not in BOARDS:
         raise ValueError(f"unknown board {board!r}")
+    from harbor_hf.keep_rule import sentence
     off = v03_off_rows()
-    out = {k: f"left out of index v0.3: {why}" for k, why in off.items()}
+    ev = evidence()
+    out = {k: (f"{sentence(ev[k])} Left out of index v0.3: {why}" if k in ev else f"left out of index v0.3: {why}")
+           for k, why in off.items()}
     for top, base in EFFORT_BASE.items():
         for k, twin in ((top, base), (base, top)):
             if twin in off and k not in out and k not in TWIN_KEEP:
                 out[k] = f"effort twin of {twin}, left out of index v0.3: {off[twin]}"
+    # the lower-effort row of a left-out top-effort twin that EFFORT_BASE does not list (models.yaml twin suffix, e.g.
+    # tcap-nvfp4 of tcap-nvfp4-xhigh, keep rule 2026-12-30)
+    from harbor_hf.reasoning_effort import twin_base
+    for twin in off:
+        k = twin_base(twin)
+        if k != twin and k not in out and k not in TWIN_KEEP:
+            out[k] = f"effort twin of {twin}, left out of index v0.3: {off[twin]}"
     out.update(BOARD[ALL])
     out.update(BOARD.get(board, {}))
     out.update(REMOVED)
@@ -131,7 +206,7 @@ def unhide(data: dict) -> dict:
     """Put a published file's hidden rows back where they came from (in place); returns data."""
     for r in data.pop("hidden_rows", []):
         r = dict(r)
-        for f in ("hidden_reason", "hidden_label", "hidden_level"):
+        for f in ("hidden_reason", "hidden_label", "hidden_level", "hidden_vs"):
             r.pop(f, None)
         data.setdefault(r.pop("hidden_from", "rows"), []).append(r)
     data["meta"] = [m for m in data.get("meta", []) if m.get("label") != "hidden"]
@@ -142,14 +217,19 @@ def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: t
     """Move the rows of `lists` whose key reasons(board) names to data["hidden_rows"] (in place, idempotent); returns data.
     key_of(row) gives a row's queue key, or None for rows outside the queue (never hidden)."""
     unhide(data)
-    why = reasons(board)
+    why = dict(reasons(board))
+    shown = {k: r for name in lists for r in data.get(name, []) if (k := key_of(r)) is not None and k not in why}
+    why.update(lower_effort(shown))
     hidden = []
     for name in lists:
         keep = []
         for r in data.get(name, []):
             k = key_of(r)
             if k is not None and k in why:
-                hidden.append(dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k, board), hidden_from=name))
+                h = dict(r, hidden_reason=why[k], hidden_label=label(why[k]), hidden_level=level(k, board), hidden_from=name)
+                if k in evidence() and not why[k].startswith("effort twin"):
+                    h["hidden_vs"] = evidence()[k]
+                hidden.append(h)
             else:
                 keep.append(r)
         if name in data:

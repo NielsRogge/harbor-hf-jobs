@@ -5,6 +5,10 @@
 //    so marks are found by their __data__, not by table rows).
 // 2. "Download image" on each chart card (desktop light): the canvas text drawn into the PNG must not contain the card's
 //    description paragraphs (title, key and source line only).
+// 3. Hidden quants (desktop light, when the page has the "Show hidden quants" toggle): turn it on, hover a revealed chart mark
+//    whose row has hidden_vs (scripts/build_leaderboard/hidden.py) and require its card to say "Hidden by default (...): Not
+//    better than <row>" or "Worse than <row>" with the "95% CI"; every table badge of such a row must carry the same sentence.
+//    Then turn the toggle off again. Screenshot SHOT_DIR/hidden-vs-card.png.
 // Exit 1 on any failure. Screenshots go to SHOT_DIR if given.
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -66,6 +70,34 @@ const { chromium, devices } = require('playwright');
       if (bad) fails++;
       console.log('download', bad ? 'FAIL' : 'ok', 'cards exported', dl, 'strings drawn', drawnN, 'descriptions checked', descN,
                   'description text in image', JSON.stringify(leaks.slice(0, 5)));
+    }
+    if (name === 'desktop-light' && await p.evaluate(() => !!(window.dash && window.dash.setHidden && document.querySelector('.ds-hidtoggle')))) {
+      await p.evaluate(() => window.dash.setHidden(true)); await p.waitForTimeout(2500);
+      const hv = await p.evaluate(() => { const out = []; const seen = {};
+        document.querySelectorAll('[data-draw] svg *').forEach((e, i) => { const d = e.__data__; const r = d && (d.hidden_vs ? d : d.r);
+          if (r && r._hid && r.hidden_vs && ['circle', 'rect', 'path'].includes(e.tagName) && !seen[r.model]) {
+            seen[r.model] = 1; e.setAttribute('data-hv', i); out.push([i, r.model, r.hidden_vs.row]); } });
+        return out; });
+      let hok = 0; const hbad = [];
+      for (const [i, m, vs] of hv.slice(0, 12)) {
+        const e = p.locator(`[data-hv="${i}"]`);
+        try { await e.scrollIntoViewIfNeeded({timeout: 2000}); await e.hover({force: true, timeout: 2000}); } catch (x) { hbad.push(m + ':nohover'); continue; }
+        await p.waitForTimeout(300);
+        const t = await p.evaluate(() => [...document.querySelectorAll('.ds-tip')].filter(e => !e.hidden && e.offsetParent !== null && getComputedStyle(e).opacity !== '0').map(e => e.innerText.replace(/\s+/g, ' ')));
+        const card = t.find(x => x.includes(m));
+        if (card && /Hidden by default \(.+\): (Not better than|Worse than) /.test(card) && card.includes(vs) && card.includes('95% CI')) {
+          if (!hok && shots) await p.screenshot({path: `${shots}/hidden-vs-card.png`});
+          hok++;
+        } else if (card) hbad.push(m + ':' + card.slice(0, 80));
+        await p.mouse.move(1, 1);
+      }
+      const badges = await p.evaluate(() => [...document.querySelectorAll('.ds-hidbadge')].map(b => b.title));
+      const vsBadges = badges.filter(x => /^(Not better than|Worse than) /.test(x));
+      const hfail = hv.length > 0 && hok === 0;
+      if (hfail) fails++;
+      console.log('hidden-vs', hfail ? 'FAIL' : 'ok', 'revealed marks with hidden_vs', hv.length, 'card confirmed', hok,
+                  JSON.stringify(hbad.slice(0, 3)), 'table badges', badges.length, 'with the comparison', vsBadges.length);
+      await p.evaluate(() => window.dash.setHidden(false)); await p.waitForTimeout(1500);
     }
     if (shots) await p.screenshot({path: `${shots}/${name}.png`});
     await ctx.close();

@@ -30,8 +30,11 @@ class EightBitPolicyTest(unittest.TestCase):
         off = bij.v03_off_rows()
         self.assertEqual(off["tcap-fp8-xhigh"], "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3")
         self.assertEqual(off["lfm3-q80"], "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept")
-        for kept in ("tcap-nvfp4-xhigh", "lfm3-qadq40", "swift-fp8", "qwen4-piad-q8", "sabi15-q8"):
+        for kept in ("lfm3-qadq40", "sabi15-q8"):
             self.assertNotIn(kept, off)
+        # keep rule 2026-12-30 ~14:52: the fine-tune rows left v0.3 (no better than their base model's quants)
+        for k in ("tcap-nvfp4-xhigh", "swift-fp8-xhigh", "qwen4-piad-q8"):
+            self.assertIn("a fine-tune no better than its base model", off[k])
 
     def test_nvfp4_ab_repeats_on(self):
         for s in ("ab-pi-rep2", "ab-pi-rep3"):
