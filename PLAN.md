@@ -20,7 +20,8 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
 - **Newest swap script**: `$S/swap_keep1230_1230_run.sh`, which runs `$S/swap_keep1230_1230.sh` (S = the scratchpad; the keep-rule batch). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" only; the
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
+  muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
@@ -31,8 +32,8 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 - **Index**: v0.2 live = (DeepSWE + TB 2.1) / 2. v0.3 = (DeepSWE + TB 2.1 + AutomationBench) / 3 goes live once, ~2026-12-31,
   only after the user confirms ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md)). Launch conditions:
   - (a) every ranked v0.3 row has its AutomationBench attempts 2-3 (the per-domain split jobs; ETA ~Dec 31 morning);
-  - (b) the DeepSeek-V4.1-Flash max rows ranked: dsf-q2kxl-max and dsfgsq-iq1m-max are; dsf-iq1s-max waits on its TB 2.1 fix;
-  - (c) Sabi-Noema Q8_0's AutomationBench attempt 1 complete (per-domain fixes).
+  - (b) the DeepSeek-V4.1-Flash max rows ranked: all three are (dsf-iq1s-max since 2026-12-30 15:38, provisional with 1 AB attempt);
+  - (c) Sabi-Noema Q8_0's AutomationBench attempt 1 complete: done (on the AB board since 2026-12-30 15:38).
 - **Paused / held**: PLE (user 2026-12-18); AUTO_RERUN off (user's call to turn on); paid API runs need the
   user's approval and a budget.
 
@@ -51,7 +52,8 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 - **Index v0.3 go-live**: the user's explicit go, ~Dec 31, once conditions (a)-(c) above hold. Nothing publishes v0.3 before.
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
-- **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 3 trials lost to sandbox OOM (best case 47/50 < 48); a paid fix run needs sign-off.
+- **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
+  approved ~$0.30 fix covered 3 tasks; a 4-5 task fix (~$0.50-0.70) needs the orchestrator's OK.
 - **Gemma 4 DeepSWE**: the low score is real (11:08 diagnosis); optional 8-task A/B on UD-Q4_K_XL with a newer llama.cpp build.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
@@ -519,3 +521,36 @@ still wait while new models are paused.
   An already-patched page (Space 66fe4187, checkbox at the top) is upgraded to the same result as a fresh build. Shared state,
   menu staying open, the "+ N of M hidden" button text and the "hidden" badges are unchanged.
 - page_check.js flips the switch with the keyboard in the TB 2.1 menu and checks its place and aria-checked.
+
+### 2026-12-30 15:38 UTC check (helper; Space a4dd0c32 + AutomationBench board 4c4b2493; controller 6b351ca0)
+
+- Verify at 15:39: PASS 17, WARN 6, FAIL 1. H200 50/50 by the controller (one 49/50 reading between launches), RTX 15/15; one
+  controller with its 4 sources, QUEUE_ACK current; 72 pending (H200 3.5 h, RTX 42.3 h, combined 12.5 h); no idle jobs. FAIL 3.4: the
+  known off-branch GIT_REF. WARN 2.2 / 2.3 / 2.6 / 3.7 / 3.10: known (approved extras, slow Hy4.1 serving, provisional rows). Low scan:
+  nothing to defer (Puli 1.5 attempt-2 DeepSWE part 1 is at 3.8% over 26, the attempt over its parts ~8%); no cancellations.
+- STOP LIST: `row muse15ac-iq2xxsrm` re-added (rev 2d779345, ACKed by 6b351ca0). Folding its entry at 15:19 released
+  peg-deepswe-pi__muse15ac-iq2xxsrm and peg-tb21-pi__muse15ac-iq2xxsrm from the fixed peg/ac2 source (OFF_KEYS do not reach the fixed
+  sources); nothing had launched. Like muse15-nvfp4, keep it until the peg/ac2 source is retired.
+- PR #364: hidden.public() strips internal notes (user/date attributions, PR numbers, "(keep rule)") from the published hidden_reason and
+  names rows by run name instead of queue key; labels, hidden_vs and the set of hidden rows unchanged. SUITE_ROWS["apitop-tb41-pi"] +=
+  api-dsf-max, api-nemoflash-preview. Methodology "Always shown": API models at their highest effort. PR #368: the methodology text
+  says the hidden toggle is in each chart's run menu (PR #367).
+- PUBLISHED Space a4dd0c32 (parent 66fe4187; only index.html had moved since the build snapshot 492c2fc7). verify --only setup 3.8 PASS;
+  memory guard ok; page_check and label_overlap local and live ok (40/40; one scatter hover unconfirmed: the dsf-iq1s-max and
+  dsf-q2kxl-max rows share a point at 82.10).
+  - v0.2: DeepSeek-V4.1-Flash UD-IQ1_S ranked at max, 82.10 (#2, ties dsf-q2kxl-max; DeepSWE 83.0, TB 2.1 81.2 over 2 attempts); its high
+    row is hidden (lower effort). Qwen4 UD3.5 IQ3_S 62.05 -> 61.75 (attempt-2 DeepSWE).
+  - TB 2.1: dsf-iq1s-max 81.8 (88/88). TB 4.1: DeepSeek API (max) 46.0 (50), Mistral 5 Flash Preview 43.2 (49); the DeepSeek API
+    provider-default row is hidden (lower effort).
+  - The flow's tb_build2 now links TB rows to hidden DeepSWE rows too (as live), so TB rows keep their deepswe_model.
+  - Known: grade_results_json and build_speed_json read the LIVE index for the INDEX_LINKED keep set, so the DeepSWE and speed boards
+    still show the dsf-iq1s (high) row next to the max one until the next publish rebuilds them on the new index.
+- AutomationBench board 4c4b2493 (EFFORT_LABELS=1, parent f82f2be2): 93/93 done, Sabi-Noema Q8_0 attempt 1 joins; check_ab.js all passed.
+- API TB 4.1 (spend at list, 96% cached assumed): $96.83 measured over 9 runs. DeepSeek max attempts 1-3: 49, 49, 49 scored (attempt 2
+  ended after the build); Mistral 48, 49, 47 of 48 (attempt 3 running); Qwen4 xhigh 45 (running, 4 errored), 46 (running), 46 (ended).
+- v0.3 private preview $S/c1538_1230/preview/ (top20_diff.txt vs c1400_1230): 27 ranked; dsf-iq1s-max #4 (75.30); Sabi-Noema Q8_0 enters
+  at #20 (AB attempt 1). AB attempts 2-3 still running for dsf-q2kxl-max, dsfgsq-iq1m-max, dsf-iq1s-max (+ fixes), hy41acu-adq5q4
+  (splits) and Sabi (attempts 2-3 hit 48 h at 22:10 / 03:05; their scheduled log rebuilds handle them). Slowest: dsf-iq1s-max attempt 3
+  (191/300), ETA ~Dec 31 05:00-06:00 UTC.
+- NEXT CHECK: Qwen4 TB 4.1 attempt-1 fix once it ends (needs the OK above); Mistral attempt 3 / DeepSeek attempt 2 count into the TB 4.1
+  repeats; rebuild DeepSWE and speed on the new index (dsf-iq1s high row).
