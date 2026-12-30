@@ -16,12 +16,12 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 ## Current state (as of 2026-12-30 ~15:30 UTC)
 
-- **Controller**: **6b351ca096fdc27e8a60640b** (since ~15:00 12-30; before it 6b34ddac) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
+- **Controller**: **6b35437296fdc27e8a60d5ef** (since ~17:47 12-30; before it 6b351ca0) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_keep1230_1230_run.sh`, which runs `$S/swap_keep1230_1230.sh` (S = the scratchpad; the keep-rule batch). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_c1708_1230_run.sh`, which runs `$S/swap_c1708_1230.sh` (S = the scratchpad; gap4-tb41-res-fix, PR #372). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "key rep3-tb41-pi__dsf-iq1s" (verify 2.2, 12-30 17:09; fold into OFF_KEYS at a rebuild), "row muse15-nvfp4" and "row
+  muse15ac-iq2xxsrm", the last two because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
@@ -554,3 +554,20 @@ still wait while new models are paused.
   (191/300), ETA ~Dec 31 05:00-06:00 UTC.
 - NEXT CHECK: Qwen4 TB 4.1 attempt-1 fix once it ends (needs the OK above); Mistral attempt 3 / DeepSeek attempt 2 count into the TB 4.1
   repeats; rebuild DeepSWE and speed on the new index (dsf-iq1s high row).
+
+### 2026-12-30 17:08 UTC verify (helper; controller 6b351ca0 -> 6b354372)
+
+- Verify at 17:09: PASS 17, WARN 5, FAIL 2. H200 50/50, RTX 15/15; one controller, QUEUE_ACK current; 60 pending (H200 1.8 h, RTX 40.4 h,
+  combined 10.7 h); no idle jobs, no orphaned sandboxes. FAIL 3.4: the known off-branch GIT_REF. WARN 2.3 / 2.6 / 3.7 / 3.10: known.
+- FAIL 2.2: dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its pending rep3-tb41-pi__dsf-iq1s is deferred: stop list
+  `key rep3-tb41-pi__dsf-iq1s` (rev 2ddaab19, ACKed). Nothing of it was running.
+- WARN 1.6: two kept rows' TB 4.1 first attempts hit the 24 h limit with no fix: gap3-tb41-pi-nemo-q4-gt-max (38/50 scored) and
+  gapnanb-tb41-pi-nanb43-bf16v (21/50; small model, runs to the end). PR #372: gap4-tb41-res-fix reruns their 12 / 29 unscored tasks
+  (FIX_TASKS $S/gap4_tb41_res_fix.json; jobs tb41-res-nemo-q4-gt-max-fix, tb41-res-nanb43-bf16v-fix-1..3; one H200 each, TB 4.1 stage,
+  not priority, right after gap3-tb41-res-fix).
+- SWAP (swap_c1708_1230_run.sh at f5b503ca): new controller 6b35437296fdc27e8a60d5ef, READY 143 (digest d4fa72dd...), "Sources retired",
+  QUEUE_ACK 2ddaab19; gap4 specs pending. Post checks pass; abrep3fix / abdom / dsftbfix were loosened because their fix specs finished
+  (out of the request). PR #373 (Ora 2.5bpw v2, merged 17:45) is NOT in this controller: it needs the next swap, on swap_c1708_1230_run.sh.
+- Quick verify after the swap: 1.6 PASS. New FAIL 2.5: another session's perceptionbench CPU jobs (cpu-basic, N_CONCURRENT=32, AGENT=none)
+  that the check counts as AutomationBench; not ours, not touched.
+
