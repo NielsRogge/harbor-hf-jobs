@@ -11,7 +11,8 @@ RELEASED = {f"rep{a}top-deepswe-pi__nemo-q8-gt-max-{i}" for a in (2, 3) for i in
 
 class Q8RepTest(unittest.TestCase):
     def test_release_withdrawn(self):
-        self.assertEqual(q.TIED_1228_RELEASED, ())
+        # 2026-12-30 ~07:45: TIED_1228_RELEASED now holds nemo-mxfp4-max's repeats only (tests/test_mxfp4rep_1230.py)
+        self.assertFalse([k for k in q.TIED_1228_RELEASED if "nemo-q8-gt-max" in k])
         self.assertIn("nemo-q8-gt-max", q.TIED_1228_ROWS)
         for k in RELEASED:
             self.assertIn(k, q.TIED_1228, k)
@@ -29,7 +30,7 @@ class Q8RepTest(unittest.TestCase):
             self.assertIn(k, q.OFF_KEYS)
         self.assertIn("nemo-q8-gt", q.TIED_1228_ROWS)
         # other tied rows' repeats unchanged
-        for k in ("rep2top-tb21-pi__nemo-mxfp4-max", "rep3top-deepswe-pi__dsfgsq-iq2xxs-max-1"):
+        for k in ("rep3top-deepswe-pi__dsfgsq-iq2xxs-max-1", "ab-pi-rep2__dsfgsq-iq2xxs-max"):
             self.assertIn(k, q.OFF_KEYS)
 
     def test_same_spec_as_q4_repeats(self):

@@ -133,6 +133,10 @@ UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
 NEW1229_ROWS = {k: "new row: user request 2026-12-29 ~18:15" for k in ("hy41gsq-iq2xxs", "hy41gsq-iq2s", "gemma4-q4kxl",
                                                                         "gemma4-iq3xxs")}
 NEW1229_SUITES = ("ab-pi-new1229",)
+# Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
+# AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
+AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
+AB_REP_1230_SUITES = ("ab-pi-rep2", "ab-pi-rep3")
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)

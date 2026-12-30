@@ -14,7 +14,8 @@ class AbIndexQueue(unittest.TestCase):
         keys = [r[0] for r in q.SUITES["ab-pi-rep2"]["rows"]]
         # the Unsloth Dynamic v3.5 Qwen4 rows (user, 2026-12-28 ~17:40) follow the index rows; the ranked API rows' attempts 2/3
         # (user, 2026-12-28 ~19:55, the $250 plan) come before them
-        self.assertEqual(keys, q.AB_IDX_TOP + q.AB_API_REPS + list(q.UD35_ROWS))
+        # (user, 2026-12-30 ~07:45: Hy4.1-flash Uncensored's attempts 2/3, AB_REP_1230_ROWS) right after the index rows
+        self.assertEqual(keys, q.AB_IDX_TOP + list(q.AB_REP_1230_ROWS) + q.AB_API_REPS + list(q.UD35_ROWS))
         self.assertEqual(len(keys), len(set(keys)))
         for k in keys:
             if k in q.AB_API_REPS:

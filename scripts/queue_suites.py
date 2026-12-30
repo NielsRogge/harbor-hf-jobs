@@ -1131,6 +1131,15 @@ SUITES["ab-pi-eff"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1
 for _a in (2, 3):
     SUITES[f"ab-pi-rep{_a}"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1)
                                                                for k, s, _ in models.rows(*AB_IDX_TOP)])
+# 2026-12-30 ~07:45 UTC (user: "Yes to all", to queuing Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3):
+# hy41acu-adq5q4 (v0.3 #16, live v0.2 #32; one AutomationBench attempt, ab-pi-rest-hy41acu-adq5q4, ~27 h) gets attempts 2 and 3
+# in ab-pi-rep2 / ab-pi-rep3 with its attempt 1's spec (same serving, build, effort, flavor and N_CONCURRENT). It is not in
+# AB_IDX_TOP (the 2026-12-28 snapshot ranked it outside the list), so its ab-pi-rest row is appended. verify 2.2 excepts it
+# (rules.AB_REP_1230_ROWS) while it is outside the live top 30. Jobs ab-pi-rep2-hy41acu-adq5q4 / ab-pi-rep3-hy41acu-adq5q4.
+AB_REP_1230_ROWS = (HY41ACU,)
+for _a in (2, 3):
+    SUITES[f"ab-pi-rep{_a}"]["rows"] = SUITES[f"ab-pi-rep{_a}"]["rows"] + [
+        r for r in SUITES["ab-pi-rest"]["rows"] if r[0] in AB_REP_1230_ROWS]
 # 2026-12-30 ~07:30 (kept ranked row, at-risk run: fix suite): ab-pi-rep3__dsfgsq-iq1m-max (job 6b33ecf5, 48 h limit 17:25
 # 12-31) had its hr domain at 15/50 at 07:23 (one task at a time, ~0.9-1.2 h each) while its other five domains finish in time:
 # run.py uploads a domain only once all 50 of its tasks are done, so a timeout would lose hr and leave attempt 3 at 250/300.
@@ -1511,7 +1520,14 @@ _TD_PENDING["rep3-tb41-pi"].append("muse15-nvfp4")
 # 2026-12-29 ~19:45 (user: "drop NemoChonk Q8 max"): the release is withdrawn, so those 10 specs are tied (off) again.
 # Attempt 2 and attempt 3's TB 2.1 and DeepSWE part 1 had finished; parts 2-4 of attempt 3 were running and are left to finish
 # (not cancelled). No DeepSWE fix is made for attempt 2. Folds stop-list entry "row nemo-q8-gt-max" (rev 124bd81e).
-TIED_1228_RELEASED = ()
+# 2026-12-30 ~07:45 UTC (user: "Yes to all", to queuing NemoChonk MXFP4 max's attempts 2 and 3 on all three benchmarks):
+# nemo-mxfp4-max (v0.3 #5, one attempt; ranked under its own key, so it stays in v0.3 although its base nemo-mxfp4 is tied)
+# gets its 2nd and 3rd attempts on DeepSWE-113 (parts 1-4), TB 2.1 and AutomationBench. The user dropped nemo-q8-gt-max for
+# this row (2026-12-29 ~19:45). This approval overrides the tie for these 12 specs only: DeepSWE / TB 2.1 in the index-repeats
+# tier (rep{2,3}top-*, same spec and H200 serving as its attempt 1), AutomationBench in the ab-rep2 / ab-rep3 tiers.
+TIED_1228_RELEASED = (*(f"rep{a}top-deepswe-pi__nemo-mxfp4-max-{i}" for a in (2, 3) for i in range(1, 5)),
+                      *(f"rep{a}top-tb21-pi__nemo-mxfp4-max" for a in (2, 3)),
+                      *(f"ab-pi-rep{a}__nemo-mxfp4-max" for a in (2, 3)))
 TIED_1228 = tuple(k for k in (f"{s}__{k}" for s, ks in _TD_PENDING.items() for k in ks if TIED_1228_ROWS)
                   if k not in TIED_1228_RELEASED)
 # Magnitude's quants get no new work (user, 2026-12-28 ~16:15: "Also let's skip Magnitudes one"): muse15mag-iq3xxs is tied
