@@ -624,7 +624,7 @@ still wait while new models are paused.
   attempt ended at 109/113 scored, below the 110 minimum, so it does not count; attempt 1 is 3.5%). Attempt 3 (rep3-deepswe-pi__puli15, 4 parts)
   is at 0.0% over 17 scored: the later-attempt rule (< 5% after 25+) applies at the next check, which should defer and cancel it if it stays there.
 - The combined controller swap (nfg helper, swap_nfg_1230_run.sh) ran during the check: new controllers 6b355289 then 6b35577f, exactly one
-  running at 19:2x; that helper owns its post checks and the "Current state" update. The stop list no longer holds pending specs.
+  running at ~19:05; that helper owns its post checks and the "Current state" update. The stop list no longer holds pending specs.
 - PUBLISHED Space 4fe869a5 (parent 4c4b2493). verify --only setup 3.8 PASS; memory guard ok; page_check (incl. the hidden-quants switch) and
   label_overlap local and live: no errors, 40/40.
   - DeepSWE and speed boards rebuilt on the current index: DeepSeek-V4.1-Flash UD-IQ1_S (high) now sits behind "Show hidden quants" (lower
