@@ -696,3 +696,14 @@ still wait while new models are paused.
   DeepSeek GSQ-RCO IQ1_M (high) 22.0 -> 22.7 (attempt 2 now 48 scored). Memory guard ok. verify --only setup: only the known
   3.4 off-branch GIT_REF FAIL. page_check and label_overlap (40/40) ok, local and live. One token-chart hover is unconfirmed
   (frontierTokens, Qwen4 FP8 API xhigh); tb41.json does not feed that chart.
+
+### 2026-12-30 ~21:20 UTC: hourly verify; Puli 1.5 DeepSWE attempt 3 deferred (low score)
+
+- verify 21:08: PASS 17 WARN 5 FAIL 2 SKIP 2. FAIL 2.1: rep3-deepswe-pi__puli15 0.0% over 50 scored (attempt 3, < 5% after 25+);
+  FAIL 3.4 is the expected one. 1.1 H200 50/50, RTX 15/15; 1.3 one controller (6b3566bc), QUEUE_ACK current; 1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--prefix rep3-deepswe-pi__puli15-` (the queue labels are per part,
+  so a whole-label `--key rep3-deepswe-pi__puli15` matches nothing), QUEUE_ACK at rev 183aefd1, then cancelled parts 1-4 (6b35372c,
+  6b35389e, 6b353eb1, 6b353eb7; all mid-run at 0.0, none uploading) with `--sandboxes`. The 4 specs are pending and held by the stop
+  list: fold them into OFF_KEYS at the next rebuild. Puli 1.5 TB 2.1 attempts 2-3 keep running.
+- Queue after: H200 295 GPU-h (5.9 h at 50), RTX 659 GPU-h (43.9 h at 15), combined 14.7 h. The H200 queue is under 8 h and no
+  eligible shown-row filler is left (see the 20:17 note): more H200 work needs the user.
