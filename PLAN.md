@@ -5213,3 +5213,25 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   attempt 1, rep<n>-tb41-pi-api-dsf-max-fix for the others). Publish the row by adding api-dsf-max to
   runs.SUITE_ROWS["apitop-tb41-pi"] once attempt 1 is >= 48/50 scored and ended. Stop the jobs if the measured spend heads
   past $60.
+
+### 2026-12-30 11:08 UTC check (helper; controller 6b34ddac)
+
+- Verify at 11:08: PASS 17, WARN 4, FAIL 3. H200 50/50; RTX 14/15 from 10:36 until 11:20, when effort-dsf-tb21-pi-fix__dsf-iq1s-max
+  (rtx-pro-6000x2) launched: 15/15. QUEUE_ACK current (a186d024); 141 pending (H200 9.0 h, RTX 58.4 h, combined 20.4 h); no idle
+  jobs, no orphaned sandboxes; busy slots 170/212 (80%).
+  - FAIL 2.2 (nemo-mxfp4-max ab-pi-rep{2,3}-split) and FAIL 2.5 (api-dsf-max TB 4.1 specs at N_CONCURRENT 6, primeintellect, as
+    committed in APITOP_TB41_PROVIDER) were false positives. PR #345 (merged 823d4375): verify counts the -split parts of a
+    released ab-pi-rep<n> spec as released, and rules.API_PROVIDER_SLOTS accepts 6 requests per CPU job on primeintellect. Quick
+    re-run: 2.2 WARN (running API preview rows only), 2.5 PASS.
+  - FAIL 3.4: the known off-branch GIT_REF. WARN 2.3 (running API preview rows, no TB 2.1 score yet), 2.6 (slow serving) and 3.10
+    (provisional rows): known.
+- No queue change, no cancellations, stop list unchanged.
+- Gemma 4 DeepSWE 0.0 / ~1%, read-only diagnosis (traces of gemma4-iq3xxs-1 and gemma4-q4kxl-1 vs deepswe-pi-mig-qwen4-q4-1,
+  $S/gemdiag): not a serving fault. The 3.1 preflight logged keep (tool-turns), llama-server had 0 unparsed replies, tool calls
+  parse, and context stays far under 262k (median ~55-60k tokens per trial). The model does not test its work on DeepSWE: test
+  or build commands per trial 0.17 (iq3xxs) and 0.46 (q4kxl) vs 17.5 for the Qwen4 Q4 row, 1-2 of 24-29 trials vs 26 of 28.
+  It stops after ~25-32 turns with a "done" summary. About half the verifier runs fail on syntax or build errors (Go syntax
+  errors, redeclared or undefined names, a literal "\n" in Python). IQ3_XXS adds a 51% edit-failure rate (q4kxl 20%, Qwen4 4%):
+  25 edits were cut by Pi's 32,768-token output limit, and identifiers are dropped ("Hoo" for "Hook"). On TB 2.1 the same rows
+  run commands constantly (1,339 bash calls), so they score there. Fix proposal for the user: none at the template or build
+  level; the score is real. Optional check: an 8-task DeepSWE A/B on q4kxl with a newer llama.cpp build.
