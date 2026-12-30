@@ -514,6 +514,8 @@ def check_tb41(ctx: Ctx) -> Check:
         st, why = L.tb41_verdict(ctx.tb21_of(row))
         if st == L.WARN and row in R.UD35_ROWS and ctx.tb21_of(row) is None:
             st, why = L.INFO, f"{why}: {R.UD35_ROWS[row]}, TB 4.1 queued in the TB 4.1 stage before its TB 2.1 lands"
+        if st == L.WARN and row in R.COV3_TB41_EARLY and ctx.tb21_of(row) is None:
+            st, why = L.INFO, f"{why}: {R.COV3_TB41_EARLY[row]}, TB 4.1 queued (tier cov3b) before its TB 2.1 lands"
         if st != L.PASS:
             c.add(st, f"{row}: {why} ({', '.join(sorted(rows[row]))})")
     if not c.lines:
@@ -621,7 +623,9 @@ def check_gpu_hours(ctx: Ctx) -> Check:
     for s in [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]:
         _, row, _ = ctx.row_of(s["labels"]["queue"])
         per[row] += L.spec_gpu_hours(s)[1]
-    big = {r: h for r, h in per.items() if h > R.GPU_HOURS_ASK}
+    big = {r: h for r, h in per.items() if h > R.GPU_HOURS_ASK and r not in R.GPU_HOURS_APPROVED}
+    for r, h in sorted(((r, h) for r, h in per.items() if h > R.GPU_HOURS_ASK and r in R.GPU_HOURS_APPROVED), key=lambda x: -x[1]):
+        c.add(L.INFO, f"{r}: ~{h:.0f} GPU-h pending ({R.GPU_HOURS_APPROVED[r]})")
     for r, h in sorted(big.items(), key=lambda x: -x[1]):
         c.add(L.WARN, f"{r}: ~{h:.0f} GPU-h pending (confirm the user approved this much)")
     if not big:
@@ -635,7 +639,7 @@ def check_order(ctx: Ctx) -> Check:
               "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
-              "new1229 (rows requested 2026-12-29, last)")
+              "fill1230, prov1230, cov3a, new1229 (rows requested 2026-12-29), cov3gsq, cov3b (TB 4.1 3-attempt coverage, last)")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     # tied quants (TIED_1228, 2026-12-28 ~14:40) are off: none of their specs may sit in the launch order
     tied = getattr(ctx, "tied", set())

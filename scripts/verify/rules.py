@@ -35,7 +35,7 @@ FILLERS = (
     "2nd/3rd attempts (DeepSWE-113 + TB 2.1) for index top-30 rows that lack them (REPEAT_TOP30*, scripts/queue_suites.py)",
     "TB 4.1 first attempts for index rows with TB 2.1 >= 20% and no TB 4.1 run (gap-tb41-pi / gap2-tb41-pi)",
     "fix suites for unscored tasks (24 h limits, sandbox deaths, verifier timeouts)",
-    "TB 4.1 2nd/3rd attempts (rep2-tb41-pi / rep3-tb41-pi) for top rows",
+    "TB 4.1 2nd/3rd attempts (rep2-tb41-pi / rep3-tb41-pi) for rows shown by default (3-attempt board, user 2026-12-30 ~22:15)",
     "missing benchmark/quant pairs of rows already on the boards",
     "AutomationBench with Pi (ab-pi-top30) for top-30 rows without it",
 )
@@ -60,6 +60,15 @@ TOP_MARGIN = 5            # ranks 31-35 keep repeats already queued (INFO); >= 3
 # tests/test_top30_filler_1229.py keeps them equal).
 V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-nvfp4-xhigh", "qwen4ud35-iq3s",
                   "muse15ac-iq2xxsrm", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nanb43-bf16v", "flint-q4", "puli15")
+# 3-attempt coverage of the rows shown by default (user 2026-12-30 ~22:15; scripts/queue_suites.py COV3_*; tests keep these equal
+# to the suites' rows): the rows added 2026-12-30, and every row with TB 4.1 attempts 2-3 queued.
+COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s")
+COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+                  "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
+# TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
+# once it does). Their per-row GPU-hours above GPU_HOURS_ASK are user-approved (2.7: INFO).
+COV3_TB41_EARLY = {k: "3-attempt coverage, user 2026-12-30 ~22:15" for k in COV3_NEW_ROWS + ("nemogsq-iq2xxs-max",)}
+GPU_HOURS_APPROVED = {k: "3-attempt coverage of rows shown by default: user 2026-12-30 ~22:15" for k in COV3_TB41_ROWS}
 # Exceptions to the top-30 rule, by suite: rows the user approved outside the top 30 (verify 2.2 shows them as INFO).
 TOP30_EXCEPTIONS = {
     # AutomationBench for the index-vs-VRAM Pareto frontier rows outside the top 30 (user, 2026-12-27 ~13:40: "yes, queue
@@ -95,6 +104,17 @@ TOP30_EXCEPTIONS = {
     # twins' DeepSWE / TB 2.1 attempts 2-3. The twins replace their high rows in the ranking once published.
     "prov1230-deepswe-pi-a1": ("nvfp4-xhigh",),
     **{f"rep{a}prov-{b}-pi": ("nvfp4-xhigh", "inkling-q4-xhigh") for a in (2, 3) for b in ("deepswe", "tb21")},
+    # 2026-12-30 ~22:15 (user: "Yes, queue it all including the Qwen4 repeats"; scripts/queue_suites.py COV3_*): three
+    # attempts on all four benchmarks for every row shown by default. DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the
+    # rows added 2026-12-30 (unranked until their attempt 1 lands), TB 4.1 attempts 2-3 (rows in COV3_TB41_ROWS), and the Qwen4
+    # API repeats (CPU, launched by hand).
+    **{f"rep{a}cov3-{b}-pi": COV3_NEW_ROWS for a in (2, 3) for b in ("deepswe", "tb21")},
+    **{f"ab-pi-rep{a}cov3": COV3_NEW_ROWS for a in (2, 3)},
+    **{f"rep{a}cov3gsq-{b}-pi": COV3_NEW_ROWS for a in (2, 3) for b in ("deepswe", "tb21")},
+    **{f"ab-pi-rep{a}cov3gsq": COV3_NEW_ROWS for a in (2, 3)},
+    **{f"rep{a}cov3-tb41-pi": COV3_TB41_ROWS for a in (2, 3)},
+    **{f"rep{a}apiq4-{b}-pi": ("api-qwen4-xhigh2",) for a in (2, 3) for b in ("deepswe", "tb21")},
+    "rep2cov3-deepswe-pi-fix": ("hy41acu-adq5q4", "puli15"),  # DeepSWE attempt-2 fixes (108 and 109 of 113 graded)
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
@@ -213,10 +233,19 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
-               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"^(?!fill1230-).*tb41"), ("requests", r"^rq-"),
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"^(?!fill1230-|cov3-|rep[23]cov3-).*tb41"),
+               ("requests", r"^rq-"),
                ("fill1230", r"^(rep[23]fill-(deepswe|tb21)-pi|fill1230-tb41-pi)$"),
                ("prov1230", r"^(prov1230-deepswe-pi-a1|rep[23]prov-(deepswe|tb21)-pi)$"),
-               ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"))
+               ("cov3a", r"^(rep[23]cov3-(deepswe|tb21)-pi|ab-pi-rep[23]cov3)$"),
+               ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"),
+               ("cov3gsq", r"^(rep[23]cov3gsq-(deepswe|tb21)-pi|ab-pi-rep[23]cov3gsq)$"),
+               ("cov3b", r"^(cov3-tb41-pi(-fix)?|rep[23]cov3-tb41-pi)$"))
+# "cov3a" / "cov3gsq" / "cov3b" (user 2026-12-30 ~22:15, "Yes, queue it all"; scripts/queue_suites.py COV3_*): three attempts on
+# all four benchmarks for every row shown by default. cov3a: DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows added
+# 2026-12-30, right after "prov1230" and before "new1229"; cov3gsq: the same for the Hy4.1-flash GSQ-RCO rows, right after their
+# attempt 1 ("new1229"); cov3b: TB 4.1 (attempt 1 of the rows without one, attempts 2-3, two short attempt-3 fixes), last. Its
+# DeepSWE attempt-2 fixes (rep2cov3-deepswe-pi-fix) are in "fix".
 # "fill1230" (2026-12-30 ~19:40 queue filler, user ~17:40: fill the GPUs with useful work for rows shown by default;
 # scripts/queue_suites.py FILL_1230_*): DeepSWE / TB 2.1 attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them,
 # after everything queued then (TB 4.1 stage, requests) and before "new1229". Its TB 4.1 suite (fill1230-tb41-pi) is not in
