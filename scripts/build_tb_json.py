@@ -106,7 +106,9 @@ def build(board, running, results: Results | None = None):
             rows.append(r)
             continue
         # attempt 1: last run that graded a task wins; with a second attempt, the mean over the attempts that graded it
-        g = results.grade([runs] + later, ids)
+        # A repeat counts under the same threshold as attempt 1 (docs/LEADERBOARD_RULES.md section 2, "Complete"): an attempt
+        # 2-3 that graded fewer than min_scored tasks (short, or still going) is left out of the score until it is complete.
+        g = results.grade([runs] + later, ids, min_repeat=cfg["min_scored"])
         first_scores = g.attempts[0]
         # attempt-1 mean over the tasks it scored (x100): gpu_queue defers later attempts of rows under 5 (2026-12-23)
         r[f"{p}_r1_mean"] = round(100 * statistics.mean(first_scores.values()), 1) if first_scores else None
@@ -148,7 +150,7 @@ def build(board, running, results: Results | None = None):
                      "per task the mean reward over its finished attempts (1-3; tb41_attempts is the most any task has), then the mean over the row's graded tasks x100 "
                      f"(tb41_graded_tasks of 50). {COUNTS} A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
                      "finished; before that tb41_score is null and tb41_status running, or incomplete for a finished first attempt "
-                     "under 48); its score moves as the later attempts land (tb41_scored_r2 tasks have at least two, tb41_scored_r3 three). Earlier TB 4.1 runs "
+                     "under 48); a later attempt counts once it has also scored at least 48 of 50 tasks (tb41_scored_r2 tasks have at least two, tb41_scored_r3 three). Earlier TB 4.1 runs "
                      "with other harnesses (terminus-2, mini-swe-agent) are not on this board. Trials whose session ended on a model-server "
                      "error (llama-server crashed, a 502 from the job) are not counted: they are listed in "
                      "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt. "
