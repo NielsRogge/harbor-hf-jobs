@@ -4808,3 +4808,20 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
     the 03:38 check.
 - NEXT CHECK: sabi15-q8 AutomationBench fix (code + rebuild); dsfgsq-iq1m-max into the preview; Mistral DeepSWE attempts 2-3 once
   the fix parts end (publish then); the nemo-mxfp4-max / hy41acu-adq5q4 AutomationBench repeats question.
+
+## 2026-12-30 ~02:45: sabi15-q8 AutomationBench attempt 1 fix (PR #323)
+
+- ab-pi-rest-sabi15-q8 (job 6b31c15c) ended at its 48 h limit ("Job timeout") at ~01:54. Only operations reached the private
+  results dataset (50/300; last commit "operations done" 01:05): run.py uploads a domain only once all 50 of its tasks are done,
+  so the ~200 tasks of the other five domains were lost with the job. 250 tasks are missing, not ~50.
+- PR #323 (merged): new suite ab-pi-rest-fix, with the sabi15-q8 row of ab-pi-rest (same serving, build, effort, h200, N_CONCURRENT=4),
+  priority, fix tier, JOB_TIMEOUT 24h. It runs as five jobs with one lost domain each (50 tasks; FIX_TASKS
+  $S/sabi_ab_fix.json, domain-interleaved): ab-pi-rest-sabi15-q8-fix-1..5. At the original pace one domain takes ~10 h.
+  build_ab_json (FIX_RUNS) and build_index_json.ab_attempts now merge fix runs before counting, adding tasks the original never
+  finished (ab_merge.merge add_missing), so ab_scored and attempt completion include the fixes.
+- Controller swap: new controller 6b346fa8d7c8c7969f51dd17 (READY 217 specs, "Sources retired", request ~179 KiB, 50 live specs
+  adopted, H200 50/50, RTX 15/15, stop list row muse15-nvfp4 kept). Newest swap script: $S/swap_sabifix_1230_run.sh, which runs
+  $S/swap_sabifix_1230.sh. The new1229, 8bit and top30fill post checks now accept finished specs, and a sabifix check was added.
+- fix-1 (finance) launched at 02:45 as job 6b34702c. fix-2..5 are pending at the top of the fix tier and take H200s as they free up.
+  The row reaches 300/300 once all five have uploaded, likely ~12-30 evening, depending on when H200s free up. v0.3 does not wait
+  for it.
