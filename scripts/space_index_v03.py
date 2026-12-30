@@ -6,6 +6,8 @@ Index v0.3 (user, 2026-12-28/29: official from about 2026-12-31, no public previ
 `meta.version` from index.json and show the v0.3 text only when it says v0.3. With a v0.2 index.json they render exactly as
 before: every change is either JavaScript that keeps the v0.2 string under v0.2, or HTML that is hidden under v0.2.
 v0.3 text on the main page never says "v0.2"; methodology.html keeps the v0.2 text as the previous version.
+methodology.html also gets "Which models are shown, and why" (scripts/space_shown_rules.py) if the live page lacks it, plus
+one v0.3 sentence in it (run-to-run whiskers).
 
     python3 scripts/space_index_v03.py patch IN_DIR OUT_DIR   # IN_DIR/{index,methodology}.html -> OUT_DIR
     python3 scripts/space_index_v03.py check DIR              # exit 1 unless DIR's two pages carry the switch
@@ -19,6 +21,11 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+try:
+    from scripts import space_shown_rules as shown
+except ImportError:   # run as python3 scripts/space_index_v03.py
+    import space_shown_rules as shown
 
 MARK = "<!-- index-v03-switch -->"
 
@@ -216,7 +223,7 @@ M_V03 = MARK + """
     <p>Each benchmark's score is the mean over the row's complete attempts, up to three. A DeepSWE or Terminal-Bench 2.1 repeat counts once at least 110 of the 113, or 85 of the 88, tasks are graded, and a task's score is its mean over the attempts that scored it. An AutomationBench attempt counts only once all 300 tasks are done; with every attempt on the same 300 tasks, its score is the mean of the attempts' pass rates. The benchmark leaderboards show the first attempt only, so the index can differ from the mean of the board scores.</p>
 
     <h3 id="v03-kept">Kept set</h3>
-    <p>The ranking keeps one set of runs, decided on 2026-12-28. Left out of it are quants that were pruned (outside the top 30, more than 5 index points from the memory, time and cost frontiers, and not their model's best run), tied (no better than a smaller kept quant of the same model in a paired bootstrap over the tasks), skipped (Magnitude's 2-bit Muse Glimmer 1.5 quant) or dropped (two Qwen4 fine-tunes that score no better than its quants), and any run whose first AutomationBench attempt has not finished. Each model keeps its best run. Their v0.2 scores stay on the DeepSWE and Terminal-Bench 2.1 boards, and index.json lists them as unranked with the reason.</p>
+    <p>The ranking keeps one set of runs per model, chosen by the rules in <a href="#shown">Which models are shown, and why</a>: quants of the same weights are compared whoever made them, a smaller quant that ties a larger one is kept and the larger one left out, a larger quant stays only if it is significantly better, a fine-tune only if it does better than its base model, and each model is ranked at its top reasoning effort. Runs left out are hidden on every leaderboard (the “Show hidden quants” toggle shows them, with the reason), and index.json lists them as unranked with the reason; their scores are kept. A run whose first AutomationBench attempt has not finished is unranked until it has.</p>
 
     <h3 id="v03-effort">Reasoning effort</h3>
     <p>As in v0.2, each model is ranked at the highest reasoning effort its developer officially supports, every quant of a model at the same level (Qwen4 and its fine-tunes and Inkling 2 Mini at xhigh, NemoChonk-Nano and DeepSeek-V4.1-Flash at max, Muse Glimmer 1.5 and Qwen3.8 at xhigh, Hy4.1 at high, GLM-5.4 at max), and each row's name says the level it ran at. A row ranked below its model's top level is provisional until its top-effort rerun lands. Where such a row's top-effort AutomationBench run has finished, its AutomationBench score comes from that run (index.json's <code>ab_effort</code>; the hover card says so), its DeepSWE and Terminal-Bench 2.1 scores from its own runs.</p>
@@ -242,6 +249,12 @@ M_SCRIPT = MARK + """
 </script>
 """
 
+# The shown-models section (scripts/space_shown_rules.py, added to the page first if missing) gets one v0.3 sentence.
+M_SHOWN_ANCHOR = "The benchmark leaderboards show the first attempt; the index uses every complete attempt."
+M_SHOWN_V03 = (' <span data-index-v03 hidden>In index v0.3 the whiskers on the index chart show this run-to-run variation as a 95% '
+               'interval (<a href="#v03-intervals">how</a>).</span>')
+assert M_SHOWN_ANCHOR in shown.SECTION
+
 METHODOLOGY_EDITS = [
     ("  .mt-card { border: 1px solid var(--color-border-line); border-radius: 12px; padding: 4px 20px 14px; background: var(--color-panel); margin: 16px 0; }\n</style>\n",
      "  .mt-card { border: 1px solid var(--color-border-line); border-radius: 12px; padding: 4px 20px 14px; background: var(--color-panel); margin: 16px 0; }\n" + M_STYLE),
@@ -253,6 +266,7 @@ METHODOLOGY_EDITS = [
      '    <p data-v03-text="Shown as separate leaderboards on the main page, not part of the index (v0.3 or v0.2):">Shown as separate leaderboards on the main page, not part of the v0.2 index:</p>'),
     ('      <tbody>\n        <tr><td>v0.2 preview</td><td>2026-12-28</td>',
      '      <tbody>\n' + M_HIST + '        <tr><td>v0.2 preview</td><td>2026-12-28</td>'),
+    (M_SHOWN_ANCHOR, M_SHOWN_ANCHOR + M_SHOWN_V03),
     ('</main>\n<p class="ds-foot">', '</main>\n' + M_SCRIPT + '<p class="ds-foot">'),
 ]
 
@@ -271,7 +285,10 @@ def apply(html: str, edits: list[tuple[str, str]], name: str) -> str:
 def patch(src: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for name, edits in (("index.html", INDEX_EDITS), ("methodology.html", METHODOLOGY_EDITS)):
-        (dst / name).write_text(apply((src / name).read_text(encoding="utf-8"), edits, name), encoding="utf-8")
+        html = (src / name).read_text(encoding="utf-8")
+        if name == "methodology.html":
+            html = shown.patch(html)   # "Which models are shown, and why", if the live page does not have it yet
+        (dst / name).write_text(apply(html, edits, name), encoding="utf-8")
         print(f"{dst / name}: {len(edits)} edits")
 
 
