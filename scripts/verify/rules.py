@@ -299,6 +299,8 @@ ENGINE_RULES = (
     (r"^nemo(-q\d-gt|gsq-)", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build", "NemoChonk needs the newer llama.cpp build"),
     (r"^nemoflash-", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build",
      "NemoChonk-Flash GGUF needs llama.cpp PRs #35028 + #35052 (the NemoChonk build, b13464), not the image's b13119"),
+    (r"^nemoflash-", "LLAMA_BUILD_FILE", "28c8a81-li8head",
+     "NemoChonk-Flash's 8-head lightning indexer needs the patched b13464 build (else CPU fallback, ~3 tok/s)"),
     (r"^glm54", "LLAMA_BUILD_REPO", "llama-cpp-glm54-build", "GLM-5.4 GGUF needs llama.cpp with GLM Loop (PR #35707)"),
     (r"^giga4-", "LLAMA_BUILD_REPO", "llama-cpp-gigachat4-build", "GigaChat4 needs its llama.cpp build"),
 )
