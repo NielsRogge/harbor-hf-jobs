@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
+from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import Results, write_json  # noqa: E402
 from scripts.build_leaderboard.models import describe, pi_name  # noqa: E402
 from scripts.build_leaderboard.runs import BOARDS, DEEPSWE_UNGRADED_AS_FAILED, deepswe_runs, queue_rows  # noqa: E402
@@ -95,16 +96,19 @@ def regrade(data, runs, ids, trusted=(), *, results: Results | None = None, as_f
 
 if __name__ == "__main__":
     src, out, *runs_file = sys.argv[1:]
-    data = json.loads(Path(src).read_text())
+    data = hidden.unhide(json.loads(Path(src).read_text()))   # regrade the hidden rows too
     ids = benchmark.load("deep-swe").task_ids()
     given = json.loads(Path(runs_file[0]).read_text()) if runs_file else {}
     results = Results(REPO)
     runs = pi_runs(data["rows"], results.have) | given
     changes, mismatched = regrade(data, runs, ids, given, results=results, as_failed=ungraded_as_failed(data["rows"]))
+    unknown = [r["model"] for r in data["rows"] if not runs.get(r["model"])]
+    by_name = pi_keys()
+    # every harness's row of a hidden quant (a terminus-2 row carries the quant's DeepSWE name)
+    hidden.apply("deepswe", data, lambda r: by_name.get(r["model"]))
     write_json(out, data)
     for model, old, new, graded in changes:
         print(f"{old} -> {new}  {graded}/{len(ids)}  {model}")
     for model, board, ours in mismatched:
         print(f"left alone: {model} has {board} passed on the board, {ours} in its runs; name its runs in RUNS.json")
-    unknown = [r["model"] for r in data["rows"] if not runs.get(r["model"])]
     print(f"{len(changes)} pass rates change; {len(unknown)} rows have no runs listed: {', '.join(unknown) or '-'}")

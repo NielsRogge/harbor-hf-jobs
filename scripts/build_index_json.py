@@ -62,6 +62,7 @@ sys.path.insert(0, str(ROOT))
 from harbor_hf.task_ids import TaskIds  # noqa: E402
 from harbor_hf import benchmark, grading  # noqa: E402
 from harbor_hf.run_index import RunIndex  # noqa: E402
+from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from harbor_hf import models, reasoning_effort  # noqa: E402
 from scripts.build_leaderboard.models import describe, effort_labels, pi_name  # noqa: E402
@@ -594,7 +595,7 @@ def main_v03(a) -> int:
         ab_local, ab_rev = download_ab(a.ab_revision)
     outcomes, published = None, None
     if a.base:
-        base = json.loads(Path(a.base).read_text())
+        base = hidden.unhide(json.loads(Path(a.base).read_text()))   # v0.3 lists the hidden v0.2 rows as left out
         version = next((m["value"] for m in base.get("meta", []) if m["label"] == "version"), "v0.2")
         if version != "v0.2":
             raise SystemExit(f"{a.base} is index {version}: --base takes an index.json built as v0.2")
@@ -702,6 +703,8 @@ def main(argv: list[str] | None = None) -> int:
     cfg = BOARDS["tb21"]
     ids = [t for t in benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
     data, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
+    # v0.2 (the live index): rows v0.3 leaves out are hidden from its list and charts, scores unchanged (hidden.py)
+    hidden.apply("index", data, lambda r: r.get("key"), lists=("rows", "unranked"))
     write_json(a.out, data)
     if a.outcomes:
         write_json(a.outcomes, outcomes)

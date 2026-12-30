@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harbor_hf.run_index import RunIndex  # noqa: E402
 from harbor_hf import benchmark, grading  # noqa: E402
+from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from scripts.build_leaderboard.models import describe  # noqa: E402
 from scripts.build_leaderboard.runs import BOARDS, COUNTS, first_attempt_runs, queue_rows  # noqa: E402
@@ -184,6 +185,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     running = set() if a.no_jobs else running_jobs()
     data, changes = build(a.board, running)
+    # rows hidden by the one rule of every board (scripts/build_leaderboard/hidden.py): to hidden_rows, data kept
+    keys = {describe(k, e)["model"]: k for k, _, e in queue_rows(BOARDS[a.board])}
+    hidden.apply(a.board, data, lambda r: keys.get(r["model"]))
     check_links(data)
     write_json(a.out, data)
     p = a.board
