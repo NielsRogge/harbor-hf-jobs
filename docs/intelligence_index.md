@@ -1,5 +1,10 @@
 # Intelligence index for the local-LLM leaderboard
 
+> **Superseded for the current rules (2026-12-30).** This is the design and evidence record of 2026-12-18: why these
+> benchmarks, the harness, the weighting and the early pilots. Its component and version tables are out of date (PLE is
+> no longer in any index). The index definitions in force, and what is shown, hidden, ranked and queued, are in
+> [LEADERBOARD_RULES.md](LEADERBOARD_RULES.md); the v0.3 switch is in [INDEX_V03_SWITCH.md](INDEX_V03_SWITCH.md).
+
 The index for [OpenEvals/local-llm-leaderboard](https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard)
 measures **local models** (GGUF and MLX quants that run without an API). Proposed name: "Local
 Agentic Intelligence Index", which makes the scope clearer (not decided).

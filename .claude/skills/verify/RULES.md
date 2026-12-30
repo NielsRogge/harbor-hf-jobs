@@ -3,6 +3,7 @@
 Sources: AGENTS.md, PLAN.md (timestamps below are its entries), README.md, docs/HANDOFF.md. Constants live in
 `scripts/verify/rules.py`, the decisions in `scripts/verify/logic.py` (unit-tested in `tests/test_verify.py`). When the
 user changes a rule, change it in rules.py and here, with the PLAN.md entry.
+The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarised in `docs/LEADERBOARD_RULES.md`: update it too.
 
 ## 1. All GPUs busy, no idle jobs
 
