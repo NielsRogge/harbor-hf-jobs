@@ -71,7 +71,9 @@ all benchmarks that the index requires are in".
 
 - Charts: every row that is not hidden (hidden.py: not in hidden_rows) and has a completed score on a benchmark is drawn in
   that benchmark's chart by default: DeepSWE (and its time, cost and token charts), TB 2.1, TB 4.1, AutomationBench and the
-  index bar chart. The page has no top-30 cutoff any more (scripts/space_all_rows_default.py; the charts scroll sideways).
+  index bar chart. The page has no top-30 cutoff any more (scripts/space_all_rows_default.py). Column charts fit their run
+  names (scripts/space_chart_labels.py): one line per name, pitch and angle (45-70°) chosen so names never overlap, and a
+  plot wider than its card scrolls sideways; check with scripts/verify/label_overlap.js before publishing a page change.
   Rows with no score yet stay off; hidden rows stay behind "Show hidden quants"; removed rows are never shown; the DeepSWE
   charts keep the Pi harness chip on by default. The index scatters keep their default set (frontier, each model's best,
   API references, model lines); every ranked row is still drawn there.
@@ -5316,3 +5318,13 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
 - Boards: these rows are hidden at the filter level with the generated comparison as hover text (`hidden_vs`, rendered by
   `scripts/space_hidden_vs.py`). `hidden.lower_effort` hides, per board, every row whose quant has a higher-effort row with
   a score there (user ~09:50 top-effort rule). `TWIN_KEEP` is empty.
+
+### 2026-12-30 ~14:50 UTC: column-chart names no longer overlap (helper; Space bfe4b34b then 072b498e)
+
+- User: "I see much overlapping text at the bottom of those charts". With every shown row drawn (up to 44 columns), the
+  leaderboards' two-line names at 45° on a 26 px pitch overlapped (TB 2.1: 43 overlapping pairs), as did the index Columns view
+  and the token chart. scripts/space_chart_labels.py: names on one line (muted engine/effort inline), pitch >= name height / sin
+  (angle), shallowest angle 45-70° that fits the card, else the plot scrolls (index y-axis held; "Download image" full width);
+  token-chart totals only where they fit (hover card has them); in-column scores at 11 px down to 14 px columns.
+- scripts/verify/label_overlap.js (rotated text boxes, desktop/iPhone, light/dark): before 6 desktop charts FAIL per scheme (index columns, DeepSWE, TB 2.1, TB 4.1, AB columns, tokens),
+  after 40/40 ok on the live page. page_check.js and check_ab.js on the live page: ok.
