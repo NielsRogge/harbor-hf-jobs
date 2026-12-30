@@ -16,11 +16,11 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 ## Current state (as of 2026-12-30 ~15:30 UTC)
 
-- **Controller**: **6b35437296fdc27e8a60d5ef** (since ~17:47 12-30; before it 6b351ca0) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
+- **Controller**: **6b35577f8ed4b5948f9dc320** (since ~19:12 12-30, carries Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376); before it 6b355247 (18:50-19:11, missed both, see the 19:25 note) and 6b354372) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_ora2_1230_run.sh`, which runs `$S/swap_ora2_1230.sh` (S = the scratchpad; copies of swap_c1708_1230* + the ora2 suites of PR #373; dry run passed 18:13, NOT yet swapped: the combined swap builds on it and folds "key rep3-tb41-pi__dsf-iq1s"). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_nfg_1230_run.sh`, which runs `$S/swap_nfg_1230.sh` (S = the scratchpad; copies of swap_ora2_1230* + the nfg suites of PR #376, row tasks `$S/row_tasks_nfg.json`; swapped 19:12, all post checks pass). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "key rep3-tb41-pi__dsf-iq1s" (verify 2.2, 12-30 17:09; fold into OFF_KEYS at a rebuild), "row muse15-nvfp4" and "row
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "key rep3-tb41-pi__dsf-iq1s" (verify 2.2, 12-30 17:09; folded into OFF_KEYS by PR #376 and off in 6b35577f, so the entry can go), "row muse15-nvfp4" and "row
   muse15ac-iq2xxsrm", the last two because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
@@ -640,3 +640,17 @@ still wait while new models are paused.
   AD-Q5_K-Q4_K now has 3 AutomationBench attempts (#13, 64.13 -> 64.23). Still 1 AB attempt: dsf-q2kxl-max, dsf-iq1s-max, dsfgsq-iq1m-max and
   Sabi-Noema Q8_0. Their attempts 2-3: dsf-q2kxl-max 274 / 262 of 300, dsfgsq-iq1m-max 265 / 262, dsf-iq1s-max 248 / 212, Sabi 228 / 211
   (Sabi attempt 2 hits 48 h at ~22:10). Slowest, dsf-iq1s-max attempt 3: ETA ~Dec 31 05:00-07:30 UTC.
+
+### 2026-12-30 ~19:25 UTC: combined swap (Ora v2 + NemoChonk-Flash / Gemma 4 26B-A4B), controller 6b35577f (helper)
+
+- New controller **6b35577f8ed4b5948f9dc320** from `$S/swap_nfg_1230_run.sh` (copies of swap_ora2_1230* with every check kept, plus nfg
+  checks): READY 154, "Sources retired", QUEUE_ACK at stop-list rev 2ddaab19, one controller, request ~174 KiB, 57 live jobs adopted,
+  H200 50/50 and RTX 15/15. All post checks pass, ora2 and nfg included. Its 18 new specs are pending at launch positions 0-17 of 65
+  (ora2 6, nfg 12), ahead of the coverage, effort, repeat and TB 4.1 tiers.
+- First try (18:50, controller 6b3552478ed4b5948f9db9e5) went out without the ora2 and nfg suites: swap_ora2_1230.sh's submit `LIST=` line
+  used the same sed as the check views, which drops the ora2 suites. Fixed in swap_nfg_1230.sh: the submit list is the full list and must
+  contain all six suites. Two post checks had stale expectations and were relaxed: a top30fill spec that finished between build and
+  check, and the ora2 check needing old-row muse15ora-2p5 specs in the request (all have finished). Nothing was lost: the old controller
+  held neither row set either.
+- Queue depth after: H200 154 GPU-h (3.1 h at 50), RTX 647 GPU-h (43.1 h at 15), combined 12.3 h. The H200 queue is short: fill it.
+
