@@ -5019,3 +5019,52 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
 - NEXT CHECK: paid API rows are skipped by auto-rerun: rerun sandbox deaths / 429s as fix runs (rep<n>-tb41-pi-<row>-fix, or
   tb41-pv-<row>-fix for attempt 1). Publish a row by adding it to runs.SUITE_ROWS["apitop-tb41-pi"] once attempt 1 has >= 48/50
   scored and its job has ended.
+
+## 2026-12-30 ~09:15 UTC: TB 4.1 off RTX for v0.3; slow AutomationBench attempts split per domain (helper; user ~08:05 "Ok")
+
+- User approval ~08:05 UTC ("Ok" to both) to bring index v0.3 forward, toward ~Dec 31 midday.
+- TB 4.1 off RTX: 4 of the 5 TB 4.1 jobs on rtx-pro-6000 were cancelled at ~08:15 (stop list `add --key`, `wait`, then
+  `cancel --sandboxes`): ud35-tb41-pi__qwen4ud35-iq3s, rep3-tb41-pi__muse15gsq-iq2xs, rep3-tb41-pi__muse15gsq-iq3s and
+  rep3-tb41-pi__muse15-q5km. None was uploading. The controller filled the freed RTX GPUs with v0.3 repeats
+  (rep2-deepswe-pi__muse15ac-iq2xxsrm-1..4), and RTX stayed at 15/15. Their stop keys were then removed, so the 4 specs are pending
+  again in the tb41 tier, behind the v0.3 work. Each reruns from scratch as try 2 of 3. rep3-tb41-pi__muse15meta-nvfp4 was kept
+  running: at 41/50 it had ~2 h left, and cancelling it would have discarded ~9 h of work to free 1 GPU for ~2 h.
+- PR #331 (merged b05424d0, branch claude/ab-domain-split): per-domain AutomationBench jobs. A domain uploads only at 50/50, and a
+  per-domain job runs ~5x faster per domain than the 6-domain job (sabi15-q8: ~4.3 vs ~0.8 tasks/h). Every fix job runs all 50
+  tasks of its domain with the attempt's own spec (same serving, build, effort, flavor and N_CONCURRENT; JOB_TIMEOUT 24h). The
+  running originals are not cancelled, and where both finish a task, the original's result wins (merge_fixes keep_existing).
+  - Fix tier, priority:
+    - ab-pi-rep2-fix__dsfgsq-iq1m-max (hr), h200x2. Launched 09:05.
+    - ab-pi-rep3-fix__dsf-iq1s-max-1 (hr) and -2 (sales), rtx-pro-6000x2 as its ab-pi-rep3 spec. Pending, waiting for RTX.
+    - PR #328's ab-pi-rep3-fix__dsfgsq-iq1m-max (hr) launched at 09:02.
+    - Not split: dsf-q2kxl-max attempts 2-3 and dsf-iq1s-max attempt 2, which finish by ~05:00 Dec 31 anyway.
+  - New suites ab-pi-rep2-split and ab-pi-rep3-split, in the ab-rep2 / ab-rep3 tiers, not priority: nemo-mxfp4-max and
+    hy41acu-adq5q4 attempts 2-3, 6 one-domain jobs each (24 jobs, 1 H200 each). Their 300-task ab-pi-rep<n> specs are off
+    (queue_suites.AB_SPLIT_OFF). Jobs ab-pi-rep<n>-split-<row>-fix-1..6 run in DOMAINS order.
+  - build_ab_json.FIX_RUNS lists these runs. build_index_json.ab_attempts counts an attempt from its base run plus its fix runs,
+    even when the attempt has no base run. Each fix run must be a Pi run at the pinned revision. A fill run still running no
+    longer holds back an attempt that is already 300/300.
+  - FIX_TASKS files: $S/ab_rep2_fix.json, $S/ab_rep3_fix.json (now also dsf-iq1s-max hr + sales; the old file is
+    .bak-abdom) and $S/ab_split.json. $S/sabi_rebuild/run_after_end.sh now merges $S/ab_rep<N>_fix.json for both attempts, so the
+    Sabi rebuild of ab-pi-rep<N>-fix keeps these rows (the old script is .bak-abdom).
+- Controller swap: old 6b34bf8d -> new **6b34c835d7c8c7969f529a47**. Script: $S/swap_abdom_1230_run.sh, which runs
+  $S/swap_abdom_1230.sh (a copy of the nemohy pair with all checks kept, plus the abdom checks and view). The generator is
+  $S/abdom/mkswap.py, and the logs are in $S/abdom/.
+  - Checks: the dry run passed; request ~188 KiB; READY 234; "Sources retired"; exactly one controller; the live jobs were
+    adopted; H200 50/50 and RTX 15/15 since 09:05.
+  - The nemohy post check expected the 4 ab-pi-rep2/rep3 keys in the request. They are off now, so it failed after the swap;
+    that check is fixed in the script, and the nemohy and abdom post checks then passed.
+  - The four hold keys from ~08:20 left the stop list at rev a186d024 (acknowledged); AB_SPLIT_OFF holds them now. The stop list
+    holds row muse15-nvfp4 only.
+- ETAs (projected at ~09:15, per-domain pace):
+
+  | Row / attempt | One job (before) | After |
+  |---|---|---|
+  | dsfgsq-iq1m-max attempt 2 | hr ~12:00 Dec 31 | ~15:00-17:00 Dec 30 (fix) |
+  | dsfgsq-iq1m-max attempt 3 | hr ~19:00 Dec 31 | ~15:00-17:00 Dec 30 (PR #328 fix) |
+  | dsf-iq1s-max attempt 3 | hr ~13:00, sales ~06:15 Dec 31 | ~8 h after its RTX fixes start; at worst the original's ~13:00 Dec 31 |
+  | nemo-mxfp4-max / hy41acu-adq5q4 attempts 2-3 | ~27 h each once started, ~Jan 1 | ~5-8 h per job as H200s free; ~Dec 31 morning |
+
+  Unchanged: dsf-q2kxl-max attempt 2 (~01:00 Dec 31) and attempt 3 (~04:00 Dec 31); dsf-iq1s-max attempt 2 (~05:00 Dec 31).
+- v0.3 condition (a): ~Dec 31 morning. Before this change it was ~Jan 1. The tail is when the 24 split jobs get H200s, plus
+  dsf-iq1s-max attempt 3, which is bounded by its original at ~13:00 Dec 31.
