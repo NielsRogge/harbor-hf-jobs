@@ -108,8 +108,28 @@ def _effort_of(key: str) -> tuple[str, str] | None:
     return (twin_base(key), lvl) if lvl in EFFORT_ORDER else None
 
 
-def lower_effort(shown: dict[str, dict]) -> dict[str, str]:
-    """{row key: hidden_reason} for the shown rows of a board file ({key: row}) that have a higher-effort twin with a score."""
+# The page builds each index row and its speed figures on the run's DeepSWE row (results.json): a hidden DeepSWE row would take
+# a shown index row off the page. So on the DeepSWE and speed boards a lower-effort row the index shows stays shown (e.g. a
+# quant whose top-effort TB 2.1 run is still going: index at the lower effort, DeepSWE already at the top one).
+INDEX_LINKED = ("deepswe", "speed")
+SPACE = "OpenEvals/local-llm-leaderboard"
+
+
+@cache
+def index_shown() -> frozenset[str]:
+    """Keys of the index rows the live Space's index.json shows (ranked or unranked, not hidden); empty if it can't be read."""
+    try:
+        from huggingface_hub import hf_hub_download
+        d = json.loads(Path(hf_hub_download(SPACE, "index.json", repo_type="space")).read_text())
+    except Exception as ex:  # building without the Space: nothing is kept for the index's sake
+        print(f"(hidden.index_shown: could not read {SPACE} index.json: {ex})")
+        return frozenset()
+    return frozenset(r["key"] for name in ("rows", "unranked") for r in d.get(name, []) if r.get("key"))
+
+
+def lower_effort(shown: dict[str, dict], keep: frozenset[str] | set[str] = frozenset()) -> dict[str, str]:
+    """{row key: hidden_reason} for the shown rows of a board file ({key: row}) that have a higher-effort twin with a score,
+    except the keys in `keep`."""
     top: dict[str, str] = {}
     for k, r in shown.items():
         e = _effort_of(k)
@@ -119,7 +139,7 @@ def lower_effort(shown: dict[str, dict]) -> dict[str, str]:
     out = {}
     for k in shown:
         e = _effort_of(k)
-        if e and e[0] in top and EFFORT_ORDER.index(e[1]) < EFFORT_ORDER.index(top[e[0]]):
+        if k not in keep and e and e[0] in top and EFFORT_ORDER.index(e[1]) < EFFORT_ORDER.index(top[e[0]]):
             out[k] = (f"Ran at {e[1]} reasoning effort; the same quant at {top[e[0]]} has a score on this board, and every model is "
                       "shown at its highest reasoning effort (user 2026-12-30 ~09:50).")
     return out
@@ -213,13 +233,19 @@ def unhide(data: dict) -> dict:
     return data
 
 
-def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: tuple[str, ...] = ("rows",)) -> dict:
+def apply(board: str, data: dict, key_of: Callable[[dict], str | None], lists: tuple[str, ...] = ("rows",),
+          index_keys: frozenset[str] | set[str] | None = None) -> dict:
     """Move the rows of `lists` whose key reasons(board) names to data["hidden_rows"] (in place, idempotent); returns data.
-    key_of(row) gives a row's queue key, or None for rows outside the queue (never hidden)."""
+    key_of(row) gives a row's queue key, or None for rows outside the queue (never hidden). index_keys: the keys of the index
+    rows that will be shown (default: the live Space's, index_shown()); on INDEX_LINKED boards they are never hidden for lower
+    effort."""
     unhide(data)
     why = dict(reasons(board))
     shown = {k: r for name in lists for r in data.get(name, []) if (k := key_of(r)) is not None and k not in why}
-    why.update(lower_effort(shown))
+    keep = frozenset()
+    if board in INDEX_LINKED:
+        keep = index_shown() if index_keys is None else frozenset(index_keys)
+    why.update(lower_effort(shown, keep))
     hidden = []
     for name in lists:
         keep = []
