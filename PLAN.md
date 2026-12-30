@@ -614,3 +614,29 @@ still wait while new models are paused.
 - ETA once swapped (old row's runtimes: DeepSWE parts 3.7-5.8 h, TB 2.1 8-9 h, AB 4-5 h; 6 x 1 GPU, first non-priority RTX work,
   H200 spill possible): start within ~0.5-2 h of the swap; AB ~+5 h, DeepSWE ~+6 h, TB 2.1 ~+9-10 h. Swapped ~19:00 -> done ~04:00-06:00
   Dec 31, one attempt per benchmark (provisional, no AB attempts 2-3).
+
+### 2026-12-30 18:38 UTC check (helper; Space 4fe869a5; controller swapped by the nfg helper during the check)
+
+- Verify at 18:39 (controller 6b354372): PASS 18, WARN 4, FAIL 2. H200 50/50, RTX PRO 6000 15/15; busy slots 174/240 (72%); no idle jobs, no
+  orphaned sandboxes; QUEUE_ACK current. FAIL 3.4: the known off-branch GIT_REF. WARN 2.2 / 2.3 / 2.6 / 3.10: known (2.6 Hy4.1 Uncensored and
+  Sabi-Noema AutomationBench serving speed).
+- FAIL 2.1: rep2-deepswe-pi__puli15 part 1 at 3.6% over 28. Nothing cancelled: that part had already finished its trials and uploaded (the
+  attempt ended at 109/113 scored, below the 110 minimum, so it does not count; attempt 1 is 3.5%). Attempt 3 (rep3-deepswe-pi__puli15, 4 parts)
+  is at 0.0% over 17 scored: the later-attempt rule (< 5% after 25+) applies at the next check, which should defer and cancel it if it stays there.
+- The combined controller swap (nfg helper, swap_nfg_1230_run.sh) ran during the check: new controllers 6b355289 then 6b35577f, exactly one
+  running at 19:2x; that helper owns its post checks and the "Current state" update. The stop list no longer holds pending specs.
+- PUBLISHED Space 4fe869a5 (parent 4c4b2493). verify --only setup 3.8 PASS; memory guard ok; page_check (incl. the hidden-quants switch) and
+  label_overlap local and live: no errors, 40/40.
+  - DeepSWE and speed boards rebuilt on the current index: DeepSeek-V4.1-Flash UD-IQ1_S (high) now sits behind "Show hidden quants" (lower
+    effort), as on the index and TB 2.1 boards. Checked live in speed.json.
+  - TB 4.1: Mistral 5 Flash Preview attempt 3 counts (43.2 -> 42.9, 49/50); DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (high) 24.5 -> 22.0 (50/50).
+  - index.html: the Ora 2.5bpw old-row note (`scripts/space_ora_v2_note.py`); the v2 row is not published (no scores yet).
+  - Index v0.2 scores and ties unchanged. The live index stays v0.2.
+- AutomationBench board: rebuilt (EFFORT_LABELS=1, dry run, check_ab.js all passed): 93/93 done, no row changed, so not republished (live 4c4b2493
+  board files equal the rebuild).
+- API TB 4.1 spend (list prices, 96% cached assumed): ~$104.6 over 9 runs, all attempts now ended (Mistral attempt 3 49/50 scored; Qwen4 xhigh
+  attempts 1-2 46 and 47 scored). The Qwen4 attempt-1 fix runs are another helper's and not counted here.
+- v0.3 private preview $S/c1838_1230/preview/ (top20_diff.txt vs c1538_1230): 27 ranked; only change in the top 20: Hy4.1-flash Uncensored
+  AD-Q5_K-Q4_K now has 3 AutomationBench attempts (#13, 64.13 -> 64.23). Still 1 AB attempt: dsf-q2kxl-max, dsf-iq1s-max, dsfgsq-iq1m-max and
+  Sabi-Noema Q8_0. Their attempts 2-3: dsf-q2kxl-max 274 / 262 of 300, dsfgsq-iq1m-max 265 / 262, dsf-iq1s-max 248 / 212, Sabi 228 / 211
+  (Sabi attempt 2 hits 48 h at ~22:10). Slowest, dsf-iq1s-max attempt 3: ETA ~Dec 31 05:00-07:30 UTC.
