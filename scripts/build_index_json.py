@@ -275,6 +275,16 @@ def build(deepswe: Results, tb21: Results, tb21_ids: list[str], max_attempts: in
 AB_ATTEMPT1 = ("ab-pi-eff", "ab-pi-api", "ab-pi-top30-r2", "ab-pi-top30", "ab-pi-frontier", "ab-pi-rest", "ab-pi-ud35",
                "ab-pi-nfp", "ab-pi-probe")
 AB_REPEATS = ("ab-pi-rep2", "ab-pi-rep3")
+
+
+def ab_attempt1_suites() -> tuple[str, ...]:
+    """AB_ATTEMPT1, with every other attempt-1 suite build_ab_json reads (build_ab_json.attempt1_suites: e.g. ab-pi-new1229 and
+    any later suite) before ab-pi-probe. 2026-12-30 ~13:45 (user, standing policy): a row joins the index "once all benchmarks
+    that the index requires are in", so a new suite's attempt 1 is read without a code change here."""
+    from scripts import build_ab_json as ab
+    new = tuple(s for s in ab.attempt1_suites() if s not in AB_ATTEMPT1)
+    i = AB_ATTEMPT1.index("ab-pi-probe")
+    return AB_ATTEMPT1[:i] + new + AB_ATTEMPT1[i:]
 AB_PROVIDER_NAMES = {"primeintellect": "Prime Intellect", "modal": "Modal", "inferact-vllm": "Inferact (vLLM)"}
 V03_BUILD = (
     "Index v0.3 = (DeepSWE-113 + Terminal-Bench 2.1 + AutomationBench-300) / 3, all three with Pi, equal weights, of the three "
@@ -325,7 +335,7 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     """The row's AutomationBench attempts as {runs, scored, tasks (domain/name -> passed), provider}; tasks is None until
     the attempt has all 300 tasks (50 per domain), with every -fix run finished."""
     from scripts import build_ab_json as ab
-    first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in AB_ATTEMPT1 if (local / f"{s}-{key}" / "attempt-1").exists()), None)
+    first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in ab_attempt1_suites() if (local / f"{s}-{key}" / "attempt-1").exists()), None)
     out = []
     for attempt, runs in enumerate([first] + [[f"{s}-{key}"] for s in AB_REPEATS], 1):
         # The fix runs of this attempt (build_ab_json.FIX_RUNS, by attempt), e.g. sabi15-q8 attempt 1's five lost domains,
