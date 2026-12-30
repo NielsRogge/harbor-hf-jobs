@@ -148,7 +148,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 - **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > Ora 2.5bpw v2
   (`ora2`, user 2026-12-30 ~17:30) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
-  requests (rq-*) > the rows added 2026-12-29 (new1229). Deferred specs launch last.
+  requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
+  attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the rows added 2026-12-29 (new1229). Deferred specs
+  launch last.
 - **Pinned weights**: a row runs one revision of its repo (`GGUF_REVISION` / `VLLM_REVISION`). When a publisher replaces a
   file under the same name, the old row is pinned to the revision it was evaluated on and the new file gets its own row
   (user 2026-12-30 ~17:30, Space discussion #125: Ora 2.5bpw `muse15ora-2p5` at 58f7004c, `muse15ora-2p5v2` at a3a81973).
