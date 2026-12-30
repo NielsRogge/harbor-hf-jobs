@@ -50,6 +50,11 @@ SUITE, PROBE_ROWS = "ab-pi-top30", ("qwen4-q8",)
 RUNS = {"muse15meta-nvfp4": ["ab-pi-top30-r2-muse15meta-nvfp4"], "qwen4-q8": ["ab-pi-probe-qwen4-q8"],
         "api-dsf": ["ab-pi-top30-api-dsf", "ab-pi-top30-api-dsf-fix"]}
 MERGED = {"api-dsf": "ab-pi-top30-api-dsf-fix"}  # rows that need <fix>/attempt-1/merged-summary.json (ab_merge.py)
+# Fix runs read after a row's run folder(s), for any row (EXTRA_SUITES rows included): their task results replace the original's
+# by name, and tasks the original never finished are ADDED (ab_merge.merge add_missing), so a fix of a timed-out run completes
+# the row. 2026-12-30: ab-pi-rest-sabi15-q8 hit its 48 h limit with only operations done; the other five domains rerun as
+# queue_suites "ab-pi-rest-fix", one domain per job.
+FIX_RUNS = {"sabi15-q8": [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)]}
 # $ per GPU-hour, as results.json's cost_basis ("H200 time at $5/h", "RTX PRO 6000 time at $2.75/h").
 GPU_RATE = {"h200": 5.0, "rtx-pro-6000": 2.75}
 # Router list prices, $ per million tokens (input, cached input, output), per (model, provider) the run used (its summary.json
@@ -80,8 +85,9 @@ HOLD_ROWS = frozenset({"unbound-q4km-xhigh"})
 def rows_spec(extra: bool = True):
     """(row key, queue entry, run folders) for every expected row, then (extra) the EXTRA_SUITES rows."""
     from scripts.build_leaderboard.runs import suite_entries
-    out = [(e["key"], e, RUNS.get(e["key"], [f"{SUITE}-{e['key']}"])) for e in suite_entries(SUITE)]
-    out += [(e["key"], e, RUNS[e["key"]]) for e in suite_entries("ab-pi-probe") if e["key"] in PROBE_ROWS]
+    out = [(e["key"], e, RUNS.get(e["key"], [f"{SUITE}-{e['key']}"]) + FIX_RUNS.get(e["key"], [])) for e in suite_entries(SUITE)]
+    out += [(e["key"], e, RUNS[e["key"]] + FIX_RUNS.get(e["key"], [])) for e in suite_entries("ab-pi-probe")
+            if e["key"] in PROBE_ROWS]
     assert len({k for k, _, _ in out}) == len(out), "duplicate rows"
     if extra:
         have = {k for k, _, _ in out}
@@ -89,7 +95,7 @@ def rows_spec(extra: bool = True):
             for e in suite_entries(suite):
                 if e["key"] not in have and e["key"] not in HOLD_ROWS and e["key"] in SUITE_ROWS.get(suite, {e["key"]}):
                     have.add(e["key"])
-                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"]))
+                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"] + FIX_RUNS.get(e["key"], [])))
     return out
 
 
@@ -164,12 +170,17 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
             continue
         if fmeta.get("harness") != "pi":
             raise SystemExit(f"{run}: harness {fmeta.get('harness')!r}, not a Pi run")
+        if fmeta.get("revision") not in (None, REVISION):  # its subset digest is of its TASKS only
+            raise SystemExit(f"{run}: revision {fmeta.get('revision')}, not {REVISION}")
         fixes.append(fres)
         walls.update(fwalls)
-    tasks_done = sum(map(len, res.values()))
     if fixes:
-        res, _ = ab_merge.merge(res, fixes)
+        res, _ = ab_merge.merge(res, fixes, add_missing=True)
     tasks = [t for ts in res.values() for t in ts]
+    # Scored tasks after the merge: a fix run that adds tasks the original never finished counts toward 300/300.
+    tasks_done = len({t["name"] for t in tasks})
+    if tasks_done != len(tasks):
+        raise SystemExit(f"{key}: duplicate task names after merging {runs}")
     merged_ok = True
     if key in MERGED:
         f = local / MERGED[key] / "attempt-1" / "merged-summary.json"
@@ -180,7 +191,7 @@ def build_row(key: str, entry: dict, runs: list[str], local: Path, jobs: dict | 
             if ms.get("tasks") != len(tasks) or abs(ms.get("pass_rate", -1) - round(100 * passed / len(tasks), 1)) > 0.05:
                 raise SystemExit(f"{key}: merged-summary.json ({ms.get('pass_rate')}) disagrees with the merge here")
     r["ab_scored"] = tasks_done
-    done = tasks_done == TOTAL and all(len(res.get(d, [])) == PER_DOMAIN for d in DOMAINS) and merged_ok
+    done = tasks_done == TOTAL and all(len(res.get(d, [])) == PER_DOMAIN for d in DOMAINS) and merged_ok and fixes_done
     r["ab_status"] = "done" if done and not live else "running" if live else "incomplete"
     if not done:
         return r
@@ -226,7 +237,7 @@ def build(local: Path, jobs: dict | None, revision: str | None = None) -> dict:
         r = build_row(k, {x: v for x, v in e.items() if x != "extra"}, runs, local, jobs)
         if e.get("extra") and r["ab_status"] != "done":
             continue  # an EXTRA_SUITES row joins once finished
-        if runs == [f"{EFFORT_SUITE}-{k}"]:
+        if runs[0] == f"{EFFORT_SUITE}-{k}":
             replaced.add(EFFORT_BASE[k])  # its high row leaves the board
         rows.append(r)
         keys.append(k)

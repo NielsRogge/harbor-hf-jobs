@@ -26,17 +26,26 @@ def wilson(p: float, n: int) -> list[float]:
     return [round(100 * (mid - half) / (1 + z * z / n), 1), round(100 * (mid + half) / (1 + z * z / n), 1)]
 
 
-def merge(orig: dict[str, list[dict]], fixes: list[dict[str, list[dict]]]) -> tuple[dict[str, list[dict]], list[str]]:
-    """Per domain, the original's slim task results with each fix run's (later fix runs win) in place by name."""
+def merge(orig: dict[str, list[dict]], fixes: list[dict[str, list[dict]]],
+          add_missing: bool = False) -> tuple[dict[str, list[dict]], list[str]]:
+    """Per domain, the original's slim task results with each fix run's (later fix runs win) in place by name.
+    add_missing: a fix task the original never finished (e.g. a domain lost when its job hit the time limit: run.py writes a
+    domain only once all its tasks are done) is added to its domain instead of refused."""
     out, replaced = {d: list(ts) for d, ts in orig.items()}, []
     for fix in fixes:
         for dom, tasks in fix.items():
+            if add_missing:
+                out.setdefault(dom, [])
             pos = {t["name"]: i for i, t in enumerate(out.get(dom) or [])}
             for t in tasks:
-                if t["name"] not in pos:
+                if t["name"] in pos:
+                    out[dom][pos[t["name"]]] = dict(t, fix=True)
+                    replaced.append(t["name"])
+                elif add_missing:
+                    pos[t["name"]] = len(out[dom])
+                    out[dom].append(dict(t, fix=True))
+                else:
                     raise ValueError(f"{t['name']}: not a task of the original run's {dom}")
-                out[dom][pos[t["name"]]] = dict(t, fix=True)
-                replaced.append(t["name"])
     return out, replaced
 
 
