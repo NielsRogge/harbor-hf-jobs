@@ -325,6 +325,8 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     the attempt has all 300 tasks (50 per domain), with every -fix run finished."""
     from scripts import build_ab_json as ab
     first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in AB_ATTEMPT1 if (local / f"{s}-{key}" / "attempt-1").exists()), None)
+    if first:
+        first = first + ab.FIX_RUNS.get(key, [])  # e.g. sabi15-q8: the fix runs of its timed-out attempt 1 add the missing domains
     out = []
     for runs in [first] + [[f"{s}-{key}"] for s in AB_REPEATS]:
         if not runs or not (local / runs[0] / "attempt-1").exists():
@@ -334,15 +336,19 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
                      or meta.get("revision") not in (None, ab.REVISION)):
             raise SystemExit(f"{runs[0]}: harness {meta.get('harness')}, subset {meta.get('subset')}, revision "
                              f"{meta.get('revision')}: not a Pi run of subset {ab.SUBSET} at {ab.REVISION}")
-        scored = sum(len(res.get(d, [])) for d in ab.DOMAINS)
-        done = scored == ab.TOTAL and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS)
-        fixes = []
+        fixes, fixes_done = [], True
         for run in runs[1:]:
             fres, fmeta, _ = ab.load_run(local, run) if (local / run / "attempt-1").exists() else ({}, {}, {})
-            done = done and bool(fmeta) and sum(map(len, fres.values())) == fmeta.get("tasks_expected")
-            fixes.append(fres)
-        if done and fixes:
-            res, _ = ab.ab_merge.merge(res, fixes)
+            if bool(fmeta) and sum(map(len, fres.values())) == fmeta.get("tasks_expected"):
+                fixes.append(fres)
+            else:
+                fixes_done = False
+        # Finished fix runs replace the original's task results by name and add the tasks it never finished (a timed-out
+        # run's lost domains), so they count toward 300/300; the attempt is done once every fix run has finished.
+        if fixes:
+            res, _ = ab.ab_merge.merge(res, fixes, add_missing=True)
+        scored = len({(d, t["name"]) for d in ab.DOMAINS for t in res.get(d, [])})
+        done = (fixes_done and scored == ab.TOTAL and all(len(res.get(d, [])) == ab.PER_DOMAIN for d in ab.DOMAINS))
         tasks = {f"{d}/{t['name']}": bool(t["passed"]) for d in ab.DOMAINS for t in res.get(d, [])} if done else None
         if tasks is not None and len(tasks) != ab.TOTAL:
             raise SystemExit(f"{runs[0]}: {len(tasks)} distinct task names, not {ab.TOTAL}")

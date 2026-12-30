@@ -1084,6 +1084,17 @@ AB_REST += list(AB_REST_REQUESTS)
 # 2026-12-28 ~12:05 (user: AutomationBench into the index is the main priority): ab-pi-rest runs in index order (AB_REST is
 # index order), so the highest-ranked rows without an AutomationBench score go first; it was sorted by flavor before.
 SUITES["ab-pi-rest"] = dict(SUITES["ab-pi-top30"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in models.rows(*AB_REST)])
+# 2026-12-30 (kept ranked row, timed-out run: fix suite): ab-pi-rest-sabi15-q8 (job 6b31c15c, ~5.5 tok/s per request) hit its
+# 48 h job limit at ~01:54 with only operations finished (50/300 in the dataset): run.py uploads a domain only once all 50 of its
+# tasks are done, so the ~200 tasks done in the other five domains were lost with the job. The five missing domains rerun as
+# five fix jobs, one domain each (FIX_TASKS={"sabi15-q8": [250 tasks]}, listed domain-interleaved so that queue_build's
+# selected[i::5] split gives part i exactly one domain): jobs ab-pi-rest-sabi15-q8-fix-1..5. One domain per job keeps the 6
+# requests in flight of the original run (local.py: per-domain concurrency = 6 // domains) on the same serving, build, effort,
+# flavor and N_CONCURRENT; ~50 tasks at the original pace (~250 tasks in 48 h) is ~10 h, so JOB_TIMEOUT=24h. Fix tier,
+# priority. scripts/build_ab_json.py (FIX_RUNS) adds their tasks to the original's 50 (ab_merge.merge add_missing).
+SUITES["ab-pi-rest-fix"] = dict(SUITES["ab-pi-rest"], fix=True, fix_prefix="ab-pi-rest", priority=True, max_part=50,
+                                env=SUITES["ab-pi-rest"]["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"),
+                                rows=[r for r in SUITES["ab-pi-rest"]["rows"] if r[0] == "sabi15-q8"])
 # AutomationBench into the index (user, 2026-12-28 ~12:05: "We should also stop adding more models ... we need to evaluate all
 # existing models on the benchmarks we have, ensure we can include AutomationBench in the index. That should be our main
 # priority right now"). The 00:38 analysis: every ranked row needs AutomationBench at its TOP effort (index v0.2 policy), 300/300,
