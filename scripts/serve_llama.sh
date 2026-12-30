@@ -22,6 +22,8 @@
 #   GGUF_MMPROJ     the repo's vision projector (e.g. mmproj-F16.gguf), loaded with --mmproj for image input
 #   GGUF_MMPROJ_REPO, GGUF_MMPROJ_REVISION  take GGUF_MMPROJ from this repo (at this commit) instead, for a quant whose
 #                   repo ships none (the same base model's projector, e.g. ggml-org/Muse-Glimmer-1.5-30B-GGUF)
+#   GGUF_PLE_REPO   the Hub repo GGUF_PLE is in, when not GGUF_REPO (taken at its head), e.g.
+#                   jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -115,8 +117,13 @@ if [[ -n "${GGUF_DRAFT:-}" ]]; then
   echo "Draft model: $DRAFT"
 fi
 if [[ -n "${GGUF_PLE:-}" ]]; then
-  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_PLE" --local-dir "$MODEL_DIR" >/dev/null
-  DRAFT_ARGS+=(--ple "$MODEL_DIR/$GGUF_PLE")
+  if [[ -n "${GGUF_PLE_REPO:-}" && "$GGUF_PLE_REPO" != "$GGUF_REPO" ]]; then
+    hf download "$GGUF_PLE_REPO" "$GGUF_PLE" --local-dir "$MODEL_DIR/ple" >/dev/null
+    DRAFT_ARGS+=(--ple "$MODEL_DIR/ple/$GGUF_PLE")
+  else
+    hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_PLE" --local-dir "$MODEL_DIR" >/dev/null
+    DRAFT_ARGS+=(--ple "$MODEL_DIR/$GGUF_PLE")
+  fi
   echo "PLE file: $GGUF_PLE"
 fi
 if [[ -n "${GGUF_MMPROJ:-}" && -n "${GGUF_MMPROJ_REPO:-}" ]]; then
