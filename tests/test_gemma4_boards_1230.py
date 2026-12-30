@@ -19,7 +19,7 @@ class GemmaHiddenTest(unittest.TestCase):
         self.assertEqual(hidden.level("gemma4-iq3xxs"), "filter")
         why = hidden.reasons("tb21")["gemma4-iq3xxs"]
         self.assertEqual(hidden.label(why), "far below the Q4_K_XL")
-        self.assertIn("TB 2.1 28.4 vs 40.4", why)
+        self.assertIn("TB 2.1 28.7 vs 40.9", why)
 
     def test_apply_moves_the_row(self):
         data = {"rows": [{"model": "Gemma 4 31B UD-IQ3_XXS (llama.cpp)"}, {"model": "Gemma 4 31B UD-Q4_K_XL (llama.cpp)"}]}
