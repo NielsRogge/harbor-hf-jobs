@@ -60,10 +60,10 @@ _NEMO_Q8 = (f"{LOSSLESS} checkpoint (mistralai/NemoChonk-Nano-95B-A7B-Preview): 
 BOARD[ALL]["nemo-q8"] = _NEMO_Q8
 # Gemma 4 31B (user 2026-12-30 ~12:30: "Gemma 4 can be on the plots, you determine whether it should be hidden by default or
 # not"): UD-Q4_K_XL is shown; the smaller UD-IQ3_XXS is hidden at the filter level on every board, as decided then. It scores far
-# below the Q4_K_XL (TB 2.1 28.4 vs 40.4 over 88-89 tasks; DeepSWE 0.0 over 111 graded) and its traces show quantization damage
+# below the Q4_K_XL (TB 2.1 board 28.7 over 87 graded vs 40.9 over 88, the board's 88 tasks; DeepSWE 0.0 over 111 graded) and its traces show quantization damage
 # the Q4_K_XL does not (51% failed edits vs 20%, dropped identifier letters; PLAN.md 2026-12-30 11:08). An exception to test 2's
 # direction (there the larger quant is hidden): a set decision with a label of its own (REASON_LABELS).
-_GEMMA4_IQ3 = ("Lower-scoring smaller quant (TB 2.1 28.4 vs 40.4, DeepSWE 0.0) with signs of quantization damage")
+_GEMMA4_IQ3 = ("Lower-scoring smaller quant (TB 2.1 28.7 vs 40.9, DeepSWE 0.0) with signs of quantization damage")
 BOARD[ALL]["gemma4-iq3xxs"] = _GEMMA4_IQ3
 # hidden_reason -> hidden_label for reasons that are a decision of their own (label() would not know their words)
 REASON_LABELS = {_GEMMA4_IQ3: "far below the Q4_K_XL"}
