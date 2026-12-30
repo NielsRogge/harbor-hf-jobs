@@ -19,7 +19,9 @@ class TiedTest(unittest.TestCase):
         from harbor_hf import models
         m = models.load()
         self.assertEqual(len(q.TIED_1228_ROWS), 25)  # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29)
-        self.assertEqual(len(q.TIED_1228), 165)  # 160, + 3 muse15-q5kxl, + 2 muse15-nvfp4; the 10 nemo-q8-gt-max repeats tied again
+        # 160, + 3 muse15-q5kxl, + 2 muse15-nvfp4; the 10 nemo-q8-gt-max repeats tied again; - 12 nemo-mxfp4-max repeats released
+        # (user, 2026-12-30 ~07:45)
+        self.assertEqual(len(q.TIED_1228), 153)
         self.assertEqual(len(set(q.TIED_1228)), len(q.TIED_1228))
         self.assertLessEqual(set(q.TIED_1228), set(q.OFF_KEYS))
         self.assertFalse(set(q.TIED_1228) & set(q.PRUNED_1228))
@@ -30,7 +32,8 @@ class TiedTest(unittest.TestCase):
             self.assertIn(row, [k for k, _, _ in q.SUITES[suite]["rows"]], key)
             self.assertIn(twin_base(row), q.TIED_1228_ROWS, key)
         self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228},
-                         {twin_base(r) for r in q.TIED_1228_ROWS if r not in q.EIGHTBIT_1229_ROWS})  # nemo-q8-gt-max beside nemo-q8-gt
+                         {twin_base(r) for r in q.TIED_1228_ROWS if r not in q.EIGHTBIT_1229_ROWS}
+                         - {"nemo-mxfp4"})  # nemo-q8-gt-max beside nemo-q8-gt; nemo-mxfp4-max's pending repeats released 12-30
         # the 8-bit rows (2026-12-29 ~20:40) had nothing pending: no key of theirs
         self.assertFalse([k for k in q.TIED_1228 if L.split_row(k.partition("__")[2], m)[0] in q.EIGHTBIT_1229_ROWS])
 
@@ -165,8 +168,14 @@ class LabDiversityTest(unittest.TestCase):
         self.assertNotIn("muse15meta-nvfp4", off)
 
     def test_mistral_mxfp4_stays_tied(self):
+        # the base row stays tied; its max twin (ranked in v0.3 under its own key) got its repeats back on 2026-12-30
+        # (tests/test_mxfp4rep_1230.py)
+        from scripts import build_index_json as bij
         self.assertIn("nemo-mxfp4", q.TIED_1228_ROWS)
-        self.assertIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228)
+        self.assertNotIn("nemo-mxfp4-max", q.TIED_1228_ROWS)
+        self.assertNotIn("nemo-mxfp4-max", bij.v03_off_rows())
+        self.assertNotIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228)
+        self.assertIn("ab-pi-rep2__nemo-mxfp4-max", q.TIED_1228_RELEASED)
 
     def test_magnitude_skipped(self):
         from scripts import auto_rerun as ar
