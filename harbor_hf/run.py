@@ -183,6 +183,33 @@ def _flatten(root: Path, flat: Path) -> Path:
     return flat
 
 
+def resolve_task_names(tasks: list[str], ids: list[str], benchmark_name: str) -> list[str]:
+    """The task ids that the names in `tasks` select.
+
+    A name is a task id, or a unique prefix of one: Harbor names trial dirs `<task[:32]>__<id>`, so FIX_TASKS
+    lists built from trial names or results/<job>.json keys can hold truncated names
+    (e.g. "kombu-virtual-queue-dead-letteri"). An exact id wins over a longer id it is a prefix of. A name that
+    matches no id, or several, stops the run.
+    """
+    known = TaskIds(ids)
+    out, missing, ambiguous = [], [], {}
+    for name in tasks:
+        m = known.matches(name)
+        if not m:
+            missing.append(name)
+        elif len(set(m)) > 1:
+            ambiguous[name] = sorted(set(m))
+        else:
+            if m[0] != name:
+                print(f"Task name {name!r} resolved to {m[0]!r}")
+            out.append(m[0])
+    if missing:
+        raise SystemExit(f"Tasks not found in {benchmark_name}: {sorted(missing)}")
+    if ambiguous:
+        raise SystemExit(f"Task names matching several tasks in {benchmark_name}: {ambiguous}")
+    return out
+
+
 def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path) -> tuple[Path, list[str]]:
     """Materialise the task dirs locally; returns (task_root, task ids)."""
     st = profile.source_type
@@ -193,7 +220,8 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         nested = bool(profile.source.get("nested"))
         # fnmatch's * also matches "/", so "<tdir>/*/<task>/*" finds a task at any depth.
         sub = "*/" if nested else ""
-        patterns = [f"{tdir}/{sub}{t}/**" for t in tasks] if tasks else [f"{tdir}/**"]
+        # "<task>*": a name Harbor truncated in a trial dir (see resolve_task_names) still finds its task.
+        patterns = [f"{tdir}/{sub}{t}*/**" for t in tasks] if tasks else [f"{tdir}/**"]
         snapshot_download(profile.fmt(profile.source["repo"]), repo_type=profile.source.get("repo_type", "dataset"),
                           revision=profile.revision, local_dir=dest, allow_patterns=patterns)
         root = dest / tdir
@@ -209,10 +237,8 @@ def fetch_tasks(profile: benchmark.Profile, tasks: list[str] | None, dest: Path)
         raise SystemExit(f"Unknown source type {st!r}")
     ids = sorted(p.parent.name for p in root.glob("*/task.toml"))
     if tasks:
-        missing = sorted(set(tasks) - set(ids))
-        if missing:
-            raise SystemExit(f"Tasks not found in {profile.name}: {missing}")
-        ids = [t for t in ids if t in set(tasks)]
+        wanted = set(resolve_task_names(tasks, ids, profile.name))
+        ids = [t for t in ids if t in wanted]
     print(f"Tasks: {len(ids)} in {root}")
     return root, ids
 
