@@ -79,7 +79,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # the 12-29 12:38 check, 113/113 graded): published at that check.
               # DeepSeek UD-Q2_K_XL at max (dsf-q2kxl-max; TB 2.1 run ended 12-28, DeepSWE parts + effort-dsf-deepswe-pi-dsf-q2kxl-max-fix
               # 111/113 graded, the fix ended 12-29 ~16:40): published at the 2026-12-29 18:38 check.
-              "effort-dsf-tb21-pi": {"api-dsf-max", "dsfgsq-iq1m-max", "dsf-q2kxl-max"},
+              # DeepSeek UD-IQ1_S at max (dsf-iq1s-max; DeepSWE parts effort-dsf-deepswe-pi-dsf-iq1s-max-1..4 ended 12-30 by 09:05,
+              # 112/113 graded): published at the 2026-12-30 09:38 check.
+              "effort-dsf-tb21-pi": {"api-dsf-max", "dsfgsq-iq1m-max", "dsf-q2kxl-max", "dsf-iq1s-max"},
               # Qwen4 Swift FP8 at xhigh (swift-fp8-xhigh; TB 2.1 ended 12-28, DeepSWE parts + effort-qwen4-deepswe-pi-fix2 111/113
               # graded, the fix ended 20:18): published at the 2026-12-28 21:38 check.
               "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2", "swift-fp8-xhigh"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"},
