@@ -5068,3 +5068,38 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   Unchanged: dsf-q2kxl-max attempt 2 (~01:00 Dec 31) and attempt 3 (~04:00 Dec 31); dsf-iq1s-max attempt 2 (~05:00 Dec 31).
 - v0.3 condition (a): ~Dec 31 morning. Before this change it was ~Jan 1. The tail is when the 24 split jobs get H200s, plus
   dsf-iq1s-max attempt 3, which is bounded by its original at ~13:00 Dec 31.
+
+### 2026-12-30 ~09:05 UTC: overlapping quants hidden on every board (PR #334, Space 7f2f1a1b)
+- Asks (user): ~08:35 "Let's also remove any quants that overlap from the TB4.1 leaderboard, only keep the smallest ones with the
+  best performance"; ~08:45 "I thought we already did this for all the leaderboards, like on TB 2.1 I see there are many
+  overlapping models too" (screenshot: NemoChonk UD-Q4_K_XL max and UD-Q8_K_XL max side by side on TB 2.1). Until now the tied-quant
+  rule (TIED_1228_ROWS etc.) only left rows out of index v0.3 and the queue. DeepSWE, TB 2.1, TB 4.1, AutomationBench, the v0.2
+  index and the charts still showed every quant.
+- Rule (scripts/build_leaderboard/hidden.py), one for every board, so a model shows the same quants everywhere:
+  1. index decision: every row v0.3 leaves out (build_index_json.v03_off_rows) is hidden, with its effort twins (EFFORT_BASE,
+     both directions), except TWIN_KEEP (nemo-mxfp4-max, ranked in v0.3);
+  2. per-board overlap test, only for rows the index never ranked (effort extras, the NemoChonk tools-template rows, one-board
+     rows). A larger quant of the same model (same fine-tune, effort, template) is hidden when the harbor_hf.ties paired bootstrap
+     on that board's tasks (95%, 10,000 draws) puts it tied with, or below, a smaller shown quant. The lower-effort row of a quant
+     ranked at its top effort follows the index. Hidden by the test: tcap-fp8 (all boards; its xhigh row is out of v0.3 under the
+     8-bit policy; tied with tcap-nvfp4: DeepSWE -2.3 [-11.1, +6.5], TB 2.1 +1.1 [-9.2, +11.5]), and nemo-q8-max on TB 4.1 (below
+     nemo-q4-max: -10.4 [-20.8, -1.0], 48 tasks). Kept by the test: nemo-q4 / nemo-q8 (high, tools template: q8 ahead of q4,
+     +10.4 [+2.1, +19.8]) and nemo-q4-max.
+- Hidden rows move to each file's hidden_rows (hidden_reason, hidden_from), with a "hidden" meta note. Data and scores are kept.
+  unhide() restores them for grade_results_json (regrades them) and build_index_json --base (v0.3's left-out list unchanged).
+  v0.2 composite unchanged, shown ranks renumbered. The page needed no change, because it reads rows only.
+- Published on Space 7f2f1a1b (parent 8aeb6b90): rows shown/hidden: results.json 54/109 (every harness's row of a hidden
+  quant), tb21.json 44/73, tb41.json 30/63, automationbench.json 30/57, index.json v0.2 34 ranked + 11 unranked / 73, speed.json
+  45/73. ties.json was rebuilt from the hidden index.json (34 rows). verify --only setup: 3.8 PASS (verify now counts hidden_rows
+  as kept). 3.4 FAIL is unrelated: GIT_REF 442b48d2 is on no origin branch (another session's jobs). page_check before and after:
+  ok in every view, 30 hovers confirmed, 3 not confirmed (points stacked in the frontier charts; the live page had 5 before).
+- Coordinator's choice of rule: the index decision first, so a model's rows match across boards. The stricter TB-4.1-only
+  frontier (smallest quant plus any significantly better larger one, on TB 4.1's 50 tasks) would have hidden 57 local rows,
+  including index-ranked ones such as Muse UD-Q5_K_M, Meta's NVFP4 and NemoChonk MXFP4 high. It is not applied. Its table is in
+  scratchpad tbprune/rule.out.
+- Queue: index-off rows were already off (OFF_KEYS: TIED_1228 / PRUNED_1228 / SKIP_1228). gap3-tb41-pi__qwen4ora-2p6-xhigh was
+  already off. Controller 6b34c835 at ~09:20: 147 pending, 54 live; of the specs of the 112 hidden rows, 8 completed and none
+  pending or live, so the stop list is unchanged
+  ("row muse15-nvfp4" kept).
+- Not covered: ple.json (PLE paused). The DeepSWE board's terminus-2 row "Qwen4 ThinkingCap FP8 (vLLM, xhigh)" stays shown: its
+  name maps to no queue key.
