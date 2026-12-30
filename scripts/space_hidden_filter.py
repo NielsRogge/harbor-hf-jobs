@@ -15,6 +15,9 @@ hidden_level "filter" or "removed". This patch:
   charts add only those that score at least as high as the lowest run they already show (the run menu can add the rest);
 - removes the PLE board and its chart (ple.json stays on the Space, and the table's PLE column stays).
 
+The header checkboxes moved into each chart's run menu (user ~16:40 UTC): apply scripts/space_hidden_in_menu.py after this
+patch; a fresh build runs both, in that order.
+
 The page is edited by several sessions, so this is a patch at anchors of the current index.html; each anchor must occur
 exactly as often as expected, and a page that already has the patch is left unchanged.
 

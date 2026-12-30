@@ -500,3 +500,13 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 The user lifted the Omko licence hold. Omko's CTO had confirmed in the Space discussions (2026-12-26) that a public
 leaderboard is not commercial use. `rules.OFF_ROWS` no longer blocks `omko` rows; no Omko row is queued, and new Omko rows
 still wait while new models are paused.
+
+### 2026-12-30 ~16:40 UTC: "Show hidden quants" inside the run menu (helper; Space 66fe4187)
+
+- User: "Regarding the 'Show hidden quants' toggle, I would prefer to have that within the filter menu." scripts/space_hidden_in_menu.py
+  (after space_hidden_filter.py): the header checkboxes are gone; the toggle is the first item of the run menu of every chart
+  with hidden runs (boards, table, index card and scatters), with a grey one-line reason; one shared state; the menu stays
+  open where it was after a click; the button reads "28 of 29 runs + 85 of 87 hidden" while shown; hidden runs carry a
+  "hidden" badge in the menu list. What is revealed, and which rows are hidden, is unchanged.
+- page_check.js now turns the toggle on and off from the TB 2.1 run menu. On the live page after publishing: page_check
+  (incl. hidden-menu, hidden-vs), label_overlap 40/40 and check_ab ok.
