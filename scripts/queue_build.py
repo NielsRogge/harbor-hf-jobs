@@ -72,6 +72,14 @@ def plan_parts(suite, cfg, *, only=(), tasks=None, row_tasks=None, fix=None, fin
                 continue
             parts = ceil(len(selected) / cfg["max_part"]) if cfg.get("max_part") else 1
             name = f"{cfg.get('fix_prefix', 'deepswe40-pi')}-{key}-fix"
+            if cfg.get("split_domains"):  # AutomationBench: one job per domain (<domain>.<task>), in the order they come
+                doms = list(dict.fromkeys(t.split(".")[0] for t in selected))
+                groups = [[t for t in selected if t.split(".")[0] == d] for d in doms]
+                assert all(len(g) <= cfg.get("max_part", 50) for g in groups), "a domain over max_part"
+                for i, g in enumerate(groups):
+                    suffix = f"-{i + 1}" if len(groups) > 1 else ""
+                    yield key, settings, key + suffix, name + suffix, g
+                continue
         # fix_part: number of the first part, for a second fix run that must be read after an earlier one's parts
         # (<prefix>-<row>-fix-1..4 -> -5); numbered even when there is one part.
         first = cfg.get("fix_part", 1) if fix is not None else 1

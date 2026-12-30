@@ -1150,6 +1150,19 @@ for _a in (2, 3):
 SUITES["ab-pi-rep3-fix"] = dict(SUITES["ab-pi-rep3"], fix=True, fix_prefix="ab-pi-rep3", priority=True, max_part=50,
                                 env=SUITES["ab-pi-rep3"]["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"),
                                 rows=[r for r in SUITES["ab-pi-rep3"]["rows"] if r[0] == "dsfgsq-iq1m-max"])
+# 2026-12-30 ~07:45 (user: "Yes to all"): Sabi-Noema 1.5 Q8_0's AutomationBench attempts 2 and 3 (ab-pi-rep2 job 6b32de4d, 48 h
+# limit ~22:10 12-30; ab-pi-rep3 job 6b3320ef, ~02:54 12-31) cannot finish every domain in time, and run.py uploads a domain only
+# at 50/50. Every task they finish is rebuilt from the job log (scripts/ab_from_log.py: <run>-joblog, source "job-log"); only the
+# tasks that never ran rerun here, one job per domain (split_domains: queue_build.plan_parts), as ab-pi-rest-fix: the row's
+# ab-pi-rep<n> spec (same serving, build, effort, h200, N_CONCURRENT), JOB_TIMEOUT=24h, fix tier, priority. Jobs
+# ab-pi-rep<n>-sabi15-q8-fix[-<k>], named in the joblog's summary.json (fix_runs), which build_ab_json.fix_runs reads.
+# FIX_TASKS comes from ab_from_log.py's fix_tasks.json (ab-pi-rep3-fix's also keeps dsfgsq-iq1m-max's hr: an hr-only fix is
+# one job, ab-pi-rep3-dsfgsq-iq1m-max-fix, as before).
+SUITES["ab-pi-rep2-fix"] = dict(SUITES["ab-pi-rep2"], fix=True, fix_prefix="ab-pi-rep2", priority=True, max_part=50,
+                                split_domains=True, env=SUITES["ab-pi-rep2"]["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"),
+                                rows=[r for r in SUITES["ab-pi-rep2"]["rows"] if r[0] == "sabi15-q8"])
+SUITES["ab-pi-rep3-fix"].update(split_domains=True, rows=SUITES["ab-pi-rep3-fix"]["rows"]
+                                + [r for r in SUITES["ab-pi-rep3"]["rows"] if r[0] == "sabi15-q8"])
 # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
 # gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
 SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])

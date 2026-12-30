@@ -4914,3 +4914,24 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   should finish (~22:30), the rest will not.
 - NEXT CHECK: dsf-iq1s-max max row (effort DeepSWE parts); sabi15-q8 attempt 1 fixes; dsfgsq-iq1m-max rep3 hr pace; ud35 TB 4.1
   low-score check; Sabi rep2 at its 22:10 limit.
+
+### 2026-12-30 ~08:00 UTC: Sabi AutomationBench attempts 2-3 rebuilt from the job logs (helper; user "Yes to all" ~07:45)
+
+- ab-pi-rep2-sabi15-q8 (6b32de4d, 48 h limit ~22:10 12-30) and ab-pi-rep3-sabi15-q8 (6b3320ef, ~02:54 12-31) cannot finish every
+  domain, and run.py uploads a domain only at 50/50. Every finished task is in the job log (ab_pi.py's TASK line: task, partial
+  credit, passed, steps, tool calls, compactions, last stop reason): enough for the index (pass/fail per task). Not in the log:
+  token counts, model time, the full stop-reason list (null in the rebuild; only the attempt-1 board reads those).
+- New scripts/ab_from_log.py: the finished tasks of the domains the run never uploaded -> <run>-joblog/attempt-1/ (slim
+  <domain>.json, every task "source": "job-log"; summary.json with source job-log, the verified subset and revision, the tasks that
+  never ran per domain, and the fix runs for them; the raw log as job-log.txt.gz). Never writes into the run's folder, refuses to
+  overwrite an existing joblog, private OpenEvals dataset only.
+- build_ab_json.FIX_RUNS[sabi15-q8][2/3] = the joblog; fix_runs(local=...) appends the fix runs its summary names, so
+  build_index_json.ab_attempts counts the attempt at uploaded + log-rebuilt + fix-run tasks = 300/300 (uploaded results win; an
+  attempt with nothing uploaded counts through its joblog).
+- Fix suites ab-pi-rep2-fix (new) and ab-pi-rep3-fix (+ sabi15-q8): the row's ab-pi-rep<n> spec, JOB_TIMEOUT 24h, fix tier,
+  priority, one job per domain (queue_build split_domains): jobs ab-pi-rep<n>-sabi15-q8-fix-<k>. Only tasks that never ran.
+- Runbook (after each job ends; refuses while it runs): $S/sabi_rebuild/run_after_end.sh 6b32de4d07e612fe866f4d4f 2 and
+  $S/sabi_rebuild/run_after_end.sh 6b3320ef07e612fe866fa66a 3: saves the log, rebuilds and uploads the joblog, writes
+  $S/sabi_rebuild/fix_rep<n>.json (rep3's keeps dsfgsq-iq1m-max's hr) and prints the queue build for the swap owner
+  (FIX_TASKS=... python scripts/gpu_queue.py build ab-pi-rep<n>-fix). Linear projection at 08:00: ~200 tasks rebuilt and ~45-50
+  rerun per attempt (operations may upload on its own).

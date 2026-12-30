@@ -154,7 +154,7 @@ class FixRunsByAttemptTest(unittest.TestCase):
 
     def test_fix_runs_lookup(self):
         self.assertEqual(ab.fix_runs(ROW), [f"{ORIG}-fix-{i}" for i in range(1, 6)])
-        self.assertEqual(ab.fix_runs(ROW, 2), [])
+        self.assertEqual(ab.fix_runs(ROW, 2), [f"ab-pi-rep2-{ROW}-joblog"])  # 2026-12-30: job-log rebuilds (test_ab_from_log)
         self.assertEqual(ab.fix_runs(ROW3), [])
         self.assertEqual(ab.fix_runs(ROW3, 3), [FIX3])
 
@@ -223,7 +223,8 @@ class Rep3FixSuiteTest(unittest.TestCase):
         self.assertTrue(cfg["fix"] and cfg["priority"])
         self.assertEqual(cfg["env"], rep3["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"))
         self.assertIn("JOB_TIMEOUT=24h", cfg["env"])
-        self.assertEqual(cfg["rows"], [r for r in rep3["rows"] if r[0] == ROW3])
+        # + sabi15-q8 (2026-12-30: attempt 3's job-log rebuild fix runs, test_ab_from_log)
+        self.assertEqual(cfg["rows"], [r for r in rep3["rows"] if r[0] in (ROW3, ROW)])
         self.assertTrue(cfg["rows"][0][1].endswith("N_CONCURRENT=6"))  # the ab-pi-rep3 spec's slots, unchanged
         hr = [f"hr.t{i:02d}" for i in range(50)]
         parts = list(qb.plan_parts("ab-pi-rep3-fix", cfg, fix={ROW3: hr}))
