@@ -67,7 +67,7 @@ class ApiTb41TopTest(unittest.TestCase):
 
     def test_board_gated(self):
         self.assertIn("apitop-tb41-pi", runs.BOARDS["tb41"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["apitop-tb41-pi"], set())
+        self.assertEqual(runs.SUITE_ROWS["apitop-tb41-pi"], {"api-dsf-max", "api-nemoflash-preview"})  # published 12-30 15:38
         self.assertEqual(runs.BOARDS["tb41"]["repeats"]("api-dsf-max", 2), "rep2-tb41-pi-api-dsf-max")
 
     def test_verify_exceptions(self):
