@@ -5,10 +5,11 @@
 //    so marks are found by their __data__, not by table rows).
 // 2. "Download image" on each chart card (desktop light): the canvas text drawn into the PNG must not contain the card's
 //    description paragraphs (title, key and source line only).
-// 3. Hidden quants (desktop light, when the page has the "Show hidden quants" toggle): turn it on, hover a revealed chart mark
+// 3. Hidden quants (desktop light, when the page has the "Show hidden quants" toggle in its run menus): open the TB 2.1
+//    board's run menu, turn the toggle on there (the menu must stay open and its button count the hidden runs), hover a revealed chart mark
 //    whose row has hidden_vs (scripts/build_leaderboard/hidden.py) and require its card to say "Hidden by default (...): Not
 //    better than <row>" or "Worse than <row>" with the "95% CI"; every table badge of such a row must carry the same sentence.
-//    Then turn the toggle off again. Screenshot SHOT_DIR/hidden-vs-card.png.
+//    Then turn the toggle off again from the same menu. Screenshot SHOT_DIR/hidden-vs-card.png.
 // Exit 1 on any failure. Screenshots go to SHOT_DIR if given.
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -71,8 +72,25 @@ const { chromium, devices } = require('playwright');
       console.log('download', bad ? 'FAIL' : 'ok', 'cards exported', dl, 'strings drawn', drawnN, 'descriptions checked', descN,
                   'description text in image', JSON.stringify(leaks.slice(0, 5)));
     }
-    if (name === 'desktop-light' && await p.evaluate(() => !!(window.dash && window.dash.setHidden && document.querySelector('.ds-hidtoggle')))) {
-      await p.evaluate(() => window.dash.setHidden(true)); await p.waitForTimeout(2500);
+    // The toggle lives at the top of each chart's run menu (scripts/space_hidden_in_menu.py): open the TB 2.1 board's menu
+    // (or the first menu that has it), click it, check the menu is still open and the button counts the hidden runs.
+    const hidMenu = async (on) => {
+      const host = await p.evaluate(() => { const h = document.querySelector('.ds-pick[data-for="lbTb21"] .ds-phid') ? document.querySelector('.ds-pick[data-for="lbTb21"]') : (document.querySelector('.ds-pick .ds-phid') || {}).closest?.('.ds-pick'); return h ? h.dataset.for : null; });
+      if (!host) return 'no menu with the toggle';
+      const btn = p.locator(`.ds-pick[data-for="${host}"] .ds-pbtn`);
+      await btn.scrollIntoViewIfNeeded(); await btn.click(); await p.waitForTimeout(300);
+      const cb = p.locator(`.ds-pick[data-for="${host}"] .ds-phid input`);
+      if (!(await cb.isVisible())) return 'toggle not visible in the open menu';
+      if ((await cb.isChecked()) !== on) await cb.click();
+      await p.waitForTimeout(on ? 2500 : 1500);
+      const st = await p.evaluate((h) => ({on: window.dsShowHidden, open: !document.querySelector(`.ds-pick[data-for="${h}"] .ds-ppanel`).hidden, label: document.querySelector(`.ds-pick[data-for="${h}"] .ds-pbtn`).innerText}), host);
+      await p.mouse.click(2, 2); await p.waitForTimeout(200);
+      if (st.on !== on || !st.open || /hidden/.test(st.label) !== on) return 'after the click: ' + JSON.stringify(st);
+      return '';
+    };
+    if (name === 'desktop-light' && await p.evaluate(() => !!(window.dash && window.dash.setHidden && document.querySelector('.ds-phid')))) {
+      const herr = await hidMenu(true);
+      if (herr) { fails++; console.log('hidden-menu FAIL', herr); } else console.log('hidden-menu ok', 'toggle in the run menu turned on, menu still open, button counts hidden runs');
       const hv = await p.evaluate(() => { const out = []; const seen = {};
         document.querySelectorAll('[data-draw] svg *').forEach((e, i) => { const d = e.__data__; const r = d && (d.hidden_vs ? d : d.r);
           if (r && r._hid && r.hidden_vs && ['circle', 'rect', 'path'].includes(e.tagName) && !seen[r.model]) {
@@ -91,13 +109,14 @@ const { chromium, devices } = require('playwright');
         } else if (card) hbad.push(m + ':' + card.slice(0, 80));
         await p.mouse.move(1, 1);
       }
-      const badges = await p.evaluate(() => [...document.querySelectorAll('.ds-hidbadge')].map(b => b.title));
+      const badges = await p.evaluate(() => [...document.querySelectorAll('.ds-table .ds-hidbadge, .ds-rc .ds-hidbadge')].map(b => b.title));
       const vsBadges = badges.filter(x => /^(Not better than|Worse than) /.test(x));
       const hfail = hv.length > 0 && hok === 0;
       if (hfail) fails++;
       console.log('hidden-vs', hfail ? 'FAIL' : 'ok', 'revealed marks with hidden_vs', hv.length, 'card confirmed', hok,
                   JSON.stringify(hbad.slice(0, 3)), 'table badges', badges.length, 'with the comparison', vsBadges.length);
-      await p.evaluate(() => window.dash.setHidden(false)); await p.waitForTimeout(1500);
+      const herr2 = await hidMenu(false);
+      if (herr2) { fails++; console.log('hidden-menu off FAIL', herr2); }
     }
     if (shots) await p.screenshot({path: `${shots}/${name}.png`});
     await ctx.close();
