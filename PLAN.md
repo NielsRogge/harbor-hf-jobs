@@ -590,3 +590,27 @@ still wait while new models are paused.
 - serve_llama.sh never picks a `mtp-*` sidecar as the model file (ggml-org ships mtp-<model>-MXFP4.gguf next to the shards).
 - Folded the stop-list key `rep3-tb41-pi__dsf-iq1s` into OFF_KEYS. verify ignores other sessions' PerceptionBench jobs
   (label perceptionbench=1 / BENCHMARK=perceptionbench) as evals (2.5 and the AutomationBench checks); never touch them.
+
+### 2026-12-30 ~18:15 UTC: Ora 2.5bpw v2 row queued in code, swap left to the combined swap (helper; PR #373)
+
+- User ~17:30: "Run the Ora 2.5bpw v2 rerun for #125". Ora replaced Muse-Glimmer-1.5-30B-Ora-2.5bpw.gguf under the same name:
+  old 58f7004c (2026-12-22 13:08, 8,878,685,888 bytes, sha256 4d89510f), v2 a3a81973 (2026-12-28 10:09, "fix agentic tool-call
+  aborts", 8,878,616,000 bytes, sha256 491b53f9). 3.1bpw unchanged.
+- muse15ora-2p5 was unpinned. Job logs (MODEL_REVISION): DeepSWE attempts 1-3, TB 2.1 attempts 1-2, TB 4.1 and AutomationBench
+  attempt 1 on 58f7004c; TB 2.1 attempt 3 (rep3-tb21-pi 6b3343a3, 12-29 05:22) and AutomationBench attempts 2-3 (ab-pi-rep2
+  6b33cafd, ab-pi-rep3 6b33fb52) on a3a81973. So its published TB 2.1 (3 attempts) and its v0.3 AB mix both files. Scores left as
+  they are; reattributing those runs to the v2 row is the user's call.
+- PR #373 (bd1cc50f): muse15ora-2p5 pinned to 58f7004c (its completed specs never relaunch: keyed by queue label);
+  muse15ora-2p5v2 ("Muse-Glimmer-1.5-30B Ora 2.5bpw v2") at a3a81973, same engine/sampling/slots/flavor (rtx-pro-6000), xhigh;
+  check_template keep; tier "ora2" (ora2-deepswe-pi 4 parts, ora2-tb21-pi with prebench, ab-pi-ora2) right after ud35, before
+  AB coverage; rules.ORA2_ROWS/ORA2_SUITES; runs.SUITE_ROWS["ora2-tb21-pi"] empty (publish by adding the row once DeepSWE >= 110/113
+  graded and TB 2.1 >= 85/88); LEADERBOARD_RULES "pinned weights". Viz key needed at publish (file 8.88 GB, min memory as the old row).
+- Row note for the next publish: `python3 scripts/space_ora_v2_note.py IN.html OUT.html` (DS_ROW_NOTES on the old row only).
+- Swap NOT done here (coordinator: one combined swap with the NemoChonk-Flash / Gemma 4 26B rows). Built and dry-run:
+  `$S/swap_ora2_1230_run.sh` -> `$S/swap_ora2_1230.sh` (copies of swap_c1708_1230*, all checks kept; ora2 build/submit block,
+  every submit-list view drops the ora2 suites, ora2 post check). STOP_BEFORE_SUBMIT at 18:13 on main 6a44a6ab: all checks passed.
+  `$S/rebuild_submit_wt.sh` now carries the two `# ora2` build lines and the ora2 suites after ab-pi-ud35 (backup .bak-ora2).
+  The combined swap must build on swap_ora2_1230*.sh and still fold "key rep3-tb41-pi__dsf-iq1s" into OFF_KEYS.
+- ETA once swapped (old row's runtimes: DeepSWE parts 3.7-5.8 h, TB 2.1 8-9 h, AB 4-5 h; 6 x 1 GPU, first non-priority RTX work,
+  H200 spill possible): start within ~0.5-2 h of the swap; AB ~+5 h, DeepSWE ~+6 h, TB 2.1 ~+9-10 h. Swapped ~19:00 -> done ~04:00-06:00
+  Dec 31, one attempt per benchmark (provisional, no AB attempts 2-3).
