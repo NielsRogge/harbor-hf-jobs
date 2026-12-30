@@ -3,6 +3,7 @@ import unittest
 
 from scripts import queue_suites as q
 from scripts.build_leaderboard import runs
+from scripts.build_leaderboard.models import describe
 from scripts.queue_build import plan_parts
 from scripts.verify import logic, rules
 
@@ -40,13 +41,29 @@ class ApiTb41TopTest(unittest.TestCase):
                 self.assertNotIn("JOB_FLAVOR", e)
 
     def test_same_provider_effort_requests_as_ranked_specs(self):
-        self.assertEqual(env_of("apitop-tb41-pi", "api-dsf-max")["N_CONCURRENT"], "4")
         self.assertEqual(env_of("apitop-tb41-pi", "api-dsf-max")["REASONING_EFFORT"], "max")
-        self.assertEqual(env_of("apitop-tb41-pi", "api-dsf-max")["PROVIDER"],
-                         env_of("rq-rep2dsf-tb21-pi", "api-dsf-max")["PROVIDER"])
         self.assertEqual(env_of("apitop-tb41-pi", "api-nemoflash-preview"), env_of("nfp-tb21-pi", "api-nemoflash-preview"))
         self.assertEqual(env_of("apitop-tb41-pi", "api-qwen4-xhigh2"), env_of("effort-qwen4-tb21-pi", "api-qwen4-xhigh2"))
         self.assertEqual(env_of("rep2apitop-tb41-pi", "api-glm54"), env_of("gap-tb41-pi", "api-glm54"))
+
+    def test_dsf_on_primeintellect_as_automationbench(self):
+        # user 2026-12-30 ~09:55 UTC: api-dsf-max's TB 4.1 attempts 1-3 via primeintellect, as its AutomationBench runs
+        for s in ("apitop-tb41-pi", "rep2apitop-tb41-pi", "rep3apitop-tb41-pi"):
+            row = dict((k, st) for k, st, _ in q.SUITES[s]["rows"])["api-dsf-max"]
+            for tok in ("PROVIDER", "PRICE_IN", "PRICE_OUT", "N_CONCURRENT", "MODEL_ID", "REASONING_EFFORT"):
+                self.assertEqual(row.count(f"{tok}="), 1, (s, tok))  # one value each, no shadowed token
+            e, ab = env_of(s, "api-dsf-max"), env_of("ab-pi-api", "api-dsf-max")
+            for k in ("MODEL_ID", "PROVIDER", "PRICE_IN", "PRICE_OUT", "N_CONCURRENT", "REASONING_EFFORT"):
+                self.assertEqual(e[k], ab[k], (s, k))
+            self.assertEqual((e["PROVIDER"], e["N_CONCURRENT"], e["REASONING_EFFORT"]), ("primeintellect", "6", "max"))
+            self.assertEqual(q.parse_settings(q.SUITES[s]["env"])["AGENT"], "pi")
+        # its DeepSWE / TB 2.1 specs keep inferact-vllm
+        self.assertEqual(env_of("rq-rep2dsf-tb21-pi", "api-dsf-max")["PROVIDER"], "inferact-vllm")
+        e = [x for x in runs.suite_entries("apitop-tb41-pi") if x["key"] == "api-dsf-max"][0]
+        r = describe("api-dsf-max", e)
+        self.assertEqual(r["serving"], "PrimeIntellect via HF router")
+        self.assertEqual(r["reasoning_effort"], "max")
+        self.assertEqual(e["flavor"], "cpu-basic")
 
     def test_board_gated(self):
         self.assertIn("apitop-tb41-pi", runs.BOARDS["tb41"]["suites"])
