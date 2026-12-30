@@ -118,6 +118,10 @@ TOP30_EXCEPTIONS = {
     # TB 4.1 attempts 2 and 3 of dsfgsq-iq1m, whose max twin is ranked in the top 30 (2026-12-29 15:38 check, H200 filler in
     # the TB 4.1 stage; scripts/queue_suites.py REPEAT_TB41_FILL): a lower-effort row whose top-effort twin is in the top 30.
     "rep2b-tb41-pi": "top30-base", "rep3b-tb41-pi": "top30-base",
+    # TB 4.1 attempts 1-3 for the top API rows at top effort (user, 2026-12-30 ~08:15: "can we benchmark the top API models we
+    # have on TB 4.1 too?"; scripts/queue_suites.py APITOP_TB41 / APITOP_TB41_REPS). CPU only.
+    "apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"),
+    **{f"rep{a}apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2") for a in (2, 3)},
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {

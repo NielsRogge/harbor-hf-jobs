@@ -1388,6 +1388,32 @@ for _a in (2, 3):
     SUITES[f"rep{_a}nfp-deepswe-pi-fix"] = dict(SUITES[f"rep{_a}nfp-deepswe-pi"], fix=True, fix_prefix=f"rep{_a}-deepswe-pi",
                                                row_tasks=False, max_part=29)
     SUITES[f"rep{_a}nfp-tb21-pi-fix"] = dict(SUITES[f"rep{_a}nfp-tb21-pi"], fix=True, fix_prefix=f"rep{_a}-tb21-pi")
+# TB 4.1 for the top API rows at their top effort (user, 2026-12-30 ~08:15: "can we benchmark the top API models we have on TB
+# 4.1 too?"). TB 4.1 is not in index v0.3: these are board rows only. Three attempts each, as the index's benchmarks. Rows:
+# api-dsf-max (DeepSeek API, max), api-nemoflash-preview (Mistral 5 Flash Preview, max), api-glm54 (GLM-5.4, max: attempt 1 is
+# gap-tb41-pi-api-glm54, on the board) and api-qwen4-xhigh2 (Qwen4 API, xhigh). Inkling (index #52) is left out. Same model,
+# provider, prices and effort as the rows' ranked TB 2.1 / DeepSWE specs (models.yaml); requests per job as there: 16, except
+# api-dsf-max at 4 (its TB 2.1 / DeepSWE repeats and fixes; 16 hit inferact-vllm 429s). TB 4.1 terms as rep3-tb41-pi (the
+# 50-task subset, Pi, 1x agent limits, JOB_TIMEOUT 48h). cpu-basic orchestrators, launched by hand from the built specs
+# (gpu_queue.launch on queue/<suite>.json), NOT in any controller's queue: no GPU. Mistral's guardrail refusals on security tasks
+# count as model failures (as on TB 2.1). Jobs: apitop-tb41-pi-<row> (attempt 1), rep<n>-tb41-pi-<row> (attempts 2-3, read by
+# scripts/build_tb_json.py through runs.BOARDS["tb41"]["repeats"]). Budget: $200 for the request at router list prices, so
+# rows go only as far as the measured spend allows (PLAN.md 2026-12-30 ~08:30).
+APITOP_TB41 = ["api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"]  # attempt 1 (index order)
+APITOP_TB41_REPS = ["api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2"]  # attempts 2-3 (index order)
+APITOP_TB41_NC = {"api-dsf-max": 4}
+
+
+def _apitop_settings(key, settings):
+    nc = APITOP_TB41_NC.get(key)
+    return re.sub(r"N_CONCURRENT=\d+", f"N_CONCURRENT={nc}", settings) if nc else settings
+
+
+SUITES["apitop-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False,
+                                rows=[(k, _apitop_settings(k, s), 1) for k, s, _ in models.rows(*APITOP_TB41)])
+for _a in (2, 3):
+    SUITES[f"rep{_a}apitop-tb41-pi"] = dict(SUITES["apitop-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
+                                           rows=[(k, _apitop_settings(k, s), 1) for k, s, _ in models.rows(*APITOP_TB41_REPS)])
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
