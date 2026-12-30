@@ -66,6 +66,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   Exception (user request, 2026-12-29 ~18:15): the new rows `rules.NEW1229_ROWS` (ISTA-DASLab Hy4.1-flash GSQ-RCO IQ2_XXS / IQ2_S
   `hy41gsq-*`, Unsloth Gemma 4 31B UD-Q4_K_XL / UD-IQ3_XXS `gemma4-*`): AutomationBench attempt 1 (`ab-pi-new1229`) is approved
   while unranked. Their tier `new1229` (DeepSWE + TB 2.1 + AB attempt 1) is LAST in `rules.QUEUE_ORDER`; TB 4.1 only by 2.3.
+  Exception (user request, 2026-12-30 ~17:30, Space discussion #125): Ora's 2.5bpw v2 file (`rules.ORA2_ROWS`,
+  `muse15ora-2p5v2`, pinned to a3a81973; Ora replaced the file under the same name on 2026-12-28): AutomationBench attempt 1
+  (`ab-pi-ora2`) is approved while unranked. Its tier `ora2` (DeepSWE + TB 2.1 + AB attempt 1) comes right after `ud35`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -88,7 +91,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
 - **Queue order** (2026-12-28 ~13:35, ~17:40; 2026-12-29 ~17:15, `rules.QUEUE_ORDER`): fix suites (not TB 4.1) > ud35
-  (Unsloth v3.5 Qwen4 first attempts) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
+  (Unsloth v3.5 Qwen4 first attempts) > ora2 (Ora 2.5bpw v2, 2026-12-30 ~17:30) > AutomationBench coverage at top effort (ab-pi-top30 / -frontier / -rest / -api) >
   ab-pi-eff > ab-pi-rep2 > ab-pi-rep3 > effort reruns (effort-nemo > -dsf > -qwen4 > -inkling) > DeepSWE + TB 2.1 repeats
   (rep2/rep3, rep{2,3}top) > all TB 4.1 > requests (rq-*) > new1229 (the rows requested 2026-12-29 ~18:15, "after
   everything queued now"; their probe suite `n1229-probe` is in no tier). Since 2026-12-29 ~17:15 ("Option 2 sounds good") AutomationBench

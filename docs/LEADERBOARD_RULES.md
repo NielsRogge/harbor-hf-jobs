@@ -145,9 +145,12 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 - **Repeats only for the top 30** of the index (2026-12-25 20:40; the v0.3 preview's top 30 since PR #318). A row that
   fell to #31-35 after its repeats were queued keeps them (they decide whether it belongs); at #36 or lower its pending
   repeats are deferred (2026-12-27 12:04). User-approved exceptions are in `rules.TOP30_EXCEPTIONS`.
-- **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > AutomationBench
-  coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
+- **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > Ora 2.5bpw v2
+  (`ora2`, user 2026-12-30 ~17:30) > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the rows added 2026-12-29 (new1229). Deferred specs launch last.
+- **Pinned weights**: a row runs one revision of its repo (`GGUF_REVISION` / `VLLM_REVISION`). When a publisher replaces a
+  file under the same name, the old row is pinned to the revision it was evaluated on and the new file gets its own row
+  (user 2026-12-30 ~17:30, Space discussion #125: Ora 2.5bpw `muse15ora-2p5` at 58f7004c, `muse15ora-2p5v2` at a3a81973).
 - New engines get a probe first (8 TB 2.1 tasks + tok/s; pass at >= ~20 tok/s per request with 4 in flight). More than
   ~300 GPU-h queued for one row needs the user's OK. Never touch what the user paused (PLE).
 

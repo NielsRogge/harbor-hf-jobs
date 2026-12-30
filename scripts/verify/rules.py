@@ -140,6 +140,10 @@ UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
 NEW1229_ROWS = {k: "new row: user request 2026-12-29 ~18:15" for k in ("hy41gsq-iq2xxs", "hy41gsq-iq2s", "gemma4-q4kxl",
                                                                         "gemma4-iq3xxs")}
 NEW1229_SUITES = ("ab-pi-new1229",)
+# Ora 2.5bpw v2 (user request 2026-12-30 ~17:30, Space discussion #125; scripts/queue_suites.py ORA2_ROWS): its AutomationBench
+# attempt 1 (ab-pi-ora2) is user-approved while it is unranked (2.2). Tier "ora2" comes right after "ud35" in QUEUE_ORDER.
+ORA2_ROWS = {"muse15ora-2p5v2": "Ora 2.5bpw v2 (file replaced 2026-12-28): user request 2026-12-30 ~17:30, discussion #125"}
+ORA2_SUITES = ("ab-pi-ora2",)
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -188,12 +192,16 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
+               ("ora2", r"^(ora2-(deepswe|tb21)-pi|ab-pi-ora2)$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
                ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"tb41"), ("requests", r"^rq-"),
                ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"))
+# "ora2" (user, 2026-12-30 ~17:30: "Run the Ora 2.5bpw v2 rerun for #125"): muse15ora-2p5v2's DeepSWE + TB 2.1 first attempts
+# and AutomationBench attempt 1, right after "ud35" and ahead of AutomationBench coverage, ab-pi-eff and ab-pi-rep2/3 (the
+# AutomationBench attempts already running keep their GPUs).
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.

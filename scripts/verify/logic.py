@@ -391,6 +391,8 @@ def top30_exception(suite: str, row: str, ranked: list[str] | None = None) -> st
         return f"{suite}: {R.UD35_ROWS[row]}"
     if suite in R.NEW1229_SUITES and row in R.NEW1229_ROWS:
         return f"{suite}: {R.NEW1229_ROWS[row]}"
+    if suite in R.ORA2_SUITES and row in R.ORA2_ROWS:
+        return f"{suite}: {R.ORA2_ROWS[row]}"
     if suite in R.AB_REP_1230_SUITES and row in R.AB_REP_1230_ROWS:
         return f"{suite}: {R.AB_REP_1230_ROWS[row]}"
     for s, rows in R.TOP30_EXCEPTIONS.items():
