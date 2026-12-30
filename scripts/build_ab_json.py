@@ -77,6 +77,21 @@ FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 
             "dsf-iq1s-max": {3: [f"ab-pi-rep3-dsf-iq1s-max-fix-{i}" for i in (1, 2)]},
             **{k: {a: [f"ab-pi-rep{a}-split-{k}-fix-{i}" for i in range(1, 7)] for a in (2, 3)} for k in AB_SPLIT_ROWS}}
 
+# AutomationBench runs moved between rows, by attempt: {row key: {attempt: [run folders]}}; an attempt not listed is read as
+# usual (attempt 1: RUNS or <suite>-<row>; n >= 2: ab-pi-rep<n>-<row>), an empty list reads nothing. 2026-12-30 ~21:40 (user
+# ~21:15, "Yes to both"; Space discussion #125): job logs show the old Ora 2.5bpw row's attempts 2 and 3 (ab-pi-rep2 job
+# 6b33cafd, ab-pi-rep3 job 6b33fb52, 12-29) downloaded the v2 file (a3a81973), not the 58f7004c file the row is pinned to. They
+# move to muse15ora-2p5v2 as its attempts 1 and 2; its own ab-pi-ora2 run becomes its attempt 3. The old row keeps attempt 1
+# (ab-pi-frontier-muse15ora-2p5). The TB 2.1 counterpart is runs.TB21_ATTEMPT_RUNS.
+ATTEMPT_RUNS = {"muse15ora-2p5": {2: [], 3: []},
+                "muse15ora-2p5v2": {1: ["ab-pi-rep2-muse15ora-2p5"], 2: ["ab-pi-rep3-muse15ora-2p5"],
+                                    3: ["ab-pi-ora2-muse15ora-2p5v2"]}}
+
+
+def attempt_runs(key: str, attempt: int) -> list[str] | None:
+    """The run folders of a row's attempt moved by ATTEMPT_RUNS, else None (read as usual)."""
+    return ATTEMPT_RUNS.get(key, {}).get(attempt)
+
 
 def fix_runs(key: str, attempt: int = 1, local: Path | None = None) -> list[str]:
     """The FIX_RUNS of a row's AutomationBench attempt, in the order they apply. With `local`, each job-log rebuild
@@ -157,7 +172,8 @@ def rows_spec(extra: bool = True):
             for e in suite_entries(suite):
                 if e["key"] not in have and e["key"] not in HOLD_ROWS and e["key"] in SUITE_ROWS.get(suite, {e["key"]}):
                     have.add(e["key"])
-                    out.append((e["key"], dict(e, extra=True), [f"{suite}-{e['key']}"] + fix_runs(e["key"])))
+                    first = attempt_runs(e["key"], 1) or [f"{suite}-{e['key']}"]
+                    out.append((e["key"], dict(e, extra=True), first + fix_runs(e["key"])))
     return out
 
 

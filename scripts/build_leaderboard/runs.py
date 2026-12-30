@@ -79,7 +79,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # (nemo-q4-gt-max; TB 2.1 88/88 after effort-nemo-tb21-pi-fix, DeepSWE parts ended by 08:08, 110/113 graded):
               # published at the 2026-12-28 09:38 check. NemoChonk UD-Q8_K_XL at max (nemo-q8-gt-max; TB 2.1 89/89, DeepSWE parts
               # + effort-nemo-deepswe-pi-fix 113/113 graded): published at the 2026-12-28 15:38 check.
-              "effort-nemo-tb21-pi": {"nemo-mxfp4-max", "nemo-q4-gt-max", "nemo-q8-gt-max"},
+              # 2026-12-30 ~21:40 (user ~21:15, provisional rows; queue_suites PROV_1230_ROWS): NemoChonk GSQ-RCO IQ2_XXS at max
+              # (nemogsq-iq2xxs-max; DeepSWE 112/112/110 graded, TB 2.1 88/88/87 over three attempts, AutomationBench 3 at max) was
+              # never added: it joins here and replaces the provisional nemogsq-iq2xxs (high) when the next check publishes.
+              "effort-nemo-tb21-pi": {"nemo-mxfp4-max", "nemo-q4-gt-max", "nemo-q8-gt-max", "nemogsq-iq2xxs-max"},
               # DeepSeek GSQ-RCO IQ1_M at max (dsfgsq-iq1m-max; TB 2.1 run launched 12-28 17:48, 86/88 scored; DeepSWE parts ended by
               # the 12-29 12:38 check, 113/113 graded): published at that check.
               # DeepSeek UD-Q2_K_XL at max (dsf-q2kxl-max; TB 2.1 run ended 12-28, DeepSWE parts + effort-dsf-deepswe-pi-dsf-q2kxl-max-fix
@@ -89,7 +92,12 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "effort-dsf-tb21-pi": {"api-dsf-max", "dsfgsq-iq1m-max", "dsf-q2kxl-max", "dsf-iq1s-max"},
               # Qwen4 Swift FP8 at xhigh (swift-fp8-xhigh; TB 2.1 ended 12-28, DeepSWE parts + effort-qwen4-deepswe-pi-fix2 111/113
               # graded, the fix ended 20:18): published at the 2026-12-28 21:38 check.
-              "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2", "swift-fp8-xhigh"}, "effort-inkling-tb21-pi": {"api-inkling-xhigh"},
+              # 2026-12-30 ~21:40 (user ~21:15, provisional rows; queue_suites PROV_1230_ROWS): Inkling 2 Mini UD-Q4_K_XL at xhigh
+              # (inkling-q4-xhigh; attempt 1 DeepSWE 110/113 graded, TB 2.1 88/88; attempts 2-3 queued as rep{2,3}prov-*) joins and
+              # replaces the provisional inkling-q4 (high) when the next check publishes. Qwen4 NVFP4 at xhigh (nvfp4-xhigh) waits
+              # for its DeepSWE attempt-1 fix (108/113 graded; prov1230-deepswe-pi-a1): the check that sees >= 110 adds it.
+              "effort-qwen4-tb21-pi": {"api-qwen4-xhigh2", "swift-fp8-xhigh"},
+              "effort-inkling-tb21-pi": {"api-inkling-xhigh", "inkling-q4-xhigh"},
               # Unsloth Dynamic v3.5 Qwen4 quants (queued 2026-12-28 ~18:00, user request): rows join as each is published.
               # UD-IQ2_XS: TB 2.1 ended 2026-12-29 ~12:00 (89/89 scored), DeepSWE 110/113 graded: published at the 12:38 check.
               # UD-IQ3_S (DeepSWE 111/113 graded with ud35-deepswe-pi-qwen4ud35-iq3s-fix, ended ~14:35) and UD-Q4_K_XL (DeepSWE
@@ -190,9 +198,25 @@ def queue_rows(cfg):
     return out
 
 
+# TB 2.1 runs moved between rows, by attempt: {row key: {attempt: [run names, in scoring order]}}; an attempt not listed is read
+# as usual, an empty list reads nothing. 2026-12-30 ~21:40 (user ~21:15, "Yes to both"; Space discussion #125): job logs show
+# that the old Ora 2.5bpw row's TB 2.1 attempt 3 (rep3-tb21-pi-muse15ora-2p5, job 6b3343a3, 12-29 05:22) downloaded the v2 file
+# (a3a81973), not the 58f7004c file the row is pinned to. It moves to muse15ora-2p5v2 as that row's attempt 1; the v2 row's own
+# ora2-tb21-pi run becomes its attempt 2, and a later rep3-tb21-pi-muse15ora-2p5v2 its attempt 3. The old row keeps attempts 1-2.
+# The AutomationBench counterpart is build_ab_json.ATTEMPT_RUNS.
+TB21_ATTEMPT_RUNS = {
+    "muse15ora-2p5": {3: []},
+    "muse15ora-2p5v2": {1: ["rep3-tb21-pi-muse15ora-2p5", "rep3-tb21-pi-muse15ora-2p5-fix"],
+                        2: ["ora2-tb21-pi-muse15ora-2p5v2", "ora2-tb21-pi-muse15ora-2p5v2-fix"],
+                        3: ["rep3-tb21-pi-muse15ora-2p5v2", "rep3-tb21-pi-muse15ora-2p5v2-fix"]},
+}
+
+
 def first_attempt_runs(board, key, first):
     """Names of the runs that make up a row's first attempt, in scoring order (the last run that scored a task
     wins). Not every name exists for every row."""
+    if board == "tb21" and 1 in TB21_ATTEMPT_RUNS.get(key, {}):
+        return list(TB21_ATTEMPT_RUNS[key][1])
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
     if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
@@ -241,6 +265,8 @@ def deepswe_runs(key: str, attempt: int, runs: RunIndex) -> list[str]:
 
 
 def tb21_runs(key: str, first: str, attempt: int, runs: RunIndex) -> list[str]:
+    if attempt != 1 and attempt in TB21_ATTEMPT_RUNS.get(key, {}):
+        return runs.with_reruns([x for x in TB21_ATTEMPT_RUNS[key][attempt] if x in runs.names])
     if attempt == 1:
         return runs.with_reruns([x for x in first_attempt_runs("tb21", key, first) if x in runs.names])
     return runs.with_reruns(runs.expand([f"rep{attempt}-tb21-pi-{{k}}[n]", f"rep{attempt}-tb21-pi-{{k}}-fix[n]"], key))

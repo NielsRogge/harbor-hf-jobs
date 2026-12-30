@@ -335,9 +335,12 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     """The row's AutomationBench attempts as {runs, scored, tasks (domain/name -> passed), provider}; tasks is None until
     the attempt has all 300 tasks (50 per domain), with every -fix run finished."""
     from scripts import build_ab_json as ab
-    first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in ab_attempt1_suites() if (local / f"{s}-{key}" / "attempt-1").exists()), None)
+    first = (ab.attempt_runs(key, 1) or ab.RUNS.get(key)
+             or next(([f"{s}-{key}"] for s in ab_attempt1_suites() if (local / f"{s}-{key}" / "attempt-1").exists()), None))
+    repeats = [ab.attempt_runs(key, n) if ab.attempt_runs(key, n) is not None else [f"{s}-{key}"]
+               for n, s in enumerate(AB_REPEATS, 2)]  # build_ab_json.ATTEMPT_RUNS: runs moved between rows
     out = []
-    for attempt, runs in enumerate([first] + [[f"{s}-{key}"] for s in AB_REPEATS], 1):
+    for attempt, runs in enumerate([first] + repeats, 1):
         # The fix runs of this attempt (build_ab_json.FIX_RUNS, by attempt), e.g. sabi15-q8 attempt 1's five lost domains,
         # dsfgsq-iq1m-max attempt 3's hr: they add the tasks a timed-out run never finished. A job-log rebuild (<run>-joblog,
         # scripts/ab_from_log.py) brings the fix runs its summary names; it can exist with no domain of the run uploaded. An
