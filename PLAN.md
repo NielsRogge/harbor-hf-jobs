@@ -14,14 +14,14 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-30 ~15:30 UTC)
+## Current state (as of 2026-12-30 ~20:30 UTC)
 
-- **Controller**: **6b35577f8ed4b5948f9dc320** (since ~19:12 12-30, carries Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376); before it 6b355247 (18:50-19:11, missed both, see the 19:25 note) and 6b354372) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
+- **Controller**: **6b3566bc96fdc27e8a6126df** (since ~20:17 12-30, adds the fill1230 queue filler of PR #380 to 6b35577f (19:12-20:17), which carries Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376); before them 6b355247 (18:50-19:11, missed both, see the 19:25 note) and 6b354372) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_nfg_1230_run.sh`, which runs `$S/swap_nfg_1230.sh` (S = the scratchpad; copies of swap_ora2_1230* + the nfg suites of PR #376, row tasks `$S/row_tasks_nfg.json`; swapped 19:12, all post checks pass). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_fill1230_1230_run.sh`, which runs `$S/swap_fill1230_1230.sh` (S = the scratchpad; copies of swap_nfg_1230* + the five fill1230 suites of PR #380, row tasks `$S/row_tasks_fill1230.json`; swapped 20:17, all post checks pass). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "key rep3-tb41-pi__dsf-iq1s" (verify 2.2, 12-30 17:09; folded into OFF_KEYS by PR #376 and off in 6b35577f, so the entry can go), "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm", the last two because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
+  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
@@ -654,3 +654,27 @@ still wait while new models are paused.
   held neither row set either.
 - Queue depth after: H200 154 GPU-h (3.1 h at 50), RTX 647 GPU-h (43.1 h at 15), combined 12.3 h. The H200 queue is short: fill it.
 
+### 2026-12-30 ~20:17 UTC: queue filler for shown rows (tier fill1230), controller 6b3566bc96fdc27e8a6126df (helper)
+
+- Why: after the 19:12 swap the queue held H200 154 GPU-h (3.1 h at 50) and RTX 647 GPU-h (43 h at 15). The user agreed (~17:40)
+  to fill the GPUs with useful work for rows shown by default only (nothing behind "Show hidden quants", no new rows).
+- PR #380 adds tier `fill1230` (after every other tier, before new1229), not priority, same model settings as each row's first attempt:
+  - `rep2fill-` / `rep3fill-deepswe-pi`: Sabi-Noema Q8_0 (sabi15-q8) DeepSWE attempts 2-3, h200, 4 parts each, 34.8 GPU-h per attempt
+    (job names rep<n>-deepswe-pi-sabi15-q8-<k>, row tasks `$S/row_tasks_fill1230.json`);
+  - `rep2fill-` / `rep3fill-tb21-pi`: TB 2.1 attempts 2-3 for sabi15-q8 (h200, 13.8 GPU-h each) and lfm3-qadq40 (h200, 7.2 GPU-h each);
+  - `fill1230-tb41-pi`: TB 4.1 attempt 1 at max effort for the three DeepSeek-V4.1-Flash max rows (they had TB 4.1 only at high):
+    dsf-q2kxl-max and dsfgsq-iq1m-max on h200x2, dsf-iq1s-max on rtx-pro-6000x2, 46.8 GPU-h each, job names gap3-tb41-pi-<row>.
+  - Totals: H200 ~205 GPU-h, RTX ~47 GPU-h. Verify 2.2 exceptions in `rules.TOP30_EXCEPTIONS`; 2.8 order tier in `rules.QUEUE_ORDER`.
+- Left out: AutomationBench (every ranked row has attempts 2-3 done or live); lfm3-qadq40 DeepSWE (0.0%); Puli15 (under 5%);
+  provisional rows (nvfp4, inkling-q4) per the REPEAT_TOP30_V03 policy; API rows (paid); TB 4.1 for sabi15-q8 and qwen4ud35-q4kxl
+  (deferred low) and rows under 20% TB 2.1. The old muse15ora-2p5 gap2 TB 4.1 run has 47/50 scored (needs 48): not fixed because
+  the row is superseded by v2.
+- Swap: `$S/swap_fill1230_1230_run.sh` (copies of the nfg pair, every check kept; full submit LIST checked for all five suites;
+  fill1230 pre and post checks). Two fixes on the way: the new1229 / 8bit tail checks in the run script now accept the fill block
+  (the first dry run's new1229 check restored a 12-29 backup over the rebuild script; restored from `.bak-fill1230`), and the
+  fill check reads the spec's `timeout` field. Checks: READY 167, "Sources retired", QUEUE_ACK, one controller, request ~177 KiB,
+  57 live jobs adopted (57 live before and after), ora2 / nfg specs pending or live, the 15 fill specs pending at launch positions
+  45-59 of 77 (after all other non-new1229 pending specs, before new1229).
+- Queue depth after: H200 359 GPU-h (7.2 h at 50), RTX 667 GPU-h (44.5 h at 15), combined 15.8 h. Still under the 10 h H200
+  target: no more eligible shown-row filler was left that fits the rules; more H200 work needs the user (e.g. provisional rows'
+  repeats or new rows).
