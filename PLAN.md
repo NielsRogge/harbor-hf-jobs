@@ -4736,3 +4736,33 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   muse15ac-iq2xxsrm, muse15ac-gsqiq2xxss), within REPEAT_TOP30 rules.
 - NEXT CHECK: fold the gemma4-q4kxl stop entry into deferred_low.json at the next rebuild; sabi15-q8 AutomationBench fix after
   01:54; Mistral attempts 2-3 count once the fix runs end (publish then); hy41acu TB 4.1 coverage; queue filler.
+
+### 2026-12-30 ~00:20 UTC: v0.3 top-30 repeat filler queued (helper; PR #318; controller 6b344e29)
+
+- WHY: the 21:38 check found the queue short (H200 0 GPU-h, RTX 406 GPU-h, 6.2 h combined). The user (~22:00, asleep) said
+  "make autonomous decisions". Approved filler: verify FILLERS #1, DeepSWE-113 + TB 2.1 attempts 2-3 for top-30 rows.
+- PR #318 (merged 581c53d9): `REPEAT_TOP30_V03` joins rep2/rep3-{deepswe,tb21}-pi (index-repeats tier, above TB 4.1 and new1229),
+  each row with its first attempt's models.yaml settings. The rows are kept local rows in the v0.3 preview top 30
+  ($S/c2138_1229/preview/index.json) with one attempt: H200 hy41acu-adq5q4 (#14), swift-fp8-xhigh (#16, a kept 8-bit row),
+  nanb43-bf16v (#27), flint-q4 (#29), puli15 (#30); RTX qwen4ud35-q4kxl (#19), -iq3s (#21), -iq2xs (#23, the ud35 rows pinned
+  to b068eecc), muse15ac-iq2xxsrm (#22), muse15ac-gsqiq2xxss (#25). tcap-nvfp4-xhigh (#20, 2 attempts): its 3rd TB 2.1 and
+  DeepSWE (8 parts) attempts are no longer in OFF_KEYS. 109 new specs: 4 DeepSWE parts + 1 TB 2.1 per attempt (row_tasks_rep.json
+  + 10 rows, all 113 tasks; backup .bak-top30fill).
+  - Left out: API rows; nemo-mxfp4-max (tied); the provisional high rows nvfp4, qwen4-piad-q8 and inkling-q4 (their xhigh
+    reruns decide what is ranked: nvfp4-xhigh and qwen4-piad-q8-xhigh are not in the v0.3 preview at all, worth a look).
+  - verify 2.2: rules.V03_TOP30_FILL excepts these rows, because the live v0.2 index ranks them #32-#95.
+  - gemma4-q4kxl DeepSWE folded into deferred_low.json "deepswe" [1.3, 75]; its stop-list prefix was removed
+    (rev 51cf340d, ACKed by 6b344e29), so its 4 parts run deferred, at the end of the H200 queue.
+- SWAP $S/swap_top30fill_1229*.sh, now the newest swap scripts. They are copies of swap_8bit_1229* with every check kept. Added:
+  a top30fill legacy view (the new specs dropped and the tcap rep3 specs off), the OFF_KEYS literal check updated, tied count 165/25
+  (PR #314), new1229 allows gemma4's deferred DeepSWE, the top30fill pre/post checks, and the row_tasks install. The 8bit/new1229
+  post checks now accept finished specs. STOP_BEFORE_SUBMIT dry run passed, then the real swap under swap.lock: controller
+  **6b344e2962d8b2d468cdff4e** (GIT_REF 581c53d9, request 175 KiB), READY 219 at 00:20:21, "Sources retired", old 6b341e43
+  cancelled, exactly one controller, 50 live jobs adopted (nothing relaunched), H200 50/50, RTX 15/15. The run script's
+  new1229 post check failed: 28 of 32 full-run specs listed, because finished specs leave the request. 8bit post: its 3 specs
+  had finished. The top30fill post check run by hand passed (109 specs pending/live). CPU API suites (nfp etc.) were not in the
+  submit list.
+- Queue depth after the swap: 138 pending. Non-deferred: H200 415 GPU-h, RTX 890 GPU-h (deferred: H200 23, RTX 4), about
+  20 h combined over 65 GPUs.
+- Stop list: "row muse15-nvfp4" stays. The repo build turns its specs off, but the fixed source peg/ac2 still has a launchable
+  peg-deepswe-pi__muse15-nvfp4 that the controller skips only because of this entry.
