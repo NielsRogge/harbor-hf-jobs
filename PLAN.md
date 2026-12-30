@@ -18,7 +18,7 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 - **Controller**: **6b35437296fdc27e8a60d5ef** (since ~17:47 12-30; before it 6b351ca0) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_c1708_1230_run.sh`, which runs `$S/swap_c1708_1230.sh` (S = the scratchpad; gap4-tb41-res-fix, PR #372). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_ora2_1230_run.sh`, which runs `$S/swap_ora2_1230.sh` (S = the scratchpad; copies of swap_c1708_1230* + the ora2 suites of PR #373; dry run passed 18:13, NOT yet swapped: the combined swap builds on it and folds "key rep3-tb41-pi__dsf-iq1s"). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "key rep3-tb41-pi__dsf-iq1s" (verify 2.2, 12-30 17:09; fold into OFF_KEYS at a rebuild), "row muse15-nvfp4" and "row
   muse15ac-iq2xxsrm", the last two because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
