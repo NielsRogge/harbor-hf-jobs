@@ -905,8 +905,10 @@ def check_publish(ctx: Ctx, publish_dir: str | None) -> Check:
     p = subprocess.run([sys.executable, str(ROOT / "scripts/space_memory_check.py"), str(d)], capture_output=True, text=True)
     c.add(L.PASS if p.returncode == 0 else L.FAIL, f"space_memory_check exit {p.returncode}: {(p.stdout + p.stderr).strip()[-200:]}")
     if (d / "results.json").exists():
-        new = {r["model"]: r for r in json.loads((d / "results.json").read_text())["rows"]}
-        old = {r["model"]: r for r in live.space_json("results.json", ctx.space_sha)["rows"]}
+        # hidden rows (scripts/build_leaderboard/hidden.py) are kept in hidden_rows: they count as kept, fields and all
+        both = lambda f: f["rows"] + f.get("hidden_rows", [])  # noqa: E731
+        new = {r["model"]: r for r in both(json.loads((d / "results.json").read_text()))}
+        old = {r["model"]: r for r in both(live.space_json("results.json", ctx.space_sha))}
         for status, text in results_findings(old, new, _rename_map()):
             c.add(status, text)
     pc = d / "PARENT_COMMIT"
