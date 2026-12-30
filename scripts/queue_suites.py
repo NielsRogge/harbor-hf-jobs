@@ -1524,7 +1524,7 @@ def new_8bit_rows(m: dict) -> list[str]:
 
 # Keep rule (user 2026-12-30 ~13:55: "Yes, keep Q4_K_XL and drop MXFP4" for NemoChonk; ~14:00: "If there are any other such
 # quants currently kept that can be dropped, let's do it. Update the rules of what to keep vs what to hide based on this"; ~14:52:
-# "Yes you can apply them"). harbor_hf/keep_rule.py states the rule and computes its candidates (docs/KEEP_RULE.md); it never
+# "Yes you can apply them"). harbor_hf/keep_rule.py states the rule and computes its candidates (docs/LEADERBOARD_RULES.md, section 4); it never
 # drops a row by itself. This first batch was computed on the private v0.3 preview of 2026-12-30 ~13:42 (paired task bootstrap
 # over DeepSWE, TB 2.1 and AutomationBench, 95% interval of the larger row minus the smaller one, index points). Rows that are
 # not quants (fine-tunes) are dropped by the fine-tune clause: no better than a smaller kept quant of their base model. Kept as
