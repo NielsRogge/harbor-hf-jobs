@@ -1852,6 +1852,14 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop-list key (verify 12-30 17:09, rule 2.2): dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its
             # pending TB 4.1 attempt 3 is off under the top-30 rule; folded here at the 2026-12-30 ~18:30 rebuild (nfg).
             "rep3-tb41-pi__dsf-iq1s")
+# PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
+# separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
+# the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
+# each). Results: private OpenEvals/perceptionbench-results. Not part of the index.
+SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=12h GGUF_MMPROJ=mmproj-F16.gguf "
+                              "TRACES_REPO=OpenEvals/perceptionbench-results",
+                          subset=None, priority=False, diagnostic=True,
+                          rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200"), 1) for k, s, _ in _UD35])
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

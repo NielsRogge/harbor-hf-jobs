@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["openai>=1.60", "huggingface_hub>=0.34"]
+# dependencies = ["openai>=1.60", "huggingface_hub>=0.34", "pillow"]
 # ///
 """Evaluate a vision model on moonshotai/PerceptionBench (3,000 questions) through HF Inference Providers, or any
 OpenAI-compatible server with --base-url. Follows Moonshot's eval/eval.py: same messages, token limit and judge prompt.
@@ -14,7 +14,9 @@ is a subset of the full run. Results go to a private OpenEvals dataset; a restar
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import io
 import json
 import math
 import os
@@ -72,9 +74,23 @@ def read(path: Path, q: dict) -> dict:
         return json.loads(f.readline())
 
 
-def messages(rec: dict) -> list[dict]:
+def as_png(url: str) -> str:
+    """llama.cpp does not decode WebP (6 of the images): the same pixels as PNG."""
+    from PIL import Image
+
+    raw = base64.b64decode(url.split(",", 1)[1])
+    if raw[8:12] != b"WEBP":
+        return url
+    out = io.BytesIO()
+    Image.open(io.BytesIO(raw)).save(out, "PNG")
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def messages(rec: dict, png: bool = False) -> list[dict]:
     """build_messages of Moonshot's evaluator: text and images interleaved, unreferenced images last."""
     images, problem = rec.get("image") or [], rec["problem"] or ""
+    if png:
+        images = [as_png(im) for im in images]
     content, last, used = [], 0, set()
     for m in IMAGE.finditer(problem):
         n = int(m.group(1))
@@ -228,7 +244,7 @@ def main() -> None:
 
     def one(q: dict) -> dict:
         rec = read(data, q)
-        r = retry(lambda: ask(cl, args, messages(rec)), args.tries, q["id"])
+        r = retry(lambda: ask(cl, args, messages(rec, args.base_url != ROUTER)), args.tries, q["id"])
         if "error" not in r:
             g = retry(lambda: judge(judge_cl, args, template, rec, r["response"]), 8, f"judge {q['id']}")
             r |= {"judge_error": g["error"]} if "error" in g else g

@@ -12,6 +12,13 @@ export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:$PYTHONPATH}"
 if [[ "${BENCHMARK:-}" == automationbench ]]; then
   exec python3 "$REPO_ROOT/evals/api/local.py"
 fi
+# PerceptionBench (images, no agent): the first LIMIT questions of its fixed order against MODEL_BASE_URL.
+if [[ "${BENCHMARK:-}" == perceptionbench ]]; then
+  : "${MODEL_BASE_URL:?perceptionbench runs against a served model}" "${LIMIT:?Set LIMIT}"
+  python3 -c "import os; from harbor_hf import reasoning_effort as r; r.preflight(os.environ['PROVIDER'], os.environ['MODEL_BASE_URL'], os.environ['MODEL_ID'])"
+  exec uv run "$REPO_ROOT/evals/perceptionbench/run.py" --model "$MODEL_ID" --provider "$PROVIDER" --base-url "$MODEL_BASE_URL" \
+    --effort "${REASONING_EFFORT:?Set REASONING_EFFORT}" --concurrency "${N_CONCURRENT:-4}" --limit "$LIMIT"
+fi
 if python3 -c "import harbor, huggingface_hub, yaml" 2>/dev/null; then
   exec python3 -m harbor_hf.run "$@"
 fi
