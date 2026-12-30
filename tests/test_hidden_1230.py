@@ -12,8 +12,11 @@ V03_RANKED = ("api-dsf-max", "dsf-q2kxl-max", "api-nemoflash-preview", "dsf-iq1s
               "api-qwen4-xhigh2", "nvfp4", "qwen4ud35-q4kxl", "tcap-nvfp4-xhigh", "qwen4ud35-iq3s", "muse15ac-iq2xxsrm",
               "qwen4ud35-iq2xs", "qwen4-piad-q8", "muse15ac-gsqiq2xxss", "api-inkling-xhigh", "nanb43-bf16v", "inkling-q4",
               "flint-q4", "puli15", "lfm3-qadq40")
+# the keep rule's first batch (2026-12-30 ~13:55 / ~14:52) left V03_RANKED: hidden at the filter level, with their lower-effort twins
+KEEP_1230 = ("nemo-mxfp4-max", "muse15-q5km", "muse15gsq-iq2xs", "qwen4-piad-q8", "muse15ac-iq2xxsrm", "swift-fp8-xhigh", "tcap-nvfp4-xhigh")
+V03_RANKED = tuple(k for k in V03_RANKED if k not in KEEP_1230 and k != "dsf-iq1s") + ("dsf-iq1s-max",)
 # the lower-effort rows of quants ranked at their top effort follow the index: shown
-EXTRAS = ("dsf-q2kxl", "nemo-q4-gt", "dsfgsq-iq1m", "swift-fp8", "tcap-nvfp4")
+EXTRAS = ("dsf-q2kxl", "nemo-q4-gt", "dsfgsq-iq1m")
 
 
 class HiddenTest(unittest.TestCase):
@@ -28,7 +31,9 @@ class HiddenTest(unittest.TestCase):
 
     def test_twins_and_board_tests(self):
         self.assertIn("qwen4ora-2p6-xhigh", hidden.reasons("tb41"))   # its base qwen4ora-2p6 is pruned
-        self.assertNotIn("nemo-mxfp4-max", hidden.reasons("tb41"))    # TWIN_KEEP
+        self.assertIn("nemo-mxfp4-max", hidden.reasons("tb41"))       # keep rule 2026-12-30: TWIN_KEEP emptied
+        for k in ("swift-fp8", "tcap-nvfp4"):                          # lower-effort twins of dropped rows
+            self.assertTrue(hidden.reasons("tb21")[k].startswith("effort twin of"), k)
         self.assertIn("nemo-q8-max", hidden.reasons("tb41"))
         self.assertNotIn("nemo-q8-max", hidden.reasons("tb21"))       # the TB 4.1 test only
         self.assertNotIn("nemo-q4-max", hidden.reasons("tb41"))

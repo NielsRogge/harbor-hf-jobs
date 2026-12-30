@@ -5302,3 +5302,17 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   and #6 (MXFP4 max's AB now 3 attempts, 61.7 -> 60.4); Qwen4 UD3.5 Q4_K_XL #21 -> #19 (its DeepSWE repeat); Qwen4 NVFP4 leaves the top 20.
 - NEXT CHECK: dsf-iq1s-max TB 2.1 fix -> rank its max row; Sabi attempt 1 (publish when all 5 fixes are done); API TB 4.1 fixes as
   attempts end (Qwen4 attempt 1 needs one for its 3 lost trials); fold the qwen4ud35-q4kxl stop entry into OFF_KEYS at the next rebuild.
+
+## 2026-12-30 ~15:10 UTC: keep rule applied, seven rows dropped from v0.3; lower-effort twins hidden on the boards (helper)
+
+- User ~13:55 "Yes, keep Q4_K_XL and drop MXFP4" (NemoChonk), ~14:52 "Yes you can apply them" (keep rule batch), ~14:58 show
+  the dropped rows behind the toggle with why. Rules: `docs/KEEP_RULE.md`; code: `harbor_hf/keep_rule.py` (reports only,
+  never drops), evidence `scripts/build_leaderboard/keep_evidence.json` (aggregates only).
+- Dropped (`KEEP_1230_ROWS` in `scripts/queue_suites.py`, in `TIED_1228_ROWS`): nemo-mxfp4-max, muse15-q5km, muse15gsq-iq2xs,
+  qwen4-piad-q8, muse15ac-iq2xxsrm, swift-fp8-xhigh, tcap-nvfp4-xhigh. `TIED_1228_RELEASED` emptied (PR #329's release
+  withdrawn). Their pending specs are in `OFF_KEYS`; none was running, so nothing was cancelled. Flagged but kept as
+  exceptions: dsf-q2kxl-max, muse15meta-nvfp4, the three qwen4ud35 rows, hy41acu-adq5q4, puli15; muse15ac-gsqiq2xxss kept as
+  the memory frontier.
+- Boards: these rows are hidden at the filter level with the generated comparison as hover text (`hidden_vs`, rendered by
+  `scripts/space_hidden_vs.py`). `hidden.lower_effort` hides, per board, every row whose quant has a higher-effort row with
+  a score there (user ~09:50 top-effort rule). `TWIN_KEEP` is empty.

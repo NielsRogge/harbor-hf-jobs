@@ -21,6 +21,8 @@ class TestTop30Filler1229(unittest.TestCase):
                 self.assertEqual(L.queue_category(f"rep{a}-{b}-pi"), "index-repeats")
                 for k in q.REPEAT_TOP30_V03:
                     self.assertEqual(rows[k], ms[k], (a, b, k))
+                    if k in q.KEEP_1230_ROWS:  # dropped by the keep rule 2026-12-30: its pending repeats are off
+                        continue
                     self.assertFalse(any(f"rep{a}-{b}-pi__{k}{p}" in q.OFF_KEYS for p in ("", "-1", "-2", "-3", "-4")))
 
     def test_ud35_pinned(self):
@@ -32,14 +34,17 @@ class TestTop30Filler1229(unittest.TestCase):
         off_rows = set(q.TIED_1228_ROWS) | set(q.PRUNED_1228_ROWS) | set(q.SKIP_1228_ROWS) | set(q.DROP_1228_ROWS)
         for k in q.REPEAT_TOP30_V03:
             self.assertFalse(k.startswith(("api-", "unbound-", "ablit-")), k)
+            if k in q.KEEP_1230_ROWS:  # kept at the 12-29 fill, dropped by the keep rule 2026-12-30
+                continue
             self.assertNotIn(k, off_rows)
             self.assertNotIn(L.effort_base(k), off_rows)
             if q.is_8bit(k, models.load()[k].get("env", {})):
                 self.assertIn(k, q.EIGHTBIT_ROWS_1229)  # grandfathered, not a new 8-bit row
 
     def test_tcap_third_attempt_on_nvfp4_still_off(self):
-        self.assertNotIn("rep3-tb21-pi__tcap-nvfp4-xhigh", q.OFF_KEYS)
-        self.assertFalse([k for k in q.OFF_KEYS if k.startswith("rep3-deepswe-pi__tcap-nvfp4-xhigh")])
+        # keep rule 2026-12-30 ~14:52: ThinkingCap NVFP4 xhigh left v0.3 (no better than Qwen4 NVFP4): its 3rd attempt is off too
+        self.assertIn("rep3-tb21-pi__tcap-nvfp4-xhigh", q.OFF_KEYS)
+        self.assertEqual(len([k for k in q.OFF_KEYS if k.startswith("rep3-deepswe-pi__tcap-nvfp4-xhigh")]), 8)
         self.assertIn("rep3-tb21-pi__nvfp4", q.OFF_KEYS)
 
     def test_verify_exception_matches(self):
