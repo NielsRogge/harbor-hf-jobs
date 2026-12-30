@@ -1855,8 +1855,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
-# each). Results: private OpenEvals/perceptionbench-results. Not part of the index.
+# each). Results: private OpenEvals/perceptionbench-results. Not part of the index. --image-max-tokens: the model's own
+# limit (preprocessor_config.json: 16,777,216 px / 32x32); llama.cpp's default shrinks the images of 169 questions to ~2k tokens.
 SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=12h GGUF_MMPROJ=mmproj-F16.gguf "
+                              "LLAMA_ARGS=--image-max-tokens|16384 "
                               "TRACES_REPO=OpenEvals/perceptionbench-results",
                           subset=None, priority=False, diagnostic=True,
                           rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200"), 1) for k, s, _ in _UD35])
