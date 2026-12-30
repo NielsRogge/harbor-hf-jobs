@@ -50,7 +50,8 @@ class AbApiTest(unittest.TestCase):
     def test_dsf_other_benchmarks_keep_inferact(self):
         n = 0
         for name, cfg in q.SUITES.items():
-            if name in ("ab-pi-api", "ab-pi-rep2", "ab-pi-rep3"):
+            # TB 4.1 attempts 1-3 also run on primeintellect (user, 2026-12-30 ~09:55 UTC; tests/test_api_tb41_top.py)
+            if name in ("ab-pi-api", "ab-pi-rep2", "ab-pi-rep3", "apitop-tb41-pi", "rep2apitop-tb41-pi", "rep3apitop-tb41-pi"):
                 continue
             for k, s, _ in cfg.get("rows", []):
                 if k == "api-dsf-max":

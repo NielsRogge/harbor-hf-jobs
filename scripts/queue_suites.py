@@ -1402,11 +1402,21 @@ for _a in (2, 3):
 APITOP_TB41 = ["api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"]  # attempt 1 (index order)
 APITOP_TB41_REPS = ["api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2"]  # attempts 2-3 (index order)
 APITOP_TB41_NC = {"api-dsf-max": 4}
+# 2026-12-30 ~09:55 UTC (user: "yes we can run DeepSeek API on TB 4.1 via primeintellect"): api-dsf-max's TB 4.1 attempts 1-3
+# run on primeintellect, as its AutomationBench attempts (AB_API_PROVIDER: same model, REASONING_EFFORT=max, router list
+# $0.12 in / $0.0024 cached / $0.48 out per M, ~$13 per attempt vs ~$110-150 on inferact-vllm), with the AutomationBench
+# specs' 6 requests per job (_ab_settings) instead of inferact-vllm's 4. Its DeepSWE / TB 2.1 specs keep inferact-vllm; the
+# TB 4.1 board's serving field reads PROVIDER from these specs ("PrimeIntellect via HF router"), as the AutomationBench board
+# notes "via Prime Intellect". $60 cap for the three attempts (attempts 2-3 after measuring ~10 tasks of attempt 1).
+APITOP_TB41_PROVIDER = {"api-dsf-max": dict(AB_API_PROVIDER["api-dsf-max"], N_CONCURRENT="6")}
 
 
 def _apitop_settings(key, settings):
     nc = APITOP_TB41_NC.get(key)
-    return re.sub(r"N_CONCURRENT=\d+", f"N_CONCURRENT={nc}", settings) if nc else settings
+    settings = re.sub(r"N_CONCURRENT=\d+", f"N_CONCURRENT={nc}", settings) if nc else settings
+    over = APITOP_TB41_PROVIDER.get(key, {})
+    toks = [t for t in settings.split() if t.split("=", 1)[0] not in over]
+    return " ".join(toks + [f"{k}={v}" for k, v in over.items()])
 
 
 SUITES["apitop-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False,
