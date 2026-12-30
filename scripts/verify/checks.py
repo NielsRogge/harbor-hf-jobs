@@ -630,7 +630,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 
 def check_order(ctx: Ctx) -> Check:
-    c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), "
+    c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "new1229 (rows requested 2026-12-29, last)")

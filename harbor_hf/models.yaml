@@ -919,7 +919,18 @@
   board: {name: Muse-Glimmer-1.5-30B Ora, org: oracomputing, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, deepswe_pi: true}
   rows:
     muse15ora-3p1: {env: {GGUF_QUANT: Ora-3.1bpw}, board: {quant: 3.1bpw, precision: 3-bit, deepswe_name: "Muse Glimmer 1.5 Ora 3.1bpw (llama.cpp, default, Pi)"}}
-    muse15ora-2p5: {env: {GGUF_QUANT: Ora-2.5bpw}, board: {quant: 2.5bpw, precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 2.5bpw (llama.cpp, default, Pi)"}}
+    # Pinned 2026-12-30 to the revision of its first runs (58f7004c, 2026-12-22): Ora replaced the 2.5bpw file under the same
+    # name on 2026-12-28 10:09 (a3a81973, "Update 2.5bpw GGUF to v2", Space discussion #125). Job logs (MODEL_REVISION): DeepSWE
+    # attempts 1-3, TB 2.1 attempts 1-2, TB 4.1 and AutomationBench attempt 1 ran on 58f7004c; TB 2.1 attempt 3 (rep3-tb21-pi,
+    # 12-29 05:22) and AutomationBench attempts 2-3 (ab-pi-rep2/3, 12-29) were unpinned and ran on a3a81973. Scores unchanged.
+    muse15ora-2p5: {env: {GGUF_QUANT: Ora-2.5bpw, GGUF_REVISION: 58f7004c2a7fec4c466aa8ea4522209f01e1b626}, board: {quant: 2.5bpw, precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 2.5bpw (llama.cpp, default, Pi)"}}
+    # Space discussion #125 (user, 2026-12-30 ~17:30: "Run the Ora 2.5bpw v2 rerun for #125"): the v2 2.5bpw file at a3a81973
+    # (2026-12-28 10:09, "fix agentic tool-call aborts"; same file name, 8,878,616,000 bytes vs 8,878,685,888, sha256 491b53f9 vs
+    # 4d89510f). Same engine (image b13119), sampling, slots and flavor as muse15ora-2p5, at Muse's top level xhigh (its template's
+    # default, set explicitly so the effort preflight checks it). An exception to "no new rows" (queue_suites ORA2_ROWS).
+    # Min. memory (scripts/gguf_memory.py --kv muse-glimmer-30b --ctx 131072): min VRAM 11.7 GB, min unified 12.2 GB (core
+    # 8.35 + input 0.51 GB), as the old file; base model Muse-Glimmer-1.5-30B already has its KV_SPLIT entry on the page.
+    muse15ora-2p5v2: {env: {GGUF_QUANT: Ora-2.5bpw, GGUF_REVISION: a3a81973fb4231246bbf498d35529167044295cf, REASONING_EFFORT: xhigh}, board: {quant: 2.5bpw v2, precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 2.5bpw v2 (llama.cpp, xhigh, Pi)"}}
 
 # Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
 # LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is

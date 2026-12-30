@@ -1264,6 +1264,24 @@ SUITES["new1229-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + NEW1229_PR
                                  priority=False)
 SUITES["ab-pi-new1229"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NEW1229])
 NEW1229_SUITES = ("new1229-deepswe-pi", "new1229-tb21-pi", "ab-pi-new1229")
+# Ora's 2.5bpw v2 (Space discussion #125; user, 2026-12-30 ~17:30: "Run the Ora 2.5bpw v2 rerun for #125"; overrides "no new
+# models" for this row only). Ora replaced Muse-Glimmer-1.5-30B-Ora-2.5bpw.gguf under the same name on 2026-12-28 10:09
+# (a3a81973), so muse15ora-2p5 (now pinned to 58f7004c) no longer matches what people download. models.yaml muse15ora-2p5v2: the
+# v2 file at a3a81973, same engine, sampling, slots and flavor as muse15ora-2p5, at xhigh (Muse's top level, its template's
+# default). Tier "ora2" (rules.QUEUE_ORDER): right after "ud35", before AutomationBench coverage (so ahead of ab-pi-eff and
+# ab-pi-rep2/3; the running v0.3 AutomationBench attempts and the fix suites keep their GPUs): the v0.3 index benchmarks'
+# first attempts, DeepSWE (all 113 in 4 parts, ROW_TASKS, as the old row's rq-deepswe-pi) and TB 2.1 (bench_llama.py at 1 and
+# 4 requests first, for the speed figure), and AutomationBench attempt 1 with Pi (ab-pi-ora2). No TB 4.1, no attempts 2-3
+# without the user. No probe: same engine, architecture, tensor types and chat template as the old file (check_template
+# --row: keep). Jobs ora2-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-ora2-<row>. Never pruned, tied or skipped (user request).
+# On the boards only once published (runs.SUITE_ROWS["ora2-tb21-pi"]); replacing muse15ora-2p5 in v0.3 is the user's call.
+ORA2_ROWS = ("muse15ora-2p5v2",)
+_ORA2 = [(k, s, 4) for k, s, _ in models.rows(*ORA2_ROWS)]
+ORA2_PREBENCH = " LLAMA_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256"
+SUITES["ora2-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_ORA2, priority=False)
+SUITES["ora2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + ORA2_PREBENCH, 1) for k, s, _ in _ORA2], priority=False)
+SUITES["ab-pi-ora2"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _ORA2])
+ORA2_SUITES = ("ora2-deepswe-pi", "ora2-tb21-pi", "ab-pi-ora2")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
