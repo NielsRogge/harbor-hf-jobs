@@ -678,3 +678,21 @@ still wait while new models are paused.
 - Queue depth after: H200 359 GPU-h (7.2 h at 50), RTX 667 GPU-h (44.5 h at 15), combined 15.8 h. Still under the 10 h H200
   target: no more eligible shown-row filler was left that fits the rules; more H200 work needs the user (e.g. provisional rows'
   repeats or new rows).
+
+### 2026-12-30 ~21:40 UTC: Qwen4 (API, xhigh) TB 4.1 attempt-1 fix; row published (helper; Space 44f3edb3)
+
+- User approved the paid fix (~17:20, "Yes, launch the Qwen4 fix"; budget ~$0.70, ask above ~$1.50). This closes the open decision above.
+- Attempt 1 (apitop-tb41-pi-api-qwen4-xhigh2, 6b34c33c62d8b2d468cee83f) ended COMPLETED at 17:40: 46/50 scored. 4 errored, all sandbox
+  OOM kills (exit 137): formal-crypto, interleaved-vigenere, sglang-qwen-burst, layout-config-recreation2. wdm-design was an agent
+  timeout, so it counts as scored.
+- PR #371: suite apitop-tb41-pi-fix (fix_prefix tb41-pv, the api-qwen4-xhigh2 row of apitop-tb41-pi). The spec matches attempt 1
+  except JOB_NAME and TASKS: primeintellect, xhigh, 16 requests, v4.1.0, Pi, 1x limits, 48h, cpu-basic. Launched by hand from main
+  11d7d64 (gpu_queue.launch, FIX_TASKS = the 4 tasks), outside every controller: tb41-pv-api-qwen4-xhigh2-fix 6b3543ad96fdc27e8a60d62c,
+  17:48-20:58. It scored 4/4 (sglang-qwen-burst passed). Spend $0.81 at list (87M in / 0.98M out, 96% cached assumed, apitb41/prog.py).
+- Attempt 1 is now 50/50 scored (runs.first_attempt_runs reads tb41-pv-<row>-fix after attempt 1). PR #382 adds api-qwen4-xhigh2 to
+  SUITE_ROWS["apitop-tb41-pi"].
+- PUBLISHED Space 44f3edb3 (parent 4fe869a5, tb41.json only; flow $S/c2110_1230). TB 4.1: Qwen4 FP8 (API, xhigh) 14.0 [6.4, 21.6],
+  3 attempts (r1 12.0, 50/50; r2 50; r3 43 scored). Its high (8.0) and provider-default rows are hidden as lower effort.
+  DeepSeek GSQ-RCO IQ1_M (high) 22.0 -> 22.7 (attempt 2 now 48 scored). Memory guard ok. verify --only setup: only the known
+  3.4 off-branch GIT_REF FAIL. page_check and label_overlap (40/40) ok, local and live. One token-chart hover is unconfirmed
+  (frontierTokens, Qwen4 FP8 API xhigh); tb41.json does not feed that chart.
