@@ -90,6 +90,11 @@ TOP30_EXCEPTIONS = {
     # QAD-Q4_0 #27 on the v0.3 preview, TB 2.1 only).
     **{f"rep{a}fill-deepswe-pi": ("sabi15-q8",) for a in (2, 3)},
     **{f"rep{a}fill-tb21-pi": ("sabi15-q8", "lfm3-qadq40") for a in (2, 3)},
+    # 2026-12-30 ~21:40 (user ~21:15, provisional rows; scripts/queue_suites.py PROV_1230_*): the top-effort twins of the
+    # provisional v0.3-ranked rows nvfp4 (#17) and inkling-q4 (#22): nvfp4-xhigh's DeepSWE attempt-1 fix (5 tasks) and both
+    # twins' DeepSWE / TB 2.1 attempts 2-3. The twins replace their high rows in the ranking once published.
+    "prov1230-deepswe-pi-a1": ("nvfp4-xhigh",),
+    **{f"rep{a}prov-{b}-pi": ("nvfp4-xhigh", "inkling-q4-xhigh") for a in (2, 3) for b in ("deepswe", "tb21")},
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
@@ -210,11 +215,14 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
                ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"^(?!fill1230-).*tb41"), ("requests", r"^rq-"),
                ("fill1230", r"^(rep[23]fill-(deepswe|tb21)-pi|fill1230-tb41-pi)$"),
+               ("prov1230", r"^(prov1230-deepswe-pi-a1|rep[23]prov-(deepswe|tb21)-pi)$"),
                ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"))
 # "fill1230" (2026-12-30 ~19:40 queue filler, user ~17:40: fill the GPUs with useful work for rows shown by default;
 # scripts/queue_suites.py FILL_1230_*): DeepSWE / TB 2.1 attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them,
 # after everything queued then (TB 4.1 stage, requests) and before "new1229". Its TB 4.1 suite (fill1230-tb41-pi) is not in
 # the "tb41" tier.
+# "prov1230" (user 2026-12-30 ~21:15, provisional rows; scripts/queue_suites.py PROV_1230_*): the top-effort twins' attempt-1 fix
+# and DeepSWE / TB 2.1 attempts 2-3, right after "fill1230" and before "new1229".
 # "ora2" (user, 2026-12-30 ~17:30: "Run the Ora 2.5bpw v2 rerun for #125"): muse15ora-2p5v2's DeepSWE + TB 2.1 first attempts
 # and AutomationBench attempt 1, right after "ud35" and ahead of AutomationBench coverage, ab-pi-eff and ab-pi-rep2/3 (the
 # AutomationBench attempts already running keep their GPUs).

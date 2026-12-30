@@ -1516,6 +1516,39 @@ for _a in (2, 3):
 SUITES["fill1230-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, job_prefix="gap3-tb41-pi",
                                   rows=[(k, s, 1) for k, s, _ in models.rows(*FILL_1230_TB41)])
 FILL_1230_SUITES = ("rep2fill-deepswe-pi", "rep2fill-tb21-pi", "rep3fill-deepswe-pi", "rep3fill-tb21-pi", "fill1230-tb41-pi")
+# 2026-12-30 ~21:40 (user ~21:15 "Yes to both": repeats for the three provisional ranked rows; coordinator, from the 21:08
+# verify 3.10: they are provisional because they are ranked BELOW their model's top effort, so the work goes to their top-effort
+# twins, which then replace them in the ranking). Provisional rows of the v0.3 preview and their twins (models.yaml, effort
+# reruns of 12-27): nemogsq-iq2xxs (#11) -> nemogsq-iq2xxs-max, nvfp4 (#17) -> nvfp4-xhigh, inkling-q4 (#22) -> inkling-q4-xhigh.
+# Their AutomationBench already ran at the top effort (3 attempts each). Graded coverage at the twins' effort (traces at 21:30):
+# - nemogsq-iq2xxs-max: DeepSWE 112 / 112 / 110, TB 2.1 88 / 88 / 87: three attempts each, nothing to queue (it is only waiting
+#   for runs.SUITE_ROWS["effort-nemo-tb21-pi"], added in the same PR).
+# - nvfp4-xhigh: DeepSWE attempt 1 108/113 graded (5 infra errors, below the 110 minimum), TB 2.1 88: the 5 tasks rerun with its
+#   attempt-1 spec (PROV_1230_DEEPSWE_FIX, FIX_TASKS <scratchpad>/prov1230/nvfp4x_deepswe_fix.json, job
+#   effort-qwen4-deepswe-pi-nvfp4-xhigh-fix, read after the parts by runs.DEEPSWE_ATTEMPT1), plus DeepSWE / TB 2.1 attempts 2-3.
+# - inkling-q4-xhigh: DeepSWE 110, TB 2.1 88 (attempt 1 complete): DeepSWE / TB 2.1 attempts 2-3.
+# Exactly the twins' attempt-1 specs (effort-qwen4 / effort-inkling rows: models.yaml twin at xhigh; nvfp4-xhigh vLLM on one RTX
+# PRO 6000, inkling-q4-xhigh llama.cpp on one H200), DeepSWE all 113 tasks in 4 parts (ROW_TASKS <scratchpad>/
+# row_tasks_prov1230.json). Tier "prov1230" (rules.QUEUE_ORDER): right after "fill1230", before "new1229"; not priority. Jobs keep
+# the names the boards read (job_prefix): rep<n>-deepswe-pi-<twin>-<k>, rep<n>-tb21-pi-<twin>.
+PROV_1230_ROWS = {"nemogsq-iq2xxs": "nemogsq-iq2xxs-max", "nvfp4": "nvfp4-xhigh", "inkling-q4": "inkling-q4-xhigh"}
+PROV_1230_REP = ["nvfp4-xhigh", "inkling-q4-xhigh"]
+_PROV_EFF = {k: (s, p) for f in ("qwen4", "inkling") for k, s, p in SUITES[f"effort-{f}-deepswe-pi"]["rows"]}
+# The fix's 5 tasks ended on sandbox deaths (infra errors): cpu-xl sandboxes, as effort-qwen4-deepswe-pi-fix2 / rq-deepswe-pi-fix.
+PROV_1230_FIX_TASKS = ("expr-try-catch-errors", "geo-shapeindex-serialization", "kombu-single-active-consumer-priority",
+                       "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis")
+SUITES["prov1230-deepswe-pi-a1"] = dict(SUITES["effort-qwen4-deepswe-pi"], fix=True, fix_prefix="effort-qwen4-deepswe-pi",
+                                        row_tasks=False, max_part=53, priority=False,
+                                        env=SUITES["effort-qwen4-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                            f"{t}=cpu-xl" for t in PROV_1230_FIX_TASKS),
+                                        rows=[r for r in SUITES["effort-qwen4-deepswe-pi"]["rows"] if r[0] == "nvfp4-xhigh"])
+for _a in (2, 3):
+    SUITES[f"rep{_a}prov-deepswe-pi"] = dict(SUITES[f"rep{_a}-deepswe-pi"], priority=False, job_prefix=f"rep{_a}-deepswe-pi",
+                                             rows=[(k, *_PROV_EFF[k]) for k in PROV_1230_REP])
+    SUITES[f"rep{_a}prov-tb21-pi"] = dict(SUITES[f"rep{_a}-tb21-pi"], priority=False, job_prefix=f"rep{_a}-tb21-pi",
+                                          rows=[(k, *_PROV_EFF[k]) for k in PROV_1230_REP])
+PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-tb21-pi", "rep3prov-deepswe-pi",
+                    "rep3prov-tb21-pi")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -1851,7 +1884,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "ud35-tb41-pi__qwen4ud35-q4kxl",
             # stop-list key (verify 12-30 17:09, rule 2.2): dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its
             # pending TB 4.1 attempt 3 is off under the top-30 rule; folded here at the 2026-12-30 ~18:30 rebuild (nfg).
-            "rep3-tb41-pi__dsf-iq1s")
+            "rep3-tb41-pi__dsf-iq1s",
+            # stop-list prefix (verify 12-30 21:08, rule 2.1, later-attempt low score): Puli 1.5's DeepSWE attempt 3 scored 0.0%
+            # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
+            # No Puli repeats.
+            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

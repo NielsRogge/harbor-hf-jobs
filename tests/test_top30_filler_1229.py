@@ -23,6 +23,9 @@ class TestTop30Filler1229(unittest.TestCase):
                     self.assertEqual(rows[k], ms[k], (a, b, k))
                     if k in q.KEEP_1230_ROWS:  # dropped by the keep rule 2026-12-30: its pending repeats are off
                         continue
+                    if (a, b, k) == (3, "deepswe", "puli15"):  # deferred low (verify 12-30 21:08), folded into OFF_KEYS
+                        self.assertTrue(all(f"rep3-deepswe-pi__puli15-{i}" in q.OFF_KEYS for i in (1, 2, 3, 4)))
+                        continue
                     self.assertFalse(any(f"rep{a}-{b}-pi__{k}{p}" in q.OFF_KEYS for p in ("", "-1", "-2", "-3", "-4")))
 
     def test_ud35_pinned(self):
