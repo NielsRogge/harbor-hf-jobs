@@ -1163,6 +1163,37 @@ SUITES["ab-pi-rep2-fix"] = dict(SUITES["ab-pi-rep2"], fix=True, fix_prefix="ab-p
                                 rows=[r for r in SUITES["ab-pi-rep2"]["rows"] if r[0] == "sabi15-q8"])
 SUITES["ab-pi-rep3-fix"].update(split_domains=True, rows=SUITES["ab-pi-rep3-fix"]["rows"]
                                 + [r for r in SUITES["ab-pi-rep3"]["rows"] if r[0] == "sabi15-q8"])
+# 2026-12-30 ~08:30 (user ~08:05 "Ok", to splitting the slow AutomationBench attempts so index v0.3 is ready around Dec 31
+# midday): an AutomationBench job runs its 6 domains one task at a time and uploads a domain only once all 50 of its tasks are
+# done, so an attempt takes 30-48 h. From each running repeat's per-domain pace at ~08:15 (TASK lines of its job log), these
+# domains would finish after ~06:00 12-31: ab-pi-rep2__dsfgsq-iq1m-max hr (18/50, ~12:00 12-31; job 6b33e2d5) and
+# ab-pi-rep3__dsf-iq1s-max hr (16/50, ~13:00) and sales (19/50, ~06:15; job 6b34010c). Each reruns as one job per domain (the
+# ab-pi-rest-fix pattern, PR #323: 6 tasks at once), with its attempt's spec (same serving, build, effort, flavor and
+# N_CONCURRENT), JOB_TIMEOUT=24h, fix tier, priority. All 50 tasks of the domain, not only the unfinished ones: a domain's done
+# tasks are uploaded only with the whole domain, so they are lost if the original misses its limit. The originals run on;
+# build_ab_json.FIX_RUNS adds a fix's domain only where the original's is missing (the original wins when both finish).
+# Jobs ab-pi-rep2-dsfgsq-iq1m-max-fix, ab-pi-rep3-dsf-iq1s-max-fix-1 (hr) / -2 (sales); ab-pi-rep3-dsfgsq-iq1m-max-fix is
+# unchanged (same tasks, same spec).
+AB_DOMAIN_FIX = {2: ("dsfgsq-iq1m-max",), 3: ("dsfgsq-iq1m-max", "dsf-iq1s-max")}
+# Added to the two fix suites (sabi15-q8's job-log fix runs above; split_domains: one job per domain); their FIX_TASKS files
+# ($S/ab_rep2_fix.json / ab_rep3_fix.json) carry these rows' tasks next to Sabi's.
+for _a, _rows in AB_DOMAIN_FIX.items():
+    _have = {r[0] for r in SUITES[f"ab-pi-rep{_a}-fix"]["rows"]}
+    SUITES[f"ab-pi-rep{_a}-fix"]["rows"] = SUITES[f"ab-pi-rep{_a}-fix"]["rows"] + [
+        r for r in SUITES[f"ab-pi-rep{_a}"]["rows"] if r[0] in _rows and r[0] not in _have]
+# The new attempts 2 and 3 of nemo-mxfp4-max and hy41acu-adq5q4 (user 2026-12-30 ~07:45, PR #329) had not started: each runs
+# as 6 jobs, one domain each (FIX_TASKS = the 300 tasks; split_domains), instead of one
+# 300-task job (~27 h for hy41acu's attempt 1): ~5-8 h each, same total GPU-hours. Same spec as the ab-pi-rep2/rep3 row
+# (serving, build, effort, flavor, N_CONCURRENT), JOB_TIMEOUT=24h, in the ab-rep2 / ab-rep3 tier (not priority), each right
+# after its suite. Their ab-pi-rep2/rep3 specs are off (AB_SPLIT_OFF; held by the stop list from ~08:20 until this swap).
+# Jobs ab-pi-rep<n>-split-<row>-fix-1..6; build_ab_json.FIX_RUNS makes them the whole attempt (no base run).
+AB_SPLIT_ROWS = (HY41ACU, "nemo-mxfp4-max")
+AB_SPLIT_OFF = tuple(f"ab-pi-rep{a}__{k}" for a in (2, 3) for k in AB_SPLIT_ROWS)
+for _a in (2, 3):
+    SUITES[f"ab-pi-rep{_a}-split"] = dict(SUITES[f"ab-pi-rep{_a}"], fix=True, fix_prefix=f"ab-pi-rep{_a}-split", max_part=50,
+                                          split_domains=True,
+                                          env=SUITES[f"ab-pi-rep{_a}"]["env"].replace("JOB_TIMEOUT=48h", "JOB_TIMEOUT=24h"),
+                                          rows=[r for r in SUITES[f"ab-pi-rep{_a}"]["rows"] if r[0] in AB_SPLIT_ROWS])
 # TB 4.1 first attempts for ranked rows with TB 2.1 >= 20% and no TB 4.1 run (2026-12-28 coverage matrix; same terms as
 # gap2-tb41-pi, at top effort): Qwen4 Ora 2.6bpw (xhigh twin) and Sabi-Noema 1.5 Q8_0. Jobs gap3-tb41-pi-<row>.
 SUITES["gap3-tb41-pi"] = dict(SUITES["gap2-tb41-pi"], rows=[(k, s, 1) for k, s, _ in models.rows("qwen4ora-2p6-xhigh", "sabi15-q8")])
@@ -1653,7 +1684,9 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # AutomationBench API specs wait their provider's turn (AB_API_HELD, above; one running job per provider)
             *AB_API_HELD,
             # stop list rev 142dd43e, folded at the 2026-12-29 09:38 check (STOP_1229)
-            *STOP_1229)
+            *STOP_1229,
+            # nemo-mxfp4-max / hy41acu-adq5q4 AutomationBench attempts 2-3 run per domain (ab-pi-rep<n>-split, AB_SPLIT_ROWS)
+            *AB_SPLIT_OFF)
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

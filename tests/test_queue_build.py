@@ -310,7 +310,7 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
     """2026-12-26 ~11:00: AutomationBench runs with Pi only: no auto-bench spec (BENCHMARK=automationbench, no AGENT=pi) launches."""
 
     def test_every_autobench_row_is_off_and_pi_rows_are_not(self):
-        from scripts.queue_suites import (AB_API_HELD, AB_AUTOBENCH_SUITES, OFF_KEYS, PRUNED_1228, SKIP_1228, STOP_1229, SUITES,
+        from scripts.queue_suites import (AB_API_HELD, AB_SPLIT_OFF, AB_AUTOBENCH_SUITES, OFF_KEYS, PRUNED_1228, SKIP_1228, STOP_1229, SUITES,
                                           TIED_1228, parse_settings)
         for name, cfg in SUITES.items():
             env = parse_settings(cfg.get("env", ""))
@@ -330,6 +330,8 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
                 if f"{name}__{k}" in AB_API_HELD:  # 2026-12-28: API row waiting for its provider (tests/test_ab_api_1228.py)
                     continue
                 if f"{name}__{k}" in STOP_1229:  # 2026-12-29: pruned row's AB repeats, folded from the stop list (tests/test_c0938_1229.py)
+                    continue
+                if f"{name}__{k}" in AB_SPLIT_OFF:  # 2026-12-30: attempt runs per domain (tests/test_ab_domain_split.py)
                     continue
                 self.assertEqual(f"{name}__{k}" in OFF_KEYS, not pi_row, (name, k))
         self.assertIn("ab-pi-probe", SUITES)
