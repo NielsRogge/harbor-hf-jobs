@@ -1206,6 +1206,13 @@ NEW1229_SUITES = ("new1229-deepswe-pi", "new1229-tb21-pi", "ab-pi-new1229")
 #   board reads for attempts 2 and 3 (job_prefix): rep2-tb41-pi-dsfgsq-iq1m, rep3-tb41-pi-dsfgsq-iq1m. Its max twin is ranked
 #   (#18); these are the high row's TB 4.1 repeats, like its attempt 1 (verify 2.2: rules.TOP30_EXCEPTIONS "top30-base").
 SUITES["gap3-tb41-pi"]["rows"] += [(k, s, 1) for k, s, _ in models.rows("nemo-q4-gt-max")]
+# 2026-12-30 05:08 check: Hy4.1-flash Uncensored's TB 4.1 first attempt (gap3-tb41-pi-hy41acu-adq5q4, 6b3336e6) hit the 24 h job
+# limit with 17 of 50 tasks scored (the row serves ~2.3 of 4 slots on long tasks). Its 33 unscored tasks (never run, plus 2
+# RuntimeError trials) rerun with the row's serving as gap2-tb41-res-fix did: FIX_TASKS <scratchpad>/gap3_tb41_res_fix.json,
+# 3 parts of <= 12 (max_part), jobs tb41-res-hy41acu-adq5q4-fix-1..3 (one H200 each, as the row), read after the first attempt
+# (runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), so not priority: after the index work and AutomationBench.
+SUITES["gap3-tb41-res-fix"] = dict(SUITES["gap3-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12,
+                                   rows=[r for r in SUITES["gap3-tb41-pi"]["rows"] if r[0] == HY41ACU])
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
