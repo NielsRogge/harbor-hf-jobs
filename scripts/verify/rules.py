@@ -147,6 +147,10 @@ AB_REP_1230_SUITES = ("ab-pi-rep2", "ab-pi-rep3", "ab-pi-rep2-split", "ab-pi-rep
 TB41_MIN_TB21 = 20.0      # TB 4.1 only for rows with TB 2.1 >= 20%
 N_CONCURRENT = 4          # every Harbor eval job (user 2026-12-26 19:42)
 AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_suites.py AB_SLOTS)
+# API requests per CPU job by provider, where a row's spec sets more than N_CONCURRENT (no GPU slots involved):
+# primeintellect 6 (user 2026-12-30 ~09:55, DeepSeek API TB 4.1 via primeintellect: queue_suites.APITOP_TB41_PROVIDER, the
+# AutomationBench API specs' 6 requests per job)
+API_PROVIDER_SLOTS = {"primeintellect": "6"}
 GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
 PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
 
