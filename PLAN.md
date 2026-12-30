@@ -4864,3 +4864,53 @@ in $S/c_rtr_1229/preview/ (not published; the Space stays v0.2). Still 3 attempt
   build_index_json.ab_attempts merge fix runs into attempt 1 only. That is ~4-5 + 3-4 H200 jobs of ~10 h each.
 - NEXT CHECK: dsf-iq1s-max ranks once its effort DeepSWE parts end; the sabi15-q8 attempt 1 fixes; flint-q4 rep3; ud35 TB 4.1
   low-score check; fold the gap3-tb41-pi__sabi15-q8 stop entry at the next rebuild.
+
+### 2026-12-30 ~05:30 UTC: Hy4.1-flash Uncensored TB 4.1 24 h-limit fix (helper; PR #326; controller 6b349753)
+
+- gap3-tb41-pi__hy41acu-adq5q4 (TB 4.1 first attempt) hit its 24 h job limit with 17 of 50 tasks scored. PR #326 (merged 98b24691):
+  new suite gap3-tb41-res-fix, the row's serving (h200, JOB_TIMEOUT 24h), its 33 unscored tasks in 3 parts of 11
+  (FIX_TASKS $S/gap3_tb41_res_fix.json), in the TB 4.1 stage (not priority), after gap2-tb41-res-fix, as gap2-tb41-res-fix did.
+- Controller swap ($S/swap_gap3fix_1230_run.sh, which runs $S/swap_gap3fix_1230.sh; copies of the sabifix scripts with every
+  check kept plus a gap3fix pre/post check; now the newest swap scripts): dry run, then the swap at 05:32. New controller
+  **6b34975362d8b2d468ce894a** (GIT_REF 98b24691, 205 specs, request ~177 KiB), old 6b346fa8 retired, live jobs adopted, nothing
+  relaunched. Post checks ok: sabifix (5 specs live), top30fill (105 repeat specs pending/live), gap3fix (3 specs pending).
+  Stop list unchanged by the swap (row muse15-nvfp4, key gap3-tb41-pi__sabi15-q8).
+
+### 2026-12-30 06:38 UTC check (helper; Space 6f99dec3 + AutomationBench board 8aeb6b90)
+
+- Verify at 06:39: PASS 20, WARN 3, FAIL 1. FAIL: 3.4 one off-branch GIT_REF (known, another session's CPU jobs). H200 50/50,
+  RTX PRO 6000 15/15; busy slots 192/228 (84%); one controller 6b349753 with its 4 sources, QUEUE_ACK current; queue 115 pending,
+  H200 291 GPU-h (5.8 h at 50), RTX 829 GPU-h (55 h at 15), ~17.2 h combined (H200 spills onto RTX-kind work, so no filler
+  needed); no idle jobs, no orphaned sandboxes. WARNs: 2.2 INFO-only exceptions, 2.6 slow serving (Sabi ~5 tok/s, Hy4.1 rows,
+  Gemma Q4_K_XL AutomationBench), 3.10 provisional rows. No cancellations.
+- Stop list: `key gap3-tb41-pi__sabi15-q8` removed (folded into deferred_low.json "tb41" by PR #325; rev 310c4611, ACKed by
+  6b349753), so the spec runs deferred, at the end of the H200 queue. "row muse15-nvfp4" stays: the fixed source peg/ac2 still has
+  a launchable peg-deepswe-pi__muse15-nvfp4.
+- PUBLISHED Space 6f99dec3 (parent 29f1fd45). verify --only setup 3.8 PASS (memory guard, GigaChat unscored_tasks restored, costs
+  kept); page_check local and live: no errors.
+  - Qwen4 Swift FP8 (vLLM, xhigh): DeepSWE attempt 2 counts (110/113 scored, 54.5): DeepSWE 57.7 -> 56.2, index 66.35 -> 65.60
+    (#36, rank unchanged).
+  - TB 4.1: NemoChonk GSQ-RCO IQ2_XS (26.0, 50/50) and IQ2_XXS (16.3, 49/50) (high) reruns shown; NemoChonk GSQ-RCO IQ2_S (high)
+    rerun done; third attempts update for Muse NVFP4, UD-Q5_K_M, GSQ-RCO IQ3_S/IQ2_XS and DSF GSQ-RCO IQ1_M (high).
+  - results.json unchanged. Ties and speed rebuilt. The live index stays v0.2.
+- AutomationBench board 8aeb6b90 (EFFORT_LABELS=1, parent 6f99dec3): 87 rows, 87 of 87 done, no row changed (rebuilt on the new
+  index.html). check_ab.js before upload: all checks passed.
+- Low scan: nothing to defer. TB 4.1 first attempts near 0 but below 25 scored: ud35-tb41-pi__qwen4ud35-iq3s 0/15, -iq2xs 1/17,
+  -q4kxl 1/19; check next time.
+- dsf-iq1s-max: effort DeepSWE parts 1 and 3 ended; part 2 at 26/28 (1 errored), part 4 at 22/28 (started 23:47), ETA ~09:00.
+  Its max row is published once the four parts are graded with >= 110/113.
+- Index v0.3 private preview: $S/c0638_1230/preview/ (top20_diff.txt vs c0338_1230). 33 ranked, same top 20; only change Qwen4
+  Swift FP8 (xhigh) 61.50 -> 61.00 (#18). Readiness:
+  - (a) AutomationBench attempts 2-3 running for dsf-q2kxl-max, dsf-iq1s-max and dsfgsq-iq1m-max. dsfgsq-iq1m-max rep3
+    (6b33ecf5, 48 h limit 17:25 12-31) is tight: its hr domain is at 14/50 (one task at a time; 0.9-1.2 h per task), so it ends
+    between ~16:00 12-31 and past the limit. Its other five domains finish in time. nemo-mxfp4-max and hy41acu-adq5q4 have one
+    attempt and none queued (waiting for the user).
+  - (b) dsf-q2kxl-max and dsfgsq-iq1m-max ranked; dsf-iq1s-max after its effort DeepSWE parts (above).
+  - (c) sabi15-q8 attempt 1: ab-pi-rest-fix-1..5 at finance 22, hr 12, marketing 24, sales 17, support 15 of 50; at their
+    pace finance/marketing ~11:00-12:00, sales ~14:00, support ~15:30, hr ~19:30 12-30.
+- Sabi AutomationBench attempts 2-3 (left as they are): ab-pi-rep2 (6b32de4d, limit 22:10 12-30) at 170/300: operations 34, sales 30,
+  support 30, marketing 29, finance 26, hr 21; at operations' pace (~1 h per task) even operations may not finish. ab-pi-rep3
+  (6b3320ef, limit 02:54 12-31) at 152/300: operations 32, sales 27, support 27, marketing 25, finance 23, hr 18; operations
+  should finish (~22:30), the rest will not.
+- NEXT CHECK: dsf-iq1s-max max row (effort DeepSWE parts); sabi15-q8 attempt 1 fixes; dsfgsq-iq1m-max rep3 hr pace; ud35 TB 4.1
+  low-score check; Sabi rep2 at its 22:10 limit.
