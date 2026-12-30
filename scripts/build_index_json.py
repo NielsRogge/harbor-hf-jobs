@@ -327,13 +327,17 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
     first = ab.RUNS.get(key) or next(([f"{s}-{key}"] for s in AB_ATTEMPT1 if (local / f"{s}-{key}" / "attempt-1").exists()), None)
     out = []
     for attempt, runs in enumerate([first] + [[f"{s}-{key}"] for s in AB_REPEATS], 1):
-        if not runs or not (local / runs[0] / "attempt-1").exists():
-            continue
         # The fix runs of this attempt (build_ab_json.FIX_RUNS, by attempt), e.g. sabi15-q8 attempt 1's five lost domains,
-        # dsfgsq-iq1m-max attempt 3's hr: they add the tasks a timed-out run never finished.
-        fill = ab.fix_runs(key, attempt)
+        # dsfgsq-iq1m-max attempt 3's hr: they add the tasks a timed-out run never finished. A job-log rebuild (<run>-joblog,
+        # scripts/ab_from_log.py) brings the fix runs its summary names; it can exist with no domain of the run uploaded.
+        fill = ab.fix_runs(key, attempt, local) if runs else []
+        joblog = [r for r in fill if r.endswith(ab.JOBLOG_SUFFIX) and (local / r / "attempt-1").exists()]
+        if not runs or not ((local / runs[0] / "attempt-1").exists() or joblog):
+            continue
         runs = runs + fill
         res, meta, _ = ab.load_run(local, runs[0])
+        if not meta and joblog:  # nothing of the run uploaded: the rebuild's summary (harness, subset, revision, provider)
+            meta = ab.load_run(local, joblog[0])[1]
         if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
                      or meta.get("revision") not in (None, ab.REVISION)):
             raise SystemExit(f"{runs[0]}: harness {meta.get('harness')}, subset {meta.get('subset')}, revision "

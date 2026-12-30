@@ -58,13 +58,31 @@ MERGED = {"api-dsf": "ab-pi-top30-api-dsf-fix"}  # rows that need <fix>/attempt-
 # finished. 2026-12-30: ab-pi-rest-sabi15-q8 hit its 48 h limit with only operations done; the other five domains rerun as
 # queue_suites "ab-pi-rest-fix", one domain per job. 2026-12-30 ~07:30: ab-pi-rep3-dsfgsq-iq1m-max's hr domain (one task at a
 # time) would miss its 48 h limit; its 50 hr tasks rerun in parallel as "ab-pi-rep3-fix" (the original's hr wins if it finishes).
-FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)]},
+# 2026-12-30 ~07:45 (user: "Yes to all"): Sabi's attempts 2 and 3 (ab-pi-rep2 / ab-pi-rep3, 48 h limits 22:10 12-30 / 02:54 12-31)
+# would also lose their unfinished domains. Their finished tasks are rebuilt from the job log (scripts/ab_from_log.py) into
+# <run>-joblog (JOBLOG_SUFFIX; every task "source": "job-log"), a fill run like any other: uploaded results win. Its
+# summary.json names the fix runs of the tasks that never ran (fix_runs; queue_suites ab-pi-rep<n>-fix, one domain per job),
+# which fix_runs(local=...) appends after it. Until the joblog is uploaded (or while a fix run it names is unfinished) the
+# attempt is not complete.
+JOBLOG_SUFFIX = "-joblog"
+FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 6)],
+                          2: ["ab-pi-rep2-sabi15-q8" + JOBLOG_SUFFIX], 3: ["ab-pi-rep3-sabi15-q8" + JOBLOG_SUFFIX]},
             "dsfgsq-iq1m-max": {3: ["ab-pi-rep3-dsfgsq-iq1m-max-fix"]}}
 
 
-def fix_runs(key: str, attempt: int = 1) -> list[str]:
-    """The FIX_RUNS of a row's AutomationBench attempt, in the order they apply."""
-    return list(FIX_RUNS.get(key, {}).get(attempt, []))
+def fix_runs(key: str, attempt: int = 1, local: Path | None = None) -> list[str]:
+    """The FIX_RUNS of a row's AutomationBench attempt, in the order they apply. With `local`, each job-log rebuild
+    (JOBLOG_SUFFIX) is followed by the fix runs its summary.json names (the tasks the timed-out job never ran)."""
+    out = []
+    for run in FIX_RUNS.get(key, {}).get(attempt, []):
+        out.append(run)
+        f = (local / run / "attempt-1" / "summary.json") if local is not None and run.endswith(JOBLOG_SUFFIX) else None
+        if f is not None and f.exists():
+            meta = json.loads(f.read_text())
+            if meta.get("source") != "job-log":
+                raise SystemExit(f"{run}: summary.json source {meta.get('source')!r}, not a job-log rebuild")
+            out += [r for r in meta.get("fix_runs", []) if r not in out]
+    return out
 
 
 def merge_fixes(res: dict[str, list[dict]], fixes: list[tuple[str, dict[str, list[dict]]]], fill) -> dict[str, list[dict]]:
