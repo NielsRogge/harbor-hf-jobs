@@ -1617,7 +1617,19 @@ COV3_SUITES_A = ("rep2cov3-deepswe-pi", "rep2cov3-tb21-pi", "ab-pi-rep2cov3", "r
                  "ab-pi-rep3cov3")
 COV3_SUITES_GSQ = ("rep2cov3gsq-deepswe-pi", "rep2cov3gsq-tb21-pi", "ab-pi-rep2cov3gsq", "rep3cov3gsq-deepswe-pi",
                    "rep3cov3gsq-tb21-pi", "ab-pi-rep3cov3gsq")
+# 2026-12-30 ~23:10 (PR #387: TB 4.1 attempts 2-3 count only with >= 48 of 50 scored, as attempt 1): fixes of finished short
+# attempt 2s on rows shown by default. cov3-tb41-pi-fix2: hy41f-int4 (rep2-tb41-pi-hy41f-int4 45/50; job
+# rep2-tb41-pi-hy41f-int4-fix); cov3-tb41-pv2-fix: q38fn-q4 (its attempt 2 is tb41-pv2-q38fn-q4, 45/50; job tb41-pv2-q38fn-q4-fix,
+# read after it by build_tb_json). q38fn-q4 is in deferred_low.json for TB 4.1, so its fix is built deferred (launches only when
+# nothing else of its GPU kind waits); the deferral stands. FIX_TASKS <scratchpad>/cov3/tb41_fix2.json.
+COV3_TB41_FIX2 = ("hy41f-int4",)
+COV3_TB41_PV2_FIX = ("q38fn-q4",)
+SUITES["cov3-tb41-pi-fix2"] = dict(SUITES["rep2-tb41-pi"], fix=True, fix_prefix="rep2-tb41-pi", priority=False,
+                                   rows=[r for r in SUITES["rep2-tb41-pi"]["rows"] if r[0] in COV3_TB41_FIX2])
+SUITES["cov3-tb41-pv2-fix"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb41-pv2", priority=False,
+                                   rows=[r for r in SUITES["tb41-pv2"]["rows"] if r[0] in COV3_TB41_PV2_FIX])
 COV3_SUITES_B = ("cov3-tb41-pi-fix", "cov3-tb41-pi", "rep2cov3-tb41-pi", "rep3cov3-tb41-pi")
+COV3_SUITES_B2 = ("cov3-tb41-pi-fix2", "cov3-tb41-pv2-fix")
 COV3_SUITES = ("rep2cov3-deepswe-pi-fix",) + COV3_SUITES_A + COV3_SUITES_GSQ + COV3_SUITES_B
 # Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
 COV3_API = "api-qwen4-xhigh2"
@@ -1628,7 +1640,12 @@ for _a in (2, 3):
                                            rows=[r for r in SUITES["effort-qwen4-tb21-pi"]["rows"] if r[0] == COV3_API])
 SUITES["apiq4-tb41-pi-fix"] = dict(SUITES["rep3apitop-tb41-pi"], fix=True, fix_prefix="rep3-tb41-pi", priority=False,
                                    rows=[r for r in SUITES["rep3apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
-COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb21-pi", "rep3apiq4-tb21-pi", "apiq4-tb41-pi-fix")
+# Its TB 4.1 attempt 2 (rep2-tb41-pi-api-qwen4-xhigh2) has 47 of 50 scored: short under PR #387's rule; fix of the 3 tasks
+# (job rep2-tb41-pi-api-qwen4-xhigh2-fix), within the Qwen4 repeats' approved cap.
+SUITES["apiq4-tb41-pi-fix2"] = dict(SUITES["rep2apitop-tb41-pi"], fix=True, fix_prefix="rep2-tb41-pi", priority=False,
+                                    rows=[r for r in SUITES["rep2apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
+COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb21-pi", "rep3apiq4-tb21-pi", "apiq4-tb41-pi-fix",
+                   "apiq4-tb41-pi-fix2")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
