@@ -191,7 +191,7 @@ class Session:
         self.tunnel = None
 
     def __enter__(self):
-        log(f"starting {self.cfg.key} on the Mac: {self.cfg.model}@{self.cfg.revision[:8]} ({self.cfg.mlx_lm_spec})")
+        log(f"starting {self.cfg.key} on the Mac: {self.cfg.model}@{self.cfg.revision[:8]} ({self.cfg.server})")
         try:
             ssh_serve("start", self.cfg.remote_env())
             self.tunnel = Tunnel(self.local, self.cfg.port).__enter__()
@@ -433,8 +433,12 @@ def cmd_probe(a) -> int:
     try:
         with Session(a.row, a.keep_server) as s:
             cfg = s.cfg
-            server = {"model": cfg.model, "revision": cfg.revision, "mlx_lm": cfg.mlx_lm_spec, "mlx": cfg.mlx_version,
+            server = {"engine": cfg.engine, "software": cfg.server, "model": cfg.model, "revision": cfg.revision,
                       "args": cfg.server_args()}
+            if cfg.engine == "omlx":
+                server["model_settings"] = cfg.model_settings()
+            else:
+                server.update({"mlx_lm": cfg.mlx_lm_spec, "mlx": cfg.mlx_version})
             machine = machine_info()
             results = bench(s.local, cfg.model)
             if not a.bench_only:

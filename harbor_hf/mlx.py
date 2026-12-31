@@ -28,6 +28,13 @@ from harbor_hf import models
 MLX_VERSION = "0.32.5"
 MLX_LM_SPEC = "mlx-lm==0.32.2"
 HUB_VERSION = "2.4.0"  # huggingface_hub on the Mac, for `hf download` (the same as pyproject.toml)
+# oMLX (MLX_ENGINE omlx), for the checkpoints mlx-lm cannot load (Jundot's oQh). The release wheel ships the Metal kernels.
+OMLX_WHEEL = ("https://github.com/jundot/omlx/releases/download/v0.8.9/"
+              "omlx-0.8.9-cp312-cp312-macosx_15_0_universal2.whl")  # 2026-12-23, the latest stable release
+OMLX_WHEEL_SHA256 = "2483ead24e549df4f30262b856c5433b15f6e4a0330f8b024879a1f47aac410d"
+ENGINES = ("mlx_lm", "omlx")
+# mlx_lm.server's sampling flags (MLX_SAMPLING) -> oMLX's per-model settings.
+OMLX_SAMPLING = {"--temp": "temperature", "--top-p": "top_p", "--top-k": "top_k", "--min-p": "min_p"}
 DEFAULT_PORT = 18080
 # What our llama.cpp / vLLM serving passes to every template (harbor_hf/reasoning_history.PRESERVE_KWARGS).
 PRESERVE_KWARGS = {"preserve_thinking": True, "preserve_reasoning": True, "clear_thinking": False,
@@ -73,6 +80,24 @@ class ServeConfig:
     prompt_cache_bytes: str = "32GB"
     extra_args: str = ""
     template_kwargs: dict = field(default_factory=dict)
+    engine: str = "mlx_lm"
+    context: int = 262144  # omlx only: mlx_lm.server has no limit of its own
+    omlx_wheel: str = OMLX_WHEEL
+    omlx_wheel_sha256: str = OMLX_WHEEL_SHA256
+    omlx_settings: dict = field(default_factory=dict)
+
+    @property
+    def server(self) -> str:
+        """The serving software, for logs and the probe JSON."""
+        return self.omlx_wheel.rsplit("/", 1)[-1] if self.engine == "omlx" else self.mlx_lm_spec
+
+    def model_settings(self) -> dict:
+        """oMLX's settings of the model: what mlx_lm.server gets as flags, plus the checkpoint's own MTP head."""
+        flags = shlex.split(self.sampling)
+        sampling = {OMLX_SAMPLING[k]: float(v) if k != "--top-k" else int(v) for k, v in zip(flags[::2], flags[1::2])}
+        return {"model_alias": self.model, "is_default": True, "is_pinned": True, "max_context_window": self.context,
+                "max_tokens": self.max_tokens, "presence_penalty": 0.0, "repetition_penalty": 1.0, **sampling,
+                "chat_template_kwargs": self.chat_template_args(), **self.omlx_settings}
 
     def chat_template_args(self) -> dict:
         args = dict(PRESERVE_KWARGS)
@@ -82,7 +107,10 @@ class ServeConfig:
         return args
 
     def server_args(self) -> list[str]:
-        """mlx_lm.server flags after --model/--host/--port (which serve_mlx.sh adds)."""
+        """The server's flags after --model/--host/--port (which serve_mlx.sh adds)."""
+        if self.engine == "omlx":
+            return ["--max-concurrent-requests", str(self.decode_concurrency), "--memory-guard", "safe",
+                    "--hot-cache-max-size", self.prompt_cache_bytes, *shlex.split(self.extra_args)]
         out = shlex.split(self.sampling)
         out += ["--max-tokens", str(self.max_tokens),
                 "--decode-concurrency", str(self.decode_concurrency),
@@ -94,9 +122,13 @@ class ServeConfig:
 
     def remote_env(self) -> dict[str, str]:
         """Environment for serve_mlx.sh on the Mac (no secrets: the model repos are public)."""
-        return {"MLX_ROW": self.key, "MLX_MODEL": self.model, "MLX_REVISION": self.revision,
-                "MLX_LM_SPEC": self.mlx_lm_spec, "MLX_VERSION": self.mlx_version, "MLX_PORT": str(self.port),
-                "MLX_SERVER_ARGS": shlex.join(self.server_args())}
+        out = {"MLX_ROW": self.key, "MLX_MODEL": self.model, "MLX_REVISION": self.revision,
+               "MLX_LM_SPEC": self.mlx_lm_spec, "MLX_VERSION": self.mlx_version, "MLX_PORT": str(self.port),
+               "MLX_SERVER_ARGS": shlex.join(self.server_args())}
+        if self.engine == "omlx":
+            out.update({"MLX_ENGINE": "omlx", "OMLX_WHEEL": self.omlx_wheel, "OMLX_WHEEL_SHA256": self.omlx_wheel_sha256,
+                        "OMLX_MODEL_SETTINGS": json.dumps(self.model_settings(), separators=(",", ":"))})
+        return out
 
 
 def serve_config(key: str, env: dict | None = None) -> ServeConfig:
@@ -112,6 +144,9 @@ def serve_config(key: str, env: dict | None = None) -> ServeConfig:
 
     if len(get("MLX_REVISION")) != 40:
         raise SystemExit(f"{key}: MLX_REVISION must be a full commit sha (got {get('MLX_REVISION')!r})")
+    engine = get("MLX_ENGINE", "mlx_lm")
+    if engine not in ENGINES:
+        raise SystemExit(f"{key}: MLX_ENGINE {engine!r} (have: {', '.join(ENGINES)})")
     slots = int(get("N_CONCURRENT", "4"))
     return ServeConfig(
         key=key, model=get("MLX_MODEL"), revision=get("MLX_REVISION"),
@@ -121,7 +156,9 @@ def serve_config(key: str, env: dict | None = None) -> ServeConfig:
         prompt_concurrency=int(get("MLX_PROMPT_CONCURRENCY", str(slots))),
         prompt_cache_size=int(get("MLX_PROMPT_CACHE_SIZE", str(2 * slots))),
         prompt_cache_bytes=get("MLX_PROMPT_CACHE_BYTES", "32GB"), extra_args=get("MLX_ARGS"),
-        template_kwargs=json.loads(get("MLX_TEMPLATE_KWARGS", "{}")))
+        template_kwargs=json.loads(get("MLX_TEMPLATE_KWARGS", "{}")), engine=engine,
+        omlx_wheel=get("OMLX_WHEEL", OMLX_WHEEL), omlx_wheel_sha256=get("OMLX_WHEEL_SHA256", OMLX_WHEEL_SHA256),
+        omlx_settings=json.loads(get("OMLX_SETTINGS", "{}")))
 
 
 def run_env(key: str, suite: str, local_port: int, env: dict | None = None) -> dict[str, str]:

@@ -1,6 +1,7 @@
 # MLX models on a shared Mac (experimental)
 
-Run our Pi evals against a model served with [mlx-lm](https://github.com/ml-explore/mlx-lm) on one of HF's shared Apple
+Run our Pi evals against a model served with [mlx-lm](https://github.com/ml-explore/mlx-lm), or with
+[oMLX](https://github.com/jundot/omlx) for the checkpoints only it loads, on one of HF's shared Apple
 M3 Ultra Macs, driven from your own machine on the same tailnet (a VPS). Added 2026-12-31, **not yet run**. The MLX rows
 in `harbor_hf/models.yaml` (`engine: mlx`) are off every board, index and queue suite: putting them on a board is a
 later decision.
@@ -46,6 +47,20 @@ No hostname, IP, user name or password goes into this repo: the Mac is named onl
 |---|---|---|---|---|
 | `mlx-muse15-4bit` | mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit @ 1ede117a | 19.5 GB | 0.32.2 (release) | muse15-q4, xhigh |
 | `mlx-qwen4-4bit` | mlx-community/Qwen4-35B-A3B-4bit-text @ a273992c | 31.3 GB | ml-explore/mlx-lm#2141 @ e3ddb0ae | qwen4ud35-q4kxl, xhigh |
+| `mlx-qwen4-oq4h` | Jundot/Qwen4-35B-A3B-oQ4h-mtp @ 8c78306c | 35.2 GB | oMLX 0.8.9 (release wheel) | qwen4ud35-q4kxl, xhigh |
+
+**oMLX rows** (`MLX_ENGINE: omlx`) use the same runner, loopback server, SSH forward and WebSocket link. What differs:
+
+- `serve_mlx.sh` installs the release wheel pinned by URL and sha256 in `harbor_hf/mlx.py` (it ships the Metal kernels; a
+  source build needs full Xcode), and needs uv.
+- Sampling, context window, template kwargs and MTP drafting are the model's settings (`OMLX_MODEL_SETTINGS`, written to
+  oMLX's `model_settings.json`), not server flags. `MLX_SAMPLING` is the same flags as on the other rows;
+  `OMLX_SETTINGS` in the row adds oMLX's own.
+- The checkpoint's tokenizer code runs in the server: oMLX loads it only when its sha256 is one it pins, and the server
+  gets no HF token.
+- The prefix cache stays in memory (`OMLX_HOT_CACHE_ONLY`, capped by `MLX_PROMPT_CACHE_BYTES`, 32 GB): oMLX's default
+  SSD cache can fill the shared Mac's disk.
+- With MTP drafting, decode speed depends on how predictable the text is: the microbenchmark's number list flatters it.
 
 NemoChonk-Nano has no row: its MLX builds on the Hub (`mistral_large5` layout) load only in oMLX, not mlx-lm. Pins:
 mlx 0.32.5, mlx-lm 0.32.2 (the latest release; Qwen4 support is only in the PR above), huggingface_hub 2.4.0.
@@ -162,6 +177,10 @@ likely a day or more, so plan the Mac booking accordingly and use `--resume` acr
   every cache layer of the model can merge. Both rows qualify (Muse: KV + rotating KV caches; Qwen4: KV + array caches),
   so 4 in flight are decoded together; anything that breaks those conditions serializes them (4 in flight then means
   ~1/4 of the speed per request). Long prompts are prefilled in steps of `--prefill-step-size` (2048).
+- **mlx_lm.server can crash under agent traffic** (Qwen4 row, 2026-12-31, after 9 minutes of the 8-task probe): `[metal::malloc]
+  Resource limit (499000) exceeded`, the Metal limit on live buffers, not memory. Every later request gets a 404
+  "generation thread died"; those trials now end as errored instead of scoring 0. oMLX has a fix for this limit on
+  hybrid models.
 - **Prompt cache**: an LRU of `MLX_PROMPT_CACHE_SIZE` (8) caches, capped at `MLX_PROMPT_CACHE_BYTES` (32 GB). Pi resends
   the whole conversation each turn, so cache hits matter for prefill time.
 - **Memory**: weights (19.5 / 31.3 GB) + KV caches + the prompt cache. `serve_mlx.sh` wants weights + 32 GB free before

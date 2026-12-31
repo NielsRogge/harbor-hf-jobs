@@ -30,7 +30,7 @@ def free_port() -> int:
 class Rows(unittest.TestCase):
     def test_mlx_rows_pinned_and_off_board(self):
         rows = mlx.rows()
-        self.assertEqual(set(rows), {"mlx-muse15-4bit", "mlx-qwen4-4bit"})
+        self.assertEqual(set(rows), {"mlx-muse15-4bit", "mlx-qwen4-4bit", "mlx-qwen4-oq4h"})
         for key, r in rows.items():
             env = r["env"]
             self.assertRegex(env["MLX_REVISION"], r"^[0-9a-f]{40}$", key)
@@ -78,6 +78,27 @@ class Config(unittest.TestCase):
         self.assertEqual(set(env), {"MLX_ROW", "MLX_MODEL", "MLX_REVISION", "MLX_LM_SPEC", "MLX_VERSION", "MLX_PORT",
                                     "MLX_SERVER_ARGS"})
         self.assertFalse(any("hf_" in v for v in env.values()))
+
+    def test_omlx_row(self):
+        cfg = mlx.serve_config("mlx-qwen4-oq4h")
+        env = cfg.remote_env()
+        self.assertEqual(env["MLX_ENGINE"], "omlx")
+        self.assertRegex(env["OMLX_WHEEL"], r"^https://github.com/jundot/omlx/releases/download/v[\d.]+/.*cp312.*\.whl$")
+        self.assertRegex(env["OMLX_WHEEL_SHA256"], r"^[0-9a-f]{64}$")
+        s = json.loads(env["OMLX_MODEL_SETTINGS"])
+        # The same settings as the mlx_lm.server row, in oMLX's names.
+        self.assertEqual((s["temperature"], s["top_p"], s["top_k"], s["min_p"]), (1.0, 0.95, 20, 0.0))
+        self.assertEqual(cfg.sampling, mlx.serve_config("mlx-qwen4-4bit").sampling)
+        self.assertEqual(s["chat_template_kwargs"], mlx.serve_config("mlx-qwen4-4bit").chat_template_args())
+        self.assertEqual((s["model_alias"], s["max_context_window"]), (cfg.model, 262144))
+        self.assertTrue(s["mtp_enabled"])
+        self.assertNotIn("--temp", cfg.server_args())
+        with self.assertRaises(SystemExit):
+            mlx.serve_config("mlx-qwen4-oq4h", {"MLX_ENGINE": "other"})
+
+    def test_crashed_server_is_not_the_models_answer(self):
+        from harbor_hf.pi_config import SERVER_ERROR
+        self.assertTrue(SERVER_ERROR.search('404 "generation thread died"'))
 
     def test_overrides_and_refusals(self):
         cfg = mlx.serve_config("mlx-muse15-4bit", {"MLX_PORT": "19000", "MLX_DECODE_CONCURRENCY": "1"})
