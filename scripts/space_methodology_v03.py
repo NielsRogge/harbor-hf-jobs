@@ -368,6 +368,27 @@ def _anchors(html: str) -> str:
     return re.sub(r"__A:([\w-]+)__", sub, html)
 
 
+# The site header on narrow phones (2026-12-31): on an iPhone 13 (390 px) the "GitHub" button ended at 400.5 px, so
+# methodology.html scrolled 11 px sideways. index.html already set the brand to 20 px below 420 px (and fit there with 12 px
+# to spare), methodology.html did not. This rule gives both pages that 20 px brand and lets the brand text shorten with an
+# ellipsis instead of pushing the nav out on still narrower screens (360 px); the nav and its button keep their size.
+HEADER_FIT_MARK = "<!-- header-fit: scripts/space_methodology_v03.py -->"
+HEADER_FIT = (HEADER_FIT_MARK + "\n<style>\n  @media (max-width: 420px) {\n"
+              "    .hf-brand { font-size: 20px; min-width: 0; }\n"
+              "    .hf-brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }\n"
+              "    .hf-nav { flex: none; }\n"
+              "    .hf-cta { white-space: nowrap; }\n  }\n</style>\n")
+
+
+def fit_header(html: str, name: str = "page") -> str:
+    """Add HEADER_FIT before </head> (idempotent: a page that has it, or has no site header, is returned unchanged)."""
+    if HEADER_FIT_MARK in html or 'class="hf-header"' not in html:
+        return html
+    if html.count("</head>") != 1:
+        raise SystemExit(f"{name}: the hf-header page needs exactly one </head> for the header rule")
+    return html.replace("</head>", HEADER_FIT + "</head>")
+
+
 def main_html() -> str:
     """The page's <main> element."""
     body = (INTRO + PRINCIPLES + CALCULATION + PARAMETERS + EVALS + ADDITIONAL.replace("__TB41__", tb41_list())
@@ -384,7 +405,7 @@ def render(html: str) -> str:
         raise SystemExit('methodology.html: no <main class="hf-main"> ... </main>')
     tail = html[j + len("</main>"):].lstrip("\n")
     tail = re.sub(re.escape(MARK) + r"\s*<script>.*?</script>\s*", "", tail, flags=re.S)
-    return html[:i] + main_html() + tail
+    return fit_header(html[:i] + main_html() + tail, "methodology.html")
 
 
 def problems(html: str) -> list[str]:
@@ -392,6 +413,8 @@ def problems(html: str) -> list[str]:
     out = []
     if DOC_MARK not in html:
         out.append("not rendered by scripts/space_methodology_v03.py")
+    if 'class="hf-header"' in html and HEADER_FIT_MARK not in html:
+        out.append("no narrow-phone header rule (fit_header)")
     ids = re.findall(r'\bid="([^"]+)"', html)
     out += [f"duplicate id {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for href in re.findall(r'href="#([^"]+)"', html):
