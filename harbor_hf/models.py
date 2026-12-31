@@ -36,6 +36,13 @@ EXPECTED_REASONING = {
     "Gemma-4-31B": "tool-turns",
     "Gemma-4-26B-A4B": "tool-turns",  # google/gemma-4-26B-A4B-it: the same template behaviour as the 31B
     "Mistral-5-Flash-Preview": "keep",  # mistral_common (tekken.json) writes every turn's [THINK] back, as NemoChonk-Nano
+    # Space requests of 2026-12-31 (models.yaml ornith15-q4km, minicpm5-q4km, sparkx26-q4km, ling3t-q6k): each official
+    # template keeps every earlier turn's reasoning (check_template --official hf:ornith-ai/Ornith-1.5-35B-A3B,
+    # hf:openbmb/MiniCPM5-15B-A2.5B, hf:XHToken/Spark-X2.6-4B, hf:inclusionAI/Ling-3.0-tiny)
+    "Qwen3.6-35B-A3B": "keep",  # Ornith-1.5-35B-A3B's template (its only row on our boards)
+    "MiniCPM5-15B-A2.5B": "keep",
+    "Spark-X2.6-4B": "keep",
+    "Ling-3.0-tiny": "keep",  # preserved_thinking set to true in the template
 }
 
 BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}

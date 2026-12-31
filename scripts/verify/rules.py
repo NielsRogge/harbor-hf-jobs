@@ -33,7 +33,7 @@ N_SOURCES = 4
 # the front of the queue"). One extra dry source may carry them, and only them, at its own GIT_REF (1.3: N_SOURCES + 1 then).
 # The worth-running and queue-order checks (2.1, 2.2, 2.7, 2.8) skip their specs; their results go to private OpenEvals
 # datasets, never to a board. Scored nowhere in this repo.
-DIAGNOSTIC_SUITES = r"^pb-"
+DIAGNOSTIC_SUITES = r"^(pb|om)-"  # om-: AA-Omniscience on the Qwen4 quants (user 2026-12-31)
 N_DIAGNOSTIC_SOURCES = 1  # at most this many extra dry sources, each with diagnostic suites only
 QUEUE_DEPTH_H = 8.0  # hours of launchable work per GPU kind at the full cap (PLAN 2026-12-27 09:08 "QUEUE DEPTH")
 # Approved fillers when the queue runs dry (AGENTS.md "Use all allowed compute"; PLAN 2026-12-25 22:00, 2026-12-27 09:08).
@@ -70,6 +70,8 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
 # to the suites' rows): the rows added 2026-12-30, and every row with TB 4.1 attempts 2-3 queued.
 COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s", "muse15ora-1p9or",
                  "nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl",  # these three: user 2026-12-31 ~13:15
+                 # Space requests with >= 20 likes (user 2026-12-31 ~15:30; scripts/queue_suites.py SPR_ROWS)
+                 "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
                  "dory2-4b-bf16-loop4")  # user 2026-12-31 ~14:50
 COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
@@ -198,11 +200,18 @@ NFG_SUITES = ("ab-pi-nfg",)
 # AutomationBench attempt 1 (ab-pi-ngq) is user-approved while they are unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({k: "new row: user request 2026-12-31 ~13:15" for k in ("nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl")})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq")
-# One more new row in tier "nfg" (user, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"; scripts/queue_suites.py
-# DORY_ROWS): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops on the card's llama.cpp fork. Its AutomationBench attempt 1
-# (ab-pi-dory) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
+# Five Space-request rows in tier "nfg" after the ngq suites (user, 2026-12-31 ~15:30: "models of
+# https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models
+# with at least 20 likes on the model repo which havent been evaluated yet)"; an exception to "no new model rows" for these
+# rows only; scripts/queue_suites.py SPR_ROWS). Their AutomationBench attempt 1 (ab-pi-spr) is user-approved while unranked (2.2).
+SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+NFG_ROWS.update({k: "new row: user request 2026-12-31 ~15:30 (Space requests, >= 20 likes)" for k in SPR_ROWS})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr")
+# One more new row in tier "nfg" after the spr suites (user, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops";
+# scripts/queue_suites.py DORY_ROWS): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops on the card's llama.cpp fork. Its
+# AutomationBench attempt 1 (ab-pi-dory) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({"dory2-4b-bf16-loop4": "new row: user request 2026-12-31 ~14:50"})
-NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-dory")
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-dory")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -252,7 +261,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq|dory)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|dory))$"),
+               ("nfg", r"^((nfg|ngq|spr|dory)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|dory))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -284,8 +293,10 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # AutomationBench attempts, the fix suites and the Ora v2 rerun), ahead of AutomationBench coverage, ab-pi-eff, ab-pi-rep2/3,
 # the effort reruns, repeats and all TB 4.1. In the same tier, after the nfg suites (submit order), the first attempts of the
 # rows added 2026-12-31 ~13:15 (ngq-*: nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl; user "yes, add both sizes and the Gemma
-# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those (submit order), the first attempts of
-# dory2-4b-bf16-loop4 (dory-*; user 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"), the same way.
+# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those, the first attempts of the five Space-request rows
+# (spr-*, user 2026-12-31 ~15:30, SPR_ROWS); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b" too. After those (submit
+# order), the first attempts of dory2-4b-bf16-loop4 (dory-*; user 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4
+# loops"), the same way.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.
@@ -310,6 +321,7 @@ TOP_EFFORT = {
     "Qwen4-35B-A3B": "xhigh", "Inkling 2 Mini": "xhigh", "NemoChonk-Nano-95B-A7B": "max", "DeepSeek-V4.1-Flash": "max",
     "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
     "GLM-5.4": "max", "Mistral-5-Flash-Preview": "max",
+    "Spark-X2.6-4B": "high",  # efforts off / low / high, high the default (sparkx26-q4km, 2026-12-31)
 }
 # Effort twin -> base row: harbor_hf/reasoning_effort.py twin_base (a twin key is its base row's key + -max / -xhigh).
 
@@ -347,6 +359,11 @@ ENGINE_RULES = (
      "Dory2.0: the card's sampling (temp 1.0, top-p 0.95, top-k 0, min-p 0, repeat penalty 1)"),
     (r"^nemoexl3-", "TABBY_REF", "263a74089a418e02405573278d215287511dbe5d",
      "NemoChonk-Nano EXL3: TabbyAPI 263a7408 (pins exllamav3 1.7.6, Mistral tool format and [THINK] tags auto-detected)"),
+    # Space requests 2026-12-31 (models.yaml): Ling-3.0-tiny's context limit is 131,072 tokens; MiniCPM5's template thinks
+    # only with enable_thinking=true (the card's evaluations are in think mode)
+    (r"^ling3t-", "LLAMA_CTX", "131072", "Ling-3.0-tiny: 131,072-token context limit (max_position_embeddings)"),
+    (r"^ling3t-", "PI_CONTEXT_WINDOW", "131072", "Ling-3.0-tiny: Pi's window matches the server's 131,072 tokens"),
+    (r"^minicpm5-", "LLAMA_ARGS", '"enable_thinking":true', "MiniCPM5: think mode (the template writes <think> only when asked)"),
 )
 # (row regex, env key, regex that must NOT match, why)
 ENGINE_FORBID = (
@@ -355,6 +372,9 @@ ENGINE_FORBID = (
     (r"^gemma426qat-", "GGUF_DRAFT", r".", "Gemma 4 26B-A4B QAT runs without the repo's MTP drafter, as every other row"),
     (r"^gemma426qat-", "LLAMA_ARGS", r"spec-type|draft", "Gemma 4 26B-A4B QAT runs without speculative decoding"),
     (r"^dory2-", "LLAMA_ARGS", r"last_loop|spec-type|draft", "Dory2.0 rows: per_loop KV, no speculative decoding"),
+    # user 2026-12-31: only Bonsai's stock-llama.cpp Q2_0 is approved; PTQ1_0 / PQ2_0 need the PrismML fork (not approved)
+    (r"^bonsai25-", "GGUF_QUANT", r"PTQ1_0|PQ2_0", "Ternary Bonsai: only Q2_0 (stock llama.cpp) is approved, not the fork's packings"),
+    (r"^bonsai25-", "LLAMA_BUILD_REPO", r".", "Ternary Bonsai Q2_0 runs on the image's stock llama.cpp b13119 (>= b11556)"),
 )
 FERMION = {"version": "0.3.37", "FERMION_TOOL_ARGS_REPAIR": "0", "FERMION_TOOL_LOOP_CUT": "0"}
 # Env keys that pin the engine; a running job should match models.yaml on these (drift = WARN).

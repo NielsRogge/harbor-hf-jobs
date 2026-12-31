@@ -21,6 +21,14 @@ if [[ "${BENCHMARK:-}" == perceptionbench ]]; then
     python "$REPO_ROOT/evals/perceptionbench/run.py" --model "$MODEL_ID" --provider "$PROVIDER" --base-url "$MODEL_BASE_URL" \
     --effort "${REASONING_EFFORT:?Set REASONING_EFFORT}" --concurrency "${N_CONCURRENT:-4}" --limit "$LIMIT"
 fi
+# AA-Omniscience (knowledge, no agent): all 300 questions, N_ATTEMPTS times, against MODEL_BASE_URL.
+if [[ "${BENCHMARK:-}" == omniscience ]]; then
+  : "${MODEL_BASE_URL:?omniscience runs against a served model}"
+  python3 -c "import os; from harbor_hf import reasoning_effort as r; r.preflight(os.environ['PROVIDER'], os.environ['MODEL_BASE_URL'], os.environ['MODEL_ID'])"
+  exec uv run --no-project --with "openai>=1.60" --with "huggingface_hub>=0.34" \
+    python "$REPO_ROOT/evals/omniscience/run.py" --model "$MODEL_ID" --provider "$PROVIDER" --base-url "$MODEL_BASE_URL" \
+    --effort "${REASONING_EFFORT:?Set REASONING_EFFORT}" --concurrency "${N_CONCURRENT:-4}" --attempts "${N_ATTEMPTS:-3}"
+fi
 if python3 -c "import harbor, huggingface_hub, yaml" 2>/dev/null; then
   exec python3 -m harbor_hf.run "$@"
 fi

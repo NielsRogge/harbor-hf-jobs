@@ -81,10 +81,17 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   AutomationBench attempt 1 (`ab-pi-ngq`) is approved while unranked; their first attempts (`ngq-*`) are in tier `nfg`
   after the nfg suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`; the QAT row's DeepSWE attempts 2-3 are deferred
   (`queue_suites.DEFER_KEYS`, "Gemma 4 bad at DeepSWE").
+  Exception (user request, 2026-12-31 ~15:30: "models of .../discussions?status=open&sort=reactions (I would only do models
+  with at least 20 likes on the model repo which havent been evaluated yet)"; "no new model rows" lifted for these five only):
+  `ornith15-q4km`, `bonsai25-q20` (Q2_0 on stock llama.cpp; PTQ1_0 / PQ2_0 and any LLAMA_BUILD are FAILs), `minicpm5-q4km`
+  (enable_thinking true), `sparkx26-q4km` (effort high = its top and default), `ling3t-q6k` (LLAMA_CTX / PI_CONTEXT_WINDOW 131072), all llama.cpp b13119 on one
+  RTX PRO 6000, in `rules.SPR_ROWS` / `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-spr`) is approved while unranked;
+  their first attempts (`spr-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
+  The 4B, MiniCPM5, Bonsai and Ling rows are small models (<= 16 GB): their first attempts run to the end.
   Exception (user request, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"): NVIDIA Nemotron Labs Dory2.0
   4B BF16 at 4 loops (`dory2-4b-bf16-loop4`, the card's llama.cpp fork shan18/llama.cpp c7a20095, per_loop KV, one RTX PRO
   6000), in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-dory`) is approved while unranked; its first attempts
-  (`dory-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
+  (`dory-*`) are in tier `nfg` after the spr suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
   the low-score rule's small-model exemption applies. BF16 is its only release (not 8-bit: no NO_NEW_8BIT exception needed).
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
@@ -130,7 +137,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   - Muse Glimmer on vLLM for AutomationBench: `AB_PI_STRING_ARGS` in `evals/api/ab_pi.py`;
   - NVIDIA Nemotron Labs Dory2.0 4B: llama.cpp from the card's fork (shan18/llama.cpp nemotron-academia, pinned c7a2009584dc;
     `dory2-c7a2009` build), with `--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop` for the
-    loop4 row (the job log's `metadata override` lines show it);
+    loop4 row;
   - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
   - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
   - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.

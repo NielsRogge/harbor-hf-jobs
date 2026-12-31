@@ -665,7 +665,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
-              "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, 2026-12-31; then dory: Dory2.0 4B, 2026-12-31), "
+              "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, then spr: 5 Space requests, then dory: Dory2.0 4B, 2026-12-31), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "fill1230, prov1230, cov3a, new1229 (rows requested 2026-12-29), cov3gsq, cov3b (TB 4.1 3-attempt coverage, last)")
