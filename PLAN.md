@@ -14,11 +14,15 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~17:30 UTC)
+## Current state (as of 2026-12-31 ~19:00 UTC)
 
-- **cascade3-lfq4kxl / glm53f-q2kxl (c3g)**: in main since PR #433 (0506c46), both probes passed; **not yet in the controller**.
-  The combined swap at main HEAD (c3g + dory + om-index + spr, run by the spr helper) queues their 42 specs; see the 17:40 note.
-- **Controller**: **6b368b1e96fdc27e8a641419** (since ~17:05 12-31; main's code at d208e2f, the PR #436 merge: adds the
+- **Combined swap done (~18:23 12-31)**: spr (5 Space-request rows, 105 specs), c3g (cascade3-lfq4kxl / glm53f-q2kxl, 42), dory
+  (dory2-4b-bf16-loop4, 21) and om-index (AA-Omniscience on 19 index quants, 19 specs, diagnostic) are in the controller; om-qwen4
+  kept (its 3 keys live again after PR #449 reverted #447). See the ~19:00 note.
+- **Controller**: **6b369d748ed4b5948fa15542** (since ~18:23 12-31; main's code at d44440b, the PR #449 merge: the combined
+  swap adds `spr-deepswe-pi`, `spr-tb21-pi`, `ab-pi-spr`, `c3g-*`, `dory-*` in the nfg tier plus their cov3 attempts 2-3 and TB 4.1
+  attempts 1-3 (cov3 295 specs), and `om-index` right after ab-pi-dory; 454 specs, request ~232 KiB; same four sources with the main
+  dry source now 6b369d46) to 6b368b1e96fdc27e8a641419 (~17:05-18:23 12-31; main's code at d208e2f, the PR #436 merge: adds the
   diagnostic suite `om-qwen4` (AA-Omniscience on the 3 Qwen4 UD3.5 quants, 1x h200 each, not priority, right after ab-pi-ngq; off
   every board); **four sources**: 6b2be735, the main dry 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired, its 3
   jobs completed); see the 17:30 note) to **6b3670758ed4b5948fa0f224** (15:10-17:05 12-31; main's code at d64d2e5, the PR #431 merge: adds
@@ -41,7 +45,10 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_om_1231_run.sh` (runs `$S/swap_om_1231.sh`; built from `$S/om1231/mkswap_om.py` as copies
+- **Newest swap script**: `$S/swap_all_1231_run.sh` (runs `$S/swap_all_1231.sh`; built by `$S/sr1231/mkswap_all.py` on the chain
+  `$S/sr1231/mkswap_spr.py` -> `$S/c3g/mkswap_c3g2.py` -> `$S/dory/swap/mkswap_dory.py` (staged in `$S/sr1231/combo`), every entry
+  and check kept; pins d44440b, naming every commit since d208e2f; cov3 row tasks `$S/dory/swap/row_tasks_cov3.json` (17 rows);
+  post checks other than om-index's drop `om-index__` keys). Before it: `$S/swap_om_1231_run.sh` (runs `$S/swap_om_1231.sh`; built from `$S/om1231/mkswap_om.py` as copies
   of `swap_ngq_1231*` with every entry and check kept; pins main's code at d208e2f (guard names a1960d8, allows only docs, tests and
   board builders past it); recover takes FOUR sources (pb dry source dropped); + om pre/post checks). Before it:
   `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
@@ -1449,3 +1456,23 @@ User: "yes, add both sizes and the Gemma QAT".
   pre and post checks (built on swap_spr_1231*) is `$S/c3g/mkswap_c3g2.py`; its DeepSWE inputs are `$S/c3g/row_tasks_c3g.json`
   and `$S/c3g/row_tasks_cov3.json` (sr1231's file + the 2 rows).
 - SUITE_NOTES (eval-jobs-monitor app.py) not edited: that is a Space change.
+
+### 2026-12-31 ~19:00 UTC: combined swap spr + c3g + dory + om-index (helper; controller 6b369d74)
+
+- Space requests (user: models from the Space's open requests with >= 20 likes, not yet evaluated): five rows in main since PR #437
+  (ornith15-q4km, bonsai25-q20 at xhigh, minicpm5-q4km, sparkx26-q4km, ling3t-q6k; all llama.cpp b13119, 1x RTX PRO 6000, 4 slots).
+  Probes (8 TB 2.1 tasks, H200): 7/8, 7/8, 7/8, 6/8, 3/8 (Ling: long coherent reasoning cut at the 32k turn limit, a model trait).
+  A sixth row (Inkling pi) failed to load (nvfp4 tensor without its weight scale) and was dropped. Shared code: serve_llama.sh passes
+  one --include per pattern and excludes `*-mtp.gguf`; check_template.py matches the quant between separators.
+- om-qwen4: PR #447 folded its keys into OFF_KEYS (Omniscience through Pi); the user then said "Keep Omniscience on the direct setup,
+  without Pi. Restart the three Qwen4 runs and queue the other 19 quants", so PR #449 reverted it and om-index was added.
+- One swap at main HEAD d44440b (`$S/swap_all_1231_run.sh`): dry run passed, real swap 18:11-18:23, new controller
+  6b369d748ed4b5948fa15542 (454 specs, ~232 KiB, READY, pb source retired, QUEUE_ACK, one controller, running jobs adopted, caps
+  50 / 15). Queued: spr 105 (RTX, ~1,440 GPU-h), c3g 42 (~576 GPU-h, half H200), dory 21 (RTX, ~288 GPU-h), om-index 19 (14 h200 +
+  3 h200x2 + 2 RTX, 24h, ~105 GPU-h est.). Launch order: ngq, spr, c3g, dory attempt 1 first, then om-index (positions 51-69 of 351
+  pending), then the rest; no order violations.
+- The run script's ORA2 / NFG / FILL1230 post checks failed after the submit because om-index adds a key to rows already on the
+  index; the remaining post checks were re-run from `$S/sr1231/posts_all.sh` with om-index keys dropped (om-index has its own check)
+  and all passed. The generator now bakes that in.
+- Not done: SUITE_NOTES for spr in the eval-jobs-monitor Space (a Space change); org colours of the new rows' makers on the board are
+  left for the publish check.
