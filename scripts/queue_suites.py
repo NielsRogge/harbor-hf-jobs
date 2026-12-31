@@ -2022,8 +2022,8 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
-# wouldn't waste another run on it." The small-model exemption (weights <= ~16 GB, this file is 17.0 GB) had kept the low-score
-# rule from deferring them. Its attempt 1 (nfg-deepswe-pi), TB 2.1, AutomationBench and TB 4.1 specs are unchanged.
+# wouldn't waste another run on it." The small-model exemption (weights <= ~16 GB; verify reads 16.0 GB for this file) kept the
+# low-score rule from deferring them. Its attempt 1 (nfg-deepswe-pi), TB 2.1, AutomationBench and TB 4.1 specs are unchanged.
 DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__gemma426-q4kxl-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
               for _a in (2, 3) for _i in (1, 2, 3, 4)}
 for _s, _c in list(SUITES.items()):
