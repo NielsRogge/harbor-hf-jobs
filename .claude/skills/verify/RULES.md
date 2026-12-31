@@ -75,6 +75,12 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   `rules.NFG_ROWS` (ggml-org's MXFP4 GGUF of Mistral 5 Flash Preview `nemoflash-mxfp4`, h200x2, effort max; Unsloth Gemma 4
   26B-A4B UD-Q4_K_XL `gemma426-q4kxl`, one RTX PRO 6000): AutomationBench attempt 1 (`ab-pi-nfg`, 6 requests for the 2-GPU
   row) is approved while unranked. Their tier `nfg` (DeepSWE + TB 2.1 + AB attempt 1) comes right after `ora2`.
+  Exception (user request, 2026-12-31 ~13:15: "yes, add both sizes and the Gemma QAT"): turboderp's NemoChonk-Nano EXL3
+  2.12 / 3.12 bpw (`nemoexl3-2p12`, `nemoexl3-3p12`, TabbyAPI 263a7408 + ExLlamaV3 1.7.6, effort max) and Unsloth's Gemma 4
+  26B-A4B QAT UD-Q4_K_XL (`gemma426qat-q4kxl`, served as `gemma426-q4kxl`, no MTP drafter), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-ngq`) is approved while unranked; their first attempts (`ngq-*`) are in tier `nfg`
+  after the nfg suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`; the QAT row's DeepSWE attempts 2-3 are deferred
+  (`queue_suites.DEFER_KEYS`, "Gemma 4 bad at DeepSWE").
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

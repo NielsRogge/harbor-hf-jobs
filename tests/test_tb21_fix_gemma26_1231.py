@@ -44,14 +44,16 @@ class TB21Fix1231Test(unittest.TestCase):
 
 class Gemma426DeepSWEDeferTest(unittest.TestCase):
     def test_defer_keys(self):
-        want = {f"rep{a}cov3-deepswe-pi__gemma426-q4kxl-{i}" for a in (2, 3) for i in (1, 2, 3, 4)}
+        # gemma426qat-q4kxl (2026-12-31 ~13:15, tests/test_ngq_1231.py): its DeepSWE attempts 2-3 are deferred the same way
+        want = {f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for a in (2, 3)
+                for i in (1, 2, 3, 4)}
         self.assertEqual(set(q.DEFER_KEYS), want)
         self.assertTrue(all("Gemma 4" in v for v in q.DEFER_KEYS.values()))
         # the keys are the cov3a DeepSWE suites' gemma426 parts; attempt 1 and the other benchmarks are not deferred
         for a in (2, 3):
             self.assertIn("gemma426-q4kxl", [r[0] for r in q.SUITES[f"rep{a}cov3-deepswe-pi"]["rows"]])
         self.assertFalse(any(k.startswith(("nfg-", "rep2cov3-tb21", "rep3cov3-tb21", "ab-", "cov3-tb41", "rep2cov3-tb41",
-                                           "rep3cov3-tb41")) for k in q.DEFER_KEYS))
+                                           "rep3cov3-tb41", "ngq-")) for k in q.DEFER_KEYS))
         self.assertFalse(set(q.DEFER_KEYS) & set(q.OFF_KEYS))
 
 

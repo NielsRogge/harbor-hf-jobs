@@ -1321,6 +1321,31 @@ SUITES["ora19-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_ORA19, priorit
 SUITES["ora19-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s, 1) for k, s, _ in _ORA19], priority=False)
 SUITES["ab-pi-ora19"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _ORA19])
 ORA19_SUITES = ("ora19-deepswe-pi", "ora19-tb21-pi", "ab-pi-ora19")
+# Three new rows (user, 2026-12-31 ~13:15: "yes, add both sizes and the Gemma QAT"; overrides "no new models" for these rows
+# only). models.yaml nemoexl3-2p12 / nemoexl3-3p12: turboderp's EXL3 quants of NemoChonk-Nano-95B-A7B (branches sc_2.12bpw at
+# 42409121, sc_3.12bpw at f4660a27; the branch's own "updated" chat template) on ExLlamaV3 1.7.6 behind TabbyAPI 263a7408
+# (serve_tabby.sh, as muse15ora-1p9or), effort max, the card's sampling, one RTX PRO 6000 each; gemma426qat-q4kxl: Unsloth's
+# UD-Q4_K_XL of Google's QAT Gemma 4 26B-A4B at 7b92b5b2, served exactly as gemma426-q4kxl (image b13119, thinking on,
+# tool-turns, no MTP drafter), one RTX PRO 6000. Probe first (ngq-probe: one job per row, the server's speed at 1 and 4 requests
+# (bench_openai.py on TabbyAPI, bench_llama.py on llama.cpp), then the 8 sabi-probe TB 2.1 tasks with Pi; priority, diagnostic,
+# in no tier). Then, in tier "nfg" right after the nfg suites (rules.QUEUE_ORDER), attempt 1 of the v0.3 index benchmarks:
+# DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 (the Gemma row with bench_llama.py first, for the speed figure; the EXL3 rows
+# without, as ora19-tb21-pi) and AutomationBench with Pi. Attempts 2-3 and TB 4.1 are in the cov3 suites below (3 attempts for
+# rows shown by default, PR #389), except gemma426qat-q4kxl's DeepSWE attempts 2-3, which are deferred (DEFER_KEYS, as
+# gemma426-q4kxl's: user 12-30 "I'm pretty sure Gemma 4 is just bad at DeepSWE"). Jobs ngq-{deepswe,tb21}-pi-<row>[-<n>],
+# ab-pi-ngq-<row>. On the boards only once published (runs.SUITE_ROWS["ngq-tb21-pi"]).
+NGQ_EXL3_ROWS = ("nemoexl3-2p12", "nemoexl3-3p12")
+NGQ_ROWS = (*NGQ_EXL3_ROWS, "gemma426qat-q4kxl")
+_NGQ = [(k, s, 4) for k, s, _ in models.rows(*NGQ_ROWS)]
+_NGQ_PREBENCH = "|".join(("--concurrency", "1,4", "--contexts", "16000,64000", "--n-predict", "256"))
+SUITES["ngq-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + (" TABBY_PREBENCH_ARGS=" if k in NGQ_EXL3_ROWS else " LLAMA_PREBENCH_ARGS=") + _NGQ_PREBENCH, 1) for k, s, _ in _NGQ])
+SUITES["ngq-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NGQ, priority=False)
+SUITES["ngq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[
+    (k, s + ("" if k in NGQ_EXL3_ROWS else NFG_PREBENCH), 1) for k, s, _ in _NGQ])
+SUITES["ab-pi-ngq"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NGQ])
+NGQ_SUITES = ("ngq-deepswe-pi", "ngq-tb21-pi", "ab-pi-ngq")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1605,18 +1630,24 @@ PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-t
 # apitop-tb41-pi-fix (PR #371): rep{2,3}apiq4-deepswe-pi (all 113 in 4 parts, jobs rep<n>-deepswe-pi-api-qwen4-xhigh2-<k>),
 # rep{2,3}apiq4-tb21-pi (jobs rep<n>-tb21-pi-api-qwen4-xhigh2) and apiq4-tb41-pi-fix (its TB 4.1 attempt 3: 46/50 graded, 4
 # tasks, job rep3-tb41-pi-api-qwen4-xhigh2-fix), with its attempt-1 specs (primeintellect, xhigh, 16 requests).
-COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS)}
+# nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl (2026-12-31 ~13:15): attempts 2-3 on DeepSWE / TB 2.1 / AutomationBench
+# (cov3a, their attempt-1 specs; gemma426qat-q4kxl's DeepSWE parts deferred, DEFER_KEYS) and TB 4.1 attempts 1-3 (cov3b, their
+# TB 2.1 attempt-1 settings without the speed prebench), added to the suites below (COV3_NEW_A["ngq"]).
+COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS),
+              "ngq": list(NGQ_ROWS)}
 COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]
-_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19}
+_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19 + _NGQ}
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-deepswe-pi"] = dict(SUITES["nfg-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                              rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]
-                                                   + COV3_NEW_A["ora19"]])
+                                                   + COV3_NEW_A["ora19"] + COV3_NEW_A["ngq"]])
     SUITES[f"rep{_a}cov3-tb21-pi"] = dict(SUITES["nfg-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
                                           rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_A["nfg"] + (
-                                              COV3_NEW_A["ora2"] if _a == 3 else []) + COV3_NEW_A["ora19"]])
+                                              COV3_NEW_A["ora2"] if _a == 3 else []) + COV3_NEW_A["ora19"]
+                                                + COV3_NEW_A["ngq"]])
     SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}",
-                                        rows=SUITES["ab-pi-nfg"]["rows"] + SUITES["ab-pi-ora19"]["rows"])
+                                        rows=SUITES["ab-pi-nfg"]["rows"] + SUITES["ab-pi-ora19"]["rows"]
+                                        + SUITES["ab-pi-ngq"]["rows"])
     SUITES[f"rep{_a}cov3gsq-deepswe-pi"] = dict(SUITES["new1229-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                                 rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_GSQ])
     SUITES[f"rep{_a}cov3gsq-tb21-pi"] = dict(SUITES["new1229-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
@@ -1627,7 +1658,8 @@ COV3_DS_FIX = ("hy41acu-adq5q4", "puli15")
 SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
 # TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
-COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ, *ORA19_ROWS]
+COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ, *ORA19_ROWS,
+                *NGQ_ROWS]
 # nemo-q4-gt-max left these suites 2026-12-31 ~08:20 (user drop, DROP_1231_ROWS; stop-list entry "row nemo-q4-gt-max"); its
 # rep2cov3 / rep3cov3 TB 4.1 jobs running then (6b35f69b, 6b360b8a) were left to finish.
 COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",
@@ -2074,8 +2106,10 @@ SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
 # wouldn't waste another run on it." The small-model exemption (weights <= ~16 GB; verify reads 16.0 GB for this file) kept the
 # low-score rule from deferring them. Its attempt 1 (nfg-deepswe-pi), TB 2.1, AutomationBench and TB 4.1 specs are unchanged.
-DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__gemma426-q4kxl-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
-              for _a in (2, 3) for _i in (1, 2, 3, 4)}
+# 2026-12-31 ~13:15: the same for Gemma 4 26B-A4B QAT UD-Q4_K_XL (gemma426qat-q4kxl, user: "I'm pretty sure Gemma 4 is just bad at
+# DeepSWE so I wouldn't waste another run on it"): DeepSWE attempt 1 only; its attempts 2-3 (cov3a) are deferred.
+DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__{_k}-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
+              for _k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for _a in (2, 3) for _i in (1, 2, 3, 4)}
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
