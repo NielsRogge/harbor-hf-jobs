@@ -1810,6 +1810,35 @@ for _s, (_base, _row) in DS_FIX_1231B.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
+# 2026-12-31 ~22:30 (21:38 check gaps): DeepSWE fixes of three kept rows' short repeat attempts, every unscored task lost to infra
+# (fix tier, priority, the serving of the attempt they complete). FIX_TASKS <scratchpad>/kfx/ds_fix_<suite>.json; jobs
+# rep<a>-deepswe-pi-<row>-fix, which runs.deepswe_runs reads as part of attempt <a> only:
+#   rep2prov-deepswe-pi-fix: inkling-q4-xhigh attempt 2 (rep2prov-deepswe-pi, 109/113): gql-incremental-graphql-delivery (verifier
+#     timeout), kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOM);
+#   rep3prov-deepswe-pi-fix: inkling-q4-xhigh attempt 3 (rep3prov-deepswe-pi, 108/113): actionlint-action-pinning-lint and
+#     httpx-deterministic-cookie-store (sandbox API 503), csstree-shorthand-expansion-compression (sandbox ConnectTimeout),
+#     kombu-virtual-queue-dead-lettering and python-statemachine-state-data-scoping (sandbox OOM);
+#   rep3ud35-deepswe-pi-fix: qwen4ud35-iq3s attempt 3 (rep3-deepswe-pi, 109/113): kombu-single-active-consumer-priority,
+#     kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOM).
+# The sandbox-death tasks run on cpu-xl sandboxes (DS_FIX_1231_CPUXL plus python-statemachine-state-data-scoping).
+DS_FIX_1231C_CPUXL = DS_FIX_1231_CPUXL + ("python-statemachine-state-data-scoping",)
+DS_FIX_1231C = {"rep2prov-deepswe-pi-fix": ("rep2prov-deepswe-pi", "inkling-q4-xhigh"),
+                "rep3prov-deepswe-pi-fix": ("rep3prov-deepswe-pi", "inkling-q4-xhigh"),
+                "rep3ud35-deepswe-pi-fix": ("rep3-deepswe-pi", "qwen4ud35-iq3s")}
+DS_FIX_1231C_TASKS = {
+    "rep2prov-deepswe-pi-fix": ("gql-incremental-graphql-delivery", "kombu-single-active-consumer-priority",
+                                "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis"),
+    "rep3prov-deepswe-pi-fix": ("actionlint-action-pinning-lint", "csstree-shorthand-expansion-compression",
+                                "httpx-deterministic-cookie-store", "kombu-virtual-queue-dead-lettering",
+                                "python-statemachine-state-data-scoping"),
+    "rep3ud35-deepswe-pi-fix": ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering",
+                                "pebble-durability-wait-apis")}
+for _s, (_base, _row) in DS_FIX_1231C.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231C_CPUXL))
 # 2026-12-31 ~04:40 (03:38 check): TB 2.1 fixes of three kept rows' short later attempts (fix tier, priority, same serving as the
 # attempt they complete). FIX_TASKS <scratchpad>/tb21g/tb21_fix_1231.json, keyed by row; jobs rep<a>-tb21-pi-<row>-fix, which
 # runs.tb21_runs reads after that attempt's run (attempt <a> only):
