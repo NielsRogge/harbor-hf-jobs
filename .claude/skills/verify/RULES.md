@@ -81,6 +81,13 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   AutomationBench attempt 1 (`ab-pi-ngq`) is approved while unranked; their first attempts (`ngq-*`) are in tier `nfg`
   after the nfg suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`; the QAT row's DeepSWE attempts 2-3 are deferred
   (`queue_suites.DEFER_KEYS`, "Gemma 4 bad at DeepSWE").
+  Exception (user request, 2026-12-31 ~15:30: "models of .../discussions?status=open&sort=reactions (I would only do models
+  with at least 20 likes on the model repo which havent been evaluated yet)"; "no new model rows" lifted for these five only):
+  `ornith15-q4km`, `bonsai25-q20` (Q2_0 on stock llama.cpp; PTQ1_0 / PQ2_0 and any LLAMA_BUILD are FAILs), `minicpm5-q4km`
+  (enable_thinking true), `sparkx26-q4km` (effort high = its top and default), `ling3t-q6k` (LLAMA_CTX / PI_CONTEXT_WINDOW 131072), all llama.cpp b13119 on one
+  RTX PRO 6000, in `rules.SPR_ROWS` / `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-spr`) is approved while unranked;
+  their first attempts (`spr-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
+  The 4B, MiniCPM5, Bonsai and Ling rows are small models (<= 16 GB): their first attempts run to the end.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

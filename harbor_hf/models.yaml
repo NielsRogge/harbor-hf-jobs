@@ -1092,6 +1092,109 @@
       board: {label: NemoChonk-Nano-95B-A7B EXL3 3.12bpw, precision: 3-bit,
               deepswe_name: "NemoChonk-Nano-95B-A7B EXL3 3.12bpw (TabbyAPI, max, Pi)"}
 
+# ---- Space requests with >= 20 likes, queued 2026-12-31 (user, ~15:30: "models of
+# https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models
+# with at least 20 likes on the model repo which havent been evaluated yet)"; the user's exception to "no new model rows" for
+# these rows only; scripts/queue_suites.py SPR_ROWS, tier "nfg" after the ngq suites). Each: llama.cpp image b13119, the
+# GGUF's own template (check_template --row: keep, as the official template), one RTX PRO 6000, 4 slots, revision pinned.
+# Probe first (spr-probe: 8 TB 2.1 tasks + bench_llama.py at 1 and 4 requests). Memory: scripts/gguf_memory.py (header only,
+# f16 KV, one request at the row's context, + 1.5 GB). Low-score rule: all but Ornith are <= 16 GB of weights, so their first
+# attempts run to the end (rules.SMALL_MODEL_GB; verify reads the job log's download size). Inkling 2 Mini pi-adapted Q4_K_XL
+# (discussion #6, netprojects/Inkling-2-Mini-pi-adapted-GGUF at f9d0b197) was also approved but is NOT added: its probe
+# (2026-12-31 16:19) failed to load on b13119 ("tensor 'blk.0.ffn_gate_up_exps.weight' of type nvfp4 requires a weight scale,
+# but 'blk.0.ffn_gate_up_exps.scale' is missing; re-convert the model"); it needs a re-converted GGUF.
+#
+# Ornith-1.5-35B-A3B (discussion #89) by the Ornith team (ornith-ai): CPT + RL fine-tune of Qwen3.6-35B-A3B (arch qwen35moe,
+# no effort setting: thinking on by default). ornith-ai/Ornith-1.5-35B-A3B-GGUF at 12393612 (2026-08-24), Q4_K_M,
+# 21,713,463,040 bytes (sha256 42739874); serve_llama.sh downloads only *-Q4_K_M.gguf (not BF16 / Q5-Q8 / mmproj). Sampling:
+# the GGUF's general.sampling (temp 1.0, top-p 0.95, top-k 20) = the card's "to reproduce the reported benchmarks:
+# temperature=1.0" with its DeepSWE / SWE-bench top_p 0.95 = Qwen3.6's thinking defaults; no presence penalty. Tool calls:
+# Qwen3-Coder XML (<tool_call><function=...>). Template: keeps every earlier turn's reasoning (as ornith-ai/Ornith-1.5-35B-A3B's
+# chat_template.jinja). Licence: MIT per the model card tag (the linked LICENSE file of ornith-ai/Ornith-1.5-35B-A3B is
+# missing, 404, on 2026-12-31: licence per model card tag). The card reports TB 2.1 and DeepSWE scores (other harnesses).
+# Min. memory (--kv qwen3.6-35b-a3b, 262k): 21.42 GB core: min_vram_gb 28.4, min_unified_gb 28.6.
+- env:
+    GGUF_REPO: ornith-ai/Ornith-1.5-35B-A3B-GGUF
+    GGUF_REVISION: 12393612fd4f730ff5aadc23e9b8f9648aa49ceb
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0"
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Ornith-1.5-35B-A3B, org: ornith-ai, family: Ornith-1.5, base_model: Qwen3.6-35B-A3B, deepswe_pi: true}
+  rows:
+    ornith15-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M, precision: 4-bit}}
+
+# Ternary Bonsai 2.5 27B (discussion #97) by PrismML (prism-ml): ternary QAT of Qwen3.8-27B in a blockwise Hadamard basis.
+# prism-ml/Ternary-Bonsai-2.5-27B-GGUF at 28a7093c (2026-11-24), Q2_0 (the stock-llama.cpp packing: "Q2_0 runs on stock
+# llama.cpp from release b11556 onward, which added the Hadamard activation runtime"; b13119 is newer), 7,673,194,848 bytes
+# (sha256 84496171). The request asked for PTQ1_0, which needs the PrismML llama.cpp fork (CUDA PR not merged): NOT approved,
+# not added. serve_llama.sh skips the repo's *-mtp.gguf (Q2_0 with the MTP head), PQ2_0 / PTQ1_0 and mmproj files. Effort
+# xhigh (Qwen3.8-27B's top, the card's default; set so the effort preflight checks it). Sampling: the card's thinking mode
+# (temp 1.0, top-p 0.95, top-k 20, min-p 0, presence 0, repetition 1.0). Template: Qwen3.8's (preserve_thinking: keep).
+# Licence: Apache 2.0. Min. memory (--kv qwen3.8-27b, 262k): 7.30 GB core: min_vram_gb 26.1, min_unified_gb 26.5
+# (4 slots x 17.3 GB KV + weights ~77 GB on one RTX PRO 6000).
+- env:
+    GGUF_REPO: prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+    GGUF_REVISION: 28a7093cc25bc151cc2b284c5570f12ce343fdcf
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0"
+    REASONING_EFFORT: xhigh
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Ternary Bonsai 2.5 27B, org: prism-ml, family: Ternary Bonsai, base_model: Qwen3.8-27B, deepswe_pi: true}
+  rows:
+    bonsai25-q20: {env: {GGUF_QUANT: Q2_0}, board: {quant: Q2_0, precision: 2-bit}}
+
+# MiniCPM5-15B-A2.5B (discussion #33) by OpenBMB: openbmb/MiniCPM5-15B-A2.5B-GGUF at b88a7997 (2026-12-14), Q4_K_M,
+# 9,115,883,936 bytes (sha256 658e7b69); arch minicpm5_moe (the card: llama.cpp b12847 or later). Hybrid thinking: the card's
+# evaluations are in think mode and "thinking mode is enabled by default", but the template writes <think> only when
+# enable_thinking is true, so it is passed. Sampling: the card's thinking mode for general tasks (temperature 1.0, top_p 0.95,
+# min_p 0.0; no top-k) = generation_config.json. Template: keeps earlier reasoning (as openbmb/MiniCPM5-15B-A2.5B's).
+# Licence: Apache 2.0. Min. memory (--kv minicpm5-15b-a2.5b, 262k): 8.96 GB core: min_vram_gb 18.0, min_unified_gb 18.1.
+- env:
+    GGUF_REPO: openbmb/MiniCPM5-15B-A2.5B-GGUF
+    GGUF_REVISION: b88a7997e986940c7c55bb6f584ff73d2322ae66
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0"
+    LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: MiniCPM5-15B-A2.5B, org: openbmb, family: MiniCPM5, base_model: MiniCPM5-15B-A2.5B, deepswe_pi: true}
+  rows:
+    minicpm5-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M, precision: 4-bit}}
+
+# Spark-X2.6-4B (discussion #144) by XHToken: XHToken/Spark-X2.6-4B-GGUF at 0a9d1b45 (2026-12-23), Q4_K_M, 3,543,441,312
+# bytes (sha256 91cb2811); arch spark2_5 (llama.cpp b10828 or later). Efforts off / low / high: thinking on, effort high,
+# the template's default and the top (harbor_hf/reasoning_effort.py LEVELS, no REASONING_EFFORT needed). Sampling:
+# generation_config.json (temperature 1.0, top_p 0.95, top_k -1, presence 0, repetition 1.0). Template: keeps earlier
+# reasoning (as XHToken/Spark-X2.6-4B's). Licence: Apache 2.0. The requested Q8_0 is not added (queue_suites.NO_NEW_8BIT).
+# Min. memory (--kv spark-x2.6-4b, 262k): 2.87 GB core: min_vram_gb 14.1, min_unified_gb 14.8.
+- env:
+    GGUF_REPO: XHToken/Spark-X2.6-4B-GGUF
+    GGUF_REVISION: 0a9d1b456a1d36262a7f2bf2196ca9458ce5b314
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0"
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Spark-X2.6-4B, org: XHToken, family: Spark-X2.6, base_model: Spark-X2.6-4B, deepswe_pi: true}
+  rows:
+    sparkx26-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M, precision: 4-bit}}
+
+# Ling-3.0-tiny (discussion #121) by inclusionAI, quantized by bartowski: bartowski/Ling-3.0-tiny-GGUF at ea072726
+# (2026-08-18; made with llama.cpp b10472), Q6_K, 6,839,076,160 bytes (sha256 cb58a01e); arch bailingmoe3 (3:1 Kimi Delta
+# Attention / MLA). Its context limit is 131,072 tokens (max_position_embeddings), so 4 slots x 131,072 with Pi's window to
+# match, as sabi15-q8-128k (LLAMA_CTX, PI_CONTEXT_WINDOW). Thinking on by default ("detailed thinking on"), no effort setting.
+# Sampling: the card's (temperature 1.0, top_p 0.95, top_k 20). Template: keeps earlier reasoning (preserved_thinking, as
+# inclusionAI/Ling-3.0-tiny's). Licence: MIT. Min. memory (--kv ling-3.0-tiny --ctx 131072): 6.63 GB core: min_vram_gb 9.1,
+# min_unified_gb 9.3.
+- env:
+    GGUF_REPO: bartowski/Ling-3.0-tiny-GGUF
+    GGUF_REVISION: ea072726af0d2e8ba325b2f90fc0efa762105a91
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0"
+    LLAMA_CTX: 131072
+    PI_CONTEXT_WINDOW: 131072
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Ling-3.0-tiny, org: bartowski, family: Ling-3.0, base_model: Ling-3.0-tiny, deepswe_pi: true}
+  rows:
+    ling3t-q6k: {env: {GGUF_QUANT: Q6_K}, board: {quant: Q6_K, precision: 6-bit}}
+
 # Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
 # LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is
 # served by llama.cpp cbe28bb3c + the repo's llama_cpp_loopres.patch (reviewed: <scratchpad>/sabi_patch_review.md), built by
