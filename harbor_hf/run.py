@@ -410,6 +410,12 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
         if not relay_host:
             raise SystemExit(f"{a.agent} runs in the sandbox: a self-hosted model must be exposed "
                              "(launch_job.sh does it; MODEL_RELAY_UPSTREAM=<job>--<port>.hf.jobs)")
+        # A plain-http upstream is on the orchestrator's own loopback (an SSH tunnel to a Mac, docs/MLX.md): only a relay
+        # on the orchestrator can reach it (harbor_hf/hf_jobs.py HF_JOBS_RELAY_SIDE=orchestrator).
+        if relay_host.startswith("http://") and (a.sandbox != "hf-jobs"
+                                                 or _env("HF_JOBS_RELAY_SIDE", "sandbox") != "orchestrator"):
+            raise SystemExit(f"MODEL_RELAY_UPSTREAM={relay_host} is local to the orchestrator: it needs SANDBOX=hf-jobs "
+                             "and HF_JOBS_RELAY_SIDE=orchestrator")
     if a.agent == "codex":
         if a.sandbox != "hf-jobs":
             raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")

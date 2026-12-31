@@ -14,9 +14,12 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~09:00 UTC)
+## Current state (as of 2026-12-31 ~09:45 UTC)
 
-- **Controller**: **6b35e88196fdc27e8a62b661** (since ~05:31 12-31; adds the three TB 2.1 fixes of PR #403
+- **Controller**: **6b361dc496fdc27e8a633820** (since ~09:18 12-31; **five sources**: the PerceptionBench dry source
+  **6b3615db8ed4b5948fa0116a** (`pb-qwen4`, PR #375's a136791, 3 specs, priority; user ~08:50 "Fifth code source, at the front of
+  the queue"), then 6b2be735, the main dry 6b361d958ed4b5948fa02a39, 6b2c399f, 6b2d55f0; main's code pinned at f3b72d37 (main
+  before PR #406), the same queue as 6b35e881 (05:31-09:17), which added the three TB 2.1 fixes of PR #403
   (`rep2kept-tb21-pi-fix`, `rep3kept-tb21-pi-fix`) and defers gemma426-q4kxl's DeepSWE attempts 2-3 (`queue_suites.DEFER_KEYS`)
   to 6b35cf32 (03:43-05:30), which added the Sabi-Noema Q8_0 AutomationBench attempt-3 fix,
   `ab-pi-rep3-fix__sabi15-q8-1..6`, to 6b35bb77 (02:19-03:42), which added the three DeepSWE fix suites of PR #397 to 6b35ad79
@@ -24,15 +27,17 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_tb21g_1231_run.sh` (runs `$S/swap_tb21g_1231.sh`; copies of `swap_sabi3_1231*` + the TB 2.1
-  fixes, `FIX_TASKS=$S/tb21g/tb21_fix_1231.json`, submitted right after `rep2kept-deepswe-pi-fix`, and the gemma426 DeepSWE
-  deferral), built from `$S/tb21g/mkswap_tb21g.py` on top of `$S/sabi3/mkswap_sabi3.py` (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Newest swap script**: `$S/swap_pbq4_1231_run.sh` (runs `$S/swap_pbq4_1231.sh`; copies of `swap_tb21g_1231*` that recover
+  FIVE sources, the pb dry source 6b3615db first, and pin main's code at f3b72d37, see the 09:45 note), on top of
+  `$S/swap_tb21g_1231_run.sh` (`$S/tb21g/mkswap_tb21g.py`, `$S/sabi3/mkswap_sabi3.py`; S = the scratchpad). Keep the pb dry
+  source in every recover until its three jobs have ended. Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
   "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
   source retires; "row nemo-q4-gt-max" and "row muse15ora-2p5", the user's v0.3-launch drops of 2026-12-31 ~08:20, ACKed by
   6b35e881 at rev 8f25284b: fold them into `OFF_KEYS` at the next rebuild; "row nemoflash-mxfp4" was removed 01:37). The controller ACKs each
   revision with `QUEUE_ACK`; priority overrides in `queues/<controller id>.json` (`scripts/queue_control.py priority ...`).
-  Signed additions stay off (no signing key); adding work means a rebuild and a swap.
+  The pb-qwen4 priority is in the pb dry source's own manifest (no override), so later swaps keep it as long as they recover
+  that source. Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; index.json is v0.3 now (pin the
   AutomationBench revision with `--ab-revision` and note it; the 08:55 note says why); restore GigaChat's hand-set
   `unscored_tasks`; `scripts/space_memory_check.py` and `page_check.js` before and after. A new index.json also rebuilds
@@ -1103,6 +1108,52 @@ still wait while new models are paused.
   (only the timestamp differs). Its `check_ab.js` still expects the v0.2-era "(preview)" title and download headers: update it
   before its next run. The provider line shows "mistral" in lower case for the Mistral API row (the page's
   `dsAbProvider` map has no entry for it).
+
+### 2026-12-31 ~09:45 UTC: PerceptionBench Qwen4 pilot queued as a fifth code source, at the front; controller 6b361dc4 (helper)
+
+- User ~08:50 UTC: "Fifth code source, at the front of the queue"; earlier approval to queue the three jobs from PR #375's commit
+  without merging it. PR #375 (`claude/perceptionbench`) stays open and unmerged.
+- PR #407 (merged after green CI): verify 1.3 accepts one extra dry source that holds only diagnostic suites
+  (`rules.DIAGNOSTIC_SUITES = ^pb-`); 2.1, 2.2, 2.7 and 2.8 skip pb-* specs; 3.4 warns on the off-main GIT_REF a136791.
+  `docs/LEADERBOARD_RULES.md` section 8 has the diagnostic-suite line. PerceptionBench is on no board and not in the index.
+- **pb dry source 6b3615db8ed4b5948fa0116a** (08:44): `submit_dry.py pb-qwen4` from a detached worktree at a136791, with the
+  same `ALLOW_DRY_SOURCE` edit as the swap. Specs: the prebuilt `$S/pbq4/pb-qwen4.json`, byte-identical to a rebuild at a136791, with
+  `priority` set to true (`$S/pbq4/pb-qwen4-prio.json`). Each spec is 1x h200, 12h, 1,000 questions, `GGUF_MMPROJ` and `LLAMA_ARGS`
+  kept, `TRACES_REPO=OpenEvals/perceptionbench-results` (private, checked through the API).
+- **Swap 09:17 -> 6b361dc496fdc27e8a633820** (`$S/swap_pbq4_1231_run.sh`):
+  - The STOP_BEFORE_SUBMIT dry run passed first. The real swap: request ~184 KiB; READY 235; "Sources retired"; QUEUE_ACK at
+    stop list 8f25284b; one controller; the old controller's 55 live keys all adopted or ended; H200 50/50, RTX 15/15.
+  - recover order: pb dry, 6b2be735, main dry 6b361d95, 6b2c399f, 6b2d55f0. The pb source comes first, so its priority specs lead
+    the priority group, ahead of the fix tier.
+  - **Main's code is pinned at f3b72d37**, main just before PR #406. #406 adds muse15ora-2p5 and nemo-q4-gt-max to
+    TIED_1228_ROWS (34 rows), and the legacy checks assert 32. Their pending specs stay off through the stop-list entries, which
+    are unchanged (4 entries, rev 8f25284b). A guard stops the swap if main gains code commits past #406/#407; PLAN-only commits
+    are allowed. **The next swap has to build at HEAD**: update the TIED_1228 counts for #406 and fold the two stop entries into
+    the rebuild.
+  - Post checks loosened only for specs that ended before the check:
+    - gap4fix: all four `gap4-tb41-res-fix` specs COMPLETED;
+    - tb21g: all three TB 2.1 fixes COMPLETED;
+    - nfg: `nfg-deepswe-pi__gemma426-q4kxl-3` accepts COMPLETED.
+  - The new pbq4 pre and post checks passed.
+- **pb-qwen4 jobs**: `pb-qwen4__qwen4ud35-iq2xs` 6b361e1996fdc27e8a6338a5 and `-iq3s` 6b361e1f8ed4b5948fa02add launched at 09:19, in
+  the controller's first cycle. `-q4kxl` 6b3622588ed4b5948fa03810 launched at 09:37, at the next free H200. Logs show:
+  - the a136791 code in use;
+  - "Vision projector: mmproj-F16.gguf";
+  - questions scored with 0 errors.
+  - Results go to the private OpenEvals/perceptionbench-results, owned by the PerceptionBench session. No scores here.
+- Once the three jobs end, a later swap may drop the pb source; verify 1.3 then expects the usual four sources.
+
+### 2026-12-31 ~10:30 UTC MLX runner and speed probe added, not yet run (user ~09:40: "write the MLX runner and speed test PR, I can then use the VPS to run the evals")
+
+- New path for MLX models on HF's shared M3 Ultra Macs, run by the user from their VPS on the tailnet: `scripts/mlx/`
+  (`serve_mlx.sh` on the Mac, `run_mlx_eval.sh` and `speed_probe.sh` on the VPS), `harbor_hf/mlx.py`, `harbor_hf/mlx_run.py`,
+  step by step in [docs/MLX.md](docs/MLX.md). The orchestrator runs on the VPS with HF Jobs sandboxes; Pi's relay runs on the
+  VPS (`HF_JOBS_RELAY_SIDE=orchestrator`) and reaches each sandbox over a WebSocket the VPS opens through the sandbox's
+  authenticated proxy (`harbor_hf/ws_link.py`, `ws_link_server.py`); the Mac's server stays on its loopback behind an SSH
+  forward. Nothing exposed publicly; no HF Job launched by this PR.
+- Candidate rows `mlx-muse15-4bit` (19.5 GB) and `mlx-qwen4-4bit` (31.3 GB), `engine: mlx`, **experimental and off-board**: in no
+  queue suite, on no board, in no index. NemoChonk-Nano: no mlx-lm-loadable MLX build (oMLX only). Next: the user's probe
+  (`scripts/mlx/speed_probe.sh <row> --bench-only`, then the full probe); boards are the user's call after that.
 
 ### 2026-12-31 10:05 UTC Methodology page rewritten for v0.3; rules doc says v0.3 is live (user ~10:05, "Yes please")
 
