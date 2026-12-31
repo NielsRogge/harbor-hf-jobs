@@ -1285,3 +1285,50 @@ still wait while new models are paused.
   oddfill, was then run by hand and passed.
 - **First odd fill**, at 11:46:41: `ud35-tb41-pi__qwen4ud35-iq3s` (TB 4.1 attempt 1 of qwen4ud35-iq3s, index #17) on h200, job
   6b3640a196fdc27e8a639571. GPUs afterwards: H200 50/50, RTX PRO 6000 15/15.
+
+### 2026-12-31 12:38 UTC check (helper; Space 82964a4f + AutomationBench board e2a3cccd; controller 6b36405c unchanged, no swap)
+
+- **Verify** (12:40): PASS 17, WARN 6, FAIL 1. The FAIL is 3.4, the known off-branch GIT_REF. One controller, 6b36405c, with 5
+  sources and 236 specs; QUEUE_ACK at 8f25284b.
+  - GPUs: H200 49/50 while the odd-fill job ran (by design: the controller holds the next freed H200 to pair an x2 spec); RTX
+    15/15. At 14:10 both were full (50/50, 15/15).
+  - Busy slots 148/192 (77%). No idle jobs.
+  - Queue: H200 460 GPU-h (9.2 h at 50), RTX 1715 GPU-h (114 h at 15).
+  - WARNs as before: 2.6, slow serving on the hy41acu-adq5q4 TB 4.1 jobs (6-9 tok/s per request); 3.10, nvfp4 (#16) still
+    provisional.
+- **Low scores**: nothing to defer. Every job below 5% is under its task threshold.
+- **Keep rule**: no new candidates (only the flagged-and-kept exceptions listed above).
+- **Space head moved during the check** (d2bfa199 at 12:51: PRs #419 / #421, from another helper). This check was rebuilt on it.
+- **PR #424** (merged after green CI): the site header fits narrow phones.
+  - Before: on an iPhone 13 the "GitHub" button ended at 400.5 px, so the live methodology.html scrolled 11 px sideways.
+    index.html fit only because it already set the brand to 20 px below 420 px, and it would overflow at 360 px.
+  - Fix: `space_methodology_v03.fit_header` adds one idempotent rule. Below 420 px the brand is 20 px and its text can shorten
+    with an ellipsis; the nav and its button keep their size. `render` and `space_index_v03.fixup` both apply it.
+  - Test: `tests/test_space_header_fit.py`.
+- **PR #427** (merged after green CI): Gemma 4 26B-A4B UD-Q4_K_XL (`gemma426-q4kxl`) joins `SUITE_ROWS["nfg-tb21-pi"]`. Its
+  attempt 1 is complete:
+  - DeepSWE 112/113 graded (`nfg-deepswe-pi-gemma426-q4kxl-1..4`), 0 passed;
+  - TB 2.1 88/88 scored (`nfg-tb21-pi-gemma426-q4kxl`), 33.0;
+  - AutomationBench 300/300.
+- **PUBLISHED Space 82964a4f** (parent d2bfa199; flow `$S/c1238_1231/p`; files results, index, tb21, tb41, ties, speed,
+  index.html, methodology.html). Index v0.3 at AutomationBench revision **2a393049**, main with #424 and #427.
+  - New row: **Gemma 4 26B-A4B UD-Q4_K_XL (llama.cpp), #26, index 16.10** (attempt 1). LFM3 QAD-Q4_0 moves to #27.
+  - DeepSWE row from viz key PI-GEMMA426-Q4KXL in `$S/viz/build_rows.py`:
+    - collect_pigpu: 30.2 RTX-h, $83.02; tokenizer `$S/tok/Gemma4`;
+    - memory from models.yaml / `gguf_memory.py --kv gemma-4-26b-a4b`: min VRAM 23.4 GB, unified 24.2 GB, experts_gb 14.42,
+      `KV_GB["Gemma-4-26B-A4B"]` 5.68 (index.html KV_SPLIT already had it, from space_nfg_page.py);
+    - speed 55.2 tok/s.
+  - Every other row is unchanged; the top 10 are the same; 27 ranked rows.
+  - Ties re-run: the only changes are the new row's neighbours (Puli 1.5 vs Gemma 4 26B-A4B tied; Gemma 4 26B-A4B ahead of LFM3).
+    No newly decidable pair among the older rows.
+  - Checks:
+    - memory guard ok; `verify --only setup --publish-dir`: 3.8 PASS;
+    - locally and live: page_check.js ok in all four modes, and label_overlap.js 40/40 ok;
+    - horizontal overflow 0 px on index.html and methodology.html on iPhone 13 light/dark, and at 360 px.
+  - index.html and methodology.html differ from d2bfa199 only by the header rule.
+- **AutomationBench board** (Space e2a3cccd, `publish_ab.sh`): Gemma 4 26B-A4B added, 28 runs; 62/62 checks; no bare
+  "default" labels. The scratchpad `check_ab.js` maker map now includes Gemma-4-26B-A4B. After this upload the header rule
+  was still live, and overflow, page_check and label_overlap were re-run live: all ok.
+- **pb-qwen4**: 2 of 3 jobs ended (6b361e1f at 13:41, 6b362258 at 14:03); 6b361e19 (iq2xs) still running. Keep the pb dry
+  source until it ends.
+- **muse15ora-1p9or**: DeepSWE part 1 ended at 12:55; parts 2-4, TB 2.1 and AutomationBench still running. Not published.
