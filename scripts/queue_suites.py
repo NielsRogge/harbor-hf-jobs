@@ -1796,6 +1796,20 @@ for _s, (_base, _row) in DS_FIX_1231.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
+# 2026-12-31 ~20:00 (orchestrator): nemoflash-mxfp4's DeepSWE attempt 1 (nfg-deepswe-pi, all 4 parts ended) graded 109 of 113,
+# below the 110 needed to publish the row. Unscored: kombu-single-active-consumer-priority (sandbox OOMKilled),
+# langchain-request-coalescing (verifier timeout), pebble-durability-wait-apis and skrub-duration-encoding (sandbox ConnectTimeout).
+# nfg-deepswe-pi-fix reruns those 4 (FIX_TASKS <scratchpad>/nffix2/ds_fix_nfg.json) in the fix tier, priority, with attempt 1's
+# serving (the row's li8head build, xhigh, 4 slots) and DS_FIX_1231's cpu-xl sandboxes; one job, nfg-deepswe-pi-nemoflash-mxfp4-fix,
+# read after the parts (runs.DEEPSWE_ATTEMPT1 "nfg").
+DS_FIX_1231B = {"nfg-deepswe-pi-fix": ("nfg-deepswe-pi", "nemoflash-mxfp4")}
+DS_FIX_NFG_TASKS = ("kombu-single-active-consumer-priority", "langchain-request-coalescing", "pebble-durability-wait-apis",
+                    "skrub-duration-encoding")
+for _s, (_base, _row) in DS_FIX_1231B.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
 # 2026-12-31 ~04:40 (03:38 check): TB 2.1 fixes of three kept rows' short later attempts (fix tier, priority, same serving as the
 # attempt they complete). FIX_TASKS <scratchpad>/tb21g/tb21_fix_1231.json, keyed by row; jobs rep<a>-tb21-pi-<row>-fix, which
 # runs.tb21_runs reads after that attempt's run (attempt <a> only):
