@@ -75,7 +75,7 @@ V03_SCRIPT = MARK + r"""
     document.body.dataset.indexV03 = '1';
     const swap = (s) => s.replace(/Local AI Intelligence Index v0\.2 \(DeepSWE \+ Terminal-Bench 2\.1\)/g, 'Local AI Intelligence Index v0.3 (DeepSWE + Terminal-Bench 2.1 + AutomationBench)')
       .replace('AutomationBench (preview), 300 tasks, not in the index', 'AutomationBench, 300 tasks, a third of the index')
-      .replace(/an index v0\.2 score/g, 'an index v0.3 score');
+      .replace(/(an|its) index v0\.2 score/g, '$1 index v0.3 score');   // its: the speed chart (space_speed_chart.py)
     document.querySelectorAll('[data-foot]').forEach((el) => { el.dataset.foot = swap(el.dataset.foot); });
     const walk = document.createTreeWalker(document.querySelector('.ds-page') || document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (n.nodeValue.includes('v0.2')) n.nodeValue = swap(n.nodeValue); }
@@ -113,6 +113,11 @@ V03_SCRIPT = MARK + r"""
 </script>
 """
 
+# The index rows' parts for the hover card. Since the "Show hidden quants" toggle (2026-12-30) the page sets them twice, for
+# the shown rows (ir) and the hidden ones (irH): this anchor may occur more than once, and every copy gets AutomationBench.
+INDEX_PARTS = "index_parts: {deepswe: x.deepswe, tb21: x.tb21, deepswe_attempts: x.deepswe_attempts, tb21_attempts: x.tb21_attempts}"
+ANY_COUNT = frozenset({INDEX_PARTS})   # anchors replaced wherever they occur (at least once)
+
 INDEX_EDITS = [
     # 1. The version, read with index.json; the data-loading comment.
     ("window.dsIndexProv = []; window.dsIndexMeta = [];",
@@ -125,7 +130,7 @@ INDEX_EDITS = [
      "        window.dsIndexVersion = ((ix.meta || []).find((m) => m.label === 'version') || {}).value || 'v0.2';"),
     ("    // Intelligence index v0.2 (index.json): 50% DeepSWE + 50% TB 2.1, both Pi.",
      "    // Intelligence index (index.json): v0.2 = 50% DeepSWE + 50% TB 2.1, v0.3 = DeepSWE + TB 2.1 + AutomationBench, a third each; all Pi."),
-    ("index_parts: {deepswe: x.deepswe, tb21: x.tb21, deepswe_attempts: x.deepswe_attempts, tb21_attempts: x.tb21_attempts}",
+    (INDEX_PARTS,
      "index_parts: {deepswe: x.deepswe, tb21: x.tb21, deepswe_attempts: x.deepswe_attempts, tb21_attempts: x.tb21_attempts, ab: x.ab, ab_attempts: x.ab_attempts}"),
     # 2. Static text swapped before the first draw.
     (".finally(() => { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', redraw); else redraw(); });",
@@ -276,7 +281,7 @@ def apply(html: str, edits: list[tuple[str, str]], name: str) -> str:
         raise SystemExit(f"{name}: already has the index v0.3 switch")
     for i, (old, new) in enumerate(edits, 1):
         n = html.count(old)
-        if n != 1:
+        if n != 1 and not (old in ANY_COUNT and n > 1):
             raise SystemExit(f"{name}: edit {i} expects its anchor once, found {n}: {old[:90]!r}")
         html = html.replace(old, new)
     return html

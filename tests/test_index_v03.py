@@ -240,6 +240,19 @@ class PagePatchTest(unittest.TestCase):
             page.apply("nothing here", page.METHODOLOGY_EDITS, "methodology.html")
         self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH + page.V03_WHISKERS)
 
+    def test_repeated_index_parts_anchor(self):
+        """The live page (2026-12-31) sets index_parts for shown and hidden rows: both copies get AutomationBench."""
+        html = "".join(old + "\n" for old, _ in page.INDEX_EDITS) + page.INDEX_PARTS + "\n"
+        out = page.apply(html, page.INDEX_EDITS, "index.html")
+        self.assertEqual(out.count("ab: x.ab, ab_attempts: x.ab_attempts}"), 2)
+        self.assertNotIn(page.INDEX_PARTS + "\n", out)
+        twice = "".join(old + "\n" for old, _ in page.INDEX_EDITS[:1]) * 2
+        with self.assertRaises(SystemExit):   # other anchors still have to be unique
+            page.apply(twice, page.INDEX_EDITS[:1], "index.html")
+
+    def test_speed_chart_caption_swapped(self):
+        self.assertIn(".replace(/(an|its) index v0\\.2 score/g, '$1 index v0.3 score')", page.V03_SCRIPT)
+
     def test_run_to_run_text(self):
         """The index chart's whiskers are labelled run-to-run; the hover card gives both intervals (v0.3 only)."""
         html = "".join(old + "\n" for old, _ in page.INDEX_EDITS)
