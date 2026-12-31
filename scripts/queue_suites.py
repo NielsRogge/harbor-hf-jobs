@@ -1810,6 +1810,35 @@ for _s, (_base, _row) in DS_FIX_1231B.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
+# 2026-12-31 ~22:30 (21:38 check gaps): DeepSWE fixes of three kept rows' short repeat attempts, every unscored task lost to infra
+# (fix tier, priority, the serving of the attempt they complete). FIX_TASKS <scratchpad>/kfx/ds_fix_<suite>.json; jobs
+# rep<a>-deepswe-pi-<row>-fix, which runs.deepswe_runs reads as part of attempt <a> only:
+#   rep2prov-deepswe-pi-fix: inkling-q4-xhigh attempt 2 (rep2prov-deepswe-pi, 109/113): gql-incremental-graphql-delivery (verifier
+#     timeout), kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOM);
+#   rep3prov-deepswe-pi-fix: inkling-q4-xhigh attempt 3 (rep3prov-deepswe-pi, 108/113): actionlint-action-pinning-lint and
+#     httpx-deterministic-cookie-store (sandbox API 503), csstree-shorthand-expansion-compression (sandbox ConnectTimeout),
+#     kombu-virtual-queue-dead-lettering and python-statemachine-state-data-scoping (sandbox OOM);
+#   rep3ud35-deepswe-pi-fix: qwen4ud35-iq3s attempt 3 (rep3-deepswe-pi, 109/113): kombu-single-active-consumer-priority,
+#     kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOM).
+# The sandbox-death tasks run on cpu-xl sandboxes (DS_FIX_1231_CPUXL plus python-statemachine-state-data-scoping).
+DS_FIX_1231C_CPUXL = DS_FIX_1231_CPUXL + ("python-statemachine-state-data-scoping",)
+DS_FIX_1231C = {"rep2prov-deepswe-pi-fix": ("rep2prov-deepswe-pi", "inkling-q4-xhigh"),
+                "rep3prov-deepswe-pi-fix": ("rep3prov-deepswe-pi", "inkling-q4-xhigh"),
+                "rep3ud35-deepswe-pi-fix": ("rep3-deepswe-pi", "qwen4ud35-iq3s")}
+DS_FIX_1231C_TASKS = {
+    "rep2prov-deepswe-pi-fix": ("gql-incremental-graphql-delivery", "kombu-single-active-consumer-priority",
+                                "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis"),
+    "rep3prov-deepswe-pi-fix": ("actionlint-action-pinning-lint", "csstree-shorthand-expansion-compression",
+                                "httpx-deterministic-cookie-store", "kombu-virtual-queue-dead-lettering",
+                                "python-statemachine-state-data-scoping"),
+    "rep3ud35-deepswe-pi-fix": ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering",
+                                "pebble-durability-wait-apis")}
+for _s, (_base, _row) in DS_FIX_1231C.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231C_CPUXL))
 # 2026-12-31 ~04:40 (03:38 check): TB 2.1 fixes of three kept rows' short later attempts (fix tier, priority, same serving as the
 # attempt they complete). FIX_TASKS <scratchpad>/tb21g/tb21_fix_1231.json, keyed by row; jobs rep<a>-tb21-pi-<row>-fix, which
 # runs.tb21_runs reads after that attempt's run (attempt <a> only):
@@ -2189,7 +2218,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop-list prefix (verify 12-30 21:08, rule 2.1, later-attempt low score): Puli 1.5's DeepSWE attempt 3 scored 0.0%
             # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
             # No Puli repeats.
-            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
+            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)),
+            # stop-list key (verify 12-31 20:08, rule 2.1, later-attempt low score): Puli 1.5's TB 4.1 attempt 2 scored 4.0% over 25
+            # of 50 tasks; taken off and its job cancelled by the 20:08 check, folded here at the 2026-12-31 ~22:30 rebuild (kfx).
+            # Its TB 4.1 attempt 3 (rep3cov3-tb41-pi__puli15, running then) is left as it is.
+            "rep2cov3-tb41-pi__puli15")
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
