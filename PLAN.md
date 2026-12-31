@@ -1422,3 +1422,31 @@ User: "yes, add both sizes and the Gemma QAT".
   retired", QUEUE_ACK 8f25284b; the old controller's 46 live keys adopted or ended; every post check passes. GPUs 50/50 H200, 15/15
   RTX. om-qwen4__qwen4ud35-iq2xs is live (job 6b368d138ed4b5948fa12031); -iq3s and -q4kxl are pending at launch positions 12-13 (right
   after the ngq attempt-1 specs).
+
+### 2026-12-31 ~17:40 UTC: Space requests with >= 20 likes (spr): rows merged (PR #437), swap NOT done yet
+USER (~15:30): "models of https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would
+only do models with at least 20 likes on the model repo which havent been evaluated yet)". This is an exception to "no new model rows"
+for these rows only.
+- Rows (llama.cpp b13119, 1x RTX PRO 6000, 4 slots, revision pinned; check_template --row exits 0 for each; history keep):
+  - ornith15-q4km (#89; MIT per the card tag, no LICENSE file)
+  - bonsai25-q20 (#97; Q2_0 on stock llama.cpp, xhigh; the fork-only PTQ1_0 is NOT approved and verify FAILs it)
+  - minicpm5-q4km (#33; enable_thinking true)
+  - sparkx26-q4km (#144; effort high = its top)
+  - ling3t-q6k (#121; 131,072 tokens)
+- Probes (spr-probe; 8 TB 2.1 tasks + bench_llama; spilled to free H200s within the caps; 0 restarts and 0 unparsed replies for
+  every row). Score, then per-request gen tok/s at 64k context with 1 / 4 in flight:
+  - MiniCPM5 7/8, 176 / 71
+  - Bonsai 7/8, 100 / 50
+  - Spark 6/8, 152 / 69
+  - Ornith 7/8, 233 / 128
+  - Ling 3/8, 299 / 173. One trial spent 4 turns of overlong reasoning at the per-turn limit; the empty-reply nudge worked.
+- NOT added: Inkling 2 Mini pi-adapted Q4_K_XL (#6). Its GGUF fails to load on b13119: "tensor 'blk.0.ffn_gate_up_exps.weight' of
+  type nvfp4 requires a weight scale, but 'blk.0.ffn_gate_up_exps.scale' is missing; re-convert the model".
+- Shared code in #437:
+  - serve_llama.sh skips *-mtp.gguf sidecars and passes one --include per pattern (hf 2.4 dropped --exclude otherwise).
+  - check_template.py prefers quant names between separators.
+- Swap: `$S/swap_spr_1231_run.sh` (generator `$S/sr1231/mkswap_spr.py`, built on swap_om_1231*, every check kept; the om pre check
+  now expects the 3 om keys). It is pinned at c87c968 (the #437 merge). Its STOP_BEFORE_SUBMIT dry run passed at 17:38 (spr 105
+  specs, ~1,440 RTX GPU-h estimated: nfg 363, cov3a 726, cov3b 351; cov3 250). It is NOT submitted. At main HEAD the cov3 suites also
+  hold the c3g (#433) and dory (0d4debb) rows, so a swap at HEAD must also build those helpers' attempt-1 suites and ROW_TASKS. Who
+  runs the combined swap is the orchestrator's call. Controller is still 6b368b1e.
