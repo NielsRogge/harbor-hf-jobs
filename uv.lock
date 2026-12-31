@@ -1145,6 +1145,7 @@ dependencies = [
     { name = "harbor" },
     { name = "huggingface-hub" },
     { name = "pyyaml" },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -1165,6 +1166,7 @@ requires-dist = [
     { name = "harbor", extras = ["modal", "e2b", "daytona"], marker = "extra == 'providers'", specifier = "==0.20.0" },
     { name = "huggingface-hub", specifier = "==2.4.0" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "websockets", specifier = ">=15" },
 ]
 provides-extras = ["providers"]
 

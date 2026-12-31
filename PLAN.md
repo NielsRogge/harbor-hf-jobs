@@ -1141,3 +1141,15 @@ still wait while new models are paused.
   - questions scored with 0 errors.
   - Results go to the private OpenEvals/perceptionbench-results, owned by the PerceptionBench session. No scores here.
 - Once the three jobs end, a later swap may drop the pb source; verify 1.3 then expects the usual four sources.
+
+### 2026-12-31 ~10:30 UTC MLX runner and speed probe added, not yet run (user ~09:40: "write the MLX runner and speed test PR, I can then use the VPS to run the evals")
+
+- New path for MLX models on HF's shared M3 Ultra Macs, run by the user from their VPS on the tailnet: `scripts/mlx/`
+  (`serve_mlx.sh` on the Mac, `run_mlx_eval.sh` and `speed_probe.sh` on the VPS), `harbor_hf/mlx.py`, `harbor_hf/mlx_run.py`,
+  step by step in [docs/MLX.md](docs/MLX.md). The orchestrator runs on the VPS with HF Jobs sandboxes; Pi's relay runs on the
+  VPS (`HF_JOBS_RELAY_SIDE=orchestrator`) and reaches each sandbox over a WebSocket the VPS opens through the sandbox's
+  authenticated proxy (`harbor_hf/ws_link.py`, `ws_link_server.py`); the Mac's server stays on its loopback behind an SSH
+  forward. Nothing exposed publicly; no HF Job launched by this PR.
+- Candidate rows `mlx-muse15-4bit` (19.5 GB) and `mlx-qwen4-4bit` (31.3 GB), `engine: mlx`, **experimental and off-board**: in no
+  queue suite, on no board, in no index. NemoChonk-Nano: no mlx-lm-loadable MLX build (oMLX only). Next: the user's probe
+  (`scripts/mlx/speed_probe.sh <row> --bench-only`, then the full probe); boards are the user's call after that.

@@ -100,6 +100,23 @@ ENC_PREFIX = "hfrelay-v1:"
 # HF_RELAY_REASONING_PASSBACK=0 drops the reasoning codex sends back (an A/B control that keeps
 # every other relay fix, e.g. the SSE heartbeat); the default passes it back.
 PASSBACK = os.environ.get("HF_RELAY_REASONING_PASSBACK", "1") != "0"
+# HF_RELAY_MLX=1 (an mlx_lm.server upstream, docs/MLX.md): mlx_lm.server streams reasoning as `reasoning`, which Pi
+# sends back in that field, but hands messages to the chat template unchanged, and templates read `reasoning_content`;
+# it also ignores a top-level reasoning_effort (only chat_template_kwargs reach the template). mlx_request() gives each
+# assistant message both fields (as vLLM does) and moves reasoning_effort into chat_template_kwargs.
+MLX = os.environ.get("HF_RELAY_MLX") == "1"
+
+
+def mlx_request(req):
+    for m in req.get("messages") or []:
+        if isinstance(m, dict) and m.get("role") == "assistant":
+            r = m.get("reasoning_content") or m.get("reasoning")
+            if r:
+                m["reasoning_content"] = m["reasoning"] = r
+    effort = req.pop("reasoning_effort", None)
+    if effort:
+        req.setdefault("chat_template_kwargs", {}).setdefault("reasoning_effort", effort)
+    return req
 
 
 def _reasoning_text(item):
@@ -437,6 +454,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if isinstance(req, dict) and "model" in req and MODEL:
             req["model"] = MODEL
+            if MLX:
+                mlx_request(req)
             body = json.dumps(req).encode()
         self._passthrough(body)
 

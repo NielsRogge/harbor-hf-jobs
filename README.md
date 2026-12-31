@@ -39,6 +39,7 @@ orchestrator itself in a CPU Job. Each benchmark is a small profile
 | `harbor_hf/audit.py` | Scan passing trials' traces for fetching the solution from outside (run by scoring when the profile sets `scoring.audit`) |
 | `scripts/launch_job.sh` | Starts a run (`MODE=run`, `BENCHMARK=...`) or a regrade (`MODE=regrade`) in an HF CPU Job |
 | `scripts/serve_llama.sh` | With `GGUF_REPO`/`GGUF_QUANT`: serve a GGUF quant with llama-server in the (GPU) run job, then run the benchmark against it (`MODEL_BASE_URL`) |
+| `scripts/mlx/` | MLX rows (`engine: mlx`) on a shared Mac, run from a machine on its tailnet: `serve_mlx.sh` (on the Mac), `run_mlx_eval.sh`, `speed_probe.sh` (`harbor_hf/mlx_run.py`); see [docs/MLX.md](docs/MLX.md) |
 | `scripts/run_benchmark.sh` | What the run job executes (`python -m harbor_hf.run`); `run_ple.sh`, `run_lhtb.sh` and `run_terminal_bench.sh` set `BENCHMARK` and call it |
 | `harbor_hf/image_files.py` | Pulls files out of public registry images for `COPY --from=<image>` (no Docker) |
 | `harbor_hf/compat.py` | Lists which tasks of a dataset the backend can run, and why not the others |
@@ -356,6 +357,12 @@ per request. `LLAMA_BENCH=1` runs `scripts/bench_llama.py` instead of a benchmar
 generation speed at 1 and 8 concurrent requests with 32k and 128k-token prompts already cached (compare with the
 providers' per-request throughput on the router). `MODEL_BASE_URL` also works on its own with any
 OpenAI-compatible endpoint (terminus-2 only; `MODEL_API_KEY` is sent as the key).
+
+## MLX models on a Mac (experimental)
+
+`scripts/mlx/` serves an MLX row with mlx_lm.server on a shared Apple Silicon Mac and runs Harbor from a machine on the
+same tailnet (sandboxes still on HF Jobs; the model relay runs on that machine and reaches the sandboxes through their
+authenticated proxy, `HF_JOBS_RELAY_SIDE=orchestrator`). Setup, the speed probe and full runs: [docs/MLX.md](docs/MLX.md).
 
 ## Leaderboard builders
 

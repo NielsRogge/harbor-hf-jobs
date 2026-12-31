@@ -7,6 +7,8 @@ dependencies = [
     "harbor==0.20.0",
     "huggingface_hub==2.4.0",
     "pyyaml>=6",
+    # harbor_hf/ws_link.py (HF_JOBS_RELAY_SIDE=orchestrator); already in the tree through harbor, pinned by uv.lock
+    "websockets>=15",
 ]
 
 [project.optional-dependencies]
