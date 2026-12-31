@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from harbor_hf import models, reasoning_effort as RE
-from scripts import queue_suites as q
+from scripts import queue_suites as q, space_spr_page as page
 from scripts.build_leaderboard import models as bm, runs
 from scripts.gguf_memory import KV_PRESETS
 from scripts.verify import logic as L, rules as R
@@ -147,6 +147,23 @@ class SprSuitesTest(unittest.TestCase):
         for s in ("ngq-deepswe-pi", "spr-deepswe-pi", "spr-tb21-pi", "ab-pi-spr"):
             self.assertEqual(L.queue_category(s), "nfg", s)
         self.assertTrue(re.search(dict(R.QUEUE_ORDER)["nfg"], "spr-tb21-pi"))
+
+
+class SprPageTest(unittest.TestCase):
+    HTML = ("    const KV_SPLIT = {\n      'Qwen3.8-27B': {lin: 18.3, fix: 0.1, at: 262144},\n    };\n"
+            "  const BASE_MAKER = {'Qwen3.8-27B': 'Qwen'};\n  const MAKER_NAME = {google: 'Google'};\n"
+            "  window.dsOrgName = {unsloth: 'Unsloth', netprojects: 'NetProjects'};\n")
+
+    def test_patch(self):
+        out = page.patch(self.HTML)
+        for b in ("Qwen3.6-35B-A3B", "MiniCPM5-15B-A2.5B", "Spark-X2.6-4B", "Ling-3.0-tiny"):
+            self.assertIn(f"'{b}': {{lin:", out)  # space_memory_check needs a KV_SPLIT entry per new base model
+        self.assertIn("'Ling-3.0-tiny': {lin: 0.91, fix: 0.02, at: 131072}", out)
+        self.assertEqual(out.count("netprojects"), 1)  # a key already there is kept, not added twice
+        self.assertIn("'prism-ml': 'PrismML'", out)
+        self.assertEqual(page.patch(out), out)
+        with self.assertRaises(SystemExit):
+            page.patch(self.HTML.replace("const KV_SPLIT", "const KV_X"))
 
 
 class SprBoardsTest(unittest.TestCase):
