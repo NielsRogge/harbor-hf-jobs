@@ -138,8 +138,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # rep3-tb21-pi-muse15ora-2p5 (TB21_ATTEMPT_RUNS).
               "ora2-tb21-pi": {"muse15ora-2p5v2"},
               # Ora 1.9bpw-OR EXL3 (muse15ora-1p9or, queued 2026-12-31 after its probe): joins when a check publishes it
-              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "ora19-tb21-pi": set(),
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Published at the 2026-12-31 18:38 check: DeepSWE attempt 1
+              # 111/113 graded (ora19-deepswe-pi-muse15ora-1p9or-1..4), TB 2.1 attempt 1 88/88 scored (ora19-tb21-pi-muse15ora-1p9or).
+              "ora19-tb21-pi": {"muse15ora-1p9or"},
               # NemoChonk-Flash MXFP4 (nemoflash-mxfp4) and Gemma 4 26B-A4B UD-Q4_K_XL (gemma426-q4kxl), queued 2026-12-30 ~18:30
               # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # gemma426-q4kxl published at the 2026-12-31 12:38 check: DeepSWE attempt 1 112/113 graded
