@@ -236,8 +236,6 @@ class PagePatchTest(unittest.TestCase):
                     self.assertIn(text, new)   # the v0.2 text is kept for v0.2
         with self.assertRaises(SystemExit):
             page.apply(out, page.INDEX_EDITS, "index.html")   # already patched
-        with self.assertRaises(SystemExit):
-            page.apply("nothing here", page.METHODOLOGY_EDITS, "methodology.html")
         self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH + page.V03_WHISKERS)
 
     def test_repeated_index_parts_anchor(self):
@@ -266,9 +264,10 @@ class PagePatchTest(unittest.TestCase):
         self.assertIn("d.index_task_ci_low", tip)
         self.assertIn("} else line(\n          `Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);", tip)
         self.assertIn("run-to-run", page.V03_NOTE)
-        self.assertIn("Task sampling", page.M_V03)
-        self.assertIn("only more tasks would narrow it", page.M_V03)
-        self.assertNotIn("300 × n task results", page.M_V03)   # no more pooled Wilson as AutomationBench's precision
+        m = page.methodology.CALCULATION   # methodology.html: scripts/space_methodology_v03.py
+        self.assertIn("Task sampling", m)
+        self.assertIn("only more tasks would narrow it", m)
+        self.assertNotIn("300 × n task results", m)   # no more pooled Wilson as AutomationBench's precision
 
 
 if __name__ == "__main__":
