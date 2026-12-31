@@ -13,8 +13,10 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
 - **Flavors**: only `h200*` and `rtx-pro-6000*` GPUs. llama.cpp/vLLM builds run on `cpu-performance` or `cpu-xl`.
   Jobs that aren't ours (no Harbor/queue labels) are reported, not counted against us.
 - **One consolidated controller** (label `gpu-queue-controller=1`, `queue-suites=consolidated`) with 4 sources:
-  peg/ac2, ora-puli, puli15 TB 2.1 and our own dry source. No source controller may still be running. Its last cycle
-  line must be recent (<= 15 min).
+  peg/ac2, ora-puli, puli15 TB 2.1 and our own dry source, plus at most one extra dry source holding only diagnostic
+  suites (`rules.DIAGNOSTIC_SUITES`, `pb-*`: the PerceptionBench pilot, user 2026-12-31 ~08:50 UTC). No source controller
+  may still be running. Its last cycle line must be recent (<= 15 min). The worth-running and order checks (2.1, 2.2, 2.7,
+  2.8) skip diagnostic specs; 3.4 warns on their GIT_REF while it is off main.
 - **Queue depth**: >= ~8 h of launchable (pending, not deferred) work per GPU kind at the full cap (2026-12-27 09:08).
   The estimate is rough (rules.py ROUND_H per 4-task round). When short, queue an approved filler without asking
   (AGENTS.md "Use all allowed compute"): 2nd/3rd attempts for top-30 rows, TB 4.1 gap rows, fix suites, rep3 TB 4.1,

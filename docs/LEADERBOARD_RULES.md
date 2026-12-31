@@ -165,6 +165,11 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   ~22:15: three attempts on all four benchmarks for every row shown by default) > the rows added 2026-12-29 (new1229) > the
   same attempts 2-3 of the Hy4.1-flash GSQ-RCO rows (`cov3gsq`, after their attempt 1) > TB 4.1 attempts 1-3 for every row
   shown by default (`cov3b`). Deferred specs launch last.
+- **Diagnostic suites** (`rules.DIAGNOSTIC_SUITES`, `pb-*`): runs no board or index reads, outside the order above. The
+  PerceptionBench pilot on the three Qwen4 UD3.5 quants (`pb-qwen4`, 1,000 questions, h200, results in the private
+  `OpenEvals/perceptionbench-results`) launches first, at the next free H200s (user 2026-12-31 ~08:50 UTC: "Fifth code
+  source, at the front of the queue"). It runs PR #375's code from its own dry source, the one extra controller source
+  verify 1.3 allows. PerceptionBench is on no board and not in the index.
 - **Pinned weights**: a row runs one revision of its repo (`GGUF_REVISION` / `VLLM_REVISION`). When a publisher replaces a
   file under the same name, the old row is pinned to the revision it was evaluated on and the new file gets its own row
   (user 2026-12-30 ~17:30, Space discussion #125: Ora 2.5bpw `muse15ora-2p5` at 58f7004c, `muse15ora-2p5v2` at a3a81973).

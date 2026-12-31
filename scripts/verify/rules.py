@@ -29,6 +29,12 @@ FIXED_SOURCES = {
 if os.environ.get("VERIFY_FIXED_SOURCES"):  # "id:name,id:name"
     FIXED_SOURCES = dict(x.split(":", 1) for x in os.environ["VERIFY_FIXED_SOURCES"].split(","))
 N_SOURCES = 4
+# Diagnostic suites: runs no board or index reads (PerceptionBench pilot, user 2026-12-31 ~08:50 UTC: "Fifth code source, at
+# the front of the queue"). One extra dry source may carry them, and only them, at its own GIT_REF (1.3: N_SOURCES + 1 then).
+# The worth-running and queue-order checks (2.1, 2.2, 2.7, 2.8) skip their specs; their results go to private OpenEvals
+# datasets, never to a board. Scored nowhere in this repo.
+DIAGNOSTIC_SUITES = r"^pb-"
+N_DIAGNOSTIC_SOURCES = 1  # at most this many extra dry sources, each with diagnostic suites only
 QUEUE_DEPTH_H = 8.0  # hours of launchable work per GPU kind at the full cap (PLAN 2026-12-27 09:08 "QUEUE DEPTH")
 # Approved fillers when the queue runs dry (AGENTS.md "Use all allowed compute"; PLAN 2026-12-25 22:00, 2026-12-27 09:08).
 FILLERS = (

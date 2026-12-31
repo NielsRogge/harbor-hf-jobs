@@ -206,8 +206,19 @@ def check_flavors(ctx: Ctx) -> Check:
     return c
 
 
+def _diagnostic_source(ctx: Ctx, job_id: str) -> bool:
+    """True if a (retired) source controller's manifest holds diagnostic suites only (rules.DIAGNOSTIC_SUITES)."""
+    try:
+        env = ctx.api.inspect_job(namespace=R.NS, job_id=job_id).environment or {}
+        suites = list(live.controller_queue(env))
+    except Exception:  # noqa: BLE001 - unreadable: not counted as diagnostic, so 1.3 fails on the count
+        return False
+    return bool(suites) and all(L.is_diagnostic(x) for x in suites)
+
+
 def check_controller(ctx: Ctx) -> Check:
-    c = Check("1 GPUs busy", "1.3", "Exactly one consolidated controller, four sources, cycling")
+    c = Check("1 GPUs busy", "1.3", "Exactly one consolidated controller, four sources (+ at most one diagnostic dry source), "
+              "cycling")
     n = len(ctx.controllers)
     if n != 1:
         c.add(L.FAIL, f"{n} active controllers (label gpu-queue-controller=1): " + ", ".join(j["id"] for j in ctx.controllers))
@@ -217,15 +228,21 @@ def check_controller(ctx: Ctx) -> Check:
     c.add(L.PASS, f"one controller {j['id']} ({j['labels'].get('queue-suites')}), {len(ctx.specs)} specs in "
           f"{len(ctx.queue)} suites")
     srcs = (env.get("SOURCES") or "").split()
-    if j["labels"].get("queue-suites") != "consolidated" or len(srcs) != R.N_SOURCES:
-        c.add(L.FAIL, f"not a consolidated controller with {R.N_SOURCES} sources: SOURCES={srcs}")
+    # A dry source whose suites are all diagnostic (rules.DIAGNOSTIC_SUITES) is the extra one the rules allow.
+    dry = [s for s in srcs if s not in R.FIXED_SOURCES]
+    diag = [s for s in dry if len(dry) > 1 and _diagnostic_source(ctx, s)]
+    n_ok = R.N_SOURCES + len(diag) if len(diag) <= R.N_DIAGNOSTIC_SOURCES else R.N_SOURCES
+    if j["labels"].get("queue-suites") != "consolidated" or len(srcs) != n_ok:
+        c.add(L.FAIL, f"not a consolidated controller with {R.N_SOURCES} sources (+ at most {R.N_DIAGNOSTIC_SOURCES} "
+              f"diagnostic dry source): SOURCES={srcs}, diagnostic {diag}")
     else:
         missing = [f"{i[:8]} ({n})" for i, n in R.FIXED_SOURCES.items() if i not in srcs]
-        dry = [s for s in srcs if s not in R.FIXED_SOURCES]
+        dry = [s for s in dry if s not in diag]
         if missing:
             c.add(L.FAIL, "fixed sources missing: " + ", ".join(missing))
         else:
-            c.add(L.PASS, "sources: " + ", ".join(f"{R.FIXED_SOURCES.get(s, 'dry')} {s[:8]}" for s in srcs))
+            c.add(L.PASS, "sources: " + ", ".join(
+                f"{R.FIXED_SOURCES.get(s, 'diagnostic dry' if s in diag else 'dry')} {s[:8]}" for s in srcs))
         active = {x["id"] for x in ctx.jobs}
         live_src = [s for s in srcs if s in active]
         if live_src:
@@ -429,6 +446,8 @@ def check_low(ctx: Ctx) -> Check:
         if bench == "automationbench" or bench not in R.BENCH_TASKS:
             continue  # AutomationBench scores stay private; no low-score rule there
         suite, row, _ = ctx.row_of(ctx.label(j))
+        if L.is_diagnostic(suite):
+            continue
         base = re.sub(r"-fix\d*$", "", suite)
         if (base, row) in seen:
             continue
@@ -465,6 +484,8 @@ def check_repeats(ctx: Ctx) -> Check:
         return row in tied_rows or L.effort_base(row) in tied_rows
     for j in ctx.evals:
         suite, row, _ = ctx.row_of(ctx.label(j))
+        if L.is_diagnostic(suite):
+            continue
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             if tied_row(row) and not is_released(ctx.label(j)):
                 tied[row].add(f"{suite} running")
@@ -472,6 +493,8 @@ def check_repeats(ctx: Ctx) -> Check:
             (excepted if L.top30_exception(suite, row, ranked) else rows)[row].add(f"{suite} running")
     for s in ctx.pending_or_live():
         suite, row, _ = ctx.row_of(s["labels"]["queue"])
+        if L.is_diagnostic(suite):
+            continue
         if L.attempt_of(suite) > 1 or suite.startswith(("ab-pi-", "effort-")):
             where = f"{suite} {ctx.states[s['labels']['queue']]}" + (" (deferred)" if s.get("defer") else "")
             if tied_row(row) and "fix" not in suite and not is_released(s["labels"]["queue"]):
@@ -620,9 +643,15 @@ def check_speed(ctx: Ctx) -> Check:
 def check_gpu_hours(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.7", f"GPU-hour sanity: no row with > ~{R.GPU_HOURS_ASK} GPU-h queued without the user")
     per = defaultdict(float)
+    diag = 0.0
     for s in [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]:
-        _, row, _ = ctx.row_of(s["labels"]["queue"])
+        suite, row, _ = ctx.row_of(s["labels"]["queue"])
+        if L.is_diagnostic(suite):
+            diag += L.spec_gpu_hours(s)[1]
+            continue
         per[row] += L.spec_gpu_hours(s)[1]
+    if diag:
+        c.add(L.INFO, f"diagnostic suites (rules.DIAGNOSTIC_SUITES, not counted per row): ~{diag:.0f} GPU-h pending")
     big = {r: h for r, h in per.items() if h > R.GPU_HOURS_ASK and r not in R.GPU_HOURS_APPROVED}
     for r, h in sorted(((r, h) for r, h in per.items() if h > R.GPU_HOURS_ASK and r in R.GPU_HOURS_APPROVED), key=lambda x: -x[1]):
         c.add(L.INFO, f"{r}: ~{h:.0f} GPU-h pending ({R.GPU_HOURS_APPROVED[r]})")
