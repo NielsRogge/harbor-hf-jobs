@@ -505,7 +505,7 @@ def off_reasons(key: str, row: str, off_keys, off_queue) -> list[str]:
     return out
 
 
-def concurrency_verdict(env: dict, model_env: dict | None = None) -> tuple[str, str]:
+def concurrency_verdict(env: dict, model_env: dict | None = None, queue: str = "") -> tuple[str, str]:
     """N_CONCURRENT=4 (AutomationBench: AB_SLOTS); a row whose models.yaml entry sets fewer slots (memory: e.g. an f16 KV
     cache that fits 3 x 128K) keeps that value. AutomationBench on one GPU keeps the row's server slots (models.yaml, else
     4), as ab-pi-top30 does (scripts/queue_suites.py _ab_settings: 6 only for API rows and the 2-GPU DeepSeek and NemoChonk-Flash rows)."""
@@ -519,6 +519,9 @@ def concurrency_verdict(env: dict, model_env: dict | None = None) -> tuple[str, 
         return PASS, f"N_CONCURRENT={got}: one-GPU AutomationBench row keeps its server slots"
     if card is not None and str(got) == str(card) and env.get("BENCHMARK") != "automationbench":
         return PASS, f"N_CONCURRENT={got} as set for this row in models.yaml"
+    if queue.split("__")[0] == R.OM_INDEX_SUITE and str(env.get("BENCHMARK") or "") == "omniscience" \
+            and str(got) == R.OM_INDEX_SLOTS["llama.cpp" if env.get("GGUF_REPO") else "vllm"]:
+        return PASS, f"N_CONCURRENT={got}: om-index diagnostic slots (user approval 2026-12-31)"
     prov = env.get("PROVIDER")
     if str(env.get("JOB_FLAVOR") or "").startswith("cpu") and prov in R.API_PROVIDER_SLOTS \
             and str(got) == R.API_PROVIDER_SLOTS[prov]:

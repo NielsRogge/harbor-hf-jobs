@@ -612,7 +612,7 @@ def check_harness(ctx: Ctx) -> Check:
     for env, name in [({"JOB_FLAVOR": j.get("flavor"), **j["env"]}, ctx.label(j)) for j in ctx.evals] + \
                      [({"JOB_FLAVOR": s.get("flavor"), **s["env"]}, s["labels"]["queue"] + " (spec)") for s in ctx.pending_or_live()]:
         model_env = (ctx.models.get(ctx.row_of(name.split(" ")[0])[1]) or {}).get("env")
-        for st, why in (L.ab_harness_verdict(env), L.concurrency_verdict(env, model_env)):
+        for st, why in (L.ab_harness_verdict(env), L.concurrency_verdict(env, model_env, name.split(" ")[0])):
             if st != L.PASS:
                 bad += 1
                 c.add(st, f"{name}: {why}")
