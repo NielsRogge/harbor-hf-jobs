@@ -224,6 +224,11 @@ AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_s
 # primeintellect 6 (user 2026-12-30 ~09:55, DeepSeek API TB 4.1 via primeintellect: queue_suites.APITOP_TB41_PROVIDER, the
 # AutomationBench API specs' 6 requests per job)
 API_PROVIDER_SLOTS = {"primeintellect": "6"}
+# AA-Omniscience on the index's local quants (queue suite om-index, scripts/queue_suites.py _om): text-only short answers, so
+# more slots with less context each (llama.cpp 12 x LLAMA_CTX 81,920; vLLM 16). User approval 2026-12-31 ~17:20 UTC ("yes,
+# queue the om-index jobs", answering a question that named 12-16 concurrent requests per job). This suite only (2.5).
+OM_INDEX_SUITE = "om-index"
+OM_INDEX_SLOTS = {"llama.cpp": "12", "vllm": "16"}
 GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
 PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
 

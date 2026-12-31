@@ -110,7 +110,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
 - **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows: the DeepSeek-V4.1-Flash and NemoChonk-Flash ones; a one-GPU row keeps its server's slots,
   models.yaml or 4, as in `ab-pi-top30`); scores stay private until the user says so (never print them).
 - **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
-  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
+  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3). Diagnostic exception: the om-index suite (AA-Omniscience on the
+  index's local quants) runs 12 slots on llama.cpp and 16 on vLLM (user approval 2026-12-31 ~17:20 UTC, this suite only;
+  `rules.OM_INDEX_SLOTS`).
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
