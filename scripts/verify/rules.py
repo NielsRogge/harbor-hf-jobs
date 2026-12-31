@@ -71,7 +71,7 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
 COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s", "muse15ora-1p9or",
                  "nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl",  # these three: user 2026-12-31 ~13:15
                  # Space requests with >= 20 likes (user 2026-12-31 ~15:30; scripts/queue_suites.py SPR_ROWS)
-                 "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "inklingpi-q4kxl", "ling3t-q6k")
+                 "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
 COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
@@ -199,11 +199,11 @@ NFG_SUITES = ("ab-pi-nfg",)
 # AutomationBench attempt 1 (ab-pi-ngq) is user-approved while they are unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({k: "new row: user request 2026-12-31 ~13:15" for k in ("nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl")})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq")
-# Six Space-request rows in tier "nfg" after the ngq suites (user, 2026-12-31 ~15:30: "models of
+# Five Space-request rows in tier "nfg" after the ngq suites (user, 2026-12-31 ~15:30: "models of
 # https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models
 # with at least 20 likes on the model repo which havent been evaluated yet)"; an exception to "no new model rows" for these
 # rows only; scripts/queue_suites.py SPR_ROWS). Their AutomationBench attempt 1 (ab-pi-spr) is user-approved while unranked (2.2).
-SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "inklingpi-q4kxl", "ling3t-q6k")
+SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
 NFG_ROWS.update({k: "new row: user request 2026-12-31 ~15:30 (Space requests, >= 20 likes)" for k in SPR_ROWS})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
@@ -287,7 +287,7 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # AutomationBench attempts, the fix suites and the Ora v2 rerun), ahead of AutomationBench coverage, ab-pi-eff, ab-pi-rep2/3,
 # the effort reruns, repeats and all TB 4.1. In the same tier, after the nfg suites (submit order), the first attempts of the
 # rows added 2026-12-31 ~13:15 (ngq-*: nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl; user "yes, add both sizes and the Gemma
-# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those, the first attempts of the six Space-request rows
+# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those, the first attempts of the five Space-request rows
 # (spr-*, user 2026-12-31 ~15:30, SPR_ROWS); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b" too.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe

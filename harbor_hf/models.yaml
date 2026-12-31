@@ -1095,11 +1095,14 @@
 # ---- Space requests with >= 20 likes, queued 2026-12-31 (user, ~15:30: "models of
 # https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models
 # with at least 20 likes on the model repo which havent been evaluated yet)"; the user's exception to "no new model rows" for
-# these six rows only; scripts/queue_suites.py SPR_ROWS, tier "nfg" after the ngq suites). Each: llama.cpp image b13119, the
+# these rows only; scripts/queue_suites.py SPR_ROWS, tier "nfg" after the ngq suites). Each: llama.cpp image b13119, the
 # GGUF's own template (check_template --row: keep, as the official template), one RTX PRO 6000, 4 slots, revision pinned.
 # Probe first (spr-probe: 8 TB 2.1 tasks + bench_llama.py at 1 and 4 requests). Memory: scripts/gguf_memory.py (header only,
-# f16 KV, one request at the row's context, + 1.5 GB). Low-score rule: all six are <= 16 GB of weights except Ornith and
-# Inkling, so their first attempts run to the end (rules.SMALL_MODEL_GB; verify reads the job log's download size).
+# f16 KV, one request at the row's context, + 1.5 GB). Low-score rule: all but Ornith are <= 16 GB of weights, so their first
+# attempts run to the end (rules.SMALL_MODEL_GB; verify reads the job log's download size). Inkling 2 Mini pi-adapted Q4_K_XL
+# (discussion #6, netprojects/Inkling-2-Mini-pi-adapted-GGUF at f9d0b197) was also approved but is NOT added: its probe
+# (2026-12-31 16:19) failed to load on b13119 ("tensor 'blk.0.ffn_gate_up_exps.weight' of type nvfp4 requires a weight scale,
+# but 'blk.0.ffn_gate_up_exps.scale' is missing; re-convert the model"); it needs a re-converted GGUF.
 #
 # Ornith-1.5-35B-A3B (discussion #89) by the Ornith team (ornith-ai): CPT + RL fine-tune of Qwen3.6-35B-A3B (arch qwen35moe,
 # no effort setting: thinking on by default). ornith-ai/Ornith-1.5-35B-A3B-GGUF at 12393612 (2026-08-24), Q4_K_M,
@@ -1172,26 +1175,6 @@
   board: {name: Spark-X2.6-4B, org: XHToken, family: Spark-X2.6, base_model: Spark-X2.6-4B, deepswe_pi: true}
   rows:
     sparkx26-q4km: {env: {GGUF_QUANT: Q4_K_M}, board: {quant: Q4_K_M, precision: 4-bit}}
-
-# Inkling 2 Mini pi-adapted (discussion #6): Harness Hub's LoRA adapter for Thinking Machines' Inkling 2 Mini
-# (harness-hub/Inkling-2-Mini-pi-adapted, revision 14b5b5a; RL-trained with TRL AsyncGRPO to drive the pi agent), merged by
-# Harness Hub and quantized by NetProjects: netprojects/Inkling-2-Mini-pi-adapted-GGUF at f9d0b197 (2026-12-23), Q4_K_XL
-# (UD-style mix, the same size and recipe as unsloth's UD-Q4_K_XL), 17,627,645,824 bytes (sha256 50776635); arch
-# inkling2_loop. The adapter was trained and evaluated at reasoning effort high; our top-effort rule (rules.TOP_EFFORT) ranks
-# every Inkling 2 Mini row at xhigh, so the row runs at xhigh. Otherwise served as the ranked inkling-q4-xhigh (image b13119,
-# sampling temp 1.0 / top-p 1.0 / top-k 0 / min-p 0, 4 slots), on one RTX PRO 6000 instead of an H200 (~44 GB at 4 x 262k).
-# Template: Inkling's own (keep, as thinkingmachines/Inkling-2-Mini's). Licence: Apache 2.0 (base and adapter; Thinking
-# Machines' acceptable use policy). Min. memory (--kv inkling-2-mini, 262k): 17.12 GB core: min_vram_gb 27.5, min_unified_gb 28.0.
-- env:
-    GGUF_REPO: netprojects/Inkling-2-Mini-pi-adapted-GGUF
-    GGUF_REVISION: f9d0b197a554331236da90a4b3a5335add14c222
-    LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
-    REASONING_EFFORT: xhigh
-    N_CONCURRENT: 4
-    JOB_FLAVOR: rtx-pro-6000
-  board: {name: Inkling 2 Mini pi-adapted, org: netprojects, family: Inkling 2 Mini, base_model: Inkling 2 Mini, deepswe_pi: true}
-  rows:
-    inklingpi-q4kxl: {env: {GGUF_QUANT: Q4_K_XL}, board: {quant: Q4_K_XL, precision: 4-bit}}
 
 # Ling-3.0-tiny (discussion #121) by inclusionAI, quantized by bartowski: bartowski/Ling-3.0-tiny-GGUF at ea072726
 # (2026-08-18; made with llama.cpp b10472), Q6_K, 6,839,076,160 bytes (sha256 cb58a01e); arch bailingmoe3 (3:1 Kimi Delta

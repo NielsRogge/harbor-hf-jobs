@@ -1346,19 +1346,18 @@ SUITES["ngq-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[
     (k, s + ("" if k in NGQ_EXL3_ROWS else NFG_PREBENCH), 1) for k, s, _ in _NGQ])
 SUITES["ab-pi-ngq"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NGQ])
 NGQ_SUITES = ("ngq-deepswe-pi", "ngq-tb21-pi", "ab-pi-ngq")
-# Six Space-request rows (user, 2026-12-31 ~15:30: "models of
+# Five Space-request rows (user, 2026-12-31 ~15:30: "models of
 # https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models
 # with at least 20 likes on the model repo which havent been evaluated yet)"; the user's exception to "no new model rows" for
 # these rows only). models.yaml ornith15-q4km (Ornith-1.5-35B-A3B Q4_K_M, #89), bonsai25-q20 (Ternary Bonsai 2.5 27B Q2_0, #97:
 # the requested PTQ1_0 needs the PrismML fork and is NOT approved), minicpm5-q4km (MiniCPM5-15B-A2.5B Q4_K_M, #33),
-# sparkx26-q4km (Spark-X2.6-4B Q4_K_M, #144), inklingpi-q4kxl (Inkling 2 Mini pi-adapted Q4_K_XL, #6; xhigh by the top-effort
-# rule though the adapter was trained at high) and ling3t-q6k (Ling-3.0-tiny Q6_K, #121; 4 x 131,072 tokens). Each on llama.cpp
+# sparkx26-q4km (Spark-X2.6-4B Q4_K_M, #144) and ling3t-q6k (Ling-3.0-tiny Q6_K, #121; 4 x 131,072 tokens). Each on llama.cpp
 # image b13119, one RTX PRO 6000, revision pinned. Probe first (spr-probe: one job per row, bench_llama.py at 1 and 4 requests,
 # then the 8 sabi-probe TB 2.1 tasks with Pi; priority, diagnostic, in no tier). Then, in tier "nfg" right after the ngq suites
 # (rules.QUEUE_ORDER), attempt 1 of DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 (bench_llama.py first, for the speed
 # figure) and AutomationBench with Pi. Attempts 2-3 and TB 4.1 x3 are in the cov3 suites below (COV3_NEW_A["spr"]). Jobs
 # spr-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-spr-<row>. On the boards only once published (runs.SUITE_ROWS["spr-tb21-pi"]).
-SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "inklingpi-q4kxl", "ling3t-q6k")
+SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
 _SPR = [(k, s, 4) for k, s, _ in models.rows(*SPR_ROWS)]
 SUITES["spr-probe"] = dict(SUITES["sabi-probe"], rows=[
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS) + " LLAMA_PREBENCH_ARGS=" + _NGQ_PREBENCH, 1) for k, s, _ in _SPR])
@@ -1653,7 +1652,7 @@ PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-t
 # nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl (2026-12-31 ~13:15): attempts 2-3 on DeepSWE / TB 2.1 / AutomationBench
 # (cov3a, their attempt-1 specs; gemma426qat-q4kxl's DeepSWE parts deferred, DEFER_KEYS) and TB 4.1 attempts 1-3 (cov3b, their
 # TB 2.1 attempt-1 settings without the speed prebench), added to the suites below (COV3_NEW_A["ngq"]).
-# The six Space-request rows (SPR_ROWS, 2026-12-31 ~15:30): the same, COV3_NEW_A["spr"].
+# The five Space-request rows (SPR_ROWS, 2026-12-31 ~15:30): the same, COV3_NEW_A["spr"].
 COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS),
               "ngq": list(NGQ_ROWS), "spr": list(SPR_ROWS)}
 COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]

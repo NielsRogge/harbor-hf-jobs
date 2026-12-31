@@ -167,9 +167,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   TabbyAPI build approved 2026-12-31 ~08:30; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50; then in the same tier the first
   attempts of NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, `ngq-*`, user 2026-12-31 ~13:15; their
   attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`, except the QAT row's DeepSWE attempts 2-3, deferred as Gemma 4 26B-A4B's;
-  then the first attempts of six Space-request rows with >= 20 likes, `spr-*`, user 2026-12-31 ~15:30, an exception to "no new
+  then the first attempts of five Space-request rows with >= 20 likes, `spr-*`, user 2026-12-31 ~15:30, an exception to "no new
   model rows" for those rows only: Ornith-1.5-35B-A3B Q4_K_M, Ternary Bonsai 2.5 27B Q2_0 (not the fork-only PTQ1_0),
-  MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M, Inkling 2 Mini pi-adapted Q4_K_XL at xhigh, Ling-3.0-tiny Q6_K at 131,072
+  MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M, Ling-3.0-tiny Q6_K at 131,072
   tokens; their attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
@@ -206,7 +206,6 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 | Gemma 4 (incl. the 26B-A4B QAT) | Apache 2.0 |
 | Ornith-1.5-35B-A3B (Ornith team) | MIT, per the model card tag (the linked LICENSE file was missing on 2026-12-31) |
 | Ternary Bonsai 2.5 27B (PrismML), MiniCPM5-15B-A2.5B (OpenBMB), Spark-X2.6-4B (XHToken) | Apache 2.0 |
-| Inkling 2 Mini pi-adapted (Harness Hub adapter, NetProjects GGUF) | Apache 2.0, as Inkling 2 Mini (Thinking Machines' acceptable use policy) |
 | Ling-3.0-tiny (inclusionAI; bartowski GGUF) | MIT |
 | Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |
 

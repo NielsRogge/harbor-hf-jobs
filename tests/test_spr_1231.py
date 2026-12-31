@@ -1,7 +1,7 @@
-"""Six Space-request rows with >= 20 likes (user, 2026-12-31 ~15:30: "models of
+"""Five Space-request rows with >= 20 likes (user, 2026-12-31 ~15:30: "models of
 https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions (I would only do models with
 at least 20 likes on the model repo which havent been evaluated yet)"): rows ornith15-q4km, bonsai25-q20, minicpm5-q4km,
-sparkx26-q4km, inklingpi-q4kxl, ling3t-q6k, their probe, suites (tier "nfg" after the ngq suites, cov3a / cov3b), verify rules,
+sparkx26-q4km, ling3t-q6k, their probe, suites (tier "nfg" after the ngq suites, cov3a / cov3b), verify rules,
 KV presets and the boards' gating."""
 import re
 import unittest
@@ -18,7 +18,6 @@ REVS = {
     "bonsai25-q20": ("prism-ml/Ternary-Bonsai-2.5-27B-GGUF", "28a7093cc25bc151cc2b284c5570f12ce343fdcf", "Q2_0"),
     "minicpm5-q4km": ("openbmb/MiniCPM5-15B-A2.5B-GGUF", "b88a7997e986940c7c55bb6f584ff73d2322ae66", "Q4_K_M"),
     "sparkx26-q4km": ("XHToken/Spark-X2.6-4B-GGUF", "0a9d1b456a1d36262a7f2bf2196ca9458ce5b314", "Q4_K_M"),
-    "inklingpi-q4kxl": ("netprojects/Inkling-2-Mini-pi-adapted-GGUF", "f9d0b197a554331236da90a4b3a5335add14c222", "Q4_K_XL"),
     "ling3t-q6k": ("bartowski/Ling-3.0-tiny-GGUF", "ea072726af0d2e8ba325b2f90fc0efa762105a91", "Q6_K"),
 }
 ROWS = tuple(REVS)
@@ -64,12 +63,6 @@ class SprRowsTest(unittest.TestCase):
         e = m["minicpm5-q4km"]["env"]
         self.assertIn('"enable_thinking":true', e["LLAMA_ARGS"])
         self.assertTrue(L.engine_findings("minicpm5-q4km", {k: v for k, v in e.items() if k != "LLAMA_ARGS"}, e))
-        # Inkling pi-adapted: xhigh by the top-effort rule (the adapter was trained at high), else as inkling-q4-xhigh
-        e, ink = m["inklingpi-q4kxl"]["env"], m["inkling-q4-xhigh"]["env"]
-        self.assertEqual(e["REASONING_EFFORT"], R.TOP_EFFORT["Inkling 2 Mini"])
-        for x in ("LLAMA_SAMPLING", "REASONING_EFFORT", "GGUF_QUANT"):
-            self.assertEqual(str(e[x]), str(ink[x]).replace("UD-", ""), x)
-        self.assertEqual(m["inklingpi-q4kxl"]["board"]["base_model"], "Inkling 2 Mini")
         # Bonsai: Qwen3.8-27B at its top effort
         self.assertEqual(m["bonsai25-q20"]["env"]["REASONING_EFFORT"], R.TOP_EFFORT["Qwen3.8-27B"])
         # Spark: top effort high = its template default, so no REASONING_EFFORT
@@ -77,7 +70,6 @@ class SprRowsTest(unittest.TestCase):
         self.assertEqual(RE.received("Spark-X2.6-4B", None), RE.top("Spark-X2.6-4B"))
         self.assertNotIn("REASONING_EFFORT", m["sparkx26-q4km"]["env"])
         names = {k: bm.describe(k, labels=False)["model"] for k in ROWS}
-        self.assertEqual(names["inklingpi-q4kxl"], "Inkling 2 Mini pi-adapted Q4_K_XL (llama.cpp, xhigh)")
         self.assertEqual(names["bonsai25-q20"], "Ternary Bonsai 2.5 27B Q2_0 (llama.cpp, xhigh)")
 
     def test_kv_presets(self):
@@ -155,14 +147,14 @@ class SprSuitesTest(unittest.TestCase):
 class SprPageTest(unittest.TestCase):
     HTML = ("    const KV_SPLIT = {\n      'Qwen3.8-27B': {lin: 18.3, fix: 0.1, at: 262144},\n    };\n"
             "  const BASE_MAKER = {'Qwen3.8-27B': 'Qwen'};\n  const MAKER_NAME = {google: 'Google'};\n"
-            "  window.dsOrgName = {unsloth: 'Unsloth', netprojects: 'NetProjects'};\n")
+            "  window.dsOrgName = {unsloth: 'Unsloth', bartowski: 'bartowski'};\n")
 
     def test_patch(self):
         out = page.patch(self.HTML)
         for b in ("Qwen3.6-35B-A3B", "MiniCPM5-15B-A2.5B", "Spark-X2.6-4B", "Ling-3.0-tiny"):
             self.assertIn(f"'{b}': {{lin:", out)  # space_memory_check needs a KV_SPLIT entry per new base model
         self.assertIn("'Ling-3.0-tiny': {lin: 0.91, fix: 0.02, at: 131072}", out)
-        self.assertEqual(out.count("netprojects"), 1)  # a key already there is kept, not added twice
+        self.assertEqual(out.count("bartowski"), 2)  # a key already there is kept, not added twice
         self.assertIn("'prism-ml': 'PrismML'", out)
         self.assertEqual(page.patch(out), out)
         with self.assertRaises(SystemExit):

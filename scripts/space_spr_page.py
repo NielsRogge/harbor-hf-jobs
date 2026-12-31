@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Memory-chart, maker and org-name entries on the Local LLM Leaderboard Space's index.html for the six Space-request rows queued
+"""Memory-chart, maker and org-name entries on the Local LLM Leaderboard Space's index.html for the five Space-request rows queued
 2026-12-31.
 
 User, 2026-12-31 ~15:30 UTC: "models of https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions?status=open&sort=reactions
 (I would only do models with at least 20 likes on the model repo which havent been evaluated yet)" (models.yaml ornith15-q4km,
-bonsai25-q20, minicpm5-q4km, sparkx26-q4km, inklingpi-q4kxl, ling3t-q6k; queue_suites SPR_ROWS). Their rows come from the data
+bonsai25-q20, minicpm5-q4km, sparkx26-q4km, ling3t-q6k; queue_suites SPR_ROWS). Their rows come from the data
 files once a check publishes them (runs.SUITE_ROWS["spr-tb21-pi"]). The page needs, before that publish
 (scripts/space_memory_check.py fails without them):
-- KV_SPLIT entries for the four new base models (scripts/gguf_memory.py presets, f16; Bonsai is Qwen3.8-27B and the pi-adapted
-  row Inkling 2 Mini, both already there):
+- KV_SPLIT entries for the four new base models (scripts/gguf_memory.py presets, f16; Bonsai is Qwen3.8-27B, already there):
     Qwen3.6-35B-A3B     (Ornith)  10 of 40 layers full attention x 2 KV heads x 256 = 20 KiB/token (5.37 GB at 262k), + Gated
                                   DeltaNet state of 30 layers (0.07 GB)
     MiniCPM5-15B-A2.5B            28 layers x 2 KV heads x 128 = 28 KiB/token (7.52 GB at 262k)
@@ -42,8 +41,7 @@ KV_SPLIT = [
 ]
 BASE_MAKER = {"Qwen3.6-35B-A3B": "Qwen", "MiniCPM5-15B-A2.5B": "openbmb", "Spark-X2.6-4B": "XHToken", "Ling-3.0-tiny": "inclusionAI"}
 MAKER_NAME = {"inclusionAI": "inclusionAI", "openbmb": "OpenBMB"}
-ORG_NAME = {"ornith-ai": "Ornith", "prism-ml": "PrismML", "openbmb": "OpenBMB", "XHToken": "XHToken", "netprojects": "NetProjects",
-            "bartowski": "bartowski"}
+ORG_NAME = {"ornith-ai": "Ornith", "prism-ml": "PrismML", "openbmb": "OpenBMB", "XHToken": "XHToken", "bartowski": "bartowski"}
 
 
 def _js_key(k: str) -> str:

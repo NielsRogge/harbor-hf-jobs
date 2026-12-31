@@ -33,7 +33,7 @@ BOARDS = {
                             # NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT (nemoexl3-2p12, nemoexl3-3p12,
                             # gemma426qat-q4kxl; user 2026-12-31 ~13:15): gated by SUITE_ROWS.
                             "ngq-tb21-pi",
-                            # Six Space-request rows (ornith15-q4km, bonsai25-q20, minicpm5-q4km, sparkx26-q4km, inklingpi-q4kxl,
+                            # Five Space-request rows (ornith15-q4km, bonsai25-q20, minicpm5-q4km, sparkx26-q4km,
                             # ling3t-q6k; user 2026-12-31 ~15:30): gated by SUITE_ROWS.
                             "spr-tb21-pi",
                             # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
@@ -142,7 +142,7 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, queued 2026-12-31 after their probes (user
               # ~13:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "ngq-tb21-pi": set(),
-              # The six Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
+              # The five Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
               # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "spr-tb21-pi": set(),
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
