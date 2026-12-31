@@ -144,6 +144,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 - **Low scores** (2026-12-23 15:00 / 16:10, 2026-12-24 09:10): defer a first attempt under 5% once >= 50% of the
   benchmark's tasks are scored, except small models (weights <= ~16 GB), which run to the end; defer a 2nd or 3rd attempt
   under 5% after 25+ scored tasks. Record it in `harbor_hf/benchmarks/deferred_low.json`. Finished work is kept.
+  Deferrals the user asked for by name are in `queue_suites.DEFER_KEYS`, with the reason: Gemma 4 26B-A4B UD-Q4_K_XL's
+  DeepSWE attempts 2-3 (user 2026-12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another
+  run on it"; its attempt 1 was at 0 of 69 scored and the small-model exemption had kept the rule from deferring it).
 - **Repeats only for the top 30** of the index (2026-12-25 20:40; the v0.3 preview's top 30 since PR #318). A row that
   fell to #31-35 after its repeats were queued keeps them (they decide whether it belongs); at #36 or lower its pending
   repeats are deferred (2026-12-27 12:04). User-approved exceptions are in `rules.TOP30_EXCEPTIONS`.
