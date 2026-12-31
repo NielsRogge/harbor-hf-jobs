@@ -151,6 +151,7 @@ from harbor.models.trial.paths import TrialPaths
 from huggingface_hub import Sandbox
 
 from harbor_hf import hf_network as network
+from harbor_hf.model_auth import relay_token
 from harbor_hf import registry
 from harbor_hf.agent_install import install_script
 from harbor_hf.dockerfile import (
@@ -799,15 +800,13 @@ class HFJobsEnvironment(BaseEnvironment):
         if os.environ.get("HF_JOBS_RELAY_SIDE", "sandbox") == "orchestrator":
             return await self._start_orchestrator_relay()
         host, model, bill = (self._relay + ["", ""])[:3]
-        from huggingface_hub import get_token
-
         sbx = self._require()
         passback = ("HF_RELAY_REASONING_PASSBACK=0 "
                     if os.environ.get("HF_RELAY_REASONING_PASSBACK") == "0" else "")
         if os.environ.get("HF_RELAY_TEXT_ONLY") == "1":
             passback += "HF_RELAY_TEXT_ONLY=1 "
         await asyncio.to_thread(sbx.files.write, _RELAY_PATH, _RELAY_SCRIPT)
-        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, get_token() or "")
+        await asyncio.to_thread(sbx.files.write, _RELAY_TOKEN_PATH, relay_token(host))
         # The relay is stdlib-only; images without python3 use the preinstalled agent's Python, for
         # the relay and for the readiness check alike.
         find_py = _FIND_PY
@@ -844,12 +843,7 @@ class HFJobsEnvironment(BaseEnvironment):
             port = s.getsockname()[1]
         fd, tok = tempfile.mkstemp(prefix=".hf-relay-")
         with os.fdopen(fd, "w") as f:
-            # A plain-http upstream is a local endpoint (an SSH tunnel to a self-hosted server): it gets no HF token.
-            if host.startswith("http://"):
-                f.write("none")
-            else:
-                from huggingface_hub import get_token
-                f.write(get_token() or "")
+            f.write(relay_token(host))
         self._relay_proc = subprocess.Popen(
             [sys.executable, str(Path(__file__).with_name("relay.py")), str(port), host, model, bill, tok],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

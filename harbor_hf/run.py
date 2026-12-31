@@ -416,6 +416,12 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                                                  or _env("HF_JOBS_RELAY_SIDE", "sandbox") != "orchestrator"):
             raise SystemExit(f"MODEL_RELAY_UPSTREAM={relay_host} is local to the orchestrator: it needs SANDBOX=hf-jobs "
                              "and HF_JOBS_RELAY_SIDE=orchestrator")
+        from harbor_hf.model_auth import relay_token
+
+        try:
+            relay_token(relay_host)  # fail now, not in every trial's sandbox
+        except RuntimeError as e:
+            raise SystemExit(str(e)) from None
     if a.agent == "codex":
         if a.sandbox != "hf-jobs":
             raise SystemExit("AGENT=codex needs SANDBOX=hf-jobs (its model relay is part of that backend)")
