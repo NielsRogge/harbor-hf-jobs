@@ -1168,3 +1168,29 @@ still wait while new models are paused.
   rule for every shown row (user 2026-12-30, PR #389) and keeps "repeats only for the top 30" as the earlier rule.
 - Upload: only methodology.html, rendered from merged main on top of the live Space head, after local page_check /
   label_overlap; index definition, ranking and hidden set unchanged.
+
+### 2026-12-31 ~10:20 UTC check (helper; Space 913ea8d9; PR #412; controller 6b361dc4 unchanged, no swap)
+
+- **Verify** (09:40): 19 PASS, 4 WARN, 1 FAIL (3.4: another session's job on an unpushed branch, as expected; the pb-qwen4 specs'
+  GIT_REF a136791 is on origin/claude/perceptionbench, a WARN as expected). H200 50/50, RTX 15/15. Controller
+  **6b361dc496fdc27e8a633820** (the pb-qwen4 swap of ~09:17) with 5 sources, QUEUE_ACK at 8f25284b. Queue: 144 pending, 56 live;
+  H200 573 GPU-h (11.5 h at 50), RTX 1525 GPU-h (101.7 h at 15). Busy slots 65%. No idle jobs.
+- **pb-qwen4** (diagnostic, off every board): all three jobs running on h200 (6b361e19, 6b361e1f, 6b362258).
+- **Low scores**: nothing to defer (every job below 5% is under its task threshold).
+- **PR #412** (merged after green CI): the index page's AutomationBench provider map names `mistral` "Mistral" (it showed the raw
+  id), and `scripts/space_index_v03.py fixup` applies such fixes (`LIVE_FIXES`) to a page that already has the v0.3 switch.
+- **Publish** (Space 913ea8d9, parent 07abbd13; files index.json, ties.json, tb21.json, tb41.json, speed.json, index.html;
+  **not** methodology.html, which another helper uploads; results.json unchanged). Index v0.3 built with main at a1a53b5 + #412,
+  `--version v0.3`, AutomationBench revision **372fef0a** (the latest; PR #410 pins dsf-iq1s-max attempt 3's hr to its fix run).
+  - Sabi-Noema-1.5 Q8_0: AutomationBench at 3 attempts (39.3 -> 39.4), DeepSWE 38.2 -> 38.4, index 46.13 -> 46.23 (#19).
+  - Every other ranked row unchanged, DeepSeek-V4.1-Flash UD-IQ1_S (max) included (75.20, AutomationBench 61.4 over 3). Top 10 the
+    same as at go-live. 26 ranked rows; ties re-run (26 rows).
+  - TB 4.1 board: DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (high) 22.9 -> 23.7 and Hy4.1-flash INT4 (high) 12.5 -> 16.0, both now 3
+    attempts; Nanbeige4.3-3B BF16 (vLLM) added (8.2, 49/50, attempt 1); old Ora 2.5bpw and NemoChonk UD-Q4_K_XL max behind "Show
+    hidden quants".
+  - Checks: memory guard exit 0; `verify --only setup --publish-dir` 3.8 PASS; page_check.js and label_overlap.js ok, locally and
+    live; the live provider line reads "Mistral".
+- **AutomationBench board**: not republished: a dry run gives the same rows as live (it shows first attempts; only the timestamp
+  differs). Its scratchpad `check_ab.js` now expects the v0.3 title (no "(preview)") and the download header
+  "AutomationBench Leaderboard · a third of the index"; the dry run passes every check. The script lives in the scratchpad, not in
+  git.
