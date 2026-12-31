@@ -2147,6 +2147,22 @@ SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=
 # GPU-hours each). Results: private OpenEvals/aa-omniscience-results. Not part of the index.
 SUITES["om-qwen4"] = dict(env="BENCHMARK=omniscience N_ATTEMPTS=3 JOB_TIMEOUT=8h TRACES_REPO=OpenEvals/aa-omniscience-results",
                           subset=None, priority=False, diagnostic=True, rows=SUITES["pb-qwen4"]["rows"])
+# The same for the other quants on the index (user, 2026-12-31: "first evaluate the top ranked quants (currently shown on the
+# index) on OmniScience before publishing"): the 19 local rows of the live index besides om-qwen4's, by rank. nvfp4 is ranked at
+# high; here it runs at xhigh (nvfp4-xhigh), its top effort. Text only with short answers, so more slots with less context each
+# (llama.cpp: 12 x 81,920, no more memory than 4 x 262,144). H200, whose queue is short, except NVFP4 rows (Blackwell only).
+def _om(key: str, settings: str) -> str:
+    slots = "N_CONCURRENT=12 LLAMA_CTX=81920" if "GGUF_REPO=" in settings else "N_CONCURRENT=16"
+    settings = re.sub(r"\bN_CONCURRENT=\d+", slots, settings)
+    return settings if "nvfp4" in key else settings.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200")
+
+
+SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].replace("JOB_TIMEOUT=8h", "JOB_TIMEOUT=24h"),
+                          rows=[(k, _om(k, s), 1) for k, s, _ in models.rows(
+                              "dsf-q2kxl-max", "dsf-iq1s-max", "nemogsq-iq2xxs-max", "hy41f-int4", "muse15ora-2p5v2",
+                              "muse15gsq-iq3s", "muse15meta-nvfp4", "dsfgsq-iq1m-max", "hy41acu-adq5q4", "q38fn-q4",
+                              "nvfp4-xhigh", "sabi15-q8", "muse15ac-gsqiq2xxss", "inkling-q4-xhigh", "nanb43-bf16v", "flint-q4",
+                              "puli15", "gemma426-q4kxl", "lfm3-qadq40")])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I

@@ -52,7 +52,7 @@ def load() -> tuple[list[dict], str]:
     return rows, blocks["OMNISCIENCE_GRADER_TEMPLATE"].strip()
 
 
-def ask(cl, args, msgs) -> dict:
+def ask(cl, args, msgs, last_try: bool = False) -> dict:
     """One streamed completion (long reasoning outlives a gateway's limit on silent connections)."""
     body = {"reasoning_effort": args.effort} if args.effort else {}
     t0, text, n_reason, finish, usage = time.time(), [], 0, None, None
@@ -73,7 +73,7 @@ def ask(cl, args, msgs) -> dict:
     answer = "".join(text)
     if "</think>" in answer:
         answer = answer.split("</think>")[-1]
-    if not answer.strip() and finish != "length":
+    if not answer.strip() and finish != "length" and not last_try:
         raise ValueError(f"empty answer (finish_reason {finish})")
     return {"response": answer.strip(), "reasoning_chars": n_reason, "finish_reason": finish, "usage": usage,
             "seconds": round(time.time() - t0, 1)}
@@ -142,6 +142,7 @@ def summarize(qs: list[dict], recs: dict[str, dict]) -> dict:
     n, c = len(rows), {g: sum(r["grade"] == g for r in rows) for g in "ABCD"}
     usage = [r.get("usage") or {} for r in rows]
     out = {"questions": len(qs), "graded": n, "missing": len(qs) - n, "truncated": sum(r["finish_reason"] == "length" for r in rows),
+           "empty": sum(not r["response"] for r in rows),
            "input_tokens": sum(u.get("prompt_tokens") or 0 for u in usage),
            "output_tokens": sum(u.get("completion_tokens") or 0 for u in usage)}
     if n:
@@ -166,7 +167,10 @@ def evaluate(args, meta: dict) -> int:
         lock, last = threading.Lock(), time.time()
 
         def one(q):
-            r = retry(lambda: ask(cl, args, [{"role": "system", "content": q["system"]}, {"role": "user", "content": q["question"]}]), args.tries, q["id"])
+            msgs = [{"role": "system", "content": q["system"]}, {"role": "user", "content": q["question"]}]
+            r = retry(lambda: ask(cl, args, msgs), args.tries, q["id"])
+            if r.get("error", "").startswith("ValueError: empty answer"):  # small models: it never answers, so not attempted
+                r = retry(lambda: ask(cl, args, msgs, last_try=True), args.tries, q["id"])
             if "error" not in r:
                 g = retry(lambda: judge(judge_cl, args, template, q, r["response"]), 8, f"judge {q['id']}")
                 r = {**r, **({"judge_error": g["error"]} if "error" in g else g)}

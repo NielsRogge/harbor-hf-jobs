@@ -17,6 +17,7 @@ deepseek-ai/DeepSeek-V4.1-Flash-1214|primeintellect|max
 mistralai/NemoChonk-Flash-422B-A24B-Preview|mistral|max
 mistralai/NemoChonk-Nano-95B-A7B-Preview|mistral|max
 Qwen/Qwen4-35B-A3B|primeintellect|xhigh
+thinkingmachines/Inkling-2-Mini|primeintellect|xhigh
 "
 running=$(hf jobs ps --namespace "$NS" --limit 0 --label omniscience=1 --json)
 for row in $MODELS; do
