@@ -14,7 +14,7 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~05:50 UTC)
+## Current state (as of 2026-12-31 ~09:00 UTC)
 
 - **Controller**: **6b35e88196fdc27e8a62b661** (since ~05:31 12-31; adds the three TB 2.1 fixes of PR #403
   (`rep2kept-tb21-pi-fix`, `rep3kept-tb21-pi-fix`) and defers gemma426-q4kxl's DeepSWE attempts 2-3 (`queue_suites.DEFER_KEYS`)
@@ -29,20 +29,24 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   deferral), built from `$S/tb21g/mkswap_tb21g.py` on top of `$S/sabi3/mkswap_sabi3.py` (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
   "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
-  source retires; "row nemoflash-mxfp4" was removed 01:37 after the li8head rebuild, rev 6624783c). The controller ACKs each
+  source retires; "row nemo-q4-gt-max" and "row muse15ora-2p5", the user's v0.3-launch drops of 2026-12-31 ~08:20, ACKed by
+  6b35e881 at rev 8f25284b: fold them into `OFF_KEYS` at the next rebuild; "row nemoflash-mxfp4" was removed 01:37). The controller ACKs each
   revision with `QUEUE_ACK`; priority overrides in `queues/<controller id>.json` (`scripts/queue_control.py priority ...`).
   Signed additions stay off (no signing key); adding work means a rebuild and a swap.
-- **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
+- **Publishing the Space**: from the live files at the current head with `parent_commit`; index.json is v0.3 now (pin the
+  AutomationBench revision with `--ab-revision` and note it; the 08:55 note says why); restore GigaChat's hand-set
   `unscored_tasks`; `scripts/space_memory_check.py` and `page_check.js` before and after. A new index.json also rebuilds
   speed.json from it in the same commit (build_speed_json unhides a published index itself). When the new index promotes an effort
   twin, re-hide results.json and speed.json with the new index's keys (hidden.INDEX_LINKED; the 21:38 note):
   `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`.
 - **Caps**: H200 <= 50 and RTX PRO 6000 <= 15 GPUs, both a ceiling and a target (AGENTS.md).
-- **Index**: v0.2 live = (DeepSWE + TB 2.1) / 2. v0.3 = (DeepSWE + TB 2.1 + AutomationBench) / 3 goes live once, ~2026-12-31,
-  only after the user confirms ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md)). Launch conditions:
-  - (a) every ranked v0.3 row has its AutomationBench attempts 2-3 (the per-domain split jobs; ETA ~Dec 31 morning);
-  - (b) the DeepSeek-V4.1-Flash max rows ranked: all three are (dsf-iq1s-max since 2026-12-30 15:38, provisional with 1 AB attempt);
-  - (c) Sabi-Noema Q8_0's AutomationBench attempt 1 complete: done (on the AB board since 2026-12-30 15:38).
+- **Index**: **v0.3 is LIVE** (since 2026-12-31 ~08:55 UTC, Space commit 07abbd13): (DeepSWE + TB 2.1 + AutomationBench) / 3,
+  equal weights, run-to-run intervals; 26 ranked rows. Built with `scripts/build_index_json.py --version v0.3` (which now hides
+  rows as v0.2 did, PR #406) and `harbor_hf.ties`; the next publish rebuilds v0.3 the same way
+  ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6). v0.2 stays on the methodology page as the previous version;
+  rolling back = uploading the v0.2 index.json and ties.json of Space e1d796fd. User decisions at launch: launch with Sabi-Noema
+  Q8_0 at 2 AutomationBench attempts; Gemma 4 31B UD-IQ3_XXS hidden in v0.3; old Ora 2.5bpw and NemoChonk UD-Q4_K_XL max dropped
+  (`queue_suites.DROP_1231_ROWS`); job 6b34010c not cancelled (it had already finished, see the 2026-12-31 ~08:55 note).
 - **Paused / held**: PLE (user 2026-12-18); AUTO_RERUN off (user's call to turn on); paid API runs need the
   user's approval and a budget.
 
@@ -58,7 +62,9 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 ## Open decisions waiting for the user
 
-- **Index v0.3 go-live**: the user's explicit go, ~Dec 31, once conditions (a)-(c) above hold. Nothing publishes v0.3 before.
+- Decided 2026-12-31 ~08:15 / ~08:20: **index v0.3 launched** (user: "Launch v0.3 now, hide Gemma IQ3_XXS, cancel the job";
+  "Hide the old Ora row and drop NemoChonk Q4"). Sabi-Noema Q8_0 stays at 2 AutomationBench attempts until its attempt 3 is
+  300/300.
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
@@ -1047,3 +1053,53 @@ still wait while new models are paused.
     - The cov3 post and pre checks now expect the 8 gemma426 DeepSWE keys to be deferred.
 - Queue after the swap: 175 pending, 61 live, 10 deferred. Depth is H200 1014 GPU-h (20.3 h at 50) and RTX 1632 GPU-h (108.8 h at
   15), 40.7 h combined.
+
+### 2026-12-31 ~08:55 UTC: index v0.3 LIVE (helper; Space 07abbd13; PR #406; controller 6b35e881 unchanged)
+
+- **User decisions** (verbatim): ~08:15 "Launch v0.3 now, hide Gemma IQ3_XXS, cancel the job"; ~08:20 "Hide the old Ora row and
+  drop NemoChonk Q4".
+  - Launch with Sabi-Noema Q8_0 at 2 AutomationBench attempts: its attempt 3 was 282/300 at the pinned revision, so it is not
+    counted.
+  - Gemma 4 31B UD-IQ3_XXS: hidden in v0.3 as on every other board (filter level, behind "Show hidden quants").
+  - Old Ora 2.5bpw (`muse15ora-2p5`, pinned 58f7004c, file no longer downloadable) and NemoChonk UD-Q4_K_XL max
+    (`nemo-q4-gt-max`): dropped like the keep rule's batch (`queue_suites.DROP_1231_ROWS` in `TIED_1228_ROWS`), hidden on every
+    board with their comparison (`keep_evidence.json`): NemoChonk Q4 max (53.4 GB) vs the kept GSQ-RCO IQ2_XXS max (28.1 GB) index
+    +2.3 [-0.5, +5.1]; old Ora vs Ora v2 (same 8.88 GB) index -1.1 [-4.1, +1.9].
+  - Job 6b34010c (`ab-pi-rep3__dsf-iq1s-max`, the original attempt-3 run on h200x2): **not cancelled; it had already completed**
+    (~08:04, 300/300) and uploaded its hr domain (AB results commit a5c385ee). `build_ab_json.FIX_RUNS` lets an original's
+    domain win over its fix run's, which would change dsf-iq1s-max's counted attempt 3 by one task. To keep attempt 3 as counted
+    (300/300 from the fix runs), v0.3 was built at **AutomationBench revision 87c8950c** (07:46, after Sabi's fix-2 hr, before
+    that upload). Any rebuild at a later revision picks up the original's hr unless `FIX_RUNS` changes: an open item for the
+    orchestrator. The controller does not relaunch a completed job, so no stop entry was added for it; AutomationBench starts no
+    sandboxes.
+- **Queue**: stop-list entries "row nemo-q4-gt-max" and "row muse15ora-2p5" (reason "user drop 12-31 ~08:20"), ACKed by
+  6b35e881 (rev 8f25284b). No swap. Running jobs left to finish: nemo-q4-gt-max's TB 4.1 `rep2cov3-tb41-pi` (6b35f69b),
+  `rep3cov3-tb41-pi` (6b360b8a) and `gap4-tb41-res-fix` (6b3573ce); nothing of muse15ora-2p5 was running. PR #406 also removes
+  nemo-q4-gt-max from `COV3_TB41_REP` / `verify.rules.COV3_TB41_ROWS`, effective at the next rebuild.
+- **PR #406** (merged after green CI, c04d65ca): `main_v03` applies `hidden.apply("index")` like v0.2 (hidden_rows /
+  hidden_level / hidden_vs come through; among ranked rows it takes out only gemma4-iq3xxs); DROP_1231_ROWS with reasons and
+  evidence; label "replaced by a newer file" for the old Ora row; docs/LEADERBOARD_RULES.md sections 4 and 6; tests (698 passed).
+- **Build** (`$S/c0815_1231/`): main + PR #406 code, AutomationBench rev 87c8950c, EFFORT_LABELS=1; `harbor_hf.ties` re-run (26
+  rows, the same as the index). **26 ranked rows**, down from the 06:38 preview's 29 (Gemma IQ3_XXS hidden, the two drops left
+  out); NemoChonk GSQ-RCO IQ2_XXS max is #5. Top 10 by index: DeepSeek-V4.1-Flash FP8 (API, max) 76.87, Mistral 5 Flash Preview
+  MXFP4 (API, max) 75.53, DeepSeek-V4.1-Flash UD-Q2_K_XL (max) 75.43, DeepSeek-V4.1-Flash UD-IQ1_S (max) 75.20, NemoChonk GSQ-RCO
+  IQ2_XXS (max) 68.83, Hy4.1-flash INT4 (high) 68.43, Muse Ora 2.5bpw v2 (xhigh) 68.27, Muse GSQ-RCO IQ3_S (xhigh) 68.20, Muse
+  NVFP4 (vLLM, xhigh) 68.10, DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (max) 67.53. Changes vs 06:38 besides the removals, all from new
+  DeepSWE / TB 2.1 attempts: Ora v2 67.33 -> 68.27 (#11 -> #7), Hy4.1 Uncensored 64.13 -> 64.20, Qwen4 UD3.5 IQ3_S 58.23 -> 58.37,
+  Sabi 47.20 -> 46.13, Muse Uncensored GSQ IQ2_XXS_S 43.53 -> 43.33, Nanbeige BF16 40.67 -> 39.93, Flint 24.87 -> 26.17, Puli
+  19.03 -> 19.40, LFM3 QAD-Q4_0 9.33 -> 8.90. Pooled run-to-run sd: DeepSWE 3.17, TB 2.1 2.77 points.
+- **Upload** (one commit, parent e1d796fd): index.json, ties.json, index.html and methodology.html (`space_index_v03.py patch`
+  of the live pages), plus results.json, tb21.json, tb41.json, automationbench.json and speed.json with the two drops re-hidden
+  (hidden.apply with the new index's keys; nothing else in them changed: unhide(live) == unhide(new)). The Nanbeige row note,
+  the Neutrino-2 / Fermion Research and Loyal Puli credits, the Ora v2 note and the hidden-quants switch are kept; costs and
+  tokens unchanged (verify 3.8 PASS).
+- **Checks**, local and live: `verify --only setup --publish-dir` 3.8 PASS (memory figures, costs merged, parent commit; the one
+  FAIL, 3.4, is another session's job on an unpushed branch, unrelated); `space_memory_check.py` exit 0; page_check.js (desktop
+  and iPhone 13, light and dark) ok, no console errors, hidden-vs cards ok; label_overlap.js no overlaps; no "v0.2" in the index
+  page's text, titles or SVG; v0.3 badge, "Index v0.3" column, run-to-run whisker caption, methodology v0.3 section and the
+  AutomationBench provider line shown; index chart and ties table agree (26 rows); none of the three hidden rows is ranked.
+- **AutomationBench board**: not republished: a dry run of `publish_ab.sh` gives the same rows as the board published here
+  (only the timestamp differs). Its `check_ab.js` still expects the v0.2-era "(preview)" title and download headers: update it
+  before its next run. The provider line shows "mistral" in lower case for the Mistral API row (the page's
+  `dsAbProvider` map has no entry for it).
+
