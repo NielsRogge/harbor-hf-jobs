@@ -63,6 +63,11 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   twin, re-hide results.json and speed.json with the new index's keys (hidden.INDEX_LINKED; the 21:38 note):
   `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`.
 - **Caps**: H200 <= 50 and RTX PRO 6000 <= 15 GPUs, both a ceiling and a target (AGENTS.md).
+- **Newest Space publish**: d2bfa199 (2026-12-31 ~12:55 UTC, parent 98b7e5cd; user asked for both): index.html, index.json,
+  speed.json, ties.json. Hidden quants with all three scores have an index and show on the index charts behind the toggle (PR #419,
+  `scripts/space_hidden_index.py`: 76 rows, none ranked); run menus filter by VRAM + system RAM (PR #421,
+  `scripts/space_ram_filter.py`). AutomationBench pinned at 2a393049. Same 26 ranked rows. page_check ok local and live. Verify 3.4
+  FAILs for the running rep3-glmx-tb41-pi-api-glmx-preview-fix: its GIT_REF 442b48d2 is on no remote branch.
 - **Index**: **v0.3 is LIVE** (since 2026-12-31 ~08:55 UTC, Space commit 07abbd13): (DeepSWE + TB 2.1 + AutomationBench) / 3,
   equal weights, run-to-run intervals; 26 ranked rows. Built with `scripts/build_index_json.py --version v0.3` (which now hides
   rows as v0.2 did, PR #406) and `harbor_hf.ties`; the next publish rebuilds v0.3 the same way
