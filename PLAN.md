@@ -14,16 +14,17 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~02:20 UTC)
+## Current state (as of 2026-12-31 ~04:20 UTC)
 
-- **Controller**: **6b35bb7796fdc27e8a6257a3** (since ~02:19 12-31; adds the three DeepSWE fix suites of PR #397 to 6b35ad79
+- **Controller**: **6b35cf328ed4b5948f9f637d** (since ~03:43 12-31; adds the Sabi-Noema Q8_0 AutomationBench attempt-3 fix,
+  `ab-pi-rep3-fix__sabi15-q8-1..6`, to 6b35bb77 (02:19-03:42), which added the three DeepSWE fix suites of PR #397 to 6b35ad79
   (01:19-02:18), which rebuilt the nemoflash-mxfp4 specs on the li8head llama.cpp build of PR #393; both carry everything of
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_dsfix_1231_run.sh` (runs `$S/swap_dsfix_1231.sh`; copies of `swap_nfgfix_1231*`, themselves
-  copies of `swap_ud35fix_1231*`, + PR #397's DeepSWE fixes), built from `$S/nffix/mkswap_nfgfix.py` + `$S/nffix/mkswap_dsfix.py`
-  (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Newest swap script**: `$S/swap_sabi3_1231_run.sh` (runs `$S/swap_sabi3_1231.sh`; copies of `swap_dsfix_1231*` + the Sabi
+  attempt-3 fix: `ab-pi-rep3-fix` built with `FIX_TASKS=$S/sabi_rebuild/fix_rep3.json`), built from `$S/sabi3/mkswap_sabi3.py`
+  on top of `$S/nffix/mkswap_dsfix.py` (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
   "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
   source retires; "row nemoflash-mxfp4" was removed 01:37 after the li8head rebuild, rev 6624783c). The controller ACKs each
@@ -920,3 +921,31 @@ still wait while new models are paused.
   job 6b35c0b28ed4b5948f9f47c7, li8head build.
 - Queue at ~02:50: 184 specs pending, 61 live. Runnable pending GPU-h: H200 ~1,062 (~21 h at 50), RTX ~1,753 (~4.9 days at 15,
   the bottleneck). Deferred: H200 ~27.
+
+### 2026-12-31 ~04:20 UTC: Sabi AutomationBench attempt 3 rebuilt from its log, fix queued; controller 6b35cf32 (helper)
+
+- Sabi-Noema 1.5 Q8_0's `ab-pi-rep3` job 6b3320ef hit its 48 h limit (ERROR) at ~02:54 having uploaded no domain. Per the user's
+  "Yes to all" (12-30 ~07:45), `$S/sabi_rebuild/run_after_end.sh 6b3320ef07e612fe866fa66a 3` saved its full log (245 TASK lines)
+  and rebuilt the finished tasks with `scripts/ab_from_log.py`. They went to the private
+  `OpenEvals/automationbench-local-results` as `ab-pi-rep3-sabi15-q8-joblog/attempt-1`.
+  - Rebuilt from the log / never ran, per domain: finance 32 / 18, hr 32 / 18, marketing 43 / 7, operations 49 / 1,
+    sales 45 / 5, support 44 / 6 (245 rebuilt, 55 to rerun).
+- `ab-pi-rep3-fix` rebuilt with `FIX_TASKS=$S/sabi_rebuild/fix_rep3.json`: its earlier rows are unchanged and it adds
+  `sabi15-q8-1..6`, one domain each (jobs `ab-pi-rep3-sabi15-q8-fix-1..6`).
+  - Each uses the row's ab-pi-rep3 spec: h200, N_CONCURRENT 4, JOB_TIMEOUT 24h, fix tier, priority. Estimated ~6 H200 GPU-h.
+  - No repo change was needed: the suite already had the Sabi row and `split_domains`.
+  - The dsfgsq-iq1m-max rep3 hr fix (`ab-pi-rep3-fix__dsfgsq-iq1m-max`, job 6b34c8b3) completed on 12-30, and the original
+    6b33ecf5 completed too. The key stays in the suite but is out of the request, so nothing is duplicated.
+- Swap 03:42 -> **6b35cf328ed4b5948f9f637d** (`$S/swap_sabi3_1231_run.sh`). The new sabi3 checks passed before the submit and after
+  the swap: all six Sabi specs pending, priority, h200.
+  - Checks passed: READY 275, "Sources retired", QUEUE_ACK at 6624783c, one controller, request ~192 KiB.
+  - Running jobs adopted: 61 live at the first cycle, no relaunches.
+  - H200 50/50, RTX 15/15. Stop list unchanged.
+  - Some checks were relaxed, all for specs that ended COMPLETED. The abrep3fix pre-check accepts 6b33ecf5 COMPLETED. The cov3 post
+    check skips `rep2cov3-deepswe-pi-fix__hy41acu-adq5q4` / `__puli15`, the ora2 post check accepts `ab-pi-ora2__muse15ora-2p5v2`, and
+    the dsfix post check skips `ora2-deepswe-pi-fix__muse15ora-2p5v2`. The abrep3fix / abdom checks skip the new Sabi keys, which
+    the sabi3 checks cover.
+  - The ora2 post check failed in the run (the Ora AB spec finished between the submit and the check). After the fix, it and every
+    later check passed against the new controller (`$S/sabi3/post_rest*.log`).
+- The Sabi specs wait for H200 slots (H200 full). Attempt 3 counts in the index once all six fix runs have uploaded
+  (`build_ab_json.fix_runs` reads them from the joblog summary).
