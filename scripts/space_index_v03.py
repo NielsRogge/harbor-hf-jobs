@@ -215,7 +215,7 @@ def fixup_html(html: str, name: str = "index.html") -> str:
             html = html.replace(old, new)
         elif n or new not in html:
             raise SystemExit(f"{name}: fix {i} expects its anchor once, found {n}: {old[:90]!r}")
-    return html
+    return methodology.fit_header(html, name)   # the narrow-phone header rule (2026-12-31)
 
 
 def fixup(src: Path, dst: Path) -> None:
