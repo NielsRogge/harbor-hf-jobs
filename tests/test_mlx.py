@@ -368,6 +368,30 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class StopRun(unittest.TestCase):
+    def test_stop_ends_grandchildren(self):
+        """Like uvx -> harbor: the child dies at once, its own child ignores SIGINT."""
+        from harbor_hf import mlx_run
+
+        grand = "import signal,time; signal.signal(signal.SIGINT, signal.SIG_IGN); print('up', flush=True); time.sleep(60)"
+        child = f"import subprocess,sys; subprocess.run([sys.executable, '-c', {grand!r}])"
+        proc = subprocess.Popen([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        self.addCleanup(proc.stdout.close)
+        self.assertEqual(proc.stdout.readline().strip(), b"up")
+        mlx_run.stop_group(proc, grace=1, term_grace=5)
+        self.assertFalse(mlx_run.group_alive(proc.pid))
+        self.assertIsNotNone(proc.returncode)
+
+    def test_stop_after_a_normal_exit(self):
+        from harbor_hf import mlx_run
+
+        proc = subprocess.Popen([sys.executable, "-c", ""], start_new_session=True)
+        proc.wait()
+        mlx_run.stop_group(proc)
+        self.assertEqual(proc.returncode, 0)
+
+
 class SandboxPorts(unittest.TestCase):
     """The link, the relay and the web filter share a sandbox's loopback."""
 

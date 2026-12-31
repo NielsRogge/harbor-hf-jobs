@@ -128,7 +128,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "ora19-tb21-pi": set(),
               # NemoChonk-Flash MXFP4 (nemoflash-mxfp4) and Gemma 4 26B-A4B UD-Q4_K_XL (gemma426-q4kxl), queued 2026-12-30 ~18:30
               # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "nfg-tb21-pi": set(),
+              # gemma426-q4kxl published at the 2026-12-31 12:38 check: DeepSWE attempt 1 112/113 graded
+              # (nfg-deepswe-pi-gemma426-q4kxl-1..4), TB 2.1 attempt 1 89/89 scored (nfg-tb21-pi-gemma426-q4kxl).
+              "nfg-tb21-pi": {"gemma426-q4kxl"},
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).

@@ -282,6 +282,34 @@ def job_name(suite: str, key: str, tag: str = "") -> str:
     return f"{prefix}-{key}{tag}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{os.urandom(3).hex()}"
 
 
+def group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def stop_group(proc: subprocess.Popen, grace: float = 120, term_grace: float = 15) -> None:
+    """End harbor_hf.run and everything it started. A signal to harbor_hf.run alone leaves Harbor (its grandchild,
+    through uvx) running, which goes on launching sandboxes. SIGINT first, so Harbor stops its sandboxes itself."""
+    pgid = proc.pid  # start_new_session: the leader of its own group
+    for sig, wait in ((signal.SIGINT, grace), (signal.SIGTERM, term_grace), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            break
+        end = time.time() + wait
+        while time.time() < end:
+            proc.poll()  # reap the leader, else it counts as alive
+            if not group_alive(pgid):
+                break
+            time.sleep(0.2)
+        if not group_alive(pgid):
+            break
+    proc.poll()
+
+
 def run_harbor(key: str, suite: str, local_port: int, name: str, tasks: str | None, resume_from: list[str]) -> int:
     env = dict(os.environ)
     env.update(mlx.run_env(key, suite, local_port, env))
@@ -294,28 +322,28 @@ def run_harbor(key: str, suite: str, local_port: int, name: str, tasks: str | No
     if resume_from:
         env["RESUME_FROM"] = ",".join(resume_from)
     log(f"harbor_hf.run {suite} {key} job {name}" + (f" (resume from {len(resume_from)} run(s))" if resume_from else ""))
-    proc = subprocess.Popen([sys.executable, "-m", "harbor_hf.run"], cwd=REPO_ROOT, env=env)
+    proc = subprocess.Popen([sys.executable, "-m", "harbor_hf.run"], cwd=REPO_ROOT, env=env, start_new_session=True)
+    stopping = threading.Event()
 
-    def forward(sig, _frame):
+    def on_signal(sig, _frame):
         log(f"signal {sig}: stopping the run (Harbor stops its sandboxes)")
-        try:
-            proc.send_signal(signal.SIGINT)
-        except ProcessLookupError:
-            pass
+        stopping.set()
 
-    old = {s: signal.signal(s, forward) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    old = {s: signal.signal(s, on_signal) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     try:
-        while True:
-            try:
-                return proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                continue
+        while proc.poll() is None and not stopping.is_set():
+            time.sleep(0.5)
+        if stopping.is_set():
+            stop_group(proc)
+            # --resume reads the uploaded results: one last sync, as the watcher died with the run.
+            job_dir = REPO_ROOT / "jobs" / name
+            if job_dir.exists():
+                subprocess.run([sys.executable, "-m", "harbor_hf.live", "--job-dir", str(job_dir), "--repo", repo],
+                               cwd=REPO_ROOT, env=env, timeout=300, check=False)
+            return 130
+        return proc.returncode
     finally:
-        if proc.poll() is None:
-            try:
-                proc.wait(120)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        stop_group(proc, grace=30)
         for s, h in old.items():
             signal.signal(s, h)
         cancel_leftover_sandboxes(name)
@@ -450,7 +478,7 @@ def cmd_stop(a) -> int:
         try:
             os.kill(pid, signal.SIGTERM)  # the runner stops Harbor, cancels sandboxes, closes the forward
             log(f"sent SIGTERM to runner {pid}; it stops the run and the server")
-            for _ in range(180):
+            for _ in range(480):  # Harbor's own shutdown, the last results sync, the server
                 time.sleep(1)
                 os.kill(pid, 0)
         except ProcessLookupError:
