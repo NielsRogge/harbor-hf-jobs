@@ -1100,7 +1100,10 @@
     JOB_FLAVOR: rtx-pro-6000
   board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
   rows:
-    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
+    # Pinned 2026-12-31 to the revision of its first runs (9ec7eff2, 2026-12-09): Ora replaced the 2.6bpw file under the same
+    # name on 2026-12-31 10:40 (cb1a4903, "Update 3.5bpw and 2.6bpw GGUFs to v2"; first shard sha256 76d60580 -> 21368f09, same
+    # size, n-gram shard unchanged). Job logs (MODEL_REVISION): TB 2.1 and DeepSWE parts 1-4 ran on 9ec7eff2.
+    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b}, board: {quant: 2.6bpw, precision: 2-bit}}
     # Space request #96 (user, 2026-12-28: "Yeah you can"; off 12-28 to 12-31; back on 2026-12-31 ~17:45: "Skip the forks and
     # uncensored, add Ora 3.5bpw only"): the repo's 3.5bpw build. Ora replaced it with v2 on 2026-12-31 10:40 (cb1a4903, same
     # file name; v1 was 9ec7eff2): pinned at the head fda3c7a7 (v2, 15.47 GB first file + the same 11.52 GB n-gram shard, kept in
@@ -1553,7 +1556,9 @@
 # qwen4ora-2p6-xhigh: qwen4ora-2p6 at xhigh
 - rows:
     qwen4ora-2p6-xhigh:
-      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, REASONING_EFFORT: xhigh}
+      # Pinned 2026-12-31 to the pre-v2 revision 9ec7eff2, as qwen4ora-2p6 (Ora's v2 2.6bpw file landed at cb1a4903, 12-31 10:40;
+      # this row had no runs yet), so its attempts serve the same weights as qwen4ora-2p6's.
+      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}
       board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: 2.6bpw, precision: 2-bit, deepswe_pi: true}
 # qwen4-exl3-16gb-xhigh: qwen4-exl3-16gb at xhigh
 - rows:
