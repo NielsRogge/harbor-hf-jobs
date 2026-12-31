@@ -39,6 +39,9 @@ BOARDS = {
                             # Nemotron Labs Cascade 3 LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL (cascade3-lfq4kxl, glm53f-q2kxl;
                             # user 2026-12-31 ~15:15): gated by SUITE_ROWS.
                             "c3g-tb21-pi",
+                            # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops (dory2-4b-bf16-loop4; user 2026-12-31 ~14:50): gated
+                            # by SUITE_ROWS.
+                            "dory-tb21-pi",
                             # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
                             # gated by SUITE_ROWS until its runs are complete and published.
                             "nfp-tb21-pi"],
@@ -151,6 +154,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "c3g-tb21-pi": set(),
+              # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
+              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
+              "dory-tb21-pi": set(),
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
@@ -258,7 +264,7 @@ def first_attempt_runs(board, key, first):
     if board == "tb21" and 1 in TB21_ATTEMPT_RUNS.get(key, {}):
         return list(TB21_ATTEMPT_RUNS[key][1])
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-", "c3g-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-", "c3g-", "dory-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -290,7 +296,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr", "c3g")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr", "c3g", "dory")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

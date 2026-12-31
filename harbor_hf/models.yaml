@@ -854,6 +854,54 @@
   rows:
     gemma426qat-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: QAT UD-Q4_K_XL, precision: 4-bit}}
 
+# NVIDIA Nemotron Labs Dory2.0 4B (user, 2026-12-31 ~14:40: "Also add https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+# to the queue so it can appear on the index"; ~14:50: "yes, build the fork and add Dory at 4 loops"; a new request, an
+# exception to "no new rows" for this row only, tier "nfg"). nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF at 6bdd1322
+# (2026-12-31), pinned; its only weights file is NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16.gguf, 8,243,634,848 bytes (BF16: the
+# only release, like nanb43-bf16v; not an 8-bit quant, so NO_NEW_8BIT does not apply). A looped hybrid Gated DeltaProduct +
+# attention model: 14 input, 24 recurrent and 14 output layers; the shared recurrent block runs k = 1..4 times
+# (GGUF dory2.num_loops, default 4; dory2.recurrent_kv_cache_mode, default per_loop).
+# Engine: stock llama.cpp has no dory2 arch (upstream PR ggml-org/llama.cpp#32766 is open). The card's fork, shan18/llama.cpp
+# branch nemotron-academia at the card's pinned c7a20095 (merge base with upstream b12877; +1,178 lines: the dory2 model,
+# loop metadata, a rectangular Gated DeltaNet CUDA kernel; reviewed: model/arch/ggml-op code only), built by a CPU job
+# (cpu-xl, nvidia/cuda:12.8.1-devel-ubuntu24.04, CUDA archs 80;90;120, the earlier builds' recipe; job 6b366af7, 16 min) into
+# the private OpenEvals/llama-cpp-dory2-build (tgz sha256 c0611120...). The fork passes preserve_reasoning by default, which sets the template's
+# truncate_history_thinking=false.
+# Loops: 4, per_loop KV (user; the card recommends 4 loops for agentic tasks such as Terminal-Bench and SWE-bench). The
+# loop count is this row's effort label: the board name ends "(llama.cpp, 4 loops)"; the template has no reasoning_effort
+# (only a medium_effort switch, off by default), so no REASONING_EFFORT and no rules.TOP_EFFORT entry.
+# Server flags: the card's (--jinja is serve_llama's) with 4 loops: --reasoning on, f16 KV, flash attention, no context shift,
+# --override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop. Sampling: the card's (temp 1.0, top-p
+# 0.95, top-k 0, min-p 0, repeat penalty 1; the GGUF's general.sampling says the same). Template: the GGUF's own (qwen3_coder
+# XML tool calls, <think> reasoning); check_template --row: keep (the official template with truncate_history_thinking=false).
+# 4 slots x 262,144 (the usual llama.cpp row), one RTX PRO 6000. Licence: OpenMDW-1.1 (commercial use allowed); credit NVIDIA.
+# Min. memory (scripts/gguf_memory.py --kv dory2-4b-loop4, 262k): 7.43 GB core: min_vram_gb 25.1, min_unified_gb 25.9 (0.81 GB
+# token embedding); KV 60 KiB/token at 4 loops per_loop (15 attention layers x 8 KV heads x 128, 16.1 GB at 262k) + 0.05 GB
+# of Gated DeltaProduct state. 4 slots: 64.6 GB of KV + 8.2 GB of weights fit one RTX PRO 6000. Small model (weights <= 16 GB):
+# the low-score rule's small-model exemption applies (its first attempts run to the end).
+- rows:
+    dory2-4b-bf16-loop4:
+      env:
+        GGUF_REPO: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+        GGUF_REVISION: 6bdd132240c02cf2ba0c922079eb65a6532bf627
+        GGUF_QUANT: BF16
+        LLAMA_BUILD_REPO: OpenEvals/llama-cpp-dory2-build
+        LLAMA_BUILD_FILE: llama-server-dory2-c7a2009-sm80-90-120.tgz
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1"
+        LLAMA_ARGS: "--reasoning on --cache-type-k f16 --cache-type-v f16 --flash-attn on --no-context-shift --override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop"
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board:
+        name: NVIDIA Nemotron Labs Dory2.0 4B
+        label: NVIDIA Nemotron Labs Dory2.0 4B BF16 (llama.cpp, 4 loops)
+        org: nvidia
+        family: Dory2.0-4B
+        base_model: Dory2.0-4B
+        quant: BF16
+        precision: 16-bit
+        deepswe_pi: true
+
 # NVIDIA's Nemotron-Labs-Cascade-3-30B-A3B in NetProjects' LayerFit-Q4_K_XL GGUF (user, 2026-12-31 ~15:15, a new request:
 # "netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF"; an exception to "no new rows" for this row only, tier "nfg"). Built by
 # NetProjects (LayerFit is a NetProjects trademark) from nvidia/Nemotron-Labs-Cascade-3-30B-A3B at 69f8b672; repo pinned at
