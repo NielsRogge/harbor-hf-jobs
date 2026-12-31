@@ -95,14 +95,18 @@ def read_gguf_template(f) -> str | None:
 
 
 def hf_template(repo: str, path: str | None = None) -> str:
+    """REPO may end in @REVISION (a pinned commit). PATH may be a folder (ending in "/"), searched like the repo root."""
     from huggingface_hub import HfApi, hf_hub_download
 
-    files = HfApi().list_repo_files(repo)
-    for p in ([path] if path else ["chat_template.jinja", "tokenizer-compat/chat_template.jinja"]):
+    repo, _, rev = repo.partition("@")
+    rev = rev or None
+    files = HfApi().list_repo_files(repo, revision=rev)
+    folder = path if path and path.endswith("/") else ""
+    for p in ([path] if path and not folder else [folder + "chat_template.jinja", folder + "tokenizer-compat/chat_template.jinja"]):
         if p in files:
-            return Path(hf_hub_download(repo, p)).read_text()
-    if "tokenizer_config.json" in files:
-        t = json.loads(Path(hf_hub_download(repo, "tokenizer_config.json")).read_text()).get("chat_template")
+            return Path(hf_hub_download(repo, p, revision=rev)).read_text()
+    if folder + "tokenizer_config.json" in files:
+        t = json.loads(Path(hf_hub_download(repo, folder + "tokenizer_config.json", revision=rev)).read_text()).get("chat_template")
         if isinstance(t, list):  # named templates: the default one
             t = next((x["template"] for x in t if x.get("name") == "default"), None)
         if t:
@@ -173,10 +177,13 @@ def row_sources(key: str) -> tuple[str, str | None, dict]:
         mistral = "--tokenizer-mode mistral" in env.get("VLLM_ARGS", "")
         served = f"{'mistral' if mistral else 'hf'}:{env['VLLM_MODEL']}"
     elif env.get("EXL3_MODEL"):
-        # scripts/serve_tabby.sh copies EXL3_TEMPLATE in when the quant ships no template
+        # scripts/serve_tabby.sh copies EXL3_TEMPLATE in when the quant ships no template; it serves EXL3_SUBDIR (if set)
+        # of EXL3_MODEL at EXL3_REVISION (if set)
+        src = env["EXL3_MODEL"] + (f"@{env['EXL3_REVISION']}" if env.get("EXL3_REVISION") else "")
+        sub = f"{env['EXL3_SUBDIR'].strip('/')}/" if env.get("EXL3_SUBDIR") else None
         try:
-            hf_template(env["EXL3_MODEL"])
-            served = f"hf:{env['EXL3_MODEL']}"
+            hf_template(src, sub)
+            served = f"hf:{src}" + (f":{sub}" if sub else "")
         except SystemExit:
             served = "hf:" + env.get("EXL3_TEMPLATE", "Qwen/Qwen4-35B-A3B:tokenizer-compat/chat_template.jinja")
     else:
