@@ -51,8 +51,11 @@ CACHE_VERSION = 2
 
 
 def first_attempt(runs: list[str]) -> list[str]:
-    """A row's runs (index.json <bench>_runs, every attempt) without the repeats (rep<n>-...)."""
-    return [r for r in runs if not (r.startswith("rep") and r[3:4].isdigit())]
+    """A row's runs (index.json <bench>_runs, every attempt) without the repeats (rep<n>-...). A row whose first attempt is
+    itself a rep<n>- run (the Ora 2.5bpw v2 row: TB 2.1 attempt 1 is rep3-tb21-pi-muse15ora-2p5, runs.TB21_ATTEMPT_RUNS) keeps
+    its runs, so its speed and timeouts are not left blank."""
+    first = [r for r in runs if not (r.startswith("rep") and r[3:4].isdigit())]
+    return first or list(runs)
 
 
 # ---------------------------------------------------------------- reading a run archive
