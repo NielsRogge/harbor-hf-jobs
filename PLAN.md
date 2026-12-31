@@ -36,7 +36,9 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   as copies of `swap_ora19_1231*` with every entry and check kept. It pins main's code at 19caa1c, and its guard allows only
   `scripts/gpu_queue.py` besides docs, tests and board builders since b16e7df. Main has since moved past 19caa1c with
   queue-relevant code: #375 PerceptionBench touches `queue_suites.py`, `launch_job.sh`, `run_benchmark.sh`, `serve_llama.sh`
-  and `job_archive.txt`. So the next swap must re-pin and re-check, or keep 19caa1c. Its gap3fix post check also needs the
+  and `job_archive.txt`. **PR #428 (merged 2026-12-31, not deployed)** also needs the re-pin: it raises the odd-fill limit from one
+  job to two (`H200_ODD_FILL_MAX`, default 2; see the note at the end). So the next swap must re-pin to a main that includes #428
+  and re-check; keeping 19caa1c leaves #428 out. Its gap3fix post check also needs the
   "finished specs drop out" tolerance: gap3 fix parts 1-2 had finished. Before it: `$S/swap_ora19_1231_run.sh` (runs
   `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
   check kept, the same five recover sources (pb dry source first), main's code at the newest main instead of pbq4's f3b72d3 pin
@@ -1285,3 +1287,13 @@ still wait while new models are paused.
   oddfill, was then run by hand and passed.
 - **First odd fill**, at 11:46:41: `ud35-tb41-pi__qwen4ud35-iq3s` (TB 4.1 attempt 1 of qwen4ud35-iq3s, index #17) on h200, job
   6b3640a196fdc27e8a639571. GPUs afterwards: H200 50/50, RTX PRO 6000 15/15.
+
+### 2026-12-31 ~13:45 UTC: two odd fills allowed (PR #428, waits for the next controller swap)
+
+- H200 sat at 49/50 from at least 12:54 to 13:20: the one allowed odd fill (`ud35-tb41-pi__qwen4ud35-iq3s`) was live and every
+  waiting H200 spec needed two GPUs. User: "fill the idle H200".
+- Filled by hand at 13:20 with the next eligible spec, `rep2prov-tb21-pi__nvfp4-xhigh` (job 6b3656b58ed4b5948fa0c8be), on h200 with
+  its own queue key and the `h200-odd-fill` label. Controller 6b36405c counts it as live. H200 50/50, RTX PRO 6000 15/15 after.
+- PR #428 (user: "yes, open the PR for two gap-filling jobs"): `H200_ODD_FILL_MAX`, default 2; 1 restores the old limit. Controller
+  6b36405c still runs 19caa1c with the limit of one. No swap was made for this; it goes out with the next planned one.
+- Until then, the same gap can come back while an odd fill is live. After the swap it can still come back while two are live.
