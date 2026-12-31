@@ -855,7 +855,9 @@
         GGUF_REVISION: 0ae3ff0111b4c61970dbc979d863cb626a465179
         GGUF_QUANT: MXFP4
         LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build
-        LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz
+        # b13464 (28c8a81) + CUDA lightning indexer for 8 heads: the stock build has kernels for 64/32/16/4 heads only,
+        # so this model's 8-head indexer ran on the CPU past 2048 KV tokens (~3 tok/s per request; 2026-12-30)
+        LLAMA_BUILD_FILE: llama-server-nemochonk-28c8a81-li8head-sm80-90-120.tgz
         LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
         REASONING_EFFORT: max
         REASONING_HISTORY: keep

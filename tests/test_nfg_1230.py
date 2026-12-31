@@ -25,7 +25,8 @@ class NfgRowsTest(unittest.TestCase):
         self.assertEqual((f["GGUF_REPO"], f["GGUF_REVISION"], f["GGUF_QUANT"]),
                          ("ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF", FLASH, "MXFP4"))
         self.assertEqual((f["REASONING_EFFORT"], f["REASONING_HISTORY"], f["JOB_FLAVOR"]), (R.TOP_EFFORT["Mistral-5-Flash-Preview"], "keep", "h200x2"))
-        self.assertEqual(f["LLAMA_BUILD_FILE"], m["nemo-q4-gt"]["env"]["LLAMA_BUILD_FILE"])
+        self.assertEqual(f["LLAMA_BUILD_REPO"], m["nemo-q4-gt"]["env"]["LLAMA_BUILD_REPO"])
+        self.assertEqual(f["LLAMA_BUILD_FILE"], "llama-server-nemochonk-28c8a81-li8head-sm80-90-120.tgz")  # 8-head indexer
         self.assertEqual((g["GGUF_REPO"], g["GGUF_REVISION"], g["GGUF_QUANT"], g["JOB_FLAVOR"]),
                          ("unsloth/gemma-4-26B-A4B-it-GGUF", GEMMA, "UD-Q4_K_XL", "rtx-pro-6000"))
         g31 = m["gemma4-q4kxl"]["env"]

@@ -162,7 +162,10 @@ for _ in $(seq 1 360); do
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "llama-server not healthy after 30 min"; tail -50 "$LOG"; exit 1; }
 touch /tmp/llama-server.healthy
-grep -E "model type|model params|file type|n_ctx|offloaded|CUDA0 model buffer|KV buffer|RS buffer|loopres|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -40 || true
+# Newer builds (b13464 and later) prefix lines with a timestamp and level and, at their default verbosity, log only
+# "loading model", "model loaded" and the slot line at load; with more verbosity (-lv) they add "offloaded",
+# "... buffer size = ...", common_fit_params and "graph splits" lines (a high split count means an op fell back to the CPU).
+grep -E "model type|model params|file type|n_ctx|loading model|model loaded|build_info|offloaded|buffer size|CUDA0 model buffer|KV buffer|RS buffer|common_fit|fit_params|graph splits|loopres|system_info|USE_GRAPHS|CUDA graph|spec|draft|mtp|MTP" "$LOG" | head -60 || true
 
 # Every LLAMA_METRICS_INTERVAL seconds (default 300; 0 = off), one LLAMA_METRICS line from
 # llama-server's /metrics counters over the interval: aggregate generated and prompt tokens/s,
