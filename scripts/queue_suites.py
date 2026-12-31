@@ -1365,6 +1365,24 @@ SUITES["spr-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_SPR, priority=Fa
 SUITES["spr-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _SPR])
 SUITES["ab-pi-spr"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _SPR])
 SPR_SUITES = ("spr-deepswe-pi", "spr-tb21-pi", "ab-pi-spr")
+# Two new rows (user, 2026-12-31 ~15:15: "netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF" and "unsloth/GLM-5.3-Flash-GGUF";
+# new requests, overriding "no new models" for these rows only). models.yaml cascade3-lfq4kxl: NetProjects' LayerFit-Q4_K_XL GGUF
+# of NVIDIA's Nemotron-Labs-Cascade-3-30B-A3B (hybrid Mamba-2 + MoE + attention) at 6f642970, image b13119, the card's settings
+# (temp 1.0 / top_p 0.95, thinking on, earlier reasoning kept), one RTX PRO 6000; glm53f-q2kxl: Unsloth's UD-Q2_K_XL of Z.ai's
+# GLM-5.3-Flash at a38483c8 (4 shards, 108.7 GB), image b13119, effort max, one H200 (fits with ~20 GB to spare at 4 x 262k;
+# models.yaml). Probe first (c3g-probe: one job per row, bench_llama.py at 1 and 4 requests, then the 8 sabi-probe TB 2.1 tasks
+# with Pi; priority, diagnostic, in no tier). Then, in tier "nfg" after the ngq and spr suites (rules.QUEUE_ORDER), attempt 1 of the
+# v0.3 index benchmarks: DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 (with bench_llama.py first, for the speed figure) and
+# AutomationBench with Pi. Attempts 2-3 and TB 4.1 attempts 1-3 are in the cov3 suites below (COV3_NEW_A["c3g"]). Jobs
+# c3g-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-c3g-<row>. On the boards only once published (runs.SUITE_ROWS["c3g-tb21-pi"]).
+C3G_ROWS = ("cascade3-lfq4kxl", "glm53f-q2kxl")
+_C3G = [(k, s, 4) for k, s, _ in models.rows(*C3G_ROWS)]
+SUITES["c3g-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS) + " LLAMA_PREBENCH_ARGS=" + _NGQ_PREBENCH, 1) for k, s, _ in _C3G])
+SUITES["c3g-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_C3G, priority=False)
+SUITES["c3g-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _C3G])
+SUITES["ab-pi-c3g"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _C3G])
+C3G_SUITES = ("c3g-deepswe-pi", "c3g-tb21-pi", "ab-pi-c3g")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1652,22 +1670,25 @@ PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-t
 # nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl (2026-12-31 ~13:15): attempts 2-3 on DeepSWE / TB 2.1 / AutomationBench
 # (cov3a, their attempt-1 specs; gemma426qat-q4kxl's DeepSWE parts deferred, DEFER_KEYS) and TB 4.1 attempts 1-3 (cov3b, their
 # TB 2.1 attempt-1 settings without the speed prebench), added to the suites below (COV3_NEW_A["ngq"]).
+# cascade3-lfq4kxl, glm53f-q2kxl (2026-12-31 ~15:15): the same, COV3_NEW_A["c3g"] (attempts 2-3 in cov3a, TB 4.1 1-3 in cov3b).
 # The five Space-request rows (SPR_ROWS, 2026-12-31 ~15:30): the same, COV3_NEW_A["spr"].
 COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS),
-              "ngq": list(NGQ_ROWS), "spr": list(SPR_ROWS)}
+              "ngq": list(NGQ_ROWS), "spr": list(SPR_ROWS),
+              "c3g": list(C3G_ROWS)}
 COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]
-_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19 + _NGQ + _SPR}
+_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19 + _NGQ + _SPR + _C3G}
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-deepswe-pi"] = dict(SUITES["nfg-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                              rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]
-                                                   + COV3_NEW_A["ora19"] + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"]])
+                                                   + COV3_NEW_A["ora19"] + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"] + COV3_NEW_A["c3g"]])
     SUITES[f"rep{_a}cov3-tb21-pi"] = dict(SUITES["nfg-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
                                           rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_A["nfg"] + (
                                               COV3_NEW_A["ora2"] if _a == 3 else []) + COV3_NEW_A["ora19"]
-                                                + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"]])
+                                                + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"] + COV3_NEW_A["c3g"]])
     SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}",
                                         rows=SUITES["ab-pi-nfg"]["rows"] + SUITES["ab-pi-ora19"]["rows"]
-                                        + SUITES["ab-pi-ngq"]["rows"] + SUITES["ab-pi-spr"]["rows"])
+                                        + SUITES["ab-pi-ngq"]["rows"] + SUITES["ab-pi-spr"]["rows"]
+                                        + SUITES["ab-pi-c3g"]["rows"])
     SUITES[f"rep{_a}cov3gsq-deepswe-pi"] = dict(SUITES["new1229-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                                 rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_GSQ])
     SUITES[f"rep{_a}cov3gsq-tb21-pi"] = dict(SUITES["new1229-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
@@ -1679,7 +1700,7 @@ SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
 # TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
 COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ, *ORA19_ROWS,
-                *NGQ_ROWS, *SPR_ROWS]
+                *NGQ_ROWS, *SPR_ROWS, *C3G_ROWS]
 # nemo-q4-gt-max left these suites 2026-12-31 ~08:20 (user drop, DROP_1231_ROWS; stop-list entry "row nemo-q4-gt-max"); its
 # rep2cov3 / rep3cov3 TB 4.1 jobs running then (6b35f69b, 6b360b8a) were left to finish.
 COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",

@@ -88,6 +88,11 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   RTX PRO 6000, in `rules.SPR_ROWS` / `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-spr`) is approved while unranked;
   their first attempts (`spr-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
   The 4B, MiniCPM5, Bonsai and Ling rows are small models (<= 16 GB): their first attempts run to the end.
+  Exception (user request, 2026-12-31 ~15:15: "Ok some more requests"): NetProjects' LayerFit-Q4_K_XL GGUF of Nemotron Labs
+  Cascade 3 30B-A3B (`cascade3-lfq4kxl`, image b13119, one RTX PRO 6000, thinking on, no effort setting) and Unsloth's
+  UD-Q2_K_XL of GLM-5.3-Flash (`glm53f-q2kxl`, image b13119, one H200, effort max, text only), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-c3g`) is approved while unranked; their first attempts (`c3g-*`) are in tier `nfg` after
+  the spr suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

@@ -170,7 +170,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   then the first attempts of five Space-request rows with >= 20 likes, `spr-*`, user 2026-12-31 ~15:30, an exception to "no new
   model rows" for those rows only: Ornith-1.5-35B-A3B Q4_K_M, Ternary Bonsai 2.5 27B Q2_0 (not the fork-only PTQ1_0),
   MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M, Ling-3.0-tiny Q6_K at 131,072
-  tokens; their attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`)
+  tokens; their attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`;
+  then the first attempts of Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, `c3g-*`, user
+  2026-12-31 ~15:15; their attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
@@ -207,6 +209,8 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 | Ornith-1.5-35B-A3B (Ornith team) | MIT, per the model card tag (the linked LICENSE file was missing on 2026-12-31) |
 | Ternary Bonsai 2.5 27B (PrismML), MiniCPM5-15B-A2.5B (OpenBMB), Spark-X2.6-4B (XHToken) | Apache 2.0 |
 | Ling-3.0-tiny (inclusionAI; bartowski GGUF) | MIT |
+| Nemotron Labs Cascade 3 30B-A3B (NVIDIA; NetProjects' LayerFit GGUFs, LayerFit is a NetProjects trademark) | OpenMDW-1.1 |
+| GLM-5.3-Flash (Z.ai; Unsloth GGUFs) | MIT |
 | Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |
 
 ## 10. Publishing and compute

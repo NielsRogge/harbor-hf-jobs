@@ -43,6 +43,8 @@ EXPECTED_REASONING = {
     "MiniCPM5-15B-A2.5B": "keep",
     "Spark-X2.6-4B": "keep",
     "Ling-3.0-tiny": "keep",  # preserved_thinking set to true in the template
+    "Nemotron-Labs-Cascade-3-30B-A3B": "keep",  # truncate_history_thinking defaults to false (the card: "send the earlier reasoning back")
+    "GLM-5.3-Flash": "keep",  # clear_thinking defaults to false, as GLM-5.4
 }
 
 BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}

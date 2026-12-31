@@ -26,6 +26,7 @@ MARKERS are the effort lines of the templates we serve (rendered offline for eve
     Reasoning effort is set to xhigh               Qwen4 and its fine-tunes, Qwen3.8
     Thinking effort level: 0.99                    Inkling 2 Mini (xhigh = 0.99, high = 0.9)
     Reasoning strength: 512                        Muse Glimmer 1.5 (xhigh = 512, high = 256)
+    Reasoning Effort: Max                          GLM-5.3-Flash (low / high, anything else = max)
     reasoning_effort:high                          Hy4.1-flash
 """
 from __future__ import annotations
@@ -44,6 +45,7 @@ MARKERS = (
     ("qwen", re.compile(r"Reasoning effort is set to (\w+)"), None),
     ("inkling", re.compile(r"Thinking effort level: ([0-9.]+)"), {"max": "0.99", "xhigh": "0.99", "high": "0.9"}),
     ("muse", re.compile(r"Reasoning strength: (\d+)"), {"xhigh": "512", "high": "256"}),
+    ("glm53", re.compile(r"Reasoning Effort: (Low|High|Max)\b"), {"max": "Max", "high": "High", "low": "Low"}),
 )
 
 # Per base model (board base_model, harbor_hf/models.yaml): the level a row WITHOUT REASONING_EFFORT receives (its
@@ -61,6 +63,7 @@ LEVELS = {
     "GLM-5.4": {"default": "max", "top": "max"},                   # the router's default (API row)
     "Mistral-5-Flash-Preview": {"default": "high", "top": "max"},  # model card: low, high (default) or max (API row)
     "Spark-X2.6-4B": {"default": "high", "top": "high"},           # off / low / high; "high (default)" in its template
+    "GLM-5.3-Flash": {"default": "max", "top": "max"},             # GGUF template: low, high, else max (the default)
 }
 # API rows that set no REASONING_EFFORT get the provider's default, which we can't read: labelled as such.
 API_DEFAULT = "provider default"

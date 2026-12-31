@@ -31,6 +31,8 @@ class Coverage3Test(unittest.TestCase):
             ngq = ["nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl"]
             # the six Space-request rows (2026-12-31 ~15:30, tests/test_spr_1231.py): the same three
             ngq += list(q.SPR_ROWS)
+            # + Nemotron Labs Cascade 3 + GLM-5.3-Flash (2026-12-31 ~15:15, tests/test_c3g_1231.py): the same three
+            ngq += ["cascade3-lfq4kxl", "glm53f-q2kxl"]
             self.assertEqual(rows(f"rep{a}cov3-deepswe-pi"), new + ["muse15ora-2p5v2", "muse15ora-1p9or"] + ngq)
             # Ora v2: TB 2.1 attempts 1-2 mapped/queued (runs.TB21_ATTEMPT_RUNS), so only attempt 3; AB 1-3 mapped/queued
             self.assertEqual(rows(f"rep{a}cov3-tb21-pi"),
@@ -43,7 +45,7 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(sorted(rows("rep2cov3-deepswe-pi-fix")), ["hy41acu-adq5q4", "puli15"])
         self.assertEqual(sorted(rows("cov3-tb41-pi-fix")), ["hy41f-int4", "muse15meta-nvfp4"])
         self.assertEqual(set(R.COV3_NEW_ROWS), set(q.COV3_NEW_A["nfg"] + q.COV3_NEW_A["ora2"] + q.COV3_NEW_GSQ
-                                                   + q.COV3_NEW_A["ora19"] + q.COV3_NEW_A["ngq"] + q.COV3_NEW_A["spr"]))
+                                                   + q.COV3_NEW_A["ora19"] + q.COV3_NEW_A["ngq"] + q.COV3_NEW_A["spr"] + q.COV3_NEW_A["c3g"]))
         self.assertEqual(sorted(R.COV3_TB41_ROWS), sorted(q.COV3_TB41_REP))
 
     def test_rules_respected(self):
@@ -67,7 +69,7 @@ class Coverage3Test(unittest.TestCase):
         self.assertIn("rep3-deepswe-pi__puli15-1", q.OFF_KEYS)
 
     def test_same_spec_as_attempt_1(self):
-        base = {k: (s, p) for k, s, p in q._NFG + q._ORA2 + q._NEW1229 + q._ORA19 + q._NGQ + q._SPR}
+        base = {k: (s, p) for k, s, p in q._NFG + q._ORA2 + q._NEW1229 + q._ORA19 + q._NGQ + q._SPR + q._C3G}
         for a in (2, 3):
             for s in (f"rep{a}cov3-deepswe-pi", f"rep{a}cov3gsq-deepswe-pi"):
                 for k, st, p in q.SUITES[s]["rows"]:
@@ -79,7 +81,7 @@ class Coverage3Test(unittest.TestCase):
                     self.assertEqual(st, base[k][0], (s, k))  # no speed prebench on repeats
                 self.assertEqual(q.SUITES[s]["env"], q.SUITES["nfg-tb21-pi"]["env"])
                 self.assertEqual(q.SUITES[s]["job_prefix"], f"rep{a}-tb21-pi")
-            first_ab = {k: st for s in ("ab-pi-nfg", "ab-pi-new1229", "ab-pi-ora19", "ab-pi-ngq", "ab-pi-spr") for k, st, _ in q.SUITES[s]["rows"]}
+            first_ab = {k: st for s in ("ab-pi-nfg", "ab-pi-new1229", "ab-pi-ora19", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g") for k, st, _ in q.SUITES[s]["rows"]}
             for s in (f"ab-pi-rep{a}cov3", f"ab-pi-rep{a}cov3gsq"):
                 for k, st, _ in q.SUITES[s]["rows"]:
                     self.assertEqual(st, first_ab[k], (s, k))
