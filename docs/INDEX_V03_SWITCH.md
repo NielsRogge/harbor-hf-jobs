@@ -10,7 +10,8 @@ What is ready (PR "index v0.3 behind a switch"):
   Adds `ab`, `ab_passed`, `ab_ci_low/high`, `ab_attempts`, `ab_attempt_scores`, `ab_attempt_scored`, `ab_runs`,
   `ab_provider` (API rows), `ab_effort`/`ab_key` (a provisional row whose AutomationBench is its top-effort run's),
   `index_v02`; the v0.3 index and interval; rows outside the kept set (queue_suites `PRUNED/TIED/SKIP/DROP_1228_ROWS`)
-  or without a complete AutomationBench attempt go to `unranked` with `unranked_reason`; meta `version` is `v0.3`.
+  or without a complete AutomationBench attempt go to `unranked` with `unranked_reason` (a left-out row with all three
+  scores keeps an index there, for the "Show hidden quants" toggle; `scripts/space_hidden_index.py` draws it); meta `version` is `v0.3`.
   `--outcomes` also writes AutomationBench per-task results, and `harbor_hf.ties` then weighs all three benchmarks.
 - Intervals (user 2026-12-29 ~21:20, "yes, show run-to-run intervals in v0.3"): in v0.3, `index_ci_low/high` and each
   `<b>_ci_low/high` (b = deepswe, tb21, ab) are **run-to-run** 95% intervals on the fixed task set: per benchmark,
