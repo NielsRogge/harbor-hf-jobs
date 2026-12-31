@@ -848,3 +848,43 @@ still wait while new models are paused.
   old GIT_REF. The next swap must rebuild at eac6113 or later before `stop_list.py remove --row nemoflash-mxfp4`.
 - Queue after (GPU-h estimates): H200 ~568 runnable + ~537 held (nemoflash) + ~27 deferred pending, ~559 live; RTX ~1,760 pending,
   ~244 live. Drain: H200 ~1 day at 50 GPUs; RTX ~4.9 days at 15 GPUs (the bottleneck).
+
+### 2026-12-31 00:38 UTC check (helper; Space 5c68cc29 + AutomationBench board 06a947fc; controller 6b35a362)
+
+- Verify at 00:40: PASS 17, WARN 6, FAIL 1.
+  - H200 50/50, RTX PRO 6000 15/15. Busy slots 185/244 (76%). One controller (6b35a362, from the coverage3 helper's ud35fix swap at
+    00:36), QUEUE_ACK current. No idle jobs, no orphaned sandboxes. Queue: H200 11.4 h, RTX 117.4 h, combined 35.8 h.
+  - FAIL 3.4: the known off-branch GIT_REF, plus one h200x2 job at ef0d712 (6b35a3e1, branch `probe-nemoflash-local`): the
+    NemoChonk-Flash engine-fix helper's probe. It also explains the 3.2 WARN (row '' not in models.yaml) and the 3.1 / 1.8 INFOs.
+  - WARN 2.6 (slow serving): Hy4.1 Uncensored (5.6-12.8 tok/s), Sabi AutomationBench (5.2), the DeepSeek max AutomationBench repeats
+    (18.7-19.3). WARN 3.10: nvfp4 (#17) is provisional (its xhigh twin is queued in prov1230).
+- Low scan: nothing deferrable, so no cancellations. nfg-deepswe-pi__gemma426-q4kxl is at 0 of 18 scored after ~2.5 h (the rule
+  applies at 57).
+- PUBLISHED Space 5c68cc29 (parent 958613f0; flow `$S/c0038_1231/p`):
+  - Index v0.2: Qwen4 FP8 (API, xhigh) DeepSWE attempts 2-3 and TB 2.1 attempt 2 counted, 64.45 -> 63.80 (#15). Qwen4 UD3.5
+    Q4_K_XL DeepSWE attempt 3 counted, 63.95 -> 63.60 (#16). Ranks unchanged.
+  - TB 4.1: Qwen4 FP8 (API, xhigh) 12.0 -> 13.3 over 3 attempts (attempts 2-3 reach 48/50 with their fixes).
+  - ties.json and speed.json rebuilt. Memory guard ok. verify --only setup: 3.8 PASS. page_check and label_overlap ok on the live
+    page; the known frontierTokens hover for Qwen4 FP8 (API, xhigh) is still unconfirmed.
+  - Publishing step learned: run `rehide.py` (and speed.sh) with `EFFORT_LABELS=1`. Without it the DeepSWE board's Pi names
+    don't match the queue keys, and about 120 hidden rows come back out. Caught before publishing.
+- AutomationBench board republished (06a947fc), together with the 21:38 change: it adds the Ora 2.5bpw v2 row (its two v2-file
+  runs, PR #385) and the filter-hidden Gemma 4 31B UD-IQ3_XXS row (attempt 1 done 00:00). check_ab.js all ok, local and live.
+- Not published, and why:
+  - **Ora 2.5bpw v2** (muse15ora-2p5v2): DeepSWE attempt 1 (ora2-deepswe-pi 1..4, ended 23:43) has 109/113 graded, 1 short of
+    110. The 4 tasks have no trial result: go-critic-doc-link-checker, gql-incremental-graphql-delivery,
+    obsidian-linter-scoped-ignore-markers and pebble-durability-wait-apis. No fix suite is queued. Its TB 2.1 attempt 2
+    (ora2-tb21-pi) is still running.
+  - Gemma 4 26B-A4B: DeepSWE and TB 2.1 attempt 1 still running.
+  - nemoflash-mxfp4: held (stop list).
+- Short repeat attempts with no fix queued. Each attempt is left out of the index until it reaches 110/113:
+  - Flint v1.1 UD-Q4_K_XL DeepSWE attempt 3: 106/113 (7 tasks).
+  - Nanbeige4.3-3B BF16 DeepSWE attempt 2: 105/113 (8 tasks).
+  - Task lists: `$S/c0038_1231/ds_fix_tasks.json`.
+  - These and the Ora v2 fix need a rebuild and a swap; left to the orchestrator.
+- v0.3 private preview `$S/c0038_1231/preview/` (top20_diff.txt vs c2138_1230). 28 ranked.
+  - DeepSeek UD-Q2_K_XL (max) now has 3 AutomationBench attempts: 75.73 -> 75.43, #2 -> #3. Mistral 5 Flash Preview moves to #2.
+  - DeepSeek GSQ-RCO IQ1_M (max) has 3 AutomationBench attempts: 66.90 -> 67.57, #11 -> #10.
+  - Gemma 4 31B UD-IQ3_XXS enters at #27 (1 AutomationBench attempt). It is filter-hidden, so the publish step moves it to
+    hidden_rows, as in v0.2.
+- Keep rule: unchanged. nemo-q4-gt-max vs nemogsq-iq2xxs-max (+2.71 [-1.20, +6.60]) and muse15gsq-iq3s vs muse15ora-2p5 (+0.20).
