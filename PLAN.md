@@ -1577,3 +1577,33 @@ User: "yes, add both sizes and the Gemma QAT".
 - PR #457 pins both rows to 9ec7eff2 in models.yaml (+ `tests/test_pin_qwen4ora_2p6.py`: rows and suite specs carry the pin).
 - Controller 6b36b9c1 holds no spec of either row and none is running, so nothing could launch on v2: no stop entries, no swap.
   Future rebuilds take the pin from models.yaml.
+
+### 2026-12-31 21:38 UTC check (helper; Space dc6e01c4; controller 6b36b9c1 unchanged, no swap)
+
+- **Verify** (21:40): PASS 20, WARN 4, FAIL 0. One controller, 6b36b9c196fdc27e8a64c9f8, 462 specs in 54 suites, four sources,
+  QUEUE_ACK at a2a893e9. GPUs: H200 49/50 at 21:40 while `nfg-deepswe-pi-fix__nemoflash-mxfp4` (h200x2) was scheduling, then
+  50/50 and RTX 15/15 at ~21:50. Busy slots 142/178 (80%). No idle jobs, no orphaned sandboxes. Queue: H200 456 GPU-h (9.1 h at
+  50), RTX 4544 GPU-h (303 h at 15); once the H200 specs run out, RTX-kind work spills onto free H200s, so no filler is needed
+  before ~08:00. WARNs as before: 1.1 (the 49/50 above), 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow
+  hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request), 3.10 (nvfp4 #17 provisional).
+- **Low scores**: nothing to defer. Closest: rep3cov3-tb41-pi__puli15 at 5.3% over 19 scored (the later-attempt rule applies
+  at 25), rep3cov3-tb41-pi__nanb43-bf16v 6.7% over 15. The Gemma 4 26B-A4B DeepSWE zeros are real model results, not a broken
+  eval (orchestrator, from the Gemma investigation). The QAT row (14.0 GB) falls under the small-model exemption, so both Gemma
+  rows run on as normal.
+- **om-qwen4 done** (Omniscience, direct setup without Pi; 3 attempts x 300 questions each, all graded; diagnostic, off every
+  board). The mean Omniscience index / accuracy is IQ2_XS 1.2 / 16.2, IQ3_S 3.6 / 19.3 and Q4_K_XL 3.3 / 19.7. For reference,
+  the Qwen4 API at xhigh is 2.0 / 17.9. om-index is running (19 quants).
+- **PUBLISHED Space dc6e01c4** (parent 0d350611; flow `$S/c2138_1231/p`; index, ties, tb21, tb41, speed; results.json
+  unchanged). Index v0.3 at AutomationBench revision b78c9a80 (no AutomationBench run has ended since 14:31). Two TB 2.1
+  attempt-3 repeats ended: Qwen4 UD3.5 IQ2_XS (xhigh) went from 56.77 to 57.10 (TB 2.1 60.2 to 61.2) and stays #19. Inkling 2
+  Mini UD-Q4_K_XL (xhigh) went from 40.70 to 40.20 (TB 2.1 54.5 to 53.0) and stays #23. The top 10, the ranks and every tie
+  verdict are unchanged, with 28 ranked rows. The keep rule gives the same two candidates as at 18:38. Checks: memory guard
+  ok; `verify --only setup`: 3.8 PASS; page_check.js and label_overlap.js (40/40) ok, locally and live. The AutomationBench
+  board is unchanged (0d350611).
+- **Coverage gaps that need fix suites (reported, not queued)**: these repeats ended below 110/113 DeepSWE, so they do not
+  count. inkling-q4-xhigh attempt 2 (`rep2prov-deepswe-pi`) is at 109 and attempt 3 (`rep3prov-deepswe-pi`) at 108.
+  qwen4ud35-iq3s attempt 3 (`rep3-deepswe-pi`) is at 109. No fix suite exists for any of them.
+- **New rows**: none has met the publishing coverage yet. nemoexl3-2p12 has DeepSWE parts 1-3 done, while part 4, TB 2.1 and
+  AutomationBench are running. nemoexl3-3p12, gemma426qat-q4kxl and glm53f-q2kxl have DeepSWE, TB 2.1 and AutomationBench
+  running. The spr rows, cascade3, dory and qwen4ora-3p5 are pending. The nemoflash-mxfp4 DeepSWE fix has been running since
+  21:39 and its AutomationBench since 08:04.
