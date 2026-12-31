@@ -57,6 +57,12 @@ class DeepSWEFixRepeatsTest(unittest.TestCase):
         self.assertIn("rep2cov3-tb41-pi__puli15", q.OFF_KEYS)
         self.assertNotIn("rep3cov3-tb41-pi__puli15", q.OFF_KEYS)
 
+    def test_gemma_qat_deepswe_off(self):
+        for i in (1, 2, 3, 4):
+            self.assertIn(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}", q.OFF_KEYS)
+        for k in ("ngq-tb21-pi__gemma426qat-q4kxl", "ab-pi-ngq__gemma426qat-q4kxl", "cov3-tb41-pi__gemma426qat-q4kxl"):
+            self.assertNotIn(k, q.OFF_KEYS)
+
 
 if __name__ == "__main__":
     unittest.main()
