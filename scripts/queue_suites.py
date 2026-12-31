@@ -2222,7 +2222,12 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop-list key (verify 12-31 20:08, rule 2.1, later-attempt low score): Puli 1.5's TB 4.1 attempt 2 scored 4.0% over 25
             # of 50 tasks; taken off and its job cancelled by the 20:08 check, folded here at the 2026-12-31 ~22:30 rebuild (kfx).
             # Its TB 4.1 attempt 3 (rep3cov3-tb41-pi__puli15, running then) is left as it is.
-            "rep2cov3-tb41-pi__puli15")
+            "rep2cov3-tb41-pi__puli15",
+            # stop-list keys (user 2026-12-31 ~22:30: "stop the Gemma QAT DeepSWE run"): Gemma 4 26B-A4B QAT UD-Q4_K_XL's DeepSWE
+            # attempt 1 shows a genuine model weakness (stale-edit loops); the user waived the small-model exemption for this run.
+            # Part 1 was cancelled, part 3 had finished its trials and was left to upload; folded here at the ~23:00 rebuild (kfx).
+            # Its TB 2.1, AutomationBench and TB 4.1 specs continue; its DeepSWE attempts 2-3 stay deferred (DEFER_KEYS).
+            *(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
