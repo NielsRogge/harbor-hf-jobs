@@ -24,7 +24,8 @@ What is ready (PR "index v0.3 behind a switch"):
   2.8 points; index about +/-3.0 with one attempt everywhere, +/-1.7 with three).
 - `scripts/space_index_v03.py patch IN OUT`: makes the Space's `index.html` and `methodology.html` read `meta.version`
   from index.json. With a v0.2 index.json they render exactly as today (checked pixel for pixel on 2026-12-29); with v0.3
-  they show the v0.3 text, and methodology keeps v0.2 as the previous version.
+  they show the v0.3 text. `methodology.html` is rendered by `scripts/space_methodology_v03.py` as one generated v0.3
+  document (v0.1 and v0.2 only in its version history); `patch` calls it.
 
 ## Go-live steps (only after the user's go)
 
@@ -55,8 +56,8 @@ always `env -u TRACES_REPO`.
    python scripts/space_memory_check.py $W/site
    ```
    Also check: no console errors, the index card's whisker caption ("95% interval, run-to-run (same tasks)") and both
-   intervals in its hover card, no "v0.2" left in index.html's text, titles, data-foot or SVG text (methodology keeps
-   it as the previous version), the v0.3 badge, and an index hover card shows an AutomationBench line (API rows: "via
+   intervals in its hover card, no "v0.2" left in index.html's text, titles, data-foot or SVG text (methodology names
+   it only in its version history), the v0.3 badge, and an index hover card shows an AutomationBench line (API rows: "via
    Prime Intellect" / "via Modal").
 5. Upload in one commit to `OpenEvals/local-llm-leaderboard`: `index.json`, `ties.json`, `index.html`,
    `methodology.html` (parent `$REV`; retry from step 1 if HEAD moved). Never upload outcomes.json or any

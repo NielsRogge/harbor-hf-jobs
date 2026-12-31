@@ -73,6 +73,15 @@ class MethodologyV03Test(unittest.TestCase):
             self.assertEqual((dst / "methodology.html").read_text(), m.render(STAND_IN))
             self.assertEqual(v03.check(dst), 0)
 
+    def test_row_names_match_the_boards(self):
+        # the index board's display names (Space index.json at 07abbd13, hidden_rows and rows)
+        text = m.main_html()
+        for name in ("NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max)", "Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh)",
+                     "Muse-Glimmer-1.5-30B Ora 2.5bpw v2 (llama.cpp, xhigh)", "Gemma 4 31B UD-IQ3_XXS (llama.cpp)",
+                     "NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (llama.cpp, max)"):
+            self.assertIn(name, text)
+        self.assertNotIn("NemoChonk-Nano UD-Q4_K_XL", text)
+
     def test_tb41_list_is_the_subset_file(self):
         self.assertEqual(m.tb41_list().count("<li><code>"), 50)
 
