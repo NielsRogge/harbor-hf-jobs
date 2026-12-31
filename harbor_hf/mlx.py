@@ -171,6 +171,20 @@ def check_traces_repo(repo: str, api=None) -> str:
     return "private"
 
 
+def missing_permissions(whoami: dict, jobs_ns: str = "huggingface", traces_org: str = "OpenEvals") -> list[str]:
+    """What a fine-grained token lacks for a run: job.write on the billed namespace, repo write on the traces org.
+    Other token kinds list no scopes: nothing to say about them. A dataset the token cannot see answers 404, which
+    check_traces_repo reads as "missing", so this check comes first."""
+    tok = (whoami.get("auth") or {}).get("accessToken") or {}
+    if tok.get("role") != "fineGrained":
+        return []
+    have: dict[str, set] = {}
+    for s in (tok.get("fineGrained") or {}).get("scoped") or []:
+        have.setdefault((s.get("entity") or {}).get("name"), set()).update(s.get("permissions") or [])
+    return [f"{perm} on {ns}" for ns, perm in ((jobs_ns, "job.write"), (traces_org, "repo.write"))
+            if perm not in have.get(ns, set())]
+
+
 # ------------------------------------------------------------------------------------------ speed probe
 
 def bench_record(prompt_tokens: int | None, completion_tokens: int | None, t_start: float, t_first: float | None,

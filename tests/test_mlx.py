@@ -107,6 +107,15 @@ class Config(unittest.TestCase):
         self.assertTrue(cmd.startswith("MLX_SERVER_ARGS='"))
         self.assertTrue(cmd.endswith('bash "$HOME"/mlx-evals/serve_mlx.sh start'))
 
+    def test_remote_command_forwards_script_options(self):
+        from harbor_hf import mlx_run
+
+        with unittest.mock.patch.dict(os.environ, {"MLX_ALLOW_OTHERS": "1", "MLX_MAX_HOURS": "7", "MLX_FORCE": ""}):
+            cmd = mlx_run.remote_command("start", {"MLX_ROW": "r"})
+        self.assertIn("MLX_ALLOW_OTHERS=1 ", cmd)
+        self.assertIn("MLX_MAX_HOURS=7 ", cmd)
+        self.assertNotIn("MLX_FORCE", cmd)
+
 
 class TracesRepo(unittest.TestCase):
     def test_check(self):
@@ -123,6 +132,22 @@ class TracesRepo(unittest.TestCase):
             mlx.check_traces_repo("OpenEvals/x", api)
         api.repo_info.side_effect = RepositoryNotFoundError("nope", response=unittest.mock.Mock())
         self.assertIn("created private", mlx.check_traces_repo("OpenEvals/x", api))
+
+
+class TokenPermissions(unittest.TestCase):
+    @staticmethod
+    def who(role, *scoped):
+        return {"auth": {"accessToken": {"role": role, "fineGrained": {
+            "scoped": [{"entity": {"name": n}, "permissions": p} for n, p in scoped]}}}}
+
+    def test_fine_grained(self):
+        self.assertEqual(mlx.missing_permissions(self.who("fineGrained", ("huggingface", ["repo.write"]))),
+                         ["job.write on huggingface", "repo.write on OpenEvals"])
+        self.assertEqual(mlx.missing_permissions(self.who(
+            "fineGrained", ("huggingface", ["job.write"]), ("OpenEvals", ["repo.write"]))), [])
+
+    def test_classic_token_is_not_judged(self):
+        self.assertEqual(mlx.missing_permissions(self.who("write")), [])
 
 
 class Probe(unittest.TestCase):
@@ -320,6 +345,41 @@ class RunGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SandboxPorts(unittest.TestCase):
+    """The link, the relay and the web filter share a sandbox's loopback."""
+
+    def test_ports_differ(self):
+        from harbor_hf import hf_jobs, hf_network
+
+        ports = [hf_jobs._RELAY_PORT, hf_jobs._LINK_PORT, hf_network.FILTER_PORT, hf_network.PROXY_PORT]
+        self.assertEqual(len(set(ports)), len(ports))
+
+    def check_filter(self, status_of):
+        import logging
+        import types
+
+        from harbor_hf import hf_jobs
+
+        env = object.__new__(hf_jobs.HFJobsEnvironment)
+        env._deny_rules, env._deny_hosts = {"github.com": ["tbench"]}, {".tbench.ai"}
+        env._allowed_ports, env.logger = [], logging.getLogger("test")
+        env._state = types.SimpleNamespace(env={})
+
+        async def raw_exec(cmd, **kw):
+            urls = [w.strip("'") for w in cmd.split() if w.strip("'").startswith("https://")]
+            return types.SimpleNamespace(return_code=0, stdout=str({u: status_of(u) for u in urls}), stderr="")
+
+        env._raw_exec = raw_exec
+        asyncio.run(env._check_filter())
+
+    def test_filter_that_refuses_everything_fails_the_trial(self):
+        denied = ("https://github.com/tbench", "https://tbench.ai/")
+        with self.assertRaisesRegex(RuntimeError, "refuses every allowed URL"):
+            self.check_filter(lambda u: "filtered")
+        self.check_filter(lambda u: "filtered" if u in denied else 200)
+        self.check_filter(lambda u: "filtered" if u in denied else "URLError: timed out")  # a flaky web is only logged
 
 
 class HFJobsOrchestratorRelay(unittest.TestCase):

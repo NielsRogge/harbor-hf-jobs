@@ -72,11 +72,11 @@ mlx 0.32.5, mlx-lm 0.32.2 (the latest release; Qwen4 support is only in the PR a
    (Xcode command line tools) for the Qwen4 row's mlx-lm from GitHub; ~60 GB free disk. Everything lands in
    `~/mlx-evals` (venvs, models, logs).
 4. **On the VPS**: this repo and its environment, and an HF token with `job.write` on `huggingface` and write access to
-   OpenEvals:
+   OpenEvals (a fine-grained token is checked before anything starts on the Mac):
    ```bash
    git clone <this repository> harbor-hf-jobs && cd harbor-hf-jobs
    uv sync --locked --python 3.12
-   hf auth login        # or export HF_TOKEN=...
+   hf auth login        # or export HF_TOKEN=... (needed when the VPS's own login lacks these permissions)
    ```
 
 ## Book a Mac
@@ -85,7 +85,8 @@ The Macs are shared: say in **#big-mac-ultras** which Mac, roughly how long and 
 "Using <mac> for an MLX eval from ~14:00 to ~20:00 UTC, about 60 GB unified memory, server on its loopback; I'll post
 when done." Check nobody else is on it: `ssh $MLX_SSH 'bash ~/mlx-evals/serve_mlx.sh status'` (after a first run) and
 `ssh $MLX_SSH 'vm_stat; top -l 1 -o mem -n 5'`. `serve_mlx.sh` refuses to start when free memory is short or another
-model server is running (`MLX_FORCE=1` overrides, after asking). Post again when you are done.
+model server is running (after agreeing with its owner, `MLX_ALLOW_OTHERS=1` starts next to it and keeps the memory
+check; `MLX_FORCE=1` skips both). Post again when you are done.
 
 ## Probe first (speed + 8 TB 2.1 tasks)
 

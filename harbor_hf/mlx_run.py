@@ -66,8 +66,14 @@ def ssh_base() -> list[str]:
             *shlex.split(os.environ.get("MLX_SSH_OPTS", "")), ssh_target()]
 
 
+# serve_mlx.sh's own knobs: forwarded from this shell to the Mac when set.
+FORWARDED = ("MLX_FORCE", "MLX_ALLOW_OTHERS", "MLX_REPLACE", "MLX_IDLE_MINUTES", "MLX_MAX_HOURS", "MLX_START_TIMEOUT",
+             "MLX_KV_HEADROOM_GB", "MLX_MIN_FREE_DISK_GB")
+
+
 def remote_command(sub: str, env: dict[str, str]) -> str:
     """The shell command run on the Mac (its login shell): env assignments + serve_mlx.sh <sub>."""
+    env = {**{k: os.environ[k] for k in FORWARDED if os.environ.get(k)}, **env}
     assigns = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
     home = os.environ.get("MLX_REMOTE_HOME")
     if home:
@@ -138,6 +144,13 @@ def check_code() -> str:
         if full != head:
             raise SystemExit(f"GIT_REF={want} is not the checkout's HEAD ({head[:12]}): git checkout --detach {want}")
     return head
+
+
+def check_token() -> None:
+    """Before anything starts on the Mac: can this token launch the sandboxes and write the traces?"""
+    lacks = mlx.missing_permissions(_api().whoami())
+    if lacks:
+        raise SystemExit("the HF token lacks: " + ", ".join(lacks) + " (docs/MLX.md, Prerequisites)")
 
 
 def check_template(key: str) -> None:
@@ -346,6 +359,7 @@ def write_pid() -> Path:
 
 def cmd_run(a) -> int:
     check_code()
+    check_token()
     check_template(a.row)
     rec = load_record(a.row, a.suite)
     tasks = a.tasks or (rec.get("tasks") if a.resume else None)
@@ -382,6 +396,7 @@ def machine_info() -> dict:
 def cmd_probe(a) -> int:
     check_code()
     if not a.bench_only:
+        check_token()
         check_template(a.row)
     out_dir = Path(os.environ.get("MLX_RESULTS_DIR") or state_dir() / "probes")
     out_dir.mkdir(parents=True, exist_ok=True)

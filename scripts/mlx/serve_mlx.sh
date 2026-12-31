@@ -29,8 +29,11 @@
 #   MLX_IDLE_MINUTES     stop the server when its log has not changed for this long (default 45; 0 = never)
 #   MLX_MAX_HOURS        stop it after this many hours whatever happens (default 30; 0 = never)
 #   MLX_START_TIMEOUT    seconds to wait for /health (default 1200: loading 30 GB from disk can take minutes)
-#   MLX_FORCE=1          start despite the memory check or another mlx_lm.server on the machine
+#   MLX_ALLOW_OTHERS=1   start next to another model server (agreed with its owner); the memory check still applies
+#   MLX_FORCE=1          start despite the memory check or another model server on the machine
 set -euo pipefail
+# A non-interactive SSH command gets only the system PATH on macOS: add where uv and Homebrew's python/git live.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.cargo/bin"
 
 MLX_HOME="${MLX_HOME:-$HOME/mlx-evals}"
 MLX_PORT="${MLX_PORT:-18080}"
@@ -43,6 +46,7 @@ LOG="$MLX_HOME/logs/server.log"
 PIDFILE="$RUN_DIR/server.pid"
 WATCHFILE="$RUN_DIR/watchdog.pid"
 CONFFILE="$RUN_DIR/server.conf"
+OTHER_SERVERS_RE='mlx_lm[. ]server|mlx_vlm[. ]server|omlx|llama-server|/llama (service|serve|server|run)|ollama'
 
 die() { echo "serve_mlx: $*" >&2; exit 1; }
 
@@ -119,6 +123,14 @@ PY
   echo "$d"
 }
 
+# Other users' model servers: pid, user and program only (their arguments can hold API keys, and this output is logged).
+other_servers() {
+  local pid
+  for pid in $(pgrep -f "$OTHER_SERVERS_RE" 2>/dev/null || true); do
+    [[ "$pid" == "$$" ]] || ps -p "$pid" -o pid=,user=,comm= 2>/dev/null || true
+  done
+}
+
 check_memory() {
   local d="$1" weights avail need total
   weights="$(du -sk "$d" | awk '{ printf "%.1f", $1 * 1024 / 1e9 }')"
@@ -131,10 +143,11 @@ check_memory() {
     echo "MLX_FORCE=1: starting anyway"
   fi
   local others
-  others="$(pgrep -fl 'mlx_lm[. ]server|mlx_lm.server|omlx|llama-server|ollama' 2>/dev/null | grep -v "^$$ " || true)"
+  others="$(other_servers)"
   if [[ -n "$others" ]]; then
-    echo "Other model servers on this Mac:"; echo "$others"
-    [[ "${MLX_FORCE:-}" == 1 ]] || die "another model server is running (see above; ask in #big-mac-ultras); MLX_FORCE=1 overrides"
+    echo "Other model servers on this Mac (pid user program):"; echo "$others"
+    [[ "${MLX_FORCE:-}" == 1 || "${MLX_ALLOW_OTHERS:-}" == 1 ]] \
+      || die "another model server is running (see above; ask in #big-mac-ultras); MLX_ALLOW_OTHERS=1 starts next to it"
   fi
 }
 
