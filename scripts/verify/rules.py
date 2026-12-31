@@ -69,7 +69,8 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
 # 3-attempt coverage of the rows shown by default (user 2026-12-30 ~22:15; scripts/queue_suites.py COV3_*; tests keep these equal
 # to the suites' rows): the rows added 2026-12-30, and every row with TB 4.1 attempts 2-3 queued.
 COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s", "muse15ora-1p9or",
-                 "nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl")  # the last three: user 2026-12-31 ~13:15
+                 "nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl",  # these three: user 2026-12-31 ~13:15
+                 "dory2-4b-bf16-loop4")  # user 2026-12-31 ~14:50
 COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
@@ -197,6 +198,11 @@ NFG_SUITES = ("ab-pi-nfg",)
 # AutomationBench attempt 1 (ab-pi-ngq) is user-approved while they are unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({k: "new row: user request 2026-12-31 ~13:15" for k in ("nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl")})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq")
+# One more new row in tier "nfg" (user, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"; scripts/queue_suites.py
+# DORY_ROWS): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops on the card's llama.cpp fork. Its AutomationBench attempt 1
+# (ab-pi-dory) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
+NFG_ROWS.update({"dory2-4b-bf16-loop4": "new row: user request 2026-12-31 ~14:50"})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-dory")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -246,7 +252,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq))$"),
+               ("nfg", r"^((nfg|ngq|dory)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|dory))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -278,7 +284,8 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # AutomationBench attempts, the fix suites and the Ora v2 rerun), ahead of AutomationBench coverage, ab-pi-eff, ab-pi-rep2/3,
 # the effort reruns, repeats and all TB 4.1. In the same tier, after the nfg suites (submit order), the first attempts of the
 # rows added 2026-12-31 ~13:15 (ngq-*: nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl; user "yes, add both sizes and the Gemma
-# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b".
+# QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those (submit order), the first attempts of
+# dory2-4b-bf16-loop4 (dory-*; user 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"), the same way.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.
@@ -327,6 +334,17 @@ ENGINE_RULES = (
     (r"^muse15ora-1p9or", "EXL3_SUBDIR", "exllamav3", "Ora 1.9bpw-OR: ExLlamaV3 reads only the exllamav3/ checkpoint"),
     (r"^nemoexl3-", "EXL3_WHEEL", "/v1.7.6/",
      "NemoChonk-Nano EXL3: ExLlamaV3 gained NemoChonk after the v1.7.4 tag (first release 1.7.5); the row pins 1.7.6"),
+    # NVIDIA Nemotron Labs Dory2.0 4B (user 2026-12-31 ~14:50: "build the fork and add Dory at 4 loops"): the dory2 arch exists
+    # only in the card's fork (shan18/llama.cpp nemotron-academia, pinned c7a2009584dc; upstream PR #32766 open)
+    (r"^dory2-", "LLAMA_BUILD_REPO", "OpenEvals/llama-cpp-dory2-build",
+     "Dory2.0 needs the card's llama.cpp fork (no dory2 arch in the image's b13119)"),
+    (r"^dory2-", "LLAMA_BUILD_FILE", "dory2-c7a2009-",
+     "Dory2.0: the fork at the card's pinned commit c7a2009584dce855eb7dece379010e89f1ceb521"),
+    (r"^dory2-.*-loop4$", "LLAMA_ARGS", "--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop",
+     "Dory2.0 loop4 rows: 4 loops with per_loop KV (user; the card's agentic setting)"),
+    (r"^dory2-", "LLAMA_ARGS", "--reasoning on", "Dory2.0: the card's --reasoning on"),
+    (r"^dory2-", "LLAMA_SAMPLING", "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1",
+     "Dory2.0: the card's sampling (temp 1.0, top-p 0.95, top-k 0, min-p 0, repeat penalty 1)"),
     (r"^nemoexl3-", "TABBY_REF", "263a74089a418e02405573278d215287511dbe5d",
      "NemoChonk-Nano EXL3: TabbyAPI 263a7408 (pins exllamav3 1.7.6, Mistral tool format and [THINK] tags auto-detected)"),
 )
@@ -336,6 +354,7 @@ ENGINE_FORBID = (
     # user 2026-12-31: no MTP drafter, so the QAT row compares with every other row (the repo ships mtp-*.gguf)
     (r"^gemma426qat-", "GGUF_DRAFT", r".", "Gemma 4 26B-A4B QAT runs without the repo's MTP drafter, as every other row"),
     (r"^gemma426qat-", "LLAMA_ARGS", r"spec-type|draft", "Gemma 4 26B-A4B QAT runs without speculative decoding"),
+    (r"^dory2-", "LLAMA_ARGS", r"last_loop|spec-type|draft", "Dory2.0 rows: per_loop KV, no speculative decoding"),
 )
 FERMION = {"version": "0.3.37", "FERMION_TOOL_ARGS_REPAIR": "0", "FERMION_TOOL_LOOP_CUT": "0"}
 # Env keys that pin the engine; a running job should match models.yaml on these (drift = WARN).

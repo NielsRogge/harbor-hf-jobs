@@ -166,7 +166,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   (`ora2`, user 2026-12-30 ~17:30; then in the same tier the Ora 1.9bpw-OR EXL3 first attempts, `ora19-*`, user 2026-12-30,
   TabbyAPI build approved 2026-12-31 ~08:30; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50; then in the same tier the first
   attempts of NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, `ngq-*`, user 2026-12-31 ~13:15; their
-  attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`, except the QAT row's DeepSWE attempts 2-3, deferred as Gemma 4 26B-A4B's)
+  attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`, except the QAT row's DeepSWE attempts 2-3, deferred as Gemma 4 26B-A4B's;
+  then NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, `dory-*`, user 2026-12-31 ~14:50; its attempts 2-3 and TB 4.1 are in
+  `cov3a` / `cov3b`)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
@@ -200,6 +202,7 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 | Mistral 5 Flash Preview | Mistral 5 Ecosystem Open-Weight Licence (modified MIT) |
 | NemoChonk-Nano-95B-A7B (Unsloth, ISTA-DASLab GSQ-RCO, turboderp EXL3) | Mistral 5 Ecosystem Open-Weight Licence, as Mistral 5 Flash Preview |
 | Gemma 4 (incl. the 26B-A4B QAT) | Apache 2.0 |
+| NVIDIA Nemotron Labs Dory2.0 4B | OpenMDW-1.1 (commercial use allowed); credit NVIDIA |
 | Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |
 
 ## 10. Publishing and compute
