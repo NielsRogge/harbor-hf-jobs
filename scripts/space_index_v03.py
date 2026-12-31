@@ -11,6 +11,7 @@ one v0.3 sentence in it (run-to-run whiskers).
 
     python3 scripts/space_index_v03.py patch IN_DIR OUT_DIR   # IN_DIR/{index,methodology}.html -> OUT_DIR
     python3 scripts/space_index_v03.py check DIR              # exit 1 unless DIR's two pages carry the switch
+    python3 scripts/space_index_v03.py fixup IN.html OUT.html # LIVE_FIXES on an index.html that already has the switch
 
 Edits are exact replacements: the script stops, naming the edit, if the page has changed so that one no longer applies
 (rebase the edit on the new page then). Applying it to a page that already has the switch is refused. Nothing is uploaded:
@@ -28,6 +29,17 @@ except ImportError:   # run as python3 scripts/space_index_v03.py
     import space_shown_rules as shown
 
 MARK = "<!-- index-v03-switch -->"
+
+# AutomationBench provider names on the index page (index.json `ab_provider`, an Inference Providers id). 2026-12-31: "mistral"
+# (the Mistral 5 Flash Preview API row) was missing, so the provider line showed the raw lower-case id.
+AB_PROVIDER_JS = ("window.dsAbProvider = (p) => ({primeintellect: 'Prime Intellect', modal: 'Modal', 'inferact-vllm': 'Inferact (vLLM)', "
+                  "mistral: 'Mistral'})[p] || p;")
+# Fixes for a page that already carries the switch (the live Space since 2026-12-31): (old, new), each applied where old occurs
+# once; a page that already has new is left as is. `fixup` applies them.
+LIVE_FIXES = [
+    ("window.dsAbProvider = (p) => ({primeintellect: 'Prime Intellect', modal: 'Modal', 'inferact-vllm': 'Inferact (vLLM)'})[p] || p;",
+     AB_PROVIDER_JS),
+]
 
 # ---------------------------------------------------------------- index.html
 
@@ -124,7 +136,7 @@ INDEX_EDITS = [
      "window.dsIndexProv = []; window.dsIndexMeta = [];\n"
      "    // Index version (meta.version of index.json): the page shows v0.3 text only when it says v0.3 (scripts/space_index_v03.py).\n"
      "    window.dsIndexVersion = 'v0.2'; window.dsV03 = () => window.dsIndexVersion === 'v0.3';\n"
-     "    window.dsAbProvider = (p) => ({primeintellect: 'Prime Intellect', modal: 'Modal', 'inferact-vllm': 'Inferact (vLLM)'})[p] || p;"),
+     "    " + AB_PROVIDER_JS),
     ("window.dsIndexMeta = ix.meta || [];",
      "window.dsIndexMeta = ix.meta || [];\n"
      "        window.dsIndexVersion = ((ix.meta || []).find((m) => m.label === 'version') || {}).value || 'v0.2';"),
@@ -297,6 +309,25 @@ def patch(src: Path, dst: Path) -> None:
         print(f"{dst / name}: {len(edits)} edits")
 
 
+def fixup_html(html: str, name: str = "index.html") -> str:
+    """LIVE_FIXES on a page that already has the switch."""
+    if MARK not in html:
+        raise SystemExit(f"{name}: no index v0.3 switch (run: scripts/space_index_v03.py patch)")
+    for i, (old, new) in enumerate(LIVE_FIXES, 1):
+        n = html.count(old)
+        if n == 1:
+            html = html.replace(old, new)
+        elif n or new not in html:
+            raise SystemExit(f"{name}: fix {i} expects its anchor once, found {n}: {old[:90]!r}")
+    return html
+
+
+def fixup(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(fixup_html(src.read_text(encoding="utf-8"), src.name), encoding="utf-8")
+    print(f"{dst}: {len(LIVE_FIXES)} fixes checked")
+
+
 def check(d: Path) -> int:
     bad = [n for n in ("index.html", "methodology.html") if MARK not in (d / n).read_text(encoding="utf-8")]
     for n in bad:
@@ -307,6 +338,9 @@ def check(d: Path) -> int:
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "patch":
         patch(Path(argv[1]), Path(argv[2]))
+        return 0
+    if len(argv) == 3 and argv[0] == "fixup":
+        fixup(Path(argv[1]), Path(argv[2]))
         return 0
     if len(argv) == 2 and argv[0] == "check":
         return check(Path(argv[1]))
