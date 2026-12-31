@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Serve one MLX row with mlx_lm.server on a shared Apple Silicon Mac. Run ON THE MAC (over SSH; harbor_hf/mlx_run.py
+# Serve one MLX row with mlx_lm.server (or oMLX, MLX_ENGINE=omlx) on a shared Apple Silicon Mac. Run ON THE MAC (over SSH; harbor_hf/mlx_run.py
 # copies this file there and calls it). Nothing here names a host, user or password: everything comes from the
 # environment. See docs/MLX.md.
 #
@@ -21,6 +21,10 @@
 #   MLX_VERSION      mlx and mlx-metal version (default 0.32.5)
 #   MLX_SERVER_ARGS  extra mlx_lm.server flags, shell-quoted (sampling, --max-tokens, --decode-concurrency,
 #                    --prompt-concurrency, --prompt-cache-size, --prompt-cache-bytes, --chat-template-args)
+#   MLX_ENGINE       mlx_lm (default) or omlx (github.com/jundot/omlx: the checkpoints only it loads, e.g. oQh). For omlx:
+#     OMLX_WHEEL, OMLX_WHEEL_SHA256   release wheel URL (cp312) and its sha256: the wheel ships the Metal kernels
+#     OMLX_MODEL_SETTINGS             the model's settings as JSON (alias, sampling, context window, MTP, template kwargs)
+#     MLX_SERVER_ARGS                 then holds `omlx serve` flags; MLX_LM_SPEC and MLX_VERSION are not used
 #   MLX_PORT         port (default 18080); MLX_HOST 127.0.0.1 (default; reach it through an SSH port forward). A
 #                    tailnet address is allowed, 0.0.0.0 / :: are refused.
 #   MLX_HOME         work dir (default ~/mlx-evals): venvs/, models/, serve/, logs/, run/
@@ -41,6 +45,8 @@ MLX_HOST="${MLX_HOST:-127.0.0.1}"
 MLX_VERSION="${MLX_VERSION:-0.32.5}"
 MLX_LM_SPEC="${MLX_LM_SPEC:-mlx-lm==0.32.2}"
 HUB_VERSION="${HUB_VERSION:-2.4.0}"
+MLX_ENGINE="${MLX_ENGINE:-mlx_lm}"
+XGRAMMAR_VERSION="${XGRAMMAR_VERSION:-0.2.9}"  # oMLX's own pin; imported by the Qwen4 repos' tokenizer code, not installed by default
 RUN_DIR="$MLX_HOME/run"
 LOG="$MLX_HOME/logs/server.log"
 PIDFILE="$RUN_DIR/server.pid"
@@ -61,12 +67,15 @@ available_gb_from_vm_stat() {
 conf() {  # the settings that identify a server: same conf = attach
   printf 'row=%s\nmodel=%s\nrevision=%s\nmlx=%s\nmlx_lm=%s\nhost=%s\nport=%s\nargs=%s\n' \
     "${MLX_ROW:-}" "$MLX_MODEL" "$MLX_REVISION" "$MLX_VERSION" "$MLX_LM_SPEC" "$MLX_HOST" "$MLX_PORT" "${MLX_SERVER_ARGS:-}"
+  if [[ "$MLX_ENGINE" == omlx ]]; then
+    printf 'engine=omlx\nwheel=%s\nsettings=%s\n' "$OMLX_WHEEL" "$OMLX_MODEL_SETTINGS"
+  fi
 }
 
 running_pid() {
   [[ -f "$PIDFILE" ]] || return 1
   local pid; pid="$(cat "$PIDFILE")"
-  [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= | grep -q mlx_lm || return 1
+  [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= | grep -qE 'mlx_lm|omlx' || return 1
   echo "$pid"
 }
 
@@ -77,11 +86,31 @@ require_mac() {
 }
 
 venv_dir() {
-  local h; h="$(printf '%s|%s|%s' "$MLX_VERSION" "$MLX_LM_SPEC" "$HUB_VERSION" | shasum -a 256 | cut -c1-12)"
+  local h
+  if [[ "$MLX_ENGINE" == omlx ]]; then
+    h="$(printf '%s|%s|%s' "$OMLX_WHEEL_SHA256" "$HUB_VERSION" "$XGRAMMAR_VERSION" | shasum -a 256 | cut -c1-12)"
+    echo "$MLX_HOME/venvs/omlx-$h"; return
+  fi
+  h="$(printf '%s|%s|%s' "$MLX_VERSION" "$MLX_LM_SPEC" "$HUB_VERSION" | shasum -a 256 | cut -c1-12)"
   echo "$MLX_HOME/venvs/$h"
 }
 
+setup_omlx_venv() {
+  local v whl; v="$(venv_dir)"
+  if [[ -f "$v/versions.txt" && -x "$v/bin/omlx" && -x "$v/bin/hf" ]]; then echo "$v"; return; fi
+  command -v uv >/dev/null || die "the omlx engine needs uv (https://docs.astral.sh/uv/getting-started/installation/)"
+  mkdir -p "$MLX_HOME/venvs/wheels"
+  whl="$MLX_HOME/venvs/wheels/${OMLX_WHEEL##*/}"
+  curl -fsSL -o "$whl" "$OMLX_WHEEL"
+  echo "$OMLX_WHEEL_SHA256  $whl" | shasum -a 256 -c - >&2 || die "wrong sha256 for $OMLX_WHEEL"
+  uv venv -q --clear --python 3.12 "$v" >&2
+  uv pip install -q --python "$v/bin/python" "$whl" "huggingface_hub==$HUB_VERSION" "xgrammar==$XGRAMMAR_VERSION" >&2
+  uv pip freeze --python "$v/bin/python" > "$v/versions.txt"
+  echo "$v"
+}
+
 setup_venv() {
+  if [[ "$MLX_ENGINE" == omlx ]]; then setup_omlx_venv; return; fi
   local v; v="$(venv_dir)"
   if [[ -x "$v/bin/mlx_lm.server" && -x "$v/bin/hf" ]]; then echo "$v"; return; fi
   mkdir -p "$MLX_HOME/venvs"
@@ -151,6 +180,17 @@ check_memory() {
   fi
 }
 
+# oMLX reads per-model settings from its base directory, keyed by the model's directory name.
+write_omlx_settings() {
+  local v="$1" name="$2" base="$MLX_HOME/omlx"
+  mkdir -p "$base/hf"
+  "$v/bin/python" - "$base/model_settings.json" "$name" "$OMLX_MODEL_SETTINGS" <<'PY'
+import json, sys
+path, name, settings = sys.argv[1:]
+json.dump({"version": 4, "models": {name: json.loads(settings)}}, open(path, "w"), indent=2)
+PY
+}
+
 start_watchdog() {
   local pid="$1" idle="${MLX_IDLE_MINUTES:-45}" max="${MLX_MAX_HOURS:-30}"
   (
@@ -175,6 +215,12 @@ start_watchdog() {
 cmd_start() {
   require_mac
   : "${MLX_MODEL:?set MLX_MODEL}"; : "${MLX_REVISION:?set MLX_REVISION (a full commit sha)}"
+  case "$MLX_ENGINE" in
+    mlx_lm) ;;
+    omlx) : "${OMLX_WHEEL:?set OMLX_WHEEL}"; : "${OMLX_WHEEL_SHA256:?set OMLX_WHEEL_SHA256}"
+          : "${OMLX_MODEL_SETTINGS:?set OMLX_MODEL_SETTINGS}" ;;
+    *) die "MLX_ENGINE=$MLX_ENGINE (have: mlx_lm, omlx)" ;;
+  esac
   [[ ${#MLX_REVISION} == 40 ]] || die "MLX_REVISION must be a full commit sha"
   case "$MLX_HOST" in 0.0.0.0|::|"") die "MLX_HOST=$MLX_HOST would listen on every interface; use 127.0.0.1 and an SSH port forward";; esac
   mkdir -p "$RUN_DIR" "$MLX_HOME/logs" "$MLX_HOME/serve"
@@ -194,23 +240,40 @@ cmd_start() {
   # --model (or "default_model") would make it load that from the Hub. So --model is the repo id, resolved as a local
   # path from serve/ (a symlink to the pinned download), and the server runs offline.
   name="$MLX_MODEL"
-  mkdir -p "$MLX_HOME/serve/$(dirname "$name")"
-  ln -sfn "$d" "$MLX_HOME/serve/$name"
+  if [[ "$MLX_ENGINE" == omlx ]]; then
+    # oMLX serves every model under --model-dir: a directory with this one only, named by its alias (the repo id).
+    rm -rf "$MLX_HOME/serve-omlx"; mkdir -p "$MLX_HOME/serve-omlx"
+    ln -sfn "$d" "$MLX_HOME/serve-omlx/${name##*/}"
+    write_omlx_settings "$v" "${name##*/}"
+  else
+    mkdir -p "$MLX_HOME/serve/$(dirname "$name")"
+    ln -sfn "$d" "$MLX_HOME/serve/$name"
+  fi
   eval "set -- ${MLX_SERVER_ARGS:-}"
   {
     echo "=== $(date -u +%FT%TZ) start ${MLX_ROW:-} $MLX_MODEL@$MLX_REVISION on $MLX_HOST:$MLX_PORT"
-    echo "venv $(basename "$v"): $(grep -iE '^(mlx|mlx-metal|mlx-lm|mlx_lm)( ?@|==)' "$v/versions.txt" | tr '\n' ' ')"
+    echo "venv $(basename "$v"): $(grep -iE '^(mlx|mlx-metal|mlx-lm|mlx_lm|omlx)( ?@|==)' "$v/versions.txt" | tr '\n' ' ')"
     echo "args: $*"
   } >> "$LOG"
+  if [[ "$MLX_ENGINE" == omlx ]]; then
+    # The checkpoint's own tokenizer code runs in the server, so it gets no HF token: not from the environment, nor from
+    # the default token file (HF_HOME is an empty directory). The prefix cache stays in memory (it filled 81 GB of a
+    # shared Mac's disk in December).
+    (cd "$MLX_HOME/serve-omlx" && exec env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN -u HUGGINGFACE_HUB_TOKEN -u HF_TOKEN_PATH \
+       HF_HOME="$MLX_HOME/omlx/hf" HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 OMLX_HOT_CACHE_ONLY=true \
+       OMLX_HF_CACHE_ENABLED=false nohup "$v/bin/omlx" serve --base-path "$MLX_HOME/omlx" \
+       --model-dir "$MLX_HOME/serve-omlx" --host "$MLX_HOST" --port "$MLX_PORT" "$@" >> "$LOG" 2>&1 </dev/null) &
+  else
   (cd "$MLX_HOME/serve" && HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 exec nohup "$v/bin/mlx_lm.server" \
      --model "$name" --host "$MLX_HOST" --port "$MLX_PORT" "$@" >> "$LOG" 2>&1 </dev/null) &
+  fi
   pid=$!
   echo "$pid" > "$PIDFILE"
   conf > "$CONFFILE"
   local t=0 limit="${MLX_START_TIMEOUT:-1200}"
-  echo "Waiting for mlx_lm.server (pid $pid) on $MLX_HOST:$MLX_PORT"
+  echo "Waiting for $MLX_ENGINE (pid $pid) on $MLX_HOST:$MLX_PORT"
   until health >/dev/null; do
-    kill -0 "$pid" 2>/dev/null || { tail -30 "$LOG" >&2; rm -f "$PIDFILE"; die "mlx_lm.server exited"; }
+    kill -0 "$pid" 2>/dev/null || { tail -30 "$LOG" >&2; rm -f "$PIDFILE"; die "$MLX_ENGINE server exited"; }
     (( t >= limit )) && { cmd_stop; die "no /health after ${limit}s"; }
     sleep 5; t=$((t + 5))
   done
@@ -240,6 +303,8 @@ cmd_status() {
     cat "$CONFFILE" 2>/dev/null
     echo "health: $(health || echo 'no answer')"
     echo "rss: $(ps -p "$pid" -o rss= | awk '{ printf "%.1f GB", $1 * 1024 / 1e9 }') (MLX buffers are not all in RSS)"
+    # Unified memory including Metal buffers, now and at its peak.
+    footprint -p "$pid" 2>/dev/null | grep -E 'phys_footprint' || true
   else
     echo "NOT RUNNING"
   fi
@@ -257,7 +322,7 @@ cmd_clean() {
     [[ -n "$keep" && "$(basename "$d")" == "$keep" ]] && { echo "keep $d (in use)"; continue; }
     echo "remove $d ($(du -sh "$d" | cut -f1))"; rm -rf "$d"
   done
-  if ! running_pid >/dev/null; then rm -rf "$MLX_HOME/venvs" "$MLX_HOME/serve"; echo "removed venvs"; fi
+  if ! running_pid >/dev/null; then rm -rf "$MLX_HOME/venvs" "$MLX_HOME/serve" "$MLX_HOME/serve-omlx" "$MLX_HOME/omlx"; echo "removed venvs"; fi
   df -h "$MLX_HOME" | tail -1
 }
 
@@ -268,5 +333,5 @@ case "${1:-}" in
   logs) tail -n "${2:-100}" "$LOG" ;;
   clean) cmd_clean ;;
   available-gb) available_gb_from_vm_stat ;;  # vm_stat output on stdin (tests)
-  *) sed -n '2,32p' "$0"; exit 2 ;;
+  *) sed -n '2,37p' "$0"; exit 2 ;;
 esac

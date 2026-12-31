@@ -17,7 +17,8 @@ UNPARSED_NUDGE = ("Your last reply could not be read: it was not in the expected
 LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 # A model-server error (5xx or connection) ending a session: not the model's answer.
 SERVER_ERROR = re.compile(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
-                          r"ECONNRESET|socket hang up|fetch failed|Connection error", re.I)
+                          r"ECONNRESET|socket hang up|fetch failed|Connection error|"
+                          r"generation thread died", re.I)  # mlx_lm.server answers 404 with this once it has crashed
 
 # Per-call limit of Pi's bash tool (user, 2026-12-27: hung commands such as a headless browser script that never exits
 # held trials for hours). Pi 1.10 has a per-call `timeout` argument (it kills the command's process group and returns

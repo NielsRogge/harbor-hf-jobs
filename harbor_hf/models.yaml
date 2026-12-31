@@ -1445,3 +1445,16 @@
         REASONING_EFFORT: xhigh
         REASONING_HISTORY: keep
         N_CONCURRENT: 4
+# The same model as Jundot's oQ4h (oQh trellis codes, ~4.9 bits/weight, with the MTP head; 35.2 GB at 8c78306c, the n-gram
+# table included): only oMLX loads it (MLX_ENGINE omlx, the release pinned in harbor_hf/mlx.py). Same sampling, effort and
+# earlier-reasoning retention as mlx-qwen4-4bit. MTP drafting on; the n-gram table stays in memory, as on llama.cpp.
+    mlx-qwen4-oq4h:
+      env:
+        MLX_ENGINE: omlx
+        MLX_MODEL: Jundot/Qwen4-35B-A3B-oQ4h-mtp
+        MLX_REVISION: 8c78306c2668784b900184f29f48746cc6d0e83d
+        MLX_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0"
+        OMLX_SETTINGS: '{"mtp_enabled": true, "qwen4_ple_ssd_offload": false}'
+        REASONING_EFFORT: xhigh
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
