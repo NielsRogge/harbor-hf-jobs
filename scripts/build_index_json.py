@@ -351,6 +351,7 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
             continue
         runs = runs + fill
         res, meta, _ = ab.load_run(local, runs[0]) if (local / runs[0] / "attempt-1").exists() else ({}, {}, {})
+        res = ab.pin_domains(key, attempt, runs[0], res)  # build_ab_json.PIN_DOMAINS: a domain kept from one named run
         if not meta and joblog:  # nothing of the run uploaded: the rebuild's summary (harness, subset, revision, provider)
             meta = ab.load_run(local, joblog[0])[1]
         if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
@@ -364,7 +365,7 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
                 if fmeta.get("harness") != "pi" or fmeta.get("revision") not in (None, ab.REVISION):  # subset: its TASKS only
                     raise SystemExit(f"{run}: harness {fmeta.get('harness')}, revision {fmeta.get('revision')}: not a Pi "
                                      f"run at {ab.REVISION}")
-                fixes.append((run, fres))
+                fixes.append((run, ab.pin_domains(key, attempt, run, fres)))
                 meta = meta or fmeta  # a split attempt's provider: its first finished part's
             else:
                 pending.append(run)

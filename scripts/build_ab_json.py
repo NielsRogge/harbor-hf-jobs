@@ -77,6 +77,20 @@ FIX_RUNS = {"sabi15-q8": {1: [f"ab-pi-rest-sabi15-q8-fix-{i}" for i in range(1, 
             "dsf-iq1s-max": {3: [f"ab-pi-rep3-dsf-iq1s-max-fix-{i}" for i in (1, 2)]},
             **{k: {a: [f"ab-pi-rep{a}-split-{k}-fix-{i}" for i in range(1, 7)] for a in (2, 3)} for k in AB_SPLIT_ROWS}}
 
+# Domains pinned to one run of an attempt, overriding FIX_RUNS' "original wins": {row key: {attempt: {domain: run}}}. Every
+# other run of the attempt (the original and its other fix runs) has that domain dropped before merging, so the pinned run's
+# results are the domain's. 2026-12-31 ~09:35 (user, verbatim: "Keep the fix run's result."): dsf-iq1s-max attempt 3's
+# original (ab-pi-rep3-dsf-iq1s-max, job 6b34010c) finished its hr domain at ~08:04 12-31, after v0.3 went live with the
+# hr of ab-pi-rep3-dsf-iq1s-max-fix-1; the attempt keeps the fix run's hr, as published.
+PIN_DOMAINS = {"dsf-iq1s-max": {3: {"hr": "ab-pi-rep3-dsf-iq1s-max-fix-1"}}}
+
+
+def pin_domains(key: str, attempt: int, run: str, res: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """A run's task results without the domains PIN_DOMAINS pins to another run of the same attempt."""
+    pins = PIN_DOMAINS.get(key, {}).get(attempt, {})
+    return {d: ts for d, ts in res.items() if pins.get(d, run) == run}
+
+
 # AutomationBench runs moved between rows, by attempt: {row key: {attempt: [run folders]}}; an attempt not listed is read as
 # usual (attempt 1: RUNS or <suite>-<row>; n >= 2: ab-pi-rep<n>-<row>), an empty list reads nothing. 2026-12-30 ~21:40 (user
 # ~21:15, "Yes to both"; Space discussion #125): job logs show the old Ora 2.5bpw row's attempts 2 and 3 (ab-pi-rep2 job
