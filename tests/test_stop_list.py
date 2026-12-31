@@ -181,6 +181,15 @@ class VerifyHelperTest(unittest.TestCase):
         self.assertIn("finished", sl.uploading(["Tasks: 10 queued", "PROGRESS finished=10 scored=9 errored=1"]))
         self.assertIn("upload", sl.uploading(["Final upload step failed; retrying in 10 min"]))
 
+    def test_job_sandboxes_by_ready_id_and_trial(self):
+        sb = lambda i, sess="": Obj(id=i, labels={"hf-sandbox": "1", "harbor-session": sess})  # noqa: E731
+        a, b, c, d = "6b35a3628ed4b5948f9f0101", "6b35a3628ed4b5948f9f0102", "6b35a3628ed4b5948f9f0103", "6b35a3628ed4b5948f9f0104"
+        boxes = [sb(a), sb(b), sb(c, "django__django-1__AbCdEf1__env"), sb(d)]
+        text = "\n".join([f"[x] HF sandbox ready: {a}", f"HF sandbox ready: {b}", "trial django__django-1__AbCdEf1 started",
+                          f"controller {d} (not a ready line)", "HF sandbox ready: 6b35a3628ed4b5948f9fffff"])
+        self.assertEqual([s.id for s in sl.job_sandboxes(text, boxes)], [a, b, c])
+        self.assertEqual(sl.job_sandboxes("no sandboxes here", boxes), [])
+
 
 if __name__ == "__main__":
     unittest.main()
