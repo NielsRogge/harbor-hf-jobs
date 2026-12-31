@@ -54,6 +54,8 @@ class SpeedTest(unittest.TestCase):
     def test_first_attempt(self):
         self.assertEqual(bs.first_attempt(["tb21-pi-x", "tb21-pi-x-fix", "rep2-tb21-pi-x", "rep3-deepswe-pi-x-1",
                                            "req-tb21-pi-x"]), ["tb21-pi-x", "tb21-pi-x-fix", "req-tb21-pi-x"])
+        # Ora 2.5bpw v2: its TB 2.1 attempt 1 is a rep3- run of the old row (runs.TB21_ATTEMPT_RUNS)
+        self.assertEqual(bs.first_attempt(["rep3-tb21-pi-muse15ora-2p5"]), ["rep3-tb21-pi-muse15ora-2p5"])
 
 
 class TimeoutTest(unittest.TestCase):
