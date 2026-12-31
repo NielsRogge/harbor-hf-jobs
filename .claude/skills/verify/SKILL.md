@@ -22,7 +22,7 @@ PLAN.md sources, are in `.claude/skills/verify/RULES.md`; their constants are in
    ```
    python -m scripts.verify --json /tmp/verify.json
    ```
-   Sections: **1 GPUs busy** (1.1 caps exactly full, 1.2 flavors, 1.3 one consolidated controller with its 4 sources, its QUEUE_ACK and no long PAUSED,
+   Sections: **1 GPUs busy** (1.1 caps exactly full, 1.2 flavors, 1.3 one consolidated controller with its 4 sources (+ at most one diagnostic pb-* dry source), its QUEUE_ACK and no long PAUSED,
    1.4 queue depth >= 8 h, 1.5 idle jobs, 1.6 24 h timeouts have a fix, 1.7 orphaned sandboxes, 1.8 busy-slot share and
    fermion `/health`); **2 Worth running** (2.1 low-score rules, 2.2 repeats/AutomationBench only for the live top 30,
    2.3 TB 4.1 only at TB 2.1 >= 20%, 2.4 OFF_KEYS, the stop list and licence holds, 2.5 Pi for AutomationBench and N_CONCURRENT,
