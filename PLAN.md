@@ -1511,3 +1511,15 @@ User: "yes, add both sizes and the Gemma QAT".
   ended). Its unscored tasks are kombu-single-active-consumer-priority, langchain-request-coalescing,
   pebble-durability-wait-apis and skrub-duration-encoding, and no fix suite exists, so it is not published. Its TB 2.1 attempt 1
   is 89/89, and AutomationBench is still running.
+
+### 2026-12-31 ~20:20 UTC: hourly verify; Puli 1.5 TB 4.1 attempt 2 deferred (low score)
+
+- verify 20:08: PASS 19, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep2cov3-tb41-pi__puli15 at 4.0% over 25 scored (attempt 2, < 5% after 25+).
+  WARNs as known: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request),
+  3.7 (one server_error trial on rep3-tb21-pi__muse15ac-gsqiq2xxss), 3.10 (nvfp4 #17 provisional). 1.1 H200 50/50, RTX 15/15;
+  1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--key rep2cov3-tb41-pi__puli15`, QUEUE_ACK at rev a2a893e9 (by the
+  new controller **6b36abd28ed4b5948fa170be**, four sources: 6b2be735, dry 6b36aba5, 6b2c399f, 6b2d55f0), then cancelled
+  6b3608c0 (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5 TB 4.1
+  attempt 3 (rep3cov3-tb41-pi__puli15) keeps running; the rule applies to it on its own score.
+- After (~20:20): H200 50/50, RTX 15/15; queue H200 461 GPU-h (9.2 h at 50), RTX 4633 GPU-h (308.9 h at 15).
