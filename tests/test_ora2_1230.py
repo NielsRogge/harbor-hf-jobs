@@ -54,7 +54,7 @@ class Ora2Test(unittest.TestCase):
 
     def test_boards_gated(self):
         self.assertIn("ora2-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["ora2-tb21-pi"], set())
+        self.assertEqual(runs.SUITE_ROWS["ora2-tb21-pi"], {"muse15ora-2p5v2"})  # published 2026-12-31 03:38
         self.assertIn("ora2-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
 
 

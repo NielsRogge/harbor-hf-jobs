@@ -116,8 +116,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # gemma4-iq3xxs is hidden at the filter level (hidden.py); published at the 2026-12-30 12:38 check.
               "new1229-tb21-pi": {"gemma4-q4kxl", "gemma4-iq3xxs"},
               # Ora 2.5bpw v2 (muse15ora-2p5v2, queued 2026-12-30 ~17:45, user request, Space discussion #125): joins when a check
-              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "ora2-tb21-pi": set(),
+              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Published at the 2026-12-31 03:38 check:
+              # DeepSWE attempt 1 113/113 graded with ora2-deepswe-pi-muse15ora-2p5v2-fix (PR #397); TB 2.1 attempt 1 is
+              # rep3-tb21-pi-muse15ora-2p5 (TB21_ATTEMPT_RUNS).
+              "ora2-tb21-pi": {"muse15ora-2p5v2"},
               # NemoChonk-Flash MXFP4 (nemoflash-mxfp4) and Gemma 4 26B-A4B UD-Q4_K_XL (gemma426-q4kxl), queued 2026-12-30 ~18:30
               # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "nfg-tb21-pi": set(),
