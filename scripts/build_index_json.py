@@ -351,6 +351,7 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
             continue
         runs = runs + fill
         res, meta, _ = ab.load_run(local, runs[0]) if (local / runs[0] / "attempt-1").exists() else ({}, {}, {})
+        res = ab.pin_domains(key, attempt, runs[0], res)  # build_ab_json.PIN_DOMAINS: a domain kept from one named run
         if not meta and joblog:  # nothing of the run uploaded: the rebuild's summary (harness, subset, revision, provider)
             meta = ab.load_run(local, joblog[0])[1]
         if meta and (meta.get("harness") != "pi" or meta.get("subset") not in (None, ab.SUBSET)
@@ -364,7 +365,7 @@ def ab_attempts(local: Path, key: str) -> list[dict]:
                 if fmeta.get("harness") != "pi" or fmeta.get("revision") not in (None, ab.REVISION):  # subset: its TASKS only
                     raise SystemExit(f"{run}: harness {fmeta.get('harness')}, revision {fmeta.get('revision')}: not a Pi "
                                      f"run at {ab.REVISION}")
-                fixes.append((run, fres))
+                fixes.append((run, ab.pin_domains(key, attempt, run, fres)))
                 meta = meta or fmeta  # a split attempt's provider: its first finished part's
             else:
                 pending.append(run)
@@ -624,6 +625,11 @@ def main_v03(a) -> int:
         ids = [t for t in benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
         base, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
     data = v03(base, ab_local, outcomes, ab_rev)
+    # As v0.2 (main below): hidden.py's rows leave the list and charts for hidden_rows (hidden_reason / hidden_label /
+    # hidden_level / hidden_vs), scores unchanged, the ranked rows renumbered. Among ranked rows this takes out the set
+    # board decisions (e.g. gemma4-iq3xxs, user 2026-12-31 ~08:15: "hide Gemma IQ3_XXS"); the rows v0.3 leaves out move
+    # from unranked to hidden_rows with their evidence.
+    hidden.apply("index", data, lambda r: r.get("key"), lists=("rows", "unranked"))
     write_json(a.out, data)
     if a.outcomes:
         write_json(a.outcomes, outcomes)

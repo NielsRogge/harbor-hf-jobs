@@ -117,7 +117,8 @@ class KeepRuleTest(unittest.TestCase):
             self.assertTrue(reasons[k].startswith(K.sentence(vs)), k)
             want = "worse than a smaller quant" if vs["ci_high"] < 0 else "tied with a smaller quant"
             self.assertEqual(hidden.label(reasons[k]), want, k)
-        for kept in ("nemo-q4-gt-max", "muse15gsq-iq3s", "muse15ora-2p5", "muse15meta-nvfp4", "muse15ac-gsqiq2xxss", "nvfp4",
+        # nemo-q4-gt-max and muse15ora-2p5 left the kept set 2026-12-31 ~08:20 (DROP_1231_ROWS)
+        for kept in ("nemogsq-iq2xxs-max", "muse15gsq-iq3s", "muse15ora-2p5v2", "muse15meta-nvfp4", "muse15ac-gsqiq2xxss", "nvfp4",
                      "qwen4ud35-q4kxl", "dsf-q2kxl-max", "hy41acu-adq5q4", "puli15"):
             self.assertNotIn(kept, q.TIED_1228_ROWS)
             self.assertNotIn(kept, off)

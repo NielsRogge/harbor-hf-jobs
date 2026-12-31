@@ -14,6 +14,17 @@
 #   TABBY_CACHE_MODE KV cache precision (default FP16, as llama.cpp's f16 cache)
 #   TABBY_DRAFT_MODE speculative decoding: disabled (default) | mtp | ngram
 #   TABBY_REF        TabbyAPI commit (default: pinned below)
+#   EXL3_WHEEL       exllamav3 wheel URL (default: the 1.7.4 release wheel pinned below); a row whose quant needs a newer
+#                    ExLlamaV3 sets its own release wheel
+#   EXL3_WHEEL_SHA256  sha256 of EXL3_WHEEL: when set, the wheel is downloaded and checked before it is installed
+#   EXL3_REVISION    commit of EXL3_MODEL to download (default: the repo's default branch)
+#   EXL3_SUBDIR      folder of EXL3_MODEL that holds the EXL3 weights, e.g. exllamav3 (default: the repo root): only that
+#                    folder is downloaded, and TabbyAPI loads it (model_name <repo name>/<folder>)
+#   TABBY_SAMPLING   space-separated key=value sampling defaults that replace the ones below, e.g.
+#                    "temperature=1.0 top_p=0.95 top_k=64 min_p=0.0" (keys: temperature top_p top_k min_p
+#                    repetition_penalty); a request's own values still win
+#   TABBY_PREBENCH_ARGS  run scripts/bench_openai.py with these options (e.g. "--concurrency|1,4") against the server
+#                    before the benchmark ("|" separates words), as LLAMA_PREBENCH_ARGS in serve_llama.sh
 # Sampling defaults to Qwen's thinking-mode recommendation (the quant's generation_config.json too),
 # the same as serve_llama.sh; a request's own values win. LLAMA_BENCH=1 runs LLAMA_BENCH_SCRIPT
 # (e.g. scripts/probe_chat.py or scripts/bench_openai.py) with --url instead of a benchmark.
@@ -27,8 +38,13 @@ EXL3_WHEEL="${EXL3_WHEEL:-https://github.com/turboderp-org/exllamav3/releases/do
 EXL3_TEMPLATE="${EXL3_TEMPLATE:-Qwen/Qwen4-35B-A3B:tokenizer-compat/chat_template.jinja}"
 MODEL_DIR="${MODEL_DIR:-/models}"
 NAME="$(basename "$EXL3_MODEL")"
+SUBDIR="${EXL3_SUBDIR:-}"
+SUBDIR="${SUBDIR#/}"; SUBDIR="${SUBDIR%/}"
+[[ "$SUBDIR" != *..* ]] || { echo "EXL3_SUBDIR=$EXL3_SUBDIR: no '..'"; exit 1; }
+MODEL_NAME="$NAME${SUBDIR:+/$SUBDIR}"   # TabbyAPI loads model_dir/model_name
+WEIGHTS="$MODEL_DIR/$MODEL_NAME"
 PORT=8080
-TABBY=/opt/tabbyAPI VENV=/opt/tabby-venv
+TABBY="${TABBY_DIR:-/opt/tabbyAPI}" VENV="${TABBY_VENV:-/opt/tabby-venv}"  # overridable for tests
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 t0=$(date +%s)
@@ -37,21 +53,44 @@ git clone -q https://github.com/theroyallab/tabbyAPI "$TABBY" && git -C "$TABBY"
 uv venv -q -p python3.12 "$VENV"
 VIRTUAL_ENV="$VENV" uv pip install -q torch==2.9.0 --index-url https://download.pytorch.org/whl/cu128
 # The rest of TabbyAPI's dependencies (pyproject's base list), then its Linux cu12 extras.
-VIRTUAL_ENV="$VENV" uv pip install -q torch==2.9.0 "$EXL3_WHEEL" triton "flash-linear-attention>=0.5.0" \
+WHEEL="$EXL3_WHEEL"
+if [[ -n "${EXL3_WHEEL_SHA256:-}" ]]; then
+  WHEEL="/tmp/$(basename "${EXL3_WHEEL%%\?*}")"
+  WHEEL="${WHEEL//%2B/+}"
+  curl -fsSL --retry 3 -o "$WHEEL" "$EXL3_WHEEL"
+  echo "$EXL3_WHEEL_SHA256  $WHEEL" | sha256sum -c - || { echo "exllamav3 wheel sha256 mismatch"; exit 1; }
+fi
+VIRTUAL_ENV="$VENV" uv pip install -q torch==2.9.0 "$WHEEL" triton "flash-linear-attention>=0.5.0" \
   --extra-index-url https://download.pytorch.org/whl/cu128 \
   -r <(python3 -c "import tomllib; print('\n'.join(tomllib.load(open('$TABBY/pyproject.toml','rb'))['project']['dependencies']))")
 "$VENV/bin/python" -c "import torch, exllamav3, importlib.metadata as m; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'exllamav3', m.version('exllamav3'), torch.cuda.get_device_name(0))"
 echo "Installed in $(( $(date +%s) - t0 ))s"
 
-echo "Downloading $EXL3_MODEL"
+echo "Downloading $EXL3_MODEL${EXL3_REVISION:+ @ ${EXL3_REVISION:0:10}}${SUBDIR:+ ($SUBDIR/ only)}"
 t0=$(date +%s)
-hf download "$EXL3_MODEL" --local-dir "$MODEL_DIR/$NAME" --exclude "assets/*" >/dev/null
-if [[ ! -e "$MODEL_DIR/$NAME/chat_template.jinja" ]] && ! grep -q '"chat_template"' "$MODEL_DIR/$NAME/tokenizer_config.json" 2>/dev/null; then
+DL_ARGS=(--local-dir "$MODEL_DIR/$NAME")
+[[ -n "${EXL3_REVISION:-}" ]] && DL_ARGS+=(--revision "$EXL3_REVISION")
+if [[ -n "$SUBDIR" ]]; then DL_ARGS+=(--include "$SUBDIR/*"); else DL_ARGS+=(--exclude "assets/*"); fi
+hf download "$EXL3_MODEL" "${DL_ARGS[@]}" >/dev/null
+[[ -e "$WEIGHTS/config.json" ]] || { echo "No config.json in $WEIGHTS"; ls -la "$MODEL_DIR/$NAME"; exit 1; }
+if [[ ! -e "$WEIGHTS/chat_template.jinja" ]] && ! grep -q '"chat_template"' "$WEIGHTS/tokenizer_config.json" 2>/dev/null; then
   hf download "${EXL3_TEMPLATE%%:*}" "${EXL3_TEMPLATE#*:}" --local-dir /tmp/template >/dev/null
-  cp "/tmp/template/${EXL3_TEMPLATE#*:}" "$MODEL_DIR/$NAME/chat_template.jinja"
+  cp "/tmp/template/${EXL3_TEMPLATE#*:}" "$WEIGHTS/chat_template.jinja"
   echo "Chat template: $EXL3_TEMPLATE"
 fi
-echo "Model: $MODEL_DIR/$NAME ($(du -sh "$MODEL_DIR/$NAME" | cut -f1), $(( $(date +%s) - t0 ))s)"
+echo "Model: $WEIGHTS ($(du -sh "$WEIGHTS" | cut -f1), $(( $(date +%s) - t0 ))s)"
+export MODEL_REVISION_FILE=/tmp/model_revision.json
+python3 "$REPO_ROOT/scripts/gguf_revision.py" record "$EXL3_MODEL" "${EXL3_REVISION:-}" "$MODEL_DIR/$NAME" "$MODEL_REVISION_FILE" || true
+
+# Sampling defaults (TabbyAPI override_preset, force false): Qwen's thinking-mode recommendation unless TABBY_SAMPLING sets
+# other values.
+declare -A SAMPLING=([temperature]=1.0 [top_p]=0.95 [top_k]=20 [min_p]=0.0 [repetition_penalty]=1.0)
+for kv in ${TABBY_SAMPLING:-}; do
+  k="${kv%%=*}" v="${kv#*=}"
+  [[ -n "${SAMPLING[$k]+x}" && "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "TABBY_SAMPLING: bad entry $kv"; exit 1; }
+  SAMPLING[$k]="$v"
+done
+echo "Sampling: temperature=${SAMPLING[temperature]} top_p=${SAMPLING[top_p]} top_k=${SAMPLING[top_k]} min_p=${SAMPLING[min_p]} repetition_penalty=${SAMPLING[repetition_penalty]}"
 
 # With SERVE_EXPOSED (set by launch_job.sh for agents that run in the sandboxes, e.g.
 # mini-swe-agent), listen on all interfaces so the job's exposed port reaches the server.
@@ -78,7 +117,7 @@ logging:
   log_live_status: false
 model:
   model_dir: $MODEL_DIR
-  model_name: $NAME
+  model_name: $MODEL_NAME
   backend: exllamav3
   max_seq_len: $CTX
   cache_size: $((CTX * PARALLEL))
@@ -90,11 +129,11 @@ draft_model:
   draft_mode: ${TABBY_DRAFT_MODE:-disabled}
 sampling:
   override_preset:
-  temperature: {override: 1.0, force: false}
-  top_p: {override: 0.95, force: false}
-  top_k: {override: 20, force: false}
-  min_p: {override: 0.0, force: false}
-  repetition_penalty: {override: 1.0, force: false}
+  temperature: {override: ${SAMPLING[temperature]}, force: false}
+  top_p: {override: ${SAMPLING[top_p]}, force: false}
+  top_k: {override: ${SAMPLING[top_k]}, force: false}
+  min_p: {override: ${SAMPLING[min_p]}, force: false}
+  repetition_penalty: {override: ${SAMPLING[repetition_penalty]}, force: false}
 YAML
 
 LOG=/tmp/tabby-server.log
@@ -133,6 +172,14 @@ metrics_loop() {
   done
 }
 metrics_loop &
+
+if [[ -n "${TABBY_PREBENCH_ARGS:-}" ]]; then
+  echo "--- bench_openai.py before the benchmark: $TABBY_PREBENCH_ARGS ---"
+  # shellcheck disable=SC2046
+  timeout 2h python3 "$REPO_ROOT/scripts/bench_openai.py" --url "http://127.0.0.1:$PORT" \
+    $(tr '|' ' ' <<<"$TABBY_PREBENCH_ARGS") || echo "bench_openai.py failed (exit $?); running the benchmark anyway"
+  nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader || true
+fi
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$EXL3_MODEL" PROVIDER=tabbyapi
 status=0

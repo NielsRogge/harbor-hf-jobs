@@ -29,6 +29,12 @@ FIXED_SOURCES = {
 if os.environ.get("VERIFY_FIXED_SOURCES"):  # "id:name,id:name"
     FIXED_SOURCES = dict(x.split(":", 1) for x in os.environ["VERIFY_FIXED_SOURCES"].split(","))
 N_SOURCES = 4
+# Diagnostic suites: runs no board or index reads (PerceptionBench pilot, user 2026-12-31 ~08:50 UTC: "Fifth code source, at
+# the front of the queue"). One extra dry source may carry them, and only them, at its own GIT_REF (1.3: N_SOURCES + 1 then).
+# The worth-running and queue-order checks (2.1, 2.2, 2.7, 2.8) skip their specs; their results go to private OpenEvals
+# datasets, never to a board. Scored nowhere in this repo.
+DIAGNOSTIC_SUITES = r"^pb-"
+N_DIAGNOSTIC_SOURCES = 1  # at most this many extra dry sources, each with diagnostic suites only
 QUEUE_DEPTH_H = 8.0  # hours of launchable work per GPU kind at the full cap (PLAN 2026-12-27 09:08 "QUEUE DEPTH")
 # Approved fillers when the queue runs dry (AGENTS.md "Use all allowed compute"; PLAN 2026-12-25 22:00, 2026-12-27 09:08).
 FILLERS = (
@@ -62,8 +68,8 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
                   "muse15ac-iq2xxsrm", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nanb43-bf16v", "flint-q4", "puli15")
 # 3-attempt coverage of the rows shown by default (user 2026-12-30 ~22:15; scripts/queue_suites.py COV3_*; tests keep these equal
 # to the suites' rows): the rows added 2026-12-30, and every row with TB 4.1 attempts 2-3 queued.
-COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s")
-COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s", "muse15ora-1p9or")
+COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
 # once it does). Their per-row GPU-hours above GPU_HOURS_ASK are user-approved (2.7: INFO).
@@ -115,6 +121,10 @@ TOP30_EXCEPTIONS = {
     **{f"rep{a}cov3-tb41-pi": COV3_TB41_ROWS for a in (2, 3)},
     **{f"rep{a}apiq4-{b}-pi": ("api-qwen4-xhigh2",) for a in (2, 3) for b in ("deepswe", "tb21")},
     "rep2cov3-deepswe-pi-fix": ("hy41acu-adq5q4", "puli15"),  # DeepSWE attempt-2 fixes (108 and 109 of 113 graded)
+    # DeepSWE fixes of kept rows' short attempts (2026-12-31 00:38 check; scripts/queue_suites.py DS_FIX_1231).
+    "ora2-deepswe-pi-fix": ("muse15ora-2p5v2",), "rep3kept-deepswe-pi-fix": ("flint-q4",), "rep2kept-deepswe-pi-fix": ("nanb43-bf16v",),
+    # TB 2.1 fixes of kept rows' short later attempts (2026-12-31 03:38 check; scripts/queue_suites.py TB21_FIX_1231).
+    "rep2kept-tb21-pi-fix": ("flint-q4", "qwen4ud35-iq3s"), "rep3kept-tb21-pi-fix": ("lfm3-qadq40",),
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
@@ -172,8 +182,10 @@ NEW1229_ROWS = {k: "new row: user request 2026-12-29 ~18:15" for k in ("hy41gsq-
 NEW1229_SUITES = ("ab-pi-new1229",)
 # Ora 2.5bpw v2 (user request 2026-12-30 ~17:30, Space discussion #125; scripts/queue_suites.py ORA2_ROWS): its AutomationBench
 # attempt 1 (ab-pi-ora2) is user-approved while it is unranked (2.2). Tier "ora2" comes right after "ud35" in QUEUE_ORDER.
-ORA2_ROWS = {"muse15ora-2p5v2": "Ora 2.5bpw v2 (file replaced 2026-12-28): user request 2026-12-30 ~17:30, discussion #125"}
-ORA2_SUITES = ("ab-pi-ora2",)
+ORA2_ROWS = {"muse15ora-2p5v2": "Ora 2.5bpw v2 (file replaced 2026-12-28): user request 2026-12-30 ~17:30, discussion #125",
+             # Ora 1.9bpw-OR EXL3 (scripts/queue_suites.py ORA19_ROWS): its attempt 1 (ab-pi-ora19) too, tier "ora2".
+             "muse15ora-1p9or": "Ora 1.9bpw-OR EXL3: user request 2026-12-30, TabbyAPI build approved 2026-12-31 ~08:30"}
+ORA2_SUITES = ("ab-pi-ora2", "ab-pi-ora19")
 # Two new local rows (user request 2026-12-30 ~17:50: "We can queue the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs";
 # scripts/queue_suites.py NFG_ROWS): their AutomationBench attempt 1 (ab-pi-nfg) is user-approved while they are unranked
 # (2.2). Tier "nfg" comes right after "ora2" in QUEUE_ORDER.
@@ -227,7 +239,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
-               ("ora2", r"^(ora2-(deepswe|tb21)-pi|ab-pi-ora2)$"),
+               ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
                ("nfg", r"^(nfg-(deepswe|tb21)-pi|ab-pi-nfg)$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
@@ -299,8 +311,12 @@ ENGINE_RULES = (
     (r"^nemo(-q\d-gt|gsq-)", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build", "NemoChonk needs the newer llama.cpp build"),
     (r"^nemoflash-", "LLAMA_BUILD_REPO", "llama-cpp-nemochonk-build",
      "NemoChonk-Flash GGUF needs llama.cpp PRs #35028 + #35052 (the NemoChonk build, b13464), not the image's b13119"),
+    (r"^nemoflash-", "LLAMA_BUILD_FILE", "28c8a81-li8head",
+     "NemoChonk-Flash's 8-head lightning indexer needs the patched b13464 build (else CPU fallback, ~3 tok/s)"),
     (r"^glm54", "LLAMA_BUILD_REPO", "llama-cpp-glm54-build", "GLM-5.4 GGUF needs llama.cpp with GLM Loop (PR #35707)"),
     (r"^giga4-", "LLAMA_BUILD_REPO", "llama-cpp-gigachat4-build", "GigaChat4 needs its llama.cpp build"),
+    (r"^muse15ora-1p9or", "EXL3_WHEEL", "/v1.7.6/", "Ora 1.9bpw-OR's EXL3 file is quantization_config 1.7.6: ExLlamaV3 1.7.6"),
+    (r"^muse15ora-1p9or", "EXL3_SUBDIR", "exllamav3", "Ora 1.9bpw-OR: ExLlamaV3 reads only the exllamav3/ checkpoint"),
 )
 # (row regex, env key, regex that must NOT match, why)
 ENGINE_FORBID = (
@@ -310,7 +326,8 @@ FERMION = {"version": "0.3.37", "FERMION_TOOL_ARGS_REPAIR": "0", "FERMION_TOOL_L
 # Env keys that pin the engine; a running job should match models.yaml on these (drift = WARN).
 ENGINE_KEYS = ("GGUF_REPO", "GGUF_QUANT", "GGUF_REVISION", "LLAMA_BUILD_REPO", "LLAMA_BUILD_FILE", "LLAMA_CHAT_TEMPLATE",
                "LLAMA_SAMPLING", "VLLM_MODEL", "VLLM_REVISION", "VLLM_IMAGE", "VLLM_GIT_REF", "VLLM_ARGS", "VLLM_TOOL_PARSER",
-               "EXL3_MODEL", "FERMION_MODEL", "FERMION_VERSION", "REASONING_EFFORT", "REASONING_HISTORY")
+               "EXL3_MODEL", "EXL3_REVISION", "EXL3_SUBDIR", "EXL3_WHEEL", "TABBY_REF", "TABBY_SAMPLING", "FERMION_MODEL",
+               "FERMION_VERSION", "REASONING_EFFORT", "REASONING_HISTORY")
 SAMPLING_RE = r"--temp\b|temperature|LLAMA_SAMPLING|top_p|--top-p"
 # Rows that set no sampling flags, whose engine default was checked against the model card (verify 3.3 accepts them;
 # models.yaml has no sampling field, so each row there carries a comment pointing here). Pi sends no sampling

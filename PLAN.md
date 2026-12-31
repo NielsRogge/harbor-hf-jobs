@@ -14,28 +14,55 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-30 ~22:10 UTC)
+## Current state (as of 2026-12-31 ~10:30 UTC)
 
-- **Controller**: **6b357e0196fdc27e8a619be0** (since ~21:57 12-30, adds the prov1230 suites of PR #385 to 6b3566bc (20:17-21:56), which carries fill1230 (#380), Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376)) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
-  60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_prov1230_1230_run.sh`, which runs `$S/swap_prov1230_1230.sh` (S = the scratchpad; copies of swap_fill1230_1230* + the five prov1230 suites of PR #385, row tasks `$S/row_tasks_prov1230.json`, fix tasks `$S/prov1230/nvfp4x_deepswe_fix.json`; swapped 21:56, all post checks pass). Build the next swap on copies of it with every check kept
-  ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376; "prefix
-  rep3-deepswe-pi__puli15-" was removed 22:05, folded into OFF_KEYS by PR #385), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
-  controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
-  (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
-- **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
+- **Controller**: **6b3629d796fdc27e8a635a97** (since ~10:09 12-31; main's code at b16e7df (past #406, #409, #410, #412, #413);
+  adds muse15ora-1p9or (Ora 1.9bpw-OR EXL3, PR #409: `ora19-deepswe-pi`, `ora19-tb21-pi`, `ab-pi-ora19` in the ora2 tier, plus its
+  cov3 attempts 2-3 and TB 4.1 attempts 1-3) and drops nemo-q4-gt-max from the cov3 TB 4.1 suites (#406; its two running jobs
+  left to finish) to 6b361dc496fdc27e8a633820 (09:18-10:09), which had **five sources**: the PerceptionBench dry source
+  **6b3615db8ed4b5948fa0116a** (`pb-qwen4`, PR #375's a136791, 3 specs, priority; user ~08:50 "Fifth code source, at the front of
+  the queue"), then 6b2be735, the main dry 6b361d958ed4b5948fa02a39, 6b2c399f, 6b2d55f0; main's code pinned at f3b72d37 (main
+  before PR #406), the same queue as 6b35e881 (05:31-09:17), which added the three TB 2.1 fixes of PR #403
+  (`rep2kept-tb21-pi-fix`, `rep3kept-tb21-pi-fix`) and defers gemma426-q4kxl's DeepSWE attempts 2-3 (`queue_suites.DEFER_KEYS`)
+  to 6b35cf32 (03:43-05:30), which added the Sabi-Noema Q8_0 AutomationBench attempt-3 fix,
+  `ab-pi-rep3-fix__sabi15-q8-1..6`, to 6b35bb77 (02:19-03:42), which added the three DeepSWE fix suites of PR #397 to 6b35ad79
+  (01:19-02:18), which rebuilt the nemoflash-mxfp4 specs on the li8head llama.cpp build of PR #393; both carry everything of
+  6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
+  (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
+  `hf jobs ps --namespace huggingface --limit 0`.
+- **Newest swap script**: `$S/swap_ora19_1231_run.sh` (runs `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
+  check kept, the same five recover sources (pb dry source first), main's code at the newest main instead of pbq4's f3b72d3 pin
+  (the guard allows later commits that touch only PLAN.md, docs/, tests/ or the board / page builders), the legacy TIED_1228
+  row count 32 -> 34 (#406), the cov3 counts 117 -> 130 specs and 10 -> 12 DeepSWE rows, the ora19 build lines
+  (`ROW_TASKS=$S/ora19/row_tasks_ora19.json`; the cov3 DeepSWE line reads `$S/ora19/row_tasks_cov3.json`), ora19 checks before
+  the submit and after it), built from `$S/ora19/mkswap_ora19.py` on top of the pbq4 scripts (S = the scratchpad). Build the next
+  swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)). Before it:
+  `$S/swap_pbq4_1231_run.sh` (runs `$S/swap_pbq4_1231.sh`; copies of `swap_tb21g_1231*` that recover
+  FIVE sources, the pb dry source 6b3615db first, and pin main's code at f3b72d37, see the 09:45 note), on top of
+  `$S/swap_tb21g_1231_run.sh` (`$S/tb21g/mkswap_tb21g.py`, `$S/sabi3/mkswap_sabi3.py`; S = the scratchpad). Keep the pb dry
+  source in every recover until its three jobs have ended.
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
+  "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
+  source retires; "row nemo-q4-gt-max" and "row muse15ora-2p5", the user's v0.3-launch drops of 2026-12-31 ~08:20, ACKed by
+  6b35e881 at rev 8f25284b: fold them into `OFF_KEYS` at the next rebuild; "row nemoflash-mxfp4" was removed 01:37). The controller ACKs each
+  revision with `QUEUE_ACK`; priority overrides in `queues/<controller id>.json` (`scripts/queue_control.py priority ...`).
+  The pb-qwen4 priority is in the pb dry source's own manifest (no override), so later swaps keep it as long as they recover
+  that source. Signed additions stay off (no signing key); adding work means a rebuild and a swap.
+- **Publishing the Space**: from the live files at the current head with `parent_commit`; index.json is v0.3 now (pin the
+  AutomationBench revision with `--ab-revision` and note it; the 08:55 note says why); restore GigaChat's hand-set
   `unscored_tasks`; `scripts/space_memory_check.py` and `page_check.js` before and after. A new index.json also rebuilds
   speed.json from it in the same commit (build_speed_json unhides a published index itself). When the new index promotes an effort
   twin, re-hide results.json and speed.json with the new index's keys (hidden.INDEX_LINKED; the 21:38 note):
   `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`.
 - **Caps**: H200 <= 50 and RTX PRO 6000 <= 15 GPUs, both a ceiling and a target (AGENTS.md).
-- **Index**: v0.2 live = (DeepSWE + TB 2.1) / 2. v0.3 = (DeepSWE + TB 2.1 + AutomationBench) / 3 goes live once, ~2026-12-31,
-  only after the user confirms ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md)). Launch conditions:
-  - (a) every ranked v0.3 row has its AutomationBench attempts 2-3 (the per-domain split jobs; ETA ~Dec 31 morning);
-  - (b) the DeepSeek-V4.1-Flash max rows ranked: all three are (dsf-iq1s-max since 2026-12-30 15:38, provisional with 1 AB attempt);
-  - (c) Sabi-Noema Q8_0's AutomationBench attempt 1 complete: done (on the AB board since 2026-12-30 15:38).
+- **Index**: **v0.3 is LIVE** (since 2026-12-31 ~08:55 UTC, Space commit 07abbd13): (DeepSWE + TB 2.1 + AutomationBench) / 3,
+  equal weights, run-to-run intervals; 26 ranked rows. Built with `scripts/build_index_json.py --version v0.3` (which now hides
+  rows as v0.2 did, PR #406) and `harbor_hf.ties`; the next publish rebuilds v0.3 the same way
+  ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6). the methodology page is one generated v0.3 document
+  (`scripts/space_methodology_v03.py`, 2026-12-31 ~10:05 note; v0.2 only in its version history);
+  rolling back = uploading the v0.2 index.json and ties.json of Space e1d796fd. User decisions at launch: launch with Sabi-Noema
+  Q8_0 at 2 AutomationBench attempts; Gemma 4 31B UD-IQ3_XXS hidden in v0.3; old Ora 2.5bpw and NemoChonk UD-Q4_K_XL max dropped
+  (`queue_suites.DROP_1231_ROWS`); job 6b34010c not cancelled (it had already finished, see the 2026-12-31 ~08:55 note).
 - **Paused / held**: PLE (user 2026-12-18); AUTO_RERUN off (user's call to turn on); paid API runs need the
   user's approval and a budget.
 
@@ -51,14 +78,17 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 ## Open decisions waiting for the user
 
-- **Index v0.3 go-live**: the user's explicit go, ~Dec 31, once conditions (a)-(c) above hold. Nothing publishes v0.3 before.
+- Decided 2026-12-31 ~08:15 / ~08:20: **index v0.3 launched** (user: "Launch v0.3 now, hide Gemma IQ3_XXS, cancel the job";
+  "Hide the old Ora row and drop NemoChonk Q4"). Sabi-Noema Q8_0 stays at 2 AutomationBench attempts until its attempt 3 is
+  300/300.
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
   approved ~$0.30 fix covered 3 tasks; a 4-5 task fix (~$0.50-0.70) needs the orchestrator's OK.
-- **Gemma 4 DeepSWE**: the low score is real (11:08 diagnosis); optional 8-task A/B on UD-Q4_K_XL with a newer llama.cpp build.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
+- Decided 2026-12-30 ~22:15: **TB 4.1 has 3 attempts for every row shown by default** (user: "Yes, queue it all"; rule in
+  docs/LEADERBOARD_RULES.md section 1, PR #389). Rows deferred by the low-score rule stay excluded.
 
 ## Notes (newest last)
 
@@ -811,3 +841,417 @@ still wait while new models are paused.
 - Keep-rule report (for the user; nothing dropped):
   - New candidate: nemo-q4-gt-max (53.4 GB) is not better than nemogsq-iq2xxs-max (28.1 GB): index +2.71 [-1.20, +6.60].
   - Also listed: muse15gsq-iq3s vs muse15ora-2p5, +0.20 [-3.14, +3.42].
+
+### 2026-12-31 ~00:40 UTC: coverage3 (3 attempts on all four benchmarks for every row shown by default), controllers 6b35987c then 6b35a362 (helper)
+
+- User ~22:15: "Yes, queue it all including the Qwen4 repeats". Changes: TB 4.1 now has 3 attempts for every row shown by default
+  (docs/LEADERBOARD_RULES.md section 1, build and verify updated, PR #389); low-score deferrals stay. PRs #389, #391 (short
+  TB 4.1 attempt-2 fixes after #387's 48-of-50 repeat rule) and #392 (verify 1.6: qwen4ud35-iq2xs TB 4.1 attempt 1 cut at 46/50).
+- Swaps: 23:49 -> **6b35987c** (cov3 + the Sabi AutomationBench attempt-2 fix), 00:36 -> **6b35a362** (+ ud35-tb41-res-fix). Both
+  READY, sources retired, one controller, QUEUE_ACK, request ~193 KiB, all post checks pass. The 21:57 controller's priority
+  override `fill1230-tb41-pi__dsf-q2kxl-max` (set 23:36 by another session) carries over; the post checks allow it.
+- Specs added (verify GPU-h estimates):
+  - fix tier: `rep2cov3-deepswe-pi-fix` (hy41acu-adq5q4 and puli15 DeepSWE attempt-2 fixes), 2 specs, ~4 H200-h; Sabi
+    `ab-pi-rep2-fix` keys sabi15-q8-1..6 (64 tasks, ~16 H200-h);
+  - cov3a: DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of nemoflash-mxfp4, gemma426-q4kxl and muse15ora-2p5v2 (TB 2.1 attempt 3 only
+    for it), after prov1230 and before new1229: 33 specs, ~264 H200-h + ~229 RTX-h;
+  - cov3gsq: the same for the two Hy4.1-flash GSQ rows, after their attempt 1 (new1229): 40 specs, ~305 RTX-h;
+  - cov3b: TB 4.1 last (attempt 1 for the rows without one, attempts 2-3 at top effort, 4 fixes of short finished attempts, one
+    built deferred because its row is deferred low on TB 4.1): 42 specs, ~524 H200-h + ~587 RTX-h;
+  - TB 4.1 stage: `ud35-tb41-res-fix` (4 tasks, ~2 RTX-h).
+- There is no job-dependency mechanism. A row's attempts 2-3 (and new rows' TB 4.1, before their TB 2.1 >= 20% is known) can start
+  before its attempt 1 ends; accepted.
+- Qwen4 (API, xhigh), launched by hand on CPU from main: DeepSWE attempts 2-3 (rep2/rep3-deepswe-pi-...-1..4), TB 2.1
+  attempts 2-3, and TB 4.1 fixes of attempts 2 (47/50) and 3 (46/50). Job ids are in `$S/cov3/api_jobs.json`. Spend at 00:55:
+  $25.98 (`$S/cov3/spend.py`, plan250 method), under the $40 cap; TB 2.1 attempt 3 and one fix were still running.
+- Left out: Inkling / GLM-5.4 API work (not approved); TB 4.1 for rows deferred low or whose high twins are deferred (nvfp4-xhigh,
+  inkling-q4-xhigh); muse15ora-1p9or (no GGUF).
+- Gemma 4 DeepSWE A/B: **declined by the user** ("I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another run on
+  it"). Removed from Open decisions; not queued.
+- nemoflash-mxfp4: held by the stop entry, which stays. PR #393 (eac6113) is merged after these swaps, so its specs still carry the
+  old GIT_REF. The next swap must rebuild at eac6113 or later before `stop_list.py remove --row nemoflash-mxfp4`.
+- Queue after (GPU-h estimates): H200 ~568 runnable + ~537 held (nemoflash) + ~27 deferred pending, ~559 live; RTX ~1,760 pending,
+  ~244 live. Drain: H200 ~1 day at 50 GPUs; RTX ~4.9 days at 15 GPUs (the bottleneck).
+
+### 2026-12-31 00:38 UTC check (helper; Space 5c68cc29 + AutomationBench board 06a947fc; controller 6b35a362)
+
+- Verify at 00:40: PASS 17, WARN 6, FAIL 1.
+  - H200 50/50, RTX PRO 6000 15/15. Busy slots 185/244 (76%). One controller (6b35a362, from the coverage3 helper's ud35fix swap at
+    00:36), QUEUE_ACK current. No idle jobs, no orphaned sandboxes. Queue: H200 11.4 h, RTX 117.4 h, combined 35.8 h.
+  - FAIL 3.4: the known off-branch GIT_REF, plus one h200x2 job at ef0d712 (6b35a3e1, branch `probe-nemoflash-local`): the
+    NemoChonk-Flash engine-fix helper's probe. It also explains the 3.2 WARN (row '' not in models.yaml) and the 3.1 / 1.8 INFOs.
+  - WARN 2.6 (slow serving): Hy4.1 Uncensored (5.6-12.8 tok/s), Sabi AutomationBench (5.2), the DeepSeek max AutomationBench repeats
+    (18.7-19.3). WARN 3.10: nvfp4 (#17) is provisional (its xhigh twin is queued in prov1230).
+- Low scan: nothing deferrable, so no cancellations. nfg-deepswe-pi__gemma426-q4kxl is at 0 of 18 scored after ~2.5 h (the rule
+  applies at 57).
+- PUBLISHED Space 5c68cc29 (parent 958613f0; flow `$S/c0038_1231/p`):
+  - Index v0.2: Qwen4 FP8 (API, xhigh) DeepSWE attempts 2-3 and TB 2.1 attempt 2 counted, 64.45 -> 63.80 (#15). Qwen4 UD3.5
+    Q4_K_XL DeepSWE attempt 3 counted, 63.95 -> 63.60 (#16). Ranks unchanged.
+  - TB 4.1: Qwen4 FP8 (API, xhigh) 12.0 -> 13.3 over 3 attempts (attempts 2-3 reach 48/50 with their fixes).
+  - ties.json and speed.json rebuilt. Memory guard ok. verify --only setup: 3.8 PASS. page_check and label_overlap ok on the live
+    page; the known frontierTokens hover for Qwen4 FP8 (API, xhigh) is still unconfirmed.
+  - Publishing step learned: run `rehide.py` (and speed.sh) with `EFFORT_LABELS=1`. Without it the DeepSWE board's Pi names
+    don't match the queue keys, and about 120 hidden rows come back out. Caught before publishing.
+- AutomationBench board republished (06a947fc), together with the 21:38 change: it adds the Ora 2.5bpw v2 row (its two v2-file
+  runs, PR #385) and the filter-hidden Gemma 4 31B UD-IQ3_XXS row (attempt 1 done 00:00). check_ab.js all ok, local and live.
+- Not published, and why:
+  - **Ora 2.5bpw v2** (muse15ora-2p5v2): DeepSWE attempt 1 (ora2-deepswe-pi 1..4, ended 23:43) has 109/113 graded, 1 short of
+    110. The 4 tasks have no trial result: go-critic-doc-link-checker, gql-incremental-graphql-delivery,
+    obsidian-linter-scoped-ignore-markers and pebble-durability-wait-apis. No fix suite is queued. Its TB 2.1 attempt 2
+    (ora2-tb21-pi) is still running.
+  - Gemma 4 26B-A4B: DeepSWE and TB 2.1 attempt 1 still running.
+  - nemoflash-mxfp4: held (stop list).
+- Short repeat attempts with no fix queued. Each attempt is left out of the index until it reaches 110/113:
+  - Flint v1.1 UD-Q4_K_XL DeepSWE attempt 3: 106/113 (7 tasks).
+  - Nanbeige4.3-3B BF16 DeepSWE attempt 2: 105/113 (8 tasks).
+  - Task lists: `$S/c0038_1231/ds_fix_tasks.json`.
+  - These and the Ora v2 fix need a rebuild and a swap; left to the orchestrator.
+- v0.3 private preview `$S/c0038_1231/preview/` (top20_diff.txt vs c2138_1230). 28 ranked.
+  - DeepSeek UD-Q2_K_XL (max) now has 3 AutomationBench attempts: 75.73 -> 75.43, #2 -> #3. Mistral 5 Flash Preview moves to #2.
+  - DeepSeek GSQ-RCO IQ1_M (max) has 3 AutomationBench attempts: 66.90 -> 67.57, #11 -> #10.
+  - Gemma 4 31B UD-IQ3_XXS enters at #27 (1 AutomationBench attempt). It is filter-hidden, so the publish step moves it to
+    hidden_rows, as in v0.2.
+- Keep rule: unchanged. nemo-q4-gt-max vs nemogsq-iq2xxs-max (+2.71 [-1.20, +6.60]) and muse15gsq-iq3s vs muse15ora-2p5 (+0.20).
+
+### 2026-12-31 ~02:45 UTC: NemoChonk-Flash engine fix live, three DeepSWE fixes queued; controllers 6b35ad79 then 6b35bb77 (helper)
+
+- PR #395: `stop_list.py cancel --sandboxes` also finds sandboxes from `HF sandbox ready: <id>` log lines, limited to active
+  sandbox jobs. DeepSWE logs print only that line, so the old trial-name match found 0 of 12 sandboxes for the cancelled
+  nemoflash parts.
+- Swap 01:18 -> **6b35ad7996fdc27e8a623a58** (`$S/swap_nfgfix_1231_run.sh`). A rebuild at 27c1268 (after PR #393, eac6113) put all
+  21 nemoflash-mxfp4 specs (nfg 6, cov3a 12, cov3b 3) on `llama-server-nemochonk-28c8a81-li8head-sm80-90-120.tgz`. The nfg
+  check's build-file assertion now expects that file, and a new check asserts the build and `GIT_REF >= eac6113` before submit and
+  after the swap.
+  - Checks passed: READY 282, "Sources retired", QUEUE_ACK, one controller, request ~194 KiB.
+  - 60 of 61 running jobs kept their ids; the other one ended. No relaunches.
+  - H200 50/50, RTX 15/15.
+  - At 01:37, `stop_list.py remove --row nemoflash-mxfp4`, ACKed at rev 6624783c. The 21 specs became pending in their tiers.
+- PR #397: DeepSWE fixes for three kept rows. Each is in the fix tier and uses the same serving as the attempt it completes.
+  `FIX_TASKS` is `$S/nffix/ds_fix_1231.json`.
+  - `ora2-deepswe-pi-fix`: muse15ora-2p5v2 attempt 1, 4 tasks; job `ora2-deepswe-pi-muse15ora-2p5v2-fix`. It blocks publishing
+    the row.
+  - `rep3kept-deepswe-pi-fix`: flint-q4 attempt 3, 7 tasks; job `rep3-deepswe-pi-flint-q4-fix`.
+  - `rep2kept-deepswe-pi-fix`: nanb43-bf16v attempt 2, 8 tasks; job `rep2-deepswe-pi-nanb43-bf16v-fix`.
+- Swap 02:18 -> **6b35bb7796fdc27e8a6257a3** (`$S/swap_dsfix_1231_run.sh`).
+  - Checks passed: READY 282, "Sources retired", QUEUE_ACK at 6624783c, one controller, request ~194 KiB.
+  - 55 of 62 running jobs kept their ids; the other 7 ended normally. No relaunches or duplicates.
+  - H200 50/50, RTX 15/15.
+  - Some checks were relaxed because jobs finished: abdom accepts ab-pi-rep2-dsfgsq-iq1m-max COMPLETED; the ora2 post check
+    skips the Ora fix (the dsfix post check covers it); fill1230 and cov3 accept finished specs (lfm3-qadq40 rep2fill TB 2.1;
+    Sabi AB fix -3 / -4).
+  - The ora2, fill1230 and cov3 post checks failed in the run and were fixed in the script. They and all checks after them
+    then passed against the new controller (`$S/nffix/post_rest*.log`).
+- By ~02:41 all three fixes were live, and the first NemoChonk-Flash spec launched: `nfg-deepswe-pi__nemoflash-mxfp4-1`, h200x2,
+  job 6b35c0b28ed4b5948f9f47c7, li8head build.
+- Queue at ~02:50: 184 specs pending, 61 live. Runnable pending GPU-h: H200 ~1,062 (~21 h at 50), RTX ~1,753 (~4.9 days at 15,
+  the bottleneck). Deferred: H200 ~27.
+
+### 2026-12-31 ~04:20 UTC: Sabi AutomationBench attempt 3 rebuilt from its log, fix queued; controller 6b35cf32 (helper)
+
+- Sabi-Noema 1.5 Q8_0's `ab-pi-rep3` job 6b3320ef hit its 48 h limit (ERROR) at ~02:54 having uploaded no domain. Per the user's
+  "Yes to all" (12-30 ~07:45), `$S/sabi_rebuild/run_after_end.sh 6b3320ef07e612fe866fa66a 3` saved its full log (245 TASK lines)
+  and rebuilt the finished tasks with `scripts/ab_from_log.py`. They went to the private
+  `OpenEvals/automationbench-local-results` as `ab-pi-rep3-sabi15-q8-joblog/attempt-1`.
+  - Rebuilt from the log / never ran, per domain: finance 32 / 18, hr 32 / 18, marketing 43 / 7, operations 49 / 1,
+    sales 45 / 5, support 44 / 6 (245 rebuilt, 55 to rerun).
+- `ab-pi-rep3-fix` rebuilt with `FIX_TASKS=$S/sabi_rebuild/fix_rep3.json`: its earlier rows are unchanged and it adds
+  `sabi15-q8-1..6`, one domain each (jobs `ab-pi-rep3-sabi15-q8-fix-1..6`).
+  - Each uses the row's ab-pi-rep3 spec: h200, N_CONCURRENT 4, JOB_TIMEOUT 24h, fix tier, priority. Estimated ~6 H200 GPU-h.
+  - No repo change was needed: the suite already had the Sabi row and `split_domains`.
+  - The dsfgsq-iq1m-max rep3 hr fix (`ab-pi-rep3-fix__dsfgsq-iq1m-max`, job 6b34c8b3) completed on 12-30, and the original
+    6b33ecf5 completed too. The key stays in the suite but is out of the request, so nothing is duplicated.
+- Swap 03:42 -> **6b35cf328ed4b5948f9f637d** (`$S/swap_sabi3_1231_run.sh`). The new sabi3 checks passed before the submit and after
+  the swap: all six Sabi specs pending, priority, h200.
+  - Checks passed: READY 275, "Sources retired", QUEUE_ACK at 6624783c, one controller, request ~192 KiB.
+  - Running jobs adopted: 61 live at the first cycle, no relaunches.
+  - H200 50/50, RTX 15/15. Stop list unchanged.
+  - Some checks were relaxed, all for specs that ended COMPLETED. The abrep3fix pre-check accepts 6b33ecf5 COMPLETED. The cov3 post
+    check skips `rep2cov3-deepswe-pi-fix__hy41acu-adq5q4` / `__puli15`, the ora2 post check accepts `ab-pi-ora2__muse15ora-2p5v2`, and
+    the dsfix post check skips `ora2-deepswe-pi-fix__muse15ora-2p5v2`. The abrep3fix / abdom checks skip the new Sabi keys, which
+    the sabi3 checks cover.
+  - The ora2 post check failed in the run (the Ora AB spec finished between the submit and the check). After the fix, it and every
+    later check passed against the new controller (`$S/sabi3/post_rest*.log`).
+- The Sabi specs wait for H200 slots (H200 full). Attempt 3 counts in the index once all six fix runs have uploaded
+  (`build_ab_json.fix_runs` reads them from the joblog summary).
+
+### 2026-12-31 03:38 UTC check (helper; Space e1d796fd; controller 6b35cf32 from the Sabi helper's swap at 03:42)
+
+- Verify at 03:39 (controller 6b35bb77 then): PASS 17, WARN 6, FAIL 1 (3.4: the known off-branch GIT_REF only).
+  - H200 50/50, RTX PRO 6000 15/15. Busy slots 181/246 (74%). No idle jobs, no orphaned sandboxes. Queue: H200 20.4 h,
+    RTX 115.7 h, combined 42.4 h.
+  - WARN 2.6 (slow serving, as before): Hy4.1 Uncensored (5.6-12.8 tok/s per request), Sabi AutomationBench (5.2-5.4).
+    WARN 3.2: nfg-deepswe-pi__nemoflash-mxfp4-1 runs the li8head build, which differs from models.yaml's file (expected,
+    PR #393). WARN 3.10: nvfp4 (#18) still provisional.
+- The Sabi attempt-3 helper swapped to **6b35cf328ed4b5948f9f637d** at 03:42 (`$S/swap_sabi3_1231_run.sh`). This check did
+  not swap. At 04:27: one controller, H200 50/50, RTX 15/15; ab-pi-rep3-fix__sabi15-q8-1 is running.
+- NemoChonk-Flash on the li8head build (nfg-deepswe-pi__nemoflash-mxfp4-1, 6b35c0b2): median 29.2 tok/s per request at 4
+  in flight over 10 samples (range 14.0-32.0; the probe gave 35-37). 4/4 trials scored, no errors. Healthy.
+- PR #399: `muse15ora-2p5v2` added to `SUITE_ROWS["ora2-tb21-pi"]`. Its DeepSWE attempt 1 is 113/113 graded with the PR #397
+  fix (80 passed).
+- PR #400: `build_speed_json.first_attempt` keeps a row's runs when its only TB 2.1 run is a `rep<n>-` run. The Ora v2 row's
+  TB 2.1 attempt 1 is `rep3-tb21-pi-muse15ora-2p5`, so its speed would have been blank.
+- PUBLISHED Space e1d796fd (parent 06a947fc; flow `$S/c0338_1231/p`):
+  - New row: Muse-Glimmer-1.5-30B Ora 2.5bpw v2 (llama.cpp, xhigh). Index v0.2 74.60, **#6**: DeepSWE 70.8 (80/113), TB 2.1
+    78.4 (88/88). Each row below it moves down one rank. The DeepSWE row comes from viz key PI-ORA-MUSE15-2P5V2 in
+    `$S/viz/build_rows.py`: score file final_v8_PI-ORA-MUSE15-2P5V2.md; collect_pigpu 11.9 RTX-h, $32.73; memory from the v2
+    GGUF header at a3a81973. Speed 55.7 tok/s.
+  - Repeats and fixes counted:
+    - Qwen4 FP8 (API, xhigh) TB 2.1 attempt 3: 63.80 -> 64.65 (#16).
+    - Qwen4 UD3.5 Q4_K_XL TB 2.1 attempt 2 (86/88): 63.60 -> 63.20 (#17).
+    - Loyal Puli 1.5 DeepSWE attempt 2 fix: 17.10 -> 18.25.
+    - LFM3 QAD-Q4_0 TB 2.1 attempt 2: 4.05 -> 4.65.
+    - Hy4.1 Uncensored DeepSWE attempt 2 fix: interval only.
+  - TB 4.1: Qwen4 FP8 (API, xhigh) attempt 3 now 48 scored, score unchanged.
+  - index.html: `scripts/space_nfg_page.py` applied (KV_SPLIT and maker entries for Gemma-4-26B-A4B and
+    Mistral-5-Flash-Preview). The Ora note (`space_ora_v2_note.py`) was already on the page.
+  - Checks:
+    - Memory guard ok. verify --only setup: 3.8 PASS. rehide.py with EFFORT_LABELS=1 found nothing to change.
+    - page_check on the live page ok. One frontierSpeed hover is unconfirmed: Ora v2 overlaps Muse NVFP4.
+    - label_overlap 40/40 ok.
+- AutomationBench board: the dry run passed, but the data is the same as live, so it was not republished.
+- Short attempts with no fix queued (kept rows; each is left out until it reaches 85/88). The orchestrator needs to rebuild and
+  swap to queue fixes. Task lists are in `$S/c0338_1231/tb21_fix_tasks.json`:
+  - Flint v1.1 UD-Q4_K_XL TB 2.1 attempt 2: 84/88 (4 tasks).
+  - Qwen4 UD3.5 IQ3_S TB 2.1 attempt 2: 83/88 (5 tasks).
+  - LFM3 QAD-Q4_0 TB 2.1 attempt 3: 82/88 (6 tasks).
+- Low scan: nothing deferred.
+  - Gemma 4 26B-A4B UD-Q4_K_XL DeepSWE is at 0 of 69 scored, but the model is 16.0 GB, so the small-model exemption (<= ~16 GB)
+    lets it run to the end. Its TB 2.1 is 8/22. Both Gemma 4 31B quants also score ~0 on DeepSWE.
+- Keep rule (report only): new candidate muse15ora-2p5v2 vs muse15ora-2p5. Same size (8.88 GB); index +1.51 [-3.38, +6.30] for
+  the old file. Still open with the user: nemo-q4-gt-max vs nemogsq-iq2xxs-max and muse15gsq-iq3s vs muse15ora-2p5.
+- Private v0.3 preview `$S/c0338_1231/preview/` (top20_diff.txt vs c0038_1231). 29 ranked.
+  - Ora v2 enters at #11 (67.33).
+  - DeepSeek UD-IQ1_S (max) AutomationBench attempt 2 counted: 75.30 -> 75.23 (#4).
+  - Qwen4 FP8 (API, xhigh) and Qwen4 UD3.5 Q4_K_XL swap places (#16 / #17).
+- v0.3 conditions:
+  - (a) open. Two rows are missing AutomationBench attempts:
+    - dsf-iq1s-max attempt 3 is at 250/300 counted. Finance is 46/50 in the original job (6b34010c), which still runs. ETA
+      ~05:00-06:30.
+    - sabi15-q8 attempts 2-3: 281 and 245 of 300. rep2-fix-2 is running and rep3-fix-1..6 are starting on H200. ETA ~08:00-10:00.
+  - (b) holds. dsf-iq1s-max is provisional, at 2 AutomationBench attempts.
+  - (c) holds.
+- Qwen4 (API, xhigh) repeats: every job has ended. Measured spend $26.93, under the $40 cap.
+
+### 2026-12-31 ~05:50 UTC: TB 2.1 fixes for three kept rows queued, Gemma 4 26B-A4B DeepSWE repeats deferred; controller 6b35e881 (helper)
+
+- PR #403 (merged after green CI):
+  - **TB 2.1 fixes** (fix tier, priority). Each uses the same serving as the attempt it completes, with tasks from the 03:38 check
+    (`$S/c0338_1231/tb21_fix_tasks.json`, keyed by row in `$S/tb21g/tb21_fix_1231.json`).
+    - `rep2kept-tb21-pi-fix`: Flint v1.1 Q4 attempt 2 (84/88, 4 tasks, h200) and Qwen4 UD3.5 IQ3_S attempt 2 (83/88, 5 tasks,
+      rtx-pro-6000).
+    - `rep3kept-tb21-pi-fix`: LFM3 QAD-Q4_0 attempt 3 (82/88, 6 tasks, h200).
+    - Jobs are named `rep<a>-tb21-pi-<row>-fix`, so `runs.tb21_runs` reads each one after that attempt's run and in no other
+      attempt (test `tests/test_tb21_fix_gemma26_1231.py`). They add about 2.4 GPU-h.
+  - **Gemma 4 26B-A4B UD-Q4_K_XL DeepSWE attempts 2-3 deferred.** The 8 `rep{2,3}cov3-deepswe-pi__gemma426-q4kxl-{1..4}` specs are
+    in the new `queue_suites.DEFER_KEYS`, which sets the same spec `defer` flag that `deferred_low.json` rows get. That frees
+    69.6 RTX GPU-h.
+    - Why: attempt 1 was at 0 of 69 scored, both Gemma 4 31B quants score ~0 on DeepSWE, and on 12-30 at ~22:30 the user said:
+      "I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another run on it".
+    - The small-model exemption (the verify reads 16.0 GB for this file, against a ~16 GB limit) had kept the low-score rule
+      from deferring them.
+    - Deferred specs still launch when nothing else waits for RTX GPUs (~109 h of RTX work is queued). To make sure they never
+      run, move the keys to `OFF_KEYS`.
+    - Unchanged: its running attempt 1 (`nfg-deepswe-pi`) and its TB 2.1, AutomationBench and TB 4.1 specs.
+      `docs/LEADERBOARD_RULES.md` section 8 records the deferral.
+- Swap 05:30 -> **6b35e88196fdc27e8a62b661** (`$S/swap_tb21g_1231_run.sh`).
+  - The STOP_BEFORE_SUBMIT dry run passed first. The real swap then logged:
+    - request ~190 KiB;
+    - READY 268, "Sources retired", QUEUE_ACK at stop list 6624783c;
+    - one controller, 61 running jobs adopted;
+    - H200 50/50, RTX 15/15.
+  - The stop list is unchanged ("row muse15-nvfp4", "row muse15ac-iq2xxsrm").
+  - `rep2kept-tb21-pi-fix__flint-q4` launched at 05:34. The other two fixes are first in the launch order.
+  - Every post check passed, including the new tb21g check: the 3 fixes are pending or live, the 8 gemma426 keys are deferred and
+    pending, and the row's other specs are not deferred.
+  - Older post checks were loosened only for specs that ended COMPLETED:
+    - dsfix: `rep3kept-deepswe-pi-fix__flint-q4`;
+    - sabi3: `ab-pi-rep3-fix__sabi15-q8-4`.
+    - The cov3 post and pre checks now expect the 8 gemma426 DeepSWE keys to be deferred.
+- Queue after the swap: 175 pending, 61 live, 10 deferred. Depth is H200 1014 GPU-h (20.3 h at 50) and RTX 1632 GPU-h (108.8 h at
+  15), 40.7 h combined.
+
+### 2026-12-31 ~08:55 UTC: index v0.3 LIVE (helper; Space 07abbd13; PR #406; controller 6b35e881 unchanged)
+
+- **User decisions** (verbatim): ~08:15 "Launch v0.3 now, hide Gemma IQ3_XXS, cancel the job"; ~08:20 "Hide the old Ora row and
+  drop NemoChonk Q4".
+  - Launch with Sabi-Noema Q8_0 at 2 AutomationBench attempts: its attempt 3 was 282/300 at the pinned revision, so it is not
+    counted.
+  - Gemma 4 31B UD-IQ3_XXS: hidden in v0.3 as on every other board (filter level, behind "Show hidden quants").
+  - Old Ora 2.5bpw (`muse15ora-2p5`, pinned 58f7004c, file no longer downloadable) and NemoChonk UD-Q4_K_XL max
+    (`nemo-q4-gt-max`): dropped like the keep rule's batch (`queue_suites.DROP_1231_ROWS` in `TIED_1228_ROWS`), hidden on every
+    board with their comparison (`keep_evidence.json`): NemoChonk Q4 max (53.4 GB) vs the kept GSQ-RCO IQ2_XXS max (28.1 GB) index
+    +2.3 [-0.5, +5.1]; old Ora vs Ora v2 (same 8.88 GB) index -1.1 [-4.1, +1.9].
+  - Job 6b34010c (`ab-pi-rep3__dsf-iq1s-max`, the original attempt-3 run on h200x2): **not cancelled; it had already completed**
+    (~08:04, 300/300) and uploaded its hr domain (AB results commit a5c385ee). `build_ab_json.FIX_RUNS` lets an original's
+    domain win over its fix run's, which would change dsf-iq1s-max's counted attempt 3 by one task. To keep attempt 3 as counted
+    (300/300 from the fix runs), v0.3 was built at **AutomationBench revision 87c8950c** (07:46, after Sabi's fix-2 hr, before
+    that upload). Any rebuild at a later revision picks up the original's hr unless `FIX_RUNS` changes: an open item for the
+    orchestrator. The controller does not relaunch a completed job, so no stop entry was added for it; AutomationBench starts no
+    sandboxes.
+- **Queue**: stop-list entries "row nemo-q4-gt-max" and "row muse15ora-2p5" (reason "user drop 12-31 ~08:20"), ACKed by
+  6b35e881 (rev 8f25284b). No swap. Running jobs left to finish: nemo-q4-gt-max's TB 4.1 `rep2cov3-tb41-pi` (6b35f69b),
+  `rep3cov3-tb41-pi` (6b360b8a) and `gap4-tb41-res-fix` (6b3573ce); nothing of muse15ora-2p5 was running. PR #406 also removes
+  nemo-q4-gt-max from `COV3_TB41_REP` / `verify.rules.COV3_TB41_ROWS`, effective at the next rebuild.
+- **PR #406** (merged after green CI, c04d65ca): `main_v03` applies `hidden.apply("index")` like v0.2 (hidden_rows /
+  hidden_level / hidden_vs come through; among ranked rows it takes out only gemma4-iq3xxs); DROP_1231_ROWS with reasons and
+  evidence; label "replaced by a newer file" for the old Ora row; docs/LEADERBOARD_RULES.md sections 4 and 6; tests (698 passed).
+- **Build** (`$S/c0815_1231/`): main + PR #406 code, AutomationBench rev 87c8950c, EFFORT_LABELS=1; `harbor_hf.ties` re-run (26
+  rows, the same as the index). **26 ranked rows**, down from the 06:38 preview's 29 (Gemma IQ3_XXS hidden, the two drops left
+  out); NemoChonk GSQ-RCO IQ2_XXS max is #5. Top 10 by index: DeepSeek-V4.1-Flash FP8 (API, max) 76.87, Mistral 5 Flash Preview
+  MXFP4 (API, max) 75.53, DeepSeek-V4.1-Flash UD-Q2_K_XL (max) 75.43, DeepSeek-V4.1-Flash UD-IQ1_S (max) 75.20, NemoChonk GSQ-RCO
+  IQ2_XXS (max) 68.83, Hy4.1-flash INT4 (high) 68.43, Muse Ora 2.5bpw v2 (xhigh) 68.27, Muse GSQ-RCO IQ3_S (xhigh) 68.20, Muse
+  NVFP4 (vLLM, xhigh) 68.10, DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (max) 67.53. Changes vs 06:38 besides the removals, all from new
+  DeepSWE / TB 2.1 attempts: Ora v2 67.33 -> 68.27 (#11 -> #7), Hy4.1 Uncensored 64.13 -> 64.20, Qwen4 UD3.5 IQ3_S 58.23 -> 58.37,
+  Sabi 47.20 -> 46.13, Muse Uncensored GSQ IQ2_XXS_S 43.53 -> 43.33, Nanbeige BF16 40.67 -> 39.93, Flint 24.87 -> 26.17, Puli
+  19.03 -> 19.40, LFM3 QAD-Q4_0 9.33 -> 8.90. Pooled run-to-run sd: DeepSWE 3.17, TB 2.1 2.77 points.
+- **Upload** (one commit, parent e1d796fd): index.json, ties.json, index.html and methodology.html (`space_index_v03.py patch`
+  of the live pages), plus results.json, tb21.json, tb41.json, automationbench.json and speed.json with the two drops re-hidden
+  (hidden.apply with the new index's keys; nothing else in them changed: unhide(live) == unhide(new)). The Nanbeige row note,
+  the Neutrino-2 / Fermion Research and Loyal Puli credits, the Ora v2 note and the hidden-quants switch are kept; costs and
+  tokens unchanged (verify 3.8 PASS).
+- **Checks**, local and live: `verify --only setup --publish-dir` 3.8 PASS (memory figures, costs merged, parent commit; the one
+  FAIL, 3.4, is another session's job on an unpushed branch, unrelated); `space_memory_check.py` exit 0; page_check.js (desktop
+  and iPhone 13, light and dark) ok, no console errors, hidden-vs cards ok; label_overlap.js no overlaps; no "v0.2" in the index
+  page's text, titles or SVG; v0.3 badge, "Index v0.3" column, run-to-run whisker caption, methodology v0.3 section and the
+  AutomationBench provider line shown; index chart and ties table agree (26 rows); none of the three hidden rows is ranked.
+- **AutomationBench board**: not republished: a dry run of `publish_ab.sh` gives the same rows as the board published here
+  (only the timestamp differs). Its `check_ab.js` still expects the v0.2-era "(preview)" title and download headers: update it
+  before its next run. The provider line shows "mistral" in lower case for the Mistral API row (the page's
+  `dsAbProvider` map has no entry for it).
+
+### 2026-12-31 ~09:45 UTC: PerceptionBench Qwen4 pilot queued as a fifth code source, at the front; controller 6b361dc4 (helper)
+
+- User ~08:50 UTC: "Fifth code source, at the front of the queue"; earlier approval to queue the three jobs from PR #375's commit
+  without merging it. PR #375 (`claude/perceptionbench`) stays open and unmerged.
+- PR #407 (merged after green CI): verify 1.3 accepts one extra dry source that holds only diagnostic suites
+  (`rules.DIAGNOSTIC_SUITES = ^pb-`); 2.1, 2.2, 2.7 and 2.8 skip pb-* specs; 3.4 warns on the off-main GIT_REF a136791.
+  `docs/LEADERBOARD_RULES.md` section 8 has the diagnostic-suite line. PerceptionBench is on no board and not in the index.
+- **pb dry source 6b3615db8ed4b5948fa0116a** (08:44): `submit_dry.py pb-qwen4` from a detached worktree at a136791, with the
+  same `ALLOW_DRY_SOURCE` edit as the swap. Specs: the prebuilt `$S/pbq4/pb-qwen4.json`, byte-identical to a rebuild at a136791, with
+  `priority` set to true (`$S/pbq4/pb-qwen4-prio.json`). Each spec is 1x h200, 12h, 1,000 questions, `GGUF_MMPROJ` and `LLAMA_ARGS`
+  kept, `TRACES_REPO=OpenEvals/perceptionbench-results` (private, checked through the API).
+- **Swap 09:17 -> 6b361dc496fdc27e8a633820** (`$S/swap_pbq4_1231_run.sh`):
+  - The STOP_BEFORE_SUBMIT dry run passed first. The real swap: request ~184 KiB; READY 235; "Sources retired"; QUEUE_ACK at
+    stop list 8f25284b; one controller; the old controller's 55 live keys all adopted or ended; H200 50/50, RTX 15/15.
+  - recover order: pb dry, 6b2be735, main dry 6b361d95, 6b2c399f, 6b2d55f0. The pb source comes first, so its priority specs lead
+    the priority group, ahead of the fix tier.
+  - **Main's code is pinned at f3b72d37**, main just before PR #406. #406 adds muse15ora-2p5 and nemo-q4-gt-max to
+    TIED_1228_ROWS (34 rows), and the legacy checks assert 32. Their pending specs stay off through the stop-list entries, which
+    are unchanged (4 entries, rev 8f25284b). A guard stops the swap if main gains code commits past #406/#407; PLAN-only commits
+    are allowed. **The next swap has to build at HEAD**: update the TIED_1228 counts for #406 and fold the two stop entries into
+    the rebuild.
+  - Post checks loosened only for specs that ended before the check:
+    - gap4fix: all four `gap4-tb41-res-fix` specs COMPLETED;
+    - tb21g: all three TB 2.1 fixes COMPLETED;
+    - nfg: `nfg-deepswe-pi__gemma426-q4kxl-3` accepts COMPLETED.
+  - The new pbq4 pre and post checks passed.
+- **pb-qwen4 jobs**: `pb-qwen4__qwen4ud35-iq2xs` 6b361e1996fdc27e8a6338a5 and `-iq3s` 6b361e1f8ed4b5948fa02add launched at 09:19, in
+  the controller's first cycle. `-q4kxl` 6b3622588ed4b5948fa03810 launched at 09:37, at the next free H200. Logs show:
+  - the a136791 code in use;
+  - "Vision projector: mmproj-F16.gguf";
+  - questions scored with 0 errors.
+  - Results go to the private OpenEvals/perceptionbench-results, owned by the PerceptionBench session. No scores here.
+- Once the three jobs end, a later swap may drop the pb source; verify 1.3 then expects the usual four sources.
+
+### 2026-12-31 ~10:30 UTC MLX runner and speed probe added, not yet run (user ~09:40: "write the MLX runner and speed test PR, I can then use the VPS to run the evals")
+
+- New path for MLX models on HF's shared M3 Ultra Macs, run by the user from their VPS on the tailnet: `scripts/mlx/`
+  (`serve_mlx.sh` on the Mac, `run_mlx_eval.sh` and `speed_probe.sh` on the VPS), `harbor_hf/mlx.py`, `harbor_hf/mlx_run.py`,
+  step by step in [docs/MLX.md](docs/MLX.md). The orchestrator runs on the VPS with HF Jobs sandboxes; Pi's relay runs on the
+  VPS (`HF_JOBS_RELAY_SIDE=orchestrator`) and reaches each sandbox over a WebSocket the VPS opens through the sandbox's
+  authenticated proxy (`harbor_hf/ws_link.py`, `ws_link_server.py`); the Mac's server stays on its loopback behind an SSH
+  forward. Nothing exposed publicly; no HF Job launched by this PR.
+- Candidate rows `mlx-muse15-4bit` (19.5 GB) and `mlx-qwen4-4bit` (31.3 GB), `engine: mlx`, **experimental and off-board**: in no
+  queue suite, on no board, in no index. NemoChonk-Nano: no mlx-lm-loadable MLX build (oMLX only). Next: the user's probe
+  (`scripts/mlx/speed_probe.sh <row> --bench-only`, then the full probe); boards are the user's call after that.
+
+### 2026-12-31 10:05 UTC Methodology page rewritten for v0.3; rules doc says v0.3 is live (user ~10:05, "Yes please")
+
+- User 2026-12-31 ~09:35: "It looks like we need to update the methodology for v0.3, can you do that?"; ~10:05 approved
+  pushing the branch, merging it through a PR, uploading the new methodology page, and updating the rules document.
+- `scripts/space_methodology_v03.py render IN OUT` replaces the live page's `<main>` with one v0.3 document (head, nav and
+  footer kept; every old anchor kept as an alias); `check` lists problems. `space_index_v03.py patch` now calls it.
+- Row names on the page are the index board's display names from the live index.json (`rows` / `hidden_rows`):
+  NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max), Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh), Gemma 4 31B
+  UD-IQ3_XXS (llama.cpp) (test_row_names_match_the_boards).
+- docs/LEADERBOARD_RULES.md: section 1 marks v0.3 live since 2026-12-31 (Space 07abbd13); section 8 states the three-attempt
+  rule for every shown row (user 2026-12-30, PR #389) and keeps "repeats only for the top 30" as the earlier rule.
+- Upload: only methodology.html, rendered from merged main on top of the live Space head, after local page_check /
+  label_overlap; index definition, ranking and hidden set unchanged.
+
+### 2026-12-31 ~10:20 UTC check (helper; Space 913ea8d9; PR #412; controller 6b361dc4 unchanged, no swap)
+
+- **Verify** (09:40): 19 PASS, 4 WARN, 1 FAIL (3.4: another session's job on an unpushed branch, as expected; the pb-qwen4 specs'
+  GIT_REF a136791 is on origin/claude/perceptionbench, a WARN as expected). H200 50/50, RTX 15/15. Controller
+  **6b361dc496fdc27e8a633820** (the pb-qwen4 swap of ~09:17) with 5 sources, QUEUE_ACK at 8f25284b. Queue: 144 pending, 56 live;
+  H200 573 GPU-h (11.5 h at 50), RTX 1525 GPU-h (101.7 h at 15). Busy slots 65%. No idle jobs.
+- **pb-qwen4** (diagnostic, off every board): all three jobs running on h200 (6b361e19, 6b361e1f, 6b362258).
+- **Low scores**: nothing to defer (every job below 5% is under its task threshold).
+- **PR #412** (merged after green CI): the index page's AutomationBench provider map names `mistral` "Mistral" (it showed the raw
+  id), and `scripts/space_index_v03.py fixup` applies such fixes (`LIVE_FIXES`) to a page that already has the v0.3 switch.
+- **Publish** (Space 913ea8d9, parent 07abbd13; files index.json, ties.json, tb21.json, tb41.json, speed.json, index.html;
+  **not** methodology.html, which another helper uploads; results.json unchanged). Index v0.3 built with main at a1a53b5 + #412,
+  `--version v0.3`, AutomationBench revision **372fef0a** (the latest; PR #410 pins dsf-iq1s-max attempt 3's hr to its fix run).
+  - Sabi-Noema-1.5 Q8_0: AutomationBench at 3 attempts (39.3 -> 39.4), DeepSWE 38.2 -> 38.4, index 46.13 -> 46.23 (#19).
+  - Every other ranked row unchanged, DeepSeek-V4.1-Flash UD-IQ1_S (max) included (75.20, AutomationBench 61.4 over 3). Top 10 the
+    same as at go-live. 26 ranked rows; ties re-run (26 rows).
+  - TB 4.1 board: DeepSeek-V4.1-Flash GSQ-RCO IQ1_M (high) 22.9 -> 23.7 and Hy4.1-flash INT4 (high) 12.5 -> 16.0, both now 3
+    attempts; Nanbeige4.3-3B BF16 (vLLM) added (8.2, 49/50, attempt 1); old Ora 2.5bpw and NemoChonk UD-Q4_K_XL max behind "Show
+    hidden quants".
+  - Checks: memory guard exit 0; `verify --only setup --publish-dir` 3.8 PASS; page_check.js and label_overlap.js ok, locally and
+    live; the live provider line reads "Mistral".
+- **AutomationBench board**: not republished: a dry run gives the same rows as live (it shows first attempts; only the timestamp
+  differs). Its scratchpad `check_ab.js` now expects the v0.3 title (no "(preview)") and the download header
+  "AutomationBench Leaderboard · a third of the index"; the dry run passes every check. The script lives in the scratchpad, not in
+  git.
+
+### 2026-12-31 ~10:30 UTC: Ora 1.9bpw-OR EXL3 row queued, controller 6b3629d7 (helper; user 12-30 "queue it", 12-31 ~08:30 "Yes" to a newer TabbyAPI build)
+
+- **Row** `muse15ora-1p9or` (PR #409, merged aadf563): Muse-Glimmer-1.5-30B Ora 1.9bpw-OR (EXL3). This is Ora's ExLlamaV3 export
+  from the `exllamav3/` folder at revision 8131e6af; the card says it was not benchmarked separately, so it is not the checkpoint
+  Ora benchmarked. Settings:
+  - TabbyAPI 263a740 with an ExLlamaV3 1.7.6 wheel, pinned by sha256;
+  - card sampling: temperature 1.0, top_p 0.95, top_k 64, min_p 0;
+  - one RTX PRO 6000, 4 at a time, xhigh, reasoning history keep, Apache 2.0.
+- **serve_tabby.sh** gained `EXL3_WHEEL_SHA256`, `EXL3_REVISION`, `EXL3_SUBDIR`, `TABBY_SAMPLING` and `TABBY_PREBENCH_ARGS`.
+  Existing TabbyAPI rows behave as before (tests). `check_template.py --row muse15ora-1p9or` exits 0 (template keep).
+- **Probe** (job 6b361912, rtx-pro-6000):
+  - model loaded in 22 s;
+  - reasoning history keep, xhigh accepted;
+  - tok/s per request: 91.9 / 60.2 at 16k context (1 / 4 in flight), 91.3 / 58.5 at 64k;
+  - TB 2.1: 8 of 8 tasks with reward 1.0, 0 exceptions.
+- **Queued**, 21 specs, all rtx-pro-6000, 288 GPU-h:
+  - attempt 1: `ora19-deepswe-pi` (4 parts), `ora19-tb21-pi`, `ab-pi-ora19`; ora2 tier, right after `ab-pi-ora2`; 72.6 GPU-h;
+  - DeepSWE / TB 2.1 / AutomationBench attempts 2-3 and TB 4.1 attempts 1-3, in the cov3a / cov3b suites (PR #389 rule); 215.4
+    GPU-h.
+- **Swap** (`$S/swap_ora19_1231_run.sh`, built from `$S/ora19/mkswap_ora19.py`):
+  - dry checks passed, then the real swap at 10:09; post checks all ok at 10:30;
+  - controller 6b3629d796fdc27e8a635a97, request ~192 KiB, the only controller;
+  - five sources, the pb dry source 6b3615db first, its 3 specs live and priority;
+  - READY, "Sources retired", QUEUE_ACK at stop-list rev 8f25284b;
+  - the old controller's 55 live keys adopted or ended; GPUs H200 50/50, RTX PRO 6000 15/15.
+- **Main's code** is now b16e7df: #406's go-live changes are in the queue.
+  - nemo-q4-gt-max has left the cov3 TB 4.1 suites. Its two running jobs (6b35f69b, 6b360b8a) were left to finish.
+  - No pending spec of muse15ora-2p5 or nemo-q4-gt-max was left in the request, so the stop-list entries "row muse15ora-2p5" and
+    "row nemo-q4-gt-max" have nothing left to fold into OFF_KEYS. They stay as they are.
+
+### 2026-12-31 ~11:30 UTC: H200 odd fill in the controller (helper; user standing rule "if H200 sits at 49/50, fill it with 1-GPU work for kept rows")
+
+- **Why**: from ~11:02, H200 sat at 49/50 and RTX PRO 6000 at 15/15. Every non-deferred pending H200 spec was h200x2 (NemoChonk-Flash
+  cov3, the dsf TB 4.1 repeats), so none fit one free GPU. The RTX-to-H200 spill (2026-12-25) stays off while any H200 spec waits.
+  The only single-H200 specs were q38fn-q4's, which are deferred for a low score (`deferred_low.json`: 4.1% over 49) and stay
+  deferred. A priority override (`queue_control.py priority`) changes order and reservation, not the spill rule, so no live control
+  could fill the GPU.
+- **Rule** (`scripts/gpu_queue.py`, `H200_ODD_FILL=1` by default): when the RTX PRO 6000s are full and every waiting non-deferred
+  H200 spec needs more H200s than are free, the first waiting non-deferred 1-GPU RTX spec runs on one free H200, labelled
+  `h200-odd-fill=1`.
+  - It never fires while a priority H200 spec is reserved, and never takes a deferred spec.
+  - Only one odd-fill job may be active at a time, which bounds the cost to h200x2 specs. With the fill job running, the next
+    single H200 that frees stays free and the one after it completes a pair for an x2 spec. So each fill job delays an x2 spec by
+    at most one extra H200 job end; it cannot hold the odd GPU forever.
+  - This was preferred over a waiting-time threshold (N hours) because it needs no controller state, and over alternating, which
+    needs a launch history.
+  - Caps, N_CONCURRENT, the stop list and OFF_KEYS are unchanged. The spec is a kept row's own pending spec, under the same queue
+    key, so it counts as that spec's launch.
+- Tests: `tests/test_h200_odd_fill.py`. It goes live at the next controller swap (built from the newest swap script with every
+  check kept).

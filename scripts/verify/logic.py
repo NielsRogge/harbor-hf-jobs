@@ -532,6 +532,11 @@ def ab_harness_verdict(env: dict) -> tuple[str, str]:
     return (PASS, "AGENT=pi") if env.get("AGENT") == "pi" else (FAIL, f"AGENT={env.get('AGENT')!r}: AutomationBench runs with Pi only")
 
 
+def is_diagnostic(suite: str) -> bool:
+    """A diagnostic suite (rules.DIAGNOSTIC_SUITES, e.g. the PerceptionBench pilot pb-qwen4): no board or index reads it."""
+    return bool(re.search(R.DIAGNOSTIC_SUITES, suite))
+
+
 def queue_category(suite: str) -> str | None:
     for name, pat in R.QUEUE_ORDER:
         if re.search(pat, suite):
@@ -551,7 +556,7 @@ def order_violations(pending: list[dict]) -> list[str]:
     for s in launch_order([s for s in pending if not s.get("defer")]):
         suite = s["labels"]["queue"].split("__")[0]
         cat = queue_category(suite)
-        if cat is None:
+        if cat is None or is_diagnostic(suite):  # diagnostic suites may launch first (user 2026-12-31 ~08:50)
             continue
         if rank[cat] < high[0]:
             out.append(f"{s['labels']['queue']} ({cat}) launches after {high[1]}")
@@ -674,7 +679,7 @@ def sampling_known(env: dict, model_env: dict | None, row: str | None = None) ->
     and a recorded serve_llama row must still leave LLAMA_SAMPLING unset."""
     merged = {**(model_env or {}), **env}
     blob = " ".join(f"{k}={v}" for k, v in merged.items()
-                    if k in ("LLAMA_SAMPLING", "LLAMA_ARGS", "VLLM_ARGS", "TABBY_ARGS", "FERMION_ARGS", "SAMPLING"))
+                    if k in ("LLAMA_SAMPLING", "LLAMA_ARGS", "VLLM_ARGS", "TABBY_ARGS", "TABBY_SAMPLING", "FERMION_ARGS", "SAMPLING"))
     if re.search(R.SAMPLING_RE, blob) or merged.get("FERMION_MODEL"):  # fermion: documented default 0.6/0.95
         return True
     src = (R.SAMPLING_CHECKED.get(row or "") or ("",))[0]

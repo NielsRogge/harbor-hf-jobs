@@ -855,7 +855,9 @@
         GGUF_REVISION: 0ae3ff0111b4c61970dbc979d863cb626a465179
         GGUF_QUANT: MXFP4
         LLAMA_BUILD_REPO: OpenEvals/llama-cpp-nemochonk-build
-        LLAMA_BUILD_FILE: llama-server-nemochonk-sm80-90-120.tgz
+        # b13464 (28c8a81) + CUDA lightning indexer for 8 heads: the stock build has kernels for 64/32/16/4 heads only,
+        # so this model's 8-head indexer ran on the CPU past 2048 KV tokens (~3 tok/s per request; 2026-12-30)
+        LLAMA_BUILD_FILE: llama-server-nemochonk-28c8a81-li8head-sm80-90-120.tgz
         LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
         REASONING_EFFORT: max
         REASONING_HISTORY: keep
@@ -993,6 +995,36 @@
     # Min. memory (scripts/gguf_memory.py --kv muse-glimmer-30b --ctx 131072): min VRAM 11.7 GB, min unified 12.2 GB (core
     # 8.35 + input 0.51 GB), as the old file; base model Muse-Glimmer-1.5-30B already has its KV_SPLIT entry on the page.
     muse15ora-2p5v2: {env: {GGUF_QUANT: Ora-2.5bpw, GGUF_REVISION: a3a81973fb4231246bbf498d35529167044295cf, REASONING_EFFORT: xhigh}, board: {quant: 2.5bpw v2, precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 2.5bpw v2 (llama.cpp, xhigh, Pi)"}}
+
+# Ora's Muse-Glimmer-1.5-30B 1.9bpw-OR (user: queue it 2026-12-30; 2026-12-31 ~08:30 "Yes" to a newer TabbyAPI build for its
+# EXL3 file). Apache 2.0. The repo (pinned 8131e6af, 2026-12-30 17:06) has two checkpoints: the benchmarked one at the root
+# (6.61 GB, IQ2_XXS token embedding, needs Ora's ora-vllm plugin) and `exllamav3/` (6.94 GB, 1.88 bpw, same decoder layers
+# and output head bit for bit, token embedding EXL3 4-bit; quantization_config version 1.7.6), which the card says runs on
+# stock ExLlamaV3 >= 1.5.4 / TabbyAPI. This row serves `exllamav3/` (EXL3_SUBDIR: only that folder is downloaded), so it is
+# Ora's EXL3 export, not the benchmarked trellis checkpoint (the card: "has not been benchmarked separately").
+# Engine: ExLlamaV3 1.7.6 (the release wheel the quant was made with; sha256 pinned) behind TabbyAPI 263a7408 (2026-12-27; it
+# pins exllamav3 1.7.6 itself and has the Muse Glimmer tool-name fix d15c311 that the default 9c601088 lacks); TabbyAPI
+# detects the Muse Glimmer reasoning/tool format. Template: the folder's chat_template.jinja (sha1 5bd09ac6, the same as the
+# GGUF Ora rows). Sampling: the card's recommendation (base model defaults temperature 1.0, top_p 0.95, top_k 64; min_p 0,
+# since TabbyAPI's own 0.05 is not the card's). Effort xhigh, Muse's top level, as muse15ora-2p5v2. One RTX PRO 6000, 4
+# slots at serve_tabby's default 262,144 tokens each.
+# Min. memory (exllamav3/model.safetensors header + gguf_memory.py muse-glimmer-30b KV at 131,072 tokens + 1.5 GB overhead):
+# 6.94 GB weights (0.68 GB of it the 4-bit embedding) + 1.75 GB KV + 0.08 GB sliding = min VRAM 10.3 GB, min unified 10.3 GB;
+# base model Muse-Glimmer-1.5-30B already has its KV_SPLIT entry and oracomputing its colour on the page.
+- env:
+    EXL3_MODEL: oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR
+    EXL3_REVISION: 8131e6afa60f6443c59df9e5362cd31376ba7498
+    EXL3_SUBDIR: exllamav3
+    EXL3_WHEEL: https://github.com/turboderp-org/exllamav3/releases/download/v1.7.6/exllamav3-1.7.6+cu128.torch2.9.0-cp312-cp312-linux_x86_64.whl
+    EXL3_WHEEL_SHA256: ddccda6142698bc1fe1e21c6aa512e92bdb75cb0b1fc6dbe26fbbcb6570a3e04
+    TABBY_REF: 263a74089a418e02405573278d215287511dbe5d
+    TABBY_SAMPLING: "temperature=1.0 top_p=0.95 top_k=64 min_p=0.0"
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+    REASONING_EFFORT: xhigh
+  board: {org: oracomputing, family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, label: "Muse-Glimmer-1.5-30B Ora 1.9bpw-OR (EXL3)", precision: 2-bit, deepswe_name: "Muse Glimmer 1.5 Ora 1.9bpw-OR (EXL3) (TabbyAPI, xhigh, Pi)"}
+  rows:
+    muse15ora-1p9or: {}
 
 # Space request #82 (user, 2026-12-25 ~21:00: "probe #82"): sabicap's Sabi-Noema-1.5 (Apache 2.0), a Qwen3.8-27B fine-tune with
 # LoopRes R=2 (layers 16-48 run twice, with their own KV and DeltaNet state). Stock llama.cpp silently runs one pass, so it is
@@ -1373,3 +1405,43 @@
         base_model: Mistral-5-Flash-Preview
         precision: MXFP4
         deepswe_pi: true
+
+# MLX rows (engine: mlx), EXPERIMENTAL and OFF-BOARD: served by mlx_lm.server on a shared Apple M3 Ultra Mac and run from a
+# machine on the same tailnet, not from HF Jobs (scripts/mlx/, harbor_hf/mlx.py, docs/MLX.md). Added 2026-12-31 with the MLX
+# runner, not yet run. In no suite of scripts/queue_suites.py, on no board and in no index (no `board` fields): adding them is
+# the user's call, after the probe (scripts/mlx/speed_probe.sh <key>). Settings mirror each model's GGUF twin: the same
+# sampling (MLX_SAMPLING, mlx_lm.server flags; its own default is greedy, temp 0), the same reasoning effort and the same
+# earlier-reasoning retention. mlx_lm.server reads no top-level reasoning_effort, so the effort and the preserve kwargs go
+# in its --chat-template-args (scripts/mlx/serve_mlx.sh) and the orchestrator's relay copies each request's
+# reasoning_effort into chat_template_kwargs (HF_RELAY_MLX). It has no prompt-rendering endpoint: the template is checked
+# offline before each run (scripts/check_template.py --row <key>). MLX_LM_SPEC is the pip spec of mlx-lm (default: the
+# release pinned in scripts/mlx/serve_mlx.sh). NemoChonk-Nano: every MLX build on the Hub (mistral_large5 layout) needs
+# oMLX, not mlx-lm (2026-12-31), so it has no row.
+#
+# Muse Glimmer 1.5 30B, mlx-community 4-bit affine (group 64), 19.51 GB of safetensors at 1ede117a; converted with
+# mlx-vlm 0.8.5, loaded text-only by mlx-lm 0.32.2's muse_glimmer (drops the vision tower). Twin: muse15-q4 (llama.cpp,
+# LLAMA_SAMPLING "--temp 1.0 --top-p 0.95" with llama-server's defaults top_k 40, min_p 0.05; effort xhigh, Muse's default
+# and top level). Apache 2.0.
+- engine: mlx
+  rows:
+    mlx-muse15-4bit:
+      env:
+        MLX_MODEL: mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit
+        MLX_REVISION: 1ede117ae1ba2dc0b9fa8bc840bf5bd809d6b607
+        MLX_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 40 --min-p 0.05"
+        REASONING_EFFORT: xhigh
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+# Qwen4 35B-A3B, mlx-community 4-bit affine (group 64), text-only (no vision tower, no MTP head), 31.26 GB of safetensors at
+# a273992c. mlx-lm has no qwen4_moe in a release yet (0.32.2 is the latest, 2026-10-16): the card's ml-explore/mlx-lm#2141,
+# pinned to its head commit e3ddb0ae (2026-12-18; mlx >= 0.32.3). Twin: qwen4ud35-q4kxl (serve_llama's default flags = the
+# card's thinking mode: temp 1.0, top_p 0.95, top_k 20, min_p 0, presence 0, repeat 1.0; effort xhigh, Qwen4's top level).
+    mlx-qwen4-4bit:
+      env:
+        MLX_MODEL: mlx-community/Qwen4-35B-A3B-4bit-text
+        MLX_REVISION: a273992c21ffb7ce7fdfd67c360a6497d5bb364f
+        MLX_LM_SPEC: "mlx-lm @ git+https://github.com/ml-explore/mlx-lm@e3ddb0ae8692f87b9be319845b59aba692bbd373"
+        MLX_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0"
+        REASONING_EFFORT: xhigh
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4

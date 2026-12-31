@@ -1303,6 +1303,24 @@ SUITES["nfg-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_NFG, priority=Fa
 SUITES["nfg-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _NFG], priority=False)
 SUITES["ab-pi-nfg"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _NFG])
 NFG_SUITES = ("nfg-deepswe-pi", "nfg-tb21-pi", "ab-pi-nfg")
+# Ora's Muse-Glimmer-1.5-30B 1.9bpw-OR (user: queue it 2026-12-30; 2026-12-31 ~08:30 "Yes" to a newer TabbyAPI build for its EXL3
+# file; overrides "no new models" for this row only). models.yaml muse15ora-1p9or: the repo's exllamav3/ checkpoint (Ora's EXL3
+# export, not the benchmarked ora-vllm one) at 8131e6af on ExLlamaV3 1.7.6 behind TabbyAPI 263a7408 (scripts/serve_tabby.sh
+# EXL3_SUBDIR / EXL3_WHEEL / TABBY_REF), xhigh, one RTX PRO 6000, 4 slots. Probe first (ora19-probe: one job, bench_openai.py at
+# 1 and 4 requests, then the 8 sabi-probe TB 2.1 tasks with Pi; priority, diagnostic, in no tier). Then, in tier "ora2" (after
+# the Ora v2 suites), attempt 1 of the v0.3 index benchmarks: DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 and
+# AutomationBench with Pi. No TB 2.1 speed prebench: bench_llama.py is llama.cpp's (speed.json reads Pi's own timings). Attempts
+# 2-3 and TB 4.1 are in the cov3 suites below (3 attempts for rows shown by default, PR #389). Jobs ora19-{deepswe,tb21}-pi-<row>
+# [-<n>], ab-pi-ora19-<row>. On the boards only once published (runs.SUITE_ROWS["ora19-tb21-pi"]).
+ORA19_ROWS = ("muse15ora-1p9or",)
+_ORA19 = [(k, s, 4) for k, s, _ in models.rows(*ORA19_ROWS)]
+SUITES["ora19-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS) + " TABBY_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|256",
+     1) for k, s, _ in _ORA19])
+SUITES["ora19-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_ORA19, priority=False)
+SUITES["ora19-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=[(k, s, 1) for k, s, _ in _ORA19], priority=False)
+SUITES["ab-pi-ora19"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _ORA19])
+ORA19_SUITES = ("ora19-deepswe-pi", "ora19-tb21-pi", "ab-pi-ora19")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1580,21 +1598,25 @@ PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-t
 #   muse15meta-nvfp4 (46/50: 4 tasks), hy41f-int4 (47/50: 3 tasks).
 # Left out (rules): TB 4.1 of rows deferred low (q38fn-q4, qwen4ud35-q4kxl, sabi15-q8, flint-q4) or whose high twin is
 # (nvfp4-xhigh, inkling-q4-xhigh); LFM3 (TB 2.1 < 20%, DeepSWE 0.0%); gemma4-q4kxl (charts only); paid API rows other than the
-# Qwen4 API repeats below; muse15ora-1p9or (not set up: no GGUF).
+# Qwen4 API repeats below.
+# muse15ora-1p9or (Ora 1.9bpw-OR EXL3, 2026-12-31): attempts 2-3 on DeepSWE / TB 2.1 / AutomationBench (cov3a, its attempt-1
+# specs) and TB 4.1 attempts 1-3 (cov3b, its TB 2.1 attempt-1 settings), added to the suites below (COV3_NEW_A["ora19"]).
 # Qwen4 (API, xhigh) repeats (paid, user-approved, ~$26, cap $40): CPU jobs launched by hand outside every controller, as
 # apitop-tb41-pi-fix (PR #371): rep{2,3}apiq4-deepswe-pi (all 113 in 4 parts, jobs rep<n>-deepswe-pi-api-qwen4-xhigh2-<k>),
 # rep{2,3}apiq4-tb21-pi (jobs rep<n>-tb21-pi-api-qwen4-xhigh2) and apiq4-tb41-pi-fix (its TB 4.1 attempt 3: 46/50 graded, 4
 # tasks, job rep3-tb41-pi-api-qwen4-xhigh2-fix), with its attempt-1 specs (primeintellect, xhigh, 16 requests).
-COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"]}
+COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS)}
 COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]
-_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229}
+_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19}
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-deepswe-pi"] = dict(SUITES["nfg-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
-                                             rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]])
+                                             rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]
+                                                   + COV3_NEW_A["ora19"]])
     SUITES[f"rep{_a}cov3-tb21-pi"] = dict(SUITES["nfg-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
                                           rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_A["nfg"] + (
-                                              COV3_NEW_A["ora2"] if _a == 3 else [])])
-    SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}")
+                                              COV3_NEW_A["ora2"] if _a == 3 else []) + COV3_NEW_A["ora19"]])
+    SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}",
+                                        rows=SUITES["ab-pi-nfg"]["rows"] + SUITES["ab-pi-ora19"]["rows"])
     SUITES[f"rep{_a}cov3gsq-deepswe-pi"] = dict(SUITES["new1229-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                                 rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_GSQ])
     SUITES[f"rep{_a}cov3gsq-tb21-pi"] = dict(SUITES["new1229-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
@@ -1605,8 +1627,10 @@ COV3_DS_FIX = ("hy41acu-adq5q4", "puli15")
 SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
 # TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
-COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ]
-COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ, *ORA19_ROWS]
+# nemo-q4-gt-max left these suites 2026-12-31 ~08:20 (user drop, DROP_1231_ROWS; stop-list entry "row nemo-q4-gt-max"); its
+# rep2cov3 / rep3cov3 TB 4.1 jobs running then (6b35f69b, 6b360b8a) were left to finish.
+COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",
                  "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", *COV3_TB41_A1]
 COV3_TB41_FIX = ("muse15meta-nvfp4", "hy41f-int4")
 _COV3_TB41 = {k: s for suite in ("fill1230-tb41-pi", "gap3-tb41-pi", "ud35-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi")
@@ -1637,6 +1661,33 @@ SUITES["cov3-tb41-pv2-fix"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb4
 COV3_SUITES_B = ("cov3-tb41-pi-fix", "cov3-tb41-pi", "rep2cov3-tb41-pi", "rep3cov3-tb41-pi")
 COV3_SUITES_B2 = ("cov3-tb41-pi-fix2", "cov3-tb41-pv2-fix")
 COV3_SUITES = ("rep2cov3-deepswe-pi-fix",) + COV3_SUITES_A + COV3_SUITES_GSQ + COV3_SUITES_B
+# 2026-12-31 ~01:40 (00:38 check): DeepSWE fixes of three kept rows' short attempts (fix tier, priority, same serving as the
+# attempt they complete). FIX_TASKS <scratchpad>/nffix/ds_fix_1231.json; the tasks known for sandbox deaths on cpu-xl sandboxes.
+#   ora2-deepswe-pi-fix: muse15ora-2p5v2 attempt 1 (ora2-deepswe-pi, 109/113, 4 tasks; blocks publishing the row), job
+#     ora2-deepswe-pi-muse15ora-2p5v2-fix (runs.DEEPSWE_ATTEMPT1 "ora2", read after the parts);
+#   rep3kept-deepswe-pi-fix: flint-q4 attempt 3 (rep3-deepswe-pi, 106/113, 7 tasks), job rep3-deepswe-pi-flint-q4-fix;
+#   rep2kept-deepswe-pi-fix: nanb43-bf16v attempt 2 (rep2-deepswe-pi, 105/113, 8 tasks), job rep2-deepswe-pi-nanb43-bf16v-fix.
+DS_FIX_1231_CPUXL = ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis",
+                     "onedump-dump-encryption-pipeline", "pwntools-tube-multiplexing", "langchain-request-coalescing",
+                     "gql-incremental-graphql-delivery")
+DS_FIX_1231 = {"ora2-deepswe-pi-fix": ("ora2-deepswe-pi", "muse15ora-2p5v2"),
+               "rep3kept-deepswe-pi-fix": ("rep3-deepswe-pi", "flint-q4"),
+               "rep2kept-deepswe-pi-fix": ("rep2-deepswe-pi", "nanb43-bf16v")}
+for _s, (_base, _row) in DS_FIX_1231.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
+# 2026-12-31 ~04:40 (03:38 check): TB 2.1 fixes of three kept rows' short later attempts (fix tier, priority, same serving as the
+# attempt they complete). FIX_TASKS <scratchpad>/tb21g/tb21_fix_1231.json, keyed by row; jobs rep<a>-tb21-pi-<row>-fix, which
+# runs.tb21_runs reads after that attempt's run (attempt <a> only):
+#   rep2kept-tb21-pi-fix: flint-q4 attempt 2 (rep2-tb21-pi, 84/88, 4 tasks), qwen4ud35-iq3s attempt 2 (rep2-tb21-pi, 83/88, 5 tasks);
+#   rep3kept-tb21-pi-fix: lfm3-qadq40 attempt 3 (rep3fill-tb21-pi, job rep3-tb21-pi-lfm3-qadq40, 82/88, 6 tasks).
+TB21_FIX_1231 = {"rep2kept-tb21-pi-fix": ("rep2-tb21-pi", 2, ("flint-q4", "qwen4ud35-iq3s")),
+                 "rep3kept-tb21-pi-fix": ("rep3fill-tb21-pi", 3, ("lfm3-qadq40",))}
+for _s, (_base, _a, _rows) in TB21_FIX_1231.items():
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=f"rep{_a}-tb21-pi", priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] in _rows])
 # Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
 COV3_API = "api-qwen4-xhigh2"
 for _a in (2, 3):
@@ -1765,6 +1816,20 @@ KEEP_1230_REASON = {k: (f"{_FT30} (keep rule)" if k in ("qwen4-piad-q8", "muse15
                         else f"{_K30}, tied with or worse than a smaller kept quant of the same model (keep rule)")
                     for k in KEEP_1230_ROWS}
 KEEP_1230_REASON["nemo-mxfp4-max"] = KEEP_1230_REASON["nemo-mxfp4-max"].replace("~14:52", "~13:55")
+# User 2026-12-31 ~08:20, at the v0.3 launch: "Hide the old Ora row and drop NemoChonk Q4". Like the keep rule's drops
+# (KEEP_1230_ROWS): left out of v0.3, filter-hidden on every board with hidden_vs evidence (keep_evidence.json), published
+# scores kept behind "Show hidden quants". Pending specs off through the stop list ("row <key>", ACK by controller 6b35e881,
+# 2026-12-31 ~08:25); running jobs left to finish. Evidence (paired task bootstrap over DeepSWE, TB 2.1 and AutomationBench,
+# 95% interval, hidden row minus kept row; keep_evidence.json, from the v0.3 build of 2026-12-31 ~08:30, AB rev 87c8950c):
+# - muse15ora-2p5 (old Ora 2.5bpw file, pinned 58f7004c, no longer downloadable): muse15ora-2p5v2 replaces it, same 8.88 GB,
+#   index -1.1 [-4.1, +1.9] (06:38 preview: v2 minus old +0.15 [-3.27, +3.47]). keep_rule.evidence finds no smaller row for
+#   it (same size, v2 counts as the larger), so this entry is keep_rule.paired(old, v2) in the evidence format.
+# - nemo-q4-gt-max (NemoChonk UD-Q4_K_XL, gt, max, 53.4 GB): nemogsq-iq2xxs-max (GSQ-RCO IQ2_XXS, max, 28.1 GB) is kept,
+#   index +2.3 [-0.5, +5.1] (keep_rule --evidence-out --drop).
+DROP_1231_ROWS = ("muse15ora-2p5", "nemo-q4-gt-max")
+_U31 = "user 2026-12-31 ~08:20: dropped from v0.3"
+DROP_1231_REASON = {"muse15ora-2p5": f"{_U31}, replaced by its newer file (muse15ora-2p5v2, same size; this file is no longer downloadable)",
+                    "nemo-q4-gt-max": f"{_U31}, tied with the smaller nemogsq-iq2xxs-max (keep rule)"}
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
@@ -1773,7 +1838,8 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
                   "nemo-q8-gt-max",  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
                   "muse15-nvfp4",  # user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's NVFP4 (muse15meta-nvfp4)
                   *EIGHTBIT_1229_ROWS,  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
-                  *KEEP_1230_ROWS)  # user 2026-12-30 ~13:55 / ~14:52: the keep rule's first batch (harbor_hf/keep_rule.py)
+                  *KEEP_1230_ROWS,  # user 2026-12-30 ~13:55 / ~14:52: the keep rule's first batch (harbor_hf/keep_rule.py)
+                  *DROP_1231_ROWS)  # user 2026-12-31 ~08:20: old Ora 2.5bpw and NemoChonk Q4 max, at the v0.3 launch
 # tcap-fp8-xhigh / lfm3-q80 (EIGHTBIT_1229_ROWS, above TIED_1228_ROWS) are not tied by the test: they leave v0.3 by the
 # 8-bit policy, each with its own reason. All their specs had finished at the decision (AutomationBench 3 x 300/300, DeepSWE +
 # TB 2.1 attempt 1, TB 4.1), so no key of theirs is in _TD_PENDING; listing them here keeps any later spec of theirs off
@@ -1790,7 +1856,7 @@ TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied 
                "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max",
                "muse15-nvfp4": "user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's official NVFP4 (muse15meta-nvfp4, kept)",
                "tcap-fp8-xhigh": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3",
-               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept", **KEEP_1230_REASON}
+               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept", **KEEP_1230_REASON, **DROP_1231_REASON}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.
@@ -2003,6 +2069,13 @@ SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=
                               "TRACES_REPO=OpenEvals/perceptionbench-results",
                           subset=None, priority=False, diagnostic=True,
                           rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200"), 1) for k, s, _ in _UD35])
+# Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
+# with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
+# scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
+# wouldn't waste another run on it." The small-model exemption (weights <= ~16 GB; verify reads 16.0 GB for this file) kept the
+# low-score rule from deferring them. Its attempt 1 (nfg-deepswe-pi), TB 2.1, AutomationBench and TB 4.1 specs are unchanged.
+DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__gemma426-q4kxl-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
+              for _a in (2, 3) for _i in (1, 2, 3, 4)}
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

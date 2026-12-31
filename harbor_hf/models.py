@@ -12,7 +12,9 @@ from pathlib import Path
 import yaml
 
 PATH = Path(__file__).with_name("models.yaml")
-FIELDS = {"env", "board", "parts"}
+FIELDS = {"env", "board", "parts", "engine"}
+# engine: only "mlx" so far (rows served by mlx_lm.server on a Mac, run from outside HF Jobs; harbor_hf/mlx.py, docs/MLX.md).
+ENGINES = {"mlx"}
 # Expected reasoning retention for an agent conversation with tools, by board base_model: the official template's
 # behaviour (scripts/check_template.py --official ...), with preserve_thinking or its equivalent on wherever the template
 # has one (policy, 2026-12-24). Rows that don't set REASONING_HISTORY get it from here; harbor_hf/run.py checks it
@@ -77,8 +79,13 @@ def parse(text: str) -> dict[str, dict]:
             # The official template's reasoning retention, checked before the run (harbor_hf/reasoning_history.py).
             if "REASONING_HISTORY" not in env and "MODEL_ID" not in env and board.get("base_model") in EXPECTED_REASONING:
                 env["REASONING_HISTORY"] = EXPECTED_REASONING[board["base_model"]]
+            engine = row.get("engine", shared.get("engine"))
+            if engine is not None and engine not in ENGINES:
+                raise ValueError(f"models.yaml: unknown engine of {key}: {engine!r}")
             out[key] = {"env": env, "board": board,
                         "parts": row.get("parts", shared.get("parts", 1))}
+            if engine:
+                out[key]["engine"] = engine
     return out
 
 
@@ -99,4 +106,4 @@ def board(key: str) -> dict:
 
 def repo(env: dict) -> str | None:
     """The Hub repo a run served, from its env."""
-    return next((env[k] for k in ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "MODEL_ID", "FERMION_REPO") if env.get(k)), None)
+    return next((env[k] for k in ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "MLX_MODEL", "MODEL_ID", "FERMION_REPO") if env.get(k)), None)

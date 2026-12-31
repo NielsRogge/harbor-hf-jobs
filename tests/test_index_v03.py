@@ -236,9 +236,20 @@ class PagePatchTest(unittest.TestCase):
                     self.assertIn(text, new)   # the v0.2 text is kept for v0.2
         with self.assertRaises(SystemExit):
             page.apply(out, page.INDEX_EDITS, "index.html")   # already patched
-        with self.assertRaises(SystemExit):
-            page.apply("nothing here", page.METHODOLOGY_EDITS, "methodology.html")
         self.assertNotIn("v0.2", page.V03_NOTE + page.V03_INDEX_TH + page.V03_WHISKERS)
+
+    def test_repeated_index_parts_anchor(self):
+        """The live page (2026-12-31) sets index_parts for shown and hidden rows: both copies get AutomationBench."""
+        html = "".join(old + "\n" for old, _ in page.INDEX_EDITS) + page.INDEX_PARTS + "\n"
+        out = page.apply(html, page.INDEX_EDITS, "index.html")
+        self.assertEqual(out.count("ab: x.ab, ab_attempts: x.ab_attempts}"), 2)
+        self.assertNotIn(page.INDEX_PARTS + "\n", out)
+        twice = "".join(old + "\n" for old, _ in page.INDEX_EDITS[:1]) * 2
+        with self.assertRaises(SystemExit):   # other anchors still have to be unique
+            page.apply(twice, page.INDEX_EDITS[:1], "index.html")
+
+    def test_speed_chart_caption_swapped(self):
+        self.assertIn(".replace(/(an|its) index v0\\.2 score/g, '$1 index v0.3 score')", page.V03_SCRIPT)
 
     def test_run_to_run_text(self):
         """The index chart's whiskers are labelled run-to-run; the hover card gives both intervals (v0.3 only)."""
@@ -253,10 +264,69 @@ class PagePatchTest(unittest.TestCase):
         self.assertIn("d.index_task_ci_low", tip)
         self.assertIn("} else line(\n          `Intelligence index v0.2 ${f1(d.index)}, 95% interval ${f0(d.index_ci_low)}–${f0(d.index_ci_high)} (preview)`);", tip)
         self.assertIn("run-to-run", page.V03_NOTE)
-        self.assertIn("Task sampling", page.M_V03)
-        self.assertIn("only more tasks would narrow it", page.M_V03)
-        self.assertNotIn("300 × n task results", page.M_V03)   # no more pooled Wilson as AutomationBench's precision
+        m = page.methodology.CALCULATION   # methodology.html: scripts/space_methodology_v03.py
+        self.assertIn("Task sampling", m)
+        self.assertIn("only more tasks would narrow it", m)
+        self.assertNotIn("300 × n task results", m)   # no more pooled Wilson as AutomationBench's precision
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V03HiddenTest(V03Test):
+    """The v0.3 build applies hidden.apply("index"), as v0.2 does (user 2026-12-31 ~08:15: "hide Gemma IQ3_XXS"; ~08:20:
+    "Hide the old Ora row and drop NemoChonk Q4")."""
+
+    def test_v03_cli_hides_rows_like_v02(self):
+        from scripts.build_leaderboard import hidden
+        ab_run(self.ab, "ab-pi-api-api-dsf-max", 180, provider="primeintellect")
+        ab_run(self.ab, "ab-pi-rest-q38fn-q4", 120)
+        ab_run(self.ab, "ab-pi-rest-nvfp4-xhigh", 99)
+        data, _ = self.build()
+        base = self.tmp / "v02.json"
+        io.write_json(base, data)
+        out = self.tmp / "v03.json"
+        why = "Lower-scoring smaller quant with signs of quantization damage (test)"
+        with mock.patch.dict(hidden.BOARD[hidden.ALL], {"q38fn-q4": why}), \
+                mock.patch.dict(hidden.REASON_LABELS, {why: "far below (test)"}):
+            self.assertEqual(bi.main([str(out), "--version", "v0.3", "--base", str(base), "--ab-local", str(self.ab)]), 0)
+        v3 = json.loads(out.read_text())
+        self.assertEqual([(r["key"], r["rank"]) for r in v3["rows"]], [("api-dsf-max", 1), ("nvfp4", 2)])   # renumbered
+        hid = {r["key"]: r for r in v3["hidden_rows"]}
+        q = hid["q38fn-q4"]
+        self.assertEqual((q["hidden_from"], q["hidden_level"], q["hidden_label"]), ("rows", "filter", "far below (test)"))
+        self.assertIsNotNone(q["index"])   # scores kept
+        # rows v0.3 leaves out move from unranked to hidden_rows, with their reason
+        self.assertEqual(hid["nemo-q8-gt-max"]["hidden_from"], "unranked")
+        self.assertIn("hidden_reason", hid["tcap-q8"])
+        self.assertNotIn("nemo-q8-gt-max", {r["key"] for r in v3["unranked"]})
+        meta = {m["label"]: m["value"] for m in v3["meta"]}
+        self.assertEqual(meta["version"], "v0.3")
+        self.assertIn("hidden_rows", meta["hidden"])
+        # hidden_rows round-trips: unhide() restores what v03() wrote
+        self.assertEqual(sorted(r["key"] for r in hidden.unhide(json.loads(out.read_text()))["rows"]),
+                         ["api-dsf-max", "nvfp4", "q38fn-q4"])
+
+    def test_launch_decisions_1231(self):
+        from scripts import queue_suites as q
+        from scripts.build_leaderboard import hidden
+        off = bi.v03_off_rows()
+        for k in ("muse15ora-2p5", "nemo-q4-gt-max"):
+            self.assertIn(k, q.TIED_1228_ROWS)
+            self.assertTrue(off[k].startswith("user 2026-12-31 ~08:20: dropped from v0.3"))
+            self.assertEqual(hidden.level(k, "index"), hidden.FILTER)
+        self.assertNotIn("muse15ora-2p5v2", off)
+        self.assertNotIn("nemogsq-iq2xxs-max", off)
+        r = hidden.reasons("index")
+        self.assertIn("gemma4-iq3xxs", r)
+        self.assertEqual(hidden.label(r["gemma4-iq3xxs"]), "far below the Q4_K_XL")
+        self.assertEqual(hidden.level("gemma4-iq3xxs", "index"), hidden.FILTER)
+        for b in hidden.BOARDS:   # every board hides both drops
+            self.assertLessEqual({"muse15ora-2p5", "nemo-q4-gt-max"}, set(hidden.reasons(b)))
+        ora = r["muse15ora-2p5"]
+        self.assertEqual(hidden.label(ora), "replaced by a newer file")
+        self.assertTrue(hidden.public(ora).startswith("Not better than "))   # hidden_vs evidence sentence first
+        self.assertEqual(hidden.evidence()["muse15ora-2p5"]["key"], "muse15ora-2p5v2")
+        self.assertEqual(hidden.evidence()["nemo-q4-gt-max"]["key"], "nemogsq-iq2xxs-max")
+        self.assertEqual(hidden.label(r["nemo-q4-gt-max"]), "tied with a smaller quant")

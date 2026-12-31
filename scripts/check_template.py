@@ -95,14 +95,18 @@ def read_gguf_template(f) -> str | None:
 
 
 def hf_template(repo: str, path: str | None = None) -> str:
+    """REPO may end in @REVISION (a pinned commit). PATH may be a folder (ending in "/"), searched like the repo root."""
     from huggingface_hub import HfApi, hf_hub_download
 
-    files = HfApi().list_repo_files(repo)
-    for p in ([path] if path else ["chat_template.jinja", "tokenizer-compat/chat_template.jinja"]):
+    repo, _, rev = repo.partition("@")
+    rev = rev or None
+    files = HfApi().list_repo_files(repo, revision=rev)
+    folder = path if path and path.endswith("/") else ""
+    for p in ([path] if path and not folder else [folder + "chat_template.jinja", folder + "tokenizer-compat/chat_template.jinja"]):
         if p in files:
-            return Path(hf_hub_download(repo, p)).read_text()
-    if "tokenizer_config.json" in files:
-        t = json.loads(Path(hf_hub_download(repo, "tokenizer_config.json")).read_text()).get("chat_template")
+            return Path(hf_hub_download(repo, p, revision=rev)).read_text()
+    if folder + "tokenizer_config.json" in files:
+        t = json.loads(Path(hf_hub_download(repo, folder + "tokenizer_config.json", revision=rev)).read_text()).get("chat_template")
         if isinstance(t, list):  # named templates: the default one
             t = next((x["template"] for x in t if x.get("name") == "default"), None)
         if t:
@@ -172,11 +176,17 @@ def row_sources(key: str) -> tuple[str, str | None, dict]:
     elif env.get("VLLM_MODEL"):
         mistral = "--tokenizer-mode mistral" in env.get("VLLM_ARGS", "")
         served = f"{'mistral' if mistral else 'hf'}:{env['VLLM_MODEL']}"
+    elif env.get("MLX_MODEL"):
+        # engine: mlx (scripts/mlx/serve_mlx.sh): mlx_lm.server applies the repo's own template at the pinned revision
+        served = f"hf:{env['MLX_MODEL']}@{env['MLX_REVISION']}"
     elif env.get("EXL3_MODEL"):
-        # scripts/serve_tabby.sh copies EXL3_TEMPLATE in when the quant ships no template
+        # scripts/serve_tabby.sh copies EXL3_TEMPLATE in when the quant ships no template; it serves EXL3_SUBDIR (if set)
+        # of EXL3_MODEL at EXL3_REVISION (if set)
+        src = env["EXL3_MODEL"] + (f"@{env['EXL3_REVISION']}" if env.get("EXL3_REVISION") else "")
+        sub = f"{env['EXL3_SUBDIR'].strip('/')}/" if env.get("EXL3_SUBDIR") else None
         try:
-            hf_template(env["EXL3_MODEL"])
-            served = f"hf:{env['EXL3_MODEL']}"
+            hf_template(src, sub)
+            served = f"hf:{src}" + (f":{sub}" if sub else "")
         except SystemExit:
             served = "hf:" + env.get("EXL3_TEMPLATE", "Qwen/Qwen4-35B-A3B:tokenizer-compat/chat_template.jinja")
     else:
@@ -206,6 +216,14 @@ def main(argv=None) -> int:
             kwargs["reasoning_effort"] = env["REASONING_EFFORT"]
         if env.get("VLLM_MODEL") and a.field == "reasoning_content":
             a.field = "reasoning+reasoning_content"  # Pi sends `reasoning`; vLLM gives the template both
+        if env.get("MLX_MODEL"):
+            # mlx_lm.server gets the effort and the preserve kwargs as --chat-template-args (harbor_hf/mlx.py), and the
+            # orchestrator's relay (HF_RELAY_MLX) gives each assistant message `reasoning` and `reasoning_content`.
+            from harbor_hf import mlx
+
+            kwargs = {**mlx.serve_config(a.row).chat_template_args(), **kwargs}
+            if a.field == "reasoning_content":
+                a.field = "reasoning+reasoning_content"
     served = served or (f"gguf:{a.gguf}" if a.gguf else f"file:{a.template_file}" if a.template_file
                         else f"hf:{a.hf}" if a.hf else None)
     if not served and not a.official:
@@ -237,6 +255,14 @@ def main(argv=None) -> int:
     if served_value and expect and served_value != expect:
         print(f"MISMATCH: served template gives {served_value}, expected {expect}")
         return 1
+    # MLX rows: mlx_lm.server has no rendering endpoint, so the effort line is checked here (harbor_hf/reasoning_effort.py)
+    if a.row and row_sources(a.row)[2].get("MLX_MODEL") and kwargs.get("reasoning_effort"):
+        from harbor_hf import reasoning_effort
+
+        ok, seen = reasoning_effort.verdict(render(served, template_of(served), a.field, kwargs), kwargs["reasoning_effort"])
+        print(f"effort   {'OK' if ok else 'MISMATCH'}: {seen}")
+        if not ok:
+            return 1
     if served_value and expect:
         print(f"OK: {served_value} as expected")
     return 0
