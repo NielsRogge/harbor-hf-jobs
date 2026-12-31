@@ -14,9 +14,11 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~10:30 UTC)
+## Current state (as of 2026-12-31 ~12:15 UTC)
 
-- **Controller**: **6b3629d796fdc27e8a635a97** (since ~10:09 12-31; main's code at b16e7df (past #406, #409, #410, #412, #413);
+- **Controller**: **6b36405c96fdc27e8a6394f1** (since ~11:45 12-31; main's code at 19caa1c, the PR #417 merge: b16e7df's queue plus
+  the H200 odd fill in `scripts/gpu_queue.py` (see the 12:15 note); same five sources, the pb dry source 6b3615db first) to
+  6b3629d796fdc27e8a635a97 (10:09-11:45; main's code at b16e7df (past #406, #409, #410, #412, #413);
   adds muse15ora-1p9or (Ora 1.9bpw-OR EXL3, PR #409: `ora19-deepswe-pi`, `ora19-tb21-pi`, `ab-pi-ora19` in the ora2 tier, plus its
   cov3 attempts 2-3 and TB 4.1 attempts 1-3) and drops nemo-q4-gt-max from the cov3 TB 4.1 suites (#406; its two running jobs
   left to finish) to 6b361dc496fdc27e8a633820 (09:18-10:09), which had **five sources**: the PerceptionBench dry source
@@ -30,7 +32,13 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_ora19_1231_run.sh` (runs `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
+- **Newest swap script**: `$S/swap_oddfill_1231_run.sh` (runs `$S/swap_oddfill_1231.sh`; built from `$S/oddfill/mkswap_oddfill.py`
+  as copies of `swap_ora19_1231*` with every entry and check kept. It pins main's code at 19caa1c, and its guard allows only
+  `scripts/gpu_queue.py` besides docs, tests and board builders since b16e7df. Main has since moved past 19caa1c with
+  queue-relevant code: #375 PerceptionBench touches `queue_suites.py`, `launch_job.sh`, `run_benchmark.sh`, `serve_llama.sh`
+  and `job_archive.txt`. So the next swap must re-pin and re-check, or keep 19caa1c. Its gap3fix post check also needs the
+  "finished specs drop out" tolerance: gap3 fix parts 1-2 had finished. Before it: `$S/swap_ora19_1231_run.sh` (runs
+  `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
   check kept, the same five recover sources (pb dry source first), main's code at the newest main instead of pbq4's f3b72d3 pin
   (the guard allows later commits that touch only PLAN.md, docs/, tests/ or the board / page builders), the legacy TIED_1228
   row count 32 -> 34 (#406), the cov3 counts 117 -> 130 specs and 10 -> 12 DeepSWE rows, the ora19 build lines
@@ -1255,3 +1263,20 @@ still wait while new models are paused.
     key, so it counts as that spec's launch.
 - Tests: `tests/test_h200_odd_fill.py`. It goes live at the next controller swap (built from the newest swap script with every
   check kept).
+
+### 2026-12-31 ~12:15 UTC: odd fill live, controller 6b36405c (helper; user standing rule "if H200 sits at 49/50, fill it with 1-GPU work for kept rows")
+
+- **PR #417** (merged 19caa1c) is deployed. It adds the controller odd fill described in the ~11:30 note: one waiting non-deferred
+  1-GPU RTX spec runs on a single free H200, labelled `h200-odd-fill=1`, when every waiting H200 spec needs more GPUs than are free.
+  Only one such job is active at a time, so h200x2 specs are not starved.
+- **Swap** (`$S/swap_oddfill_1231_run.sh`, from `$S/oddfill/mkswap_oddfill.py`, under `$S/swap.lock`):
+  - the STOP_BEFORE_SUBMIT dry run passed, with every inherited check and the new oddfill check;
+  - real swap at 11:45: controller **6b36405c96fdc27e8a6394f1**, the only controller, request ~191 KiB, 236 specs;
+  - five sources, the pb dry source 6b3615db first and its 3 pb-qwen4 specs live; READY, "Sources retired", QUEUE_ACK at
+    stop-list rev 8f25284b; the old controller's 50 live keys adopted or ended;
+  - controller env: H200_CAP=50, RTX_CAP=15, no N_CONCURRENT, AUTO_RERUN or signing key.
+- **Post checks**: the script stopped at the inherited gap3fix check, which wants all three `gap3-tb41-res-fix__hy41acu-adq5q4-*`
+  keys. Parts 1-2 had finished and dropped out of the request; part 3 is live. Every later post check, through ora19 and
+  oddfill, was then run by hand and passed.
+- **First odd fill**, at 11:46:41: `ud35-tb41-pi__qwen4ud35-iq3s` (TB 4.1 attempt 1 of qwen4ud35-iq3s, index #17) on h200, job
+  6b3640a196fdc27e8a639571. GPUs afterwards: H200 50/50, RTX PRO 6000 15/15.
