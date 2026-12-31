@@ -134,6 +134,22 @@ class TracesRepo(unittest.TestCase):
         self.assertIn("created private", mlx.check_traces_repo("OpenEvals/x", api))
 
 
+class TokenPermissions(unittest.TestCase):
+    @staticmethod
+    def who(role, *scoped):
+        return {"auth": {"accessToken": {"role": role, "fineGrained": {
+            "scoped": [{"entity": {"name": n}, "permissions": p} for n, p in scoped]}}}}
+
+    def test_fine_grained(self):
+        self.assertEqual(mlx.missing_permissions(self.who("fineGrained", ("huggingface", ["repo.write"]))),
+                         ["job.write on huggingface", "repo.write on OpenEvals"])
+        self.assertEqual(mlx.missing_permissions(self.who(
+            "fineGrained", ("huggingface", ["job.write"]), ("OpenEvals", ["repo.write"]))), [])
+
+    def test_classic_token_is_not_judged(self):
+        self.assertEqual(mlx.missing_permissions(self.who("write")), [])
+
+
 class Probe(unittest.TestCase):
     def test_record_and_summary(self):
         r = mlx.bench_record(16000, 257, 0.0, 8.0, 18.0)

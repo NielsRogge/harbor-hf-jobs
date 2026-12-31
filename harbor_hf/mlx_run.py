@@ -146,6 +146,13 @@ def check_code() -> str:
     return head
 
 
+def check_token() -> None:
+    """Before anything starts on the Mac: can this token launch the sandboxes and write the traces?"""
+    lacks = mlx.missing_permissions(_api().whoami())
+    if lacks:
+        raise SystemExit("the HF token lacks: " + ", ".join(lacks) + " (docs/MLX.md, Prerequisites)")
+
+
 def check_template(key: str) -> None:
     r = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "check_template.py"), "--row", key])
     if r.returncode:
@@ -352,6 +359,7 @@ def write_pid() -> Path:
 
 def cmd_run(a) -> int:
     check_code()
+    check_token()
     check_template(a.row)
     rec = load_record(a.row, a.suite)
     tasks = a.tasks or (rec.get("tasks") if a.resume else None)
@@ -388,6 +396,7 @@ def machine_info() -> dict:
 def cmd_probe(a) -> int:
     check_code()
     if not a.bench_only:
+        check_token()
         check_template(a.row)
     out_dir = Path(os.environ.get("MLX_RESULTS_DIR") or state_dir() / "probes")
     out_dir.mkdir(parents=True, exist_ok=True)
