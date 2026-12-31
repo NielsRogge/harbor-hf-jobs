@@ -23,8 +23,10 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   complete (PLAN.md readiness lists; user approved bringing it forward to ~Dec 31, 2026-12-30 ~08:05).
 - **PLE** is in no index, and its board is off the page (user 2026-12-30 ~09:50; `ple.json` stays on the Space). PLE runs
   are paused (user 2026-12-18 ~18:10).
-- **Terminal-Bench 4.1** is a separate board (50-task subset, 2 attempts), not in the index. It runs only for rows with
-  TB 2.1 >= 20% (2026-12-25 20:10).
+- **Terminal-Bench 4.1** is a separate board (50-task subset), not in the index. It runs only for rows with
+  TB 2.1 >= 20% (2026-12-25 20:10). Every row shown by default gets **3 attempts** at its top effort (user 2026-12-30
+  ~22:15, "Yes, queue it all"; until then 2 attempts), like DeepSWE, TB 2.1 and AutomationBench; rows deferred by the
+  low-score rule (section 8) stay excluded.
 - API rows are references: ranked and drawn grey, never a GPU run, never dropped by the keep rule (a lower-effort API row
   is hidden like any other, section 3).
 
@@ -149,11 +151,18 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   (`ora2`, user 2026-12-30 ~17:30) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
-  attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the rows added 2026-12-29 (new1229). Deferred specs
-  launch last.
+  attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
+  (`prov1230`, user 2026-12-30 ~21:15: nvfp4-xhigh's DeepSWE attempt-1 fix, DeepSWE / TB 2.1 attempts 2-3 of nvfp4-xhigh and
+  inkling-q4-xhigh) > DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows added 2026-12-30 (`cov3a`, user 2026-12-30
+  ~22:15: three attempts on all four benchmarks for every row shown by default) > the rows added 2026-12-29 (new1229) > the
+  same attempts 2-3 of the Hy4.1-flash GSQ-RCO rows (`cov3gsq`, after their attempt 1) > TB 4.1 attempts 1-3 for every row
+  shown by default (`cov3b`). Deferred specs launch last.
 - **Pinned weights**: a row runs one revision of its repo (`GGUF_REVISION` / `VLLM_REVISION`). When a publisher replaces a
   file under the same name, the old row is pinned to the revision it was evaluated on and the new file gets its own row
   (user 2026-12-30 ~17:30, Space discussion #125: Ora 2.5bpw `muse15ora-2p5` at 58f7004c, `muse15ora-2p5v2` at a3a81973).
+  Runs that downloaded the newer file count for the new row (user 2026-12-30 ~21:15): the old Ora row's TB 2.1 attempt 3 and
+  AutomationBench attempts 2-3 are the v2 row's TB 2.1 attempt 1 and AutomationBench attempts 1-2 (`runs.TB21_ATTEMPT_RUNS`,
+  `build_ab_json.ATTEMPT_RUNS`).
 - New engines get a probe first (8 TB 2.1 tasks + tok/s; pass at >= ~20 tok/s per request with 4 in flight). More than
   ~300 GPU-h queued for one row needs the user's OK. Never touch what the user paused (PLE).
 

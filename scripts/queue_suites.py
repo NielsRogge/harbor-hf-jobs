@@ -1330,6 +1330,12 @@ SUITES["gap3-tb41-res-fix"] = dict(SUITES["gap3-tb41-pi"], fix=True, fix_prefix=
 SUITES["gap4-tb41-res-fix"] = dict(SUITES["gap3-tb41-res-fix"], rows=(
     [r for r in SUITES["gap3-tb41-pi"]["rows"] if r[0] == "nemo-q4-gt-max"]
     + [(k, s, 1) for k, s, _ in SUITES["gapnanb-tb41-pi"]["rows"] if k == "nanb43-bf16v"]))
+# 2026-12-31 ~00:20 (verify 1.6): Qwen4 UD-IQ2_XS's TB 4.1 first attempt (ud35-tb41-pi-qwen4ud35-iq2xs, 6b343e45) hit the 24 h job
+# limit at 46 of 50 scored, with no fix. Its 4 unscored tasks rerun with the row's first-attempt serving: FIX_TASKS
+# <scratchpad>/cov3/ud35_tb41_res_fix.json, job tb41-res-qwen4ud35-iq2xs-fix (read after the first attempt, runs.first_attempt_runs).
+# TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after gap4-tb41-res-fix.
+SUITES["ud35-tb41-res-fix"] = dict(SUITES["ud35-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12,
+                                   rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq2xs"])
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
@@ -1516,6 +1522,136 @@ for _a in (2, 3):
 SUITES["fill1230-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, job_prefix="gap3-tb41-pi",
                                   rows=[(k, s, 1) for k, s, _ in models.rows(*FILL_1230_TB41)])
 FILL_1230_SUITES = ("rep2fill-deepswe-pi", "rep2fill-tb21-pi", "rep3fill-deepswe-pi", "rep3fill-tb21-pi", "fill1230-tb41-pi")
+# 2026-12-30 ~21:40 (user ~21:15 "Yes to both": repeats for the three provisional ranked rows; coordinator, from the 21:08
+# verify 3.10: they are provisional because they are ranked BELOW their model's top effort, so the work goes to their top-effort
+# twins, which then replace them in the ranking). Provisional rows of the v0.3 preview and their twins (models.yaml, effort
+# reruns of 12-27): nemogsq-iq2xxs (#11) -> nemogsq-iq2xxs-max, nvfp4 (#17) -> nvfp4-xhigh, inkling-q4 (#22) -> inkling-q4-xhigh.
+# Their AutomationBench already ran at the top effort (3 attempts each). Graded coverage at the twins' effort (traces at 21:30):
+# - nemogsq-iq2xxs-max: DeepSWE 112 / 112 / 110, TB 2.1 88 / 88 / 87: three attempts each, nothing to queue (it is only waiting
+#   for runs.SUITE_ROWS["effort-nemo-tb21-pi"], added in the same PR).
+# - nvfp4-xhigh: DeepSWE attempt 1 108/113 graded (5 infra errors, below the 110 minimum), TB 2.1 88: the 5 tasks rerun with its
+#   attempt-1 spec (PROV_1230_DEEPSWE_FIX, FIX_TASKS <scratchpad>/prov1230/nvfp4x_deepswe_fix.json, job
+#   effort-qwen4-deepswe-pi-nvfp4-xhigh-fix, read after the parts by runs.DEEPSWE_ATTEMPT1), plus DeepSWE / TB 2.1 attempts 2-3.
+# - inkling-q4-xhigh: DeepSWE 110, TB 2.1 88 (attempt 1 complete): DeepSWE / TB 2.1 attempts 2-3.
+# Exactly the twins' attempt-1 specs (effort-qwen4 / effort-inkling rows: models.yaml twin at xhigh; nvfp4-xhigh vLLM on one RTX
+# PRO 6000, inkling-q4-xhigh llama.cpp on one H200), DeepSWE all 113 tasks in 4 parts (ROW_TASKS <scratchpad>/
+# row_tasks_prov1230.json). Tier "prov1230" (rules.QUEUE_ORDER): right after "fill1230", before "new1229"; not priority. Jobs keep
+# the names the boards read (job_prefix): rep<n>-deepswe-pi-<twin>-<k>, rep<n>-tb21-pi-<twin>.
+PROV_1230_ROWS = {"nemogsq-iq2xxs": "nemogsq-iq2xxs-max", "nvfp4": "nvfp4-xhigh", "inkling-q4": "inkling-q4-xhigh"}
+PROV_1230_REP = ["nvfp4-xhigh", "inkling-q4-xhigh"]
+_PROV_EFF = {k: (s, p) for f in ("qwen4", "inkling") for k, s, p in SUITES[f"effort-{f}-deepswe-pi"]["rows"]}
+# The fix's 5 tasks ended on sandbox deaths (infra errors): cpu-xl sandboxes, as effort-qwen4-deepswe-pi-fix2 / rq-deepswe-pi-fix.
+PROV_1230_FIX_TASKS = ("expr-try-catch-errors", "geo-shapeindex-serialization", "kombu-single-active-consumer-priority",
+                       "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis")
+SUITES["prov1230-deepswe-pi-a1"] = dict(SUITES["effort-qwen4-deepswe-pi"], fix=True, fix_prefix="effort-qwen4-deepswe-pi",
+                                        row_tasks=False, max_part=53, priority=False,
+                                        env=SUITES["effort-qwen4-deepswe-pi"]["env"] + " HF_JOBS_TASK_FLAVORS=" + ",".join(
+                                            f"{t}=cpu-xl" for t in PROV_1230_FIX_TASKS),
+                                        rows=[r for r in SUITES["effort-qwen4-deepswe-pi"]["rows"] if r[0] == "nvfp4-xhigh"])
+for _a in (2, 3):
+    SUITES[f"rep{_a}prov-deepswe-pi"] = dict(SUITES[f"rep{_a}-deepswe-pi"], priority=False, job_prefix=f"rep{_a}-deepswe-pi",
+                                             rows=[(k, *_PROV_EFF[k]) for k in PROV_1230_REP])
+    SUITES[f"rep{_a}prov-tb21-pi"] = dict(SUITES[f"rep{_a}-tb21-pi"], priority=False, job_prefix=f"rep{_a}-tb21-pi",
+                                          rows=[(k, *_PROV_EFF[k]) for k in PROV_1230_REP])
+PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-tb21-pi", "rep3prov-deepswe-pi",
+                    "rep3prov-tb21-pi")
+# 2026-12-30 ~22:15 (user: "Yes, queue it all including the Qwen4 repeats"): three attempts on DeepSWE, TB 2.1, TB 4.1 and
+# AutomationBench for every row shown by default (coverage matrix <scratchpad>/coverage_1230/matrix.md, 21:50; rows deferred by
+# the low-score rule stay out, docs/LEADERBOARD_RULES.md section 8). TB 4.1 becomes a 3-attempt board for every row shown by
+# default (rules section 1, user-approved here). Every spec copies its row's attempt-1 spec on that benchmark (same model file,
+# revision, engine, effort, flavor, N_CONCURRENT); jobs keep the names the boards read (job_prefix / fix_prefix).
+# Tier "cov3a" (rules.QUEUE_ORDER; right after "prov1230", before "new1229"): DeepSWE (all 113, ROW_TASKS
+# <scratchpad>/cov3/row_tasks_cov3.json) / TB 2.1 / AutomationBench attempts 2-3 of the rows added 2026-12-30: NemoChonk-Flash
+# MXFP4 and Gemma 4 26B-A4B (attempt 1 in "nfg"), Ora 2.5bpw v2 (DeepSWE 2-3 and TB 2.1 3: its TB 2.1 1-2 and AutomationBench 1-3
+# are mapped or queued, runs.TB21_ATTEMPT_RUNS / build_ab_json.ATTEMPT_RUNS). NemoChonk GSQ-RCO IQ2_XXS max is complete on
+# DeepSWE / TB 2.1; the nvfp4-xhigh / inkling-q4-xhigh repeats are in "prov1230".
+# Tier "cov3gsq" (right after "new1229"): the same for the two Hy4.1-flash GSQ-RCO rows, whose attempt 1 is in "new1229" (the
+# queue has no "after job X" dependency: attempts 2-3 launch after the attempt-1 specs; the scheduled checks defer low scorers).
+# Fix tier: DeepSWE attempt 2 of hy41acu-adq5q4 (108/113 graded: 5 tasks) and puli15 (109/113: 4 tasks; no attempt 3, which stays
+# deferred), jobs rep2-deepswe-pi-<row>-fix (FIX_TASKS <scratchpad>/cov3/ds_fix.json), as rep2-deepswe-pi-fix.
+# Tier "cov3b" (last, after "cov3gsq"): TB 4.1 at each row's top effort, TB 4.1 terms of rep3-tb41-pi (50-task subset, 48 h):
+# - attempt 1 (cov3-tb41-pi, jobs cov3-tb41-pi-<row>; on the board, gated by runs.SUITE_ROWS): NemoChonk GSQ-RCO IQ2_XXS max and
+#   the new rows (their TB 2.1 attempt-1 settings, without the speed prebench). The 20% TB 2.1 rule still applies: a new row
+#   under 20% has its TB 4.1 specs taken off by the check that sees its TB 2.1 score (verify 2.3 is INFO until then).
+# - attempts 2-3 (rep{2,3}cov3-tb41-pi, jobs rep<n>-tb41-pi-<row>): the rows above, the three DeepSeek-V4.1-Flash max rows
+#   (attempt 1 in fill1230-tb41-pi), nemo-q4-gt-max, hy41acu-adq5q4, qwen4ud35-iq3s / -iq2xs, muse15ac-gsqiq2xxss,
+#   nanb43-bf16v and puli15, each with its attempt-1 TB 4.1 settings.
+# - fixes of two short attempt 3s (cov3-tb41-pi-fix, jobs rep3-tb41-pi-<row>-fix, FIX_TASKS <scratchpad>/cov3/tb41_fix.json):
+#   muse15meta-nvfp4 (46/50: 4 tasks), hy41f-int4 (47/50: 3 tasks).
+# Left out (rules): TB 4.1 of rows deferred low (q38fn-q4, qwen4ud35-q4kxl, sabi15-q8, flint-q4) or whose high twin is
+# (nvfp4-xhigh, inkling-q4-xhigh); LFM3 (TB 2.1 < 20%, DeepSWE 0.0%); gemma4-q4kxl (charts only); paid API rows other than the
+# Qwen4 API repeats below; muse15ora-1p9or (not set up: no GGUF).
+# Qwen4 (API, xhigh) repeats (paid, user-approved, ~$26, cap $40): CPU jobs launched by hand outside every controller, as
+# apitop-tb41-pi-fix (PR #371): rep{2,3}apiq4-deepswe-pi (all 113 in 4 parts, jobs rep<n>-deepswe-pi-api-qwen4-xhigh2-<k>),
+# rep{2,3}apiq4-tb21-pi (jobs rep<n>-tb21-pi-api-qwen4-xhigh2) and apiq4-tb41-pi-fix (its TB 4.1 attempt 3: 46/50 graded, 4
+# tasks, job rep3-tb41-pi-api-qwen4-xhigh2-fix), with its attempt-1 specs (primeintellect, xhigh, 16 requests).
+COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"]}
+COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]
+_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229}
+for _a in (2, 3):
+    SUITES[f"rep{_a}cov3-deepswe-pi"] = dict(SUITES["nfg-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
+                                             rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]])
+    SUITES[f"rep{_a}cov3-tb21-pi"] = dict(SUITES["nfg-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
+                                          rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_A["nfg"] + (
+                                              COV3_NEW_A["ora2"] if _a == 3 else [])])
+    SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}")
+    SUITES[f"rep{_a}cov3gsq-deepswe-pi"] = dict(SUITES["new1229-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
+                                                rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_GSQ])
+    SUITES[f"rep{_a}cov3gsq-tb21-pi"] = dict(SUITES["new1229-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
+                                             rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_GSQ])
+    SUITES[f"ab-pi-rep{_a}cov3gsq"] = dict(SUITES["ab-pi-new1229"], job_prefix=f"ab-pi-rep{_a}",
+                                           rows=[r for r in SUITES["ab-pi-new1229"]["rows"] if r[0] in COV3_NEW_GSQ])
+COV3_DS_FIX = ("hy41acu-adq5q4", "puli15")
+SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
+                                     rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
+# TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
+COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ]
+COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+                 "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", *COV3_TB41_A1]
+COV3_TB41_FIX = ("muse15meta-nvfp4", "hy41f-int4")
+_COV3_TB41 = {k: s for suite in ("fill1230-tb41-pi", "gap3-tb41-pi", "ud35-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi")
+              for k, s, _ in SUITES[suite]["rows"]}
+_COV3_TB41.update({k: s for k, s, _ in SUITES["effort-nemo-tb21-pi"]["rows"] if k == "nemogsq-iq2xxs-max"})
+_COV3_TB41.update({k: s for k, (s, _) in _COV3_BASE.items() if k in COV3_TB41_A1})
+SUITES["cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, rows=[(k, _COV3_TB41[k], 1) for k in COV3_TB41_A1])
+for _a in (2, 3):
+    SUITES[f"rep{_a}cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, job_prefix=f"rep{_a}-tb41-pi",
+                                          rows=[(k, _COV3_TB41[k], 1) for k in COV3_TB41_REP])
+SUITES["cov3-tb41-pi-fix"] = dict(SUITES["rep3-tb41-pi"], fix=True, fix_prefix="rep3-tb41-pi", priority=False,
+                                  rows=[r for r in SUITES["rep3-tb41-pi"]["rows"] if r[0] in COV3_TB41_FIX])
+COV3_SUITES_A = ("rep2cov3-deepswe-pi", "rep2cov3-tb21-pi", "ab-pi-rep2cov3", "rep3cov3-deepswe-pi", "rep3cov3-tb21-pi",
+                 "ab-pi-rep3cov3")
+COV3_SUITES_GSQ = ("rep2cov3gsq-deepswe-pi", "rep2cov3gsq-tb21-pi", "ab-pi-rep2cov3gsq", "rep3cov3gsq-deepswe-pi",
+                   "rep3cov3gsq-tb21-pi", "ab-pi-rep3cov3gsq")
+# 2026-12-30 ~23:10 (PR #387: TB 4.1 attempts 2-3 count only with >= 48 of 50 scored, as attempt 1): fixes of finished short
+# attempt 2s on rows shown by default. cov3-tb41-pi-fix2: hy41f-int4 (rep2-tb41-pi-hy41f-int4 45/50; job
+# rep2-tb41-pi-hy41f-int4-fix); cov3-tb41-pv2-fix: q38fn-q4 (its attempt 2 is tb41-pv2-q38fn-q4, 45/50; job tb41-pv2-q38fn-q4-fix,
+# read after it by build_tb_json). q38fn-q4 is in deferred_low.json for TB 4.1, so its fix is built deferred (launches only when
+# nothing else of its GPU kind waits); the deferral stands. FIX_TASKS <scratchpad>/cov3/tb41_fix2.json.
+COV3_TB41_FIX2 = ("hy41f-int4",)
+COV3_TB41_PV2_FIX = ("q38fn-q4",)
+SUITES["cov3-tb41-pi-fix2"] = dict(SUITES["rep2-tb41-pi"], fix=True, fix_prefix="rep2-tb41-pi", priority=False,
+                                   rows=[r for r in SUITES["rep2-tb41-pi"]["rows"] if r[0] in COV3_TB41_FIX2])
+SUITES["cov3-tb41-pv2-fix"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb41-pv2", priority=False,
+                                   rows=[r for r in SUITES["tb41-pv2"]["rows"] if r[0] in COV3_TB41_PV2_FIX])
+COV3_SUITES_B = ("cov3-tb41-pi-fix", "cov3-tb41-pi", "rep2cov3-tb41-pi", "rep3cov3-tb41-pi")
+COV3_SUITES_B2 = ("cov3-tb41-pi-fix2", "cov3-tb41-pv2-fix")
+COV3_SUITES = ("rep2cov3-deepswe-pi-fix",) + COV3_SUITES_A + COV3_SUITES_GSQ + COV3_SUITES_B
+# Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
+COV3_API = "api-qwen4-xhigh2"
+for _a in (2, 3):
+    SUITES[f"rep{_a}apiq4-deepswe-pi"] = dict(SUITES["effort-qwen4-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
+                                              rows=[r for r in SUITES["effort-qwen4-deepswe-pi"]["rows"] if r[0] == COV3_API])
+    SUITES[f"rep{_a}apiq4-tb21-pi"] = dict(SUITES["effort-qwen4-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
+                                           rows=[r for r in SUITES["effort-qwen4-tb21-pi"]["rows"] if r[0] == COV3_API])
+SUITES["apiq4-tb41-pi-fix"] = dict(SUITES["rep3apitop-tb41-pi"], fix=True, fix_prefix="rep3-tb41-pi", priority=False,
+                                   rows=[r for r in SUITES["rep3apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
+# Its TB 4.1 attempt 2 (rep2-tb41-pi-api-qwen4-xhigh2) has 47 of 50 scored: short under PR #387's rule; fix of the 3 tasks
+# (job rep2-tb41-pi-api-qwen4-xhigh2-fix), within the Qwen4 repeats' approved cap.
+SUITES["apiq4-tb41-pi-fix2"] = dict(SUITES["rep2apitop-tb41-pi"], fix=True, fix_prefix="rep2-tb41-pi", priority=False,
+                                    rows=[r for r in SUITES["rep2apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
+COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb21-pi", "rep3apiq4-tb21-pi", "apiq4-tb41-pi-fix",
+                   "apiq4-tb41-pi-fix2")
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -1851,7 +1987,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "ud35-tb41-pi__qwen4ud35-q4kxl",
             # stop-list key (verify 12-30 17:09, rule 2.2): dsf-iq1s (high) is hidden since dsf-iq1s-max ranked (15:38), so its
             # pending TB 4.1 attempt 3 is off under the top-30 rule; folded here at the 2026-12-30 ~18:30 rebuild (nfg).
-            "rep3-tb41-pi__dsf-iq1s")
+            "rep3-tb41-pi__dsf-iq1s",
+            # stop-list prefix (verify 12-30 21:08, rule 2.1, later-attempt low score): Puli 1.5's DeepSWE attempt 3 scored 0.0%
+            # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
+            # No Puli repeats.
+            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours

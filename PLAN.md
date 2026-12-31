@@ -14,19 +14,21 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-30 ~20:30 UTC)
+## Current state (as of 2026-12-30 ~22:10 UTC)
 
-- **Controller**: **6b3566bc96fdc27e8a6126df** (since ~20:17 12-30, adds the fill1230 queue filler of PR #380 to 6b35577f (19:12-20:17), which carries Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376); before them 6b355247 (18:50-19:11, missed both, see the 19:25 note) and 6b354372) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
+- **Controller**: **6b357e0196fdc27e8a619be0** (since ~21:57 12-30, adds the prov1230 suites of PR #385 to 6b3566bc (20:17-21:56), which carries fill1230 (#380), Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376)) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
   60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_fill1230_1230_run.sh`, which runs `$S/swap_fill1230_1230.sh` (S = the scratchpad; copies of swap_nfg_1230* + the five fill1230 suites of PR #380, row tasks `$S/row_tasks_fill1230.json`; swapped 20:17, all post checks pass). Build the next swap on copies of it with every check kept
+- **Newest swap script**: `$S/swap_prov1230_1230_run.sh`, which runs `$S/swap_prov1230_1230.sh` (S = the scratchpad; copies of swap_fill1230_1230* + the five prov1230 suites of PR #385, row tasks `$S/row_tasks_prov1230.json`, fix tasks `$S/prov1230/nvfp4x_deepswe_fix.json`; swapped 21:56, all post checks pass). Build the next swap on copies of it with every check kept
   ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
+  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376; "prefix
+  rep3-deepswe-pi__puli15-" was removed 22:05, folded into OFF_KEYS by PR #385), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
   `unscored_tasks`; `scripts/space_memory_check.py` and `page_check.js` before and after. A new index.json also rebuilds
-  speed.json from it in the same commit (build_speed_json unhides a published index itself):
+  speed.json from it in the same commit (build_speed_json unhides a published index itself). When the new index promotes an effort
+  twin, re-hide results.json and speed.json with the new index's keys (hidden.INDEX_LINKED; the 21:38 note):
   `scripts/build_speed_json.py <check>/new/speed.json --index <check>/new/index.json --cache <scratchpad>/spd/cache`.
 - **Caps**: H200 <= 50 and RTX PRO 6000 <= 15 GPUs, both a ceiling and a target (AGENTS.md).
 - **Index**: v0.2 live = (DeepSWE + TB 2.1) / 2. v0.3 = (DeepSWE + TB 2.1 + AutomationBench) / 3 goes live once, ~2026-12-31,
@@ -707,3 +709,105 @@ still wait while new models are paused.
   list: fold them into OFF_KEYS at the next rebuild. Puli 1.5 TB 2.1 attempts 2-3 keep running.
 - Queue after: H200 295 GPU-h (5.9 h at 50), RTX 659 GPU-h (43.9 h at 15), combined 14.7 h. The H200 queue is under 8 h and no
   eligible shown-row filler is left (see the 20:17 note): more H200 work needs the user.
+
+### 2026-12-30 ~22:10 UTC: provisional rows' top-effort twins (tier prov1230), Ora v2-file runs moved, controller 6b357e01 (helper)
+
+- User ~21:15 ("Yes to both", plus "let's also queue" Ora 1.9bpw-OR). One PR (#385, merged 4bb50dc0) and one controller swap.
+- **A. Provisional rows.** nemogsq-iq2xxs (#11), nvfp4 (#17) and inkling-q4 (#22) are provisional because they are ranked at high,
+  below their model's top effort (verify 3.10), so the work goes to their top-effort twins, which then replace them. Graded coverage
+  at the twins' effort (traces, 21:30):
+  - nemogsq-iq2xxs-max: DeepSWE 112/112/110, TB 2.1 88/88/87, AutomationBench 3 at max. It was complete but never added to
+    `runs.SUITE_ROWS`; added. Nothing queued.
+  - inkling-q4-xhigh: attempt 1 complete (DeepSWE 110, TB 2.1 88); added to `SUITE_ROWS`. `rep2prov-` / `rep3prov-deepswe-pi`
+    (4 parts) and `-tb21-pi`, h200, ~52.7 H200-h per attempt (from its attempt-1 runtimes).
+  - nvfp4-xhigh: DeepSWE attempt 1 108/113 graded (5 sandbox deaths). `prov1230-deepswe-pi-a1` reruns the 5 tasks (job
+    effort-qwen4-deepswe-pi-nvfp4-xhigh-fix, cpu-xl sandboxes), plus attempts 2-3 on DeepSWE and TB 2.1, rtx-pro-6000, ~23.9 RTX-h
+    per attempt. Add it to `SUITE_ROWS` once the fix lands.
+  - AutomationBench needs no work (3 attempts each at top effort). Tier `prov1230` after fill1230, before new1229; not priority;
+    verify 2.2 exceptions and the 2.8 tier added. 21 specs, ~97 H200-h and ~100 RTX-h by spec estimates.
+  - The next check's publish ranks nemogsq-iq2xxs-max and inkling-q4-xhigh in place of their high rows. Check their v0.3 placement then.
+- **B. Ora 2.5bpw.** The three old-row runs that downloaded the v2 file (a3a81973) now count for muse15ora-2p5v2
+  (`runs.TB21_ATTEMPT_RUNS`, `build_ab_json.ATTEMPT_RUNS`):
+  - TB 2.1 attempt 3 (6b3343a3) becomes v2's TB 2.1 attempt 1;
+  - AutomationBench attempts 2-3 (6b33cafd, 6b33fb52) become v2's attempts 1-2.
+  - v2's own queued `ora2-tb21-pi` is its TB 2.1 attempt 2 and `ab-pi-ora2` its AB attempt 3, so no specs were dropped. DeepSWE
+    (4 parts) is unchanged and live.
+  - The old row muse15ora-2p5 keeps DeepSWE 3, TB 2.1 attempts 1-2 and AutomationBench attempt 1 (all on 58f7004c). It becomes
+    **provisional in v0.3 (1 AB attempt)**. Its score moves at the next publish; its AB attempts 2-3 on the old file are not
+    re-queued (superseded by v2).
+  - With an AB attempt 1 now mapped to it, the v2 row joins the AutomationBench board at the next rebuild (ab-pi-ora2 is not
+    SUITE_ROWS-gated; standing policy). Its TB 2.1
+    attempt 1 is complete, but the TB 2.1 / index boards stay gated by `SUITE_ROWS["ora2-tb21-pi"]` until its DeepSWE lands.
+  - `scripts/space_ora_v2_note.py` now says the old row is old-file-only and replaces the note published at 18:38.
+- **C. Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR: not queued.** The repo (8131e6af, 2026-12-30 17:06, Apache 2.0) has no GGUF.
+  - The benchmarked checkpoint (6.61 GB trellis safetensors, IQ2_XXS embedding) needs Ora's `ora-vllm` kernel plugin on vLLM
+    0.36, which our serve setup doesn't have.
+  - The `exllamav3/` copy (6.94 GB, 1.88 bits, quantization_config version 1.7.6) has a different embedding from the benchmarked
+    checkpoint and sits in a subfolder. The card says stock ExLlamaV3 >= 1.5.4 / TabbyAPI runs it, but `serve_tabby.sh` pins the
+    1.7.4 wheel, expects EXL3 at the repo root, and has never served Muse Glimmer.
+  - Stopped per the brief. Running it needs a new build (an ora-vllm image, or TabbyAPI with a newer wheel and subfolder support)
+    plus a probe; that's the orchestrator's or user's call.
+- Puli 1.5 DeepSWE attempt 3 (`rep3-deepswe-pi__puli15-1..4`) folded into OFF_KEYS; the stop-list prefix was removed after the swap
+  (ACK at 56fa6b06).
+- Swap `$S/swap_prov1230_1230_run.sh` (copies of the fill1230 pair, every check kept):
+  - prov1230 pre check: the full LIST carries all five suites, twin attempt-1 settings, Puli off. Post check passed.
+  - The fill1230 post check now lets prov1230 launch after it; the top30fill check accepts Puli's attempt 3 off.
+  - STOP_BEFORE_SUBMIT dry run at 21:47 passed.
+  - Real swap 21:56: READY 176, "Sources retired", QUEUE_ACK at 183aefd1, one controller, request ~176 KiB, 54 live jobs adopted,
+    H200 50/50 and RTX 15/15. The 21 prov1230 specs are pending at launch positions 52-72 of 90 (after fill1230, before new1229).
+- Queue depth after: H200 372 GPU-h (7.4 h at 50), RTX 758 GPU-h (50.6 h at 15), combined 17.4 h.
+
+### 2026-12-30 21:38 UTC check (helper; Space 958613f0; controller 6b3566bc -> 6b357e01 by the prov1230 helper)
+
+- Verify at 21:42: PASS 17, WARN 5, FAIL 2.
+  - H200 50/50, RTX PRO 6000 15/15. Busy slots 166/228 (73%). One controller, QUEUE_ACK current. No idle jobs, no orphaned
+    sandboxes.
+  - Queue: H200 5.8 h, RTX 43.9 h, combined 14.6 h. That was before the prov1230 swap; after it, H200 7.4 h.
+  - FAIL 3.4: the known off-branch GIT_REF.
+  - FAIL 1.2: pb-smoke-iq2xs (6b3578f5) runs on a10g-large, a flavor outside our caps. It belongs to another session's
+    PerceptionBench work (label harbor-orchestrator=perceptionbench). Not touched; reported to the orchestrator.
+  - WARN 2.6 (slow serving):
+    - nfg-deepswe-pi__nemoflash-mxfp4-1..3 (h200x2) serve 1.9-3.3 tok/s per request at 4 in flight. Reported: at that
+      speed the 29-task parts are unlikely to finish inside 24 h.
+    - Also Hy4.1 Uncensored and Sabi AutomationBench (known).
+  - WARN 3.10: the provisional rows. Two of them are resolved by this publish.
+- Low scan: nothing deferrable, so no cancellations.
+- TB 4.1 board rule fix, PR #387 (merged):
+  - The problem: `build_tb_json` averaged a repeat attempt that had fewer than 48 of 50 tasks scored. Qwen4 FP8 (API,
+    xhigh) showed 14.0 over 3 attempts, although its attempt 2 had 47 scored and attempt 3 had 43.
+  - The fix: `grade(..., min_repeat=min_scored)`, as `build_index_json` already does for DeepSWE and TB 2.1
+    (LEADERBOARD_RULES section 2: "A repeat counts under the same thresholds").
+  - Effect: 11 TB 4.1 rows change, because short or still-running repeats are left out until they reach 48. Examples:
+    Qwen4 FP8 API xhigh 14.0 -> 12.0, Hy4.1-flash INT4 16.3 -> 12.5.
+  - Qwen4 API xhigh attempts 2-3 would need paid fixes to count. None were launched.
+- PUBLISHED Space 958613f0 (parent 44f3edb3; flow $S/c2138_1230/p).
+  - Index v0.2:
+    - NemoChonk GSQ-RCO IQ2_XXS (max) is ranked #6 at 74.55, in place of its high row (#11, 70.10). DeepSWE 66.5 over 3
+      attempts, TB 2.1 82.6.
+    - Inkling 2 Mini UD-Q4_K_XL (xhigh) is #22 at 45.80, in place of its high row (45.60).
+    - Both high rows are behind "Show hidden quants" (lower effort) on every board, the DeepSWE board and speed included.
+    - New DeepSWE rows (viz keys PI-NEMOGSQ-IQ2_XXS-MAX and PI-INK-UD-Q4_K_XL-XHIGH, score files final_v8_*.md,
+      collect_pigpu): 65.2 (112/113) and 38.2 (110/113). Memory figures and experts_gb are the high rows'.
+  - Repeats counted: Qwen4 UD3.5 IQ2_XS DeepSWE attempt 2 (index 57.35 -> 59.40); Muse 1.5 Uncensored GSQ-RCO IQ2_XXS_S
+    DeepSWE attempt 2 (44.40 -> 43.50); Hy4.1 Uncensored TB 2.1 attempt 2 (69.35 -> 69.20).
+  - The Ora 2.5bpw old row: its v2-file TB 2.1 run moved to the v2 row (PR #385), 72.80 -> 73.10. The page note says the
+    row used the old file only (`space_ora_v2_note.py` from main).
+  - Publishing step learned: the DeepSWE and speed boards keep a lower-effort row shown while the LIVE index shows it
+    (hidden.INDEX_LINKED). When the new index promotes an effort twin, re-apply `hidden.apply` with the new index's keys
+    before publishing ($S/c2138_1230/p/tools/rehide.py).
+  - Checks: memory guard ok. verify --only setup: 3.8 PASS. page_check (incl. the hidden-quants switch) and label_overlap
+    (40/40) both ok, local and live.
+  - One frontierSpeed hover is unconfirmed: the NemoChonk IQ2_XXS (max) point overlaps Muse NVFP4 (59.2 vs 57.8 tok/s,
+    74.55 vs 72.95).
+- AutomationBench board: not republished.
+  - The dry run (check_ab.js all ok) differs from live only by a new "Ora 2.5bpw v2" row, built from the two v2-file runs
+    that PR #385 moved.
+  - Left for the publish that adds the v2 row to the other boards (with `space_nfg_page.py`).
+- v0.3 private preview $S/c2138_1230/preview/ (top20_diff.txt vs c1838_1230). 27 ranked.
+  - Top 20: NemoChonk GSQ-RCO IQ2_XXS (max) enters at #6 (68.83, 3 AutomationBench attempts) in place of its high row.
+  - Qwen4 UD3.5 IQ2_XS 55.00 -> 56.37.
+  - The Ora 2.5bpw old row now has 1 AutomationBench attempt (55.3; 66.30 -> 67.17). Its attempts 2-3 ran on the v2 file
+    and moved to the v2 row.
+- Keep-rule report (for the user; nothing dropped):
+  - New candidate: nemo-q4-gt-max (53.4 GB) is not better than nemogsq-iq2xxs-max (28.1 GB): index +2.71 [-1.20, +6.60].
+  - Also listed: muse15gsq-iq3s vs muse15ora-2p5, +0.20 [-3.14, +3.42].

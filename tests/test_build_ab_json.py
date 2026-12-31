@@ -113,7 +113,9 @@ class BuildAbTest(unittest.TestCase):
         self.assertTrue(all(not r.startswith(("ab-top30", "ab-probe")) for runs in rows.values() for r in runs))
         self.assertEqual(len({k for k, _, _ in ab.rows_spec(extra=False)}), 31)
         extra = [(k, e, runs) for k, e, runs in ab.rows_spec() if e.get("extra")]
-        self.assertTrue(extra and all(runs[0] in (f"{s}-{k}" for s in ab.EXTRA_SUITES) for k, _, runs in extra))
+        # build_ab_json.ATTEMPT_RUNS moves a row's attempt 1 (2026-12-30 ~21:40: the Ora 2.5bpw v2 row reads ab-pi-rep2-muse15ora-2p5)
+        self.assertTrue(extra and all(runs[0] in (f"{s}-{k}" for s in ab.EXTRA_SUITES) or runs[:1] == ab.attempt_runs(k, 1)
+                                      for k, _, runs in extra))
         self.assertEqual(len(rows), 31 + len(extra))
 
     def test_extra_rows_only_when_done(self):
