@@ -486,7 +486,7 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
     """Index v0.3's run-to-run intervals, in place. The pooled sd per benchmark comes from every row of the build with 2 or
     more complete attempts (DeepSWE and TB 2.1: ranked and unranked rows alike; AutomationBench: the runs read for the
     ranking, once per AutomationBench row key). Every row's v0.2 interval (over tasks) moves to <b>_task_ci_low/high; its
-    <b>_ci_low/high becomes the run-to-run one, and a ranked row's index_ci_low/high their combination (index_task_ci_* the
+    <b>_ci_low/high becomes the run-to-run one, and an indexed row's index_ci_low/high their combination (index_task_ci_* the
     task-sampling one). Returns {benchmark: {sd, df, rows}} (None where no row has 2 attempts: the task interval then)."""
     seen, groups = set(), {"deepswe": [], "tb21": []}
     for r in rows + unranked:
@@ -512,7 +512,9 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
                 own.append(p)
         if own:
             r["run_sd_own"] = own
-    for r in rows:
+    for r in rows + unranked:
+        if r["index"] is None:
+            continue
         r.update(index_fields_v03(r, "_task_ci"))
         hs = [run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])[0] if pooled[p] else
               (r[f"{p}_task_ci_high"] - r[f"{p}_task_ci_low"]) / 2 for p in V03_BENCHES]
@@ -524,39 +526,57 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
 def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str = "local") -> dict:
     """index.json v0.3 from a v0.2 one (`data`, ranked by build(), effort policy applied): every ranked row outside the kept
     set gets its AutomationBench score (at its model's top effort where that run is done) and the three-way index; rows
-    left out go to `unranked` with `unranked_reason`. `outcomes` (build()'s) gains each row's "automationbench" per-task
+    left out go to `unranked` with `unranked_reason`. A row left out by a decision (off rows, lower-effort extras), not for
+    lack of scores, still gets its index there when all three benchmarks are complete: never a rank, but the page's "Show
+    hidden quants" toggle draws it. Those rows' AutomationBench runs stay out of the pooled run-to-run sd, so they never move
+    a ranked row's interval. `outcomes` (build()'s) gains each row's "automationbench" per-task
     results, {domain/task: [1.0 or 0.0 per complete attempt]}, for harbor_hf.ties."""
     from scripts.queue_suites import EFFORT_BASE
     twin = {base: top for top, base in EFFORT_BASE.items()}   # a row below top effort -> its top-effort row
     off = v03_off_rows()
-    rows, unranked = [], [dict(r) for r in data["unranked"]]
+    rows, unranked = [], []
     ab_groups: dict[str, list[float]] = {}   # AutomationBench row key -> its complete attempts' pass rates
+
+    def ab_source_of(r: dict) -> tuple[str, list[dict]]:
+        """(AutomationBench row key, attempts): the top-effort twin's for a provisional row, where its attempt 1 is complete."""
+        top = twin.get(r["key"]) if r.get("provisional") else None
+        if top:
+            top_attempts = ab_attempts(ab_local, top)
+            if top_attempts and top_attempts[0]["tasks"] is not None:
+                return top, top_attempts
+        return r["key"], ab_attempts(ab_local, r["key"])
+
+    def score(r: dict, ab_key: str, attempts: list[dict]) -> None:
+        r.update(ab_fields(attempts, api=r["key"].startswith("api-")))
+        if ab_key != r["key"]:
+            r.update(ab_key=ab_key, ab_effort=r.get("effort_top"))
+        r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"], r["ab_attempts"])
+        r["index"] = round((r["deepswe"] + r["tb21"] + r["ab"]) / 3, 2)
+
+    def score_unranked(r: dict) -> dict:
+        ab_key, attempts = ab_source_of(r)
+        if any(a["tasks"] is not None for a in attempts):
+            score(r, ab_key, attempts)
+        return r
+
+    for r0 in data["unranked"]:   # status "extra": complete in v0.2, superseded by its top-effort twin
+        unranked.append(score_unranked(dict(r0)) if r0["status"] == "extra" and r0["deepswe_scored"] >= MIN_DEEPSWE
+                        and r0["tb21_scored"] >= MIN_TB21 else dict(r0))
     for r0 in data["rows"]:
         r = {k: v for k, v in r0.items() if k != "rank"}
         r["index_v02"] = r0["index"]
         if r["key"] in off:
-            unranked.append(r | {"index": None, "index_ci_low": None, "index_ci_high": None, "status": "left out",
-                                 "unranked_reason": off[r["key"]]})
+            unranked.append(score_unranked(r | {"index": None, "index_ci_low": None, "index_ci_high": None,
+                                                "status": "left out", "unranked_reason": off[r["key"]]}))
             continue
-        ab_key, attempts = r["key"], []
-        top = twin.get(r["key"]) if r.get("provisional") else None
-        if top:   # AutomationBench at the model's top effort, where that run has a complete attempt 1
-            top_attempts = ab_attempts(ab_local, top)
-            if top_attempts and top_attempts[0]["tasks"] is not None:
-                ab_key, attempts = top, top_attempts
-        if ab_key == r["key"]:
-            attempts = ab_attempts(ab_local, r["key"])
+        ab_key, attempts = ab_source_of(r)
         if not any(a["tasks"] is not None for a in attempts):
             unranked.append(r | {"index": None, "index_ci_low": None, "index_ci_high": None, "status": "incomplete",
                                  "ab_attempt_scored": [a["scored"] for a in attempts],
                                  "unranked_reason": "AutomationBench: no complete attempt yet (300 of 300 tasks)"})
             continue
-        r.update(ab_fields(attempts, api=r["key"].startswith("api-")))
+        score(r, ab_key, attempts)
         ab_groups[ab_key] = attempt_values(r, "ab")
-        if ab_key != r["key"]:
-            r.update(ab_key=ab_key, ab_effort=r.get("effort_top"))
-        r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"], r["ab_attempts"])
-        r["index"] = round((r["deepswe"] + r["tb21"] + r["ab"]) / 3, 2)
         rows.append(r)
         if outcomes is not None and r["model"] in outcomes:
             done = [a["tasks"] for a in attempts if a["tasks"] is not None]

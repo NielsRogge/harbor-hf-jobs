@@ -121,6 +121,8 @@ v0.2, so its hidden rows leave the ranking for `hidden_rows`.
   a short label ("tied with a smaller quant", "worse than a smaller quant", "lower effort", "8-bit not better than 4-bit",
   ...) and the full reason in the hover card (keep-rule rows: the generated comparison, `hidden_vs`).
   They never get an index rank and are never on a frontier or base-model line (user 2026-12-30 ~09:50).
+  A hidden row with all three index benchmarks complete still has an index, so the toggle shows it on the index charts and in
+  the table's Index column too; one that lacks a benchmark is not drawn there (`scripts/space_hidden_index.py`).
 - **removed**: never on the page, not even behind the toggle: GigaChat4 (both rows; low scores, noncommercial) and
   DeepSeek-V4.1-Flash GSQ-RCO IQ1_S at high effort (its max twin stays at "filter"). `REMOVED_ON` removes a row from some
   files only (Gemma 4 UD-Q4_K_XL is off the index and speed files: no full DeepSWE score).

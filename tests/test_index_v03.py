@@ -135,16 +135,19 @@ class V03Test(unittest.TestCase):
                          ("left out", "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max"))
         self.assertEqual((un["tcap-q8"]["status"], un["qwen4-q8"]["status"]), ("left out", "left out"))
         self.assertIn("pruned", un["tcap-q8"]["unranked_reason"])
-        self.assertIsNone(un["tcap-q8"]["index"])
+        tq = un["tcap-q8"]   # left out, all three complete: an index for the "Show hidden quants" toggle, no rank
+        self.assertEqual(tq["index"], round((tq["deepswe"] + tq["tb21"] + tq["ab"]) / 3, 2))
+        self.assertNotIn("rank", tq)
         self.assertEqual(un["tcap-q8"]["index_v02"], next(r["index"] for r in data["rows"] if r["key"] == "tcap-q8"))
         meta = {m["label"]: m["value"] for m in v3["meta"]}
         self.assertEqual(meta["version"], "v0.3")
         self.assertIn("sqrt(a^2 + b^2 + c^2) / 3", meta["interval"])
         self.assertEqual(meta["interval method"], "run-to-run")
         self.assertTrue(meta["interval"].startswith("Run-to-run, fixed tasks"))
-        # unranked rows: DeepSWE / TB 2.1 intervals switched too, no index interval
+        # unranked rows: DeepSWE / TB 2.1 intervals switched too; an index interval with an index only
         self.assertEqual(un["tcap-q8"]["deepswe_task_ci_low"], next(r for r in data["rows"] if r["key"] == "tcap-q8")["deepswe_ci_low"])
-        self.assertIsNone(un["tcap-q8"]["index_ci_low"])
+        self.assertIsNotNone(un["tcap-q8"]["index_ci_low"])
+        self.assertIsNone(un["qwen4-q8"]["index_ci_low"])
         self.assertTrue(meta["source"].endswith("OpenEvals/automationbench-local-results@abc"))
         self.assertIn("AutomationBench-300", meta["build"])
         ab_out = outcomes[d["model"]]["automationbench"]
@@ -160,6 +163,27 @@ class V03Test(unittest.TestCase):
         un = {r["key"]: r for r in bi.v03(data, self.ab)["unranked"]}
         self.assertEqual((un["api-dsf-max"]["status"], un["api-dsf-max"]["ab_attempt_scored"]), ("incomplete", [299]))
         self.assertIn("AutomationBench", un["api-dsf-max"]["unranked_reason"])
+
+    def test_left_out_rows_with_three_scores_get_an_index_but_no_rank(self):
+        """The page's "Show hidden quants" toggle draws them (reported 2026-12-31 for NemoChonk-Nano GSQ-RCO IQ2_S)."""
+        for run, n in (("ab-pi-api-api-dsf-max", 180), ("ab-pi-rep2-api-dsf-max", 190), ("ab-pi-rest-nvfp4-xhigh", 99)):
+            ab_run(self.ab, run, n)
+        data, _ = self.build()
+        before = bi.v03(data, self.ab)
+        ab_run(self.ab, "ab-pi-eff-nemo-q8-gt-max", 150)     # left out: tied
+        ab_run(self.ab, "ab-pi-rep2-nemo-q8-gt-max", 90)
+        ab_run(self.ab, "ab-pi-rest-nemo-q8-gt", 120)        # superseded by its max twin
+        after = bi.v03(data, self.ab)
+        self.assertEqual(after["rows"], before["rows"])      # scores, intervals and ranks of the ranked rows don't move
+        un = {r["key"]: r for r in after["unranked"]}
+        for key, status, score in (("nemo-q8-gt-max", "left out", 40.0), ("nemo-q8-gt", "extra", 40.0)):
+            r = un[key]
+            self.assertEqual((r["status"], r["ab"]), (status, score))
+            self.assertEqual(r["index"], round((r["deepswe"] + r["tb21"] + r["ab"]) / 3, 2))
+            self.assertLess(r["index_ci_low"], r["index"])
+            self.assertNotIn("rank", r)
+        self.assertIsNone(un["tcap-q8"]["index"])            # no AutomationBench score
+        self.assertIsNone(un["flint-q4"]["index"])           # DeepSWE incomplete
 
     def test_ties_keeps_two_benchmarks_without_automationbench(self):
         data, outcomes = self.build()
