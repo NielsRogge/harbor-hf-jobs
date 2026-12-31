@@ -14,8 +14,15 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~21:00 UTC)
+## Current state (as of 2026-12-31 ~23:55 UTC)
 
+- **kfx swap done (~23:19 12-31)**: three DeepSWE repeat fixes for kept rows (PR #460, fix tier, all three live at 23:50):
+  `rep2prov-deepswe-pi-fix` and `rep3prov-deepswe-pi-fix` (inkling-q4-xhigh attempts 2 / 3, 4 / 5 tasks) and
+  `rep3ud35-deepswe-pi-fix` (qwen4ud35-iq3s attempt 3, 3 tasks). Gemma 4 26B-A4B QAT's DeepSWE attempt 1 is off (PR #461, user
+  decision). The stop list is empty. See the ~23:55 note.
+- **Controller**: **6b36e2d78ed4b5948fa243b0** (since ~23:19 12-31; main's code at c7687c5, the PR #461 merge; built from
+  `$S/swap_kfx_1231_run.sh` (runs `$S/swap_kfx_1231.sh`), generator `$S/kfx/mkswap_kfx.py` on `$S/swap_nfx_1231*`; request
+  ~230 KiB; four sources 6b2be735, dry 6b36e2a9, 6b2c399f, 6b2d55f0; QUEUE_ACK 516598e7) after 6b36b9c196fdc27e8a64c9f8 (below).
 - **qwen4ora-3p5 + nemoflash DeepSWE fix swaps done (~19:55 and ~20:23 12-31)**: Ora's Qwen4-35B-A3B 3.5bpw GGUF row
   (`qwen4ora-3p5`, PR #448, back from the 12-28 request rows) is queued, 21 specs; `nfg-deepswe-pi-fix` (PR #454, nemoflash-mxfp4
   DeepSWE attempt-1 fix, 4 tasks, fix tier) is queued. See the ~21:00 note.
@@ -123,6 +130,11 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   300/300.
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
+- Decided 2026-12-31 ~22:30 (user: "Keep both keep-rule rows"): **muse15ora-2p5v2 and muse15ac-gsqiq2xxss stay**; neither is
+  dropped. Later checks should not raise them again as keep-rule candidates.
+- Decided 2026-12-31 ~22:30 (user: "stop the Gemma QAT DeepSWE run"): gemma426qat-q4kxl's DeepSWE attempt 1 is stopped (genuine
+  model weakness: stale-edit loops; the user waived the small-model exemption for this run). Its TB 2.1, AutomationBench and TB 4.1
+  continue; its DeepSWE attempts 2-3 stay deferred.
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
   approved ~$0.30 fix covered 3 tasks; a 4-5 task fix (~$0.50-0.70) needs the orchestrator's OK.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
@@ -1607,3 +1619,39 @@ User: "yes, add both sizes and the Gemma QAT".
   AutomationBench are running. nemoexl3-3p12, gemma426qat-q4kxl and glm53f-q2kxl have DeepSWE, TB 2.1 and AutomationBench
   running. The spr rows, cascade3, dory and qwen4ora-3p5 are pending. The nemoflash-mxfp4 DeepSWE fix has been running since
   21:39 and its AutomationBench since 08:04.
+
+### 2026-12-31 ~23:55 UTC: DeepSWE repeat fixes, Gemma QAT DeepSWE off, kfx swap, monitor notes (helper; PRs #460, #461; controller 6b36e2d7)
+
+- **Fix suites (PR #460, `DS_FIX_1231C`)**: the 21:38 check reported three repeats below 110/113. Every unscored task was an infra
+  loss (trace results), none was an agent timeout:
+  - inkling-q4-xhigh attempt 2 (109/113): gql-incremental-graphql-delivery (verifier timeout), kombu-single-active-consumer-priority,
+    kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOMKilled)
+  - inkling-q4-xhigh attempt 3 (108/113): actionlint-action-pinning-lint and httpx-deterministic-cookie-store (sandbox API 503),
+    csstree-shorthand-expansion-compression (sandbox ConnectTimeout), kombu-virtual-queue-dead-lettering and
+    python-statemachine-state-data-scoping (OOMKilled)
+  - qwen4ud35-iq3s attempt 3 (109/113): kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering,
+    pebble-durability-wait-apis (OOMKilled)
+
+  Each fix uses the attempt's serving (the kfx check compares it with the env of the attempt's part-1 job): Inkling on 1x H200,
+  unpinned like its runs (repo still at 8078d149); Qwen4 UD-IQ3_S on 1x RTX PRO 6000, pinned b068eecc; xhigh; 4 slots. The
+  sandbox-death tasks run on cpu-xl sandboxes. Jobs `rep<a>-deepswe-pi-<row>-fix` are read as part of attempt `<a>`. FIX_TASKS:
+  `$S/kfx/ds_fix_<suite>.json`.
+- **Found**: results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json is a stale live snapshot (updated 23:27:08 on 12-30). It lacks
+  vulture-persistent-analysis-cache, which the run archive grades 0.0 (verifier finished 23:27:31). So the boards count 109 where
+  the archive has 110. The fix's 3 tasks bring it to 112 either way, so the results file was left as it is.
+- **Stop list folded (PR #460 / #461)**: `rep2cov3-tb41-pi__puli15` (20:08 later-attempt low score) and
+  `ngq-deepswe-pi__gemma426qat-q4kxl-1..4` (user decision above; part 1 was cancelled, part 3 was left to upload) are now in
+  `OFF_KEYS`. The row entries muse15-nvfp4, muse15ac-iq2xxsrm, nemo-q4-gt-max and muse15ora-2p5 were already off through
+  TIED_1228_ROWS / DROP_1231_ROWS. Their only specs left in the request are three peg fixed-source specs, all completed. All nine
+  entries were removed after the ACK; the stop list is empty (rev 516598e7, ACKed by 6b36e2d7 at 23:52).
+- **kfx swap** (`$S/swap_kfx_1231_run.sh`, pin c7687c5; the guard names e2017d0 (#457), e6f1369 / 9446416 (#460), 9d6aded
+  (#461)). Every nfx entry and check is kept, including the om-index exclusions. The cov3 / ngq pre and post checks accept the
+  folded keys off. The nfx pre check runs as `$S/kfx/nfx_chk_kfx.py`: a list view without the kfx suites, and its fix spec may be
+  live. The dry run passed (`$S/kfx/dry2.log`). The real swap ran 23:05-23:50, controller **6b36e2d78ed4b5948fa243b0**, request
+  ~230 KiB, READY, "Sources retired", exactly one controller, 49 old live keys adopted or ended. Every post check passed
+  (`$S/kfx/swap.log`), including nfx (the nemoflash fix 6b36cb98 had completed), om-index, o35 and the new kfx post. GPUs 50/50
+  H200, 15/15 RTX.
+- **eval-jobs-monitor SUITE_NOTES** (Space commit cad42e8d, parent 5a625e0b): notes for the suites that had none: spr, c3g, dory,
+  ngq, o35, nfg, new1229, rep<n>cov3 / cov3gsq, cov3-tb41-pi, rep<n>prov, rep<n>top, fill1230, puli15, ora-puli, om-qwen4 and
+  om-index ("direct, no agent"), and pb-qwen4. Fix suites (`-fix`) already get the generic fix note.
+
