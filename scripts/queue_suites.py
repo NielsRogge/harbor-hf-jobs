@@ -1637,6 +1637,23 @@ SUITES["cov3-tb41-pv2-fix"] = dict(SUITES["tb41-pv2"], fix=True, fix_prefix="tb4
 COV3_SUITES_B = ("cov3-tb41-pi-fix", "cov3-tb41-pi", "rep2cov3-tb41-pi", "rep3cov3-tb41-pi")
 COV3_SUITES_B2 = ("cov3-tb41-pi-fix2", "cov3-tb41-pv2-fix")
 COV3_SUITES = ("rep2cov3-deepswe-pi-fix",) + COV3_SUITES_A + COV3_SUITES_GSQ + COV3_SUITES_B
+# 2026-12-31 ~01:40 (00:38 check): DeepSWE fixes of three kept rows' short attempts (fix tier, priority, same serving as the
+# attempt they complete). FIX_TASKS <scratchpad>/nffix/ds_fix_1231.json; the tasks known for sandbox deaths on cpu-xl sandboxes.
+#   ora2-deepswe-pi-fix: muse15ora-2p5v2 attempt 1 (ora2-deepswe-pi, 109/113, 4 tasks; blocks publishing the row), job
+#     ora2-deepswe-pi-muse15ora-2p5v2-fix (runs.DEEPSWE_ATTEMPT1 "ora2", read after the parts);
+#   rep3kept-deepswe-pi-fix: flint-q4 attempt 3 (rep3-deepswe-pi, 106/113, 7 tasks), job rep3-deepswe-pi-flint-q4-fix;
+#   rep2kept-deepswe-pi-fix: nanb43-bf16v attempt 2 (rep2-deepswe-pi, 105/113, 8 tasks), job rep2-deepswe-pi-nanb43-bf16v-fix.
+DS_FIX_1231_CPUXL = ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis",
+                     "onedump-dump-encryption-pipeline", "pwntools-tube-multiplexing", "langchain-request-coalescing",
+                     "gql-incremental-graphql-delivery")
+DS_FIX_1231 = {"ora2-deepswe-pi-fix": ("ora2-deepswe-pi", "muse15ora-2p5v2"),
+               "rep3kept-deepswe-pi-fix": ("rep3-deepswe-pi", "flint-q4"),
+               "rep2kept-deepswe-pi-fix": ("rep2-deepswe-pi", "nanb43-bf16v")}
+for _s, (_base, _row) in DS_FIX_1231.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
 # Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
 COV3_API = "api-qwen4-xhigh2"
 for _a in (2, 3):
