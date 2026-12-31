@@ -202,7 +202,9 @@ class SafeguardTest(unittest.TestCase):
         from scripts import queue_suites as qs
         skip = ar.Skip.from_queue_suites()
         self.assertLessEqual(set(qs.OFF_KEYS), skip.keys)
-        self.assertLessEqual({*qs.PRUNED_1228_ROWS, *qs.RQ_1228, "breadchonk-mxfp4", "unbound-q4km-xhigh"}, skip.rows)
+        off_1228 = set(qs.RQ_1228) - set(qs.RQ_1228_BACK)  # qwen4ora-3p5 back on (user 12-31: add Ora 3.5bpw)
+        self.assertLessEqual({*qs.PRUNED_1228_ROWS, *off_1228, "breadchonk-mxfp4", "unbound-q4km-xhigh"}, skip.rows)
+        self.assertNotIn("qwen4ora-3p5", skip.rows)
         for key in ("rq-tb21-pi__breadchonk-mxfp4", "ab-pi-rep2__qwen4-q8-xhigh", "rq-rep3dsf-deepswe-pi-fix__api-dsf-max"
                     if qs.RQ_REP_DSF_SERIAL else "rq-tb21-pi__sabi15-q4km", "ab-pi-rest__unbound-q4km-xhigh",
                     "effort-qwen4-deepswe-pi__qwen4-q8-xhigh-2", "sa27-tb21-pi__sa27-q8", "x__breadchonk-other"):

@@ -98,6 +98,11 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   6000), in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-dory`) is approved while unranked; its first attempts
   (`dory-*`) are in tier `nfg` after the c3g suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
   the low-score rule's small-model exemption applies. BF16 is its only release (not 8-bit: no NO_NEW_8BIT exception needed).
+  Exception (user request, 2026-12-31 ~17:45: "Skip the forks and uncensored, add Ora 3.5bpw only"): Ora's Qwen4 3.5bpw GGUF
+  (`qwen4ora-3p5`, the v2 file pinned at fda3c7a7, served as the ranked Ora 2.6bpw rows, xhigh, one RTX PRO 6000), back on
+  from the 2026-12-28 request rows (`queue_suites.RQ_1228_BACK`; the other five stay off), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-o35`) is approved while unranked; its first attempts (`o35-*`) are in tier `nfg` after
+  the dory suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
