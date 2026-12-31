@@ -2101,6 +2101,11 @@ SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=
                               "TRACES_REPO=OpenEvals/perceptionbench-results",
                           subset=None, priority=False, diagnostic=True,
                           rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200"), 1) for k, s, _ in _UD35])
+# AA-Omniscience-Public v1.1 on the same Qwen4 quants (user, 2026-12-31: "yes, queue the Omniscience test"): do its scores
+# separate quants of one model? All 300 questions of evals/omniscience/run.py, 3 attempts, xhigh, text only, on H200 (about 1-2
+# GPU-hours each). Results: private OpenEvals/aa-omniscience-results. Not part of the index.
+SUITES["om-qwen4"] = dict(env="BENCHMARK=omniscience N_ATTEMPTS=3 JOB_TIMEOUT=8h TRACES_REPO=OpenEvals/aa-omniscience-results",
+                          subset=None, priority=False, diagnostic=True, rows=SUITES["pb-qwen4"]["rows"])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
