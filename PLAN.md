@@ -16,6 +16,8 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 ## Current state (as of 2026-12-31 ~17:30 UTC)
 
+- **cascade3-lfq4kxl / glm53f-q2kxl (c3g)**: in main since PR #433 (0506c46), both probes passed; **not yet in the controller**.
+  The combined swap at main HEAD (c3g + dory + om-index + spr, run by the spr helper) queues their 42 specs; see the 17:40 note.
 - **Controller**: **6b368b1e96fdc27e8a641419** (since ~17:05 12-31; main's code at d208e2f, the PR #436 merge: adds the
   diagnostic suite `om-qwen4` (AA-Omniscience on the 3 Qwen4 UD3.5 quants, 1x h200 each, not priority, right after ab-pi-ngq; off
   every board); **four sources**: 6b2be735, the main dry 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired, its 3
@@ -1422,3 +1424,28 @@ User: "yes, add both sizes and the Gemma QAT".
   retired", QUEUE_ACK 8f25284b; the old controller's 46 live keys adopted or ended; every post check passes. GPUs 50/50 H200, 15/15
   RTX. om-qwen4__qwen4ud35-iq2xs is live (job 6b368d138ed4b5948fa12031); -iq3s and -q4kxl are pending at launch positions 12-13 (right
   after the ngq attempt-1 specs).
+
+### 2026-12-31 17:40 UTC: Nemotron Labs Cascade 3 LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL rows (helper; PR #433)
+
+- User ~15:15: "Ok some more requests" (two GGUF repos). Rows in `models.yaml`, both on stock llama.cpp b13119, revisions pinned:
+  - `cascade3-lfq4kxl`: NetProjects' LayerFit-Q4_K_XL of NVIDIA's Nemotron Labs Cascade 3 30B-A3B (OpenMDW-1.1; LayerFit is a
+    NetProjects trademark). Card settings: temp 1.0, top_p 0.95, thinking on, no effort setting, history keep. 1x RTX PRO 6000.
+  - `glm53f-q2kxl`: Unsloth's UD-Q2_K_XL of GLM-5.3-Flash (MIT; 4 shards, 108.7 GB). Effort max (template default and top),
+    history keep, temp 1.0 / top_p 0.95, text only (no MTP drafting, no mmproj). **1x H200**: ~108 GB weights + ~17 GB KV/KDA
+    state at 4 x 262k + buffers is ~130 GB of 150.7 GB, so h200x2 is not needed; the probe loaded 4 x 262k slots without errors.
+- `check_template.py --row` exits 0 for both (keep); the official templates also render keep; GLM's effort line is "Reasoning
+  Effort: Max".
+- **Probes** (`c3g-probe`, 8 TB 2.1 tasks, 4 slots), tok/s per request:
+
+  | row | 16k, 1 / 4 in flight | 64k, 1 / 4 in flight | rewards | unparsed |
+  |---|---|---|---|---|
+  | cascade3-lfq4kxl | 102 / 69 | 206 / 73 | 7/8 (0.875) | 0 |
+  | glm53f-q2kxl | 66 / 34 | 64 / 31 | 7/8 (0.875) | 0 |
+
+- **Queue code** (PR #433, rebased after the spr rows): attempt 1 (`c3g-deepswe-pi` 4 parts, `c3g-tb21-pi`, `ab-pi-c3g`) in
+  tier nfg after the spr suites; attempts 2-3 and TB 4.1 x3 in cov3a / cov3b. That is 42 specs: 12 attempt-1 and 30 cov3. 21 of them
+  run on 1x H200 (GLM) and 21 on 1x RTX PRO 6000 (Cascade). Boards gated (`runs.SUITE_ROWS["c3g-tb21-pi"] = set()`).
+- **Swap**: not run by this helper (orchestrator: one combined swap at main HEAD, by the spr helper). The c3g swap generator with
+  pre and post checks (built on swap_spr_1231*) is `$S/c3g/mkswap_c3g2.py`; its DeepSWE inputs are `$S/c3g/row_tasks_c3g.json`
+  and `$S/c3g/row_tasks_cov3.json` (sr1231's file + the 2 rows).
+- SUITE_NOTES (eval-jobs-monitor app.py) not edited: that is a Space change.
