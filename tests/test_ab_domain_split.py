@@ -132,11 +132,12 @@ class AttemptsTest(unittest.TestCase):
         write_run(self.base, fix1, ["hr"], passed_per_domain=10, extra={"tasks_expected": 50})  # hr fix done first
         a = bi.ab_attempts(self.base, row)
         self.assertEqual((a[1]["scored"], a[1]["tasks"]), (250, None))
-        # the original finishes sales (and hr) before the sales fix: the attempt is done, original results win
+        # the original finishes sales (and hr) before the sales fix: the attempt is done, original results win, except
+        # hr, pinned to fix-1 (build_ab_json.PIN_DOMAINS, user 2026-12-31: "Keep the fix run's result.")
         write_run(self.base, rep3, ab.DOMAINS, passed_per_domain=30)
         write_run(self.base, fix2, ["sales"], passed_per_domain=5, summary=False)
         a = bi.ab_attempts(self.base, row)
-        self.assertEqual(sum(a[1]["tasks"].values()), 6 * 30)
+        self.assertEqual(sum(a[1]["tasks"].values()), 5 * 30 + 10)
 
     def test_fix_fills_a_timed_out_domain(self):
         row = "dsfgsq-iq1m-max"
