@@ -63,7 +63,7 @@ class Ud35Test(unittest.TestCase):
                 self.assertNotIn(k, lst)
             # its TB 4.1 first attempt was deferred under the low-score rule (verify 12-30 12:08), folded 2026-12-30 ~14:00
             self.assertFalse([x for x in q.OFF_KEYS if x.partition("__")[2].startswith(k)
-                              and x != "ud35-tb41-pi__qwen4ud35-q4kxl"], k)
+                              and x != "ud35-tb41-pi__qwen4ud35-q4kxl" and not x.startswith("om-qwen4__")], k)  # om-qwen4: diagnostic, off 12-31
             self.assertFalse(R.matches(R.OFF_ROWS, k), k)
 
     def test_order_and_exceptions(self):
