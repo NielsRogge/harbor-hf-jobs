@@ -20,7 +20,7 @@ part before "__"; a prefix matches the start of the key part or of the whole lab
 
 `cancel` cancels our RUNNING/SCHEDULING jobs whose queue label the stop list matches (add the entry first), never a job
 that finished its trials and is uploading or retrying its upload (unless --force), and lists the Harbor sandboxes each one
-started (--sandboxes cancels them too).
+started, by trial name or by `HF sandbox ready: <id>` (--sandboxes cancels them too).
 
 Priority changes: scripts/queue_control.py priority. Signed additions stay off until a signing key has a durable home, so
 rebuilds are still needed to ADD work (docs/QUEUE_HANDOFF.md). At the next rebuild fold the entries into queue_suites.OFF_KEYS /
@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import gpu_queue as q  # noqa: E402
 
 NS = q.NS
+SANDBOX_READY = re.compile(r"HF sandbox ready: ([0-9a-f]{24})\b")
 UPLOADING = re.compile(r"Final upload step failed; retrying|FINAL UPLOAD|final sync|Uploading .*traces|harbor_hf\.upload")
 
 
@@ -222,7 +223,7 @@ def cmd_cancel(a, args) -> None:
             print(f"  (log of {j.id} not read: {type(exc).__name__})")
         why = uploading(lines) if stage == "RUNNING" else None
         text = "\n".join(lines)
-        mine = [s for s in sandboxes if (t := _trial(s.labels or {})) and t in text]
+        mine = job_sandboxes(text, sandboxes)
         tag = f"{j.id} {label} {stage} {j.flavor}"
         if why and not args.force:
             print(f"SKIP   {tag}: {why} -- not cancelled (its results would be lost); --force to cancel anyway")
@@ -242,6 +243,14 @@ def cmd_cancel(a, args) -> None:
                 print(f"    sandbox {s.id} {s.flavor}: cancelled")
             else:
                 print(f"    sandbox {s.id} {s.flavor}: `hf jobs cancel {s.id} --namespace {NS}`")
+
+
+def job_sandboxes(text: str, sandboxes) -> list:
+    """The active sandboxes this job's log shows it started: by trial name (the harbor-session label) or, since DeepSWE logs
+    print only `HF sandbox ready: <job id>`, by that id. Only ids of active hf-sandbox jobs count, so an id the log quotes
+    for anything else is never cancelled."""
+    ready = set(SANDBOX_READY.findall(text))
+    return [s for s in sandboxes if s.id in ready or ((t := _trial(s.labels or {})) and t in text)]
 
 
 def _trial(labels: dict) -> str | None:
