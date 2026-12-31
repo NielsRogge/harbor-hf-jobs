@@ -1,4 +1,5 @@
 """The "Which models are shown, and why" methodology section (scripts/space_shown_rules.py) and its v0.3 sentence."""
+import re
 import unittest
 
 from scripts import space_index_v03 as v03
@@ -28,12 +29,13 @@ class SpaceShownRulesTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             shown.patch(stand_in().replace('<h2 id="serving">', '<h2 id="hardware">'))
 
-    def test_v03_patch_adds_section_and_sentence(self):
-        page = stand_in() + "".join(old + "\n" for old, _ in v03.METHODOLOGY_EDITS if old != v03.M_SHOWN_ANCHOR)
-        out = v03.apply(shown.patch(page), v03.METHODOLOGY_EDITS, "methodology.html")
-        self.assertIn(v03.M_SHOWN_V03, out)
-        self.assertIn('href="#shown"', v03.M_V03)
-        self.assertEqual(out.count('<h2 id="shown">'), 1)
+    def test_v03_methodology_keeps_the_section(self):
+        """The v0.3 methodology (scripts/space_methodology_v03.py) has the section, so patch() leaves it alone, and the two
+        list items check tools compare with SECTION are word for word the same."""
+        out = v03.methodology.main_html()
+        self.assertEqual(shown.patch(out), out)
+        for start in ("<li><b>Always shown:</b>", "<li><b>Hidden runs</b>"):
+            self.assertIn(re.search(re.escape(start) + r".*?</li>", shown.SECTION).group(0), out)
 
 
 if __name__ == "__main__":

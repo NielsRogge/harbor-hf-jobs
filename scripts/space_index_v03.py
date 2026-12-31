@@ -5,9 +5,8 @@ Index v0.3 (user, 2026-12-28/29: official from about 2026-12-31, no public previ
 (DeepSWE + Terminal-Bench 2.1 + AutomationBench) / 3 (scripts/build_index_json.py --version v0.3). The patched pages read
 `meta.version` from index.json and show the v0.3 text only when it says v0.3. With a v0.2 index.json they render exactly as
 before: every change is either JavaScript that keeps the v0.2 string under v0.2, or HTML that is hidden under v0.2.
-v0.3 text on the main page never says "v0.2"; methodology.html keeps the v0.2 text as the previous version.
-methodology.html also gets "Which models are shown, and why" (scripts/space_shown_rules.py) if the live page lacks it, plus
-one v0.3 sentence in it (run-to-run whiskers).
+v0.3 text on the main page never says "v0.2". methodology.html is replaced by the single v0.3 document of
+scripts/space_methodology_v03.py (2026-12-31; v0.1 and v0.2 only in its version history).
 
     python3 scripts/space_index_v03.py patch IN_DIR OUT_DIR   # IN_DIR/{index,methodology}.html -> OUT_DIR
     python3 scripts/space_index_v03.py check DIR              # exit 1 unless DIR's two pages carry the switch
@@ -24,9 +23,9 @@ import sys
 from pathlib import Path
 
 try:
-    from scripts import space_shown_rules as shown
+    from scripts import space_methodology_v03 as methodology
 except ImportError:   # run as python3 scripts/space_index_v03.py
-    import space_shown_rules as shown
+    import space_methodology_v03 as methodology
 
 MARK = "<!-- index-v03-switch -->"
 
@@ -180,112 +179,9 @@ INDEX_EDITS = [
 ]
 
 # ---------------------------------------------------------------- methodology.html
-
-M_STYLE = """  .mt-tag.mt-v03 { background: #DCFCE7; color: #166534; }
-  @media (prefers-color-scheme: dark) { .mt-tag.mt-v03 { background: #052E16; color: #86EFAC; } }
-  .mt-prev { color: var(--color-fg-muted); font-size: 15px; margin: 40px 0 -24px; }
-</style>
-"""
-
-M_TOC = """      <li data-index-v03 hidden><a href="#index-v03">Local AI Intelligence Index v0.3</a>
-        <ol>
-          <li><a href="#v03-formula">Formula</a></li>
-          <li><a href="#v03-intervals">95% intervals</a></li>
-          <li><a href="#v03-automationbench">AutomationBench</a></li>
-          <li><a href="#v03-attempts">Attempts</a></li>
-          <li><a href="#v03-kept">Kept set</a></li>
-          <li><a href="#v03-effort">Reasoning effort</a></li>
-        </ol>
-      </li>
-"""
-
-M_V03 = MARK + """
-    <section data-index-v03 hidden>
-    <h2 id="index-v03">Local AI Intelligence Index <span class="mt-tag mt-v03">v0.3</span></h2>
-    <p>Version 0.3 (from 2026-12-31) adds a third agentic benchmark, <a href="#v03-automationbench">AutomationBench</a>: business workflows done through the APIs of simulated apps. The three benchmarks have equal weight, run with the same agent harness (<a href="https://pi.dev" target="_blank" rel="noopener">Pi</a>) at each model's top reasoning effort, so differences between rows come from the model and its quantization. v0.3 is the official version, not a preview; the previous version is kept <a href="#index">below</a> for the record.</p>
-    <div class="mt-tw"><table class="mt-t">
-      <thead><tr><th>Category</th><th>Evaluation</th><th>Tasks</th><th>Attempts</th><th>Scoring</th><th>Weight</th><th>Harness</th><th>Agent internet</th></tr></thead>
-      <tbody>
-        <tr><td>Coding</td><td><a href="#deepswe">DeepSWE</a></td><td class="n">113</td><td class="n">1 to 3</td><td>Pass rate: hidden tests pass</td><td class="n">⅓</td><td>Pi 1.10.0</td><td>No</td></tr>
-        <tr><td>Terminal / general agentic</td><td><a href="#tb21">Terminal-Bench 2.1</a></td><td class="n">88 of 89</td><td class="n">1 to 3</td><td>Share of tasks solved (task tests pass)</td><td class="n">⅓</td><td>Pi 1.10.0</td><td>Yes, filtered</td></tr>
-        <tr><td>Business workflows</td><td><a href="#v03-automationbench">AutomationBench</a></td><td class="n">300</td><td class="n">1 to 3</td><td>Pass rate: every state assertion passes</td><td class="n">⅓</td><td>Pi 1.10.0</td><td>No (simulated apps)</td></tr>
-      </tbody>
-    </table></div>
-
-    <h3 id="v03-formula">Formula</h3>
-    <div class="mt-formula">index = (DeepSWE pass rate + Terminal-Bench 2.1 score + AutomationBench pass rate) / 3</div>
-    <p>Each score is from 0 to 100 and rounded to one decimal before the mean, so the index can be checked from the three numbers shown. DeepSWE and Terminal-Bench 2.1 are scored as in v0.2 (<a href="#formula">below</a>), over their graded tasks. AutomationBench pass rate = tasks passed ÷ 300 × 100. For example, a run that passes 62 of 113 DeepSWE tasks (54.9), solves 67 of 88 Terminal-Bench 2.1 tasks (76.1) and passes 150 of the 300 AutomationBench tasks (50.0) gets an index of (54.9 + 76.1 + 50.0) / 3 = 60.33. The benchmarks are not normalized: one where models spread out more contributes more to differences in the index.</p>
-
-    <h3 id="v03-intervals">95% intervals</h3>
-    <p>Two kinds of uncertainty matter for a score, and v0.3 reports both.</p>
-    <p><b>Run-to-run (same tasks): the whiskers on the index chart.</b> An agent run is not deterministic: run the same model on the same tasks again and its score moves by a few points. This interval says how far the run's mean score on these fixed tasks could move over further attempts. Per benchmark, half-width = t × s / √k, where k is the run's number of complete attempts on that benchmark and s is the benchmark's run-to-run standard deviation: the spread of the per-attempt scores within a run, pooled over every run with two or more complete attempts (with only one to three attempts per run, a run's own spread is too noisy to use on its own). A run with three or more attempts whose own spread is significantly larger than the pooled one (above the 95% chi-square bound) uses its own instead, so an unusually noisy run shows it. The three benchmarks combine as independent errors: index ± √(a² + b² + c²) / 3, with a, b and c their half-widths. A run with one attempt on each benchmark gets about ±3 index points, three attempts about ±1.7: more attempts narrow it. index.json's <code>meta</code> gives the pooled standard deviations (“run-to-run sd”); every complete attempt is pooled, as there is no machine-readable flag for a degraded attempt (tasks lost to provider errors are ungraded, not scored 0).</p>
-    <p><b>Task sampling: in the hover card.</b> Each benchmark is a sample of the tasks it could have had. This wider interval says how much a score might change on a different set of similar tasks; only more tasks would narrow it, not more attempts (a third attempt barely moves it). DeepSWE and AutomationBench use a <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval" target="_blank" rel="noopener">Wilson score interval</a> for one attempt, otherwise a t-interval of the per-task means, as does Terminal-Bench 2.1 (<a href="#intervals">below</a>); the index's combines the three as √(a² + b² + c²) / 3, per side. index.json has it as <code>index_task_ci_low</code>/<code>index_task_ci_high</code> and <code>&lt;benchmark&gt;_task_ci_low</code>/<code>_high</code>.</p>
-    <p>Runs are evaluated on the same tasks, so for pairwise comparisons the leaderboard uses a paired bootstrap over the tasks of all three benchmarks (“Which gaps are real?”), not either interval.</p>
-
-    <h3 id="v03-automationbench">AutomationBench</h3>
-    <div class="mt-card">
-      <dl class="mt-dl">
-        <dt>Benchmark</dt><dd><a href="https://github.com/zapier/AutomationBench" target="_blank" rel="noopener">AutomationBench</a> by <a href="https://zapier.com/benchmarks" target="_blank" rel="noopener">Zapier</a> (MIT licence), at revision <code>6d21054</code> (<a href="https://github.com/zapier/AutomationBench/tree/6d210543b7a046f0f451c828cd2dadef774276eb" target="_blank" rel="noopener">6d210543b7a0</a>).</dd>
-        <dt>Task set</dt><dd>300 of its public tasks, 6 domains × 50: in each of finance, HR, marketing, operations, sales and support, the 50 tasks whose names have the lowest SHA-256 (subset digest <code>16f725b25a1b</code>). The same 300 tasks for every run.</dd>
-        <dt>Task</dt><dd>A business workflow in AutomationBench's simulated apps (CRM, e-mail, calendars, spreadsheets, support desks…), done through a bridge to its api toolset (<code>api_search</code>, <code>api_fetch</code>, <code>base64_encode</code>).</dd>
-        <dt>Grading</dt><dd>AutomationBench's own state assertions check the apps at the end. A task passes only if every assertion passes; partial credit (the share of assertions passed) is shown on the AutomationBench board but is not part of the index.</dd>
-        <dt>Step cap</dt><dd>Pi gets at most 50 model responses (steps) per task; a task still unfinished at the cap is graded on the state it left.</dd>
-        <dt>Serving</dt><dd>Self-served rows serve the model as for their other benchmarks (same engine, weights, sampling and reasoning effort). API rows run as CPU jobs on Hugging Face Jobs and call the model through Hugging Face Inference Providers; the provider can differ from their other benchmarks' (DeepSeek-V4.1-Flash (API, max) ran AutomationBench on Prime Intellect), and the index hover card names it.</dd>
-        <dt>Metric</dt><dd>Pass rate over the 300 tasks (on the AutomationBench board, the first attempt with a 95% Wilson interval; in the index, the mean over attempts with the run-to-run interval above). Not comparable to AutomationBench's official leaderboard (Zapier's private task set), to Artificial Analysis's AutomationBench-AA, or to the public-set numbers in its README.</dd>
-        <dt>Data</dt><dd>Only aggregate scores are published (<a href="automationbench.json">automationbench.json</a>, the board's first attempts; <a href="index.json">index.json</a>, the index's mean over attempts), no task contents, prompts or transcripts.</dd>
-      </dl>
-    </div>
-
-    <h3 id="v03-attempts">Attempts</h3>
-    <p>Each benchmark's score is the mean over the row's complete attempts, up to three. A DeepSWE or Terminal-Bench 2.1 repeat counts once at least 110 of the 113, or 85 of the 88, tasks are graded, and a task's score is its mean over the attempts that scored it. An AutomationBench attempt counts only once all 300 tasks are done; with every attempt on the same 300 tasks, its score is the mean of the attempts' pass rates. The benchmark leaderboards show the first attempt only, so the index can differ from the mean of the board scores.</p>
-
-    <h3 id="v03-kept">Kept set</h3>
-    <p>The ranking keeps one set of runs per model, chosen by the rules in <a href="#shown">Which models are shown, and why</a>: quants of the same weights are compared whoever made them, a smaller quant that ties a larger one is kept and the larger one left out, a larger quant stays only if it is significantly better, a fine-tune only if it does better than its base model, and each model is ranked at its top reasoning effort. Runs left out are hidden on every leaderboard (“Show hidden quants” in each chart’s run menu, the “N of M runs” button, shows them, with the reason), and index.json lists them as unranked with the reason; their scores are kept. A run whose first AutomationBench attempt has not finished is unranked until it has.</p>
-
-    <h3 id="v03-effort">Reasoning effort</h3>
-    <p>As in v0.2, each model is ranked at the highest reasoning effort its developer officially supports, every quant of a model at the same level (Qwen4 and its fine-tunes and Inkling 2 Mini at xhigh, NemoChonk-Nano and DeepSeek-V4.1-Flash at max, Muse Glimmer 1.5 and Qwen3.8 at xhigh, Hy4.1 at high, GLM-5.4 at max), and each row's name says the level it ran at. A row ranked below its model's top level is provisional until its top-effort rerun lands. Where such a row's top-effort AutomationBench run has finished, its AutomationBench score comes from that run (index.json's <code>ab_effort</code>; the hover card says so), its DeepSWE and Terminal-Bench 2.1 scores from its own runs.</p>
-    <p>Coverage and failure rules, testing parameters, serving and the cost, time, token and memory figures are unchanged from v0.2 (below).</p>
-    </section>
-    <p class="mt-prev" data-index-v03 hidden>Previous version, kept for the record: index v0.2 (2026-12-28 to 2026-12-31).</p>
-
-"""
-
-M_HIST = """        <tr data-index-v03 hidden><td>v0.3</td><td>2026-12-31</td><td>Adds AutomationBench (300 public tasks, Pi): DeepSWE, Terminal-Bench 2.1 and AutomationBench, a third each, each the mean over a run's complete attempts. The official version, no longer a preview. The ranking keeps one set of runs: quants pruned, tied, skipped or dropped on 2026-12-28 are left out of it (their scores stay on the benchmark boards). Each model at its top reasoning effort, as in v0.2; a provisional row takes its AutomationBench score from its top-effort run where that is done.</td></tr>
-"""
-
-M_SCRIPT = MARK + """
-<script>
-  // Index v0.3 (scripts/space_index_v03.py): show the v0.3 sections when index.json says v0.3; under v0.2 nothing changes.
-  fetch('index.json').then((r) => r.ok ? r.json() : {}).then((ix) => {
-    const v = ((ix.meta || []).find((m) => m.label === 'version') || {}).value;
-    if (v !== 'v0.3') return;
-    document.querySelectorAll('[data-index-v03]').forEach((e) => { e.hidden = false; });
-    document.querySelectorAll('[data-v03-text]').forEach((e) => { e.textContent = e.dataset.v03Text; });
-    if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
-  }).catch(() => {});
-</script>
-"""
-
-# The shown-models section (scripts/space_shown_rules.py, added to the page first if missing) gets one v0.3 sentence.
-M_SHOWN_ANCHOR = "The benchmark leaderboards show the first attempt; the index uses every complete attempt."
-M_SHOWN_V03 = (' <span data-index-v03 hidden>In index v0.3 the whiskers on the index chart show this run-to-run variation as a 95% '
-               'interval (<a href="#v03-intervals">how</a>).</span>')
-assert M_SHOWN_ANCHOR in shown.SECTION
-
-METHODOLOGY_EDITS = [
-    ("  .mt-card { border: 1px solid var(--color-border-line); border-radius: 12px; padding: 4px 20px 14px; background: var(--color-panel); margin: 16px 0; }\n</style>\n",
-     "  .mt-card { border: 1px solid var(--color-border-line); border-radius: 12px; padding: 4px 20px 14px; background: var(--color-panel); margin: 16px 0; }\n" + M_STYLE),
-    ('    <ol>\n      <li><a href="#index">Local AI Intelligence Index</a></li>',
-     '    <ol>\n' + M_TOC + '      <li><a href="#index" data-v03-text="Previous version: v0.2">Local AI Intelligence Index</a></li>'),
-    ('    <h2 id="index">Local AI Intelligence Index <span class="mt-tag">v0.2 preview</span></h2>',
-     M_V03 + '    <h2 id="index">Local AI Intelligence Index <span class="mt-tag" data-v03-text="v0.2 preview · previous version">v0.2 preview</span></h2>'),
-    ('    <p>Shown as separate leaderboards on the main page, not part of the v0.2 index:</p>',
-     '    <p data-v03-text="Shown as separate leaderboards on the main page, not part of the index (v0.3 or v0.2):">Shown as separate leaderboards on the main page, not part of the v0.2 index:</p>'),
-    ('      <tbody>\n        <tr><td>v0.2 preview</td><td>2026-12-28</td>',
-     '      <tbody>\n' + M_HIST + '        <tr><td>v0.2 preview</td><td>2026-12-28</td>'),
-    (M_SHOWN_ANCHOR, M_SHOWN_ANCHOR + M_SHOWN_V03),
-    ('</main>\n<p class="ds-foot">', '</main>\n' + M_SCRIPT + '<p class="ds-foot">'),
-]
+# Since 2026-12-31 ~10:00 (user: "It looks like we need to update the methodology for v0.3") methodology.html is one v0.3
+# document generated by scripts/space_methodology_v03.py. The first go-live patch (a v0.3 section stacked on the v0.2
+# preview text, METHODOLOGY_EDITS) is gone, so no publish can add the v0.2 text back.
 
 
 def apply(html: str, edits: list[tuple[str, str]], name: str) -> str:
@@ -301,12 +197,12 @@ def apply(html: str, edits: list[tuple[str, str]], name: str) -> str:
 
 def patch(src: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
-    for name, edits in (("index.html", INDEX_EDITS), ("methodology.html", METHODOLOGY_EDITS)):
-        html = (src / name).read_text(encoding="utf-8")
-        if name == "methodology.html":
-            html = shown.patch(html)   # "Which models are shown, and why", if the live page does not have it yet
-        (dst / name).write_text(apply(html, edits, name), encoding="utf-8")
-        print(f"{dst / name}: {len(edits)} edits")
+    html = (src / "index.html").read_text(encoding="utf-8")
+    (dst / "index.html").write_text(apply(html, INDEX_EDITS, "index.html"), encoding="utf-8")
+    print(f"{dst / 'index.html'}: {len(INDEX_EDITS)} edits")
+    html = methodology.render((src / "methodology.html").read_text(encoding="utf-8"))
+    (dst / "methodology.html").write_text(html, encoding="utf-8")
+    print(f"{dst / 'methodology.html'}: the v0.3 document (scripts/space_methodology_v03.py)")
 
 
 def fixup_html(html: str, name: str = "index.html") -> str:

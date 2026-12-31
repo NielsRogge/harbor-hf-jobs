@@ -48,7 +48,8 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 - **Index**: **v0.3 is LIVE** (since 2026-12-31 ~08:55 UTC, Space commit 07abbd13): (DeepSWE + TB 2.1 + AutomationBench) / 3,
   equal weights, run-to-run intervals; 26 ranked rows. Built with `scripts/build_index_json.py --version v0.3` (which now hides
   rows as v0.2 did, PR #406) and `harbor_hf.ties`; the next publish rebuilds v0.3 the same way
-  ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6). v0.2 stays on the methodology page as the previous version;
+  ([docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6). the methodology page is one generated v0.3 document
+  (`scripts/space_methodology_v03.py`, 2026-12-31 ~10:05 note; v0.2 only in its version history);
   rolling back = uploading the v0.2 index.json and ties.json of Space e1d796fd. User decisions at launch: launch with Sabi-Noema
   Q8_0 at 2 AutomationBench attempts; Gemma 4 31B UD-IQ3_XXS hidden in v0.3; old Ora 2.5bpw and NemoChonk UD-Q4_K_XL max dropped
   (`queue_suites.DROP_1231_ROWS`); job 6b34010c not cancelled (it had already finished, see the 2026-12-31 ~08:55 note).
@@ -1153,3 +1154,17 @@ still wait while new models are paused.
 - Candidate rows `mlx-muse15-4bit` (19.5 GB) and `mlx-qwen4-4bit` (31.3 GB), `engine: mlx`, **experimental and off-board**: in no
   queue suite, on no board, in no index. NemoChonk-Nano: no mlx-lm-loadable MLX build (oMLX only). Next: the user's probe
   (`scripts/mlx/speed_probe.sh <row> --bench-only`, then the full probe); boards are the user's call after that.
+
+### 2026-12-31 10:05 UTC Methodology page rewritten for v0.3; rules doc says v0.3 is live (user ~10:05, "Yes please")
+
+- User 2026-12-31 ~09:35: "It looks like we need to update the methodology for v0.3, can you do that?"; ~10:05 approved
+  pushing the branch, merging it through a PR, uploading the new methodology page, and updating the rules document.
+- `scripts/space_methodology_v03.py render IN OUT` replaces the live page's `<main>` with one v0.3 document (head, nav and
+  footer kept; every old anchor kept as an alias); `check` lists problems. `space_index_v03.py patch` now calls it.
+- Row names on the page are the index board's display names from the live index.json (`rows` / `hidden_rows`):
+  NemoChonk-Nano-95B-A7B UD-Q4_K_XL (llama.cpp, max), Muse-Glimmer-1.5-30B Ora 2.5bpw (llama.cpp, xhigh), Gemma 4 31B
+  UD-IQ3_XXS (llama.cpp) (test_row_names_match_the_boards).
+- docs/LEADERBOARD_RULES.md: section 1 marks v0.3 live since 2026-12-31 (Space 07abbd13); section 8 states the three-attempt
+  rule for every shown row (user 2026-12-30, PR #389) and keeps "repeats only for the top 30" as the earlier rule.
+- Upload: only methodology.html, rendered from merged main on top of the live Space head, after local page_check /
+  label_overlap; index definition, ranking and hidden set unchanged.
