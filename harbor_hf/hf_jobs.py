@@ -186,7 +186,7 @@ _RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
 _RELAY_SCRIPT = (Path(__file__).parent / "relay.py").read_text()  # stdlib only
 # HF_JOBS_RELAY_SIDE=orchestrator: the in-sandbox end of the link (stdlib only) and the port the orchestrator's
 # WebSocket reaches through the sandbox proxy. Read lazily: the file is not shipped to jobs (scripts/job_archive.txt).
-_LINK_PORT = 18445
+_LINK_PORT = 18446  # not network.FILTER_PORT (18445): both run in the same sandbox
 _LINK_PATH = "/opt/.hf-jobs-ws-link.py"
 _LINK_KEY_PATH = "/root/.hf-jobs-ws-link-key"
 _START_SLOTS: asyncio.Semaphore | None = None
@@ -1054,6 +1054,10 @@ class HFJobsEnvironment(BaseEnvironment):
             raise RuntimeError(f"URL filter let denied URLs through: { {u: got.get(u) for u in leaks} }")
         broken = {u: got.get(u) for u, want in probes.items()
                   if want == "allow" and not (isinstance(got.get(u), int) and got[u] < 500)}
+        if broken and all(got.get(u) == "filtered" for u, want in probes.items() if want == "allow"):
+            # Not a flaky web: something else answers on the filter's port, and the agent would have no internet.
+            raise RuntimeError("URL filter refuses every allowed URL: the filter proxy is not the one listening on "
+                               f"127.0.0.1:{network.FILTER_PORT}")
         if broken:
             # The web itself may be flaky; a denied-but-working filter is still safe.
             self.logger.warning(f"URL filter: allowed probes not OK: {broken}")

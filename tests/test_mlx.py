@@ -347,6 +347,41 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SandboxPorts(unittest.TestCase):
+    """The link, the relay and the web filter share a sandbox's loopback."""
+
+    def test_ports_differ(self):
+        from harbor_hf import hf_jobs, hf_network
+
+        ports = [hf_jobs._RELAY_PORT, hf_jobs._LINK_PORT, hf_network.FILTER_PORT, hf_network.PROXY_PORT]
+        self.assertEqual(len(set(ports)), len(ports))
+
+    def check_filter(self, status_of):
+        import logging
+        import types
+
+        from harbor_hf import hf_jobs
+
+        env = object.__new__(hf_jobs.HFJobsEnvironment)
+        env._deny_rules, env._deny_hosts = {"github.com": ["tbench"]}, {".tbench.ai"}
+        env._allowed_ports, env.logger = [], logging.getLogger("test")
+        env._state = types.SimpleNamespace(env={})
+
+        async def raw_exec(cmd, **kw):
+            urls = [w.strip("'") for w in cmd.split() if w.strip("'").startswith("https://")]
+            return types.SimpleNamespace(return_code=0, stdout=str({u: status_of(u) for u in urls}), stderr="")
+
+        env._raw_exec = raw_exec
+        asyncio.run(env._check_filter())
+
+    def test_filter_that_refuses_everything_fails_the_trial(self):
+        denied = ("https://github.com/tbench", "https://tbench.ai/")
+        with self.assertRaisesRegex(RuntimeError, "refuses every allowed URL"):
+            self.check_filter(lambda u: "filtered")
+        self.check_filter(lambda u: "filtered" if u in denied else 200)
+        self.check_filter(lambda u: "filtered" if u in denied else "URLError: timed out")  # a flaky web is only logged
+
+
 class HFJobsOrchestratorRelay(unittest.TestCase):
     """harbor_hf/hf_jobs.py HF_JOBS_RELAY_SIDE=orchestrator with a fake sandbox that runs its commands on this machine."""
 
