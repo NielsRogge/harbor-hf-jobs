@@ -88,10 +88,15 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   RTX PRO 6000, in `rules.SPR_ROWS` / `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-spr`) is approved while unranked;
   their first attempts (`spr-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
   The 4B, MiniCPM5, Bonsai and Ling rows are small models (<= 16 GB): their first attempts run to the end.
+  Exception (user request, 2026-12-31 ~15:15: "Ok some more requests"): NetProjects' LayerFit-Q4_K_XL GGUF of Nemotron Labs
+  Cascade 3 30B-A3B (`cascade3-lfq4kxl`, image b13119, one RTX PRO 6000, thinking on, no effort setting) and Unsloth's
+  UD-Q2_K_XL of GLM-5.3-Flash (`glm53f-q2kxl`, image b13119, one H200, effort max, text only), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-c3g`) is approved while unranked; their first attempts (`c3g-*`) are in tier `nfg` after
+  the spr suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
   Exception (user request, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"): NVIDIA Nemotron Labs Dory2.0
   4B BF16 at 4 loops (`dory2-4b-bf16-loop4`, the card's llama.cpp fork shan18/llama.cpp c7a20095, per_loop KV, one RTX PRO
   6000), in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-dory`) is approved while unranked; its first attempts
-  (`dory-*`) are in tier `nfg` after the spr suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
+  (`dory-*`) are in tier `nfg` after the c3g suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
   the low-score rule's small-model exemption applies. BF16 is its only release (not 8-bit: no NO_NEW_8BIT exception needed).
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,

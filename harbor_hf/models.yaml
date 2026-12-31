@@ -902,6 +902,68 @@
         precision: 16-bit
         deepswe_pi: true
 
+# NVIDIA's Nemotron-Labs-Cascade-3-30B-A3B in NetProjects' LayerFit-Q4_K_XL GGUF (user, 2026-12-31 ~15:15, a new request:
+# "netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF"; an exception to "no new rows" for this row only, tier "nfg"). Built by
+# NetProjects (LayerFit is a NetProjects trademark) from nvidia/Nemotron-Labs-Cascade-3-30B-A3B at 69f8b672; repo pinned at
+# 6f642970 (2026-12-31 13:01; the card's 31 Dec LayerFit-Q4_K_XL re-upload), the card's recommended file
+# Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-Q4_K_XL.gguf, 22,833,954,944 bytes. Architecture nemotron_h_moe: hybrid Mamba-2 +
+# MoE + attention, 52 layers (23 Mamba-2, 23 MoE with 128 experts / 6 active, 6 attention), 30B total, ~3B active. Engine: stock
+# llama.cpp, image b13119 (nemotron_h_moe is in b13119; the card's b11960+ note is for the Q2_0 files only). The card's settings:
+# --jinja (serve_llama.sh always passes it), temperature 1.0 and top_p 0.95 ("the values NVIDIA uses"; top-k and min-p off so
+# llama.cpp's defaults of 40 / 0.05 don't add a filter NVIDIA doesn't use), thinking on (the template's default,
+# enable_thinking true), tool calls in qwen3_coder XML (llama.cpp's own parser, picked from the template under --jinja), and
+# "send the earlier reasoning back with each turn": the GGUF's template keeps every earlier turn's reasoning unless
+# truncate_history_thinking is set (default false; our serving passes false): REASONING_HISTORY keep (check_template --row).
+# No reasoning-effort setting in the template (thinking on/off only): no REASONING_EFFORT. No other Nemotron hybrid row exists
+# in this file. One RTX PRO 6000, 4 slots x 262,144. Licence: OpenMDW-1.1 (NVIDIA; the GGUFs are redistributed under it).
+# Min. memory (scripts/gguf_memory.py --kv nemotron-cascade-3, 262k): 22.58 GB core: min_vram_gb 25.7, min_unified_gb 26.0
+# (0.24 GB token embedding); served at 4 x 262k: ~22.6 + 6.6 KV + buffers ~ 31 GB of 96. New base model: its KV_SPLIT entry
+# goes on the page at the first publish.
+- rows:
+    cascade3-lfq4kxl:
+      env:
+        GGUF_REPO: netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+        GGUF_REVISION: 6f6429707a9cc862c6effeba57cb9811f52543d7
+        GGUF_QUANT: LayerFit-Q4_K_XL
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0"
+        LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board: {name: Nemotron Labs Cascade 3 30B-A3B, org: netprojects, family: Nemotron-Labs-Cascade-3-30B-A3B,
+              base_model: Nemotron-Labs-Cascade-3-30B-A3B, quant: LayerFit-Q4_K_XL, precision: 4-bit, deepswe_pi: true}
+
+# Z.ai's GLM-5.3-Flash (MIT, public since 2026-10) in Unsloth's UD-Q2_K_XL GGUF (user, 2026-12-31 ~15:15, a new request:
+# "unsloth/GLM-5.3-Flash-GGUF"; an exception to "no new rows" for this row only, tier "nfg"). unsloth/GLM-5.3-Flash-GGUF pinned
+# at a38483c8 (2026-10-05), folder UD-Q2_K_XL, 4 shards, 108,720,071,552 bytes (shard 1 is metadata only; Shard_Rewrite/'s
+# copy of it is byte-identical). Mirrors the DeepSeek UD-Q2_K_XL row (dsf-q2kxl-max). Architecture glm5-next: 320B total, 18B
+# active, 46 layers (3 dense, MoE 288 experts / 8 active + 1 shared), hybrid attention (11 MLA layers with a lightning indexer,
+# 34 Kimi-Delta linear layers, + 1 MTP layer not used for drafting) and mHC hyper-connections. Engine: stock llama.cpp, image
+# b13119: LLM_ARCH_GLM5_NEXT and its kda / hyper_connection / indexer.kpool keys are in b13119's src/llama-arch.cpp (the card's
+# "our llama.cpp PR" is merged there). Template: the GGUF's own (clear_thinking defaults to false, so every earlier turn's
+# reasoning is kept, as GLM-5.4's; REASONING_HISTORY keep, check_template --row); effort from reasoning_effort: low / high,
+# anything else = max (the default, and the top level: rules.TOP_EFFORT); REASONING_EFFORT max (the template writes
+# "Reasoning Effort: Max"). Sampling: the Z.ai / Unsloth values, temperature 1.0 and top_p 0.95 (also the GGUF's
+# general.sampling), top-k and min-p off. No vision projector (text only), no MTP drafter, as every other row.
+# GPU: one H200. Min. memory (scripts/gguf_memory.py --kv glm-5.3-flash, 262k): 108.27 GB core, min_vram_gb 114.0,
+# min_unified_gb 114.4 (0.44 GB token embedding). Served at N_CONCURRENT 4 x 262,144: 108.3 GB weights + 16.7 GB KV / KDA state
+# + ~3-5 GB compute buffers ~ 130 GB of the H200's 150.7 GB (143,771 MiB): ~20 GB margin, so h200 (not h200x2 as the larger
+# DeepSeek UD-Q2_K_XL; the probe's buffer lines confirm). New base model: its KV_SPLIT entry goes on the page at the first publish.
+- rows:
+    glm53f-q2kxl:
+      env:
+        GGUF_REPO: unsloth/GLM-5.3-Flash-GGUF
+        GGUF_REVISION: a38483c8cd5df544f53d70fb281afe97369d5ab6
+        GGUF_QUANT: UD-Q2_K_XL
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0"
+        REASONING_EFFORT: max
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      board: {name: GLM-5.3-Flash, org: unsloth, family: GLM-5.3-Flash, base_model: GLM-5.3-Flash, quant: UD-Q2_K_XL,
+              precision: 2-bit, deepswe_pi: true}
+      parts: 4
+
 # Mistral 5 Flash Preview (mistralai/NemoChonk-Flash-422B-A24B-Preview) as a local GGUF (user, 2026-12-30 ~17:50: "We can queue
 # the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"; Space discussion #70; an exception to "no new rows" for this row only, tier
 # "nfg"). ggml-org's MXFP4 GGUF, the one #70 asked for and the most downloaded: routed experts MXFP4 (as the official
