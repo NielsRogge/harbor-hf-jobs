@@ -45,6 +45,8 @@ evals/api/ab_pi.py
 evals/api/ab_pi_tools.ts
 # BENCHMARK=perceptionbench
 evals/perceptionbench/run.py
+# BENCHMARK=omniscience
+evals/omniscience/run.py
 scripts/serve_fermion.sh
 scripts/serve_llama.sh
 scripts/serve_sglang.sh
