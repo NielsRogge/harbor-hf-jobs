@@ -2058,6 +2058,17 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
             # No Puli repeats.
             *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
+# PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
+# separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
+# the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
+# each). Results: private OpenEvals/perceptionbench-results. Not part of the index. --image-*-tokens: the model's own
+# limits (preprocessor_config.json: 65,536 to 16,777,216 px, / 32x32), as on the API; llama.cpp's defaults shrink the images of
+# 169 questions to ~2k tokens and leave tiny ones smaller.
+SUITES["pb-qwen4"] = dict(env="BENCHMARK=perceptionbench LIMIT=1000 JOB_TIMEOUT=12h GGUF_MMPROJ=mmproj-F16.gguf "
+                              "LLAMA_ARGS=--image-min-tokens|64|--image-max-tokens|16384 "
+                              "TRACES_REPO=OpenEvals/perceptionbench-results",
+                          subset=None, priority=False, diagnostic=True,
+                          rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200"), 1) for k, s, _ in _UD35])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I

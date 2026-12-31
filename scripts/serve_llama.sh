@@ -19,6 +19,7 @@
 #                   LiquidAI/LFM3-1.7B-DFlash2-GGUF (with --spec-type draft-dflash2 in LLAMA_ARGS)
 #   GGUF_PLE        a file of the repo to pass as --ple (extra shard read lazily from disk), e.g. the shared
 #                   DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf in ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+#   GGUF_MMPROJ     the repo's vision projector (e.g. mmproj-F16.gguf), loaded with --mmproj for image input
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -112,6 +113,11 @@ if [[ -n "${GGUF_PLE:-}" ]]; then
   hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_PLE" --local-dir "$MODEL_DIR" >/dev/null
   DRAFT_ARGS+=(--ple "$MODEL_DIR/$GGUF_PLE")
   echo "PLE file: $GGUF_PLE"
+fi
+if [[ -n "${GGUF_MMPROJ:-}" ]]; then
+  hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_MMPROJ" --local-dir "$MODEL_DIR" >/dev/null
+  DRAFT_ARGS+=(--mmproj "$MODEL_DIR/$GGUF_MMPROJ")
+  echo "Vision projector: $GGUF_MMPROJ"
 fi
 echo "Model file: $MODEL_FILE ($(du -sh "$MODEL_DIR" | cut -f1), $(( $(date +%s) - t0 ))s)"
 export MODEL_REVISION_FILE=/tmp/model_revision.json
