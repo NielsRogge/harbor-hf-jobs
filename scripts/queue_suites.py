@@ -2151,7 +2151,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop-list prefix (verify 12-30 21:08, rule 2.1, later-attempt low score): Puli 1.5's DeepSWE attempt 3 scored 0.0%
             # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
             # No Puli repeats.
-            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
+            *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)),
+            # om-qwen4 (AA-Omniscience on the 3 Qwen4 UD3.5 quants, PR #436): user 2026-12-31 ~17:35, Omniscience must run through
+            # the Pi harness, and the current runner calls the server directly. On the stop list since 17:38 (suite om-qwen4), folded
+            # here at the next rebuild. om-index (PR #441) is not in the rebuild list; its stop entry stays.
+            *(f"om-qwen4__{r}" for r in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl")))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
