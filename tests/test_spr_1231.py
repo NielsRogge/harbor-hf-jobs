@@ -90,6 +90,9 @@ class SprRowsTest(unittest.TestCase):
         # prism-ml ships <model>-Q2_0-mtp.gguf next to <model>-Q2_0.gguf: neither downloaded nor picked as the model
         sh = (Path(__file__).resolve().parent.parent / "scripts/serve_llama.sh").read_text()
         self.assertIn('--exclude "*-mtp.gguf"', sh)
+        # one --include per pattern (huggingface_hub 2.4 would read a second value as a filename and drop --exclude)
+        line = next(x for x in sh.splitlines() if '--include "$GGUF_QUANT/*.gguf"' in x)
+        self.assertRegex(line, r'--include "\$GGUF_QUANT/\*\.gguf" --include ')
         self.assertIn("! -name '*-mtp.gguf'", sh)
 
 
