@@ -96,7 +96,7 @@ class Ud35Test(unittest.TestCase):
         self.assertIn("ud35-tb21-pi", runs.BOARDS["tb21"]["suites"])
         self.assertIn("ud35-tb41-pi", runs.BOARDS["tb41"]["suites"])
         self.assertLessEqual(runs.SUITE_ROWS["ud35-tb21-pi"], set(q.UD35_ROWS))  # rows join as each is published (c1238: iq2xs)
-        self.assertEqual(runs.SUITE_ROWS["ud35-tb41-pi"], set())
+        self.assertLessEqual(runs.SUITE_ROWS["ud35-tb41-pi"], set(q.UD35_ROWS))  # rows join as each attempt 1 reaches 48/50 (12-31 15:38: iq2xs)
         self.assertIn("ud35-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", "qwen4ud35-iq3s", "ud35-tb21-pi-qwen4ud35-iq3s")[:2],
                          ["ud35-tb21-pi-qwen4ud35-iq3s", "ud35-tb21-pi-qwen4ud35-iq3s-fix"])

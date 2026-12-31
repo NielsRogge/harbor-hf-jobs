@@ -113,7 +113,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # UD-IQ2_XS: TB 2.1 ended 2026-12-29 ~12:00 (89/89 scored), DeepSWE 110/113 graded: published at the 12:38 check.
               # UD-IQ3_S (DeepSWE 111/113 graded with ud35-deepswe-pi-qwen4ud35-iq3s-fix, ended ~14:35) and UD-Q4_K_XL (DeepSWE
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
-              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": set(),
+              # TB 4.1 attempt 1: UD-IQ2_XS joins at the 2026-12-31 15:38 check (ud35-tb41-pi cut at 46/50 by the 24 h limit, its
+              # 4 unscored tasks rerun as tb41-res-qwen4ud35-iq2xs-fix, ended 15:33: 50/50 scored).
+              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": {"qwen4ud35-iq2xs"},
               # TB 4.1 attempt 1 of the DeepSeek max rows (fill1230) and of the 3-attempt coverage rows (cov3, 2026-12-30 ~22:15):
               # a check adds each row once its attempt 1 has >= 48/50 scored and ended.
               "fill1230-tb41-pi": set(), "cov3-tb41-pi": set(),
