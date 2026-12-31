@@ -949,3 +949,61 @@ still wait while new models are paused.
     later check passed against the new controller (`$S/sabi3/post_rest*.log`).
 - The Sabi specs wait for H200 slots (H200 full). Attempt 3 counts in the index once all six fix runs have uploaded
   (`build_ab_json.fix_runs` reads them from the joblog summary).
+
+### 2026-12-31 03:38 UTC check (helper; Space e1d796fd; controller 6b35cf32 from the Sabi helper's swap at 03:42)
+
+- Verify at 03:39 (controller 6b35bb77 then): PASS 17, WARN 6, FAIL 1 (3.4: the known off-branch GIT_REF only).
+  - H200 50/50, RTX PRO 6000 15/15. Busy slots 181/246 (74%). No idle jobs, no orphaned sandboxes. Queue: H200 20.4 h,
+    RTX 115.7 h, combined 42.4 h.
+  - WARN 2.6 (slow serving, as before): Hy4.1 Uncensored (5.6-12.8 tok/s per request), Sabi AutomationBench (5.2-5.4).
+    WARN 3.2: nfg-deepswe-pi__nemoflash-mxfp4-1 runs the li8head build, which differs from models.yaml's file (expected,
+    PR #393). WARN 3.10: nvfp4 (#18) still provisional.
+- The Sabi attempt-3 helper swapped to **6b35cf328ed4b5948f9f637d** at 03:42 (`$S/swap_sabi3_1231_run.sh`). This check did
+  not swap. At 04:27: one controller, H200 50/50, RTX 15/15; ab-pi-rep3-fix__sabi15-q8-1 is running.
+- NemoChonk-Flash on the li8head build (nfg-deepswe-pi__nemoflash-mxfp4-1, 6b35c0b2): median 29.2 tok/s per request at 4
+  in flight over 10 samples (range 14.0-32.0; the probe gave 35-37). 4/4 trials scored, no errors. Healthy.
+- PR #399: `muse15ora-2p5v2` added to `SUITE_ROWS["ora2-tb21-pi"]`. Its DeepSWE attempt 1 is 113/113 graded with the PR #397
+  fix (80 passed).
+- PR #400: `build_speed_json.first_attempt` keeps a row's runs when its only TB 2.1 run is a `rep<n>-` run. The Ora v2 row's
+  TB 2.1 attempt 1 is `rep3-tb21-pi-muse15ora-2p5`, so its speed would have been blank.
+- PUBLISHED Space e1d796fd (parent 06a947fc; flow `$S/c0338_1231/p`):
+  - New row: Muse-Glimmer-1.5-30B Ora 2.5bpw v2 (llama.cpp, xhigh). Index v0.2 74.60, **#6**: DeepSWE 70.8 (80/113), TB 2.1
+    78.4 (88/88). Each row below it moves down one rank. The DeepSWE row comes from viz key PI-ORA-MUSE15-2P5V2 in
+    `$S/viz/build_rows.py`: score file final_v8_PI-ORA-MUSE15-2P5V2.md; collect_pigpu 11.9 RTX-h, $32.73; memory from the v2
+    GGUF header at a3a81973. Speed 55.7 tok/s.
+  - Repeats and fixes counted:
+    - Qwen4 FP8 (API, xhigh) TB 2.1 attempt 3: 63.80 -> 64.65 (#16).
+    - Qwen4 UD3.5 Q4_K_XL TB 2.1 attempt 2 (86/88): 63.60 -> 63.20 (#17).
+    - Loyal Puli 1.5 DeepSWE attempt 2 fix: 17.10 -> 18.25.
+    - LFM3 QAD-Q4_0 TB 2.1 attempt 2: 4.05 -> 4.65.
+    - Hy4.1 Uncensored DeepSWE attempt 2 fix: interval only.
+  - TB 4.1: Qwen4 FP8 (API, xhigh) attempt 3 now 48 scored, score unchanged.
+  - index.html: `scripts/space_nfg_page.py` applied (KV_SPLIT and maker entries for Gemma-4-26B-A4B and
+    Mistral-5-Flash-Preview). The Ora note (`space_ora_v2_note.py`) was already on the page.
+  - Checks:
+    - Memory guard ok. verify --only setup: 3.8 PASS. rehide.py with EFFORT_LABELS=1 found nothing to change.
+    - page_check on the live page ok. One frontierSpeed hover is unconfirmed: Ora v2 overlaps Muse NVFP4.
+    - label_overlap 40/40 ok.
+- AutomationBench board: the dry run passed, but the data is the same as live, so it was not republished.
+- Short attempts with no fix queued (kept rows; each is left out until it reaches 85/88). The orchestrator needs to rebuild and
+  swap to queue fixes. Task lists are in `$S/c0338_1231/tb21_fix_tasks.json`:
+  - Flint v1.1 UD-Q4_K_XL TB 2.1 attempt 2: 84/88 (4 tasks).
+  - Qwen4 UD3.5 IQ3_S TB 2.1 attempt 2: 83/88 (5 tasks).
+  - LFM3 QAD-Q4_0 TB 2.1 attempt 3: 82/88 (6 tasks).
+- Low scan: nothing deferred.
+  - Gemma 4 26B-A4B UD-Q4_K_XL DeepSWE is at 0 of 69 scored, but the model is 16.0 GB, so the small-model exemption (<= ~16 GB)
+    lets it run to the end. Its TB 2.1 is 8/22. Both Gemma 4 31B quants also score ~0 on DeepSWE.
+- Keep rule (report only): new candidate muse15ora-2p5v2 vs muse15ora-2p5. Same size (8.88 GB); index +1.51 [-3.38, +6.30] for
+  the old file. Still open with the user: nemo-q4-gt-max vs nemogsq-iq2xxs-max and muse15gsq-iq3s vs muse15ora-2p5.
+- Private v0.3 preview `$S/c0338_1231/preview/` (top20_diff.txt vs c0038_1231). 29 ranked.
+  - Ora v2 enters at #11 (67.33).
+  - DeepSeek UD-IQ1_S (max) AutomationBench attempt 2 counted: 75.30 -> 75.23 (#4).
+  - Qwen4 FP8 (API, xhigh) and Qwen4 UD3.5 Q4_K_XL swap places (#16 / #17).
+- v0.3 conditions:
+  - (a) open. Two rows are missing AutomationBench attempts:
+    - dsf-iq1s-max attempt 3 is at 250/300 counted. Finance is 46/50 in the original job (6b34010c), which still runs. ETA
+      ~05:00-06:30.
+    - sabi15-q8 attempts 2-3: 281 and 245 of 300. rep2-fix-2 is running and rep3-fix-1..6 are starting on H200. ETA ~08:00-10:00.
+  - (b) holds. dsf-iq1s-max is provisional, at 2 AutomationBench attempts.
+  - (c) holds.
+- Qwen4 (API, xhigh) repeats: every job has ended. Measured spend $26.93, under the $40 cap.
