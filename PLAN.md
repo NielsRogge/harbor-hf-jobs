@@ -14,17 +14,19 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~04:20 UTC)
+## Current state (as of 2026-12-31 ~05:50 UTC)
 
-- **Controller**: **6b35cf328ed4b5948f9f637d** (since ~03:43 12-31; adds the Sabi-Noema Q8_0 AutomationBench attempt-3 fix,
+- **Controller**: **6b35e88196fdc27e8a62b661** (since ~05:31 12-31; adds the three TB 2.1 fixes of PR #403
+  (`rep2kept-tb21-pi-fix`, `rep3kept-tb21-pi-fix`) and defers gemma426-q4kxl's DeepSWE attempts 2-3 (`queue_suites.DEFER_KEYS`)
+  to 6b35cf32 (03:43-05:30), which added the Sabi-Noema Q8_0 AutomationBench attempt-3 fix,
   `ab-pi-rep3-fix__sabi15-q8-1..6`, to 6b35bb77 (02:19-03:42), which added the three DeepSWE fix suites of PR #397 to 6b35ad79
   (01:19-02:18), which rebuilt the nemoflash-mxfp4 specs on the li8head llama.cpp build of PR #393; both carry everything of
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_sabi3_1231_run.sh` (runs `$S/swap_sabi3_1231.sh`; copies of `swap_dsfix_1231*` + the Sabi
-  attempt-3 fix: `ab-pi-rep3-fix` built with `FIX_TASKS=$S/sabi_rebuild/fix_rep3.json`), built from `$S/sabi3/mkswap_sabi3.py`
-  on top of `$S/nffix/mkswap_dsfix.py` (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Newest swap script**: `$S/swap_tb21g_1231_run.sh` (runs `$S/swap_tb21g_1231.sh`; copies of `swap_sabi3_1231*` + the TB 2.1
+  fixes, `FIX_TASKS=$S/tb21g/tb21_fix_1231.json`, submitted right after `rep2kept-deepswe-pi-fix`, and the gemma426 DeepSWE
+  deferral), built from `$S/tb21g/mkswap_tb21g.py` on top of `$S/sabi3/mkswap_sabi3.py` (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
   "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
   source retires; "row nemoflash-mxfp4" was removed 01:37 after the li8head rebuild, rev 6624783c). The controller ACKs each
@@ -1007,3 +1009,41 @@ still wait while new models are paused.
   - (b) holds. dsf-iq1s-max is provisional, at 2 AutomationBench attempts.
   - (c) holds.
 - Qwen4 (API, xhigh) repeats: every job has ended. Measured spend $26.93, under the $40 cap.
+
+### 2026-12-31 ~05:50 UTC: TB 2.1 fixes for three kept rows queued, Gemma 4 26B-A4B DeepSWE repeats deferred; controller 6b35e881 (helper)
+
+- PR #403 (merged after green CI):
+  - **TB 2.1 fixes** (fix tier, priority). Each uses the same serving as the attempt it completes, with tasks from the 03:38 check
+    (`$S/c0338_1231/tb21_fix_tasks.json`, keyed by row in `$S/tb21g/tb21_fix_1231.json`).
+    - `rep2kept-tb21-pi-fix`: Flint v1.1 Q4 attempt 2 (84/88, 4 tasks, h200) and Qwen4 UD3.5 IQ3_S attempt 2 (83/88, 5 tasks,
+      rtx-pro-6000).
+    - `rep3kept-tb21-pi-fix`: LFM3 QAD-Q4_0 attempt 3 (82/88, 6 tasks, h200).
+    - Jobs are named `rep<a>-tb21-pi-<row>-fix`, so `runs.tb21_runs` reads each one after that attempt's run and in no other
+      attempt (test `tests/test_tb21_fix_gemma26_1231.py`). They add about 2.4 GPU-h.
+  - **Gemma 4 26B-A4B UD-Q4_K_XL DeepSWE attempts 2-3 deferred.** The 8 `rep{2,3}cov3-deepswe-pi__gemma426-q4kxl-{1..4}` specs are
+    in the new `queue_suites.DEFER_KEYS`, which sets the same spec `defer` flag that `deferred_low.json` rows get. That frees
+    69.6 RTX GPU-h.
+    - Why: attempt 1 was at 0 of 69 scored, both Gemma 4 31B quants score ~0 on DeepSWE, and on 12-30 at ~22:30 the user said:
+      "I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another run on it".
+    - The small-model exemption (the verify reads 16.0 GB for this file, against a ~16 GB limit) had kept the low-score rule
+      from deferring them.
+    - Deferred specs still launch when nothing else waits for RTX GPUs (~109 h of RTX work is queued). To make sure they never
+      run, move the keys to `OFF_KEYS`.
+    - Unchanged: its running attempt 1 (`nfg-deepswe-pi`) and its TB 2.1, AutomationBench and TB 4.1 specs.
+      `docs/LEADERBOARD_RULES.md` section 8 records the deferral.
+- Swap 05:30 -> **6b35e88196fdc27e8a62b661** (`$S/swap_tb21g_1231_run.sh`).
+  - The STOP_BEFORE_SUBMIT dry run passed first. The real swap then logged:
+    - request ~190 KiB;
+    - READY 268, "Sources retired", QUEUE_ACK at stop list 6624783c;
+    - one controller, 61 running jobs adopted;
+    - H200 50/50, RTX 15/15.
+  - The stop list is unchanged ("row muse15-nvfp4", "row muse15ac-iq2xxsrm").
+  - `rep2kept-tb21-pi-fix__flint-q4` launched at 05:34. The other two fixes are first in the launch order.
+  - Every post check passed, including the new tb21g check: the 3 fixes are pending or live, the 8 gemma426 keys are deferred and
+    pending, and the row's other specs are not deferred.
+  - Older post checks were loosened only for specs that ended COMPLETED:
+    - dsfix: `rep3kept-deepswe-pi-fix__flint-q4`;
+    - sabi3: `ab-pi-rep3-fix__sabi15-q8-4`.
+    - The cov3 post and pre checks now expect the 8 gemma426 DeepSWE keys to be deferred.
+- Queue after the swap: 175 pending, 61 live, 10 deferred. Depth is H200 1014 GPU-h (20.3 h at 50) and RTX 1632 GPU-h (108.8 h at
+  15), 40.7 h combined.
