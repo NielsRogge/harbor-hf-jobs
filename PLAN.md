@@ -14,9 +14,12 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~15:55 UTC)
+## Current state (as of 2026-12-31 ~17:30 UTC)
 
-- **Controller**: **6b3670758ed4b5948fa0f224** (since ~15:10 12-31; main's code at d64d2e5, the PR #431 merge: adds
+- **Controller**: **6b368b1e96fdc27e8a641419** (since ~17:05 12-31; main's code at d208e2f, the PR #436 merge: adds the
+  diagnostic suite `om-qwen4` (AA-Omniscience on the 3 Qwen4 UD3.5 quants, 1x h200 each, not priority, right after ab-pi-ngq; off
+  every board); **four sources**: 6b2be735, the main dry 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired, its 3
+  jobs completed); see the 17:30 note) to **6b3670758ed4b5948fa0f224** (15:10-17:05 12-31; main's code at d64d2e5, the PR #431 merge: adds
   nemoexl3-2p12 / nemoexl3-3p12 / gemma426qat-q4kxl (`ngq-deepswe-pi`, `ngq-tb21-pi`, `ab-pi-ngq` in the nfg tier plus their cov3
   attempts 2-3 and TB 4.1 attempts 1-3; the QAT's DeepSWE attempts 2-3 deferred), past #428 (two odd-fill jobs) and the
   PerceptionBench / MLX / relay commits; same five sources, the pb dry source 6b3615db first; see the 15:55 note) to
@@ -36,7 +39,10 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
+- **Newest swap script**: `$S/swap_om_1231_run.sh` (runs `$S/swap_om_1231.sh`; built from `$S/om1231/mkswap_om.py` as copies
+  of `swap_ngq_1231*` with every entry and check kept; pins main's code at d208e2f (guard names a1960d8, allows only docs, tests and
+  board builders past it); recover takes FOUR sources (pb dry source dropped); + om pre/post checks). Before it:
+  `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
   copies of `swap_oddfill_1231*` with every entry and check kept. It pins main's code at d64d2e5; its guard names the commits
   since 19caa1c with queue-relevant code (#428, PerceptionBench, MLX, relay, #431) and allows only docs, tests and board builders
   past d64d2e5. Post checks now let finished specs drop out of the request (gap3fix, prov1230, ud35fix, ora19, pb) and accept
@@ -1397,3 +1403,22 @@ User: "yes, add both sizes and the Gemma QAT".
   bar charts left out the lowest scorers. Default view unchanged.
 - Checks, locally and live: page_check.js ok in all four modes; in all 16 run menus every listed hidden run of NemoChonk-Nano,
   Qwen4 and LFM3 is ticked. Memory guard ok before the upload.
+
+### 2026-12-31 17:30 UTC om-qwen4 diagnostic queued (helper; PR #436 merged; controller 6b368b1e)
+
+- **What**: `om-qwen4`, AA-Omniscience-Public v1.1 (300 knowledge questions x 3 attempts, text only) on qwen4ud35-iq2xs / -iq3s /
+  -q4kxl, to see whether its scores separate quants of one model. **User-approved 2026-12-31** ("Sure", to merging #436 and
+  queueing the three Omniscience jobs on H200). Requested by the benchmark-research session, which owns the Omniscience code and
+  its CPU `omniscience=1` API jobs (left untouched). **Diagnostic, off every board** (rules.DIAGNOSTIC_SUITES `^(pb|om)-`, in no
+  tier), like pb-qwen4.
+- **Specs**: 1x h200, 8h, not priority, 4 slots, xhigh, `BENCHMARK=omniscience N_ATTEMPTS=3`, GIT_REF d208e2f, in the main source
+  (one code archive), submitted right after ab-pi-ngq. Results go to the private `OpenEvals/aa-omniscience-results` (checked
+  private), one folder per quant (`Qwen4-35B-A3B-GGUF-<quant>__llama.cpp__xhigh`); a relaunch resumes from saved answers.
+- **PR #436 review** (another session's code): only the omniscience runner, launcher, suite, `run_benchmark.sh` branch, job archive
+  entry, verify rule/foreign lists and test; no caps, flavors, N_CONCURRENT or publishing changes; uploads only to the private
+  OpenEvals dataset (asserts the `OpenEvals/` prefix and refuses a public repo). CI green; merged as d208e2f.
+- **Swap** (`$S/swap_om_1231_run.sh`; dry run then real): controller 6b368b1e96fdc27e8a641419 at 17:05, request ~203 KiB, main
+  dry source 6b368af0; SOURCES = 6b2be735, 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired); READY, "Sources
+  retired", QUEUE_ACK 8f25284b; the old controller's 46 live keys adopted or ended; every post check passes. GPUs 50/50 H200, 15/15
+  RTX. om-qwen4__qwen4ud35-iq2xs is live (job 6b368d138ed4b5948fa12031); -iq3s and -q4kxl are pending at launch positions 12-13 (right
+  after the ngq attempt-1 specs).
