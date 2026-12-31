@@ -14,8 +14,15 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~19:00 UTC)
+## Current state (as of 2026-12-31 ~21:00 UTC)
 
+- **qwen4ora-3p5 + nemoflash DeepSWE fix swaps done (~19:55 and ~20:23 12-31)**: Ora's Qwen4-35B-A3B 3.5bpw GGUF row
+  (`qwen4ora-3p5`, PR #448, back from the 12-28 request rows) is queued, 21 specs; `nfg-deepswe-pi-fix` (PR #454, nemoflash-mxfp4
+  DeepSWE attempt-1 fix, 4 tasks, fix tier) is queued. See the ~21:00 note.
+- **Controller**: **6b36b9c196fdc27e8a64c9f8** (since ~20:23 12-31; main's code at 48bcb1b, the PR #454 merge; built from
+  `$S/swap_nfx_1231_run.sh`, generator `$S/nffix2/mkswap_nfx.py`, on `$S/swap_o35_1231*` from `$S/o35/mkswap_o35.py`; request
+  ~231 KiB; four sources 6b2be735, dry 6b36b993, 6b2c399f, 6b2d55f0) after **6b36abd28ed4b5948fa170be** (~19:55-20:23; main at
+  3a20c19, the PR #448 merge) after 6b369d748ed4b5948fa15542 (below).
 - **Combined swap done (~18:23 12-31)**: spr (5 Space-request rows, 105 specs), c3g (cascade3-lfq4kxl / glm53f-q2kxl, 42), dory
   (dory2-4b-bf16-loop4, 21) and om-index (AA-Omniscience on 19 index quants, 19 specs, diagnostic) are in the controller; om-qwen4
   kept (its 3 keys live again after PR #449 reverted #447). See the ~19:00 note.
@@ -1523,3 +1530,38 @@ User: "yes, add both sizes and the Gemma QAT".
   6b3608c0 (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5 TB 4.1
   attempt 3 (rep3cov3-tb41-pi__puli15) keeps running; the rule applies to it on its own score.
 - After (~20:20): H200 50/50, RTX 15/15; queue H200 461 GPU-h (9.2 h at 50), RTX 4633 GPU-h (308.9 h at 15).
+
+### 2026-12-31 ~21:00 UTC: Ora Qwen4 3.5bpw row and the nemoflash-mxfp4 DeepSWE fix (helper; controllers 6b36abd2, then 6b36b9c1)
+
+- **User decisions (~17:45, "Skip the forks and uncensored, add Ora 3.5bpw only"; Swift-1.5 "Skip it")**: skipped, not queued:
+  the Bonsai PTQ1_0 and femto-mini fork builds; the uncensored AtomicChat NemoChonk; turboderp Qwen4 EXL3, NumaroQ, APEX, RedHat
+  NVFP4, Unsloth Muse IQ4_XS / UD-Q3_K_XL, Gemma 26B UD-Q6_K_XL; Swift-1.5. Added: Ora 3.5bpw only.
+- **qwen4ora-3p5** (PR #448): out of RQ_1228_OFF (`RQ_1228_BACK`; the other five 12-28 rows and the GQX probe stay off, 26 keys).
+  Ora replaced the 3.5bpw file with v2 on 12-31 10:40 (cb1a4903); the row pins the repo head **fda3c7a7** (v2). Same template as
+  the ranked 2.6bpw row (keep), llama.cpp image, serve_llama sampling (= card: temp 1.0, top-p 0.95, top-k 20), xhigh, history keep,
+  Apache 2.0, 1x RTX PRO 6000, 4 slots (v2: 15.18 GB core, ~43.8 GB at 4 x 262k). `check_template.py --row qwen4ora-3p5` exits 0.
+- **Probe** (job 6b369ac4, `o35-probe`, 8 TB 2.1 tasks, RTX PRO 6000): **7/8 (0.875)**, 0 exceptions; tok/s per request
+  16k: 159.8 at 1 / 97.0 at 4 in flight (345 aggregate); 64k: 149.0 / 86.7.
+- **Queue**: attempt 1 (`o35-deepswe-pi` 4 parts, `o35-tb21-pi`, `ab-pi-o35`) in tier nfg right after om-index (after today's new
+  rows; launch positions 63-68 at the swap); attempts 2-3 and TB 4.1 x3 in cov3a / cov3b. 21 specs, all RTX, ~288 RTX GPU-h
+  (nfg 72.6, cov3a 145.2, cov3b 70.2). Boards gated (`runs.SUITE_ROWS["o35-tb21-pi"] = set()`).
+- **o35 swap** (`$S/swap_o35_1231_run.sh` on swap_all_1231*, pin 3a20c19): dry run passed; real swap 19:12-19:55, controller
+  **6b36abd28ed4b5948fa170be**: READY, "Sources retired", QUEUE_ACK, one controller, ~231 KiB, the old controller's 49 live keys
+  adopted or ended, all 33 post checks pass (om-qwen4 and om-index kept), GPUs 50/15.
+- **nemoflash-mxfp4 DeepSWE fix** (orchestrator ~20:00; PR #454): attempt 1 graded 109/113 with all 4 parts ended; unscored
+  kombu-single-active-consumer-priority (sandbox OOMKilled), langchain-request-coalescing (verifier timeout),
+  pebble-durability-wait-apis and skrub-duration-encoding (sandbox ConnectTimeout). `nfg-deepswe-pi-fix` (`DS_FIX_1231B`) reruns
+  them in the fix tier, priority, with attempt 1's serving (li8head build, max, 4 slots, h200x2) and cpu-xl sandboxes; one job,
+  `nfg-deepswe-pi-nemoflash-mxfp4-fix`, read as part of attempt 1. FIX_TASKS `$S/nffix2/ds_fix_nfg.json`.
+- **nfx swap** (`$S/swap_nfx_1231_run.sh`, pin 48bcb1b): dry run passed (nfx check reads the trace results: 109/113, the 4
+  tasks); real swap 20:12-20:23, controller **6b36b9c196fdc27e8a64c9f8**. The PBQ4 post check stopped the run script on one key:
+  rep2cov3-tb41-pi__puli15 was live in the snapshot and is "pending" now because the 20:08 check put it on the stop list and
+  cancelled it mid-swap (its stop-list key is acked by the new controller, QUEUE_ACK a2a893e9). The remaining post checks were
+  re-run from `$S/nffix2/post_rest.sh` with that key exempted; the NGQ post then failed only because a finished ngq spec stays in
+  the request as completed, so it now accepts completed (also in `swap_nfx_1231_run.sh` and the generator). Every post check
+  then passed (`$S/nffix2/post_rest2.log`), including o35 and om-qwen4 / om-index. The fix spec is pending at launch position 0;
+  it waits for 2 free H200s (GPUs 49/50 H200, 15/15 RTX at 21:11).
+- **Found, not fixed**: the ranked rows qwen4ora-2p6 and qwen4ora-2p6-xhigh have no GGUF_REVISION. Ora also replaced the 2.6bpw
+  file with v2 at cb1a4903 (sha256 76d60580 -> 21368f09), so any further attempt of those rows would load v2 and mix versions.
+  Pin them to 9ec7eff2 (v1), as muse15ora-2p5 was pinned.
+- Not done: SUITE_NOTES for o35 / nfg-deepswe-pi-fix in the eval-jobs-monitor Space (a Space change).
