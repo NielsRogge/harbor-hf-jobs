@@ -1367,3 +1367,23 @@ User: "yes, add both sizes and the Gemma QAT".
   - The prov1230 post check failed on finished specs; it was patched in the generator. The remaining post checks were then re-run
     (`$S/ng1231/post_rest*.sh`) and all pass. GPUs at 50/50 H200 and 15/15 RTX.
 
+### 2026-12-31 15:38 UTC check (helper; Space 76589b01, TB 4.1 board only; controller 6b367075 unchanged, no swap)
+
+- **Controller** is **6b3670758ed4b5948fa0f224** since ~15:10 (another helper's swap; 285 specs, 48 suites; sources: the pb dry
+  source 6b3615db, peg/ac2 6b2be735, the main dry 6b367047, ora-puli 6b2c399f, puli15 TB 2.1 6b2d55f0; QUEUE_ACK at 8f25284b).
+- **Verify** (15:40): PASS 18, WARN 5, FAIL 1 (3.4, the known off-branch GIT_REF). H200 50/50, RTX 15/15; busy slots 149/200
+  (74%); no idle jobs, no orphaned sandboxes. Queue: H200 390 GPU-h (7.8 h at 50), RTX 2416 GPU-h (161 h at 15).
+  WARNs as before: 2.6 slow serving on the hy41acu-adq5q4 TB 4.1 jobs (6-7 tok/s per request); 3.10 nvfp4 (#16) provisional.
+  At publish time 3.2 / 3.4 also listed the row helpers' probe jobs (spr-probe-*, c3g-probe-*, on their own pushed branches): expected.
+- **Low scores**: nothing to defer (every job under 5% is below its task threshold).
+- **Ties / keep rule**: no index input changed since 12:38, so no newly decidable or newly tied pair; no new keep-rule candidates.
+- **pb-qwen4**: all three jobs ended (iq2xs 6b361e19 at 14:29, 1000/1000 scored). The pb dry source 6b3615db can retire at the
+  next swap.
+- **muse15ora-1p9or**: DeepSWE complete (4 parts); AutomationBench 300/300 (ended 14:32); TB 2.1 66/88 at 15:45 (job 6b3639d4,
+  RTX). Not published yet: it waits for TB 2.1 >= 85/88.
+- **PUBLISHED Space 76589b01** (parent e2a3cccd; flow `$S/c1538_1231/p`; tb41.json only): Qwen4 UD3.5 IQ2_XS joins the TB 4.1
+  board, attempt 1 50/50 scored (`ud35-tb41-pi-qwen4ud35-iq2xs` cut at 46/50 by the job limit, plus
+  `tb41-res-qwen4ud35-iq2xs-fix`, ended 15:33). This PR adds it to `SUITE_ROWS["ud35-tb41-pi"]` in
+  `scripts/build_leaderboard/runs.py`. Every other TB 4.1 row unchanged. Memory guard ok; page_check.js ok in all four modes and
+  label_overlap.js 40/40 ok, live.
+- **AutomationBench board**: unchanged (the only new AutomationBench result is muse15ora-1p9or's, which waits for its row).
