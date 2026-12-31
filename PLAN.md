@@ -14,9 +14,13 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~12:15 UTC)
+## Current state (as of 2026-12-31 ~15:55 UTC)
 
-- **Controller**: **6b36405c96fdc27e8a6394f1** (since ~11:45 12-31; main's code at 19caa1c, the PR #417 merge: b16e7df's queue plus
+- **Controller**: **6b3670758ed4b5948fa0f224** (since ~15:10 12-31; main's code at d64d2e5, the PR #431 merge: adds
+  nemoexl3-2p12 / nemoexl3-3p12 / gemma426qat-q4kxl (`ngq-deepswe-pi`, `ngq-tb21-pi`, `ab-pi-ngq` in the nfg tier plus their cov3
+  attempts 2-3 and TB 4.1 attempts 1-3; the QAT's DeepSWE attempts 2-3 deferred), past #428 (two odd-fill jobs) and the
+  PerceptionBench / MLX / relay commits; same five sources, the pb dry source 6b3615db first; see the 15:55 note) to
+  6b36405c96fdc27e8a6394f1 (11:45-15:10; main's code at 19caa1c, the PR #417 merge: b16e7df's queue plus
   the H200 odd fill in `scripts/gpu_queue.py` (see the 12:15 note); same five sources, the pb dry source 6b3615db first) to
   6b3629d796fdc27e8a635a97 (10:09-11:45; main's code at b16e7df (past #406, #409, #410, #412, #413);
   adds muse15ora-1p9or (Ora 1.9bpw-OR EXL3, PR #409: `ora19-deepswe-pi`, `ora19-tb21-pi`, `ab-pi-ora19` in the ora2 tier, plus its
@@ -32,12 +36,13 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_oddfill_1231_run.sh` (runs `$S/swap_oddfill_1231.sh`; built from `$S/oddfill/mkswap_oddfill.py`
-  as copies of `swap_ora19_1231*` with every entry and check kept. It pins main's code at 19caa1c, and its guard allows only
-  `scripts/gpu_queue.py` besides docs, tests and board builders since b16e7df. Main has since moved past 19caa1c with
-  queue-relevant code: #375 PerceptionBench touches `queue_suites.py`, `launch_job.sh`, `run_benchmark.sh`, `serve_llama.sh`
-  and `job_archive.txt`. So the next swap must re-pin and re-check, or keep 19caa1c. Its gap3fix post check also needs the
-  "finished specs drop out" tolerance: gap3 fix parts 1-2 had finished. Before it: `$S/swap_ora19_1231_run.sh` (runs
+- **Newest swap script**: `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
+  copies of `swap_oddfill_1231*` with every entry and check kept. It pins main's code at d64d2e5; its guard names the commits
+  since 19caa1c with queue-relevant code (#428, PerceptionBench, MLX, relay, #431) and allows only docs, tests and board builders
+  past d64d2e5. Post checks now let finished specs drop out of the request (gap3fix, prov1230, ud35fix, ora19, pb) and accept
+  COMPLETED specs still listed. All three pb-qwen4 jobs have ended (completed by 15:30), so the next swap may drop the pb dry
+  source 6b3615db (the checks then expect 4 sources). Before it: `$S/swap_oddfill_1231_run.sh` (`$S/oddfill/mkswap_oddfill.py`;
+  pinned 19caa1c). Before it: `$S/swap_ora19_1231_run.sh` (runs
   `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
   check kept, the same five recover sources (pb dry source first), main's code at the newest main instead of pbq4's f3b72d3 pin
   (the guard allows later commits that touch only PLAN.md, docs/, tests/ or the board / page builders), the legacy TIED_1228
@@ -1332,3 +1337,33 @@ still wait while new models are paused.
 - **pb-qwen4**: 2 of 3 jobs ended (6b361e1f at 13:41, 6b362258 at 14:03); 6b361e19 (iq2xs) still running. Keep the pb dry
   source until it ends.
 - **muse15ora-1p9or**: DeepSWE part 1 ended at 12:55; parts 2-4, TB 2.1 and AutomationBench still running. Not published.
+
+### 2026-12-31 ~15:55 UTC: NemoChonk-Nano EXL3 (2.12 / 3.12 bpw) and Gemma 4 26B-A4B QAT queued; controller 6b367075 (helper)
+
+User: "yes, add both sizes and the Gemma QAT".
+- **PR #431** (merged d64d2e5): rows, suites, rules, tests.
+  - `nemoexl3-2p12` / `nemoexl3-3p12`: turboderp NemoChonk-Nano-95B-A7B-Preview EXL3, branches sc_2.12bpw @4240912 and
+    sc_3.12bpw @f4660a2. Served with TabbyAPI 263a740 and the ExLlamaV3 1.7.6 wheel (not xe-serve). Card sampling, effort max,
+    history keep, 4 slots, one RTX PRO 6000 each.
+  - `gemma426qat-q4kxl`: unsloth gemma-4-26B-A4B-it-qat-GGUF UD-Q4_K_XL @7b92b5b. gemma426-q4kxl's llama.cpp build and
+    settings, no drafter, RTX PRO 6000. Its DeepSWE attempts 2-3 are deferred (user: Gemma 4 is bad at DeepSWE).
+  - Tier nfg (`docs/LEADERBOARD_RULES.md` order line updated). 21 specs and 288 RTX-h per row, 864 in all. The QAT's 8 deferred
+    DeepSWE repeats are counted in that total.
+- **Probes** (8 TB 2.1 tasks each, rtx-pro-6000):
+
+  | Row | Load | tok/s per request, 16k (1 / 4 in flight) | tok/s per request, 64k (1 / 4) | TB 2.1 |
+  |---|---|---|---|---|
+  | nemoexl3-2p12 | 73 s | 116 / 65 | 94 / 52 | 8/8 |
+  | nemoexl3-3p12 | 74 s | 107 / 62 | 110 / 56 | 8/8 |
+  | gemma426qat-q4kxl | | 217 / 106 | 187 / 82 | 5/8 |
+
+  - EXL3 rows: preflights keep and max accepted.
+  - QAT: build b13119-d26407674; 0 draft tokens.
+- **Swap**:
+  - `$S/swap_ngq_1231_run.sh` started controller 6b3670758ed4b5948fa0f224 at 15:10, with a request of about 203 KiB.
+  - The main dry source was 6b367047. The five sources were retired, then READY, then QUEUE_ACK 8f25284b.
+  - The old controller's 48 live keys were adopted or had ended.
+  - The ngq attempt-1 specs come first in the launch order of pending specs.
+  - The prov1230 post check failed on finished specs; it was patched in the generator. The remaining post checks were then re-run
+    (`$S/ng1231/post_rest*.sh`) and all pass. GPUs at 50/50 H200 and 15/15 RTX.
+
