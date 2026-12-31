@@ -1565,3 +1565,15 @@ User: "yes, add both sizes and the Gemma QAT".
   file with v2 at cb1a4903 (sha256 76d60580 -> 21368f09), so any further attempt of those rows would load v2 and mix versions.
   Pin them to 9ec7eff2 (v1), as muse15ora-2p5 was pinned.
 - Not done: SUITE_NOTES for o35 / nfg-deepswe-pi-fix in the eval-jobs-monitor Space (a Space change).
+
+### 2026-12-31 ~21:55 UTC: Ora Qwen4 2.6bpw rows pinned to the pre-v2 GGUF (helper; PR #457; controller 6b36b9c1 unchanged, no swap)
+
+- Fixes the "found, not fixed" item of the ~21:00 note. `oracomputing/Qwen4-35B-A3B-Ora-GGUF` history: cffb7741 and 9ec7eff2
+  (12-09, v1), cb1a4903 (12-31 10:40, "Update 3.5bpw and 2.6bpw GGUFs to v2"; 2.6bpw first shard sha256 76d60580 -> 21368f09,
+  same size; n-gram shard 419b9385 unchanged), fda3c7a7 (12-31 12:51, plots only). 9ec7eff2 is this repo's last pre-v2 commit.
+- Every finished qwen4ora-2p6 job logged `MODEL_REVISION` 9ec7eff2: rq-tb21-pi (6b2ee555) and rq-deepswe-pi parts 1-4
+  (6b2f15f7, 6b2f2b54, 6b2f2e37, 6b2f2f1b), 12-25/26. qwen4ora-2p6-xhigh has never run. Neither row is ranked: qwen4ora-2p6 is
+  hidden (pruned 12-28) on the live index.
+- PR #457 pins both rows to 9ec7eff2 in models.yaml (+ `tests/test_pin_qwen4ora_2p6.py`: rows and suite specs carry the pin).
+- Controller 6b36b9c1 holds no spec of either row and none is running, so nothing could launch on v2: no stop entries, no swap.
+  Future rebuilds take the pin from models.yaml.
