@@ -156,7 +156,8 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   fell to #31-35 after its repeats were queued keeps them (they decide whether it belongs); at #36 or lower its pending
   repeats are deferred (2026-12-27 12:04). User-approved exceptions are in `rules.TOP30_EXCEPTIONS`.
 - **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > Ora 2.5bpw v2
-  (`ora2`, user 2026-12-30 ~17:30) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50)
+  (`ora2`, user 2026-12-30 ~17:30; then in the same tier the Ora 1.9bpw-OR EXL3 first attempts, `ora19-*`, user 2026-12-30,
+  TabbyAPI build approved 2026-12-31 ~08:30; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows

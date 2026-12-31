@@ -26,17 +26,19 @@ class Coverage3Test(unittest.TestCase):
     def test_rows(self):
         new = ["nemoflash-mxfp4", "gemma426-q4kxl"]
         for a in (2, 3):
-            self.assertEqual(rows(f"rep{a}cov3-deepswe-pi"), new + ["muse15ora-2p5v2"])
+            # Ora 1.9bpw-OR EXL3 (2026-12-31, tests/test_ora19_1231.py): attempts 2-3 on all three index benchmarks
+            self.assertEqual(rows(f"rep{a}cov3-deepswe-pi"), new + ["muse15ora-2p5v2", "muse15ora-1p9or"])
             # Ora v2: TB 2.1 attempts 1-2 mapped/queued (runs.TB21_ATTEMPT_RUNS), so only attempt 3; AB 1-3 mapped/queued
-            self.assertEqual(rows(f"rep{a}cov3-tb21-pi"), new + (["muse15ora-2p5v2"] if a == 3 else []))
-            self.assertEqual(rows(f"ab-pi-rep{a}cov3"), new)
+            self.assertEqual(rows(f"rep{a}cov3-tb21-pi"), new + (["muse15ora-2p5v2"] if a == 3 else []) + ["muse15ora-1p9or"])
+            self.assertEqual(rows(f"ab-pi-rep{a}cov3"), new + ["muse15ora-1p9or"])
             for s in (f"rep{a}cov3gsq-deepswe-pi", f"rep{a}cov3gsq-tb21-pi", f"ab-pi-rep{a}cov3gsq"):
                 self.assertEqual(rows(s), ["hy41gsq-iq2xxs", "hy41gsq-iq2s"])
             self.assertEqual(rows(f"rep{a}cov3-tb41-pi"), q.COV3_TB41_REP)
         self.assertEqual(rows("cov3-tb41-pi"), q.COV3_TB41_A1)
         self.assertEqual(sorted(rows("rep2cov3-deepswe-pi-fix")), ["hy41acu-adq5q4", "puli15"])
         self.assertEqual(sorted(rows("cov3-tb41-pi-fix")), ["hy41f-int4", "muse15meta-nvfp4"])
-        self.assertEqual(set(R.COV3_NEW_ROWS), set(q.COV3_NEW_A["nfg"] + q.COV3_NEW_A["ora2"] + q.COV3_NEW_GSQ))
+        self.assertEqual(set(R.COV3_NEW_ROWS), set(q.COV3_NEW_A["nfg"] + q.COV3_NEW_A["ora2"] + q.COV3_NEW_GSQ
+                                                   + q.COV3_NEW_A["ora19"]))
         self.assertEqual(sorted(R.COV3_TB41_ROWS), sorted(q.COV3_TB41_REP))
 
     def test_rules_respected(self):
@@ -46,7 +48,6 @@ class Coverage3Test(unittest.TestCase):
             for k in rows(s):
                 self.assertNotIn(k, hidden, (s, k))
                 self.assertFalse(k.startswith("api-"), (s, k))  # paid API work is hand-launched, never submitted
-                self.assertNotEqual(k, "muse15ora-1p9or")
                 if "tb41" in s:
                     self.assertNotIn(k, deferred_tb41, (s, k))
                     self.assertNotIn(L.effort_base(k), deferred_tb41, (s, k))  # nvfp4-xhigh / inkling-q4-xhigh stay out
@@ -61,7 +62,7 @@ class Coverage3Test(unittest.TestCase):
         self.assertIn("rep3-deepswe-pi__puli15-1", q.OFF_KEYS)
 
     def test_same_spec_as_attempt_1(self):
-        base = {k: (s, p) for k, s, p in q._NFG + q._ORA2 + q._NEW1229}
+        base = {k: (s, p) for k, s, p in q._NFG + q._ORA2 + q._NEW1229 + q._ORA19}
         for a in (2, 3):
             for s in (f"rep{a}cov3-deepswe-pi", f"rep{a}cov3gsq-deepswe-pi"):
                 for k, st, p in q.SUITES[s]["rows"]:
@@ -73,7 +74,7 @@ class Coverage3Test(unittest.TestCase):
                     self.assertEqual(st, base[k][0], (s, k))  # no speed prebench on repeats
                 self.assertEqual(q.SUITES[s]["env"], q.SUITES["nfg-tb21-pi"]["env"])
                 self.assertEqual(q.SUITES[s]["job_prefix"], f"rep{a}-tb21-pi")
-            first_ab = {k: st for s in ("ab-pi-nfg", "ab-pi-new1229") for k, st, _ in q.SUITES[s]["rows"]}
+            first_ab = {k: st for s in ("ab-pi-nfg", "ab-pi-new1229", "ab-pi-ora19") for k, st, _ in q.SUITES[s]["rows"]}
             for s in (f"ab-pi-rep{a}cov3", f"ab-pi-rep{a}cov3gsq"):
                 for k, st, _ in q.SUITES[s]["rows"]:
                     self.assertEqual(st, first_ab[k], (s, k))
