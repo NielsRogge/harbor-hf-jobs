@@ -1387,3 +1387,13 @@ User: "yes, add both sizes and the Gemma QAT".
   `scripts/build_leaderboard/runs.py`. Every other TB 4.1 row unchanged. Memory guard ok; page_check.js ok in all four modes and
   label_overlap.js 40/40 ok, live.
 - **AutomationBench board**: unchanged (the only new AutomationBench result is muse15ora-1p9or's, which waits for its row).
+
+### 2026-12-31 ~17:00 UTC: Space ffdf4d2b, picking a model shows all of its hidden quants (PR #438)
+
+- User: "it doesnt seem like its possible to see all hidden quants of a given model family. Could you add support for that in the
+  filters?", then "merged #438, publish it to the Space".
+- **PUBLISHED Space ffdf4d2b** (parent 76589b01; index.html only, `scripts/space_hidden_family.py` on the live page). With "Show
+  hidden quants" on, a picked Model chip ticks every hidden run of that family; before, the 8 index scatters ticked none and some
+  bar charts left out the lowest scorers. Default view unchanged.
+- Checks, locally and live: page_check.js ok in all four modes; in all 16 run menus every listed hidden run of NemoChonk-Nano,
+  Qwen4 and LFM3 is ticked. Memory guard ok before the upload.
