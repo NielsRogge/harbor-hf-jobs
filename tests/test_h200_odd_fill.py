@@ -47,11 +47,20 @@ def test_labelled_and_never_over_the_cap(monkeypatch, capsys):
     assert not any(a and a[0] == "DRY launch" for a in seen)
 
 
-def test_at_most_one_odd_fill_job_at_a_time(monkeypatch, capsys):
-    done = spec("done", "rtx-pro-6000")
-    out = run(monkeypatch, capsys, [X2, done, RTX1], {"h200": 49, "rtx-pro-6000": 15},
-              live=[live_job("done", {q.ODD_FILL_LABEL: "1"})])
-    assert out == []
+@pytest.mark.parametrize("limit, active, fills", [(2, 0, True), (2, 1, True), (2, 2, False), (1, 1, False)])
+def test_at_most_odd_fill_max_jobs_at_a_time(monkeypatch, capsys, limit, active, fills):
+    monkeypatch.setattr(q, "ODD_FILL_MAX", limit)
+    names = [f"done{i}" for i in range(active)]
+    out = run(monkeypatch, capsys, [X2, *(spec(n, "rtx-pro-6000") for n in names), RTX1], {"h200": 49, "rtx-pro-6000": 15},
+              live=[live_job(n, {q.ODD_FILL_LABEL: "1"}) for n in names])
+    assert out == (["suite__rtx1 h200"] if fills else [])
+
+
+def test_the_limit_holds_within_one_cycle(monkeypatch, capsys):
+    """Three free H200s and only an h200x4 spec waiting: two odd fills, not three."""
+    assert q.ODD_FILL_MAX == 2
+    out = run(monkeypatch, capsys, [spec("x4", "h200x4"), RTX1, RTX2, spec("rtx3", "rtx-pro-6000")], {"h200": 47, "rtx-pro-6000": 15})
+    assert out == ["suite__rtx1 h200", "suite__rtx2 h200"]
 
 
 def test_an_unlabelled_spill_does_not_block_it(monkeypatch, capsys):

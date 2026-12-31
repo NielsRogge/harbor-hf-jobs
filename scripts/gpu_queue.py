@@ -63,8 +63,10 @@ MARGIN = int(os.environ.get("MARGIN", 2))  # GPUs under a cap below which a laun
 
 SPILL_KEEP = int(os.environ.get("H200_SPILL_KEEP", 0))  # H200s an RTX spill leaves free (user 2026-12-25: keep all 50 busy)
 # Odd fill (user standing rule, PLAN.md live controls, 2026-12-31): while h200x2 specs wait the spill below is off, so at 49/50
-# one H200 sat idle. Then one waiting 1-GPU RTX spec runs on it, with this label; at most one such job at a time (see cycle).
+# one H200 sat idle. Then one waiting 1-GPU RTX spec runs on it, with this label; at most ODD_FILL_MAX
+# such jobs at a time (see cycle). Two since 2026-12-31 (user): with one, an H200 sat idle 12:54-13:20 behind a live odd fill.
 ODD_FILL = os.environ.get("H200_ODD_FILL", "1") == "1"
+ODD_FILL_MAX = int(os.environ.get("H200_ODD_FILL_MAX", 2))
 ODD_FILL_LABEL = "h200-odd-fill"
 
 
@@ -401,10 +403,10 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
     # among the others, priority specs go first.
     waiting = {gpus(s.get("flavor"))[0] for s in pending if not s.get("defer")}
     pending.sort(key=lambda s: (bool(s.get("defer")), not s.get("priority")))
-    # Odd fill: GPUs each waiting (non-deferred) H200 spec needs, and whether an odd-fill job of ours is already active.
+    # Odd fill: GPUs each waiting (non-deferred) H200 spec needs, and how many odd-fill jobs of ours are active.
     h200_wait = {s["labels"]["queue"]: gpus(s.get("flavor"))[1] for s in pending
                  if not s.get("defer") and gpus(s.get("flavor"))[0] == "h200"}
-    odd_live = any(j.status.stage in ACTIVE and (j.labels or {}).get(ODD_FILL_LABEL)
+    odd_live = sum(bool(j.status.stage in ACTIVE and (j.labels or {}).get(ODD_FILL_LABEL))
                    for js in by_queue.values() for j in js)
     for s in pending:
         kind, n = gpus(s.get("flavor"))
@@ -421,14 +423,14 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
             kind = "h200"
         # Odd fill (user standing rule, 2026-12-31): the spill above stays off while an H200 spec waits, so when every waiting
         # H200 spec needs more H200s than are free (h200x2 specs at 49/50) the first waiting non-deferred 1-GPU RTX spec runs on a
-        # free H200 instead. At most ONE odd-fill job is active at a time, so an h200x2 spec waits for at most one extra H200 job
-        # to end per odd-fill job (no starvation); a deferred (low-score) spec never takes it.
+        # free H200 instead. At most ODD_FILL_MAX odd-fill jobs are active at a time, so h200x2 specs lose at most that
+        # many H200s to them (no starvation); a deferred (low-score) spec never takes it.
         elif (ODD_FILL and kind == "rtx-pro-6000" and n == 1 and not s.get("defer") and used[kind] + n > CAPS[kind]
-              and not odd_live and "h200" not in reserved and h200_wait
+              and odd_live < ODD_FILL_MAX and "h200" not in reserved and h200_wait
               and 1 <= CAPS["h200"] - SPILL_KEEP - used["h200"] < min(h200_wait.values())):
             s = dict(s, flavor="h200", labels=dict(s["labels"], **{ODD_FILL_LABEL: "1"}))
             kind = "h200"
-            odd_live = True
+            odd_live += 1
         if kind and used[kind] + n > CAPS[kind]:
             if s.get("priority"):
                 reserved.add(kind)
