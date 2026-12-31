@@ -53,6 +53,10 @@ class DeepSWEFixRepeatsTest(unittest.TestCase):
             for b in {1, 2, 3} - {a}:
                 self.assertNotIn(name, runs.deepswe_runs(row, b, idx))
 
+    def test_stop_key_folded(self):
+        self.assertIn("rep2cov3-tb41-pi__puli15", q.OFF_KEYS)
+        self.assertNotIn("rep3cov3-tb41-pi__puli15", q.OFF_KEYS)
+
 
 if __name__ == "__main__":
     unittest.main()

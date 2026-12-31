@@ -63,7 +63,9 @@ class Coverage3Test(unittest.TestCase):
                 if "tb41" in s:
                     self.assertNotIn(k, deferred_tb41, (s, k))
                     self.assertNotIn(L.effort_base(k), deferred_tb41, (s, k))  # nvfp4-xhigh / inkling-q4-xhigh stay out
-            self.assertFalse([x for x in q.OFF_KEYS if x.startswith(s + "__")], s)
+            # the only cov3 key off: Puli 1.5's TB 4.1 attempt 2 (later-attempt low score, folded from the stop list 2026-12-31)
+            self.assertEqual([x for x in q.OFF_KEYS if x.startswith(s + "__")],
+                             ["rep2cov3-tb41-pi__puli15"] if s == "rep2cov3-tb41-pi" else [], s)
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)
             self.assertFalse(q.SUITES[s].get("defer"), s)
         for k in ("lfm3-qadq40", "q38fn-q4", "qwen4ud35-q4kxl", "sabi15-q8", "flint-q4", "gemma4-q4kxl", "nvfp4-xhigh",
