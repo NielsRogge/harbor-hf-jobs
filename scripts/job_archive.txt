@@ -32,6 +32,9 @@ harbor_hf
 :(exclude)harbor_hf/models.py
 :(exclude)harbor_hf/models.yaml
 :(exclude)harbor_hf/benchmarks/deferred_low.json
+# The MLX runner (docs/MLX.md) runs outside HF Jobs. (The relay link it uses, ws_link*.py, ships with hf_jobs.py.)
+:(exclude)harbor_hf/mlx.py
+:(exclude)harbor_hf/mlx_run.py
 
 # Job entry points (ENTRY in launch_job.sh)
 scripts/run_benchmark.sh

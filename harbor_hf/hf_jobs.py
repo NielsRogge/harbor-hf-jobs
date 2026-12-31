@@ -108,6 +108,13 @@ Environment variables:
                                       what test.sh fetches; processes the agent left running stay
                                       confined. DeepSWE needs it: its tests assume Docker-style
                                       loopback, which a port-based Landlock ruleset can't give.
+    HF_JOBS_RELAY_SIDE                sandbox (default) | orchestrator: where the model relay runs. "orchestrator"
+                                      runs relay.py on the orchestrator and carries the agent's loopback connections
+                                      to it over a WebSocket the orchestrator opens into the sandbox through its
+                                      authenticated proxy (harbor_hf/ws_link.py, ws_link_server.py): for a model only
+                                      the orchestrator can reach, e.g. an MLX server behind an SSH tunnel (docs/MLX.md)
+    HF_JOBS_RUN_LABEL                 adds the label harbor-run=<value> to every sandbox (to find and cancel a run's
+                                      leftover sandboxes, harbor_hf/mlx_run.py)
 """
 
 from __future__ import annotations
@@ -177,6 +184,11 @@ _FIND_PY = ("PY=$(command -v python3 || ls /opt/hf-mswea/tools/mini-swe-agent/bi
 _RELAY_PATH = "/opt/.hf-jobs-relay.py"
 _RELAY_TOKEN_PATH = "/root/.hf-jobs-relay-token"
 _RELAY_SCRIPT = (Path(__file__).parent / "relay.py").read_text()  # stdlib only
+# HF_JOBS_RELAY_SIDE=orchestrator: the in-sandbox end of the link (stdlib only) and the port the orchestrator's
+# WebSocket reaches through the sandbox proxy. Read lazily: the file is not shipped to jobs (scripts/job_archive.txt).
+_LINK_PORT = 18445
+_LINK_PATH = "/opt/.hf-jobs-ws-link.py"
+_LINK_KEY_PATH = "/root/.hf-jobs-ws-link-key"
 _START_SLOTS: asyncio.Semaphore | None = None
 
 
@@ -273,6 +285,9 @@ class HFJobsEnvironment(BaseEnvironment):
         self._relay = relay.split("|") if relay else None
         self._preinstall = os.environ.get("HF_JOBS_AGENT_PREINSTALL", "") if self._is_agent_env else ""
         self._prebuilt: str | None = None
+        self._relay_proc = None  # HF_JOBS_RELAY_SIDE=orchestrator: relay.py on the orchestrator
+        self._link_task: asyncio.Task | None = None
+        self._link_stopping = False
 
     # ------------------------------------------------------------------ meta
 
@@ -580,6 +595,8 @@ class HFJobsEnvironment(BaseEnvironment):
             "harbor-session": self.session_id[:63],
             "harbor-env": self.environment_name[:63],
         }
+        if os.environ.get("HF_JOBS_RUN_LABEL"):
+            labels["harbor-run"] = os.environ["HF_JOBS_RUN_LABEL"][:63]
         # Jobs labels allow only [A-Za-z0-9_-]: task names like install-windows-3.11 would be refused.
         labels = {k: re.sub(r"[^A-Za-z0-9_-]", "_", v) for k, v in labels.items()}
         for attempt in range(1, attempts + 1):
@@ -604,6 +621,7 @@ class HFJobsEnvironment(BaseEnvironment):
 
     @override
     async def stop(self, delete: bool):
+        await self._stop_orchestrator_relay()
         if self._sandbox is None:
             return
         try:
@@ -778,6 +796,8 @@ class HFJobsEnvironment(BaseEnvironment):
     async def _start_model_relay(self) -> None:
         if not self._relay:
             return
+        if os.environ.get("HF_JOBS_RELAY_SIDE", "sandbox") == "orchestrator":
+            return await self._start_orchestrator_relay()
         host, model, bill = (self._relay + ["", ""])[:3]
         from huggingface_hub import get_token
 
@@ -808,6 +828,79 @@ class HFJobsEnvironment(BaseEnvironment):
         self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
         self._needs_confinement = True  # the relay is pointless without it
         self.logger.info(f"Model relay on 127.0.0.1:{_RELAY_PORT} -> {host} (model {model})")
+
+    async def _start_orchestrator_relay(self) -> None:
+        """relay.py on the orchestrator (one per trial), reached from the sandbox's 127.0.0.1:18444 through
+        ws_link_server.py and a WebSocket the orchestrator opens through the sandbox proxy (harbor_hf/ws_link.py)."""
+        import socket
+        import subprocess
+        import sys
+
+        from harbor_hf import ws_link
+
+        host, model, bill = (self._relay + ["", ""])[:3]
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        fd, tok = tempfile.mkstemp(prefix=".hf-relay-")
+        with os.fdopen(fd, "w") as f:
+            # A plain-http upstream is a local endpoint (an SSH tunnel to a self-hosted server): it gets no HF token.
+            if host.startswith("http://"):
+                f.write("none")
+            else:
+                from huggingface_hub import get_token
+                f.write(get_token() or "")
+        self._relay_proc = subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("relay.py")), str(port), host, model, bill, tok],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                await asyncio.sleep(0.1)
+        else:
+            raise RuntimeError("Model relay did not start on the orchestrator")
+        sbx = self._require()
+        key = uuid.uuid4().hex
+        await asyncio.to_thread(sbx.files.write, _LINK_PATH, Path(__file__).with_name("ws_link_server.py").read_text())
+        await asyncio.to_thread(sbx.files.write, _LINK_KEY_PATH, key)
+        await asyncio.to_thread(
+            sbx.run,
+            f"chmod 600 {_LINK_KEY_PATH}; {_FIND_PY}exec $PY {_LINK_PATH} {_RELAY_PORT} {_LINK_PORT} {_LINK_KEY_PATH}"
+            " >/tmp/.hf-jobs-link.log 2>&1", shell=True, cwd="/", background=True)
+        wait = await self._raw_exec(
+            f"{_FIND_PY}for i in $(seq 1 300); do [ ! -e {_LINK_KEY_PATH} ] && $PY -c \"import socket;"
+            f"socket.create_connection(('127.0.0.1',{_LINK_PORT}),timeout=1)\" 2>/dev/null && exit 0; sleep 0.2; done; "
+            "tail -5 /tmp/.hf-jobs-link.log 2>/dev/null; exit 1", cwd="/", user="root", timeout_sec=90)
+        if wait.return_code != 0:
+            raise RuntimeError(f"Relay link endpoint did not start: {(wait.stdout or '').strip()[-400:]}")
+
+        def url_headers():
+            return (sbx.proxy_url_for(_LINK_PORT, "/link", scheme="wss://"), sbx.proxy_headers)
+
+        ready = asyncio.get_running_loop().create_future()
+        self._link_stopping = False
+        self._link_task = asyncio.create_task(ws_link.link_loop(
+            url_headers, key, port, ready, lambda: self._link_stopping, self.logger))
+        await asyncio.wait_for(ready, timeout=180)
+        self._allowed_ports = sorted(set(self._allowed_ports) | {_RELAY_PORT})
+        self._needs_confinement = True
+        self.logger.info(f"Model relay: sandbox 127.0.0.1:{_RELAY_PORT} -> proxy WebSocket -> orchestrator "
+                         f":{port} -> {host} (model {model})")
+
+    async def _stop_orchestrator_relay(self) -> None:
+        self._link_stopping = True
+        if self._link_task is not None:
+            self._link_task.cancel()
+            self._link_task = None
+        if self._relay_proc is not None and self._relay_proc.poll() is None:
+            self._relay_proc.terminate()
+            try:
+                await asyncio.to_thread(self._relay_proc.wait, 10)
+            except Exception:
+                self._relay_proc.kill()
+        self._relay_proc = None
 
     async def _setup_network_control(self) -> None:
         if not self._needs_confinement:

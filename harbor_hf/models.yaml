@@ -1405,3 +1405,43 @@
         base_model: Mistral-5-Flash-Preview
         precision: MXFP4
         deepswe_pi: true
+
+# MLX rows (engine: mlx), EXPERIMENTAL and OFF-BOARD: served by mlx_lm.server on a shared Apple M3 Ultra Mac and run from a
+# machine on the same tailnet, not from HF Jobs (scripts/mlx/, harbor_hf/mlx.py, docs/MLX.md). Added 2026-12-31 with the MLX
+# runner, not yet run. In no suite of scripts/queue_suites.py, on no board and in no index (no `board` fields): adding them is
+# the user's call, after the probe (scripts/mlx/speed_probe.sh <key>). Settings mirror each model's GGUF twin: the same
+# sampling (MLX_SAMPLING, mlx_lm.server flags; its own default is greedy, temp 0), the same reasoning effort and the same
+# earlier-reasoning retention. mlx_lm.server reads no top-level reasoning_effort, so the effort and the preserve kwargs go
+# in its --chat-template-args (scripts/mlx/serve_mlx.sh) and the orchestrator's relay copies each request's
+# reasoning_effort into chat_template_kwargs (HF_RELAY_MLX). It has no prompt-rendering endpoint: the template is checked
+# offline before each run (scripts/check_template.py --row <key>). MLX_LM_SPEC is the pip spec of mlx-lm (default: the
+# release pinned in scripts/mlx/serve_mlx.sh). NemoChonk-Nano: every MLX build on the Hub (mistral_large5 layout) needs
+# oMLX, not mlx-lm (2026-12-31), so it has no row.
+#
+# Muse Glimmer 1.5 30B, mlx-community 4-bit affine (group 64), 19.51 GB of safetensors at 1ede117a; converted with
+# mlx-vlm 0.8.5, loaded text-only by mlx-lm 0.32.2's muse_glimmer (drops the vision tower). Twin: muse15-q4 (llama.cpp,
+# LLAMA_SAMPLING "--temp 1.0 --top-p 0.95" with llama-server's defaults top_k 40, min_p 0.05; effort xhigh, Muse's default
+# and top level). Apache 2.0.
+- engine: mlx
+  rows:
+    mlx-muse15-4bit:
+      env:
+        MLX_MODEL: mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit
+        MLX_REVISION: 1ede117ae1ba2dc0b9fa8bc840bf5bd809d6b607
+        MLX_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 40 --min-p 0.05"
+        REASONING_EFFORT: xhigh
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+# Qwen4 35B-A3B, mlx-community 4-bit affine (group 64), text-only (no vision tower, no MTP head), 31.26 GB of safetensors at
+# a273992c. mlx-lm has no qwen4_moe in a release yet (0.32.2 is the latest, 2026-10-16): the card's ml-explore/mlx-lm#2141,
+# pinned to its head commit e3ddb0ae (2026-12-18; mlx >= 0.32.3). Twin: qwen4ud35-q4kxl (serve_llama's default flags = the
+# card's thinking mode: temp 1.0, top_p 0.95, top_k 20, min_p 0, presence 0, repeat 1.0; effort xhigh, Qwen4's top level).
+    mlx-qwen4-4bit:
+      env:
+        MLX_MODEL: mlx-community/Qwen4-35B-A3B-4bit-text
+        MLX_REVISION: a273992c21ffb7ce7fdfd67c360a6497d5bb364f
+        MLX_LM_SPEC: "mlx-lm @ git+https://github.com/ml-explore/mlx-lm@e3ddb0ae8692f87b9be319845b59aba692bbd373"
+        MLX_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0"
+        REASONING_EFFORT: xhigh
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4

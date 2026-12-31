@@ -20,7 +20,7 @@ class ModelsYaml(unittest.TestCase):
             with self.subTest(key):
                 self.assertRegex(key, r"^[a-z0-9][a-z0-9-]*$")  # part of job names and labels
                 self.assertTrue(models.repo(r["env"]), "no repo")
-                if "MODEL_ID" not in r["env"]:
+                if "MODEL_ID" not in r["env"] and r.get("engine") != "mlx":  # MLX rows run on a Mac (docs/MLX.md)
                     self.assertRegex(r["env"]["JOB_FLAVOR"], r"^(h200|rtx-pro-6000)(x\d)?$")
 
     def test_settings_survive_the_queue(self):
