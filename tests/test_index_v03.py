@@ -273,3 +273,61 @@ class PagePatchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V03HiddenTest(V03Test):
+    """The v0.3 build applies hidden.apply("index"), as v0.2 does (user 2026-12-31 ~08:15: "hide Gemma IQ3_XXS"; ~08:20:
+    "Hide the old Ora row and drop NemoChonk Q4")."""
+
+    def test_v03_cli_hides_rows_like_v02(self):
+        from scripts.build_leaderboard import hidden
+        ab_run(self.ab, "ab-pi-api-api-dsf-max", 180, provider="primeintellect")
+        ab_run(self.ab, "ab-pi-rest-q38fn-q4", 120)
+        ab_run(self.ab, "ab-pi-rest-nvfp4-xhigh", 99)
+        data, _ = self.build()
+        base = self.tmp / "v02.json"
+        io.write_json(base, data)
+        out = self.tmp / "v03.json"
+        why = "Lower-scoring smaller quant with signs of quantization damage (test)"
+        with mock.patch.dict(hidden.BOARD[hidden.ALL], {"q38fn-q4": why}), \
+                mock.patch.dict(hidden.REASON_LABELS, {why: "far below (test)"}):
+            self.assertEqual(bi.main([str(out), "--version", "v0.3", "--base", str(base), "--ab-local", str(self.ab)]), 0)
+        v3 = json.loads(out.read_text())
+        self.assertEqual([(r["key"], r["rank"]) for r in v3["rows"]], [("api-dsf-max", 1), ("nvfp4", 2)])   # renumbered
+        hid = {r["key"]: r for r in v3["hidden_rows"]}
+        q = hid["q38fn-q4"]
+        self.assertEqual((q["hidden_from"], q["hidden_level"], q["hidden_label"]), ("rows", "filter", "far below (test)"))
+        self.assertIsNotNone(q["index"])   # scores kept
+        # rows v0.3 leaves out move from unranked to hidden_rows, with their reason
+        self.assertEqual(hid["nemo-q8-gt-max"]["hidden_from"], "unranked")
+        self.assertIn("hidden_reason", hid["tcap-q8"])
+        self.assertNotIn("nemo-q8-gt-max", {r["key"] for r in v3["unranked"]})
+        meta = {m["label"]: m["value"] for m in v3["meta"]}
+        self.assertEqual(meta["version"], "v0.3")
+        self.assertIn("hidden_rows", meta["hidden"])
+        # hidden_rows round-trips: unhide() restores what v03() wrote
+        self.assertEqual(sorted(r["key"] for r in hidden.unhide(json.loads(out.read_text()))["rows"]),
+                         ["api-dsf-max", "nvfp4", "q38fn-q4"])
+
+    def test_launch_decisions_1231(self):
+        from scripts import queue_suites as q
+        from scripts.build_leaderboard import hidden
+        off = bi.v03_off_rows()
+        for k in ("muse15ora-2p5", "nemo-q4-gt-max"):
+            self.assertIn(k, q.TIED_1228_ROWS)
+            self.assertTrue(off[k].startswith("user 2026-12-31 ~08:20: dropped from v0.3"))
+            self.assertEqual(hidden.level(k, "index"), hidden.FILTER)
+        self.assertNotIn("muse15ora-2p5v2", off)
+        self.assertNotIn("nemogsq-iq2xxs-max", off)
+        r = hidden.reasons("index")
+        self.assertIn("gemma4-iq3xxs", r)
+        self.assertEqual(hidden.label(r["gemma4-iq3xxs"]), "far below the Q4_K_XL")
+        self.assertEqual(hidden.level("gemma4-iq3xxs", "index"), hidden.FILTER)
+        for b in hidden.BOARDS:   # every board hides both drops
+            self.assertLessEqual({"muse15ora-2p5", "nemo-q4-gt-max"}, set(hidden.reasons(b)))
+        ora = r["muse15ora-2p5"]
+        self.assertEqual(hidden.label(ora), "replaced by a newer file")
+        self.assertTrue(hidden.public(ora).startswith("Not better than "))   # hidden_vs evidence sentence first
+        self.assertEqual(hidden.evidence()["muse15ora-2p5"]["key"], "muse15ora-2p5v2")
+        self.assertEqual(hidden.evidence()["nemo-q4-gt-max"]["key"], "nemogsq-iq2xxs-max")
+        self.assertEqual(hidden.label(r["nemo-q4-gt-max"]), "tied with a smaller quant")

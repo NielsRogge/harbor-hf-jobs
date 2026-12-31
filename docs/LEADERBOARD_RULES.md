@@ -85,7 +85,10 @@ people know they aren't significantly better and sometimes a lot worse"). Code: 
 7. **Dropping a row is the user's decision.** The module and the checks only report candidates (or a batch the user has
    approved). An approved drop goes into `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop
    list, then `OFF_KEYS` at the next swap. First batch (2026-12-30, `KEEP_1230_ROWS`): NemoChonk MXFP4 max, Muse UD-Q5_K_M,
-   Muse GSQ-RCO IQ2_XS, Qwen4 pi-adapted Q8_0, Muse Uncensored IQ2_XXS_RM, Qwen4 Swift FP8 and ThinkingCap NVFP4.
+   Muse GSQ-RCO IQ2_XS, Qwen4 pi-adapted Q8_0, Muse Uncensored IQ2_XXS_RM, Qwen4 Swift FP8 and ThinkingCap NVFP4. Second
+   batch (user 2026-12-31 ~08:20, at the v0.3 launch, "Hide the old Ora row and drop NemoChonk Q4"; `DROP_1231_ROWS`): Muse
+   Ora 2.5bpw (the old file, pinned 58f7004c, replaced by Ora 2.5bpw v2 of the same size) and NemoChonk UD-Q4_K_XL max
+   (53.4 GB, tied with the kept GSQ-RCO IQ2_XXS max, 28.1 GB).
 
 Candidates and the evidence for the boards:
 
@@ -103,7 +106,9 @@ generated, never hand-written, e.g. "Not better than Muse-Glimmer-1.5-30B NVFP4 
 The same decision applies on every board (DeepSWE, TB 2.1, TB 4.1, AutomationBench, index, speed), so a model shows the same
 quants everywhere (PR #334); dropped rows stay behind the toggle with their comparison. Lower-effort twins are hidden per
 board (section 3). Older decisions that still stand: lossless copies of an official release are hidden (Unsloth's NemoChonk
-UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far below its UD-Q4_K_XL (PR #348).
+UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far below its UD-Q4_K_XL (PR #348), in index
+v0.3 too (user 2026-12-31 ~08:15, "hide Gemma IQ3_XXS"): the v0.3 build applies the same `hidden.apply("index", ...)` as
+v0.2, so its hidden rows leave the ranking for `hidden_rows`.
 
 ## 5. Hidden levels
 
@@ -125,7 +130,7 @@ UD-Q8_K_XL, Unsloth's Muse NVFP4 GGUF); Gemma 4 UD-IQ3_XXS is hidden as far belo
 | Set | What it means | Source |
 |---|---|---|
 | `PRUNED_1228_ROWS` | outside the top 30, more than 5 index points from the memory, time and cost frontiers, not its model's best row | 2026-12-28 ~13:45, PR #227 |
-| `TIED_1228_ROWS` | tied with or no better than a smaller kept quant of its family; also the user drops since (8-bit policy, lossless duplicates, `TIED_REASON`) | PRs #238, #240, #245, #311 |
+| `TIED_1228_ROWS` | tied with or no better than a smaller kept quant of its family; also the user drops since (8-bit policy, lossless duplicates, the keep rule's batches `KEEP_1230_ROWS` and `DROP_1231_ROWS`, `TIED_REASON`) | PRs #238, #240, #245, #311 |
 | `SKIP_1228_ROWS` | skipped by the user (Magnitude's Muse IQ2_XXS) | PR #245 |
 | `DROP_1228_ROWS` | fine-tunes no better than their base model's quants | PR #256 |
 

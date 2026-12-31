@@ -1606,7 +1606,9 @@ SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
 # TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
 COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ]
-COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+# nemo-q4-gt-max left these suites 2026-12-31 ~08:20 (user drop, DROP_1231_ROWS; stop-list entry "row nemo-q4-gt-max"); its
+# rep2cov3 / rep3cov3 TB 4.1 jobs running then (6b35f69b, 6b360b8a) were left to finish.
+COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",
                  "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", *COV3_TB41_A1]
 COV3_TB41_FIX = ("muse15meta-nvfp4", "hy41f-int4")
 _COV3_TB41 = {k: s for suite in ("fill1230-tb41-pi", "gap3-tb41-pi", "ud35-tb41-pi", "gap-tb41-pi", "gapnanb-tb41-pi")
@@ -1792,6 +1794,20 @@ KEEP_1230_REASON = {k: (f"{_FT30} (keep rule)" if k in ("qwen4-piad-q8", "muse15
                         else f"{_K30}, tied with or worse than a smaller kept quant of the same model (keep rule)")
                     for k in KEEP_1230_ROWS}
 KEEP_1230_REASON["nemo-mxfp4-max"] = KEEP_1230_REASON["nemo-mxfp4-max"].replace("~14:52", "~13:55")
+# User 2026-12-31 ~08:20, at the v0.3 launch: "Hide the old Ora row and drop NemoChonk Q4". Like the keep rule's drops
+# (KEEP_1230_ROWS): left out of v0.3, filter-hidden on every board with hidden_vs evidence (keep_evidence.json), published
+# scores kept behind "Show hidden quants". Pending specs off through the stop list ("row <key>", ACK by controller 6b35e881,
+# 2026-12-31 ~08:25); running jobs left to finish. Evidence (paired task bootstrap over DeepSWE, TB 2.1 and AutomationBench,
+# 95% interval, hidden row minus kept row; keep_evidence.json, from the v0.3 build of 2026-12-31 ~08:30, AB rev 87c8950c):
+# - muse15ora-2p5 (old Ora 2.5bpw file, pinned 58f7004c, no longer downloadable): muse15ora-2p5v2 replaces it, same 8.88 GB,
+#   index -1.1 [-4.1, +1.9] (06:38 preview: v2 minus old +0.15 [-3.27, +3.47]). keep_rule.evidence finds no smaller row for
+#   it (same size, v2 counts as the larger), so this entry is keep_rule.paired(old, v2) in the evidence format.
+# - nemo-q4-gt-max (NemoChonk UD-Q4_K_XL, gt, max, 53.4 GB): nemogsq-iq2xxs-max (GSQ-RCO IQ2_XXS, max, 28.1 GB) is kept,
+#   index +2.3 [-0.5, +5.1] (keep_rule --evidence-out --drop).
+DROP_1231_ROWS = ("muse15ora-2p5", "nemo-q4-gt-max")
+_U31 = "user 2026-12-31 ~08:20: dropped from v0.3"
+DROP_1231_REASON = {"muse15ora-2p5": f"{_U31}, replaced by its newer file (muse15ora-2p5v2, same size; this file is no longer downloadable)",
+                    "nemo-q4-gt-max": f"{_U31}, tied with the smaller nemogsq-iq2xxs-max (keep rule)"}
 TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "muse15-q8", "nemogsq-iq3s", "nemogsq-iq2xs",
                   "nemogsq-iq3xxs", "muse15ora-3p1", "muse15ac-q8", "muse15ac-q4km", "muse15-q4",
                   "muse15gsq-iq3xxs", "nemogsq-iq2s", "muse15mag-iq3xxs", "muse15gsq-iq2s", "muse15ac-iq3srco", "muse15ac-iq3xxs",
@@ -1800,7 +1816,8 @@ TIED_1228_ROWS = ("dsf-iq2xxs", "dsfgsq-iq2xxs", "nemo-mxfp4", "nemo-q8-gt", "mu
                   "nemo-q8-gt-max",  # user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max
                   "muse15-nvfp4",  # user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's NVFP4 (muse15meta-nvfp4)
                   *EIGHTBIT_1229_ROWS,  # user 2026-12-29 ~20:40: 8-bit rows replaced by a 4-bit sibling in v0.3
-                  *KEEP_1230_ROWS)  # user 2026-12-30 ~13:55 / ~14:52: the keep rule's first batch (harbor_hf/keep_rule.py)
+                  *KEEP_1230_ROWS,  # user 2026-12-30 ~13:55 / ~14:52: the keep rule's first batch (harbor_hf/keep_rule.py)
+                  *DROP_1231_ROWS)  # user 2026-12-31 ~08:20: old Ora 2.5bpw and NemoChonk Q4 max, at the v0.3 launch
 # tcap-fp8-xhigh / lfm3-q80 (EIGHTBIT_1229_ROWS, above TIED_1228_ROWS) are not tied by the test: they leave v0.3 by the
 # 8-bit policy, each with its own reason. All their specs had finished at the decision (AutomationBench 3 x 300/300, DeepSWE +
 # TB 2.1 attempt 1, TB 4.1), so no key of theirs is in _TD_PENDING; listing them here keeps any later spec of theirs off
@@ -1817,7 +1834,7 @@ TIED_REASON = {"muse15-q5kxl": "user 2026-12-29 ~17:20: dropped from v0.3, tied 
                "nemo-q8-gt-max": "user 2026-12-29 ~19:45: dropped from v0.3, tied with nemo-mxfp4-max",
                "muse15-nvfp4": "user 2026-12-29 ~21:45: dropped from v0.3, duplicates Meta's official NVFP4 (muse15meta-nvfp4, kept)",
                "tcap-fp8-xhigh": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; replaced by NVFP4 in v0.3",
-               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept", **KEEP_1230_REASON}
+               "lfm3-q80": "user 2026-12-29 ~20:40: 8-bit not better than 4-bit; QAD-Q4_0 kept", **KEEP_1230_REASON, **DROP_1231_REASON}
 # Pending at the rule (controller 6b326756, queue snapshot 2026-12-28 ~14:50); running or finished keys are left out.
 # nemogsq-iq3s's keys (16) added back 2026-12-28 ~16:20 from controller 6b3282f3 (pending there); muse15meta-nvfp4's 3 removed.
 # nemogsq-iq3s's two effort-rerun keys (TB 2.1, DeepSWE part 1) added 2026-12-28 ~17:30, after their jobs were cancelled.

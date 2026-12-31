@@ -63,7 +63,7 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
 # 3-attempt coverage of the rows shown by default (user 2026-12-30 ~22:15; scripts/queue_suites.py COV3_*; tests keep these equal
 # to the suites' rows): the rows added 2026-12-30, and every row with TB 4.1 attempts 2-3 queued.
 COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s")
-COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "nemo-q4-gt-max", "hy41acu-adq5q4", "nanb43-bf16v",
+COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
 # once it does). Their per-row GPU-hours above GPU_HOURS_ASK are user-approved (2.7: INFO).

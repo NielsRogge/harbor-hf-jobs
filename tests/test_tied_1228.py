@@ -8,20 +8,24 @@ from scripts.verify import logic as L
 
 # never dropped: best row of its model, memory-frontier rows, user-requested rows, the smallest quant of each tie, and rows
 # the lab-diversity addition (2026-12-28 ~16:15: muse15meta-nvfp4, Meta's only Muse quant)
-KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemo-q4-gt", "nemogsq-iq2xxs", "muse15meta-nvfp4",
-        "muse15gsq-iq3s", "muse15ora-2p5", "muse15mag-iq2xxs", "muse15ac-gsqiq2xxss",
+KEPT = ("dsf-q2kxl", "dsf-iq1s", "dsfgsq-iq1m", "nemogsq-iq2xxs", "muse15meta-nvfp4",
+        "muse15gsq-iq3s", "muse15ora-2p5v2", "muse15mag-iq2xxs", "muse15ac-gsqiq2xxss",
         "puli15", "lfm3-qadq40", "nanb43-bf16v", "nvfp4", "ablit-q2",
         "sabi15-q8", q.HY41ACU)  # 2026-12-29 ~20:40 8-bit policy: tcap-fp8-xhigh, lfm3-q80 out
 # keep rule (user 2026-12-30 ~13:55 / ~14:52): muse15-q5km, muse15gsq-iq2xs, muse15ac-iq2xxsrm, tcap-nvfp4-xhigh, qwen4-piad-q8,
 # swift-fp8-xhigh and nemo-mxfp4-max left KEPT (queue_suites.KEEP_1230_ROWS; swift-fp8 is the high twin, not listed itself)
+# user 2026-12-31 ~08:20: muse15ora-2p5 and nemo-q4-gt-max (with its high twin nemo-q4-gt) left KEPT (DROP_1231_ROWS); Ora v2
+# replaces the old Ora row here
 
 
 class TiedTest(unittest.TestCase):
     def test_keys_are_off_and_belong_to_tied_rows(self):
         from harbor_hf import models
         m = models.load()
-        # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29); + the keep rule's 7 (2026-12-30)
-        self.assertEqual(len(q.TIED_1228_ROWS), 32)
+        # + muse15-q5kxl, nemo-q8-gt-max, the two 8-bit rows, muse15-nvfp4 (2026-12-29); + the keep rule's 7 (2026-12-30);
+        # + muse15ora-2p5 and nemo-q4-gt-max (2026-12-31, DROP_1231_ROWS: their pending specs are off by the stop list until
+        # the next rebuild folds them into OFF_KEYS, so no key of theirs is in TIED_1228 yet)
+        self.assertEqual(len(q.TIED_1228_ROWS), 34)
         # 160, + 3 muse15-q5kxl, + 2 muse15-nvfp4; the 10 nemo-q8-gt-max repeats tied again; - 12 nemo-mxfp4-max repeats released
         # (user, 2026-12-30 ~07:45)
         # + 10 nemo-mxfp4-max repeats tied again and 25 specs of the other keep-rule rows (2026-12-30): 188
@@ -37,7 +41,8 @@ class TiedTest(unittest.TestCase):
             self.assertTrue(row in q.TIED_1228_ROWS or twin_base(row) in q.TIED_1228_ROWS, key)
         self.assertEqual({twin_base(L.split_row(k.partition("__")[2], m)[0]) for k in q.TIED_1228},
                          {twin_base(r) for r in q.TIED_1228_ROWS if r not in q.EIGHTBIT_1229_ROWS}
-                         - {"qwen4-piad-q8"})  # keep rule 2026-12-30: qwen4-piad-q8 had nothing pending
+                         - {"qwen4-piad-q8"}  # keep rule 2026-12-30: qwen4-piad-q8 had nothing pending
+                         - {twin_base(r) for r in q.DROP_1231_ROWS})  # 2026-12-31: stop list, not TIED_1228
         # the 8-bit rows (2026-12-29 ~20:40) had nothing pending: no key of theirs
         self.assertFalse([k for k in q.TIED_1228 if L.split_row(k.partition("__")[2], m)[0] in q.EIGHTBIT_1229_ROWS])
 
@@ -67,7 +72,7 @@ class TiedTest(unittest.TestCase):
         for key in ("ab-pi-rest__nemogsq-iq2xs-max", "rep2-deepswe-pi__muse15-q8-3", "ab-pi-rep2__lfm3-q4km"):
             self.assertTrue(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
         for key in ("ab-pi-rep2__nemogsq-iq2xxs-max", "ab-pi-rep2__muse15meta-nvfp4", "rep3-tb41-pi__muse15meta-nvfp4",
-                    "rep2top-deepswe-pi__nemo-q4-gt-max-1", "ab-pi-rep3__muse15gsq-iq3s"):
+                    "rep2top-deepswe-pi__dsf-q2kxl-max-1", "ab-pi-rep3__muse15gsq-iq3s"):
             self.assertIsNone(skip.why({"key": key.split("__")[1], "labels": {"queue": key}}), key)
 
 
