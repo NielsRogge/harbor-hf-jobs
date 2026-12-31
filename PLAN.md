@@ -14,14 +14,19 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-30 ~22:10 UTC)
+## Current state (as of 2026-12-31 ~00:40 UTC)
 
-- **Controller**: **6b357e0196fdc27e8a619be0** (since ~21:57 12-30, adds the prov1230 suites of PR #385 to 6b3566bc (20:17-21:56), which carries fill1230 (#380), Ora v2 (#373) and NemoChonk-Flash / Gemma 4 26B-A4B (#376)) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`, 4 sources;
-  60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_prov1230_1230_run.sh`, which runs `$S/swap_prov1230_1230.sh` (S = the scratchpad; copies of swap_fill1230_1230* + the five prov1230 suites of PR #385, row tasks `$S/row_tasks_prov1230.json`, fix tasks `$S/prov1230/nvfp4x_deepswe_fix.json`; swapped 21:56, all post checks pass). Build the next swap on copies of it with every check kept
-  ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and "row
-  muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376; "prefix
+- **Controller**: **6b35987c8ed4b5948f9ee620** (since ~23:49 12-30; adds the coverage3 suites of PRs #389 / #391 and the Sabi
+  AutomationBench attempt-2 fix to 6b357e01 (21:57-23:49), which carries prov1230 (#385), fill1230 (#380), Ora v2 (#373) and
+  NemoChonk-Flash / Gemma 4 26B-A4B (#376)) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`;
+  60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`. If the ud35fix swap (PR #392) has run, the controller id is
+  in the 2026-12-31 ~00:40 note below.
+- **Newest swap script**: `$S/swap_ud35fix_1231_run.sh` (runs `$S/swap_ud35fix_1231.sh`; copies of `swap_cov3_1230*` + PR #392's
+  ud35-tb41-res-fix), built from `$S/cov3/mkswap.py` + `$S/cov3/mkswap_ud35.py` (S = the scratchpad). Build the next swap on copies
+  of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4", "row
+  nemoflash-mxfp4" (temporary, 22:54: its llama.cpp build runs the sparse-attention indexer on the CPU; lifted when a patched build
+  lands; do NOT fold into OFF_KEYS) and "row muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376; "prefix
   rep3-deepswe-pi__puli15-" was removed 22:05, folded into OFF_KEYS by PR #385), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
   controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
   (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
@@ -56,9 +61,10 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
   approved ~$0.30 fix covered 3 tasks; a 4-5 task fix (~$0.50-0.70) needs the orchestrator's OK.
-- **Gemma 4 DeepSWE**: the low score is real (11:08 diagnosis); optional 8-task A/B on UD-Q4_K_XL with a newer llama.cpp build.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
+- Decided 2026-12-30 ~22:15: **TB 4.1 has 3 attempts for every row shown by default** (user: "Yes, queue it all"; rule in
+  docs/LEADERBOARD_RULES.md section 1, PR #389). Rows deferred by the low-score rule stay excluded.
 
 ## Notes (newest last)
 
@@ -811,3 +817,34 @@ still wait while new models are paused.
 - Keep-rule report (for the user; nothing dropped):
   - New candidate: nemo-q4-gt-max (53.4 GB) is not better than nemogsq-iq2xxs-max (28.1 GB): index +2.71 [-1.20, +6.60].
   - Also listed: muse15gsq-iq3s vs muse15ora-2p5, +0.20 [-3.14, +3.42].
+
+### 2026-12-31 ~00:40 UTC: coverage3 (3 attempts on all four benchmarks for every row shown by default), controllers 6b35987c then 6b35a362 (helper)
+
+- User ~22:15: "Yes, queue it all including the Qwen4 repeats". Changes: TB 4.1 now has 3 attempts for every row shown by default
+  (docs/LEADERBOARD_RULES.md section 1, build and verify updated, PR #389); low-score deferrals stay. PRs #389, #391 (short
+  TB 4.1 attempt-2 fixes after #387's 48-of-50 repeat rule) and #392 (verify 1.6: qwen4ud35-iq2xs TB 4.1 attempt 1 cut at 46/50).
+- Swaps: 23:49 -> **6b35987c** (cov3 + the Sabi AutomationBench attempt-2 fix), 00:36 -> **6b35a362** (+ ud35-tb41-res-fix). Both
+  READY, sources retired, one controller, QUEUE_ACK, request ~193 KiB, all post checks pass. The 21:57 controller's priority
+  override `fill1230-tb41-pi__dsf-q2kxl-max` (set 23:36 by another session) carries over; the post checks allow it.
+- Specs added (verify GPU-h estimates):
+  - fix tier: `rep2cov3-deepswe-pi-fix` (hy41acu-adq5q4 and puli15 DeepSWE attempt-2 fixes), 2 specs, ~4 H200-h; Sabi
+    `ab-pi-rep2-fix` keys sabi15-q8-1..6 (64 tasks, ~16 H200-h);
+  - cov3a: DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of nemoflash-mxfp4, gemma426-q4kxl and muse15ora-2p5v2 (TB 2.1 attempt 3 only
+    for it), after prov1230 and before new1229: 33 specs, ~264 H200-h + ~229 RTX-h;
+  - cov3gsq: the same for the two Hy4.1-flash GSQ rows, after their attempt 1 (new1229): 40 specs, ~305 RTX-h;
+  - cov3b: TB 4.1 last (attempt 1 for the rows without one, attempts 2-3 at top effort, 4 fixes of short finished attempts, one
+    built deferred because its row is deferred low on TB 4.1): 42 specs, ~524 H200-h + ~587 RTX-h;
+  - TB 4.1 stage: `ud35-tb41-res-fix` (4 tasks, ~2 RTX-h).
+- There is no job-dependency mechanism. A row's attempts 2-3 (and new rows' TB 4.1, before their TB 2.1 >= 20% is known) can start
+  before its attempt 1 ends; accepted.
+- Qwen4 (API, xhigh), launched by hand on CPU from main: DeepSWE attempts 2-3 (rep2/rep3-deepswe-pi-...-1..4), TB 2.1
+  attempts 2-3, and TB 4.1 fixes of attempts 2 (47/50) and 3 (46/50). Job ids are in `$S/cov3/api_jobs.json`. Spend at 00:55:
+  $25.98 (`$S/cov3/spend.py`, plan250 method), under the $40 cap; TB 2.1 attempt 3 and one fix were still running.
+- Left out: Inkling / GLM-5.4 API work (not approved); TB 4.1 for rows deferred low or whose high twins are deferred (nvfp4-xhigh,
+  inkling-q4-xhigh); muse15ora-1p9or (no GGUF).
+- Gemma 4 DeepSWE A/B: **declined by the user** ("I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another run on
+  it"). Removed from Open decisions; not queued.
+- nemoflash-mxfp4: held by the stop entry, which stays. PR #393 (eac6113) is merged after these swaps, so its specs still carry the
+  old GIT_REF. The next swap must rebuild at eac6113 or later before `stop_list.py remove --row nemoflash-mxfp4`.
+- Queue after (GPU-h estimates): H200 ~568 runnable + ~537 held (nemoflash) + ~27 deferred pending, ~559 live; RTX ~1,760 pending,
+  ~244 live. Drain: H200 ~1 day at 50 GPUs; RTX ~4.9 days at 15 GPUs (the bottleneck).
