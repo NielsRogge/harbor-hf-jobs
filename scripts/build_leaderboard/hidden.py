@@ -57,7 +57,7 @@ BOARD: dict[str, dict[str, str]] = {
 # "UD-Q4_K_XL keeps the original MXFP4 experts losslessly and stores the rest in Q8_0" (avg KLD 0.0016 against UD-Q8_K_XL,
 # 98.28% top-1): only UD-Q8_K_XL is a lossless copy. Its other rows were already hidden (nemo-q8-gt, nemo-q8-gt-max,
 # nemo-q8-max); nemo-q8 (high, tools template, TB 4.1 only) is hidden for it here. The UD-Q4_K_XL rows stay: not lossless,
-# and nemo-q4-gt-max is ranked in index v0.2 and v0.3.
+# and nemo-q4-gt-max was ranked in index v0.2 and v0.3 until the user dropped it (2026-12-31 ~08:20, queue_suites.DROP_1231_ROWS).
 LOSSLESS = "lossless copy of Mistral's official MXFP4"
 _NEMO_Q8 = (f"{LOSSLESS} checkpoint (mistralai/NemoChonk-Nano-95B-A7B-Preview): Unsloth's UD-Q8_K_XL keeps its MXFP4 experts "
             "and stores the rest in BF16, \"a lossless conversion of the original checkpoint\" (unsloth.ai/docs/models/"
@@ -172,6 +172,8 @@ def label(reason: str) -> str:
     r = reason.lower()
     if r.startswith("ran at ") and " reasoning effort; the same quant at " in r:
         return f"lower effort (ranked at {r.split(' reasoning effort; the same quant at ', 1)[1].split(' ', 1)[0]})"
+    if "replaced by its newer file" in r:   # user 2026-12-31 ~08:20 (old Ora 2.5bpw): same size, so not "a smaller quant"
+        return "replaced by a newer file"
     if r.startswith("worse than "):
         return "worse than a smaller quant"
     if r.startswith("not better than "):

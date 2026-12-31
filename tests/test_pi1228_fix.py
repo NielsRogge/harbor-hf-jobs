@@ -26,8 +26,10 @@ class Pi1228FixTest(unittest.TestCase):
             base = q.PI1228_FIX[s][0]
             self.assertEqual(cfg["rows"][0][1], [r for r in q.SUITES[base]["rows"] if r[0] == key][0][1], s)
             self.assertEqual(cfg["env"], q.SUITES[base]["env"], s)
-            # the fixes ran before the keep rule dropped qwen4-piad-q8 (2026-12-30 ~14:52, KEEP_1230_ROWS)
-            self.assertFalse(any(key == o or key.startswith(o + "-") for o in off if o not in q.KEEP_1230_ROWS), s)
+            # the fixes ran before the keep rule dropped qwen4-piad-q8 (2026-12-30 ~14:52, KEEP_1230_ROWS) and the user dropped
+            # nemo-q4-gt-max (2026-12-31 ~08:20, DROP_1231_ROWS)
+            self.assertFalse(any(key == o or key.startswith(o + "-") for o in off
+                                 if o not in q.KEEP_1230_ROWS + q.DROP_1231_ROWS), s)
             parts = list(plan_parts(s, cfg, fix={key: [f"t{i}" for i in range(40)]}))
             self.assertEqual([p[3] for p in parts], [f"{prefix}-{key}-fix"])
             self.assertTrue(re.search(rules.QUEUE_ORDER[0][1], s), s)

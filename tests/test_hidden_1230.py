@@ -14,9 +14,11 @@ V03_RANKED = ("api-dsf-max", "dsf-q2kxl-max", "api-nemoflash-preview", "dsf-iq1s
               "flint-q4", "puli15", "lfm3-qadq40")
 # the keep rule's first batch (2026-12-30 ~13:55 / ~14:52) left V03_RANKED: hidden at the filter level, with their lower-effort twins
 KEEP_1230 = ("nemo-mxfp4-max", "muse15-q5km", "muse15gsq-iq2xs", "qwen4-piad-q8", "muse15ac-iq2xxsrm", "swift-fp8-xhigh", "tcap-nvfp4-xhigh")
-V03_RANKED = tuple(k for k in V03_RANKED if k not in KEEP_1230 and k != "dsf-iq1s") + ("dsf-iq1s-max",)
+# user 2026-12-31 ~08:20 ("Hide the old Ora row and drop NemoChonk Q4"): queue_suites.DROP_1231_ROWS, hidden with nemo-q4-gt
+DROP_1231 = ("muse15ora-2p5", "nemo-q4-gt-max")
+V03_RANKED = tuple(k for k in V03_RANKED if k not in KEEP_1230 + DROP_1231 and k != "dsf-iq1s") + ("dsf-iq1s-max",)
 # the lower-effort rows of quants ranked at their top effort follow the index: shown
-EXTRAS = ("dsf-q2kxl", "nemo-q4-gt", "dsfgsq-iq1m")
+EXTRAS = ("dsf-q2kxl", "dsfgsq-iq1m")
 
 
 class HiddenTest(unittest.TestCase):
@@ -25,7 +27,8 @@ class HiddenTest(unittest.TestCase):
         for board in hidden.BOARDS:
             why = hidden.reasons(board)
             self.assertLessEqual(off, set(why), board)
-            for k in ("nemo-q8-gt-max", "muse15-q5kxl", "muse15-nvfp4", "tcap-fp8-xhigh", "lfm3-q80", "tcap-fp8"):
+            for k in ("nemo-q8-gt-max", "muse15-q5kxl", "muse15-nvfp4", "tcap-fp8-xhigh", "lfm3-q80", "tcap-fp8", *DROP_1231,
+                      "nemo-q4-gt"):
                 self.assertIn(k, why, (board, k))
             self.assertFalse(set(V03_RANKED + EXTRAS) & set(why), board)
 

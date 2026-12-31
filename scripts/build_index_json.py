@@ -624,6 +624,11 @@ def main_v03(a) -> int:
         ids = [t for t in benchmark.load(cfg["benchmark"]).task_ids() if t not in cfg["exclude"]]
         base, outcomes = build(Results(DEEPSWE_REPO, a.as_of), Results(TB_REPO, a.as_of), ids, a.max_attempts, a.unscored)
     data = v03(base, ab_local, outcomes, ab_rev)
+    # As v0.2 (main below): hidden.py's rows leave the list and charts for hidden_rows (hidden_reason / hidden_label /
+    # hidden_level / hidden_vs), scores unchanged, the ranked rows renumbered. Among ranked rows this takes out the set
+    # board decisions (e.g. gemma4-iq3xxs, user 2026-12-31 ~08:15: "hide Gemma IQ3_XXS"); the rows v0.3 leaves out move
+    # from unranked to hidden_rows with their evidence.
+    hidden.apply("index", data, lambda r: r.get("key"), lists=("rows", "unranked"))
     write_json(a.out, data)
     if a.outcomes:
         write_json(a.outcomes, outcomes)
