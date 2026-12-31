@@ -42,6 +42,9 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   nemochonk-flash  NemoChonk-Flash-422B-A24B (params.json): 12 of 92 layers attention, 1 KV head x 256, + sparse-attention
                    indexer keys (128 f16): 15 KiB/token (4.03 GB at 262k), + the Gated DeltaNet state of the 40 linear layers
                    (40 heads x 128 x 64 f32 + conv, ~0.06 GB); NemoChonk-Nano's page figure (2.67 GB, 8 layers) the same way
+  nemochonk-nano   NemoChonk-Nano-95B-A7B (config.json text_config): 8 of 40 layers sparse MQA, 1 KV head x 256, + 4-head
+                   indexer keys (128 f16): 10 KiB/token (2.68 GB at 262k), + the Gated DeltaNet state of the 32 linear layers
+                   (24 heads x 128 x 64 f32 + conv, ~0.03 GB); the page's NemoChonk-Nano figure; also the EXL3 rows' estimate
 The qwen4, flash-next and inkling presets match llama-fit-params b13638 (Space discussion 83). For a new base model, check the
 preset the same way: its context figure at `-c 262144 -np 1`, on a sparse file with the GGUF's header, needs no weights.
 Use --kv-gb to give the KV cache directly for other models.
@@ -68,6 +71,7 @@ KV_PRESETS = {
     "gemma-4-31b": (10 * 4 * 512 * 2 * 2, 50 * 1536 * 16 * 256 * 2 * 2),
     "gemma-4-26b-a4b": (5 * 2 * 512 * 2 * 2, 25 * 1536 * 8 * 256 * 2 * 2),
     "nemochonk-flash": (12 * (256 * 2 * 2 + 128 * 2), 40 * (40 * 128 * 64 * 4 + 3 * (40 * 128 * 2 + 40 * 64) * 4)),
+    "nemochonk-nano": (8 * (256 * 2 * 2 + 128 * 2), 32 * (24 * 128 * 64 * 4 + 3 * (24 * 128 * 2 + 24 * 64) * 4)),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}

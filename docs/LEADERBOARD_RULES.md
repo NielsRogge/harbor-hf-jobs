@@ -164,7 +164,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   `rules.TOP30_EXCEPTIONS`.
 - **Order** (`rules.QUEUE_ORDER`, PR #296): fix suites (not TB 4.1) > Unsloth v3.5 Qwen4 first attempts > Ora 2.5bpw v2
   (`ora2`, user 2026-12-30 ~17:30; then in the same tier the Ora 1.9bpw-OR EXL3 first attempts, `ora19-*`, user 2026-12-30,
-  TabbyAPI build approved 2026-12-31 ~08:30; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50)
+  TabbyAPI build approved 2026-12-31 ~08:30; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`) > NemoChonk-Flash MXFP4 and Gemma 4 26B-A4B first attempts (`nfg`, user 2026-12-30 ~17:50; then in the same tier the first
+  attempts of NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, `ngq-*`, user 2026-12-31 ~13:15; their
+  attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`, except the QAT row's DeepSWE attempts 2-3, deferred as Gemma 4 26B-A4B's)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
@@ -196,7 +198,8 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
 | GigaChat4 | noncommercial, evaluation only (and removed from the page) |
 | Omko | licence hold lifted by the user (2026-12-30): Omko's CTO confirmed in the Space discussions (2026-12-26) that a public leaderboard is not commercial use. New Omko rows still wait while new models are paused |
 | Mistral 5 Flash Preview | Mistral 5 Ecosystem Open-Weight Licence (modified MIT) |
-| Gemma 4 | Apache 2.0 |
+| NemoChonk-Nano-95B-A7B (Unsloth, ISTA-DASLab GSQ-RCO, turboderp EXL3) | Mistral 5 Ecosystem Open-Weight Licence, as Mistral 5 Flash Preview |
+| Gemma 4 (incl. the 26B-A4B QAT) | Apache 2.0 |
 | Hy4.1 (incl. ISTA-DASLab GSQ) | Tencent Hy License 1.0 (evaluation allowed) |
 
 ## 10. Publishing and compute
