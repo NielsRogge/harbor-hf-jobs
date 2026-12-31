@@ -66,8 +66,14 @@ def ssh_base() -> list[str]:
             *shlex.split(os.environ.get("MLX_SSH_OPTS", "")), ssh_target()]
 
 
+# serve_mlx.sh's own knobs: forwarded from this shell to the Mac when set.
+FORWARDED = ("MLX_FORCE", "MLX_ALLOW_OTHERS", "MLX_REPLACE", "MLX_IDLE_MINUTES", "MLX_MAX_HOURS", "MLX_START_TIMEOUT",
+             "MLX_KV_HEADROOM_GB", "MLX_MIN_FREE_DISK_GB")
+
+
 def remote_command(sub: str, env: dict[str, str]) -> str:
     """The shell command run on the Mac (its login shell): env assignments + serve_mlx.sh <sub>."""
+    env = {**{k: os.environ[k] for k in FORWARDED if os.environ.get(k)}, **env}
     assigns = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
     home = os.environ.get("MLX_REMOTE_HOME")
     if home:

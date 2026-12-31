@@ -107,6 +107,15 @@ class Config(unittest.TestCase):
         self.assertTrue(cmd.startswith("MLX_SERVER_ARGS='"))
         self.assertTrue(cmd.endswith('bash "$HOME"/mlx-evals/serve_mlx.sh start'))
 
+    def test_remote_command_forwards_script_options(self):
+        from harbor_hf import mlx_run
+
+        with unittest.mock.patch.dict(os.environ, {"MLX_ALLOW_OTHERS": "1", "MLX_MAX_HOURS": "7", "MLX_FORCE": ""}):
+            cmd = mlx_run.remote_command("start", {"MLX_ROW": "r"})
+        self.assertIn("MLX_ALLOW_OTHERS=1 ", cmd)
+        self.assertIn("MLX_MAX_HOURS=7 ", cmd)
+        self.assertNotIn("MLX_FORCE", cmd)
+
 
 class TracesRepo(unittest.TestCase):
     def test_check(self):
