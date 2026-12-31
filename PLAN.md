@@ -14,22 +14,21 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~00:40 UTC)
+## Current state (as of 2026-12-31 ~02:20 UTC)
 
-- **Controller**: **6b35987c8ed4b5948f9ee620** (since ~23:49 12-30; adds the coverage3 suites of PRs #389 / #391 and the Sabi
-  AutomationBench attempt-2 fix to 6b357e01 (21:57-23:49), which carries prov1230 (#385), fill1230 (#380), Ora v2 (#373) and
-  NemoChonk-Flash / Gemma 4 26B-A4B (#376)) (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`;
-  60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`. If the ud35fix swap (PR #392) has run, the controller id is
-  in the 2026-12-31 ~00:40 note below.
-- **Newest swap script**: `$S/swap_ud35fix_1231_run.sh` (runs `$S/swap_ud35fix_1231.sh`; copies of `swap_cov3_1230*` + PR #392's
-  ud35-tb41-res-fix), built from `$S/cov3/mkswap.py` + `$S/cov3/mkswap_ud35.py` (S = the scratchpad). Build the next swap on copies
-  of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4", "row
-  nemoflash-mxfp4" (temporary, 22:54: its llama.cpp build runs the sparse-attention indexer on the CPU; lifted when a patched build
-  lands; do NOT fold into OFF_KEYS) and "row muse15ac-iq2xxsrm" ("key rep3-tb41-pi__dsf-iq1s" was removed 20:30, folded into OFF_KEYS by PR #376; "prefix
-  rep3-deepswe-pi__puli15-" was removed 22:05, folded into OFF_KEYS by PR #385), both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that source retires; the
-  controller ACKs each revision with `QUEUE_ACK`), priority overrides in `queues/<controller id>.json`
-  (`scripts/queue_control.py priority ...`). Signed additions stay off (no signing key); adding work means a rebuild and a swap.
+- **Controller**: **6b35bb7796fdc27e8a6257a3** (since ~02:19 12-31; adds the three DeepSWE fix suites of PR #397 to 6b35ad79
+  (01:19-02:18), which rebuilt the nemoflash-mxfp4 specs on the li8head llama.cpp build of PR #393; both carry everything of
+  6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
+  (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
+  `hf jobs ps --namespace huggingface --limit 0`.
+- **Newest swap script**: `$S/swap_dsfix_1231_run.sh` (runs `$S/swap_dsfix_1231.sh`; copies of `swap_nfgfix_1231*`, themselves
+  copies of `swap_ud35fix_1231*`, + PR #397's DeepSWE fixes), built from `$S/nffix/mkswap_nfgfix.py` + `$S/nffix/mkswap_dsfix.py`
+  (S = the scratchpad). Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
+  "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
+  source retires; "row nemoflash-mxfp4" was removed 01:37 after the li8head rebuild, rev 6624783c). The controller ACKs each
+  revision with `QUEUE_ACK`; priority overrides in `queues/<controller id>.json` (`scripts/queue_control.py priority ...`).
+  Signed additions stay off (no signing key); adding work means a rebuild and a swap.
 - **Publishing the Space**: from the live files at the current head with `parent_commit`; restore GigaChat's hand-set
   `unscored_tasks`; `scripts/space_memory_check.py` and `page_check.js` before and after. A new index.json also rebuilds
   speed.json from it in the same commit (build_speed_json unhides a published index itself). When the new index promotes an effort
@@ -888,3 +887,36 @@ still wait while new models are paused.
   - Gemma 4 31B UD-IQ3_XXS enters at #27 (1 AutomationBench attempt). It is filter-hidden, so the publish step moves it to
     hidden_rows, as in v0.2.
 - Keep rule: unchanged. nemo-q4-gt-max vs nemogsq-iq2xxs-max (+2.71 [-1.20, +6.60]) and muse15gsq-iq3s vs muse15ora-2p5 (+0.20).
+
+### 2026-12-31 ~02:45 UTC: NemoChonk-Flash engine fix live, three DeepSWE fixes queued; controllers 6b35ad79 then 6b35bb77 (helper)
+
+- PR #395: `stop_list.py cancel --sandboxes` also finds sandboxes from `HF sandbox ready: <id>` log lines, limited to active
+  sandbox jobs. DeepSWE logs print only that line, so the old trial-name match found 0 of 12 sandboxes for the cancelled
+  nemoflash parts.
+- Swap 01:18 -> **6b35ad7996fdc27e8a623a58** (`$S/swap_nfgfix_1231_run.sh`). A rebuild at 27c1268 (after PR #393, eac6113) put all
+  21 nemoflash-mxfp4 specs (nfg 6, cov3a 12, cov3b 3) on `llama-server-nemochonk-28c8a81-li8head-sm80-90-120.tgz`. The nfg
+  check's build-file assertion now expects that file, and a new check asserts the build and `GIT_REF >= eac6113` before submit and
+  after the swap.
+  - Checks passed: READY 282, "Sources retired", QUEUE_ACK, one controller, request ~194 KiB.
+  - 60 of 61 running jobs kept their ids; the other one ended. No relaunches.
+  - H200 50/50, RTX 15/15.
+  - At 01:37, `stop_list.py remove --row nemoflash-mxfp4`, ACKed at rev 6624783c. The 21 specs became pending in their tiers.
+- PR #397: DeepSWE fixes for three kept rows. Each is in the fix tier and uses the same serving as the attempt it completes.
+  `FIX_TASKS` is `$S/nffix/ds_fix_1231.json`.
+  - `ora2-deepswe-pi-fix`: muse15ora-2p5v2 attempt 1, 4 tasks; job `ora2-deepswe-pi-muse15ora-2p5v2-fix`. It blocks publishing
+    the row.
+  - `rep3kept-deepswe-pi-fix`: flint-q4 attempt 3, 7 tasks; job `rep3-deepswe-pi-flint-q4-fix`.
+  - `rep2kept-deepswe-pi-fix`: nanb43-bf16v attempt 2, 8 tasks; job `rep2-deepswe-pi-nanb43-bf16v-fix`.
+- Swap 02:18 -> **6b35bb7796fdc27e8a6257a3** (`$S/swap_dsfix_1231_run.sh`).
+  - Checks passed: READY 282, "Sources retired", QUEUE_ACK at 6624783c, one controller, request ~194 KiB.
+  - 55 of 62 running jobs kept their ids; the other 7 ended normally. No relaunches or duplicates.
+  - H200 50/50, RTX 15/15.
+  - Some checks were relaxed because jobs finished: abdom accepts ab-pi-rep2-dsfgsq-iq1m-max COMPLETED; the ora2 post check
+    skips the Ora fix (the dsfix post check covers it); fill1230 and cov3 accept finished specs (lfm3-qadq40 rep2fill TB 2.1;
+    Sabi AB fix -3 / -4).
+  - The ora2, fill1230 and cov3 post checks failed in the run and were fixed in the script. They and all checks after them
+    then passed against the new controller (`$S/nffix/post_rest*.log`).
+- By ~02:41 all three fixes were live, and the first NemoChonk-Flash spec launched: `nfg-deepswe-pi__nemoflash-mxfp4-1`, h200x2,
+  job 6b35c0b28ed4b5948f9f47c7, li8head build.
+- Queue at ~02:50: 184 specs pending, 61 live. Runnable pending GPU-h: H200 ~1,062 (~21 h at 50), RTX ~1,753 (~4.9 days at 15,
+  the bottleneck). Deferred: H200 ~27.
