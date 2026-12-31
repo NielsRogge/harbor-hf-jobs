@@ -583,7 +583,11 @@ _RQ = models.rows("nemogsq-iq3s", "nemogsq-iq2xxs", "qwen4ora-2p6", "sabi15-q8",
 # (models.yaml). Each shares a sibling row's probe (same engine, base model and template) except GQX. #24 (RedHatAI NVFP4) is
 # not queued: its repo's chat template is not Qwen4's (models.yaml).
 RQ_1228 = ("sabi15-q4km", "qwen4ora-3p5", "muse15hadrian-iq3s", "qwen4sl-nvfp4", "qwen4gqx-nvfp4fp8", "breadchonk-mxfp4")
-_RQ += models.rows(*RQ_1228)
+# Back on (user, 2026-12-31 ~17:45: "Skip the forks and uncensored, add Ora 3.5bpw only"; for this row only): qwen4ora-3p5 runs
+# as its own first attempts in tier "nfg" (the o35 suites below), so it leaves the rq-* suites and RQ_1228_OFF. The other five
+# RQ_1228 rows stay off.
+RQ_1228_BACK = ("qwen4ora-3p5",)
+_RQ += models.rows(*(r for r in RQ_1228 if r not in RQ_1228_BACK))
 # 2026-12-27 ~21:15 (user: "Can you queue these too?"): AtomicChat's Hy4.1-flash Uncensored AD-Q5_K-Q4_K on upstream llama.cpp
 # b13681 (models.yaml hy41acu-adq5q4), one H200 per job: DeepSWE in 8 parts of <= 15 tasks (the 220B row serves ~2.3 of 4 slots
 # on long tasks, so smaller parts finish inside the 24 h limit) and TB 2.1. Gated on its probe (hy41ac-probe below): while
@@ -666,7 +670,8 @@ SUITES["rq-probe"] = dict(SUITES["sabi-probe"], rows=[
 RQ_PROBE_GATE = True
 RQ_GATED = ("qwen4gqx-nvfp4fp8",)
 # Off the queue (user, 2026-12-28 ~12:05: stop adding models; OFF_KEYS below): every RQ_1228 spec and the GQX probe.
-RQ_1228_OFF = (*(k for r in RQ_1228 for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5)))),
+RQ_1228_OFF = (*(k for r in RQ_1228 if r not in RQ_1228_BACK  # qwen4ora-3p5: user 12-31: add Ora 3.5bpw
+                 for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5)))),
                "rq-probe__qwen4gqx-nvfp4fp8")
 _N2 = models.rows("neutrino2")
 SUITES["n2-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=_N2, priority=False)
@@ -1401,6 +1406,23 @@ SUITES["dory-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_DORY, priority=
 SUITES["dory-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _DORY])
 SUITES["ab-pi-dory"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _DORY])
 DORY_SUITES = ("dory-deepswe-pi", "dory-tb21-pi", "ab-pi-dory")
+# Ora's Qwen4-35B-A3B 3.5bpw GGUF (Space discussion #96; user, 2026-12-31 ~17:45: "Skip the forks and uncensored, add Ora 3.5bpw
+# only"; overrides "no new models" for this row only; a 2026-12-28 request row, switched off that day before any run).
+# models.yaml qwen4ora-3p5: the v2 3.5bpw file (Ora replaced v1 on 2026-12-31 10:40), pinned at fda3c7a7, served as the ranked
+# Ora 2.6bpw row (the image's llama.cpp, the GGUF's own template sha1 475a3f0b, serve_llama sampling), effort xhigh, one RTX
+# PRO 6000 (min VRAM 23.5 GB at 262k). Probe first (o35-probe: bench_llama.py at 1 and 4 requests, then the 8 sabi-probe TB 2.1
+# tasks with Pi; priority, diagnostic, in no tier), as the v2 file is new. Then, in tier "nfg" after the dory suites
+# (rules.QUEUE_ORDER), attempt 1 of DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 (bench_llama.py first, for the speed figure)
+# and AutomationBench with Pi. Attempts 2-3 and TB 4.1 x3 are in the cov3 suites below (COV3_NEW_A["o35"]). Jobs
+# o35-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-o35-<row>. On the boards only once published (runs.SUITE_ROWS["o35-tb21-pi"]).
+O35_ROWS = RQ_1228_BACK
+_O35 = [(k, s, 4) for k, s, _ in models.rows(*O35_ROWS)]
+SUITES["o35-probe"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS) + NFG_PREBENCH, 1) for k, s, _ in _O35])
+SUITES["o35-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_O35, priority=False)
+SUITES["o35-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _O35])
+SUITES["ab-pi-o35"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _O35])
+O35_SUITES = ("o35-deepswe-pi", "o35-tb21-pi", "ab-pi-o35")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1693,23 +1715,25 @@ PROV_1230_SUITES = ("prov1230-deepswe-pi-a1", "rep2prov-deepswe-pi", "rep2prov-t
 COV3_NEW_A = {"nfg": ["nemoflash-mxfp4", "gemma426-q4kxl"], "ora2": ["muse15ora-2p5v2"], "ora19": list(ORA19_ROWS),
               "ngq": list(NGQ_ROWS), "spr": list(SPR_ROWS),
               "c3g": list(C3G_ROWS),
-              "dory": list(DORY_ROWS)}  # dory2-4b-bf16-loop4 (2026-12-31 ~14:50): the same
+              "dory": list(DORY_ROWS),  # dory2-4b-bf16-loop4 (2026-12-31 ~14:50): the same
+              "o35": list(O35_ROWS)}  # qwen4ora-3p5 (2026-12-31 ~17:45): the same
 COV3_NEW_GSQ = ["hy41gsq-iq2xxs", "hy41gsq-iq2s"]
-_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19 + _NGQ + _SPR + _C3G + _DORY}
+_COV3_BASE = {k: (s, p) for k, s, p in _NFG + _ORA2 + _NEW1229 + _ORA19 + _NGQ + _SPR + _C3G + _DORY + _O35}
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-deepswe-pi"] = dict(SUITES["nfg-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                              rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_A["nfg"] + COV3_NEW_A["ora2"]
                                                    + COV3_NEW_A["ora19"] + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"] + COV3_NEW_A["c3g"]
-                                                   + COV3_NEW_A["dory"]])
+                                                   + COV3_NEW_A["dory"] + COV3_NEW_A["o35"]])
     SUITES[f"rep{_a}cov3-tb21-pi"] = dict(SUITES["nfg-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
                                           rows=[(k, _COV3_BASE[k][0], 1) for k in COV3_NEW_A["nfg"] + (
                                               COV3_NEW_A["ora2"] if _a == 3 else []) + COV3_NEW_A["ora19"]
                                                 + COV3_NEW_A["ngq"] + COV3_NEW_A["spr"] + COV3_NEW_A["c3g"]
-                                                   + COV3_NEW_A["dory"]])
+                                                   + COV3_NEW_A["dory"] + COV3_NEW_A["o35"]])
     SUITES[f"ab-pi-rep{_a}cov3"] = dict(SUITES["ab-pi-nfg"], job_prefix=f"ab-pi-rep{_a}",
                                         rows=SUITES["ab-pi-nfg"]["rows"] + SUITES["ab-pi-ora19"]["rows"]
                                         + SUITES["ab-pi-ngq"]["rows"] + SUITES["ab-pi-spr"]["rows"]
-                                        + SUITES["ab-pi-c3g"]["rows"] + SUITES["ab-pi-dory"]["rows"])
+                                        + SUITES["ab-pi-c3g"]["rows"] + SUITES["ab-pi-dory"]["rows"]
+                                        + SUITES["ab-pi-o35"]["rows"])
     SUITES[f"rep{_a}cov3gsq-deepswe-pi"] = dict(SUITES["new1229-deepswe-pi"], job_prefix=f"rep{_a}-deepswe-pi",
                                                 rows=[(k, *_COV3_BASE[k]) for k in COV3_NEW_GSQ])
     SUITES[f"rep{_a}cov3gsq-tb21-pi"] = dict(SUITES["new1229-tb21-pi"], job_prefix=f"rep{_a}-tb21-pi",
@@ -1721,7 +1745,7 @@ SUITES["rep2cov3-deepswe-pi-fix"] = dict(SUITES["rep2-deepswe-pi-fix"],
                                      rows=[r for r in SUITES["rep2-deepswe-pi"]["rows"] if r[0] in COV3_DS_FIX])
 # TB 4.1: each row's attempt-1 TB 4.1 settings (the suite that ran it), or for rows without one their TB 2.1 attempt-1 settings.
 COV3_TB41_A1 = ["nemogsq-iq2xxs-max", "muse15ora-2p5v2", "nemoflash-mxfp4", "gemma426-q4kxl", *COV3_NEW_GSQ, *ORA19_ROWS,
-                *NGQ_ROWS, *SPR_ROWS, *C3G_ROWS, *DORY_ROWS]
+                *NGQ_ROWS, *SPR_ROWS, *C3G_ROWS, *DORY_ROWS, *O35_ROWS]
 # nemo-q4-gt-max left these suites 2026-12-31 ~08:20 (user drop, DROP_1231_ROWS; stop-list entry "row nemo-q4-gt-max"); its
 # rep2cov3 / rep3cov3 TB 4.1 jobs running then (6b35f69b, 6b360b8a) were left to finish.
 COV3_TB41_REP = ["dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",
