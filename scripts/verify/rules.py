@@ -117,6 +117,8 @@ TOP30_EXCEPTIONS = {
     "rep2cov3-deepswe-pi-fix": ("hy41acu-adq5q4", "puli15"),  # DeepSWE attempt-2 fixes (108 and 109 of 113 graded)
     # DeepSWE fixes of kept rows' short attempts (2026-12-31 00:38 check; scripts/queue_suites.py DS_FIX_1231).
     "ora2-deepswe-pi-fix": ("muse15ora-2p5v2",), "rep3kept-deepswe-pi-fix": ("flint-q4",), "rep2kept-deepswe-pi-fix": ("nanb43-bf16v",),
+    # TB 2.1 fixes of kept rows' short later attempts (2026-12-31 03:38 check; scripts/queue_suites.py TB21_FIX_1231).
+    "rep2kept-tb21-pi-fix": ("flint-q4", "qwen4ud35-iq3s"), "rep3kept-tb21-pi-fix": ("lfm3-qadq40",),
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
