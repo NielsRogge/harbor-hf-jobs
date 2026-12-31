@@ -1476,3 +1476,38 @@ User: "yes, add both sizes and the Gemma QAT".
   and all passed. The generator now bakes that in.
 - Not done: SUITE_NOTES for spr in the eval-jobs-monitor Space (a Space change); org colours of the new rows' makers on the board are
   left for the publish check.
+
+### 2026-12-31 18:38 UTC check (helper; Space dc081a2b + AutomationBench board 0d350611; controller 6b369d74 unchanged, no swap)
+
+- **Verify** (18:39): PASS 20, WARN 4, FAIL 0. One controller, **6b369d748ed4b5948fa15542** (the combined swap of 18:23), 454 specs
+  in 54 suites, four sources (6b2be735, dry 6b369d46, 6b2c399f, 6b2d55f0), QUEUE_ACK at 9a7167f9. GPUs: H200 50/50, RTX 15/15
+  (again 50/50 and 15/15 at ~19:45). Busy slots 141/194 (73%). No idle jobs, no orphaned sandboxes. Queue: H200 524 GPU-h
+  (10.5 h at 50), RTX 4371 GPU-h (291 h at 15). WARNs as before: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow
+  hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request), 3.7 (one server_error trial), 3.10 (nvfp4 #16 provisional).
+- **Low scores**: nothing to defer. Closest: rep2cov3-tb41-pi__puli15 at 4.2% over 24 scored (the later-attempt rule applies at 25).
+- **om-qwen4** (Omniscience, direct setup without Pi): all three running on H200 (iq2xs 710/900 answers, iq3s 620/900, q4kxl
+  360/900 at ~18:45). om-index: 19 specs pending in the new controller.
+- **PR #452** (merged after green CI): muse15ora-1p9or joins `SUITE_ROWS["ora19-tb21-pi"]`.
+- **PUBLISHED Space dc081a2b** (parent ffdf4d2b; flow `$S/c1838_1231/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision **b78c9a80**.
+  - New row: **Muse-Glimmer-1.5-30B Ora 1.9bpw-OR (EXL3) (TabbyAPI, xhigh), #11, index 65.17** (attempt 1): DeepSWE 63.1
+    (111/113 graded), TB 2.1 76.1 (88/88; its job was still running with every task scored, so the flow counted the run as ended),
+    AutomationBench 56.3 (300/300).
+  - DeepSWE row: viz key PI-ORA-MUSE15-1P9OR in `$S/viz/build_rows.py`. collect_pigpu gives 10.7 RTX-h and $29.43, with
+    tokenizer `$S/tok/Muse15`. Min VRAM = min unified = 12.0 GB: 6.94 GB weights + the base model's 3.6 GB KV at 262k + 1.5 GB,
+    as the board's other rows. Speed 71.9 tok/s.
+  - Top 10 unchanged; the rows from GLM-5.4 MXFP8 down move one place, to 28 ranked rows. Finished repeats also changed two rows:
+    Qwen4 UD3.5 IQ3_S drops 58.37 -> 57.50 (TB 2.1 attempt 3), and Inkling 2 Mini UD-Q4_K_XL xhigh rises 40.33 -> 40.70.
+  - Ties: the only changed pairs are the new row's neighbours (tied with Muse NVFP4, DeepSeek GSQ-RCO IQ1_M and GLM-5.4; ahead
+    of the Uncensored GSQ-RCO IQ2_XXS_S). No newly decidable pair among the older rows.
+  - Keep rule: two new candidates, both because of the new row (the user decides): muse15ora-2p5v2 (8.88 GB) vs muse15ora-1p9or
+    (6.94 GB), index +3.22, 95% CI -0.75..+7.15, so tied; muse15ac-gsqiq2xxss (7.95 GB) is behind the smaller muse15ora-1p9or by
+    21.9 points.
+  - Checks: memory guard ok; `verify --only setup --publish-dir`: 3.8 PASS. page_check.js passes in all four modes and
+    label_overlap.js is 40/40 ok, both locally and live.
+- **AutomationBench board** (Space 0d350611, `publish_ab.sh`): muse15ora-1p9or added, 29 runs; all checks pass, and check_ab.js
+  passes live; no bare "default" labels.
+- **Needs a swap (reported, not done)**: nemoflash-mxfp4's DeepSWE attempt 1 is 109/113 graded (`nfg-deepswe-pi-nemoflash-mxfp4-1..4`
+  ended). Its unscored tasks are kombu-single-active-consumer-priority, langchain-request-coalescing,
+  pebble-durability-wait-apis and skrub-duration-encoding, and no fix suite exists, so it is not published. Its TB 2.1 attempt 1
+  is 89/89, and AutomationBench is still running.
