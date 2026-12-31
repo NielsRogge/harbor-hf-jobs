@@ -82,13 +82,15 @@ if [[ -n "${GGUF_SUBDIR:-}" ]]; then
   SEARCH_DIR="$MODEL_DIR/$GGUF_SUBDIR"
   for f in "$SEARCH_DIR"/*.gguf_file; do [[ -e "$f" ]] && mv "$f" "${f%.gguf_file}.gguf"; done
 else
+  # Not <model>-<quant>-mtp.gguf (prism-ml's Bonsai repos ship the quant again with its MTP head; no row serves a drafter
+  # from it), which "*-$GGUF_QUANT-*.gguf" would match and `sort` could pick as the model.
   hf download "$GGUF_REPO" "${REV_ARGS[@]}" --include "$GGUF_QUANT/*.gguf" "*-$GGUF_QUANT.gguf" "*-$GGUF_QUANT-*.gguf" "*.$GGUF_QUANT.gguf" \
-    --local-dir "$MODEL_DIR" >/dev/null
+    --exclude "*-mtp.gguf" --local-dir "$MODEL_DIR" >/dev/null
 fi
 # The first shard of a split GGUF (llama.cpp loads the rest), or the single file. Not a sidecar named like the quant
-# (ggml-org's mtp-<model>-MXFP4.gguf MTP draft, which `sort` can put first in some locales; mmproj-*).
+# (ggml-org's mtp-<model>-MXFP4.gguf MTP draft, which `sort` can put first in some locales; <model>-<quant>-mtp.gguf; mmproj-*).
 MODEL_FILE="$(find "$SEARCH_DIR" -name "*$GGUF_QUANT*.gguf" \( -name '*-00001-of-*' -o ! -name '*-of-*' \) \
-  ! -name 'mmproj*' ! -name 'mtp-*' ! -path '*/MTP/*' | sort | head -1)"
+  ! -name 'mmproj*' ! -name 'mtp-*' ! -name '*-mtp.gguf' ! -path '*/MTP/*' | sort | head -1)"
 [[ -n "$MODEL_FILE" ]] || { echo "No GGUF for $GGUF_QUANT in $GGUF_REPO"; exit 1; }
 if [[ -n "${GGUF_NGRAM:-}" ]]; then
   hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_NGRAM" --local-dir "$MODEL_DIR" >/dev/null

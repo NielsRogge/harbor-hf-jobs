@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -48,6 +49,10 @@ def gguf_template(repo: str, quant: str, subdir: str = "", revision: str | None 
             and ("-of-" not in f or "-00001-of-" in f)]
     if not pats:
         raise SystemExit(f"No GGUF for {quant} in {repo}")
+    # As scripts/serve_llama.sh: not <model>-<quant>-mtp.gguf, and prefer files where the quant follows a separator (Bonsai's
+    # Q2_0 is not its PQ2_0)
+    pats = [f for f in pats if not f.endswith("-mtp.gguf")] or pats
+    pats = [f for f in pats if re.search(rf"(^|[-./]){re.escape(quant)}($|[-./])", f)] or pats
     path = min(pats)
     with HfFileSystem().open(f"{repo}/{path}" if not revision else f"{repo}@{revision}/{path}", "rb",
                              block_size=8 << 20) as f:
