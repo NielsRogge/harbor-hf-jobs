@@ -1654,6 +1654,16 @@ for _s, (_base, _row) in DS_FIX_1231.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=_base, row_tasks=False, max_part=53, priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_1231_CPUXL))
+# 2026-12-31 ~04:40 (03:38 check): TB 2.1 fixes of three kept rows' short later attempts (fix tier, priority, same serving as the
+# attempt they complete). FIX_TASKS <scratchpad>/tb21g/tb21_fix_1231.json, keyed by row; jobs rep<a>-tb21-pi-<row>-fix, which
+# runs.tb21_runs reads after that attempt's run (attempt <a> only):
+#   rep2kept-tb21-pi-fix: flint-q4 attempt 2 (rep2-tb21-pi, 84/88, 4 tasks), qwen4ud35-iq3s attempt 2 (rep2-tb21-pi, 83/88, 5 tasks);
+#   rep3kept-tb21-pi-fix: lfm3-qadq40 attempt 3 (rep3fill-tb21-pi, job rep3-tb21-pi-lfm3-qadq40, 82/88, 6 tasks).
+TB21_FIX_1231 = {"rep2kept-tb21-pi-fix": ("rep2-tb21-pi", 2, ("flint-q4", "qwen4ud35-iq3s")),
+                 "rep3kept-tb21-pi-fix": ("rep3fill-tb21-pi", 3, ("lfm3-qadq40",))}
+for _s, (_base, _a, _rows) in TB21_FIX_1231.items():
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=f"rep{_a}-tb21-pi", priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] in _rows])
 # Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
 COV3_API = "api-qwen4-xhigh2"
 for _a in (2, 3):
@@ -2009,6 +2019,13 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # over 50 of 113 tasks; deferred, its 4 parts cancelled, and folded here at the 2026-12-30 ~21:40 rebuild (prov1230).
             # No Puli repeats.
             *(f"rep3-deepswe-pi__puli15-{i}" for i in (1, 2, 3, 4)))
+# Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
+# with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
+# scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
+# wouldn't waste another run on it." The small-model exemption (weights <= ~16 GB, this file is 17.0 GB) had kept the low-score
+# rule from deferring them. Its attempt 1 (nfg-deepswe-pi), TB 2.1, AutomationBench and TB 4.1 specs are unchanged.
+DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__gemma426-q4kxl-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
+              for _a in (2, 3) for _i in (1, 2, 3, 4)}
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):
