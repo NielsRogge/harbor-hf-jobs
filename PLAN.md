@@ -1234,3 +1234,24 @@ still wait while new models are paused.
   - nemo-q4-gt-max has left the cov3 TB 4.1 suites. Its two running jobs (6b35f69b, 6b360b8a) were left to finish.
   - No pending spec of muse15ora-2p5 or nemo-q4-gt-max was left in the request, so the stop-list entries "row muse15ora-2p5" and
     "row nemo-q4-gt-max" have nothing left to fold into OFF_KEYS. They stay as they are.
+
+### 2026-12-31 ~11:30 UTC: H200 odd fill in the controller (helper; user standing rule "if H200 sits at 49/50, fill it with 1-GPU work for kept rows")
+
+- **Why**: from ~11:02, H200 sat at 49/50 and RTX PRO 6000 at 15/15. Every non-deferred pending H200 spec was h200x2 (NemoChonk-Flash
+  cov3, the dsf TB 4.1 repeats), so none fit one free GPU. The RTX-to-H200 spill (2026-12-25) stays off while any H200 spec waits.
+  The only single-H200 specs were q38fn-q4's, which are deferred for a low score (`deferred_low.json`: 4.1% over 49) and stay
+  deferred. A priority override (`queue_control.py priority`) changes order and reservation, not the spill rule, so no live control
+  could fill the GPU.
+- **Rule** (`scripts/gpu_queue.py`, `H200_ODD_FILL=1` by default): when the RTX PRO 6000s are full and every waiting non-deferred
+  H200 spec needs more H200s than are free, the first waiting non-deferred 1-GPU RTX spec runs on one free H200, labelled
+  `h200-odd-fill=1`.
+  - It never fires while a priority H200 spec is reserved, and never takes a deferred spec.
+  - Only one odd-fill job may be active at a time, which bounds the cost to h200x2 specs. With the fill job running, the next
+    single H200 that frees stays free and the one after it completes a pair for an x2 spec. So each fill job delays an x2 spec by
+    at most one extra H200 job end; it cannot hold the odd GPU forever.
+  - This was preferred over a waiting-time threshold (N hours) because it needs no controller state, and over alternating, which
+    needs a launch history.
+  - Caps, N_CONCURRENT, the stop list and OFF_KEYS are unchanged. The spec is a kept row's own pending spec, under the same queue
+    key, so it counts as that spec's launch.
+- Tests: `tests/test_h200_odd_fill.py`. It goes live at the next controller swap (built from the newest swap script with every
+  check kept).
