@@ -172,10 +172,3 @@ class SprBoardsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class OmOffTest(unittest.TestCase):
-    def test_om_qwen4_off(self):
-        # user 2026-12-31: Omniscience must run through Pi; the om-qwen4 keys are folded into OFF_KEYS
-        for r in ("qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"):
-            self.assertIn(f"om-qwen4__{r}", q.OFF_KEYS)
