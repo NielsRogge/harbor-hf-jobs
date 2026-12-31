@@ -8,7 +8,8 @@ theirs, it does not send the dataset's `hint` column). `openai/gpt-oss-120b` is 
   `--base-url`.
 - **Local GGUF quants:** `BENCHMARK=perceptionbench LIMIT=1000 GGUF_MMPROJ=mmproj-F16.gguf` with a row's usual
   `scripts/launch_job.sh` settings, or a queue suite (`pb-qwen4`). llama.cpp needs the projector to see images, and
-  `LLAMA_ARGS="--image-max-tokens 16384"` (Qwen4's own limit) or it shrinks large ones to about 2,000 tokens.
+  `LLAMA_ARGS="--image-min-tokens 64 --image-max-tokens 16384"` (Qwen4's own limits), or it shrinks large ones to about
+  2,000 tokens and leaves tiny ones smaller than on the API.
 - **Effort:** each model runs at its highest reasoning effort, as in the paper.
 - **Subset:** questions run in one fixed order. Every prefix keeps the balance over the ten skills and the mix of derived
   (60%) and newly written (40%) questions, so `--limit 1000` is part of the full run.
