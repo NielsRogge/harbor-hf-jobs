@@ -14,9 +14,12 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   When a note changes the controller, the newest swap script, the live controls or an open decision, also update
   "Current state" below in the same PR. If the two disagree, the newest note at the end wins.
 
-## Current state (as of 2026-12-31 ~09:45 UTC)
+## Current state (as of 2026-12-31 ~10:30 UTC)
 
-- **Controller**: **6b361dc496fdc27e8a633820** (since ~09:18 12-31; **five sources**: the PerceptionBench dry source
+- **Controller**: **6b3629d796fdc27e8a635a97** (since ~10:09 12-31; main's code at b16e7df (past #406, #409, #410, #412, #413);
+  adds muse15ora-1p9or (Ora 1.9bpw-OR EXL3, PR #409: `ora19-deepswe-pi`, `ora19-tb21-pi`, `ab-pi-ora19` in the ora2 tier, plus its
+  cov3 attempts 2-3 and TB 4.1 attempts 1-3) and drops nemo-q4-gt-max from the cov3 TB 4.1 suites (#406; its two running jobs
+  left to finish) to 6b361dc496fdc27e8a633820 (09:18-10:09), which had **five sources**: the PerceptionBench dry source
   **6b3615db8ed4b5948fa0116a** (`pb-qwen4`, PR #375's a136791, 3 specs, priority; user ~08:50 "Fifth code source, at the front of
   the queue"), then 6b2be735, the main dry 6b361d958ed4b5948fa02a39, 6b2c399f, 6b2d55f0; main's code pinned at f3b72d37 (main
   before PR #406), the same queue as 6b35e881 (05:31-09:17), which added the three TB 2.1 fixes of PR #403
@@ -27,10 +30,17 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_pbq4_1231_run.sh` (runs `$S/swap_pbq4_1231.sh`; copies of `swap_tb21g_1231*` that recover
+- **Newest swap script**: `$S/swap_ora19_1231_run.sh` (runs `$S/swap_ora19_1231.sh`; copies of `swap_pbq4_1231*` with every
+  check kept, the same five recover sources (pb dry source first), main's code at the newest main instead of pbq4's f3b72d3 pin
+  (the guard allows later commits that touch only PLAN.md, docs/, tests/ or the board / page builders), the legacy TIED_1228
+  row count 32 -> 34 (#406), the cov3 counts 117 -> 130 specs and 10 -> 12 DeepSWE rows, the ora19 build lines
+  (`ROW_TASKS=$S/ora19/row_tasks_ora19.json`; the cov3 DeepSWE line reads `$S/ora19/row_tasks_cov3.json`), ora19 checks before
+  the submit and after it), built from `$S/ora19/mkswap_ora19.py` on top of the pbq4 scripts (S = the scratchpad). Build the next
+  swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)). Before it:
+  `$S/swap_pbq4_1231_run.sh` (runs `$S/swap_pbq4_1231.sh`; copies of `swap_tb21g_1231*` that recover
   FIVE sources, the pb dry source 6b3615db first, and pin main's code at f3b72d37, see the 09:45 note), on top of
   `$S/swap_tb21g_1231_run.sh` (`$S/tb21g/mkswap_tb21g.py`, `$S/sabi3/mkswap_sabi3.py`; S = the scratchpad). Keep the pb dry
-  source in every recover until its three jobs have ended. Build the next swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+  source in every recover until its three jobs have ended.
 - **Live controls** (OpenEvals/eval-queue-control): the stop list (`scripts/stop_list.py`; entries now: "row muse15-nvfp4" and
   "row muse15ac-iq2xxsrm", both because the fixed peg/ac2 source still has launchable specs for them, so they stay until that
   source retires; "row nemo-q4-gt-max" and "row muse15ora-2p5", the user's v0.3-launch drops of 2026-12-31 ~08:20, ACKed by
@@ -1194,3 +1204,33 @@ still wait while new models are paused.
   differs). Its scratchpad `check_ab.js` now expects the v0.3 title (no "(preview)") and the download header
   "AutomationBench Leaderboard · a third of the index"; the dry run passes every check. The script lives in the scratchpad, not in
   git.
+
+### 2026-12-31 ~10:30 UTC: Ora 1.9bpw-OR EXL3 row queued, controller 6b3629d7 (helper; user 12-30 "queue it", 12-31 ~08:30 "Yes" to a newer TabbyAPI build)
+
+- **Row** `muse15ora-1p9or` (PR #409, merged aadf563): Muse-Glimmer-1.5-30B Ora 1.9bpw-OR (EXL3). This is Ora's ExLlamaV3 export
+  from the `exllamav3/` folder at revision 8131e6af; the card says it was not benchmarked separately, so it is not the checkpoint
+  Ora benchmarked. Settings:
+  - TabbyAPI 263a740 with an ExLlamaV3 1.7.6 wheel, pinned by sha256;
+  - card sampling: temperature 1.0, top_p 0.95, top_k 64, min_p 0;
+  - one RTX PRO 6000, 4 at a time, xhigh, reasoning history keep, Apache 2.0.
+- **serve_tabby.sh** gained `EXL3_WHEEL_SHA256`, `EXL3_REVISION`, `EXL3_SUBDIR`, `TABBY_SAMPLING` and `TABBY_PREBENCH_ARGS`.
+  Existing TabbyAPI rows behave as before (tests). `check_template.py --row muse15ora-1p9or` exits 0 (template keep).
+- **Probe** (job 6b361912, rtx-pro-6000):
+  - model loaded in 22 s;
+  - reasoning history keep, xhigh accepted;
+  - tok/s per request: 91.9 / 60.2 at 16k context (1 / 4 in flight), 91.3 / 58.5 at 64k;
+  - TB 2.1: 8 of 8 tasks with reward 1.0, 0 exceptions.
+- **Queued**, 21 specs, all rtx-pro-6000, 288 GPU-h:
+  - attempt 1: `ora19-deepswe-pi` (4 parts), `ora19-tb21-pi`, `ab-pi-ora19`; ora2 tier, right after `ab-pi-ora2`; 72.6 GPU-h;
+  - DeepSWE / TB 2.1 / AutomationBench attempts 2-3 and TB 4.1 attempts 1-3, in the cov3a / cov3b suites (PR #389 rule); 215.4
+    GPU-h.
+- **Swap** (`$S/swap_ora19_1231_run.sh`, built from `$S/ora19/mkswap_ora19.py`):
+  - dry checks passed, then the real swap at 10:09; post checks all ok at 10:30;
+  - controller 6b3629d796fdc27e8a635a97, request ~192 KiB, the only controller;
+  - five sources, the pb dry source 6b3615db first, its 3 specs live and priority;
+  - READY, "Sources retired", QUEUE_ACK at stop-list rev 8f25284b;
+  - the old controller's 55 live keys adopted or ended; GPUs H200 50/50, RTX PRO 6000 15/15.
+- **Main's code** is now b16e7df: #406's go-live changes are in the queue.
+  - nemo-q4-gt-max has left the cov3 TB 4.1 suites. Its two running jobs (6b35f69b, 6b360b8a) were left to finish.
+  - No pending spec of muse15ora-2p5 or nemo-q4-gt-max was left in the request, so the stop-list entries "row muse15ora-2p5" and
+    "row nemo-q4-gt-max" have nothing left to fold into OFF_KEYS. They stay as they are.
