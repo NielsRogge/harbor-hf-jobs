@@ -1666,3 +1666,38 @@ User: "yes, add both sizes and the Gemma QAT".
   then cancelled 6b36131d (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5
   TB 4.1 now has no attempt running (attempt 2 deferred 20:08).
 - After (~00:20): H200 50/50, RTX 15/15 (the freed H200 refilled); queue H200 304 GPU-h (6.1 h at 50), RTX 4459 GPU-h (297.3 h at 15).
+
+### 2027-01-01 ~00:38 UTC: scheduled check (helper; controller 6b36e2d7; PR #464; Space 915be40e)
+
+- **Verify** (00:39): PASS 20, WARN 4, FAIL 0. One controller, 6b36e2d78ed4b5948fa243b0, four sources, QUEUE_ACK at f749a746,
+  441 specs. GPUs H200 50/50, RTX 15/15; busy slots 159/194 (82%); no idle jobs, no orphaned sandboxes. Queue: H200 304 GPU-h
+  (6.1 h at 50), RTX 4450 GPU-h (297 h at 15); RTX work spills onto free H200s once the H200-only work is done. WARNs as known:
+  2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (hy41acu-adq5q4 TB 4.1 serving 6.6-6.8 tok/s per request), 3.7
+  (SERVER_HEALTH parse_errors on ab-pi-ngq nemoexl3-2p12 / 3p12), 3.10 (nvfp4 #17 provisional). No swap this check; the stop
+  list still holds `rep3cov3-tb41-pi__puli15` (fold into OFF_KEYS at the next rebuild).
+- **Low scores**: nothing to defer. Closest: rep3cov3-tb41-pi nanb43-bf16v 5.6% over 18 scored, hy41acu-adq5q4 6.3% over 16
+  (the later-attempt rule applies at 25).
+- **PUBLISHED Space 915be40e** (parent dc6e01c4; flow `$S/c0038_0101/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision b78c9a80 (no AutomationBench run ended since 21:38).
+  - New board row: **Mistral 5 Flash Preview MXFP4 (llama.cpp, max)** (nemoflash-mxfp4, attempt 1). DeepSWE 75.2 (85/113,
+    113/113 graded with `nfg-deepswe-pi-nemoflash-mxfp4-fix`), TB 2.1 89.8 (88/88 scored). It joins `SUITE_ROWS["nfg-tb21-pi"]`
+    (PR #464). Its AutomationBench attempt 1 (`ab-pi-nfg`) is still running, so the index lists it as unranked "incomplete", as
+    docs/LEADERBOARD_RULES.md section 2 says. DeepSWE row: viz key PI-NEMOFLASH-MXFP4 in `$S/viz/build_rows.py`. collect_pigpu
+    gives 66.9 H200-h and $334.54 over the four parts and the fix. The three parts cancelled on 12-30 on the stock build are not
+    counted. The tokenizer is `$S/tok/NemoChonk/hf` (the Flash repo's tekken.json is byte-identical to Nano's). Min. VRAM is
+    237.3 GB and min. unified 238.9 GB (models.yaml: core 231.76 + KV 4.09 + 1.5; embedding 1.57). org ggml-org, base_model
+    Mistral-5-Flash-Preview (KV_SPLIT entry already in index.html). Speed 26.9 tok/s; timeouts TB 2.1 3/88, DeepSWE 0/113.
+  - Qwen4 UD3.5 IQ3_S (xhigh): DeepSWE attempt 3 now counts (112/113 with `rep3-deepswe-pi-qwen4ud35-iq3s-fix`). Index 57.50 ->
+    57.20, still #18, 0.10 ahead of IQ2_XS (tied). The stale results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json (vulture task missing,
+    0.0 in the archive) still lifts it by about 0.05 index points. That does not change the order.
+  - Top 10, ranks and tie verdicts unchanged, 28 ranked rows. The keep rule gives the same two candidates (decided by the user).
+    No pair became decidable or tied. Checks: memory guard ok; `verify --only setup`: 3.8 PASS; page_check.js and label_overlap.js
+    (40/40) ok, locally and live. The AutomationBench board is unchanged (0d350611).
+- **New rows**: nemoexl3-2p12 and nemoexl3-3p12 have DeepSWE attempt 1 ended (all four parts). Their TB 2.1 runs are at 81 / 68
+  scored and AutomationBench is running. gemma426qat-q4kxl: TB 2.1 36 scored and AutomationBench running. DeepSWE attempt 1
+  was stopped by the user, so the row can't be ranked, and it gets no index entry. It can join the TB boards once its TB 2.1 is
+  complete. glm53f-q2kxl has DeepSWE attempt 1, TB 2.1 and AutomationBench running, and its repeats have started. The spr rows
+  have started: bonsai25-q20 and ornith15-q4km DeepSWE are running. cascade3, dory and qwen4ora-3p5 are pending.
+- **om-index** (Omniscience, direct setup without Pi, diagnostic): 11 of 19 completed, 6 running (dsf-iq1s-max, dsfgsq-iq1m-max,
+  hy41acu-adq5q4, inkling-q4-xhigh, muse15ac-gsqiq2xxss, puli15), 2 pending (muse15meta-nvfp4, nvfp4-xhigh).
+- **DeepSWE repeat fixes**: rep3ud35 is done (above). The rep2prov and rep3prov fixes for inkling-q4-xhigh are still running.
