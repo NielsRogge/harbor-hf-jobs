@@ -1456,6 +1456,13 @@ SUITES["gap4-tb41-res-fix"] = dict(SUITES["gap3-tb41-res-fix"], rows=(
 # TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after gap4-tb41-res-fix.
 SUITES["ud35-tb41-res-fix"] = dict(SUITES["ud35-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12,
                                    rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq2xs"])
+# 2027-01-01 ~12:00 (verify 1.6): the same for Qwen4 UD-IQ3_S (ud35-tb41-pi-qwen4ud35-iq3s, 6b3640a1): 24 h job limit at 11:46 with
+# 48 of 50 scored, 1 errored (layout-config-recreation2: sandbox OOMKilled) and 1 never run (wdm-design). Those 2 rerun with the
+# row's first-attempt serving: FIX_TASKS <scratchpad>/hlep/ud35b_tb41_res_fix.json, job tb41-res-qwen4ud35-iq3s-fix (read after
+# the first attempt, runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after
+# ud35-tb41-res-fix.
+SUITES["ud35b-tb41-res-fix"] = dict(SUITES["ud35-tb41-res-fix"],
+                                    rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
