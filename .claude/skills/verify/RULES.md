@@ -155,6 +155,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
     `dory2-c7a2009` build), with `--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop` for the
     loop4 row;
   - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
+  - Basalt / Strata probes (engprobe-tb21, diagnostic): Basalt v0.12.0 release archive with the pinned 3.50bpw pack;
+    Strata v0.2.49 from its pinned release folder, `answer_room` off. Strata has no render endpoint: its keep comes from
+    `check_template.py --row strata-qwen4-balanced`; Basalt renders through `/apply-template` (PROVIDER=basalt);
   - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
   - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.
 - **Sampling**: the card's recommended settings, or the server default known and recorded. A row that sets no flags

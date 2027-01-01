@@ -158,7 +158,7 @@ def _post(url: str, body: dict, headers: dict | None = None, timeout: float = 30
 def render(server: str, base_url: str, model: str, effort: str) -> str:
     """The prompt the running server builds for MESSAGES at this effort. base_url is the /v1 endpoint."""
     root = base_url.rstrip("/").removesuffix("/v1")
-    if server == "llama.cpp":
+    if server in ("llama.cpp", "basalt"):
         return _post(f"{root}/apply-template", {"messages": MESSAGES, "tools": TOOLS, "reasoning_effort": effort})["prompt"]
     if server == "vllm":
         toks = _post(f"{root}/tokenize", {"model": model, "messages": MESSAGES, "tools": TOOLS,
@@ -190,7 +190,7 @@ def preflight(server: str | None, base_url: str | None, model: str, router: str 
         print("Reasoning effort: none set (the template's or provider's default); not checked")
         return None
     problems, seen = [], None
-    if base_url and server in ("llama.cpp", "vllm", "tabbyapi"):
+    if base_url and server in ("llama.cpp", "basalt", "vllm", "tabbyapi"):
         try:
             prompt = render(server, base_url, model, effort)
             ok, seen = verdict(prompt, effort)

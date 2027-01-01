@@ -115,4 +115,4 @@ def board(key: str) -> dict:
 
 def repo(env: dict) -> str | None:
     """The Hub repo a run served, from its env."""
-    return next((env[k] for k in ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "MLX_MODEL", "MODEL_ID", "FERMION_REPO") if env.get(k)), None)
+    return next((env[k] for k in ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "MLX_MODEL", "MODEL_ID", "FERMION_REPO", "BASALT_MODEL", "STRATA_MODEL") if env.get(k)), None)

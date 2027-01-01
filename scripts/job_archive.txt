@@ -49,9 +49,12 @@ evals/perceptionbench/run.py
 evals/hle/run.py
 # BENCHMARK=omniscience
 evals/omniscience/run.py
+scripts/serve_basalt.sh
 scripts/serve_fermion.sh
 scripts/serve_llama.sh
 scripts/serve_sglang.sh
+scripts/serve_strata.sh
+scripts/tcp_forward.py
 scripts/serve_tabby.sh
 scripts/serve_vllm.sh
 scripts/regrade_job.sh

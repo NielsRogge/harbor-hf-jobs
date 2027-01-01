@@ -673,6 +673,17 @@ SUITES["rq-probe"] = dict(SUITES["sabi-probe"], rows=[
     for k, s, p in models.rows("qwen4gqx-nvfp4fp8")])
 RQ_PROBE_GATE = True
 RQ_GATED = ("qwen4gqx-nvfp4fp8",)
+# Engine probes (user 2027-01-01 ~20:15: "go ahead with the Basalt and Strata quick test"): Basalt (Muse Glimmer 1.5 STQ
+# 3.50bpw) and Strata (Qwen4-35B-A3B Balanced), new engines (models.yaml basalt-muse15-stq3p50, strata-qwen4-balanced). As
+# the earlier probes: one RTX PRO 6000 job each, bench_openai.py --chat at 1 and 4 requests first (*_PREBENCH_ARGS; the
+# engines have no way to ban the end of sequence on /v1/completions), then the 8 TB 2.1 tasks of sabi-probe with Pi at 4
+# slots, peak GPU memory in the log. Priority, diagnostic: no board or index reads it (runs.SUITE_ROWS has no entry), and
+# no full runs follow without the user. Jobs engprobe-tb21-<row>.
+ENGPROBE_ROWS = ("basalt-muse15-stq3p50", "strata-qwen4-balanced")
+SUITES["engprobe-tb21"] = dict(SUITES["sabi-probe"], rows=[
+    (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
+     + f" {'BASALT' if k.startswith('basalt') else 'STRATA'}_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512", p)
+    for k, s, p in models.rows(*ENGPROBE_ROWS)])
 # Off the queue (user, 2026-12-28 ~12:05: stop adding models; OFF_KEYS below): every RQ_1228 spec and the GQX probe.
 RQ_1228_OFF = (*(k for r in RQ_1228 if r not in RQ_1228_BACK  # qwen4ora-3p5: user 12-31: add Ora 3.5bpw
                  for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5)))),
