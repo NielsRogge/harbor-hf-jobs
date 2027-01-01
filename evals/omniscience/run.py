@@ -203,6 +203,11 @@ def evaluate(args, meta: dict) -> int:
     return missing
 
 
+def revision_tag() -> str:
+    """EXL3 quants of one model are revisions of one repo: without this they would share (and overwrite) a results folder."""
+    return f"__{os.environ['EXL3_REVISION'][:8]}" if os.environ.get("EXL3_REVISION") else ""
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", required=True)
@@ -220,7 +225,7 @@ def main() -> None:
     p.add_argument("--no-upload", action="store_true")
     args = p.parse_args()
     args.model_id = f"{args.model}:{args.provider}" if args.base_url == ROUTER else args.model
-    args.run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + (f"__limit{args.limit}" if args.limit else "")
+    args.run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag() + (f"__limit{args.limit}" if args.limit else "")
     missing = evaluate(args, {"benchmark": "aa-omniscience", "model": args.model, "provider": args.provider, "effort": args.effort,
                               "revision": OMNI[1], "max_tokens": args.max_tokens, "judge": args.judge})
     if missing:

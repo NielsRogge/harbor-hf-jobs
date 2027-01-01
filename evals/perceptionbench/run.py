@@ -203,6 +203,11 @@ def push(api, folder: Path, run: str, message: str) -> None:
             time.sleep(20 * (i + 1))
 
 
+def revision_tag() -> str:
+    """EXL3 quants of one model are revisions of one repo: without this they would share (and overwrite) a results folder."""
+    return f"__{os.environ['EXL3_REVISION'][:8]}" if os.environ.get("EXL3_REVISION") else ""
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", required=True)
@@ -224,7 +229,7 @@ def main() -> None:
     assert hashlib.sha256(template).hexdigest() == JUDGE_PROMPT_SHA256, "the judge prompt changed"
     template = template.decode()
     args.model_id = f"{args.model}:{args.provider}" if args.base_url == ROUTER else args.model
-    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}"
+    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag()
     api, folder = HfApi(), Path("results") / run
     folder.mkdir(parents=True, exist_ok=True)
     api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
