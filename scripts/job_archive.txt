@@ -65,6 +65,8 @@ scripts/bench_openai.py
 scripts/diag_llama.py
 scripts/probe_chat.py
 scripts/gguf_revision.py
+# BENCHMARK=hle with images: the serve scripts check at start that the server reads images
+scripts/vision_check.py
 scripts/puli_credit.py
 # The queue controller job (gpu_queue.py submit) runs gpu_queue.py from this archive
 scripts/gpu_queue.py

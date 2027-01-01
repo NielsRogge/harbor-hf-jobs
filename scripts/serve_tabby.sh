@@ -14,6 +14,8 @@
 #   TABBY_CACHE_MODE KV cache precision (default FP16, as llama.cpp's f16 cache)
 #   TABBY_DRAFT_MODE speculative decoding: disabled (default) | mtp | ngram
 #   TABBY_REF        TabbyAPI commit (default: pinned below)
+#   TABBY_VISION     1: load the model's vision tower (TabbyAPI model.vision) for image input, e.g. for HLE-Diamond;
+#                    unset for agent benchmarks, whose config.yml stays as it was
 #   EXL3_WHEEL       exllamav3 wheel URL (default: the 1.7.4 release wheel pinned below); a row whose quant needs a newer
 #                    ExLlamaV3 sets its own release wheel
 #   EXL3_WHEEL_SHA256  sha256 of EXL3_WHEEL: when set, the wheel is downloaded and checked before it is installed
@@ -100,6 +102,8 @@ if [[ -n "${SERVE_EXPOSED:-}" ]]; then
   HOST=0.0.0.0
   export MODEL_RELAY_UPSTREAM="$HF_JOB_ID--$PORT.hf.jobs"  # the sandboxes' relay reaches the server here
 fi
+VISION_YAML=""
+[[ "${TABBY_VISION:-}" == 1 ]] && VISION_YAML=$'\n  vision: true' && echo "Vision: on (TABBY_VISION=1)"
 cat > "$TABBY/config.yml" <<YAML
 network:
   host: $HOST
@@ -124,7 +128,7 @@ model:
   cache_mode: ${TABBY_CACHE_MODE:-FP16}
   max_batch_size: $PARALLEL
   ngram_ram: true
-  reasoning: true
+  reasoning: true${VISION_YAML}
 draft_model:
   draft_mode: ${TABBY_DRAFT_MODE:-disabled}
 sampling:
@@ -182,6 +186,11 @@ if [[ -n "${TABBY_PREBENCH_ARGS:-}" ]]; then
 fi
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$EXL3_MODEL" PROVIDER=tabbyapi
+# HLE-Diamond with images: stop here if the server doesn't read them (TabbyAPI drops images when the model's vision
+# tower isn't loaded; scripts/vision_check.py).
+if [[ "${BENCHMARK:-}" == hle && -z "${HLE_NO_IMAGES:-}" ]]; then
+  python3 "$REPO_ROOT/scripts/vision_check.py" --url "$MODEL_BASE_URL" --model "$EXL3_MODEL" || exit 1
+fi
 status=0
 if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
   # LLAMA_BENCH_SCRIPT may list several scripts (space-separated), run in turn.
