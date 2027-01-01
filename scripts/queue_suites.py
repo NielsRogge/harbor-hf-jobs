@@ -2317,6 +2317,16 @@ SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].repl
 # submitted right after om-index.
 SUITES["om-index2"] = dict(SUITES["om-index"], rows=[(k, _om(k, s), 1) for k, s, _ in models.rows(
     "nemoflash-mxfp4", "nemoexl3-3p12", "nemoexl3-2p12", "muse15ora-1p9or")])
+# HLE-Diamond pilot (user, 2027-01-01: "Yes please. Also I don't want you to use a text-only version, multimodal models should
+# get rewarded"): does it separate quants of one model, and quants from the API? The first 300 questions of evals/hle/run.py's
+# fixed order, 27% with an image, 1 attempt at top effort, 4 slots, H200 (about 7 GPU-hours per Qwen4 quant, 12-16 for
+# NemoChonk-Nano). Results: private OpenEvals/hle-diamond-results. Not part of the index. Qwen4's --image-*-tokens: see pb-qwen4.
+SUITES["hle-pilot"] = dict(env="BENCHMARK=hle LIMIT=300 JOB_TIMEOUT=24h TRACES_REPO=OpenEvals/hle-diamond-results",
+                           subset=None, priority=False, diagnostic=True,
+                           rows=[(k, s.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200") + (
+                               " GGUF_MMPROJ=mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf" if k.startswith("nemo") else
+                               " GGUF_MMPROJ=mmproj-F16.gguf LLAMA_ARGS=--image-min-tokens|64|--image-max-tokens|16384"), 1)
+                                 for k, s, _ in [*_UD35, *models.rows("nemogsq-iq2xxs-max")]])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
