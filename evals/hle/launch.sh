@@ -10,10 +10,10 @@ NS=${HF_JOBS_NAMESPACE:-huggingface}
 REF=$(git rev-parse --short HEAD)
 SCRIPT_B64=$(git show HEAD:evals/hle/run.py | gzip -9n | base64 -w0)
 
-# model | provider | the model's highest reasoning effort
+# model | provider | the model's highest reasoning effort. Not primeintellect for Qwen4: it cuts answers off at 65,536 tokens.
 MODELS="
 mistralai/NemoChonk-Nano-95B-A7B-Preview|mistral|max
-Qwen/Qwen4-35B-A3B|primeintellect|xhigh
+Qwen/Qwen4-35B-A3B|modal|xhigh
 "
 running=$(hf jobs ps --namespace "$NS" --limit 0 --label hle=1 --json)
 for row in $MODELS; do
@@ -21,6 +21,8 @@ for row in $MODELS; do
   [[ "$model" == *"${ONLY:-}"* ]] || continue
   name="hle-${model#*/}" name=${name//./_}
   if grep -q "\"$name\"" <<<"$running"; then echo "$name is already running"; continue; fi
+  # Inside the command string: `hf jobs run` takes flags it knows (--attempts) even after the image name.
+  args=$(printf '%q ' --model "$model" --provider "$provider" --effort "$effort" --concurrency "${CONCURRENCY:-32}" --limit "${LIMIT:-300}")
   printf '%s ' "$name"
   hf jobs run --detach --quiet --namespace "$NS" --flavor cpu-basic --timeout "${TIMEOUT:-12h}" --name "$name" \
     --label hle=1 --label "git-ref=$REF" --secrets HF_TOKEN \
@@ -28,7 +30,5 @@ for row in $MODELS; do
     --env BENCHMARK=hle --env "MODEL_ID=$model" --env "PROVIDER=$provider" --env "REASONING_EFFORT=$effort" \
     --env AGENT=none --env "N_CONCURRENT=${CONCURRENCY:-32}" \
     ghcr.io/astral-sh/uv:python3.13-bookworm \
-    bash -c 'mkdir -p /work && cd /work && base64 -d <<<"$SCRIPT_B64" | gunzip > run.py && exec uv run run.py "$@"' run \
-    --model "$model" --provider "$provider" --effort "$effort" \
-    --concurrency "${CONCURRENCY:-32}" --limit "${LIMIT:-300}"
+    bash -c "mkdir -p /work && cd /work && base64 -d <<<\"\$SCRIPT_B64\" | gunzip > run.py && exec uv run run.py $args"
 done

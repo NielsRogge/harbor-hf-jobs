@@ -25,6 +25,8 @@ for row in $MODELS; do
   [[ "$model" == *"${ONLY:-}"* ]] || continue
   name="omniscience-${model#*/}" name=${name//./_}
   if grep -q "\"$name\"" <<<"$running"; then echo "$name is already running"; continue; fi
+  # Inside the command string: `hf jobs run` takes flags it knows (--attempts) even after the image name.
+  args=$(printf '%q ' --model "$model" --provider "$provider" --effort "$effort" --attempts "${ATTEMPTS:-3}" --concurrency "${CONCURRENCY:-32}" ${LIMIT:+--limit "$LIMIT"})
   printf '%s ' "$name"
   hf jobs run --detach --quiet --namespace "$NS" --flavor cpu-basic --timeout "${TIMEOUT:-12h}" --name "$name" \
     --label omniscience=1 --label "git-ref=$REF" --secrets HF_TOKEN \
@@ -32,7 +34,5 @@ for row in $MODELS; do
     --env BENCHMARK=omniscience --env "MODEL_ID=$model" --env "PROVIDER=$provider" --env "REASONING_EFFORT=$effort" \
     --env AGENT=none --env "N_ATTEMPTS=${ATTEMPTS:-3}" --env "N_CONCURRENT=${CONCURRENCY:-32}" \
     ghcr.io/astral-sh/uv:python3.13-bookworm \
-    bash -c 'mkdir -p /work && cd /work && base64 -d <<<"$SCRIPT_B64" | gunzip > run.py && exec uv run run.py "$@"' run \
-    --model "$model" --provider "$provider" --effort "$effort" --attempts "${ATTEMPTS:-3}" \
-    --concurrency "${CONCURRENCY:-32}" ${LIMIT:+--limit "$LIMIT"}
+    bash -c "mkdir -p /work && cd /work && base64 -d <<<\"\$SCRIPT_B64\" | gunzip > run.py && exec uv run run.py $args"
 done
