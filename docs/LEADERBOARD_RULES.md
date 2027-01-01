@@ -36,6 +36,14 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   row's per-slot serving context (and `PI_CONTEXT_WINDOW`) where smaller. Runs record it as `pi_max_tokens` in
   `results/<run>.json`; the board gives each run's cap in `tb41_run_max_tokens` (32,768 where the field is missing).
   DeepSWE, TB 2.1 and AutomationBench keep their caps.
+- **TB 4.1 capped-trial reruns** (user 2027-01-01 ~16:15, "I would only do capped-run reruns on Terminal-Bench 4.1 (skip
+  GLM-5.4), no need to do it for DeepSWE and Terminal-Bench 2.1"): for DeepSeek-V4.1-Flash FP8 API max, Qwen4 UD3.5 IQ2_XS,
+  DeepSeek-V4.1-Flash UD-IQ1_S high and GSQ-RCO IQ1_M high, every trial of a 32k attempt the board counts whose session ended
+  on the output cap (a length-cut reply at 32,768) reruns once at 131,072 with that attempt's serving
+  (`capfix-tb41-a<n>-<row>-fix`, `scripts/queue_suites.py` CAPFIX_TB41_TASKS). `scripts/build_tb_json.py` reads the rerun last
+  in attempt n: if it is graded it REPLACES the capped trial for that (attempt, task); if it fails or is ungraded the
+  original 0 stays. No attempt is added. Rows with reruns carry `tb41_capfix` (count replaced, runs, date) and are named in
+  the board's build note. No other row (GLM-5.4 included) and no other benchmark is rerun for the cap.
 - The **TB 4.1 board's whiskers are run-to-run** 95% intervals, computed as v0.3's (user 2027-01-01 ~14:45, "yes,
   switch to run-to-run intervals for TB 4.1"): score ± t × s / √k, k the row's complete attempts (>= 48 of 50 graded), s
   the within-row sd of the per-attempt scores pooled over every TB 4.1 row with 2+ complete attempts (row's own sd when

@@ -159,3 +159,12 @@ User: "ok, raise the output cap to 128k" (after 21 of 147 DSF FP8 API "max" tria
 Keep the setup simple: Pi, 1x time limits, 50 tasks, same concurrency; only the per-call cap goes to 131,072, for TB 4.1
 runs launched from now on (API and local). No reruns of finished runs and no change to DeepSWE, TB 2.1 or AutomationBench
 unless the user decides so. Pending TB 4.1 specs pick it up at the next controller swap. Rule: docs/LEADERBOARD_RULES.md section 1.
+
+### 2027-01-01 ~16:15 UTC: TB 4.1 capped-trial reruns at 128k (user)
+
+User: "I would only do capped-run reruns on Terminal-Bench 4.1 (skip GLM-5.4), no need to do it for DeepSWE and Terminal-Bench
+2.1". Each TB 4.1 trial of a 32k run that ended on the output cap, for the (attempt, task) the board counts, reruns once at
+131,072: DeepSeek-V4.1-Flash FP8 API max (21, paid, $40 cap, CPU jobs launched by hand), Qwen4 UD3.5 IQ2_XS (21),
+DeepSeek-V4.1-Flash UD-IQ1_S high (6) and GSQ-RCO IQ1_M high (14). Not GLM-5.4, no other row, no DeepSWE / TB 2.1. Suites
+capfix-tb41-a<n> / capfix-tb41-api-a<n> (`scripts/queue_suites.py` CAPFIX_TB41_TASKS); a graded rerun replaces its capped trial
+in the same attempt, an ungraded one leaves the original 0. Rule: docs/LEADERBOARD_RULES.md section 1.

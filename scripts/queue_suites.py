@@ -1936,6 +1936,59 @@ COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb
 # launched by hand (cpu-basic orchestrator), never in any controller's submission, as COV3_API_SUITES.
 SUITES["rep3apiink-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, job_prefix="rep3-tb41-pi",
                                     rows=[r for r in SUITES["tb41-pv"]["rows"] if r[0] == "api-inkling"])
+# TB 4.1 output-cap reruns (user 2027-01-01 ~16:15 UTC: "I would only do capped-run reruns on Terminal-Bench 4.1 (skip GLM-5.4),
+# no need to do it for DeepSWE and Terminal-Bench 2.1"). Trials of the 32k runs whose session ended on a length-cut reply (Pi's
+# stopReason "length" at the 32,768 cap; for runs without an archive, a final reply of >= 40k characters with no tool call) rerun
+# once at 131,072 (PI_MAX_TOKENS, the tb41-pi env), for the (attempt, task) the board counts, with the row's serving for that
+# attempt: DeepSeek-V4.1-Flash API max (21), Qwen4 UD3.5 IQ2_XS (21), DeepSeek-V4.1-Flash UD-IQ1_S high (6: its other 10 capped
+# traces are 4 earlier-segment duplicates of the same tasks and 6 in attempt 2, tb41-pv2-dsf-iq1s, 30 of 50 scored, which the
+# board does not count) and GSQ-RCO IQ1_M high (14). Jobs capfix-tb41-a<n>-<row>-fix[-<k>], read by scripts/build_tb_json.py
+# last in attempt <n>: a task the rerun grades REPLACES that attempt's capped trial; an ungraded rerun leaves the original 0.
+# Local rows (capfix-tb41-a<n>): TB 4.1 stage (rules.QUEUE_ORDER "tb41"), not priority, as the tb41-res fix suites, <= 12 tasks
+# per job. The API row (capfix-tb41-api-a<n>, jobs named like the local ones): cpu-basic orchestrators launched by hand, never in
+# any controller's submission (as COV3_API_SUITES); paid, $40 cap. FIX_TASKS = {row: CAPFIX_TB41_TASKS[attempt][row]}.
+CAPFIX_TB41_TASKS = {
+    1: {"api-dsf-max": ("cad-model", "freecad-platform-drawing", "layout-config-recreation", "photonic-waveguide-routing",
+                        "production-planning", "retro-console-soc", "session-window-debug", "vllm-deepseek-streaming"),
+        "qwen4ud35-iq2xs": ("coq-block-bound", "foodstuff-beta-activity", "freecad-spring-clip", "html-js-filter",
+                            "interleaved-vigenere", "ks-solver-cpp", "music-harmony", "ontology-kg-querying",
+                            "photonic-waveguide-routing", "pretrain-shard-corruption", "production-planning",
+                            "protein-autointerp-disulfide", "rs-archive-clone", "satb-audio-transcription", "session-window-debug",
+                            "shadow-relay", "sound-change-cascade", "takens-embedding-lean", "uefi-bootkit", "vf2-speedup-networkx",
+                            "wal-recovery-ordering"),
+        "dsf-iq1s": ("ks-solver-cpp", "music-harmony", "photonic-waveguide-routing", "protein-autointerp-disulfide",
+                     "retro-console-soc", "session-window-debug"),
+        "dsfgsq-iq1m": ("ks-solver-cpp", "photonic-waveguide-routing", "production-planning", "session-window-debug")},
+    2: {"api-dsf-max": ("cad-model", "ks-solver-cpp", "music-harmony", "photonic-waveguide-routing", "pretrain-shard-corruption",
+                        "retro-console-soc", "sglang-qwen-burst"),
+        "dsfgsq-iq1m": ("ks-solver-cpp", "layout-config-recreation", "music-harmony", "photonic-waveguide-routing",
+                        "retro-console-soc", "session-window-debug")},
+    3: {"api-dsf-max": ("cad-model", "freecad-platform-drawing", "interleaved-vigenere", "layout-config-recreation", "music-harmony",
+                        "photonic-waveguide-routing"),
+        "dsfgsq-iq1m": ("music-harmony", "photonic-waveguide-routing", "production-planning", "protein-autointerp-disulfide")}}
+CAPFIX_TB41_DATE = "2027-01-01"
+# Where each (attempt, row) took its serving: the suite of that attempt's job (attempt 1 of the local rows: ud35-tb41-pi, tb41-pv,
+# gap-tb41-pi; attempts 2-3 of dsfgsq-iq1m: rep{2,3}b-tb41-pi; the API row: apitop-tb41-pi, rep{2,3}apitop-tb41-pi).
+_CAPFIX_SRC = {1: {"qwen4ud35-iq2xs": "ud35-tb41-pi", "dsf-iq1s": "tb41-pv", "dsfgsq-iq1m": "gap-tb41-pi",
+                   "api-dsf-max": "apitop-tb41-pi"},
+               2: {"dsfgsq-iq1m": "rep2b-tb41-pi", "api-dsf-max": "rep2apitop-tb41-pi"},
+               3: {"dsfgsq-iq1m": "rep3b-tb41-pi", "api-dsf-max": "rep3apitop-tb41-pi"}}
+CAPFIX_TB41_LOCAL = tuple(f"capfix-tb41-a{_a}" for _a in CAPFIX_TB41_TASKS)
+CAPFIX_TB41_API = tuple(f"capfix-tb41-api-a{_a}" for _a in CAPFIX_TB41_TASKS)
+
+
+def _capfix_row(attempt: int, row: str) -> tuple:
+    return next(r for r in SUITES[_CAPFIX_SRC[attempt][row]]["rows"] if r[0] == row)
+
+
+for _a in CAPFIX_TB41_TASKS:
+    _local = [k for k in CAPFIX_TB41_TASKS[_a] if not k.startswith("api-")]
+    _base = {k: v for k, v in SUITES[_CAPFIX_SRC[_a][_local[0]]].items() if k != "job_prefix"}
+    SUITES[f"capfix-tb41-a{_a}"] = dict(_base, fix=True, fix_prefix=f"capfix-tb41-a{_a}", priority=False, max_part=12,
+                                        rows=[_capfix_row(_a, k) for k in _local])
+    _base = {k: v for k, v in SUITES[_CAPFIX_SRC[_a]["api-dsf-max"]].items() if k != "job_prefix"}
+    SUITES[f"capfix-tb41-api-a{_a}"] = dict(_base, fix=True, fix_prefix=f"capfix-tb41-a{_a}", priority=False, max_part=12,
+                                            rows=[_capfix_row(_a, "api-dsf-max")])
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push

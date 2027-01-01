@@ -49,6 +49,7 @@ from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from scripts.build_leaderboard.models import describe  # noqa: E402
 from scripts.build_leaderboard.runs import BOARDS, COUNTS, first_attempt_runs, queue_rows  # noqa: E402
+from scripts.queue_suites import CAPFIX_TB41_DATE  # noqa: E402
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
@@ -138,11 +139,24 @@ def build(board, running, results: Results | None = None):
         r2runs = index.with_reruns(r2runs)
         reps = [index.with_reruns([y for x in [rep] + [f"{rep}-fix"] + [f"{rep}-fix-{n}" for n in range(1, 6)] if x in have
                                    for y in index.with_segments(x)]) for rep in later]
-        plan.append((r, runs, r2, [x for x in [r2runs] + reps if x], [rep for rep in [r2] + later if rep]))
+        capfix = []
+        if board == "tb41":
+            # 2027-01-01 (user ~16:15): trials of the 32k runs that ended on the output cap rerun at 128k as
+            # capfix-tb41-a<n>-<row>-fix[-<k>] (queue_suites.CAPFIX_TB41_TASKS), read LAST in attempt n, so a task the rerun
+            # grades replaces that attempt's capped trial (last run that graded a task wins); an ungraded rerun leaves the
+            # original. Only an attempt the row already has takes them: never a new attempt.
+            attempts = [runs] + ([r2runs] if r2 else []) + reps
+            for n, att in enumerate(attempts, 1):
+                cf = index.with_reruns([x for x in [f"capfix-tb41-a{n}-{key}-fix"] + [f"capfix-tb41-a{n}-{key}-fix-{k}" for k in range(1, 6)]
+                                        if x in have])
+                if att and cf:
+                    att += cf
+                    capfix += cf
+        plan.append((r, runs, r2, [x for x in [r2runs] + reps if x], [rep for rep in [r2] + later if rep], capfix))
 
-    results.fetch({run for _, runs, _, later, _ in plan if runs for run in runs + [x for a in later for x in a]})
+    results.fetch({run for _, runs, _, later, _, _ in plan if runs for run in runs + [x for a in later for x in a]})
     rows, changes = [], []
-    for r, runs, r2, later, repeat_names in plan:
+    for r, runs, r2, later, repeat_names, capfix in plan:
         if not runs:
             r.update({f"{p}_score": None, f"{p}_scored": 0, f"{p}_total": cfg["total"], f"{p}_runs": [], f"{p}_status": "queued",
                       **{f"{p}_{k}": v for k, v in grading.Row(ids, {}).fields().items()}})
@@ -173,6 +187,13 @@ def build(board, running, results: Results | None = None):
                      tb41_attempt_scores=[round(100 * statistics.mean(a.values()), 1) if len(a) >= cfg["min_scored"] else None
                                           for a in g.attempts],
                      tb41_r2_running=any(x == rep or x.startswith(f"{rep}-fix") for x in running for rep in repeat_names))
+            if capfix:
+                # capped 32k trials replaced by their 128k rerun: (attempt, task) pairs a capfix run graded (grading.rewards)
+                tid = grading.TaskIds(ids)
+                done = {(re.match(r"capfix-tb41-a(\d+)-", x).group(1), tid.resolve(t)) for x in capfix
+                        for t, e in grading.drop_server_errors(x, results.tasks(x)).items() if grading.rewards(e)}
+                r["tb41_capfix"] = {"count": len({d for d in done if d[1]}), "runs": capfix, "date": CAPFIX_TB41_DATE,
+                                    "running": any(x in running for x in capfix)}
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
         r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"
         if ok:
@@ -207,6 +228,11 @@ def build(board, running, results: Results | None = None):
                      "First attempts killed by the 24h job limit have their unscored tasks rerun as tb41-res-<row>-fix[-<n>], and tasks "
                      "a first attempt left unscored (sandbox deaths) as tb41-pv-<row>-fix.")
     if board == "tb41":
+        if fixed := [r["model"] for r in rows if r.get("tb41_capfix")]:
+            build_txt += (f" Trials of the 32k runs that ended on the output cap (a length-cut reply at 32,768) were rerun at 128k "
+                          f"and replace the originals (user {CAPFIX_TB41_DATE}) for {', '.join(fixed)}: each rerun that was graded "
+                          "takes its capped trial's place in the same attempt (tb41_capfix.count per row), an ungraded rerun leaves "
+                          "the original 0; no attempt is added.")
         build_txt += " " + TB41_WHISKERS
         interval_txt = (TB41_INTERVAL if pooled else
                         f"{p}_ci_low/{p}_ci_high: no row has 2 complete attempts yet, so the task-sampling interval ({TASK_INTERVAL}; tb41_ci_kind task).")

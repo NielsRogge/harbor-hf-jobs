@@ -180,6 +180,11 @@ TOP30_EXCEPTIONS = {
     **{f"rep{a}apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2") for a in (2, 3)},
     # Inkling 2 Mini API's TB 4.1 attempt 3 (user 2027-01-01 ~12:15: "run Inkling attempt 3 only"; cap $60). CPU only.
     "rep3apiink-tb41-pi": ("api-inkling",),
+    # TB 4.1 output-cap reruns (user 2027-01-01 ~16:15: "I would only do capped-run reruns on Terminal-Bench 4.1 (skip
+    # GLM-5.4)"; scripts/queue_suites.py CAPFIX_TB41_TASKS): the capped trials of these rows' 32k attempts, once each at 128k.
+    "capfix-tb41-a1": ("qwen4ud35-iq2xs", "dsf-iq1s", "dsfgsq-iq1m"),
+    "capfix-tb41-a2": ("dsfgsq-iq1m",), "capfix-tb41-a3": ("dsfgsq-iq1m",),
+    **{f"capfix-tb41-api-a{a}": ("api-dsf-max",) for a in (1, 2, 3)},  # CPU only
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
