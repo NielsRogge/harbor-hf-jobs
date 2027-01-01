@@ -164,7 +164,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "spr-tb21-pi": set(),
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "c3g-tb21-pi": set(),
+              # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
+              # DeepSWE attempt 1 is 109/113 graded (4 tasks unscored), so it stays off the DeepSWE board and unranked until a fix.
+              "c3g-tb21-pi": {"glm53f-q2kxl"},
               # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
               # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "dory-tb21-pi": set(),
