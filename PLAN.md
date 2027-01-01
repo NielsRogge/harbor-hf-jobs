@@ -34,8 +34,9 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **Newest swap script**: the last one recorded here is `$S/swap_kfx_1231_run.sh` (S = the orchestrator's scratchpad). Two swaps
   since (2027-01-01 08:25 and 13:14) did not record theirs: use the one behind 6b37a6aa and **put its name here**. Build the next
   swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev 6c9179b6): two stop entries,
-  `rep2cov3-tb41-pi__nanb43-bf16v` and `rep3cov3-tb41-pi__dsf-q2kxl-max` (on hold, see To do). Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
+- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev 48c5da64): three stop entries,
+  `rep2cov3-tb41-pi__nanb43-bf16v`, `rep3cov3-tb41-pi__dsf-q2kxl-max` (on hold, see To do) and `rep3apiink-tb41-pi__api-inkling`
+  (cancelled by the user, not to be relaunched). Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
   signing key): adding work means a rebuild and a swap.
 - **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 31 ranked rows, built at
   AutomationBench revision **3bf9d618** (Space 7ccfd0d8). Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6.
@@ -109,6 +110,7 @@ and "I think we can evaluate all top ranked models on Omniscience and potentiall
 ### 2027-01-01 ~12:15 UTC: paid Inkling API run, TB 4.1 attempt 3 (PR #474)
 
 User: "run Inkling attempt 3 only"; spend cap $60. Launched by hand as a CPU job (6b379d05), not by the controller.
+Cancelled ~14:12 (user: "Yes cancel it") under the later-attempt low-score rule: 1 of 29 solved. Don't relaunch it.
 
 ### 2027-01-01 ~13:42 UTC: DeepSeek UD-Q2_K_XL TB 4.1 attempt 3 cancelled, crash loop
 
