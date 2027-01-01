@@ -160,8 +160,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # no DeepSWE attempt, so no index entry).
               "ngq-tb21-pi": {"nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl"},
               # The five Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
-              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "spr-tb21-pi": set(),
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). ornith15-q4km's DeepSWE attempt 1 is published at the 2027-01-01
+              # 12:38 check (spr-deepswe-pi-ornith15-q4km-1..4 + -fix, 112/113 graded); it needs this entry for its DeepSWE row's runs.
+              # Its TB 2.1 row joins that board once spr-tb21-pi-ornith15-q4km ends (the check's board filter keeps unfinished rows off).
+              "spr-tb21-pi": {"ornith15-q4km"},
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
