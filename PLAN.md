@@ -52,8 +52,9 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 
 ## To do
 
-- **DeepSeek UD-Q2_K_XL (max) TB 4.1 attempt 3 is on hold** (`rep3cov3-tb41-pi__dsf-q2kxl-max`): find the cause of the crash loop
-  (note of 2027-01-01 ~13:42), then remove the stop entry so the controller runs it again. Its attempts 1 and 2 go on.
+- **DeepSeek UD-Q2_K_XL (max) TB 4.1 attempt 3 is on hold** (`rep3cov3-tb41-pi__dsf-q2kxl-max`; notes of 2027-01-01 ~13:42 and
+  ~14:05) until the controller runs code with the thread stack shim of `scripts/serve_llama.sh`: then remove the stop entry. Jobs on
+  older code can still hit the crash.
 - **Stop list**: the entry `rep2cov3-tb41-pi__nanb43-bf16v` is in `OFF_KEYS` and out of the live queue, so it can be removed.
 - **Stale result file**: `results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json` lacks vulture-persistent-analysis-cache (0.0 in the run
   archive), which lifts that row's index by about 0.05.
@@ -118,4 +119,13 @@ User: "yes cancel the DeepSeek job if it's still crashing". Job 6b371fd6 (h200x2
   slot); the other logged no request. No assert or CUDA error in the log.
 - Likely, not proven: one retried request that crashes the server each time (Pi resends for ~6 min). Attempts 1 and 2 of the same row
   and image tag had no restart (33 and 31 scored). Earlier b13119 segfaults (archive part 1, 2026-12-28) recovered after a restart.
-- Next step: replay the in-flight conversations of the 4 open trials against the same build.
+- The in-flight conversations were not saved (live sync uploads finished trials only), so they can't be replayed.
+
+### 2027-01-01 ~14:05 UTC: crash reproduced on CPU, llama.cpp tokenizer stack overflow
+
+CPU jobs with the same image (b13119) and this model's tokenizer, made-up text only, no GPU used:
+- One unbroken run of letters, spaces, newlines or "=" in a request overflows the 10 MB thread stack (endless `std::regex` recursion,
+  exit 139): 30,000 characters pass, 35,000 crash. Digits, base64 and prose up to 1,000,000 pass. Known upstream for another
+  tokenizer: ggml-org/llama.cpp#22128.
+- A real llama-server set to DeepSeek's pre-tokenizer (`joyai-llm`) dies the same way; with 512 MB thread stacks it takes 1,000,000.
+- Not proven for job 6b371fd6 itself: its requests are gone. The longest such run in 75 saved traces of this row is 7,812.

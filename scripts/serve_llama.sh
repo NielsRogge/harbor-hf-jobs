@@ -136,11 +136,26 @@ LOG=/tmp/llama-server.log
 # before the first healthy start is fatal. Each restart puts the server log's last
 # LLAMA_CRASH_LOG_LINES lines (default 150) in the job log as LLAMA_CRASH_LOG lines.
 CHILD_PID_FILE=/tmp/llama-server.pid
+# --- thread stack shim ---
+# llama.cpp splits text with std::regex for some tokenizers (DeepSeek's among them), which recurses once per character: one
+# unbroken run of ~35,000 letters, spaces or "=" in a request overflows the 10 MB thread stack and kills the server (exit 139),
+# again at every retry of that request (2027-01-01, rep3cov3-tb41-pi__dsf-q2kxl-max; ggml-org/llama.cpp#22128). Jobs cannot
+# raise `ulimit -s`, so a preloaded constructor gives new threads 512 MB stacks (virtual: only touched pages use memory).
+STACK_SHIM=""
+if printf '%s\n' '#define _GNU_SOURCE' '#include <pthread.h>' \
+  '__attribute__((constructor)) static void big_stacks(void) { pthread_attr_t a; pthread_attr_init(&a);' \
+  'pthread_attr_setstacksize(&a, (size_t)512 << 20); pthread_setattr_default_np(&a); pthread_attr_destroy(&a); }' \
+  | gcc -shared -fPIC -O2 -x c -o /tmp/thread_stack.so - 2>/dev/null; then
+  STACK_SHIM=/tmp/thread_stack.so
+else
+  echo "WARNING: no thread stack shim (gcc missing?): a very long run of one character can crash llama-server"
+fi
+# --- end thread stack shim ---
 supervise_server() {
   local restarts=0 rc
   while :; do
     # shellcheck disable=SC2086
-    "$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
+    LD_PRELOAD="$STACK_SHIM${LD_PRELOAD:+${STACK_SHIM:+:}$LD_PRELOAD}" "$LLAMA_SERVER" -m "$MODEL_FILE" --host "$HOST" --port "$PORT" --alias "$ALIAS" \
       -ngl 999 -np "$PARALLEL" -c $((CTX * PARALLEL)) --jinja --metrics ${DRAFT_ARGS[@]+"${DRAFT_ARGS[@]}"} ${TEMPLATE_ARGS[@]+"${TEMPLATE_ARGS[@]}"} $SAMPLING ${LLAMA_ARGS:-} \
       >>"$LOG" 2>&1 &
     echo $! >"$CHILD_PID_FILE"
