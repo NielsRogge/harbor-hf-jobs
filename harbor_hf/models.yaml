@@ -1791,3 +1791,121 @@
         REASONING_EFFORT: xhigh
         REASONING_HISTORY: keep
         N_CONCURRENT: 4
+
+# ---- llamAmpere AmpInteger+ + SJ-KVaRN 4/4 (v0.9.6.3, commit 5441bb79e50e897de6ece115d5dce69819080bca, CUDA 12.8 sm_120 native) ----
+# Custom Blackwell sm_120 CUDA 12.8 build required (AmpInteger+ GGUF formats do not load on stock llama.cpp).
+# LLAMA_BUILD_REPO points to jakeatx/llamampere-openevals-build.
+# SJ-KVaRN 4/4 (4.28 bpw scalar sealed body, F16 sliding window) is enabled by default on muse-glimmer, nemochonk,
+# qwen4exp, and inkling2_loop in llamAmpere v0.9.6.3; -ctk/-ctv sjkvarn4 -fa on is also passed explicitly below.
+# Note: Muse 12 GB (jakeatx/Muse-Glimmer-1.5-30B-ATX-12GB-GGUF) is held as a commented slot until uploaded.
+# Note: DeepSeek-V4.1-Flash-1214-ATX-AIPlus-GGUF ships DeepSeek-V4.1-Flash-1214-engram-IQ4_NL.gguf_file (needs .gguf
+# rename or GGUF_PLE .gguf_file handling in scripts/serve_llama.sh before adding a live row).
+- env:
+    LLAMA_BUILD_REPO: jakeatx/llamampere-openevals-build
+    LLAMA_BUILD_FILE: llamampere-v0.9.6.3-linux-x86_64-cuda128-sm120-openevals.tgz
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95"
+    LLAMA_ARGS: "-ctk sjkvarn4 -ctv sjkvarn4 -fa on"
+    REASONING_EFFORT: xhigh
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board:
+    name: Muse-Glimmer-1.5-30B ATX
+    org: jakeatx
+    family: Muse-Glimmer-1.5-30B
+    base_model: Muse-Glimmer-1.5-30B
+    deepswe_pi: true
+  rows:
+    # 9.45 GB file (8.00 GB core + 1.43 GB input); chat template sha1 5bd09ac6cd (= official Muse 1.5 template).
+    muse15atx-10gb-compact:
+      env:
+        GGUF_REPO: jakeatx/Muse-Glimmer-1.5-30B-ATX-10GB-Compact-GGUF
+        GGUF_REVISION: 341d076045ffa41c4682e0df894392743f1e3ba2
+        GGUF_QUANT: 10GB-Compact
+      board: {quant: "AmpInt+ 10GB Compact", precision: "2-bit"}
+    # 10.23 GB file (8.79 GB core + 1.43 GB input); chat template sha1 5bd09ac6cd.
+    muse15atx-10gb-quality:
+      env:
+        GGUF_REPO: jakeatx/Muse-Glimmer-1.5-30B-ATX-10GB-Quality-GGUF
+        GGUF_REVISION: 2a048199dd27ab0bc72c420cf4921b2ccbb1cacf
+        GGUF_QUANT: 10GB-Quality
+      board: {quant: "AmpInt+ 10GB Quality", precision: "2-bit"}
+    # Ready slot once jakeatx/Muse-Glimmer-1.5-30B-ATX-12GB-GGUF is published:
+    # muse15atx-12gb:
+    #   env:
+    #     GGUF_REPO: jakeatx/Muse-Glimmer-1.5-30B-ATX-12GB-GGUF
+    #     GGUF_REVISION: <pin-40-char-sha>
+    #     GGUF_QUANT: 12GB
+    #   board: {quant: "AmpInt+ 12GB", precision: "3-bit"}
+    # 19.80 GB file (17.10 GB core + 2.69 GB input); chat template sha1 5bd09ac6cd.
+    muse15atx-5bpw:
+      env:
+        GGUF_REPO: jakeatx/Muse-Glimmer-1.5-30B-ATX-24GB-5.0bpw-GGUF
+        GGUF_REVISION: aab2a7d4135c4385e8ff879c4531305f9c5c7a8a
+        GGUF_QUANT: AI5-5.0bpw
+      board: {quant: "AmpInt+ AI5 5.0bpw", precision: "5-bit"}
+
+- rows:
+    # 44.34 GB file (43.47 GB core + 0.86 GB input); chat template sha1 b85f02b97c (MODEL_SETTINGS/THINK markers).
+    nemo-atx-ai4:
+      env:
+        GGUF_REPO: jakeatx/Mistral-5-Nano-95B-A7B-ATX-AI4-GGUF
+        GGUF_REVISION: 35a024808e950e4a267f3fd867904596a29ae426
+        GGUF_QUANT: AI4-3.56bpw
+        LLAMA_BUILD_REPO: jakeatx/llamampere-openevals-build
+        LLAMA_BUILD_FILE: llamampere-v0.9.6.3-linux-x86_64-cuda128-sm120-openevals.tgz
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --min-p 0.005"
+        LLAMA_ARGS: "-ctk sjkvarn4 -ctv sjkvarn4 -fa on"
+        REASONING_EFFORT: max
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board:
+        name: NemoChonk-Nano-95B-A7B ATX
+        org: jakeatx
+        family: NemoChonk-Nano-95B-A7B
+        base_model: NemoChonk-Nano-95B-A7B
+        quant: "AmpInt+ AI4 3.56bpw"
+        precision: "4-bit"
+        deepswe_pi: true
+    # 14.33 GB file (13.82 GB core + 0.49 GB input); chat template sha1 2343d02558 (Thinking effort level marker).
+    inkling2-atx-4p4:
+      env:
+        GGUF_REPO: jakeatx/Inkling-2-Mini-ATX-24GB-4.4bpw-GGUF
+        GGUF_REVISION: 30101dc1776a2e29c87aae14e47d56e4a8ee2246
+        GGUF_QUANT: 24GB-4.4bpw
+        LLAMA_BUILD_REPO: jakeatx/llamampere-openevals-build
+        LLAMA_BUILD_FILE: llamampere-v0.9.6.3-linux-x86_64-cuda128-sm120-openevals.tgz
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0"
+        LLAMA_ARGS: "-ctk sjkvarn4 -ctv sjkvarn4 -fa on"
+        REASONING_EFFORT: xhigh
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board:
+        name: Inkling 2 Mini ATX
+        org: jakeatx
+        family: Inkling 2 Mini
+        base_model: Inkling 2 Mini
+        quant: "AmpInt+ 4.4bpw"
+        precision: "4-bit"
+        deepswe_pi: true
+    # 20.47 GB file (19.92 GB core + 0.54 GB input); chat template sha1 475a3f0b29 (Qwen4 template, preserve_thinking).
+    qwen4-atx-4p6:
+      env:
+        GGUF_REPO: jakeatx/Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF
+        GGUF_REVISION: 2d760a80bc47e4dbbd47936dc268722a4a4fc822
+        GGUF_QUANT: 24GB-4.6bpw
+        GGUF_PLE_REPO: jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
+        GGUF_PLE: qwen4_ple_q8_0.gguf
+        LLAMA_BUILD_REPO: jakeatx/llamampere-openevals-build
+        LLAMA_BUILD_FILE: llamampere-v0.9.6.3-linux-x86_64-cuda128-sm120-openevals.tgz
+        LLAMA_ARGS: "-ctk sjkvarn4 -ctv sjkvarn4 -fa on"
+        REASONING_EFFORT: xhigh
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board:
+        name: Qwen4 ATX
+        org: jakeatx
+        family: Qwen4-35B-A3B
+        base_model: Qwen4-35B-A3B
+        quant: "AmpInt+ 4.6bpw"
+        precision: "4-bit"
+        deepswe_pi: true

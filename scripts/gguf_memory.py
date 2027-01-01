@@ -65,6 +65,11 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
   glm-5.3-flash    GLM-5.3-Flash (glm5-next GGUF header): 12 of 46 layers MLA (11 + the MTP layer, counted to be safe), K-only
                    latent 512 f16 (no RoPE dims) + 128 f16 indexer keys: 15 KiB/token (4.03 GB at 262k), + the KDA state of
                    the 34 linear layers (64 heads x 128 x 128 f32 + conv, ~0.15 GB)
+  llamAmpere SJ-KVaRN 4/4 presets (4.28 bpw scalar sealed body + F16 sliding window / adaptive Q8_0 tail):
+  muse-glimmer-30b-sjkvarn4   13 global layers + 39 F16 SWA layers (4,096 cells): measured 1,118.39 MiB (1.17 GB) at -c 262144 -np 1 on RTX 5090 sm_120
+  nemochonk-nano-95b-sjkvarn4 9 attention layers (8 trunk + 1 MTP) x 1 KV head x 256 x 2 x 4.28/8 B/tok + indexer/state (analytical)
+  qwen4-35b-a3b-sjkvarn4      10 full-attn layers x 2 KV heads x 256 x 2 x 4.28/8 B/tok + indexer keys + DeltaNet state (analytical)
+  inkling-2-mini-sjkvarn4     8 global slots + 48 F16 SWA slots (3,072 cells) + 3.66 MiB RS: measured 2,948.59 MiB (3.09 GB) at -c 262144 -np 1 on RTX 5090 sm_120
 The qwen4, flash-next and inkling presets match llama-fit-params b13638 (Space discussion 83). For a new base model, check the
 preset the same way: its context figure at `-c 262144 -np 1`, on a sparse file with the GGUF's header, needs no weights.
 Use --kv-gb to give the KV cache directly for other models.
@@ -99,6 +104,12 @@ KV_PRESETS = {
     "ling-3.0-tiny": (6 * 576 * 2, 18 * (16 * 128 * 128 * 4 + 3 * 3 * 2048 * 4)),
     "nemotron-cascade-3": (6 * 2 * 128 * 2 * 2, 23 * (4096 * 128 * 4 + 3 * (4096 + 2 * 8 * 128) * 4)),
     "glm-5.3-flash": (12 * (512 * 2 + 128 * 2), 34 * (64 * 128 * 128 * 4 + 3 * 3 * 64 * 128 * 4)),
+    # llamAmpere SJ-KVaRN 4/4 (4.28 bpw sealed body + F16 SWA + adaptive q8_0 tail/sink).
+    # muse-glimmer-30b-sjkvarn4 and inkling-2-mini-sjkvarn4 pinned to measured -c 262144 -np 1 logs on RTX 5090 sm_120.
+    "muse-glimmer-30b-sjkvarn4": (int(13 * 2 * 128 * 2 * 4.28 / 8), 239_480_000),
+    "nemochonk-nano-95b-sjkvarn4": (int(9 * 1 * 256 * 2 * 4.28 / 8) + 9 * 4 * 128, 80_000_000),
+    "qwen4-35b-a3b-sjkvarn4": (int(10 * 2 * 256 * 2 * 4.28 / 8) + 10 * 512, 110_000_000),
+    "inkling-2-mini-sjkvarn4": (int(8 * 8 * 128 * 2 * 4.28 / 8), 794_130_000),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}
