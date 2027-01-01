@@ -2304,7 +2304,15 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep2cov3-tb41-pi__nanb43-bf16v",
             # user 2026-12-31 ~22:30: "stop the Gemma QAT DeepSWE run": its attempt 1 is off above (ngq-deepswe-pi); its attempts 2-3
             # (cov3a), deferred until now (DEFER_KEYS), could still launch onto idle H200s, so they are off too (2027-01-01 ~14:00).
-            *(f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for a in (2, 3) for i in (1, 2, 3, 4)))
+            *(f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for a in (2, 3) for i in (1, 2, 3, 4)),
+            # stop-list keys (user 2027-01-01 ~14:05: "Just set a score of 0 for those small models, no point in running them on
+            # the entire DeepSWE if you think they'll end up with 0"): MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M and
+            # Ling-3.0-tiny Q6_K, small models whose DeepSWE attempt 1 the small-model exemption kept running at about 0%. Every
+            # DeepSWE spec of theirs (attempt 1 and the cov3a attempts 2-3) is off for good; the running attempt-1 parts were
+            # cancelled (results kept) and the rows' remaining DeepSWE tasks count 0 (runs.DEEPSWE_UNGRADED_AS_FAILED). Their TB
+            # 2.1, AutomationBench and TB 4.1 specs continue.
+            *(f"{s}-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+              for s in ("spr", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours

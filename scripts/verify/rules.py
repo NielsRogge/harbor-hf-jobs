@@ -273,6 +273,8 @@ OFF_ROWS = {
 OFF_KEYS_EXTRA = {
     r"^ora-puli-(tb21|deepswe)-pi__puli30b": "Loyal-Puli-30B later revision (No Anthropic Licence): never relaunch",
     r"^n2-deepswe-pi__": "Neutrino-2 DeepSWE stopped by the user (2026-12-27 09:20)",
+    # user 2027-01-01 ~14:05 ("Just set a score of 0 for those small models"): DeepSWE stopped, scored 0 for the rest
+    r"^(spr|rep2cov3|rep3cov3)-deepswe-pi__(minicpm5-q4km|sparkx26-q4km|ling3t-q6k)-": "DeepSWE stopped and set to 0 by the user (2027-01-01 ~14:05)",
     r"^ab-top30__": "AutomationBench runs with Pi only (ab-pi-top30); auto-bench is off (user 2026-12-26 11:01)",
     # AtomicChat's unedited Hy4.1 GGUF and AngelSlim's on b13681: comparison probes (hy41ac-probe) only (2026-12-27 ~21:15)
     r"^(?!hy41ac-probe__).+__hy41(ac|agb)-": "Hy4.1 b13681 comparison rows: probe only, full runs need the user (2026-12-27)",
