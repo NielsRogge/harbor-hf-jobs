@@ -153,7 +153,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "nfg-tb21-pi": {"gemma426-q4kxl", "nemoflash-mxfp4"},
               # NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, queued 2026-12-31 after their probes (user
               # ~13:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "ngq-tb21-pi": set(),
+              # nemoexl3-2p12 and nemoexl3-3p12 published at the 2027-01-01 03:38 check: DeepSWE attempt 1 110/113 and 111/113
+              # graded (ngq-deepswe-pi-nemoexl3-<row>-1..4), TB 2.1 attempt 1 complete (ngq-tb21-pi-nemoexl3-<row>, ended 01:30 and
+              # 03:30). gemma426qat-q4kxl (DeepSWE attempt 1 stopped by the user: no index entry) joins the TB boards once its TB 2.1 ends.
+              "ngq-tb21-pi": {"nemoexl3-2p12", "nemoexl3-3p12"},
               # The five Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
               # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "spr-tb21-pi": set(),

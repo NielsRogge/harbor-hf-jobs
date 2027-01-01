@@ -124,7 +124,7 @@ class NgqSuitesTest(unittest.TestCase):
 class NgqBoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("ngq-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["ngq-tb21-pi"], set())  # on the board once a check publishes them
+        self.assertEqual(runs.SUITE_ROWS["ngq-tb21-pi"], {"nemoexl3-2p12", "nemoexl3-3p12"})  # published 2027-01-01 03:38
         self.assertIn("ngq-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", QAT, f"ngq-tb21-pi-{QAT}")[:2],
                          [f"ngq-tb21-pi-{QAT}", f"ngq-tb21-pi-{QAT}-fix"])
