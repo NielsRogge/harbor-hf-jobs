@@ -2549,10 +2549,32 @@ HLE_MUSE_ROWS = ("muse15ora-2p5v2", "muse15gsq-iq3s", "muse15ac-gsqiq2xxss")
 HLE_MUSE_BUILD = "LLAMA_BUILD_REPO=OpenEvals/llama-cpp-b13681-build LLAMA_BUILD_FILE=llama-server-b13681-1d113fe-sm80-90-120.tgz"
 SUITES["hle-index-fix"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} {HLE_MUSE_BUILD}", 1) for k, s, _ in SUITES["hle-index"]["rows"]
                                                           if k in HLE_MUSE_ROWS])
+# Held: hy41acu-adq5q4's HLE attempts 2-3 (coordinator, 2027-01-01 ~22:55). Its attempt 1 (hle-index, job 6b381735, stop-listed and
+# cancelled) lost 17 of its first 20 answers to "Context size has been exceeded" (all 8 tries, at the start of each request) and
+# 2+ image questions to "failed to process mtmd chunk". Its per-slot context is not the cause: hy_v4_flash runs one unified KV
+# pool (4 x 262144 = 1048576 tokens) and 4 requests of <= 131072 new tokens plus a short prompt fit in it; the same GGUF answered
+# 900 text-only Omniscience questions at 12 slots without this error. Suspect: the ISTA-DASLab projector with concurrent image
+# requests on the unified cache under b13681. hle-probe (below) tests that; no repeat is built until it is solved.
+HLE_REP_HELD = ("hy41acu-adq5q4",)
 HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2", "hle-index-fix") for k, s, _ in SUITES[suite]["rows"]
-                if suite == "hle-index-fix" or k not in HLE_MUSE_ROWS]
+                if (suite == "hle-index-fix" or k not in HLE_MUSE_ROWS) and k not in HLE_REP_HELD]
 for _a in (2, 3):
     SUITES[f"hle-rep{_a}"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} HLE_ATTEMPT={_a}", 1) for k, s in HLE_REP_ROWS])
+# hle-probe (coordinator, 2027-01-01 ~22:55; diagnostic, no board reads it): hy41acu-adq5q4's HLE failure above, on its attempt-1
+# settings (b13681, same GGUF, flavor and max tokens) with one change each, in their own results folders (HLE_RUN_TAG: <run>__<tag>),
+# so they neither resume from nor overwrite a real attempt. -mm1: the projector at 1 slot and 1 request, the first 20 questions of
+# the fixed order (the failed job's first 20; ~5 are image questions, 27% of the set). -txt4: 4 slots and 4 requests as before, without the
+# projector, text questions only (the first 10; their ~3 image questions are not sent). Production concurrency of no row changes.
+def _hle_probe(settings: str, drop: tuple[str, ...], add: str) -> str:
+    return " ".join([t for t in settings.split() if t.split("=", 1)[0] not in drop] + add.split())
+
+
+_HY = dict((k, s) for k, s, _ in SUITES["hle-index"]["rows"])["hy41acu-adq5q4"]
+_MM = ("GGUF_MMPROJ", "GGUF_MMPROJ_REPO", "GGUF_MMPROJ_REVISION")
+SUITES["hle-probe"] = dict(SUITES["hle-pilot"], priority=True, diagnostic=True, env=_hle_probe(SUITES["hle-pilot"]["env"], ("LIMIT",), ""), rows=[
+    ("hy41acu-adq5q4-mm1", _hle_probe(_HY, ("N_CONCURRENT",), "N_CONCURRENT=1 LLAMA_PARALLEL=1 LIMIT=20 HLE_RUN_TAG=probe-mm1"), 1),
+    ("hy41acu-adq5q4-txt4", _hle_probe(_HY, _MM, "HLE_NO_IMAGES=1 LIMIT=10 HLE_RUN_TAG=probe-txt4"), 1),
+])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
