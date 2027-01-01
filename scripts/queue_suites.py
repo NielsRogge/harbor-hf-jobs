@@ -20,8 +20,12 @@ ROWS: list[tuple[str, str, int]] = models.rows(
 SUITES = {
     "deepswe40-pi": dict(env="BENCHMARK=deep-swe AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=2.5 JOB_TIMEOUT=24h "
                              "TRACES_REPO=OpenEvals/deep-swe-harbor-traces", subset="deep-swe-40.txt"),
+    # PI_MAX_TOKENS: Pi's output cap per model call, 131072 for every TB 4.1 spec built from 2027-01-01 (user, ~15:50 UTC:
+    # "ok, raise the output cap to 128k"; 21 of 147 DSF API "max" trials had ended on length-cut replies at 32768, the
+    # default every other benchmark keeps). Every TB 4.1 suite below copies this env; scripts/queue_build.py fits the
+    # value to the row's per-slot serving context (fit_pi_max_tokens).
     "tb41-pi": dict(env="BENCHMARK=terminal-bench TB_REVISION=v4.1.0 AGENT=pi N_ATTEMPTS=1 TIMEOUT_MULTIPLIER=1.0 "
-                        "JOB_TIMEOUT=24h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces",
+                        "JOB_TIMEOUT=24h TRACES_REPO=OpenEvals/terminal-bench-harbor-traces PI_MAX_TOKENS=131072",
                     subset="terminal-bench-4.1-50.txt"),
 }
 # Pi context-window A/B (PLAN.md): the same model, tasks and slots, only the window changes.

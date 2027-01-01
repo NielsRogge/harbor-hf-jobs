@@ -102,6 +102,9 @@ def running_jobs():
     return names
 
 
+PI_DEFAULT_MAX_TOKENS = 32768  # Pi's output cap per call before TB 4.1 set PI_MAX_TOKENS (harbor_hf/run.py default)
+
+
 def build(board, running, results: Results | None = None):
     cfg, p = BOARDS[board], board
     prof = benchmark.load(cfg["benchmark"])
@@ -162,6 +165,8 @@ def build(board, running, results: Results | None = None):
         if board == "tb41":
             r2n = sum(1 for rw in g.per_task.values() if len(rw) > 1)
             r3n = sum(1 for rw in g.per_task.values() if len(rw) > 2)
+            # Pi's output cap per model call of each run (results/<run>.json pi_max_tokens; runs before 2027-01-01 have none: 32768)
+            r["tb41_run_max_tokens"] = {x: results.field(x, "pi_max_tokens", PI_DEFAULT_MAX_TOKENS) for x in r[f"{p}_runs"]}
             r.update(tb41_attempts=max([1] + [len(rw) for rw in g.per_task.values()]), tb41_scored_r1=len(first_scores),
                      tb41_scored_r2=r2n, tb41_scored_r3=r3n,
                      # per attempt: mean over the tasks it graded x100, None under min_scored (not complete: not counted)
@@ -190,7 +195,8 @@ def build(board, running, results: Results | None = None):
     else:
         build_txt = ("Terminal-Bench 4.1 (harborframework/terminal-bench v4.1.0), a fixed 50-task subset "
                      "(harbor_hf/benchmarks/subsets/terminal-bench-4.1-50.txt), Pi 1.10.0 harness, 262,144-token context, 1x time "
-                     "limits. Up to three attempts per task (tb41-pv-<row>, tb41-pv2-<row> or rep2-tb41-pi-<row>, and rep3-tb41-pi-<row>): "
+                     "limits. Up to 131,072 output tokens per model call for runs launched from 2027-01-01 (fewer where a row's "
+                     "per-slot serving context is smaller); earlier attempts used 32,768 (tb41_run_max_tokens gives each run's cap). Up to three attempts per task (tb41-pv-<row>, tb41-pv2-<row> or rep2-tb41-pi-<row>, and rep3-tb41-pi-<row>): "
                      "per task the mean reward over its finished attempts (1-3; tb41_attempts is the most any task has), then the mean over the row's graded tasks x100 "
                      f"(tb41_graded_tasks of 50). {COUNTS} A row is published once its first attempt is done (at least 48 of 50 tasks scored, job "
                      "finished; before that tb41_score is null and tb41_status running, or incomplete for a finished first attempt "

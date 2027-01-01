@@ -143,3 +143,10 @@ User: "yes, switch to run-to-run intervals for TB 4.1". `scripts/build_tb_json.p
 (pooled over TB 4.1 rows with 2+ complete attempts; 1-attempt rows use k = 1, as in the index) and keeps the task-sampling one
 in `tb41_task_ci_*`. The page text needs `python3 scripts/space_tb41_run_ci.py patch index.html methodology.html` applied
 once at a publish (idempotent). Rule: docs/LEADERBOARD_RULES.md section 1.
+
+### 2027-01-01 ~15:50 UTC: TB 4.1 output cap 128k per call (user)
+
+User: "ok, raise the output cap to 128k" (after 21 of 147 DSF FP8 API "max" trials ended on 4 length-cut replies at 32,768).
+Keep the setup simple: Pi, 1x time limits, 50 tasks, same concurrency; only the per-call cap goes to 131,072, for TB 4.1
+runs launched from now on (API and local). No reruns of finished runs and no change to DeepSWE, TB 2.1 or AutomationBench
+unless the user decides so. Pending TB 4.1 specs pick it up at the next controller swap. Rule: docs/LEADERBOARD_RULES.md section 1.

@@ -29,6 +29,13 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   TB 2.1 >= 20% (2026-12-25 20:10). Every row shown by default gets **3 attempts** at its top effort (user 2026-12-30
   ~22:15, "Yes, queue it all"; until then 2 attempts), like DeepSWE, TB 2.1 and AutomationBench; rows deferred by the
   low-score rule (section 8) stay excluded.
+- **TB 4.1 output cap: 131,072 tokens per model call** for every TB 4.1 run launched from 2027-01-01 (user 2027-01-01
+  ~15:50, "ok, raise the output cap to 128k"; earlier attempts used Pi's default 32,768, and finished runs are not rerun
+  for it). Only the cap changes: Pi, 1x time limits, the 50 tasks and concurrency stay. `PI_MAX_TOKENS=131072` in the
+  `tb41-pi` suite env (copied by every TB 4.1 suite); `scripts/queue_build.py` `fit_pi_max_tokens()` lowers it to a local
+  row's per-slot serving context (and `PI_CONTEXT_WINDOW`) where smaller. Runs record it as `pi_max_tokens` in
+  `results/<run>.json`; the board gives each run's cap in `tb41_run_max_tokens` (32,768 where the field is missing).
+  DeepSWE, TB 2.1 and AutomationBench keep their caps.
 - The **TB 4.1 board's whiskers are run-to-run** 95% intervals, computed as v0.3's (user 2027-01-01 ~14:45, "yes,
   switch to run-to-run intervals for TB 4.1"): score ± t × s / √k, k the row's complete attempts (>= 48 of 50 graded), s
   the within-row sd of the per-attempt scores pooled over every TB 4.1 row with 2+ complete attempts (row's own sd when
