@@ -29,6 +29,14 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   TB 2.1 >= 20% (2026-12-25 20:10). Every row shown by default gets **3 attempts** at its top effort (user 2026-12-30
   ~22:15, "Yes, queue it all"; until then 2 attempts), like DeepSWE, TB 2.1 and AutomationBench; rows deferred by the
   low-score rule (section 8) stay excluded.
+- The **TB 4.1 board's whiskers are run-to-run** 95% intervals, computed as v0.3's (user 2027-01-01 ~14:45, "yes,
+  switch to run-to-run intervals for TB 4.1"): score ± t × s / √k, k the row's complete attempts (>= 48 of 50 graded), s
+  the within-row sd of the per-attempt scores pooled over every TB 4.1 row with 2+ complete attempts (row's own sd when
+  3+ attempts and significantly noisier). As in the index, a 1-attempt row uses the pooled s with k = 1 (wider
+  whiskers), not the task interval. The task-sampling interval stays in `tb41_task_ci_low/high` and the hover card;
+  `tb41_ci_kind` says which one `tb41_ci_*` is ("task" only while no row has 2 complete attempts). Code:
+  `scripts/build_tb_json.py` `run_to_run()`; page text: `scripts/space_tb41_run_ci.py`. The TB 2.1 board keeps
+  task-sampling whiskers.
 - API rows are references: ranked and drawn grey, never a GPU run, never dropped by the keep rule (a lower-effort API row
   is hidden like any other, section 3).
 
