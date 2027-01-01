@@ -335,6 +335,14 @@ class RelayLink(unittest.TestCase):
         self.assertEqual(seen["body"]["messages"][1]["reasoning_content"], "thought A")
         self.assertEqual(seen["auth"], "Bearer none")  # no HF token to a local upstream
 
+    def test_in_sandbox_script_loads_on_old_python(self):
+        # It runs on the task image's Python: qemu-startup's rejects an evaluated `bytes | None` hint.
+        import ast
+
+        tree = ast.parse((REPO / "harbor_hf" / "ws_link_server.py").read_text(), feature_version=(3, 8))
+        self.assertTrue(any(isinstance(n, ast.ImportFrom) and n.module == "__future__"
+                            and any(x.name == "annotations" for x in n.names) for n in tree.body))
+
     def test_wrong_key_refused(self):
         import websockets
         from harbor_hf import ws_link
