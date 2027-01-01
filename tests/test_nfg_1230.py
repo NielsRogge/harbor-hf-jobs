@@ -68,7 +68,7 @@ class NfgRowsTest(unittest.TestCase):
 
     def test_boards_gated(self):
         self.assertIn("nfg-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["nfg-tb21-pi"], {"gemma426-q4kxl"})  # gemma426 published 2026-12-31 12:38
+        self.assertEqual(runs.SUITE_ROWS["nfg-tb21-pi"], {"gemma426-q4kxl", "nemoflash-mxfp4"})  # gemma426 12-31 12:38, nemoflash 01-01 00:38
         self.assertIn("nfg-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
 
     def test_kv_presets(self):
