@@ -31,6 +31,8 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   low-score rule (section 8) stay excluded.
 - API rows are references: ranked and drawn grey, never a GPU run, never dropped by the keep rule (a lower-effort API row
   is hidden like any other, section 3).
+  They are off by default in every chart and the table, and come back through the run menus (user 2027-01-01, "toggle off API
+  runs by default in the filters"; `scripts/space_api_off.py`).
 
 ## 2. Inclusion: charts and index
 
