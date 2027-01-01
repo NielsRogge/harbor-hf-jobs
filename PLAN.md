@@ -136,3 +136,10 @@ CPU jobs with the same image (b13119) and this model's tokenizer, made-up text o
   tokenizer: ggml-org/llama.cpp#22128.
 - A real llama-server set to DeepSeek's pre-tokenizer (`joyai-llm`) dies the same way; with 512 MB thread stacks it takes 1,000,000.
 - Not proven for job 6b371fd6 itself: its requests are gone. The longest such run in 75 saved traces of this row is 7,812.
+
+### 2027-01-01 ~14:45 UTC: TB 4.1 board whiskers are run-to-run (user)
+
+User: "yes, switch to run-to-run intervals for TB 4.1". `scripts/build_tb_json.py` now writes v0.3's run-to-run interval
+(pooled over TB 4.1 rows with 2+ complete attempts; 1-attempt rows use k = 1, as in the index) and keeps the task-sampling one
+in `tb41_task_ci_*`. The page text needs `python3 scripts/space_tb41_run_ci.py patch index.html methodology.html` applied
+once at a publish (idempotent). Rule: docs/LEADERBOARD_RULES.md section 1.
