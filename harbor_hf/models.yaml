@@ -1113,6 +1113,13 @@
     # Min. memory (scripts/gguf_memory.py, 262k, v2): 15.18 GB core: min_vram_gb 23.5, min_unified_gb 35.3 (11.81 GB input
     # tensors), experts_gb 13.12. 4 slots x 262k: ~43.8 GB, one RTX PRO 6000.
     qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: fda3c7a71e2b4539cee8cc3146a722965e707c29, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
+    # Space request #68, v2 (user, 2027-01-01 ~20:30: "yes, add Ora's v2 2.6bpw as a new row"): the v2 2.6bpw file (cb1a4903,
+    # 2026-12-31 10:40; first shard sha256 21368f09, 11.87 GB, + the same 11.52 GB n-gram shard 419b9385, kept in system RAM),
+    # pinned at the head fda3c7a7 (plots only since cb1a4903) as qwen4ora-3p5. A row of its own: qwen4ora-2p6 keeps v1. Served
+    # exactly as qwen4ora-3p5 (image llama.cpp, template sha1 475a3f0b, serve_llama sampling = the card's, xhigh, keep). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py, 262k, v2): 11.57 GB core: min_vram_gb 19.9, min_unified_gb 31.7 (11.81 GB input
+    # tensors). 4 slots x 262k: ~40 GB, one RTX PRO 6000.
+    qwen4ora-2p6v2: {env: {GGUF_QUANT: Ora-2.6bpw, GGUF_REVISION: fda3c7a71e2b4539cee8cc3146a722965e707c29, REASONING_EFFORT: xhigh}, board: {quant: 2.6bpw v2, precision: 2-bit}}
 
 # User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
 - env:

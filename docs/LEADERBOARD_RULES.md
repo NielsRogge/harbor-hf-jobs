@@ -213,7 +213,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   2026-12-31 ~15:15; their attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`; then NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4
   loops, `dory-*`, user 2026-12-31 ~14:50; its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`; then Ora's Qwen4-35B-A3B
   3.5bpw v2 GGUF, `o35-*`, user 2026-12-31 ~17:45 ("add Ora 3.5bpw only"; the one 2026-12-28 request row switched back on,
-  the other five stay off); its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`)
+  the other five stay off); its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`; then Ora's Qwen4-35B-A3B 2.6bpw v2 GGUF as
+  a new row, `o26-*`, user 2027-01-01 ~20:30 ("add Ora's v2 2.6bpw as a new row"); its attempts 2-3 and TB 4.1 are in
+  `cov3a` / `cov3b`)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows

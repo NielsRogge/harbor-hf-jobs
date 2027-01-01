@@ -103,6 +103,10 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   from the 2026-12-28 request rows (`queue_suites.RQ_1228_BACK`; the other five stay off), in `rules.NFG_ROWS`:
   AutomationBench attempt 1 (`ab-pi-o35`) is approved while unranked; its first attempts (`o35-*`) are in tier `nfg` after
   the dory suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
+  Exception (user request, 2027-01-01 ~20:30: "yes, add Ora's v2 2.6bpw as a new row"): Ora's Qwen4 2.6bpw v2 GGUF
+  (`qwen4ora-2p6v2`, pinned at fda3c7a7 and served exactly as `qwen4ora-3p5`; `qwen4ora-2p6` keeps v1), in `rules.NFG_ROWS`:
+  probe `o26-probe`; AutomationBench attempt 1 (`ab-pi-o26`) is approved while unranked; its first attempts (`o26-*`) are in
+  tier `nfg` after the o35 suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

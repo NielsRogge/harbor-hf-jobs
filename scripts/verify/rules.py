@@ -74,7 +74,8 @@ COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gs
                  "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
                  "cascade3-lfq4kxl", "glm53f-q2kxl",  # these two: user 2026-12-31 ~15:15
                  "dory2-4b-bf16-loop4",  # user 2026-12-31 ~14:50
-                 "qwen4ora-3p5")  # user 2026-12-31 ~17:45: "add Ora 3.5bpw only"
+                 "qwen4ora-3p5",  # user 2026-12-31 ~17:45: "add Ora 3.5bpw only"
+                 "qwen4ora-2p6v2")  # user 2027-01-01 ~20:30: "add Ora's v2 2.6bpw as a new row"
 COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
@@ -242,6 +243,11 @@ NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory")
 # attempt 1 (ab-pi-o35) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({"qwen4ora-3p5": "new row: user request 2026-12-31 ~17:45"})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35")
+# And one after the o35 suites (user, 2027-01-01 ~20:30: "yes, add Ora's v2 2.6bpw as a new row"; scripts/queue_suites.py
+# O26_ROWS): Ora's Qwen4 2.6bpw v2 GGUF, served as qwen4ora-3p5. Its AutomationBench attempt 1 (ab-pi-o26) is user-approved
+# while it is unranked (2.2), as ab-pi-nfg's.
+NFG_ROWS.update({"qwen4ora-2p6v2": "new row: user request 2027-01-01 ~20:30"})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35", "ab-pi-o26")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -306,7 +312,7 @@ _TOP10_0101 = ("(dsf-q2kxl-max|dsf-iq1s-max|nemoflash-mxfp4|nemoexl3-3p12|nemoex
 _LOW_0101 = "(gemma426-q4kxl|gemma426qat-q4kxl|ornith15-q4km|bonsai25-q20|minicpm5-q4km|sparkx26-q4km|ling3t-q6k)"  # LOW_0101_ROWS
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35))$"),
+               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35|o26)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35|o26))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -354,6 +360,8 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # "Ok some more requests"); their attempts 2-3 and TB 4.1 likewise in "cov3a" / "cov3b". After those (submit order), the first
 # attempts of dory2-4b-bf16-loop4 (dory-*; user 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"), the same way.
 # After those, the first attempts of qwen4ora-3p5 (o35-*; user 2026-12-31 ~17:45: "add Ora 3.5bpw only"), the same way.
+# After those, the first attempts of qwen4ora-2p6v2 (o26-*; user 2027-01-01 ~20:30: "add Ora's v2 2.6bpw as a new row"), the same
+# way.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.
@@ -535,6 +543,9 @@ SAMPLING_CHECKED = {
     "qwen4ora-3p5": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
                      "Ora Qwen4 card @ fda3c7a7 (v2; @ 9ec7eff2 the same): --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 "
                      "--presence-penalty 0.0"),
+    "qwen4ora-2p6v2": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
+                       "Ora Qwen4 card @ fda3c7a7 (one card for both files): --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 "
+                       "--presence-penalty 0.0"),
     "qwen4sl-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
                       "220667f9); card: none of its own (base Qwen4 thinking mode: the same)"),
     # Unsloth Dynamic v3.5 Qwen4 quants (models.yaml qwen4ud35-*; card @ b068eecc: thinking mode temperature=1.0, top_p=0.95,
