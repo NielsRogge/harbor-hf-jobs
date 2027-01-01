@@ -58,6 +58,20 @@ class KeepRuleTest(unittest.TestCase):
         self.assertIn("dsf-q2kxl-max", out["flagged"])
         self.assertIn("launch condition (b)", out["flagged"]["dsf-q2kxl-max"][0])
 
+    def test_both_nemochonk_rows_kept(self):
+        # user 2027-01-01: "keep both NemoChonk rows"; whichever has more attempts, the other is flagged, not a candidate
+        for a, b in ((1, 3), (3, 1)):
+            out = self.run_rule(("nemoexl3-2p12", "N", 0.7, 28.28, a, 1), ("nemogsq-iq2xxs-max", "N", 0.7, 28.14, b, 1))
+            self.assertEqual(out["candidates"], {})
+            self.assertEqual(len(out["flagged"]), 1)
+
+    def test_both_muse_rows_kept(self):
+        # user 2026-12-31: "Keep both keep-rule rows", raised against the smaller Ora 1.9bpw-OR
+        out = self.run_rule(("muse15ora-1p9or", "Muse", 0.6, 6.94, 1, 1), ("muse15ora-2p5v2", "Muse", 0.6, 8.88, 3, 1),
+                            ("muse15ac-gsqiq2xxss", "Muse", 0.4, 7.95, 3, 2))
+        self.assertEqual(out["candidates"], {})
+        self.assertEqual(set(out["flagged"]), {"muse15ora-2p5v2", "muse15ac-gsqiq2xxss"})
+
     def test_api_rows_never_compared(self):
         out = self.run_rule(("api-m", "M", 0.6, None, 3, 1), ("m-q4", "M", 0.6, 16.0, 3, 1))
         self.assertEqual(out["candidates"], {})

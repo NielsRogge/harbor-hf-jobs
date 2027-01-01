@@ -40,6 +40,10 @@ EXCEPTIONS: dict[str, str] = {
     "qwen4ud35-q4kxl": "user-requested (Unsloth Dynamic v3.5)",
     "hy41acu-adq5q4": "user-requested (Hy4.1 Uncensored)", "puli15": "user-requested (Loyal Puli 1.5)",
     "nanb43-bf16v": "user-requested (Nanbeige BF16)",
+    # tied at almost the same size (28.28 vs 28.14 GB); user 2027-01-01: "keep both NemoChonk rows"
+    "nemoexl3-2p12": "user: keep both (NemoChonk EXL3 2.12bpw)", "nemogsq-iq2xxs-max": "user: keep both (NemoChonk GSQ-RCO IQ2_XXS)",
+    # user 2026-12-31 ~22:30: "Keep both keep-rule rows" (raised against the smaller muse15ora-1p9or)
+    "muse15ora-2p5v2": "user: keep (Muse Ora 2.5bpw v2)", "muse15ac-gsqiq2xxss": "user: keep (Muse Uncensored GSQ-RCO IQ2_XXS_S)",
 }
 EXCEPTION_PREFIXES: dict[str, str] = {"gemma4-": "user-requested (Gemma 4)", "hy41gsq-": "user-requested (Hy4.1 GSQ)"}
 # Fine-tunes: key prefix -> group name (each is its own group; its base model is the index row's base_model).
