@@ -37,7 +37,7 @@ class HleRepTest(unittest.TestCase):
         for a in (2, 3):
             c = q.SUITES[f"hle-rep{a}"]
             self.assertEqual(c["env"], q.SUITES["hle-index"]["env"])
-            self.assertTrue(c["diagnostic"] and not c["priority"] and not c.get("defer"))
+            self.assertTrue(c["diagnostic"] and not c["priority"] and c["defer"])  # filler: after all index work
             self.assertTrue(L.is_diagnostic(f"hle-rep{a}"))
             rows = {k: env(s) for k, s, _ in c["rows"]}
             self.assertEqual(set(rows), set(first))
