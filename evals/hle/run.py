@@ -201,6 +201,12 @@ def attempt_tag(attempt: int) -> str:
     return f"__a{attempt}" if attempt > 1 else ""
 
 
+def run_tag(tag: str | None) -> str:
+    """A diagnostic probe of a model (e.g. other server settings on a few questions) gets its own results folder, so it neither
+    resumes from nor overwrites that model's real attempts. Grading is unchanged."""
+    return f"__{tag}" if tag else ""
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", required=True)
@@ -216,12 +222,13 @@ def main() -> None:
     p.add_argument("--save-seconds", type=int, default=600)
     p.add_argument("--limit", type=int, help="only the first N questions of the fixed order")
     p.add_argument("--attempt", type=int, default=1, help="attempt number: 2+ write to <run>__a<n>")
+    p.add_argument("--tag", help="diagnostic probe label: writes to <run>__<tag>, apart from the model's real attempts")
     args = p.parse_args()
 
     from huggingface_hub import HfApi, snapshot_download
 
     args.model_id = f"{args.model}:{args.provider}" if args.base_url == ROUTER else args.model
-    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag() + attempt_tag(args.attempt)
+    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag() + attempt_tag(args.attempt) + run_tag(args.tag)
     api, folder = HfApi(), Path("results") / run
     folder.mkdir(parents=True, exist_ok=True)
     api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
@@ -236,7 +243,7 @@ def main() -> None:
     print(f"Tasks: {len(qs)} in {DATASET}\n{len(qs) - len(todo)} done, {len(todo)} to go", flush=True)
     meta = {"benchmark": "hle-diamond", "model": args.model, "provider": args.provider, "effort": args.effort,
             "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens, "no_images": args.no_images,
-            "attempt": args.attempt}
+            "attempt": args.attempt, "tag": args.tag}
     cl, judge_cl, last = client(args.base_url), client(ROUTER), time.time()
 
     def one(q: dict) -> dict:
