@@ -177,8 +177,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # DeepSWE attempt 1 is 109/113 graded (4 tasks unscored), so it stays off the DeepSWE board and unranked until a fix.
               "c3g-tb21-pi": {"glm53f-q2kxl"},
               # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
-              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "dory-tb21-pi": set(),
+              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Its DeepSWE was stopped and set to 0 by the user
+              # (2027-01-01 ~16:40, DEEPSWE_UNGRADED_AS_FAILED below), so its DeepSWE row is complete by that rule and joins now; its
+              # TB 2.1 row joins that board once dory-tb21-pi ends (the check's board filter), the index once AB is in.
+              "dory-tb21-pi": {"dory2-4b-bf16-loop4"},
               # Ora Qwen4 3.5bpw v2, queued 2026-12-31 after its probe (user ~17:45): joins when a check publishes it
               # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "o35-tb21-pi": set(),
@@ -204,12 +206,15 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
 # in running them on the entire DeepSWE if you think they'll end up with 0"): small models (weights <= ~16 GB) whose attempt 1
 # ran on under the small-model exemption at about 0%. Their attempt-1 parts were stopped and cancelled at ~14:20 (stop list,
 # then queue_suites.OFF_KEYS, with their DeepSWE attempts 2-3); two trials passed before the stop, so those rows score 1 of 113.
+# dory2-4b-bf16-loop4 (user, 2027-01-01 ~16:40: "yes, set Dory 2's DeepSWE to 0 too"): the same, for Dory2.0 4B at 4 loops;
+# its attempt-1 and attempt-2 parts were stopped and cancelled at ~17:25 (its partial attempt 2, 21 graded, is too short to count).
 # build_index_json gives these rows a DeepSWE run-to-run interval of zero width: the score is set by this decision, not
 # measured over full attempts (their task-sampling interval, Wilson over 113, stays in deepswe_task_ci_*).
 DEEPSWE_ZERO_0101 = {
     "minicpm5-q4km": (71, 1),   # (tasks graded, passed) when the run was stopped
     "sparkx26-q4km": (62, 1),
     "ling3t-q6k": (95, 0),
+    "dory2-4b-bf16-loop4": (47, 0),   # attempt 1 when its parts were cancelled (2027-01-01 ~17:25)
 }
 DEEPSWE_UNGRADED_AS_FAILED: dict[str, str] = {
     "neutrino2": "DeepSWE scored 0: the run was stopped early at 52 of 113 tasks graded with 0 passed; the remaining "

@@ -2369,7 +2369,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # cancelled (results kept) and the rows' remaining DeepSWE tasks count 0 (runs.DEEPSWE_UNGRADED_AS_FAILED). Their TB
             # 2.1, AutomationBench and TB 4.1 specs continue.
             *(f"{s}-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
-              for s in ("spr", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)))
+              for s in ("spr", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)),
+            # stop-list keys (user 2027-01-01 ~16:40: "yes, set Dory 2's DeepSWE to 0 too"): Dory2.0 4B at 4 loops, the same as
+            # the three above (attempt 1 at 0 passed); its running attempt-1 and attempt-2 parts were cancelled (results kept).
+            # Its TB 2.1, AutomationBench and TB 4.1 specs continue.
+            *(f"{s}-deepswe-pi__dory2-4b-bf16-loop4-{i}" for s in ("dory", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours

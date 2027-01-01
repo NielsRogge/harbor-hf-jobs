@@ -81,7 +81,8 @@ class Coverage3Test(unittest.TestCase):
                               # Gemma 4 QAT's DeepSWE attempts 2-3 (user: "stop the Gemma QAT DeepSWE run"; 2027-01-01)
                               # ... and of MiniCPM5 / Spark-X2.6 / Ling-3.0-tiny (user 2027-01-01 ~14:05: DeepSWE set to 0)
                               **{f"rep{a}cov3-deepswe-pi": [f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)]
-                                 + [f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+                                 + [f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
+                                                                                  "dory2-4b-bf16-loop4")  # ~16:40: Dory 2 too
                                     for i in (1, 2, 3, 4)]
                                  for a in (2, 3)}}.get(s, []), s)
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)

@@ -2,7 +2,8 @@
 
 User, 2027-01-01 ~14:05: "Just set a score of 0 for those small models, no point in running them on the entire DeepSWE if you
 think they'll end up with 0": MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M and Ling-3.0-tiny Q6_K were stopped at about 0%
-and their remaining tasks count as failed (scripts/build_leaderboard/runs.py DEEPSWE_ZERO_0101, DEEPSWE_UNGRADED_AS_FAILED).
+and their remaining tasks count as failed (scripts/build_leaderboard/runs.py DEEPSWE_ZERO_0101, DEEPSWE_UNGRADED_AS_FAILED);
+~16:40 "yes, set Dory 2's DeepSWE to 0 too" added Dory2.0 4B at 4 loops.
 The note says so on the DeepSWE row (hover card and table), as Neutrino-2's does. Text and counts come from that table.
 
 A patch at an anchor of the current index.html (several sessions edit the page):
@@ -40,10 +41,11 @@ def entries() -> list[tuple[str, str]]:
 
 
 def patch(s: str) -> str:
-    first = entries()[0][0]
-    if first in s:
+    """Adds the notes of the rows the page lacks (rows join the table over time), so a page already patched gets the new ones."""
+    new = [(r, t) for r, t in entries() if f"[{r}, " not in s]
+    if not new:
         raise SystemExit("already patched")
-    return apply(s, [(ANCHOR, ANCHOR + "".join(f"[{r}, {json.dumps(t, ensure_ascii=False)}], " for r, t in entries()))])
+    return apply(s, [(ANCHOR, ANCHOR + "".join(f"[{r}, {json.dumps(t, ensure_ascii=False)}], " for r, t in new))])
 
 
 if __name__ == "__main__":

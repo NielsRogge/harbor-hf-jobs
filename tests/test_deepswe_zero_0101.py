@@ -1,5 +1,6 @@
 """User 2027-01-01 ~14:05: "Just set a score of 0 for those small models, no point in running them on the entire DeepSWE if you
-think they'll end up with 0": minicpm5-q4km, sparkx26-q4km, ling3t-q6k. Their DeepSWE specs are off, their remaining DeepSWE
+think they'll end up with 0": minicpm5-q4km, sparkx26-q4km, ling3t-q6k; ~16:40 "yes, set Dory 2's DeepSWE to 0 too":
+dory2-4b-bf16-loop4. Their DeepSWE specs are off, their remaining DeepSWE
 tasks count as failed, their DeepSWE run-to-run interval has zero width, and the DeepSWE board gets a row note."""
 import json
 import re
@@ -17,18 +18,20 @@ from scripts.build_leaderboard import runs  # noqa: E402
 from scripts.verify import rules  # noqa: E402
 
 ROWS = ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+DORY = "dory2-4b-bf16-loop4"   # user 2027-01-01 ~16:40: "yes, set Dory 2's DeepSWE to 0 too"
 
 
 class DeepSweZero0101(unittest.TestCase):
     def test_override_table(self):
-        self.assertEqual(set(runs.DEEPSWE_ZERO_0101), set(ROWS))
-        for k in ROWS:
+        self.assertEqual(set(runs.DEEPSWE_ZERO_0101), set(ROWS) | {DORY})
+        for k in (*ROWS, DORY):
             g, p = runs.DEEPSWE_ZERO_0101[k]
             self.assertLess(g, bi.MIN_DEEPSWE)
             self.assertIn(f"stopped at {g} of 113", runs.DEEPSWE_UNGRADED_AS_FAILED[k])
             self.assertIn("user (2027-01-01)", runs.DEEPSWE_UNGRADED_AS_FAILED[k])
         self.assertIn("neutrino2", runs.DEEPSWE_UNGRADED_AS_FAILED)
         self.assertLessEqual(set(ROWS), runs.SUITE_ROWS["spr-tb21-pi"])
+        self.assertIn(DORY, runs.SUITE_ROWS["dory-tb21-pi"])
         # Bonsai 2.5 had passing tasks (26 of 112): not part of this decision
         self.assertNotIn("bonsai25-q20", runs.DEEPSWE_UNGRADED_AS_FAILED)
 
@@ -43,6 +46,15 @@ class DeepSweZero0101(unittest.TestCase):
             for key in (f"spr-tb21-pi__{k}", f"ab-pi-spr__{k}", f"rep2cov3-tb21-pi__{k}", f"ab-pi-rep3cov3__{k}",
                         f"cov3-tb41-pi__{k}", f"rep3cov3-tb41-pi__{k}"):
                 self.assertNotIn(key, off)
+        for s in ("dory", "rep2cov3", "rep3cov3"):
+            for i in (1, 2, 3, 4):
+                key = f"{s}-deepswe-pi__{DORY}-{i}"
+                self.assertIn(key, off)
+                self.assertTrue(any(re.match(r, key) for r in rules.OFF_KEYS_EXTRA))
+        for key in (f"dory-tb21-pi__{DORY}", f"ab-pi-dory__{DORY}", f"rep2cov3-tb21-pi__{DORY}", f"ab-pi-rep3cov3__{DORY}",
+                    f"cov3-tb41-pi__{DORY}", f"rep2cov3-tb41-pi__{DORY}", f"rep3cov3-tb41-pi__{DORY}"):
+            self.assertNotIn(key, off)
+            self.assertFalse(any(re.match(r, key) for r in rules.OFF_KEYS_EXTRA), key)
         self.assertFalse(any("bonsai25" in k for k in off))
 
     def test_zero_width_run_interval(self):
@@ -73,10 +85,21 @@ class DeepSweZero0101(unittest.TestCase):
         self.assertIn("1 of 71 graded", text("MiniCPM5-15B-A2.5B Q4_K_M (llama.cpp, Pi)"))
         self.assertIn("1 of 62 graded", text("Spark-X2.6-4B Q4_K_M (llama.cpp, high, Pi)"))
         self.assertIn("0 of 95 graded", text("Ling-3.0-tiny Q6_K (llama.cpp, Pi)"))
+        self.assertIn("graded tasks passed", text("NVIDIA Nemotron Labs Dory2.0 4B BF16 (llama.cpp, 4 loops, Pi)"))
         self.assertEqual(text("Neutrino-2 1.45 bpw (fermion, high, Pi)"), "n")
         self.assertIsNone(text("Ternary Bonsai 2.5 27B Q2_0 (llama.cpp, Pi)"))
         with self.assertRaises(SystemExit):
             note.patch(out)
+
+    def test_board_note_added_to_a_patched_page(self):
+        """A page that has the first three rows' notes gets only Dory 2's."""
+        html = '<script>\n  const DS_ROW_NOTES = [[/^Neutrino-2 1\\.45 bpw \\(fermion\\b/, "n"]];\n</script>'
+        first = "".join(f"[{r}, {json.dumps(t)}], " for r, t in note.entries() if "Dory" not in r)
+        page = html.replace(note.ANCHOR, note.ANCHOR + first)
+        out = note.patch(page)
+        self.assertEqual(out.count("Dory2"), 1)
+        for r, _ in note.entries():
+            self.assertEqual(out.count(f"[{r}, "), 1)
 
 
 if __name__ == "__main__":
