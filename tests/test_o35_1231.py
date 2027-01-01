@@ -88,7 +88,7 @@ class O35SuitesTest(unittest.TestCase):
 class O35BoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("o35-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["o35-tb21-pi"], set())  # on the board once a check publishes it
+        self.assertEqual(runs.SUITE_ROWS["o35-tb21-pi"], {"qwen4ora-3p5"})  # DeepSWE row 2027-01-01 21:38
         self.assertIn("o35-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", ROW, f"o35-tb21-pi-{ROW}")[:2],
                          [f"o35-tb21-pi-{ROW}", f"o35-tb21-pi-{ROW}-fix"])

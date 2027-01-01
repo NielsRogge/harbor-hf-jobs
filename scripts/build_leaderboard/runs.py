@@ -176,16 +176,22 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
-              # DeepSWE attempt 1 is 109/113 graded (4 tasks unscored), so it stays off the DeepSWE board and unranked until a fix.
-              "c3g-tb21-pi": {"glm53f-q2kxl"},
+              # DeepSWE attempt 1 was 109/113 graded (4 tasks unscored) until its fix (c3g-deepswe-pi-glm53f-q2kxl-fix, ended
+              # 2027-01-01 19:18): 111/113, so its DeepSWE row joins at the 21:38 check. cascade3-lfq4kxl's DeepSWE attempt 1
+              # (c3g-deepswe-pi-cascade3-lfq4kxl-1..4, the last part ended 19:10) is 111/113 graded: it joins at the same check and
+              # needs this entry for its DeepSWE row's runs. Its TB 2.1 row joins that board once c3g-tb21-pi-cascade3-lfq4kxl
+              # ends (the check's board filter keeps unfinished rows off), the index once TB 2.1 and AutomationBench are complete.
+              "c3g-tb21-pi": {"glm53f-q2kxl", "cascade3-lfq4kxl"},
               # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
               # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Its DeepSWE was stopped and set to 0 by the user
               # (2027-01-01 ~16:40, DEEPSWE_UNGRADED_AS_FAILED below), so its DeepSWE row is complete by that rule and joins now; its
               # TB 2.1 row joins that board once dory-tb21-pi ends (the check's board filter), the index once AB is in.
               "dory-tb21-pi": {"dory2-4b-bf16-loop4"},
               # Ora Qwen4 3.5bpw v2, queued 2026-12-31 after its probe (user ~17:45): joins when a check publishes it
-              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "o35-tb21-pi": set(),
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Its DeepSWE attempt 1 (o35-deepswe-pi-qwen4ora-3p5-1..4,
+              # ended 2027-01-01 by 19:42) is 112/113 graded: it joins the DeepSWE board at the 21:38 check and needs this entry
+              # for its runs. Its TB 2.1 row joins that board once o35-tb21-pi-qwen4ora-3p5 ends (the check's board filter).
+              "o35-tb21-pi": {"qwen4ora-3p5"},
               # Ora Qwen4 2.6bpw v2, queued 2027-01-01 (user ~20:30): joins when a check publishes it (DeepSWE >= 110/113
               # graded, TB 2.1 >= 85/88 scored).
               "o26-tb21-pi": set(),
