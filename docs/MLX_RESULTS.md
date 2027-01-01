@@ -68,13 +68,14 @@ from the crash, not from the model.
 
 | Run | Estimate | Basis |
 |---|---|---|
-| TB 2.1, 89 tasks | about 10 h | measured: 42 tasks scored in 5.1 h, on average 0.43 h per task (9.6 h for 89 tasks, 4 at a time) |
+| TB 2.1, 89 tasks | about 12 to 15 h | measured: 82 tasks scored in 11.9 h over two bookings; the 7 left include the longest time limit |
 | DeepSWE, 113 tasks | about 75 h | the same weights in December: 75.1 h, on oMLX 0.8.6rc2 with another agent (Terminus 2) |
 | DeepSWE, the index's 40 tasks | about 27 h | the same, scaled by task count |
 
-The TB 2.1 run was stopped when the booking ended, with 47 of the 89 tasks left: about 5 to 6 h more with `--resume`. There
-were no server crashes. Seven of the 42 scored tasks hit the benchmark's time limit for the agent, so the Mac's speed may
-affect scores. The probe's pace (3.9 h for 89 tasks) was far too optimistic: its tasks are shorter than average.
+The TB 2.1 run has 7 of its 89 tasks left. They probably need 2 to 4 h more with `--resume`, but `build-pov-ray` alone may
+take up to 8.3 h (its time limit). There were no server crashes. Sixteen of the 82 scored tasks hit the benchmark's time
+limit for the agent, so the Mac's speed may affect scores. The probe's pace (3.9 h for 89 tasks) was far too optimistic:
+its tasks are shorter than average.
 
 Pi's DeepSWE pace on the Mac has not been measured.
 
@@ -90,7 +91,8 @@ continuous batching and a prefix cache. It fits behind `serve_mlx.sh`, which #42
 
 ## Open
 
-- The full TB 2.1 run on `mlx-qwen4-oq4h` needs another booking to finish.
+- The full TB 2.1 run on `mlx-qwen4-oq4h` needs another booking to finish its last 7 tasks. One of them,
+  `qemu-startup`, could not start the relay link on its image's older Python, which is now fixed.
 - `mlx-qwen4-4bit` cannot do a full run until mlx-lm's buffer limit is fixed.
 - mlx_lm.server is not restarted after such a crash: the rest of the run errors out and needs `--resume`.
 - The Mac's disk has about 47 GB free, which limits further downloads.

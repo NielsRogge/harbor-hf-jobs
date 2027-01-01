@@ -17,7 +17,11 @@ Frames are text messages, one per frame, as harbor_hf/relay_link.py: ``O <id>`` 
 orchestrator), ``D <id> <base64>`` (data, both ways), ``C <id>`` (close, both ways), and ``READY`` once per link.
 
     python3 ws_link_server.py PI_PORT LINK_PORT KEY_FILE
+
+It runs on the task image's own Python, which can be as old as 3.8.
 """
+
+from __future__ import annotations
 
 import asyncio
 import base64
