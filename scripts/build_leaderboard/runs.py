@@ -147,7 +147,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # gemma426-q4kxl published at the 2026-12-31 12:38 check: DeepSWE attempt 1 112/113 graded
               # (nfg-deepswe-pi-gemma426-q4kxl-1..4), TB 2.1 attempt 1 89/89 scored (nfg-tb21-pi-gemma426-q4kxl).
-              "nfg-tb21-pi": {"gemma426-q4kxl"},
+              # nemoflash-mxfp4 published at the 2027-01-01 00:38 check: DeepSWE attempt 1 113/113 graded
+              # (nfg-deepswe-pi-nemoflash-mxfp4-1..4 + nfg-deepswe-pi-nemoflash-mxfp4-fix), TB 2.1 attempt 1 complete
+              # (nfg-tb21-pi-nemoflash-mxfp4); its AutomationBench attempt 1 is still running, so the index lists it unranked.
+              "nfg-tb21-pi": {"gemma426-q4kxl", "nemoflash-mxfp4"},
               # NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, queued 2026-12-31 after their probes (user
               # ~13:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "ngq-tb21-pi": set(),
