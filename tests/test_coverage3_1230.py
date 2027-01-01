@@ -218,6 +218,14 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(L.queue_category("ud35-tb41-res-fix"), "tb41")
         self.assertIn("tb41-res-qwen4ud35-iq2xs-fix", runs.first_attempt_runs("tb41", "qwen4ud35-iq2xs", "ud35-tb41-pi-qwen4ud35-iq2xs"))
 
+    def test_ud35b_tb41_res_fix(self):
+        f = q.SUITES["ud35b-tb41-res-fix"]
+        self.assertTrue(f["fix"] and not f.get("priority"))
+        self.assertEqual(f["fix_prefix"], "tb41-res")  # job tb41-res-qwen4ud35-iq3s-fix: read after the first attempt
+        self.assertEqual(f["rows"], [r for r in q.SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
+        self.assertEqual(L.queue_category("ud35b-tb41-res-fix"), "tb41")
+        self.assertIn("tb41-res-qwen4ud35-iq3s-fix", runs.first_attempt_runs("tb41", "qwen4ud35-iq3s", "ud35-tb41-pi-qwen4ud35-iq3s"))
+
 
 if __name__ == "__main__":
     unittest.main()
