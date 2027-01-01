@@ -669,7 +669,8 @@ def check_order(ctx: Ctx) -> Check:
               "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
-              "fill1230, prov1230, cov3a, new1229 (rows requested 2026-12-29), cov3gsq, cov3b (TB 4.1 3-attempt coverage, last)")
+              "fill1230, prov1230, cov3a (ranked rows' repeats), tb41-top (TB 4.1 of the top 10 local rows), cov3a-low (repeats of "
+              "lower rows), cov3b (other TB 4.1), new1229, cov3gsq, tb41-gsq (Hy4.1-flash GSQ-RCO rows, last; user 2027-01-01)")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     # tied quants (TIED_1228, 2026-12-28 ~14:40) are off: none of their specs may sit in the launch order
     tied = getattr(ctx, "tied", set())
@@ -684,7 +685,7 @@ def check_order(ctx: Ctx) -> Check:
     if not v:
         seq = []
         for s in L.launch_order([s for s in pending if not s.get("defer")]):
-            cat = L.queue_category(s["labels"]["queue"].split("__")[0])
+            cat = L.queue_category(s["labels"]["queue"])
             if cat and (not seq or seq[-1] != cat):
                 seq.append(cat)
         c.add(L.PASS, f"{len(pending)} pending, launch order by category: {' > '.join(seq) or '-'}")

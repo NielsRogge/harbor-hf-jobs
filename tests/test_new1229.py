@@ -78,7 +78,7 @@ class New1229Test(unittest.TestCase):
             self.assertEqual(L.queue_category(s), "new1229")
         self.assertIsNone(L.queue_category("n1229-probe"))
         names = [n for n, _ in R.QUEUE_ORDER]
-        self.assertEqual(names[-3:], ["new1229", "cov3gsq", "cov3b"])  # coverage3 (2026-12-30 ~22:15) after new1229
+        self.assertEqual(names[-3:], ["new1229", "cov3gsq", "tb41-gsq"])  # Hy4.1 GSQ tier last (user 2027-01-01 ~15:05)
         self.assertLess(names.index("tb41"), names.index("new1229"))
         self.assertLess(names.index("requests"), names.index("new1229"))
 

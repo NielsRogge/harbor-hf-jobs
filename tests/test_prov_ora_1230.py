@@ -95,7 +95,7 @@ class Prov1230Test(unittest.TestCase):
             self.assertEqual(L.queue_category(s), "prov1230", s)
         names = [n for n, _ in R.QUEUE_ORDER]
         self.assertEqual(names.index("prov1230"), names.index("fill1230") + 1)
-        self.assertEqual(names[-3:], ["new1229", "cov3gsq", "cov3b"])  # coverage3 (2026-12-30 ~22:15) after new1229
+        self.assertEqual(names[-3:], ["new1229", "cov3gsq", "tb41-gsq"])  # Hy4.1 GSQ tier last (user 2027-01-01 ~15:05)
         good = [spec("rep3fill-tb21-pi__sabi15-q8"), spec("prov1230-deepswe-pi-a1__nvfp4-xhigh"),
                 spec("rep2prov-deepswe-pi__inkling-q4-xhigh-1"), spec("rep3prov-tb21-pi__nvfp4-xhigh"),
                 spec("new1229-tb21-pi__e")]
