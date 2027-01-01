@@ -115,6 +115,10 @@ if [[ -n "${VLLM_PREBENCH_ARGS:-}" ]]; then
 fi
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=vllm
+# HLE-Diamond with images: stop here if the server doesn't read them (scripts/vision_check.py).
+if [[ "${BENCHMARK:-}" == hle && -z "${HLE_NO_IMAGES:-}" ]]; then
+  python3 "$REPO_ROOT/scripts/vision_check.py" --url "$MODEL_BASE_URL" --model "$ALIAS" || exit 1
+fi
 export PATH="${HARBOR_VENV:+$HARBOR_VENV/bin:}$PATH"
 status=0
 bash "$REPO_ROOT/scripts/run_benchmark.sh" "$@" || status=$?

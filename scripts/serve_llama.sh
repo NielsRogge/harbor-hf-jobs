@@ -20,6 +20,8 @@
 #   GGUF_PLE        a file of the repo to pass as --ple (extra shard read lazily from disk), e.g. the shared
 #                   DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf in ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
 #   GGUF_MMPROJ     the repo's vision projector (e.g. mmproj-F16.gguf), loaded with --mmproj for image input
+#   GGUF_MMPROJ_REPO, GGUF_MMPROJ_REVISION  take GGUF_MMPROJ from this repo (at this commit) instead, for a quant whose
+#                   repo ships none (the same base model's projector, e.g. ggml-org/Muse-Glimmer-1.5-30B-GGUF)
 #   LLAMA_CTX       context per parallel slot (default 262144)
 #   LLAMA_PARALLEL  slots (default N_CONCURRENT, else 1); total context = LLAMA_CTX * slots
 #   LLAMA_SAMPLING  sampling flags (default: Qwen's thinking-mode recommendation)
@@ -117,7 +119,12 @@ if [[ -n "${GGUF_PLE:-}" ]]; then
   DRAFT_ARGS+=(--ple "$MODEL_DIR/$GGUF_PLE")
   echo "PLE file: $GGUF_PLE"
 fi
-if [[ -n "${GGUF_MMPROJ:-}" ]]; then
+if [[ -n "${GGUF_MMPROJ:-}" && -n "${GGUF_MMPROJ_REPO:-}" ]]; then
+  hf download "$GGUF_MMPROJ_REPO" ${GGUF_MMPROJ_REVISION:+--revision "$GGUF_MMPROJ_REVISION"} "$GGUF_MMPROJ" \
+    --local-dir "$MODEL_DIR/mmproj" >/dev/null
+  DRAFT_ARGS+=(--mmproj "$MODEL_DIR/mmproj/$GGUF_MMPROJ")
+  echo "Vision projector: $GGUF_MMPROJ from $GGUF_MMPROJ_REPO${GGUF_MMPROJ_REVISION:+ @ ${GGUF_MMPROJ_REVISION:0:10}}"
+elif [[ -n "${GGUF_MMPROJ:-}" ]]; then
   hf download "$GGUF_REPO" "${REV_ARGS[@]}" "$GGUF_MMPROJ" --local-dir "$MODEL_DIR" >/dev/null
   DRAFT_ARGS+=(--mmproj "$MODEL_DIR/$GGUF_MMPROJ")
   echo "Vision projector: $GGUF_MMPROJ"
@@ -220,6 +227,10 @@ metrics_loop() {
 metrics_loop &
 
 export MODEL_BASE_URL="http://127.0.0.1:$PORT/v1" MODEL_ID="$ALIAS" PROVIDER=llama.cpp
+# HLE-Diamond with images: stop here if the server doesn't read them (scripts/vision_check.py).
+if [[ "${BENCHMARK:-}" == hle && -z "${HLE_NO_IMAGES:-}" ]]; then
+  python3 "$REPO_ROOT/scripts/vision_check.py" --url "$MODEL_BASE_URL" --model "$ALIAS" || exit 1
+fi
 status=0
 if [[ "${LLAMA_BENCH:-}" == 1 ]]; then
   # Speed benchmark instead of an agent benchmark (scripts/bench_llama.py; LLAMA_BENCH_ARGS

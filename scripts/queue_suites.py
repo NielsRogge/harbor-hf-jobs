@@ -2423,6 +2423,54 @@ SUITES["hle-pilot"] = dict(env="BENCHMARK=hle LIMIT=300 JOB_TIMEOUT=24h TRACES_R
                                " GGUF_MMPROJ=mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf" if k.startswith("nemo") else
                                " GGUF_MMPROJ=mmproj-F16.gguf LLAMA_ARGS=--image-min-tokens|64|--image-max-tokens|16384"), 1)
                                  for k, s, _ in [*_UD35, *models.rows("nemogsq-iq2xxs-max")]])
+# HLE-Diamond on the other ranked local rows of the live index (user, 2027-01-01 ~16:40: "Why is there no dedicated H200 work?
+# ... omniscience + HLE diamond for all top ranked models"; ~17:05: "yes, turn on vision for all 7"): hle-pilot's terms (the
+# first 300 questions, 1 attempt, direct setup without Pi, JOB_TIMEOUT 24h, private OpenEvals/hle-diamond-results, the row's
+# models.yaml slots), on H200 only (h200x2 rows keep 2 GPUs). Diagnostic: off every board, not in the index. Images are sent to
+# every model that can read them; each serve script checks at start that the server does (scripts/vision_check.py):
+# - llama.cpp: the row's own repo's projector (GGUF_MMPROJ; a repo without one takes the same base model's from another repo,
+#   GGUF_MMPROJ_REPO at a pinned revision: ggml-org's Muse-Glimmer-1.5-30B projector, byte-identical to the one AtomicChat
+#   ships with its Muse quants; ISTA-DASLab's Hy4.1-flash projector, converted for upstream llama.cpp like b13681, which
+#   hy41acu-adq5q4 runs; AtomicChat's edit left Hy4.1-flash's vision tower as Tencent's);
+# - TabbyAPI (EXL3): TABBY_VISION=1 (ExLlamaV3 1.7.6 has NemoChonk's vision tower; the quants ship it);
+# - vLLM: hy41f-int4 without --language-model-only.
+# Text-only models: HLE_NO_IMAGES=1 (image questions count as wrong, evals/hle/run.py --no-images).
+# Rows with an effort setting run at their top level (reasoning_effort.LEVELS), set explicitly so results folders don't end in
+# __default. Not here: hle-pilot's rows; the NVFP4 rows (Blackwell only); muse15ora-1p9or (its EXL3 quant has no vision tower)
+# and puli15 (LoyalAI left the vision parts out), whose vision can't be turned on.
+_HLE_MUSE_MMPROJ = ("GGUF_MMPROJ_REPO=ggml-org/Muse-Glimmer-1.5-30B-GGUF "
+                    "GGUF_MMPROJ_REVISION=4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-BF16.gguf")
+HLE_INDEX_EXTRA = {
+    "dsf-q2kxl-max": "GGUF_MMPROJ=mmproj-F16.gguf",
+    "nemoflash-mxfp4": "GGUF_MMPROJ=mmproj-NemoChonk-Flash-422B-A24B-Preview-Q8_0.gguf",
+    "dsf-iq1s-max": "GGUF_MMPROJ=mmproj-F16.gguf",
+    "nemoexl3-3p12": "TABBY_VISION=1",
+    "nemoexl3-2p12": "TABBY_VISION=1",
+    "hy41f-int4": "REASONING_EFFORT=high",
+    "muse15ora-2p5v2": _HLE_MUSE_MMPROJ,
+    "muse15gsq-iq3s": "GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-BF16.gguf REASONING_EFFORT=xhigh",
+    "dsfgsq-iq1m-max": "GGUF_MMPROJ=mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf",
+    "hy41acu-adq5q4": ("GGUF_MMPROJ_REPO=ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF "
+                       "GGUF_MMPROJ_REVISION=3391f58804da748d8eb037a9c9be68d99726088e GGUF_MMPROJ=mmproj-Hy4.1-flash-BF16.gguf"),
+    "q38fn-q4": "GGUF_MMPROJ=mmproj-F16.gguf REASONING_EFFORT=xhigh",
+    "sabi15-q8": "GGUF_MMPROJ=mmproj-sabi-noema-1.5-F16.gguf",
+    "muse15ac-gsqiq2xxss": "GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf REASONING_EFFORT=xhigh",
+    "inkling-q4-xhigh": "GGUF_MMPROJ=mmproj-F16.gguf",
+    "nanb43-bf16v": "HLE_NO_IMAGES=1",
+    "flint-q4": "HLE_NO_IMAGES=1",
+    "gemma426-q4kxl": "GGUF_MMPROJ=mmproj-F16.gguf",
+    "lfm3-qadq40": "HLE_NO_IMAGES=1",
+}
+
+
+def _hle_index(key: str, settings: str) -> str:
+    settings = settings.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200")
+    if key == "hy41f-int4":
+        settings = settings.replace("|--language-model-only", "")
+    return f"{settings} {HLE_INDEX_EXTRA[key]}"
+
+
+SUITES["hle-index"] = dict(SUITES["hle-pilot"], rows=[(k, _hle_index(k, s), 1) for k, s, _ in models.rows(*HLE_INDEX_EXTRA)])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
