@@ -540,9 +540,12 @@ def is_diagnostic(suite: str) -> bool:
     return bool(re.search(R.DIAGNOSTIC_SUITES, suite))
 
 
-def queue_category(suite: str) -> str | None:
+def queue_category(queue: str) -> str | None:
+    """Tier of a queue label <suite>__<key> (or of a bare suite). Patterns with "__" match the whole label, the others the
+    suite (rules.QUEUE_ORDER)."""
+    suite, _, key = queue.partition("__")
     for name, pat in R.QUEUE_ORDER:
-        if re.search(pat, suite):
+        if re.search(pat, f"{suite}__{key}" if "__" in pat else suite):
             return name
     return None
 
@@ -558,7 +561,7 @@ def order_violations(pending: list[dict]) -> list[str]:
     out, high = [], (-1, None)
     for s in launch_order([s for s in pending if not s.get("defer")]):
         suite = s["labels"]["queue"].split("__")[0]
-        cat = queue_category(suite)
+        cat = queue_category(s["labels"]["queue"])
         if cat is None or is_diagnostic(suite):  # diagnostic suites may launch first (user 2026-12-31 ~08:50)
             continue
         if rank[cat] < high[0]:

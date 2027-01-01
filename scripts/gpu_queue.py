@@ -11,7 +11,8 @@ PLAN.md lists what is queued and why.
   scripts/gpu_queue.py list SUITE             # rows of a suite
   scripts/gpu_queue.py status SUITE...        # launched / pending per queued job
   scripts/gpu_queue.py run SUITE...           # controller loop (DRY_RUN=1: print, launch nothing)
-  scripts/gpu_queue.py submit SUITE...        # run the controller itself as a CPU job (72h)
+  scripts/gpu_queue.py submit SUITE...        # run the controller itself as a CPU job (72h); SUITE@VIEW sends the
+                                              # suite's rows in queue_suites.QUEUE_VIEWS[VIEW] at that place
   scripts/gpu_queue.py reruns SUITE|JOB_ID... # crashed tasks AUTO_RERUN=1 would rerun now, for suites or for the
                                               # queue of a controller job (reads only, launches nothing)
 
@@ -94,7 +95,44 @@ def load(suites: list[str]) -> list[dict]:
         for s in out:
             s["env"].update(code)
         return out
-    return [s for name in suites for s in json.loads((QUEUE_DIR / f"{name}.json").read_text())]
+    allq = view_queues(suites)
+    return [s for name in suites for s in allq[name]]
+
+
+def view_queues(names: list[str]) -> dict[str, list[dict]]:
+    """{submit name: specs} from queue/<suite>.json. A name <suite>@<view> holds the suite's specs whose row is in
+    queue_suites.QUEUE_VIEWS[view]; a plain <suite> named together with views of it keeps the other rows. Labels, keys and
+    job names stay the suite's, so a view only moves specs in the launch order (user 2027-01-01 ~15:05)."""
+    views: dict[str, list[str]] = {}
+    for name in names:
+        suite, at, view = name.partition("@")
+        if at:
+            views.setdefault(suite, []).append(view)
+    if views:
+        from scripts.queue_suites import QUEUE_VIEWS
+    files = {suite: json.loads((QUEUE_DIR / f"{suite}.json").read_text()) for suite in {n.partition("@")[0] for n in names}}
+
+    def row_in(spec, rows):
+        key = spec["key"]
+        return any(key == r or re.fullmatch(re.escape(r) + r"-\d+", key) for r in rows)
+
+    out = {}
+    for name in names:
+        suite, at, view = name.partition("@")
+        if at:
+            out[name] = [s for s in files[suite] if row_in(s, QUEUE_VIEWS[view])]
+        elif suite in views:
+            taken = [r for v in views[suite] for r in QUEUE_VIEWS[v]]
+            out[name] = [s for s in files[suite] if not row_in(s, taken)]
+        else:
+            out[name] = files[suite]
+    for suite, vs in views.items():
+        if suite not in names or len(set(vs)) != len(vs):
+            sys.exit(f"view of {suite}: submit the plain suite too, and each view once")
+        sizes = [len(out[f"{suite}@{v}"]) for v in vs] + [len(out[suite])]
+        if sum(sizes) != len(files[suite]):
+            sys.exit(f"views of {suite} overlap: {sizes} of {len(files[suite])} specs")
+    return out
 
 
 # ---------------------------------------------------------------- stop list (begin)
@@ -535,7 +573,7 @@ def main() -> None:
         api = _api()
         if controllers(api):
             sys.exit("Controller already active. Use scripts/consolidate_queue.py to hand off the queue.")
-        allq = {name: json.loads((QUEUE_DIR / f"{name}.json").read_text()) for name in args}
+        allq = view_queues(args)  # <suite>@<view>: part of a suite at another place (queue_suites.QUEUE_VIEWS)
         # Jobs refuse a request over ~256 KiB (2026-12-22: "request entity too large" at 275 KB), so send only the
         # specs still to launch or running: finished, timed-out and given-up keys are never launched again anyway.
         _, by_queue = snapshot(api, [s for rows in allq.values() for s in rows], count=False)

@@ -194,7 +194,7 @@ UD35_ROWS = {k: "Unsloth Dynamic v3.5 Qwen4 quant: user request 2026-12-28 ~17:4
 UD35_SUITES = ("ab-pi-ud35", "ab-pi-rep2", "ab-pi-rep3", "ud35-tb41-pi")
 # New rows of 2026-12-29 (user request ~18:15: ISTA-DASLab Hy4.1-flash GSQ-RCO and Unsloth Gemma 4 31B quants, "after everything
 # queued now"; scripts/queue_suites.py NEW1229_ROWS): their AutomationBench attempt 1 (ab-pi-new1229) is user-approved while
-# they are unranked (2.2). Their tier "new1229" is the last in QUEUE_ORDER.
+# they are unranked (2.2). Their tiers (new1229, cov3gsq, tb41-gsq) are the last in QUEUE_ORDER.
 NEW1229_ROWS = {k: "new row: user request 2026-12-29 ~18:15" for k in ("hy41gsq-iq2xxs", "hy41gsq-iq2s", "gemma4-q4kxl",
                                                                         "gemma4-iq3xxs")}
 NEW1229_SUITES = ("ab-pi-new1229",)
@@ -294,6 +294,9 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # (effort-nemo, -dsf, -qwen4, -inkling; DeepSWE + TB 2.1), the index repeats on DeepSWE + TB 2.1 (rep2/rep3-deepswe and -tb21,
 # rep{2,3}top-* at top effort), AutomationBench attempts 2 and 3, then ALL TB 4.1 (gaps, repeats, fixes, any TB 4.1 run), then
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
+_TOP10_0101 = ("(dsf-q2kxl-max|dsf-iq1s-max|nemoflash-mxfp4|nemoexl3-3p12|nemoexl3-2p12|nemogsq-iq2xxs-max|hy41f-int4|muse15ora-2p5v2"
+               "|muse15gsq-iq3s|muse15meta-nvfp4)")  # = queue_suites.TOP10_0101_ROWS (tests/test_queue_order_tb41_0101.py)
+_LOW_0101 = "(gemma426-q4kxl|gemma426qat-q4kxl|ornith15-q4km|bonsai25-q20|minicpm5-q4km|sparkx26-q4km|ling3t-q6k)"  # LOW_0101_ROWS
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
                ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35))$"),
@@ -305,10 +308,20 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("requests", r"^rq-"),
                ("fill1230", r"^(rep[23]fill-(deepswe|tb21)-pi|fill1230-tb41-pi)$"),
                ("prov1230", r"^(prov1230-deepswe-pi-a1|rep[23]prov-(deepswe|tb21)-pi)$"),
-               ("cov3a", r"^(rep[23]cov3-(deepswe|tb21)-pi|ab-pi-rep[23]cov3)$"),
+               ("cov3a", rf"^(rep[23]cov3-(deepswe|tb21)-pi|ab-pi-rep[23]cov3)__(?!{_LOW_0101}(-\d+)?$)"),
+               ("tb41-top", rf"^((cov3-tb41-pi|rep[23]cov3-tb41-pi)__{_TOP10_0101}$|cov3-tb41-pi-fix2?__.*)"),
+               ("cov3a-low", r"^(rep[23]cov3-(deepswe|tb21)-pi|ab-pi-rep[23]cov3)__"),
+               ("cov3b", r"^(cov3-tb41-pi(-fix2?)?|cov3-tb41-pv2-fix|rep[23]cov3-tb41-pi)__(?!hy41gsq-)"),
                ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"),
                ("cov3gsq", r"^(rep[23]cov3gsq-(deepswe|tb21)-pi|ab-pi-rep[23]cov3gsq)$"),
-               ("cov3b", r"^(cov3-tb41-pi(-fix2?)?|cov3-tb41-pv2-fix|rep[23]cov3-tb41-pi)$"))
+               ("tb41-gsq", r"^(cov3-tb41-pi|rep[23]cov3-tb41-pi)__hy41gsq-"))
+# 2027-01-01 ~15:05 (user: "yes, move Hy4.1 GSQ last and reorder TB 4.1"): patterns with "__" match the whole queue label
+# (<suite>__<key>, logic.queue_category), so one suite can sit in two tiers by row (gpu_queue.py submit <suite>@<view>,
+# queue_suites.QUEUE_VIEWS). After the ranked rows' repeats (cov3a, incl. the live-high Cascade 3 / Dory 2 / Ora 3.5bpw):
+# "tb41-top", TB 4.1 of the 10 best-ranked local rows of the live index (queue_suites.TOP10_0101_ROWS) and the two TB 4.1
+# fixes of such rows (cov3-tb41-pi-fix / -fix2); "cov3a-low", the repeats of rows unranked or ranked below the top ~20
+# (LOW_0101_ROWS); "cov3b", the other TB 4.1; then the Hy4.1-flash GSQ-RCO tier last, after all TB 4.1 (12-29 order): "new1229",
+# "cov3gsq" and "tb41-gsq" (their TB 4.1). A bare suite name gets its tier for a key outside every row list.
 # "cov3a" / "cov3gsq" / "cov3b" (user 2026-12-30 ~22:15, "Yes, queue it all"; scripts/queue_suites.py COV3_*): three attempts on
 # all four benchmarks for every row shown by default. cov3a: DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows added
 # 2026-12-30, right after "prov1230" and before "new1229"; cov3gsq: the same for the Hy4.1-flash GSQ-RCO rows, right after their
