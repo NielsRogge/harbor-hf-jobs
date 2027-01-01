@@ -22,6 +22,14 @@ def rows(s):
     return [k for k, _, _ in q.SUITES[s]["rows"]]
 
 
+def prio(keys):
+    """keys with PRIO_0101_ROWS moved up to just before the first SPR_ROWS row (tests/test_om_index2_prio_0101.py)."""
+    up = [k for k in keys if k in q.PRIO_0101_ROWS]
+    rest = [k for k in keys if k not in q.PRIO_0101_ROWS]
+    i = next(n for n, k in enumerate(rest) if k in q.SPR_ROWS)
+    return rest[:i] + up + rest[i:]
+
+
 class Coverage3Test(unittest.TestCase):
     def test_rows(self):
         new = ["nemoflash-mxfp4", "gemma426-q4kxl"]
@@ -37,6 +45,8 @@ class Coverage3Test(unittest.TestCase):
             ngq += list(q.DORY_ROWS)
             # + Ora Qwen4 3.5bpw v2 (2026-12-31 ~17:45, tests/test_o35_1231.py): the same three
             ngq += list(q.O35_ROWS)
+            # Cascade 3, Dory 2 and Ora 3.5bpw ahead of the Space-request rows (user 2027-01-01 ~11:30, PRIO_0101_ROWS)
+            ngq = prio(ngq)
             self.assertEqual(rows(f"rep{a}cov3-deepswe-pi"), new + ["muse15ora-2p5v2", "muse15ora-1p9or"] + ngq)
             # Ora v2: TB 2.1 attempts 1-2 mapped/queued (runs.TB21_ATTEMPT_RUNS), so only attempt 3; AB 1-3 mapped/queued
             self.assertEqual(rows(f"rep{a}cov3-tb21-pi"),
@@ -44,8 +54,8 @@ class Coverage3Test(unittest.TestCase):
             self.assertEqual(rows(f"ab-pi-rep{a}cov3"), new + ["muse15ora-1p9or"] + ngq)
             for s in (f"rep{a}cov3gsq-deepswe-pi", f"rep{a}cov3gsq-tb21-pi", f"ab-pi-rep{a}cov3gsq"):
                 self.assertEqual(rows(s), ["hy41gsq-iq2xxs", "hy41gsq-iq2s"])
-            self.assertEqual(rows(f"rep{a}cov3-tb41-pi"), q.COV3_TB41_REP)
-        self.assertEqual(rows("cov3-tb41-pi"), q.COV3_TB41_A1)
+            self.assertEqual(rows(f"rep{a}cov3-tb41-pi"), prio(q.COV3_TB41_REP))
+        self.assertEqual(rows("cov3-tb41-pi"), prio(q.COV3_TB41_A1))
         self.assertEqual(sorted(rows("rep2cov3-deepswe-pi-fix")), ["hy41acu-adq5q4", "puli15"])
         self.assertEqual(sorted(rows("cov3-tb41-pi-fix")), ["hy41f-int4", "muse15meta-nvfp4"])
         self.assertEqual(set(R.COV3_NEW_ROWS), set(q.COV3_NEW_A["nfg"] + q.COV3_NEW_A["ora2"] + q.COV3_NEW_GSQ
@@ -63,10 +73,17 @@ class Coverage3Test(unittest.TestCase):
                 if "tb41" in s:
                     self.assertNotIn(k, deferred_tb41, (s, k))
                     self.assertNotIn(L.effort_base(k), deferred_tb41, (s, k))  # nvfp4-xhigh / inkling-q4-xhigh stay out
-            # the only cov3 keys off: Puli 1.5's TB 4.1 attempts 2 and 3 (later-attempt low score, folded from the stop list
-            # 2026-12-31 and 2027-01-01)
+            # the only cov3 keys off: Puli 1.5's TB 4.1 attempts 2 and 3 and Nanbeige 4.3 BF16's TB 4.1 attempt 2 (later-attempt
+            # low score, folded from the stop list 2026-12-31 and 2027-01-01)
             self.assertEqual([x for x in q.OFF_KEYS if x.startswith(s + "__")],
-                             [f"{s}__puli15"] if s in ("rep2cov3-tb41-pi", "rep3cov3-tb41-pi") else [], s)
+                             {"rep2cov3-tb41-pi": [f"{s}__puli15", f"{s}__nanb43-bf16v"],
+                              "rep3cov3-tb41-pi": [f"{s}__puli15"],
+                              # Gemma 4 QAT's DeepSWE attempts 2-3 (user: "stop the Gemma QAT DeepSWE run"; 2027-01-01)
+                              # ... and of MiniCPM5 / Spark-X2.6 / Ling-3.0-tiny (user 2027-01-01 ~14:05: DeepSWE set to 0)
+                              **{f"rep{a}cov3-deepswe-pi": [f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)]
+                                 + [f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+                                    for i in (1, 2, 3, 4)]
+                                 for a in (2, 3)}}.get(s, []), s)
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)
             self.assertFalse(q.SUITES[s].get("defer"), s)
         for k in ("lfm3-qadq40", "q38fn-q4", "qwen4ud35-q4kxl", "sabi15-q8", "flint-q4", "gemma4-q4kxl", "nvfp4-xhigh",
@@ -206,6 +223,14 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(f["rows"], [r for r in q.SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq2xs"])
         self.assertEqual(L.queue_category("ud35-tb41-res-fix"), "tb41")
         self.assertIn("tb41-res-qwen4ud35-iq2xs-fix", runs.first_attempt_runs("tb41", "qwen4ud35-iq2xs", "ud35-tb41-pi-qwen4ud35-iq2xs"))
+
+    def test_ud35b_tb41_res_fix(self):
+        f = q.SUITES["ud35b-tb41-res-fix"]
+        self.assertTrue(f["fix"] and not f.get("priority"))
+        self.assertEqual(f["fix_prefix"], "tb41-res")  # job tb41-res-qwen4ud35-iq3s-fix: read after the first attempt
+        self.assertEqual(f["rows"], [r for r in q.SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
+        self.assertEqual(L.queue_category("ud35b-tb41-res-fix"), "tb41")
+        self.assertIn("tb41-res-qwen4ud35-iq3s-fix", runs.first_attempt_runs("tb41", "qwen4ud35-iq3s", "ud35-tb41-pi-qwen4ud35-iq3s"))
 
 
 if __name__ == "__main__":

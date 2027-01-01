@@ -115,7 +115,9 @@ class SprSuitesTest(unittest.TestCase):
         self.assertTrue(all(env(s)["N_CONCURRENT"] == "4" for _, s, _ in q.SUITES["ab-pi-spr"]["rows"]))
         for s in q.SPR_SUITES:
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)
-            self.assertFalse([x for x in q.OFF_KEYS if x.startswith(s + "__")], s)
+            # only the DeepSWE specs of the three small rows the user set to 0 (2027-01-01 ~14:05) are off
+            zero = [f"{s}__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k") for i in (1, 2, 3, 4)]
+            self.assertEqual([x for x in q.OFF_KEYS if x.startswith(s + "__")], zero if s == "spr-deepswe-pi" else [], s)
         for k in ROWS:
             self.assertTrue(L.top30_exception("ab-pi-spr", k, []), k)
             self.assertIn(k, R.NFG_ROWS)
@@ -164,7 +166,8 @@ class SprPageTest(unittest.TestCase):
 class SprBoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("spr-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["spr-tb21-pi"], set())  # on the board once a check publishes them
+        # ornith15-q4km: DeepSWE published 2027-01-01 12:38; the other three: DeepSWE set to 0 by the user (2027-01-01 ~14:05)
+        self.assertEqual(runs.SUITE_ROWS["spr-tb21-pi"], {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k"})
         self.assertIn("spr-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         k = "ling3t-q6k"
         self.assertEqual(runs.first_attempt_runs("tb21", k, f"spr-tb21-pi-{k}")[:2], [f"spr-tb21-pi-{k}", f"spr-tb21-pi-{k}-fix"])

@@ -52,7 +52,7 @@ from the crash, not from the model.
 | 3b. Muse's mlx-vlm checkpoint in mlx-lm's text-only loader | Works |
 | 3c. Qwen4 with the pinned ml-explore/mlx-lm#2141 | Loads and passes the speed test, but crashes in agent use: `[metal::malloc] Resource limit (499000) exceeded`, the Metal limit on live buffers. Not fixed here; oMLX has its own fix |
 | 3d. Batching 4 requests | Works. mlx-lm keeps 63 to 73% of the single-request decode speed |
-| 3e. Memory | mlx-lm Qwen4 peaked at 73 GB, above the 63 GB assumed (weights + 32 GB): raise `MLX_KV_HEADROOM_GB` to about 45 for it. Its prompt cache stayed near 6 GB of the 32 GB cap. oMLX with oQ4h needed 45 GB with four tasks in their first minutes; longer conversations will need more (67 GB is planned for) |
+| 3e. Memory | mlx-lm Qwen4 peaked at 73 GB, above the 63 GB assumed (weights + 32 GB): raise `MLX_KV_HEADROOM_GB` to about 45 for it. Its prompt cache stayed near 6 GB of the 32 GB cap. oMLX with oQ4h peaked at 101 GB in the first 2.3 h of the full run, above the 67 GB planned for: book about 130 GB |
 | 3f. WebSocket link through the HF sandbox proxy | Works after a fix: it shared port 18445 with the web filter, which cut the agents off from the internet |
 
 ## Fixes
@@ -61,16 +61,20 @@ from the crash, not from the model.
   reached the Mac, detection of other users' servers, a token permission check.
 - [#422](https://github.com/NielsRogge/harbor-hf-jobs/pull/422) (merged): the relay sends the HF token only to Hugging Face.
 - [#425](https://github.com/NielsRogge/harbor-hf-jobs/pull/425) (merged): stopping a run also stops Harbor.
-- [#426](https://github.com/NielsRogge/harbor-hf-jobs/pull/426) (open): oMLX support and the `mlx-qwen4-oq4h` row; trials
+- [#426](https://github.com/NielsRogge/harbor-hf-jobs/pull/426) (merged): oMLX support and the `mlx-qwen4-oq4h` row; trials
   hit by an mlx-lm crash count as errors, not as 0.
 
 ## Hours per full run (oQ4h, 4 in flight)
 
 | Run | Estimate | Basis |
 |---|---|---|
-| TB 2.1, 89 tasks | 4 h at the least, probably more | the probe's pace (3.9 h); its tasks are shorter than average |
+| TB 2.1, 89 tasks | about 10 h | measured: 42 tasks scored in 5.1 h, on average 0.43 h per task (9.6 h for 89 tasks, 4 at a time) |
 | DeepSWE, 113 tasks | about 75 h | the same weights in December: 75.1 h, on oMLX 0.8.6rc2 with another agent (Terminus 2) |
 | DeepSWE, the index's 40 tasks | about 27 h | the same, scaled by task count |
+
+The TB 2.1 run was stopped when the booking ended, with 47 of the 89 tasks left: about 5 to 6 h more with `--resume`. There
+were no server crashes. Seven of the 42 scored tasks hit the benchmark's time limit for the agent, so the Mac's speed may
+affect scores. The probe's pace (3.9 h for 89 tasks) was far too optimistic: its tasks are shorter than average.
 
 Pi's DeepSWE pace on the Mac has not been measured.
 
@@ -86,6 +90,7 @@ continuous batching and a prefix cache. It fits behind `serve_mlx.sh`, which #42
 
 ## Open
 
+- The full TB 2.1 run on `mlx-qwen4-oq4h` needs another booking to finish.
 - `mlx-qwen4-4bit` cannot do a full run until mlx-lm's buffer limit is fixed.
 - mlx_lm.server is not restarted after such a crash: the rest of the run errors out and needs `--resume`.
 - The Mac's disk has about 47 GB free, which limits further downloads.

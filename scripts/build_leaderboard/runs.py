@@ -160,11 +160,18 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # no DeepSWE attempt, so no index entry).
               "ngq-tb21-pi": {"nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl"},
               # The five Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
-              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "spr-tb21-pi": set(),
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). ornith15-q4km's DeepSWE attempt 1 is published at the 2027-01-01
+              # 12:38 check (spr-deepswe-pi-ornith15-q4km-1..4 + -fix, 112/113 graded); it needs this entry for its DeepSWE row's runs.
+              # Its TB 2.1 row joins that board once spr-tb21-pi-ornith15-q4km ends (the check's board filter keeps unfinished rows off).
+              # minicpm5-q4km, sparkx26-q4km, ling3t-q6k (2027-01-01 ~14:05): DeepSWE stopped and set to 0 by the user
+              # (DEEPSWE_UNGRADED_AS_FAILED below), so their DeepSWE rows are complete by that rule and join now; their TB 2.1
+              # rows join that board once their spr-tb21-pi runs end (the check's board filter), the index once AB is in.
+              "spr-tb21-pi": {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k"},
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "c3g-tb21-pi": set(),
+              # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
+              # DeepSWE attempt 1 is 109/113 graded (4 tasks unscored), so it stays off the DeepSWE board and unranked until a fix.
+              "c3g-tb21-pi": {"glm53f-q2kxl"},
               # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
               # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               "dory-tb21-pi": set(),
@@ -189,9 +196,23 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
 # board row). A user decision per row, never a default.
 # neutrino2 (user, 2026-12-28: "Give it a score of 0 and include it in the index"): its DeepSWE run was stopped early by
 # the user's decision on 2026-12-27 with 52 of 113 tasks graded, none passed; n2-deepswe is off the queue for good.
+# minicpm5-q4km, sparkx26-q4km, ling3t-q6k (user, 2027-01-01 ~14:05: "Just set a score of 0 for those small models, no point
+# in running them on the entire DeepSWE if you think they'll end up with 0"): small models (weights <= ~16 GB) whose attempt 1
+# ran on under the small-model exemption at about 0%. Their attempt-1 parts were stopped and cancelled at ~14:20 (stop list,
+# then queue_suites.OFF_KEYS, with their DeepSWE attempts 2-3); two trials passed before the stop, so those rows score 1 of 113.
+# build_index_json gives these rows a DeepSWE run-to-run interval of zero width: the score is set by this decision, not
+# measured over full attempts (their task-sampling interval, Wilson over 113, stays in deepswe_task_ci_*).
+DEEPSWE_ZERO_0101 = {
+    "minicpm5-q4km": (71, 1),   # (tasks graded, passed) when the run was stopped
+    "sparkx26-q4km": (62, 1),
+    "ling3t-q6k": (95, 0),
+}
 DEEPSWE_UNGRADED_AS_FAILED: dict[str, str] = {
     "neutrino2": "DeepSWE scored 0: the run was stopped early at 52 of 113 tasks graded with 0 passed; the remaining "
                  "61 tasks are counted as failed.",
+    **{k: f"DeepSWE stopped early and set to 0 by the user (2027-01-01): a small model at about 0%, stopped at {g} of 113 "
+          f"tasks graded with {p} passed; the remaining {113 - g} tasks are counted as failed."
+       for k, (g, p) in DEEPSWE_ZERO_0101.items()},
 }
 
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "

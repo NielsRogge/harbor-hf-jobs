@@ -305,7 +305,8 @@ V03_INTERVAL = (
     "attempts; df = the pooled degrees of freedom; see \"run-to-run sd\"). A row with 3 or more attempts whose own spread is "
     "significantly larger than the pooled one (its variance above the 95% chi-square bound for k - 1 degrees of freedom) uses "
     "its own sd instead (run_sd_own lists those benchmarks). The index's half-width is sqrt(a^2 + b^2 + c^2) / 3 of the "
-    "three. Every complete attempt is pooled: there is no machine-readable flag for a degraded attempt (e.g. provider "
+    "three. A row whose DeepSWE score is set by a user decision (rank_exception: ungraded tasks counted as failed) has a "
+    "DeepSWE run-to-run interval of zero width. Every complete attempt is pooled: there is no machine-readable flag for a degraded attempt (e.g. provider "
     "429s), and tasks lost to such failures are ungraded rather than scored 0. "
     "Task sampling: index_task_ci_low/index_task_ci_high and <b>_task_ci_low/<b>_task_ci_high are the intervals over tasks "
     "(how much a score might change on a different set of similar tasks; only more tasks would narrow it, not more "
@@ -506,6 +507,9 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
             if pooled[p] is None:
                 r[f"{p}_ci_low"], r[f"{p}_ci_high"] = r[f"{p}_task_ci_low"], r[f"{p}_task_ci_high"]
                 continue
+            if p == "deepswe" and r["key"] in DEEPSWE_UNGRADED_AS_FAILED:   # a score set by a user decision: no run-to-run spread
+                r[f"{p}_ci_low"] = r[f"{p}_ci_high"] = r[p]
+                continue
             h, mine = run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])
             r[f"{p}_ci_low"], r[f"{p}_ci_high"] = round(max(0.0, r[p] - h), 1), round(min(100.0, r[p] + h), 1)
             if mine:
@@ -516,7 +520,8 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
         if r["index"] is None:
             continue
         r.update(index_fields_v03(r, "_task_ci"))
-        hs = [run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])[0] if pooled[p] else
+        hs = [0.0 if p == "deepswe" and r["key"] in DEEPSWE_UNGRADED_AS_FAILED else
+              run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])[0] if pooled[p] else
               (r[f"{p}_task_ci_high"] - r[f"{p}_task_ci_low"]) / 2 for p in V03_BENCHES]
         h = math.sqrt(sum(x * x for x in hs)) / 3
         r["index_ci_low"], r["index_ci_high"] = round(r["index"] - h, 1), round(r["index"] + h, 1)

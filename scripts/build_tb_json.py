@@ -24,8 +24,12 @@ Terminal-Bench 4.1 (terminal-bench v4.1.0, the 50-task subset, Pi 1.10.0, 1x tim
 What counts (harbor_hf.grading): a trial without a reward scores 0 if the model ran out of time, context or
   output; any other missing reward is an infrastructure failure, left out of the mean and shown as coverage:
   <board>_graded_tasks (= <board>_scored), _unscored_tasks, _infra_errors, _agent_timeouts.
-Interval: <board>_ci_low/_ci_high, a 95% t-interval of the mean over the row's n graded tasks
-  (mean +/- t(0.975, n-1) * sd / sqrt(n) of the per-task rewards), x100.
+Interval: <board>_ci_low/_ci_high. TB 2.1: a 95% t-interval of the mean over the row's n graded tasks
+  (mean +/- t(0.975, n-1) * sd / sqrt(n) of the per-task rewards), x100. TB 4.1 (user 2027-01-01): the run-to-run
+  95% interval of index v0.3 (run_to_run(), reusing scripts/build_index_json.py's pooled_sd and run_half_width):
+  +/- t * s / sqrt(k), k the row's complete attempts, s the pooled sd of the per-attempt scores (tb41_attempt_scores)
+  over every row with 2+ complete attempts; tb41_ci_kind "run". The task-sampling interval stays in
+  tb41_task_ci_low/_high (and is tb41_ci_* too, tb41_ci_kind "task", only if no row has 2 complete attempts).
 
 Without --no-jobs, lists the HF Jobs of namespace huggingface (read only, ~2 min) to tell running runs.
 """
@@ -48,6 +52,42 @@ from scripts.build_leaderboard.runs import BOARDS, COUNTS, first_attempt_runs, q
 
 REPO = os.environ.get("TRACES_REPO", "OpenEvals/terminal-bench-harbor-traces")
 assert REPO.startswith("OpenEvals/"), REPO
+
+
+TASK_INTERVAL = "95% t-interval of the mean over the row's n graded tasks (mean ± t(0.975, n-1) × sd/√n of the per-task rewards), ×100"
+TB41_WHISKERS = ("Whiskers (tb41_ci_low/high): 95% run-to-run intervals on these 50 tasks, computed as index v0.3's: how far the "
+                 "row's score could move if the same tasks were run again. Half-width t × s / √k, with k the row's complete attempts "
+                 "and s the run-to-run standard deviation of the per-attempt scores, pooled over every TB 4.1 row with 2 or more "
+                 "complete attempts (meta \"run-to-run sd\"); a row with one attempt uses the same pooled s with k = 1, so its "
+                 "whiskers are wider. The task-sampling interval (how much the score could change on other similar tasks) is "
+                 "tb41_task_ci_low/high, in the hover card.")
+TB41_INTERVAL = ("tb41_ci_low/tb41_ci_high (tb41_ci_kind run): 95% run-to-run interval, as index v0.3's: score ± t(0.975, df) × s/√k, "
+                 "clipped to 0-100, where k = the row's complete attempts (non-null tb41_attempt_scores; an attempt counts at 48 of 50 "
+                 "tasks graded), s = the pooled within-row standard deviation of the per-attempt scores over every row of the build with "
+                 "2 or more complete attempts, and df its degrees of freedom (meta \"run-to-run sd\"). A row with 3 or more attempts whose "
+                 "own spread is above the 95% chi-square bound of the pooled one uses its own sd (tb41_run_sd_own). "
+                 f"tb41_task_ci_low/tb41_task_ci_high: the task-sampling interval, {TASK_INTERVAL}.")
+
+
+def run_to_run(rows: list[dict], p: str = "tb41") -> dict | None:
+    """The TB 4.1 board's run-to-run intervals, in place, as index v0.3's (scripts/build_index_json.run_intervals, whose
+    pooled_sd and run_half_width this reuses): the task-sampling interval moves to <p>_task_ci_low/high; <p>_ci_low/high
+    becomes score ± t × s / √k, s pooled over every scored row with 2+ complete attempts. Returns the pooled
+    {sd, df, rows}, or None (no row has 2 complete attempts: <p>_ci_* stay the task interval, <p>_ci_kind "task")."""
+    from scripts.build_index_json import attempt_values, pooled_sd, run_half_width
+    scored = [r for r in rows if r.get(f"{p}_score") is not None]
+    pooled = pooled_sd([attempt_values(r, p) for r in scored])
+    for r in scored:
+        r[f"{p}_task_ci_low"], r[f"{p}_task_ci_high"] = r[f"{p}_ci_low"], r[f"{p}_ci_high"]
+        r[f"{p}_ci_kind"] = "run" if pooled else "task"
+        if not pooled:
+            continue
+        values = attempt_values(r, p)
+        h, own = run_half_width(values, len(values), pooled)
+        r[f"{p}_ci_low"], r[f"{p}_ci_high"] = round(max(0.0, r[f"{p}_score"] - h), 1), round(min(100.0, r[f"{p}_score"] + h), 1)
+        if own:
+            r[f"{p}_run_sd_own"] = True
+    return pooled
 
 
 def running_jobs():
@@ -124,6 +164,9 @@ def build(board, running, results: Results | None = None):
             r3n = sum(1 for rw in g.per_task.values() if len(rw) > 2)
             r.update(tb41_attempts=max([1] + [len(rw) for rw in g.per_task.values()]), tb41_scored_r1=len(first_scores),
                      tb41_scored_r2=r2n, tb41_scored_r3=r3n,
+                     # per attempt: mean over the tasks it graded x100, None under min_scored (not complete: not counted)
+                     tb41_attempt_scores=[round(100 * statistics.mean(a.values()), 1) if len(a) >= cfg["min_scored"] else None
+                                          for a in g.attempts],
                      tb41_r2_running=any(x == rep or x.startswith(f"{rep}-fix") for x in running for rep in repeat_names))
         # running: a run of the row is still going; incomplete: finished under the minimum (trials to rerun)
         r[f"{p}_status"] = ("rerunning" if live else "done") if ok else "running" if live else "incomplete"
@@ -135,6 +178,7 @@ def build(board, running, results: Results | None = None):
                 changes.append((r["model"], old, r[f"{p}_score"], g))
         rows.append(r)
     rows.sort(key=lambda r: (r[f"{p}_score"] is None, -(r[f"{p}_score"] or 0), -r[f"{p}_scored"]))
+    pooled = run_to_run(rows, p) if board == "tb41" else None
     if board == "tb21":
         build_txt = (f"Terminal-Bench 2.1 (harborframework/terminal-bench-2.1 @ 3e235df), Pi 1.10.0 harness, 1 attempt per task, "
                      f"262,144-token context, 2.5x time limits. install-windows-3.11 is left out for every row (it could not start "
@@ -156,9 +200,16 @@ def build(board, running, results: Results | None = None):
                      "harbor_hf/benchmarks/server_error_trials.json and rerun as tb41-srv-<row>-fix, read after the first attempt. "
                      "First attempts killed by the 24h job limit have their unscored tasks rerun as tb41-res-<row>-fix[-<n>], and tasks "
                      "a first attempt left unscored (sandbox deaths) as tb41-pv-<row>-fix.")
+    if board == "tb41":
+        build_txt += " " + TB41_WHISKERS
+        interval_txt = (TB41_INTERVAL if pooled else
+                        f"{p}_ci_low/{p}_ci_high: no row has 2 complete attempts yet, so the task-sampling interval ({TASK_INTERVAL}; tb41_ci_kind task).")
+    else:
+        interval_txt = f"{p}_ci_low/{p}_ci_high: {TASK_INTERVAL}."
     meta = [
         {"label": "build", "value": build_txt + f" From the results/<run>.json files in {REPO}. Built by scripts/build_tb_json.py in harbor-hf-jobs."},
-        {"label": "interval", "value": f"{p}_ci_low/{p}_ci_high: 95% t-interval of the mean over the row's n graded tasks (mean ± t(0.975, n-1) × sd/√n of the per-task rewards), ×100."},
+        {"label": "interval", "value": interval_txt},
+        *([{"label": "interval method", "value": "run-to-run"}, {"label": "run-to-run sd", "value": pooled}] if pooled else []),
         {"label": "coverage", "value": f"{p}_graded_tasks of {p}_total tasks have a grade; {p}_unscored_tasks have none, {p}_infra_errors of them after an infrastructure failure (the rest never finished a trial); {p}_agent_timeouts graded tasks count 0 because the model hit its time, context or output limit before a verifier could grade it."},
         {"label": "rows", "value": "model: the board's name for the quant (every run is Pi); deepswe_model: the DeepSWE board's row (results.json) of the same quant, its Pi run where there is one; org, family, base_model, quant, engine, precision, serving and repo make each row self-contained."},
         updated(),

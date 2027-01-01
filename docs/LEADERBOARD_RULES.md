@@ -29,8 +29,18 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   TB 2.1 >= 20% (2026-12-25 20:10). Every row shown by default gets **3 attempts** at its top effort (user 2026-12-30
   ~22:15, "Yes, queue it all"; until then 2 attempts), like DeepSWE, TB 2.1 and AutomationBench; rows deferred by the
   low-score rule (section 8) stay excluded.
+- The **TB 4.1 board's whiskers are run-to-run** 95% intervals, computed as v0.3's (user 2027-01-01 ~14:45, "yes,
+  switch to run-to-run intervals for TB 4.1"): score ± t × s / √k, k the row's complete attempts (>= 48 of 50 graded), s
+  the within-row sd of the per-attempt scores pooled over every TB 4.1 row with 2+ complete attempts (row's own sd when
+  3+ attempts and significantly noisier). As in the index, a 1-attempt row uses the pooled s with k = 1 (wider
+  whiskers), not the task interval. The task-sampling interval stays in `tb41_task_ci_low/high` and the hover card;
+  `tb41_ci_kind` says which one `tb41_ci_*` is ("task" only while no row has 2 complete attempts). Code:
+  `scripts/build_tb_json.py` `run_to_run()`; page text: `scripts/space_tb41_run_ci.py`. The TB 2.1 board keeps
+  task-sampling whiskers.
 - API rows are references: ranked and drawn grey, never a GPU run, never dropped by the keep rule (a lower-effort API row
   is hidden like any other, section 3).
+  They are off by default in every chart and the table, and come back through the run menus (user 2027-01-01, "toggle off API
+  runs by default in the filters"; `scripts/space_api_off.py`).
 
 ## 2. Inclusion: charts and index
 
@@ -42,7 +52,7 @@ all benchmarks that the index requires are in" (PR #352).
 - **Index**: a row is ranked only once every benchmark the published index needs is complete (v0.2: DeepSWE + TB 2.1;
   v0.3: + AutomationBench attempt 1). Until then `build_index_json` lists it as unranked "incomplete", which the page does
   not draw.
-- **Complete** means: DeepSWE >= 110 of 113 tasks graded, TB 2.1 >= 85 of 88 (install-windows-3.11 is left out for
+- **Complete** means: DeepSWE >= 110 of 113 tasks graded (or a DeepSWE score set by the user, section 8), TB 2.1 >= 85 of 88 (install-windows-3.11 is left out for
   everyone), AutomationBench 300 of 300, TB 4.1 >= 48 of 50 on the first attempt. A repeat counts under the same thresholds.
 - **Attempts**: up to 3 per benchmark; a task's score is its mean over the attempts that graded it. The benchmark boards
   show attempt 1; the index uses every complete attempt.
@@ -83,7 +93,9 @@ people know they aren't significantly better and sometimes a lot worse"). Code: 
    smaller than every kept base quant stays, as a memory-frontier point.
 6. **Exceptions**, never candidates (flagged instead): API rows; user-requested rows (Meta's Muse NVFP4, Unsloth Dynamic v3.5
    Qwen4, Hy4.1-flash Uncensored, Loyal Puli 1.5, Nanbeige BF16, Gemma 4, Hy4.1 GSQ; `keep_rule.EXCEPTIONS`); the
-   DeepSeek-V4.1-Flash max rows of launch condition (b).
+   DeepSeek-V4.1-Flash max rows of launch condition (b); NemoChonk EXL3 2.12bpw and GSQ-RCO IQ2_XXS (max), tied at almost the
+   same size (user 2027-01-01, "keep both NemoChonk rows"); Muse Ora 2.5bpw v2 and Muse Uncensored GSQ-RCO
+   IQ2_XXS_S (user 2026-12-31, "Keep both keep-rule rows").
 7. **Dropping a row is the user's decision.** The module and the checks only report candidates (or a batch the user has
    approved). An approved drop goes into `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop
    list, then `OFF_KEYS` at the next swap. First batch (2026-12-30, `KEEP_1230_ROWS`): NemoChonk MXFP4 max, Muse UD-Q5_K_M,
@@ -156,6 +168,15 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   Deferrals the user asked for by name are in `queue_suites.DEFER_KEYS`, with the reason: Gemma 4 26B-A4B UD-Q4_K_XL's
   DeepSWE attempts 2-3 (user 2026-12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I wouldn't waste another
   run on it"; its attempt 1 was at 0 of 69 scored and the small-model exemption had kept the rule from deferring it).
+- **A small model whose DeepSWE attempt 1 is at 0% may be stopped and scored 0** (user 2027-01-01 ~14:05: "Just set a score
+  of 0 for those small models, no point in running them on the entire DeepSWE if you think they'll end up with 0"). Rows so
+  far: MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M and Ling-3.0-tiny Q6_K, stopped at 1 of 71, 1 of 62 and 0 of 95 graded
+  tasks passed. Their DeepSWE specs (attempts 1-3) are in `queue_suites.OFF_KEYS`; their remaining tasks count as failed
+  (`runs.DEEPSWE_ZERO_0101` in `runs.DEEPSWE_UNGRADED_AS_FAILED`, as Neutrino-2's "give it a score of 0", 2026-12-28), so the
+  DeepSWE score is over all 113 tasks (0.9, 0.9 and 0.0), it counts as complete (the 110-task minimum is waived:
+  `rank_exception`), its run-to-run interval has zero width (a score set by decision), and the DeepSWE board shows a row
+  note (`scripts/space_ds_zero_note.py`). Their TB 2.1, AutomationBench and TB 4.1 runs continue; they are ranked once those
+  are complete. Ternary Bonsai 2.5 27B Q2_0 was not stopped (26 of 112 passed).
 - **Three attempts for every shown row** (user 2026-12-30 ~22:15, "Yes, queue it all", PR #389): every row shown by
   default gets 3 attempts on DeepSWE, TB 2.1, AutomationBench and TB 4.1, at its top effort. Rows deferred by the
   low-score rule above stay excluded.

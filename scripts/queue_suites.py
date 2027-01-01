@@ -1456,6 +1456,13 @@ SUITES["gap4-tb41-res-fix"] = dict(SUITES["gap3-tb41-res-fix"], rows=(
 # TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after gap4-tb41-res-fix.
 SUITES["ud35-tb41-res-fix"] = dict(SUITES["ud35-tb41-pi"], fix=True, fix_prefix="tb41-res", priority=False, max_part=12,
                                    rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq2xs"])
+# 2027-01-01 ~12:00 (verify 1.6): the same for Qwen4 UD-IQ3_S (ud35-tb41-pi-qwen4ud35-iq3s, 6b3640a1): 24 h job limit at 11:46 with
+# 48 of 50 scored, 1 errored (layout-config-recreation2: sandbox OOMKilled) and 1 never run (wdm-design). Those 2 rerun with the
+# row's first-attempt serving: FIX_TASKS <scratchpad>/hlep/ud35b_tb41_res_fix.json, job tb41-res-qwen4ud35-iq3s-fix (read after
+# the first attempt, runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), not priority, submitted right after
+# ud35-tb41-res-fix.
+SUITES["ud35b-tb41-res-fix"] = dict(SUITES["ud35-tb41-res-fix"],
+                                    rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
@@ -1881,6 +1888,20 @@ for _s, (_base, _row) in DS_FIX_0101.items():
     SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
                       priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101_CPUXL))
+# 2027-01-01 ~14:00 (orchestrator, kept row short): GLM-5.3-Flash UD-Q2_K_XL's DeepSWE attempt 1 (c3g-deepswe-pi, every part ended)
+# graded 109 of 113, one short of the 110 needed. c3g-deepswe-pi-fix reruns its 4 unscored tasks (FIX_TASKS
+# <scratchpad>/hlep/fix_c3g-deepswe-pi-fix.json) like DS_FIX_0101: fix tier, priority, attempt 1's serving, every task on cpu-xl
+# sandboxes; one job, c3g-deepswe-pi-glm53f-q2kxl-fix, read as part of attempt 1. Its own cpu-xl list, so DS_FIX_0101's specs keep theirs.
+DS_FIX_0101B = {"c3g-deepswe-pi-fix": ("c3g-deepswe-pi", "glm53f-q2kxl")}
+DS_FIX_0101B_TASKS = {"c3g-deepswe-pi-fix": ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering",
+                                             "pebble-durability-wait-apis", "task-task-graph-export")}
+DS_FIX_0101B_CPUXL = tuple(dict.fromkeys(DS_FIX_0101_CPUXL + tuple(t for v in DS_FIX_0101B_TASKS.values() for t in v)))
+for _s, (_base, _row) in DS_FIX_0101B.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101B_CPUXL))
 TB21_FIX_0101 = {"rep3gsq-tb21-pi-fix": ("rep3-tb21-pi", 3, ("muse15ac-gsqiq2xxss",))}
 TB21_FIX_0101_TASKS = ("db-wal-recovery", "feal-differential-cryptanalysis", "gpt2-codegolf", "regex-chess")
 TB21_FIX_0101_CPUXL = ("gpt2-codegolf", "regex-chess")
@@ -1904,6 +1925,13 @@ SUITES["apiq4-tb41-pi-fix2"] = dict(SUITES["rep2apitop-tb41-pi"], fix=True, fix_
                                     rows=[r for r in SUITES["rep2apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
 COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb21-pi", "rep3apiq4-tb21-pi", "apiq4-tb41-pi-fix",
                    "apiq4-tb41-pi-fix2")
+# Inkling 2 Mini (API, provider default effort) TB 4.1 attempt 3 (paid; user 2027-01-01 ~12:15 UTC: "run Inkling attempt 3
+# only"; projected ~$29-51 from attempts 1-2, spend cap $60). Job rep3-tb41-pi-api-inkling, read as attempt 3 by
+# scripts/build_tb_json.py (runs.BOARDS["tb41"]["repeats"]) after tb41-pv-api-inkling and tb41-pv2-api-inkling. Same spec as
+# those two (tb41-pv row: primeintellect, no REASONING_EFFORT, 16 requests; 50-task subset, Pi, JOB_TIMEOUT 24h). CPU job
+# launched by hand (cpu-basic orchestrator), never in any controller's submission, as COV3_API_SUITES.
+SUITES["rep3apiink-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, job_prefix="rep3-tb41-pi",
+                                    rows=[r for r in SUITES["tb41-pv"]["rows"] if r[0] == "api-inkling"])
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
@@ -2270,7 +2298,21 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)),
             # stop-list key (verify 2027-01-01 00:08, rule 2.1, later-attempt low score): Puli 1.5's TB 4.1 attempt 3 scored 3.7% over
             # 27 of 50 tasks; taken off and its job cancelled by that check, folded here at the 2027-01-01 ~08:00 rebuild (ofx).
-            "rep3cov3-tb41-pi__puli15")
+            "rep3cov3-tb41-pi__puli15",
+            # stop-list key (verify 2027-01-01 09:15, rule 2.1, later-attempt low score): Nanbeige 4.3 3B BF16's TB 4.1 attempt 2
+            # scored 3.6% over 28 of 50 tasks; taken off by that check, folded here at the 2027-01-01 ~12:00 rebuild (omp).
+            "rep2cov3-tb41-pi__nanb43-bf16v",
+            # user 2026-12-31 ~22:30: "stop the Gemma QAT DeepSWE run": its attempt 1 is off above (ngq-deepswe-pi); its attempts 2-3
+            # (cov3a), deferred until now (DEFER_KEYS), could still launch onto idle H200s, so they are off too (2027-01-01 ~14:00).
+            *(f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for a in (2, 3) for i in (1, 2, 3, 4)),
+            # stop-list keys (user 2027-01-01 ~14:05: "Just set a score of 0 for those small models, no point in running them on
+            # the entire DeepSWE if you think they'll end up with 0"): MiniCPM5-15B-A2.5B Q4_K_M, Spark-X2.6-4B Q4_K_M and
+            # Ling-3.0-tiny Q6_K, small models whose DeepSWE attempt 1 the small-model exemption kept running at about 0%. Every
+            # DeepSWE spec of theirs (attempt 1 and the cov3a attempts 2-3) is off for good; the running attempt-1 parts were
+            # cancelled (results kept) and the rows' remaining DeepSWE tasks count 0 (runs.DEEPSWE_UNGRADED_AS_FAILED). Their TB
+            # 2.1, AutomationBench and TB 4.1 specs continue.
+            *(f"{s}-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+              for s in ("spr", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
@@ -2291,8 +2333,11 @@ SUITES["om-qwen4"] = dict(env="BENCHMARK=omniscience N_ATTEMPTS=3 JOB_TIMEOUT=8h
 # index) on OmniScience before publishing"): the 19 local rows of the live index besides om-qwen4's, by rank. nvfp4 is ranked at
 # high; here it runs at xhigh (nvfp4-xhigh), its top effort. Text only with short answers, so more slots with less context each
 # (llama.cpp: 12 x 81,920, no more memory than 4 x 262,144). H200, whose queue is short, except NVFP4 rows (Blackwell only).
+# TabbyAPI (EXL3) allocates its KV cache up front as TABBY_CTX x slots, like llama.cpp, so EXL3 rows get the llama.cpp terms
+# (12 x 81,920 instead of the 4 x 262,144 their models.yaml entries run with); the om-index rows have no EXL3 row (om-index2 has 3).
 def _om(key: str, settings: str) -> str:
-    slots = "N_CONCURRENT=12 LLAMA_CTX=81920" if "GGUF_REPO=" in settings else "N_CONCURRENT=16"
+    slots = ("N_CONCURRENT=12 LLAMA_CTX=81920" if "GGUF_REPO=" in settings
+             else "N_CONCURRENT=12 TABBY_CTX=81920" if "EXL3_MODEL=" in settings else "N_CONCURRENT=16")
     settings = re.sub(r"\bN_CONCURRENT=\d+", slots, settings)
     return settings if "nvfp4" in key else settings.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200")
 
@@ -2303,6 +2348,14 @@ SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].repl
                               "muse15gsq-iq3s", "muse15meta-nvfp4", "dsfgsq-iq1m-max", "hy41acu-adq5q4", "q38fn-q4",
                               "nvfp4-xhigh", "sabi15-q8", "muse15ac-gsqiq2xxss", "inkling-q4-xhigh", "nanb43-bf16v", "flint-q4",
                               "puli15", "gemma426-q4kxl", "lfm3-qadq40")])
+# The ranked local rows om-qwen4 / om-index leave out (user, 2027-01-01 ~11:30: "I think we can evaluate all top ranked models on
+# Omniscience and potentially include it in the index. Is that queued yet?"; whether Omniscience joins the index is NOT decided,
+# so these runs stay diagnostic, off every board and out of the index): nemoflash-mxfp4 (#2, h200x2 as in models.yaml),
+# nemoexl3-3p12 (#6), nemoexl3-2p12 (#7) and muse15ora-1p9or (#14) (TabbyAPI EXL3 on one H200: 12 x TABBY_CTX 81,920, see _om).
+# om-index's terms (_om, direct setup without Pi, 3 attempts, JOB_TIMEOUT 24h, private OpenEvals/aa-omniscience-results);
+# submitted right after om-index.
+SUITES["om-index2"] = dict(SUITES["om-index"], rows=[(k, _om(k, s), 1) for k, s, _ in models.rows(
+    "nemoflash-mxfp4", "nemoexl3-3p12", "nemoexl3-2p12", "muse15ora-1p9or")])
 # HLE-Diamond pilot (user, 2027-01-01: "Yes please. Also I don't want you to use a text-only version, multimodal models should
 # get rewarded"): does it separate quants of one model, and quants from the API? The first 300 questions of evals/hle/run.py's
 # fixed order, 27% with an image, 1 attempt at top effort, 4 slots, H200 (about 7 GPU-hours per Qwen4 quant, 12-16 for
@@ -2321,7 +2374,29 @@ SUITES["hle-pilot"] = dict(env="BENCHMARK=hle LIMIT=300 JOB_TIMEOUT=24h TRACES_R
 # 2026-12-31 ~13:15: the same for Gemma 4 26B-A4B QAT UD-Q4_K_XL (gemma426qat-q4kxl, user: "I'm pretty sure Gemma 4 is just bad at
 # DeepSWE so I wouldn't waste another run on it"): DeepSWE attempt 1 only; its attempts 2-3 (cov3a) are deferred.
 DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__{_k}-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
-              for _k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for _a in (2, 3) for _i in (1, 2, 3, 4)}
+              for _k in ("gemma426-q4kxl",) for _a in (2, 3) for _i in (1, 2, 3, 4)}
+# 2027-01-01 ~14:00: the QAT row's attempts 2-3 moved from here to OFF_KEYS (user: "stop the Gemma QAT DeepSWE run").
+# Priority (user, 2027-01-01 ~11:30: "Cascade 3, Dory 2 and Qwen4 Ora 3.5bpw. Are all higher priority than Ornith 1.5, Bonsai 2.5,
+# MiniCPM5, SparkX 26 and Ling3T."): in every suite that holds both, the PRIO_0101_ROWS move up to just before the first SPR_ROWS
+# row (the cov3a / cov3b repeats and TB 4.1); every other row keeps its place. Their attempt-1 suites (c3g / dory / o35, tier
+# "nfg") already come before every pending spr spec; across suites of one tier the operator sets the rest live (queue_control.py
+# priority).
+PRIO_0101_ROWS = ("cascade3-lfq4kxl", "dory2-4b-bf16-loop4", "qwen4ora-3p5")
+
+
+def _prio_first(rows: list, first: tuple, before: tuple) -> list:
+    keys = [r[0] for r in rows]
+    if not (set(keys) & set(first) and set(keys) & set(before)):
+        return rows
+    up = [r for r in rows if r[0] in first]
+    rest = [r for r in rows if r[0] not in first]
+    i = next(n for n, r in enumerate(rest) if r[0] in before)
+    return rest[:i] + up + rest[i:]
+
+
+for _s, _c in list(SUITES.items()):
+    if "rows" in _c:
+        SUITES[_s] = dict(_c, rows=_prio_first(_c["rows"], PRIO_0101_ROWS, SPR_ROWS))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

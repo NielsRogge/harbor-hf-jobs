@@ -139,6 +139,8 @@ TOP30_EXCEPTIONS = {
     # Fixes of four short attempts (2027-01-01 06:38 check; scripts/queue_suites.py DS_FIX_0101 / TB21_FIX_0101).
     "spr-deepswe-pi-fix": ("ornith15-q4km",), "rep3nfg-deepswe-pi-fix": ("nemoflash-mxfp4",),
     "rep3nanb-deepswe-pi-fix": ("nanb43-bf16v",), "rep3gsq-tb21-pi-fix": ("muse15ac-gsqiq2xxss",),
+    # glm53f-q2kxl's DeepSWE attempt-1 fix (2027-01-01 ~14:00; scripts/queue_suites.py DS_FIX_0101B).
+    "c3g-deepswe-pi-fix": ("glm53f-q2kxl",),
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
@@ -176,6 +178,8 @@ TOP30_EXCEPTIONS = {
     # have on TB 4.1 too?"; scripts/queue_suites.py APITOP_TB41 / APITOP_TB41_REPS). CPU only.
     "apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"),
     **{f"rep{a}apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2") for a in (2, 3)},
+    # Inkling 2 Mini API's TB 4.1 attempt 3 (user 2027-01-01 ~12:15: "run Inkling attempt 3 only"; cap $60). CPU only.
+    "rep3apiink-tb41-pi": ("api-inkling",),
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
@@ -246,9 +250,11 @@ AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_s
 API_PROVIDER_SLOTS = {"primeintellect": "6"}
 # AA-Omniscience on the index's local quants (queue suite om-index, scripts/queue_suites.py _om): text-only short answers, so
 # more slots with less context each (llama.cpp 12 x LLAMA_CTX 81,920; vLLM 16). User approval 2026-12-31 ~17:20 UTC ("yes,
-# queue the om-index jobs", answering a question that named 12-16 concurrent requests per job). This suite only (2.5).
-OM_INDEX_SUITE = "om-index"
-OM_INDEX_SLOTS = {"llama.cpp": "12", "vllm": "16"}
+# queue the om-index jobs", answering a question that named 12-16 concurrent requests per job). These suites only (2.5).
+# om-index2 (user 2027-01-01 ~11:30, the ranked local rows om-index leaves out) has the same terms; its TabbyAPI (EXL3) rows get
+# llama.cpp's 12 x 81,920 (TABBY_CTX), as TabbyAPI also allocates its KV cache up front.
+OM_INDEX_SUITES = ("om-index", "om-index2")
+OM_INDEX_SLOTS = {"llama.cpp": "12", "vllm": "16", "tabbyapi": "12"}
 GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
 PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
 
@@ -267,6 +273,8 @@ OFF_ROWS = {
 OFF_KEYS_EXTRA = {
     r"^ora-puli-(tb21|deepswe)-pi__puli30b": "Loyal-Puli-30B later revision (No Anthropic Licence): never relaunch",
     r"^n2-deepswe-pi__": "Neutrino-2 DeepSWE stopped by the user (2026-12-27 09:20)",
+    # user 2027-01-01 ~14:05 ("Just set a score of 0 for those small models"): DeepSWE stopped, scored 0 for the rest
+    r"^(spr|rep2cov3|rep3cov3)-deepswe-pi__(minicpm5-q4km|sparkx26-q4km|ling3t-q6k)-": "DeepSWE stopped and set to 0 by the user (2027-01-01 ~14:05)",
     r"^ab-top30__": "AutomationBench runs with Pi only (ab-pi-top30); auto-bench is off (user 2026-12-26 11:01)",
     # AtomicChat's unedited Hy4.1 GGUF and AngelSlim's on b13681: comparison probes (hy41ac-probe) only (2026-12-27 ~21:15)
     r"^(?!hy41ac-probe__).+__hy41(ac|agb)-": "Hy4.1 b13681 comparison rows: probe only, full runs need the user (2026-12-27)",
