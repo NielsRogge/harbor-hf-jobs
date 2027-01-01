@@ -77,7 +77,10 @@ class Coverage3Test(unittest.TestCase):
             # low score, folded from the stop list 2026-12-31 and 2027-01-01)
             self.assertEqual([x for x in q.OFF_KEYS if x.startswith(s + "__")],
                              {"rep2cov3-tb41-pi": [f"{s}__puli15", f"{s}__nanb43-bf16v"],
-                              "rep3cov3-tb41-pi": [f"{s}__puli15"]}.get(s, []), s)
+                              "rep3cov3-tb41-pi": [f"{s}__puli15"],
+                              # Gemma 4 QAT's DeepSWE attempts 2-3 (user: "stop the Gemma QAT DeepSWE run"; 2027-01-01)
+                              **{f"rep{a}cov3-deepswe-pi": [f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)]
+                                 for a in (2, 3)}}.get(s, []), s)
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)
             self.assertFalse(q.SUITES[s].get("defer"), s)
         for k in ("lfm3-qadq40", "q38fn-q4", "qwen4ud35-q4kxl", "sabi15-q8", "flint-q4", "gemma4-q4kxl", "nvfp4-xhigh",

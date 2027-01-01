@@ -1888,6 +1888,20 @@ for _s, (_base, _row) in DS_FIX_0101.items():
     SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
                       priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101_CPUXL))
+# 2027-01-01 ~14:00 (orchestrator, kept row short): GLM-5.3-Flash UD-Q2_K_XL's DeepSWE attempt 1 (c3g-deepswe-pi, every part ended)
+# graded 109 of 113, one short of the 110 needed. c3g-deepswe-pi-fix reruns its 4 unscored tasks (FIX_TASKS
+# <scratchpad>/hlep/fix_c3g-deepswe-pi-fix.json) like DS_FIX_0101: fix tier, priority, attempt 1's serving, every task on cpu-xl
+# sandboxes; one job, c3g-deepswe-pi-glm53f-q2kxl-fix, read as part of attempt 1. Its own cpu-xl list, so DS_FIX_0101's specs keep theirs.
+DS_FIX_0101B = {"c3g-deepswe-pi-fix": ("c3g-deepswe-pi", "glm53f-q2kxl")}
+DS_FIX_0101B_TASKS = {"c3g-deepswe-pi-fix": ("kombu-single-active-consumer-priority", "kombu-virtual-queue-dead-lettering",
+                                             "pebble-durability-wait-apis", "task-task-graph-export")}
+DS_FIX_0101B_CPUXL = tuple(dict.fromkeys(DS_FIX_0101_CPUXL + tuple(t for v in DS_FIX_0101B_TASKS.values() for t in v)))
+for _s, (_base, _row) in DS_FIX_0101B.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101B_CPUXL))
 TB21_FIX_0101 = {"rep3gsq-tb21-pi-fix": ("rep3-tb21-pi", 3, ("muse15ac-gsqiq2xxss",))}
 TB21_FIX_0101_TASKS = ("db-wal-recovery", "feal-differential-cryptanalysis", "gpt2-codegolf", "regex-chess")
 TB21_FIX_0101_CPUXL = ("gpt2-codegolf", "regex-chess")
@@ -2287,7 +2301,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             "rep3cov3-tb41-pi__puli15",
             # stop-list key (verify 2027-01-01 09:15, rule 2.1, later-attempt low score): Nanbeige 4.3 3B BF16's TB 4.1 attempt 2
             # scored 3.6% over 28 of 50 tasks; taken off by that check, folded here at the 2027-01-01 ~12:00 rebuild (omp).
-            "rep2cov3-tb41-pi__nanb43-bf16v")
+            "rep2cov3-tb41-pi__nanb43-bf16v",
+            # user 2026-12-31 ~22:30: "stop the Gemma QAT DeepSWE run": its attempt 1 is off above (ngq-deepswe-pi); its attempts 2-3
+            # (cov3a), deferred until now (DEFER_KEYS), could still launch onto idle H200s, so they are off too (2027-01-01 ~14:00).
+            *(f"rep{a}cov3-deepswe-pi__gemma426qat-q4kxl-{i}" for a in (2, 3) for i in (1, 2, 3, 4)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
@@ -2349,7 +2366,8 @@ SUITES["hle-pilot"] = dict(env="BENCHMARK=hle LIMIT=300 JOB_TIMEOUT=24h TRACES_R
 # 2026-12-31 ~13:15: the same for Gemma 4 26B-A4B QAT UD-Q4_K_XL (gemma426qat-q4kxl, user: "I'm pretty sure Gemma 4 is just bad at
 # DeepSWE so I wouldn't waste another run on it"): DeepSWE attempt 1 only; its attempts 2-3 (cov3a) are deferred.
 DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__{_k}-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
-              for _k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for _a in (2, 3) for _i in (1, 2, 3, 4)}
+              for _k in ("gemma426-q4kxl",) for _a in (2, 3) for _i in (1, 2, 3, 4)}
+# 2027-01-01 ~14:00: the QAT row's attempts 2-3 moved from here to OFF_KEYS (user: "stop the Gemma QAT DeepSWE run").
 # Priority (user, 2027-01-01 ~11:30: "Cascade 3, Dory 2 and Qwen4 Ora 3.5bpw. Are all higher priority than Ornith 1.5, Bonsai 2.5,
 # MiniCPM5, SparkX 26 and Ling3T."): in every suite that holds both, the PRIO_0101_ROWS move up to just before the first SPR_ROWS
 # row (the cov3a / cov3b repeats and TB 4.1); every other row keeps its place. Their attempt-1 suites (c3g / dory / o35, tier

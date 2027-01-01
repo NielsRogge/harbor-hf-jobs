@@ -45,8 +45,8 @@ class TB21Fix1231Test(unittest.TestCase):
 class Gemma426DeepSWEDeferTest(unittest.TestCase):
     def test_defer_keys(self):
         # gemma426qat-q4kxl (2026-12-31 ~13:15, tests/test_ngq_1231.py): its DeepSWE attempts 2-3 are deferred the same way
-        want = {f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for a in (2, 3)
-                for i in (1, 2, 3, 4)}
+        # (2027-01-01 ~14:00: the QAT row's keys are off instead, tests/test_c3g_fix_qat_off_0101.py)
+        want = {f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("gemma426-q4kxl",) for a in (2, 3) for i in (1, 2, 3, 4)}
         self.assertEqual(set(q.DEFER_KEYS), want)
         self.assertTrue(all("Gemma 4" in v for v in q.DEFER_KEYS.values()))
         # the keys are the cov3a DeepSWE suites' gemma426 parts; attempt 1 and the other benchmarks are not deferred
