@@ -441,6 +441,11 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
     # among the others, priority specs go first.
     waiting = {gpus(s.get("flavor"))[0] for s in pending if not s.get("defer")}
     pending.sort(key=lambda s: (bool(s.get("defer")), not s.get("priority")))
+    # H200 filler (spec "fill", suite option; coordinator 2027-01-01 ~23:55, HLE repeats): deferred like the specs above, so it
+    # launches after all other work of its GPU kind, but the RTX spill below waits for it: dedicated H200 work takes a free H200
+    # before spilled RTX work does. Order on a free H200: non-deferred H200 specs, deferred ones (fillers last, by request
+    # order), then the spill.
+    fill_wait = {gpus(s.get("flavor"))[0] for s in pending if s.get("defer") and s.get("fill")}
     # Odd fill: GPUs each waiting (non-deferred) H200 spec needs, and how many odd-fill jobs of ours are active.
     h200_wait = {s["labels"]["queue"]: gpus(s.get("flavor"))[1] for s in pending
                  if not s.get("defer") and gpus(s.get("flavor"))[0] == "h200"}
@@ -456,6 +461,7 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
         # H200 job waits, an RTX job runs on as many H200s instead (llama.cpp/EXL3 builds cover sm90; H200 has more
         # memory), keeping H200_SPILL_KEEP H200s free for H200 work that may arrive. Same queue key, so it counts as launched.
         if (kind == "rtx-pro-6000" and used[kind] + n > CAPS[kind] and "h200" not in waiting and "h200" not in reserved
+                and "h200" not in fill_wait
                 and used["h200"] + n <= CAPS["h200"] - SPILL_KEEP):
             s = dict(s, flavor="h200" + (f"x{n}" if n > 1 else ""))
             kind = "h200"

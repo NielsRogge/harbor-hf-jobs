@@ -167,6 +167,9 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
             # defer (suite option): every spec of the suite only takes GPUs that nothing else waits for.
             spec["defer"] = (bool(cfg.get("defer")) or key in DEFERRED.get(_bench(cfg), {}) or key.startswith(LAST_ROWS)
                              or spec["labels"]["queue"] in DEFER_KEYS)  # DEFER_KEYS: deferred by queue key, with a reason
+            if cfg.get("fill"):  # H200 filler: deferred, but ahead of the RTX spill onto H200 (gpu_queue.cycle)
+                assert spec["defer"], suite
+                spec["fill"] = True
             if key.startswith(OFF_QUEUE) or spec["labels"]["queue"] in OFF_KEYS:
                 spec["off"] = True  # never launched (gpu_queue state "off"); kept so the boards still read the row
             if cfg.get("diagnostic"):  # no board reads it: crashed tasks are not worth a rerun (scripts/auto_rerun.py)
