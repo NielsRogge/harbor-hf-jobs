@@ -20,7 +20,8 @@ NONE = "none"  # the template has no effort setting
 PROVIDER = "default (provider)"  # API row without REASONING_EFFORT: the provider's default, not readable
 UNKNOWN = "?"
 # Env keys naming the model a local server loads (as the monitor's model_of); MODEL_ID alone is an API row.
-LOCAL_KEYS = ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "FERMION_REPO", "FERMION_MODEL", "SGLANG_MODEL")
+LOCAL_KEYS = ("GGUF_REPO", "VLLM_MODEL", "EXL3_MODEL", "FERMION_REPO", "FERMION_MODEL", "SGLANG_MODEL", "BASALT_MODEL",
+              "STRATA_MODEL")
 
 
 def load(path: str | None = None) -> dict:

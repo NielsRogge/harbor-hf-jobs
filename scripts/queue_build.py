@@ -47,7 +47,8 @@ DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_tex
 
 # Per-slot context each engine serves when the row doesn't set it (scripts/serve_*.sh defaults).
 _ENGINE_CTX = (("GGUF_REPO", "LLAMA_CTX", 262144), ("EXL3_MODEL", "TABBY_CTX", 262144),
-               ("VLLM_MODEL", "VLLM_MAX_LEN", 262144), ("FERMION_MODEL", "FERMION_CTX", 131072))
+               ("VLLM_MODEL", "VLLM_MAX_LEN", 262144), ("FERMION_MODEL", "FERMION_CTX", 131072),
+               ("BASALT_MODEL", "BASALT_CTX", 262144), ("STRATA_MODEL", "STRATA_CTX", 262144))
 FERMION_MAX_NEW = 32768  # scripts/serve_fermion.sh --max-new-ceiling: the server clamps every request's max_tokens to it
 
 

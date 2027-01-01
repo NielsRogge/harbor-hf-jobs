@@ -19,6 +19,8 @@
 #                  EXL3_TEMPLATE and TABBY_* pass through) in the python:3.12 image on a GPU flavor
 #   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
 #                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
+#   BASALT_MODEL / STRATA_MODEL  serve a .basalt / .strata pack with that engine (scripts/serve_basalt.sh,
+#                  scripts/serve_strata.sh; BASALT_* / STRATA_* pass through) on an RTX PRO 6000 (Blackwell-only engines)
 #   HF_TOKEN       defaults to the locally saved HF token
 #   JUDGE_API_KEY  the judge's API key (passed as a job secret); else JUDGE_API_KEY_FILE:
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
@@ -84,6 +86,14 @@ case "$MODE" in
          IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang@sha256:7b6a35df9839fd593a94a1eaee82d7777f472225d9f3ad1f8a2e0cb2bd1785d0}"
          JOB_FLAVOR="${JOB_FLAVOR:-h200}"
          CODE_DIR=/work
+       elif [[ -n "${BASALT_MODEL:-}" || -n "${STRATA_MODEL:-}" ]]; then
+         # Basalt and Strata: Blackwell / CUDA 13 engines with their own servers (scripts/serve_basalt.sh, serve_strata.sh),
+         # run in the llama.cpp image for its Ubuntu 24.04 and Python
+         ENTRY=scripts/serve_strata.sh
+         [[ -n "${BASALT_MODEL:-}" ]] && ENTRY=scripts/serve_basalt.sh
+         IMAGE="${ENGINE_IMAGE:-ghcr.io/ggml-org/llama.cpp:full-cuda-b13119}"
+         JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
+         CODE_DIR=/work
        elif [[ -n "${FERMION_MODEL:-}" ]]; then
          ENTRY=scripts/serve_fermion.sh
          IMAGE="${FERMION_IMAGE:-vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0}"
@@ -128,6 +138,8 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          LLAMA_BENCH_ARGS LLAMA_BENCH_SCRIPT LLAMA_PREBENCH_ARGS DIAG_TRAJECTORY DIAG_POINTS DIAG_SAMPLES \
          DIAG_NEEDLE_SIZES DIAG_REF_MODEL DIAG_SPEED DIAG_CONCURRENCY GGML_CUDA_DISABLE_GRAPHS \
          LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS FERMION_KV FERMION_PARALLEL FERMION_PREBENCH_ARGS VLLM_PREBENCH_ARGS FERMION_TOOL_ARGS_REPAIR FERMION_TOOL_LOOP_CUT FERMION_SSE_KEEPALIVE_S SGLANG_MODEL \
+         BASALT_MODEL BASALT_FILE BASALT_REVISION BASALT_VERSION BASALT_CTX BASALT_PARALLEL BASALT_KV BASALT_SPEC BASALT_SAMPLING BASALT_ARGS BASALT_PREBENCH_ARGS \
+         STRATA_MODEL STRATA_FAMILY STRATA_PACK STRATA_VERSION STRATA_CTX STRATA_PARALLEL STRATA_ARGS STRATA_RUN_CONFIG STRATA_PREBENCH_ARGS \
          SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE \
          EXL3_WHEEL EXL3_WHEEL_SHA256 EXL3_REVISION EXL3_SUBDIR TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
          TABBY_SAMPLING TABBY_PREBENCH_ARGS SANDBOX \

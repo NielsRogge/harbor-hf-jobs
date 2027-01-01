@@ -19,7 +19,7 @@ Sources: gguf:REPO:QUANT[:SUBDIR] (the template embedded in the GGUF; only its h
 hf:REPO[:PATH] (chat_template.jinja, tokenizer-compat/chat_template.jinja or tokenizer_config.json's chat_template),
 mistral:REPO (mistral_common with the repo's tekken.json; needs `pip install mistral_common`).
 --row KEY takes the served template from harbor_hf/models.yaml (LLAMA_CHAT_TEMPLATE, else the GGUF's own; VLLM_MODEL /
-EXL3_MODEL: that repo's) and the expected value from its REASONING_HISTORY. Exit 1 on a mismatch.
+EXL3_MODEL: that repo's; BASALT_MODEL / STRATA_MODEL: BASALT_TEMPLATE / STRATA_TEMPLATE) and the expected value from its REASONING_HISTORY. Exit 1 on a mismatch.
 
 Offline jinja2 is close to, not the same as, the server: llama.cpp has its own Jinja engine and per-template handlers,
 vLLM's mistral mode uses mistral_common. The orchestrator's preflight (harbor_hf/run.py) renders through the real server.
@@ -194,6 +194,14 @@ def row_sources(key: str) -> tuple[str, str | None, dict]:
             served = f"hf:{src}" + (f":{sub}" if sub else "")
         except SystemExit:
             served = "hf:" + env.get("EXL3_TEMPLATE", "Qwen/Qwen4-35B-A3B:tokenizer-compat/chat_template.jinja")
+    elif env.get("BASALT_MODEL"):
+        # scripts/serve_basalt.sh: the engine renders the template the pack carries (tokenizer/ of the checkpoint it was
+        # converted from); BASALT_TEMPLATE names that source (the job's preflight renders through /apply-template too)
+        served = env["BASALT_TEMPLATE"]
+    elif env.get("STRATA_MODEL"):
+        # scripts/serve_strata.sh: Strata serves the chat_template.jinja of the pack repo's tokenizer/ (SHA-256 pinned in its
+        # strata_control/<family>.py); no rendering endpoint, so this offline render is the check
+        served = env["STRATA_TEMPLATE"]
     else:
         raise SystemExit(f"{key}: an API row; its provider's template can't be rendered here")
     return served, env.get("REASONING_HISTORY"), env
