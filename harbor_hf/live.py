@@ -79,6 +79,9 @@ def summarize(job: Path, *, finished: dict[str, dict] | None = None) -> dict:
         "mean_reward": round(statistics.mean(rewards), 4) if rewards else None,
         "tasks": dict(sorted(tasks.items())),
         **({"model_revision": model_revision} if model_revision else {}),
+        # Pi's output cap per model call, where the run set one (TB 4.1 from 2027-01-01: 131072, fitted to the row's
+        # per-slot context by scripts/queue_build.py); runs without the field used Pi's default, 32768.
+        **({"pi_max_tokens": int(os.environ["PI_MAX_TOKENS"])} if os.environ.get("PI_MAX_TOKENS") else {}),
     }
 
 

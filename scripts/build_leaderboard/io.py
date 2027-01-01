@@ -63,6 +63,10 @@ class Results:
     def tasks(self, run: str) -> dict[str, dict]:
         return json.loads(self._paths[run].read_text(encoding="utf-8"))["tasks"]
 
+    def field(self, run: str, key: str, default=None):
+        """A top-level field of results/<run>.json (e.g. pi_max_tokens), or default."""
+        return json.loads(self._paths[run].read_text(encoding="utf-8")).get(key, default)
+
     def rewards(self, run: str) -> dict[str, list[float]]:
         """Verifier rewards only, for PLE and the historical zero-filled index."""
         return {t: [x for x in v.get("rewards") or [] if x is not None] for t, v in self.tasks(run).items()}

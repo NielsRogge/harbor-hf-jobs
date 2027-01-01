@@ -45,6 +45,44 @@ print("captured huggingface/000000000000000000000000")
 DEFERRED = json.loads((ROOT / "harbor_hf/benchmarks/deferred_low.json").read_text())
 
 
+# Per-slot context each engine serves when the row doesn't set it (scripts/serve_*.sh defaults).
+_ENGINE_CTX = (("GGUF_REPO", "LLAMA_CTX", 262144), ("EXL3_MODEL", "TABBY_CTX", 262144),
+               ("VLLM_MODEL", "VLLM_MAX_LEN", 262144), ("FERMION_MODEL", "FERMION_CTX", 131072))
+FERMION_MAX_NEW = 32768  # scripts/serve_fermion.sh --max-new-ceiling: the server clamps every request's max_tokens to it
+
+
+def _tokens(v: str) -> int:
+    v = str(v).strip().lower()
+    return int(float(v[:-1]) * 1024) if v.endswith("k") else int(v)
+
+
+def slot_context(env: dict) -> int | None:
+    """Context one conversation gets on the row's own server (per llama.cpp slot, TabbyAPI or vLLM sequence), None for API
+    rows and engines without a known per-slot setting (SGLang, an external MODEL_BASE_URL)."""
+    if env.get("MODEL_BASE_URL"):
+        return None
+    for model_var, ctx_var, default in _ENGINE_CTX:
+        if env.get(model_var):
+            return _tokens(env.get(ctx_var) or default)
+    return None
+
+
+def fit_pi_max_tokens(env: dict) -> dict:
+    """PI_MAX_TOKENS no larger than the row's per-slot context (and Pi's own window), so a local row never asks for a reply
+    its server cannot hold; Fermion also under its server-side ceiling. Rows without PI_MAX_TOKENS are unchanged. Pi 1.10.0
+    also clamps each call to contextWindow - input - margin, so the reply room shrinks as the conversation grows."""
+    if not env.get("PI_MAX_TOKENS"):
+        return env
+    caps = [int(env["PI_MAX_TOKENS"])]
+    if (ctx := slot_context(env)) is not None:
+        caps.append(ctx)
+    if env.get("PI_CONTEXT_WINDOW"):
+        caps.append(int(env["PI_CONTEXT_WINDOW"]))
+    if env.get("FERMION_MODEL"):
+        caps.append(FERMION_MAX_NEW)
+    return dict(env, PI_MAX_TOKENS=str(min(caps)))
+
+
 def _bench(cfg: dict) -> str | None:
     if str(cfg.get("subset") or "").startswith("terminal-bench-4.1"):
         return "tb41"
@@ -113,6 +151,7 @@ def build(suite: str, only: list[str], queue_dir: Path, namespace: str) -> None:
                        JOB_NAME=job_name,
                        HF_BILL_TO="huggingface", HF_JOBS_NAMESPACE=namespace,
                        PATH=f"{tmp}:{os.environ['PATH']}", GPU_QUEUE_CAPTURE=str(cap))
+            env = fit_pi_max_tokens(env)
             assert env["TRACES_REPO"].startswith("OpenEvals/"), env["TRACES_REPO"]
             cap.write_text("")
             r = subprocess.run(["bash", "scripts/launch_job.sh"], cwd=ROOT, env=env,
