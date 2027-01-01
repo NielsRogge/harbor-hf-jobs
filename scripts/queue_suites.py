@@ -2454,6 +2454,20 @@ def _prio_first(rows: list, first: tuple, before: tuple) -> list:
 for _s, _c in list(SUITES.items()):
     if "rows" in _c:
         SUITES[_s] = dict(_c, rows=_prio_first(_c["rows"], PRIO_0101_ROWS, SPR_ROWS))
+# Submit views (user, 2027-01-01 ~15:05: "yes, move Hy4.1 GSQ last and reorder TB 4.1"): `gpu_queue.py submit <suite>@<view>`
+# sends the part of a suite's built file whose rows are in QUEUE_VIEWS[view], at that place in the submit list; the plain <suite>
+# submitted with it keeps the other rows. Queue labels, job names and specs stay those of the suite, so a view only moves specs in
+# the launch order (verify rules.QUEUE_ORDER tiers "cov3a-low", "tb41-top", "tb41-gsq"):
+# - top10: the 10 best-ranked local rows of the live index (2027-01-01 ~15:10): their TB 4.1 (cov3-tb41-pi, rep2/3cov3-tb41-pi)
+#   comes right after the ranked rows' DeepSWE / TB 2.1 / AutomationBench repeats (cov3a) and before ...
+# - low: ... the repeats of the rows unranked or ranked below the top ~20 (cov3a-low); the other TB 4.1 follows them (cov3b);
+# - gsq: the Hy4.1-flash GSQ-RCO rows' TB 4.1, last, after their attempts on the other benchmarks (new1229, cov3gsq), which now
+#   come after all other TB 4.1 (the 12-29 order: "... > all TB 4.1 > rest > new tier").
+TOP10_0101_ROWS = ("dsf-q2kxl-max", "dsf-iq1s-max", "nemoflash-mxfp4", "nemoexl3-3p12", "nemoexl3-2p12", "nemogsq-iq2xxs-max",
+                   "hy41f-int4", "muse15ora-2p5v2", "muse15gsq-iq3s", "muse15meta-nvfp4")
+LOW_0101_ROWS = ("gemma426-q4kxl", "gemma426qat-q4kxl", "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km",
+                 "ling3t-q6k")
+QUEUE_VIEWS = {"top10": TOP10_0101_ROWS, "low": LOW_0101_ROWS, "gsq": tuple(COV3_NEW_GSQ)}
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

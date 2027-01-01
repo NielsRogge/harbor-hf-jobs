@@ -144,6 +144,15 @@ User: "yes, switch to run-to-run intervals for TB 4.1". `scripts/build_tb_json.p
 in `tb41_task_ci_*`. The page text needs `python3 scripts/space_tb41_run_ci.py patch index.html methodology.html` applied
 once at a publish (idempotent). Rule: docs/LEADERBOARD_RULES.md section 1.
 
+### 2027-01-01 ~15:05 UTC: TB 4.1 of the top 10 ahead, Hy4.1 GSQ last (user)
+
+User: "yes, move Hy4.1 GSQ last and reorder TB 4.1". After the live high set, the fixes, the ranked rows' repeats (dsf-iq1s-max,
+muse15ora-2p5v2 / -1p9or, nemoexl3-*) and the Qwen4 NVFP4 provisional rerun: TB 4.1 of the 10 best-ranked local rows of the live
+index (`queue_suites.TOP10_0101_ROWS`, read 15:10), then the repeats of the lower rows (`LOW_0101_ROWS`), then the other TB 4.1,
+then the whole Hy4.1-flash GSQ-RCO tier (new1229, cov3gsq and its TB 4.1). Tiers in `rules.QUEUE_ORDER` and
+docs/LEADERBOARD_RULES.md; the swap submits `<suite>@top10` / `@low` / `@gsq` views (`gpu_queue.view_queues`). The top-10 list is
+fixed as read; change it only with the user.
+
 ### 2027-01-01 ~15:50 UTC: TB 4.1 output cap 128k per call (user)
 
 User: "ok, raise the output cap to 128k" (after 21 of 147 DSF FP8 API "max" trials ended on 4 length-cut replies at 32,768).

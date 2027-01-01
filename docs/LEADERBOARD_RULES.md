@@ -217,9 +217,15 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
   (`prov1230`, user 2026-12-30 ~21:15: nvfp4-xhigh's DeepSWE attempt-1 fix, DeepSWE / TB 2.1 attempts 2-3 of nvfp4-xhigh and
   inkling-q4-xhigh) > DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows added 2026-12-30 (`cov3a`, user 2026-12-30
-  ~22:15: three attempts on all four benchmarks for every row shown by default) > the rows added 2026-12-29 (new1229) > the
-  same attempts 2-3 of the Hy4.1-flash GSQ-RCO rows (`cov3gsq`, after their attempt 1) > TB 4.1 attempts 1-3 for every row
-  shown by default (`cov3b`). Deferred specs launch last.
+  ~22:15: three attempts on all four benchmarks for every row shown by default), for ranked rows (`cov3a`) > TB 4.1 attempts
+  1-3 (and their fixes) of the 10 best-ranked local rows of the live index (`tb41-top`, `queue_suites.TOP10_0101_ROWS`) > the
+  same DeepSWE / TB 2.1 / AutomationBench attempts 2-3 of the rows unranked or ranked below the top ~20 (`cov3a-low`,
+  `LOW_0101_ROWS`: Gemma 4 26B-A4B and its QAT, Ornith 1.5, Bonsai 2.5, MiniCPM5, SparkX 2.6, Ling3T) > the other TB 4.1
+  attempts 1-3 for every row shown by default (`cov3b`) > the Hy4.1-flash GSQ-RCO rows, last: their first attempts
+  (new1229), attempts 2-3 (`cov3gsq`) and TB 4.1 (`tb41-gsq`) (user 2027-01-01 ~15:05: "yes, move Hy4.1 GSQ last and
+  reorder TB 4.1"; the 12-29 order put the new tier after all TB 4.1). One suite can sit in two of these tiers by row:
+  `gpu_queue.py submit <suite>@<view>` (`queue_suites.QUEUE_VIEWS`). The live high set (`queue_control.py priority`) still
+  launches first. Deferred specs launch last.
 - **Diagnostic suites** (`rules.DIAGNOSTIC_SUITES`, `pb-*`): runs no board or index reads, outside the order above. The
   PerceptionBench pilot on the three Qwen4 UD3.5 quants (`pb-qwen4`, 1,000 questions, h200, results in the private
   `OpenEvals/perceptionbench-results`) launches first, at the next free H200s (user 2026-12-31 ~08:50 UTC: "Fifth code

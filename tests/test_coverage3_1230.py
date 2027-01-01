@@ -139,22 +139,22 @@ class Coverage3Test(unittest.TestCase):
         self.assertFalse(t.get("priority"))  # TB 4.1 fixes stay in their tier
         self.assertEqual(t["fix_prefix"], "rep3-tb41-pi")
         self.assertEqual(L.queue_category("rep2cov3-deepswe-pi-fix"), "fix")
-        self.assertEqual(L.queue_category("cov3-tb41-pi-fix"), "cov3b")
+        self.assertEqual(L.queue_category("cov3-tb41-pi-fix"), "tb41-top")  # fixes of top-10 rows (2027-01-01)
 
     def test_queue_order(self):
         cats = [c for c, _ in R.QUEUE_ORDER]
-        self.assertEqual(cats[-5:], ["prov1230", "cov3a", "new1229", "cov3gsq", "cov3b"])
+        self.assertEqual(cats[-8:], ["prov1230", "cov3a", "tb41-top", "cov3a-low", "cov3b", "new1229", "cov3gsq", "tb41-gsq"])
         for s in q.COV3_SUITES_A:
             self.assertEqual(L.queue_category(s), "cov3a", s)
         for s in q.COV3_SUITES_GSQ:
             self.assertEqual(L.queue_category(s), "cov3gsq", s)
         for s in q.COV3_SUITES_B:
-            self.assertEqual(L.queue_category(s), "cov3b", s)
+            self.assertEqual(L.queue_category(s), "tb41-top" if s == "cov3-tb41-pi-fix" else "cov3b", s)
         for s in ("rep2-tb41-pi", "rep3-tb41-pi", "gap3-tb41-pi", "ud35-tb41-pi", "rep2b-tb41-pi"):
             self.assertEqual(L.queue_category(s), "tb41", s)
         self.assertEqual(L.queue_category("fill1230-tb41-pi"), "fill1230")
-        order = [spec("prov1230-deepswe-pi-a1__x"), spec("rep2cov3-deepswe-pi__x"), spec("new1229-tb21-pi__x"),
-                 spec("rep2cov3gsq-tb21-pi__x"), spec("rep3cov3-tb41-pi__x")]
+        order = [spec("prov1230-deepswe-pi-a1__x"), spec("rep2cov3-deepswe-pi__x"), spec("rep3cov3-tb41-pi__x"),
+                 spec("new1229-tb21-pi__x"), spec("rep2cov3gsq-tb21-pi__x"), spec("rep3cov3-tb41-pi__hy41gsq-iq2s")]
         self.assertEqual(L.order_violations(order), [])
         self.assertTrue(L.order_violations(list(reversed(order))))
 
@@ -212,7 +212,7 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(pv2["rows"], [r for r in q.SUITES["tb41-pv2"]["rows"] if r[0] == "q38fn-q4"])
         for s in q.COV3_SUITES_B2:
             self.assertTrue(q.SUITES[s]["fix"] and not q.SUITES[s].get("priority"))
-            self.assertEqual(L.queue_category(s), "cov3b", s)
+            self.assertEqual(L.queue_category(s), "tb41-top" if s == "cov3-tb41-pi-fix2" else "cov3b", s)
         self.assertNotIn("apiq4-tb41-pi-fix2", q.COV3_SUITES + q.COV3_SUITES_B2)
         self.assertIn("apiq4-tb41-pi-fix2", q.COV3_API_SUITES)
 
