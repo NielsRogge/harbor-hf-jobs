@@ -86,8 +86,8 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
 - Decided 2026-12-30 ~22:15: **TB 4.1 has 3 attempts for every row shown by default** (user: "Yes, queue it all"; rule in
   docs/LEADERBOARD_RULES.md section 1, PR #389). Rows deferred by the low-score rule stay excluded.
-- **Keep rule, raised 2027-01-01 ~03:38**: nemoexl3-2p12 and nemogsq-iq2xxs-max are tied at almost the same size (28.28 vs 28.14 GB).
-  Both rows stay until the user decides.
+- Decided 2027-01-01 (user: "keep both NemoChonk rows"): **nemoexl3-2p12 and nemogsq-iq2xxs-max stay**, though tied at almost the
+  same size. Both are in `keep_rule.EXCEPTIONS`.
 - **Omniscience in the index**: the user may include it ("potentially include it in the index", 2027-01-01 ~11:30); not decided. Its
   runs (om-qwen4, om-index, om-index2) are diagnostic and off every board.
 
