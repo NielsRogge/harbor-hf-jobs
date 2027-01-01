@@ -126,7 +126,11 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # 112/113): TB 2.1 ended by 14:08; published at the 15:38 check.
               # TB 4.1 attempt 1: UD-IQ2_XS joins at the 2026-12-31 15:38 check (ud35-tb41-pi cut at 46/50 by the 24 h limit, its
               # 4 unscored tasks rerun as tb41-res-qwen4ud35-iq2xs-fix, ended 15:33: 50/50 scored).
-              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"}, "ud35-tb41-pi": {"qwen4ud35-iq2xs"},
+              # UD-IQ3_S: its attempt 1 (ud35-tb41-pi-qwen4ud35-iq3s) hit the 24 h limit 2027-01-01 11:46, its unscored tasks rerun
+              # as tb41-res-qwen4ud35-iq3s-fix (ud35b-tb41-res-fix); listed from the 2027-01-01 15:38 check so the board reads both
+              # (running / incomplete until >= 48/50 scored, like any first attempt).
+              "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"},
+              "ud35-tb41-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s"},
               # TB 4.1 attempt 1 of the DeepSeek max rows (fill1230) and of the 3-attempt coverage rows (cov3, 2026-12-30 ~22:15):
               # a check adds each row once its attempt 1 has >= 48/50 scored and ended.
               "fill1230-tb41-pi": set(), "cov3-tb41-pi": set(),
