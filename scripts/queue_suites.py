@@ -2471,6 +2471,31 @@ def _hle_index(key: str, settings: str) -> str:
 
 
 SUITES["hle-index"] = dict(SUITES["hle-pilot"], rows=[(k, _hle_index(k, s), 1) for k, s, _ in models.rows(*HLE_INDEX_EXTRA)])
+# The four ranked rows hle-index leaves out (user, 2027-01-01 ~17:25: "yes, add both text-only and the NVFP4 rows on RTX"), on
+# hle-index's terms, each row's models.yaml settings and slots:
+# - muse15ora-1p9or (TabbyAPI EXL3, H200): text only, its EXL3 quant has no vision tower;
+# - puli15 (vLLM, H200): text only, LoyalAI left the vision parts out (--language-model-only stays); answers capped at 120,000
+#   tokens for its 131,072 context;
+# - muse15meta-nvfp4 and nvfp4-xhigh (vLLM NVFP4, Blackwell only): on RTX PRO 6000 as in models.yaml, with images. Both
+#   checkpoints ship the vision weights (model.safetensors.index.json: Meta's model.vision_tower / vision_adapter /
+#   vision_projection; NVIDIA's model.visual), and neither row runs vLLM with --language-model-only.
+# Muse-Glimmer rows without an effort get xhigh, their top level (and template default), set explicitly.
+HLE_INDEX2_EXTRA = {
+    "muse15ora-1p9or": "HLE_NO_IMAGES=1",
+    "puli15": "HLE_NO_IMAGES=1 HLE_MAX_TOKENS=120000 REASONING_EFFORT=xhigh",
+    "muse15meta-nvfp4": "REASONING_EFFORT=xhigh",
+    "nvfp4-xhigh": "",
+}
+
+
+def _hle_index2(key: str, settings: str) -> str:
+    if "nvfp4" not in key:
+        settings = settings.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200")
+    return f"{settings} {HLE_INDEX2_EXTRA[key]}".strip()
+
+
+SUITES["hle-index2"] = dict(SUITES["hle-pilot"], rows=[(k, _hle_index2(k, s), 1)
+                                                        for k, s, _ in models.rows(*HLE_INDEX2_EXTRA)])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
