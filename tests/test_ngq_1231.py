@@ -109,8 +109,9 @@ class NgqSuitesTest(unittest.TestCase):
             self.assertIn(k, R.COV3_TB41_EARLY)
             self.assertIn(k, R.GPU_HOURS_APPROVED)
         # Gemma 4 QAT: DeepSWE attempt 1 only (user 12-30 "Gemma 4 is just bad at DeepSWE"); every other benchmark has 3
-        qat = {key for key in q.DEFER_KEYS if QAT in key}
-        self.assertEqual(qat, {f"rep{a}cov3-deepswe-pi__{QAT}-{i}" for a in (2, 3) for i in (1, 2, 3, 4)})
+        # its attempts 2-3: deferred, then off (2027-01-01 ~14:00, user: "stop the Gemma QAT DeepSWE run")
+        self.assertFalse([key for key in q.DEFER_KEYS if QAT in key])
+        self.assertTrue({f"rep{a}cov3-deepswe-pi__{QAT}-{i}" for a in (2, 3) for i in (1, 2, 3, 4)} <= set(q.OFF_KEYS))
         self.assertFalse([key for key in q.DEFER_KEYS if "nemoexl3" in key])
         self.assertFalse(set(q.DEFER_KEYS) & set(q.OFF_KEYS))
 
