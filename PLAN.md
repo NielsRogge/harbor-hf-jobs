@@ -1701,3 +1701,59 @@ User: "yes, add both sizes and the Gemma QAT".
 - **om-index** (Omniscience, direct setup without Pi, diagnostic): 11 of 19 completed, 6 running (dsf-iq1s-max, dsfgsq-iq1m-max,
   hy41acu-adq5q4, inkling-q4-xhigh, muse15ac-gsqiq2xxss, puli15), 2 pending (muse15meta-nvfp4, nvfp4-xhigh).
 - **DeepSWE repeat fixes**: rep3ud35 is done (above). The rep2prov and rep3prov fixes for inkling-q4-xhigh are still running.
+
+### 2027-01-01 ~03:38 UTC: scheduled check (helper; controller 6b36e2d7; PR #466; Space 3e1e5391 + AutomationBench board 2fe7ec10)
+
+- **Verify** (03:40): PASS 20, WARN 4, FAIL 0. One controller, 6b36e2d78ed4b5948fa243b0, four sources, QUEUE_ACK at f749a746,
+  441 specs. GPUs H200 50/50, RTX 15/15. Busy slots 177/214 (83%). No idle jobs and no orphaned sandboxes. Queue: H200 94 GPU-h
+  (1.9 h at 50; only 5 H200 specs still wait), RTX 4406 GPU-h (294 h at 15). Once the H200 specs are launched, RTX work should spill
+  onto free H200s; the next check confirms it. The WARNs are the known ones: 2.3 (nemo-q4-gt-max TB 4.1 left to finish),
+  2.6 (hy41acu-adq5q4 TB 4.1 at 6.7 tok/s per request), 3.7 (SERVER_HEALTH parse_errors=8 on ab-pi-ngq nemoexl3-3p12) and
+  3.10 (nvfp4 #17 provisional). No swap this check. The stop list still holds `rep3cov3-tb41-pi__puli15`; fold it into OFF_KEYS
+  at the next rebuild.
+- **Watch item resolved**: `ngq-tb21-pi__nemoexl3-3p12` (6b36bf04) was not idle. It completed at 03:30 with 88/88 scored. No
+  cancellation was needed.
+- **Low scores**: nothing to defer. Later attempts are still under 25 scored (rep2cov3-tb41-pi nanb43-bf16v 5.0% over 20,
+  hy41acu-adq5q4 5.6% over 18). The first attempts below 5% are early or small models (minicpm5 / bonsai25 DeepSWE parts).
+- **PUBLISHED Space 3e1e5391** (parent 915be40e; flow `$S/c0338_0101/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision 841b04b6 (after ab-pi-ngq-nemoexl3-2p12).
+  - New rows: **NemoChonk-Nano-95B-A7B EXL3 2.12bpw / 3.12bpw (TabbyAPI, max)** (nemoexl3-2p12 / -3p12, turboderp, attempt 1).
+    - DeepSWE: 62.8 (71/113, 110 graded) / 66.4 (75/113, 111 graded).
+    - TB 2.1: 85.2 / 89.8 (88/88 scored).
+    - Both rows join `SUITE_ROWS["ngq-tb21-pi"]` (PR #466).
+    - 2.12bpw: ranked **#5 at 69.80**; its AutomationBench attempt 1 is complete.
+    - 3.12bpw: unranked ("incomplete") until `ab-pi-ngq` for that row ends.
+    - viz keys PI-NEMOEXL3-2P12 / -3P12 in `$S/viz/build_rows.py`; collect_pigpu: 19.0 / 20.1 RTX-h, $52.21 / $55.38.
+    - Min. VRAM 30.3 / 42.1 GB (served 26.12 / 37.91 + KV 2.7 + 1.5), min unified the same. file_gb 28.28 / 40.49 (the branch's
+      safetensors, including the vision tower and MTP, which are not loaded). The base model's KV_SPLIT and licence entries
+      already exist. Speed 72.5 / 76.4 tok/s.
+  - Inkling 2 Mini UD-Q4_K_XL (xhigh): DeepSWE attempts 2-3 count now that the rep2prov / rep3prov fixes have ended. Index 40.20
+    -> 40.77, still #24.
+  - Top 10: the 2.12bpw row enters at #5. The rows from old #5 to #9 move down one place. DeepSeek GSQ-RCO IQ1_M (max) leaves the
+    top 10 (#10 -> #11). There are 29 ranked rows.
+  - Ties:
+    - New adjacent pair, tied: nemoexl3-2p12 vs nemogsq-iq2xxs-max, +0.9 (-2.3..+4.2). No pair became decidable.
+    - Keep rule, new candidate: **nemoexl3-2p12** (quant vs nemogsq-iq2xxs-max, 28.28 vs 28.14 GB). On served weights (26.12 GB)
+      the candidate would be the GSQ row instead. This is the user's call; both rows stay.
+  - Checks passed:
+    - memory guard;
+    - `verify --only setup` (3.8 PASS);
+    - label_overlap.js 40/40, locally and live;
+    - page_check.js ok, locally and live. 4 frontier marks of the 2.12bpw row sit on top of the GSQ IQ2_XXS / Hy4.1 INT4 marks,
+      so the hover shows the neighbour.
+- **AutomationBench board 2fe7ec10** (`publish_ab.sh`, 98 of 98 rows done, check_ab.js all passed): nemoexl3-2p12 added.
+- **Mistral 5 Flash Preview MXFP4 (llama.cpp)**: `ab-pi-nfg` is at 150/300, so the row stays unranked.
+- **New rows**:
+  - gemma426qat-q4kxl: TB 2.1 is running (67 scored) and AutomationBench is running. It joins the TB boards once its TB 2.1 ends.
+  - glm53f-q2kxl: attempt 1 and its repeats are all running.
+  - spr:
+    - ornith15-q4km: DeepSWE parts 1, 3 and 4 have ended and part 2 is running.
+    - bonsai25-q20: DeepSWE 4 parts running.
+    - minicpm5-q4km: DeepSWE 4 parts running.
+    - sparkx26-q4km: DeepSWE part 1 running.
+  - cascade3, dory and qwen4ora-3p5 are pending.
+- **om-index** (Omniscience, direct setup without Pi, diagnostic): 15 of 19 completed. Running: hy41acu-adq5q4 and
+  inkling-q4-xhigh. Pending on RTX: muse15meta-nvfp4 and nvfp4-xhigh.
+- **3-attempt coverage** (DeepSWE, TB 2.1 and AutomationBench, 3 attempts each): 18 of 29 ranked rows. TB 4.1 attempts are still
+  being filled in through the cov3 suites.
+- **Paid API**: no API job ran in this window; spend is unchanged.
