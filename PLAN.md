@@ -34,8 +34,8 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **Newest swap script**: the last one recorded here is `$S/swap_kfx_1231_run.sh` (S = the orchestrator's scratchpad). Two swaps
   since (2027-01-01 08:25 and 13:14) did not record theirs: use the one behind 6b37a6aa and **put its name here**. Build the next
   swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev cf543c9b): one stop entry,
-  `rep2cov3-tb41-pi__nanb43-bf16v`. Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
+- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev 6c9179b6): two stop entries,
+  `rep2cov3-tb41-pi__nanb43-bf16v` and `rep3cov3-tb41-pi__dsf-q2kxl-max` (on hold, see To do). Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
   signing key): adding work means a rebuild and a swap.
 - **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 31 ranked rows, built at
   AutomationBench revision **3bf9d618** (Space 7ccfd0d8). Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6.
@@ -52,6 +52,8 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 
 ## To do
 
+- **DeepSeek UD-Q2_K_XL (max) TB 4.1 attempt 3 is on hold** (`rep3cov3-tb41-pi__dsf-q2kxl-max`): find the cause of the crash loop
+  (note of 2027-01-01 ~13:42), then remove the stop entry so the controller runs it again. Its attempts 1 and 2 go on.
 - **Stop list**: the entry `rep2cov3-tb41-pi__nanb43-bf16v` is in `OFF_KEYS` and out of the live queue, so it can be removed.
 - **Stale result file**: `results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json` lacks vulture-persistent-analysis-cache (0.0 in the run
   archive), which lifts that row's index by about 0.05.
@@ -106,3 +108,14 @@ and "I think we can evaluate all top ranked models on Omniscience and potentiall
 ### 2027-01-01 ~12:15 UTC: paid Inkling API run, TB 4.1 attempt 3 (PR #474)
 
 User: "run Inkling attempt 3 only"; spend cap $60. Launched by hand as a CPU job (6b379d05), not by the controller.
+
+### 2027-01-01 ~13:42 UTC: DeepSeek UD-Q2_K_XL TB 4.1 attempt 3 cancelled, crash loop
+
+User: "yes cancel the DeepSeek job if it's still crashing". Job 6b371fd6 (h200x2, llama.cpp b13119) and its 4 sandboxes cancelled at
+11 of 50 scored; not to be relaunched until the cause is found.
+- llama-server ran ~9.9 h, then segfaulted (exit 139) at 13:33:44, just after a slot finished a 64k-token turn, and 6 more times,
+  about once a minute, until 13:39:52. Five of those six came right after the restarted server took its first request (task 0, empty
+  slot); the other logged no request. No assert or CUDA error in the log.
+- Likely, not proven: one retried request that crashes the server each time (Pi resends for ~6 min). Attempts 1 and 2 of the same row
+  and image tag had no restart (33 and 31 scored). Earlier b13119 segfaults (archive part 1, 2026-12-28) recovered after a restart.
+- Next step: replay the in-flight conversations of the 4 open trials against the same build.
