@@ -2529,6 +2529,20 @@ def _hle_index2(key: str, settings: str) -> str:
 
 SUITES["hle-index2"] = dict(SUITES["hle-pilot"], rows=[(k, _hle_index2(k, s), 1)
                                                         for k, s, _ in models.rows(*HLE_INDEX2_EXTRA)])
+# HLE-Diamond attempts 2 and 3 on the ranked local rows (user, 2027-01-01 ~22:05: "Ideally we have HLE Diamond + TB 4.1 for all
+# ranked rows (3 attempts), next to the existing benchmarks"): hle-rep2 / hle-rep3, each row with its attempt-1 spec's settings
+# (hle-pilot, hle-index or hle-index2: same model file, engine, vision, effort, slots, flavor, terms) plus HLE_ATTEMPT=<n>, which
+# gives the attempt its own results folder (<run>__a<n>, evals/hle/run.py --attempt); without it a repeat would resume from
+# attempt 1's answers. Diagnostic like attempt 1: off every board, not in the index. Submitted after hle-index2, so every row's
+# attempt 1 launches first. The hle-pilot rows count as attempt 1: they run at a commit with PR #494 (8347f92), the same 300
+# questions, max tokens and image handling as hle-index.
+# Held (HLE_REP_HELD): the three Muse-Glimmer llama.cpp rows, whose attempt 1 exits at start (job logs 2027-01-01 21:07-22:06:
+# this llama.cpp build has no "muse-glimmer-1.5" projector type); their repeats wait for a fix of attempt 1.
+HLE_REP_HELD = ("muse15ora-2p5v2", "muse15gsq-iq3s", "muse15ac-gsqiq2xxss")
+HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2") for k, s, _ in SUITES[suite]["rows"]
+                if k not in HLE_REP_HELD]
+for _a in (2, 3):
+    SUITES[f"hle-rep{_a}"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} HLE_ATTEMPT={_a}", 1) for k, s in HLE_REP_ROWS])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
