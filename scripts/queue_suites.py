@@ -2559,7 +2559,9 @@ HLE_REP_HELD = ("hy41acu-adq5q4",)
 HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2", "hle-index-fix") for k, s, _ in SUITES[suite]["rows"]
                 if (suite == "hle-index-fix" or k not in HLE_MUSE_ROWS) and k not in HLE_REP_HELD]
 for _a in (2, 3):
-    SUITES[f"hle-rep{_a}"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} HLE_ATTEMPT={_a}", 1) for k, s in HLE_REP_ROWS])
+    # defer (coordinator, 2027-01-01 ~23:50): HLE is not in the index, so its repeats are filler. They launch only onto GPUs that
+    # no other spec waits for, after every deferred index spec too (deferred specs go in request order, and these come last).
+    SUITES[f"hle-rep{_a}"] = dict(SUITES["hle-pilot"], defer=True, rows=[(k, f"{s} HLE_ATTEMPT={_a}", 1) for k, s in HLE_REP_ROWS])
 # hle-probe (coordinator, 2027-01-01 ~22:55; diagnostic, no board reads it): hy41acu-adq5q4's HLE failure above, on its attempt-1
 # settings (b13681, same GGUF, flavor and max tokens) with one change each, in their own results folders (HLE_RUN_TAG: <run>__<tag>),
 # so they neither resume from nor overwrite a real attempt. -mm1: the projector at 1 slot and 1 request, the first 20 questions of
