@@ -109,5 +109,10 @@ See `README.md` (layout, launching runs, profiles) and `docs/HANDOFF.md` (state 
 Runs execute committed code (`scripts/launch_job.sh` ships `GIT_REF`), so commit before
 launching.
 
+`PLAN.md` holds the current state (controller, swap script, live controls), open work, and the user's decisions; read it first.
+It is not a change log: PRs, commit messages and the Space's commit messages record changes. Overwrite "Current state" when it
+changes, and add a dated note only for a decision by the user or an action outside the repo that a later session needs to know.
+Don't open a PR just to log a publish or a check. The full rules are in `PLAN.md` under "How to write here".
+
 Leaderboard rules (what is shown, hidden, ranked, queued) live in `docs/LEADERBOARD_RULES.md`; change them only with the
 user's approval and update that file in the same PR.
