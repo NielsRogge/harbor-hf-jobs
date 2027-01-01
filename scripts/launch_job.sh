@@ -17,6 +17,8 @@
 #                  (default: h200). LLAMA_CTX, LLAMA_PARALLEL, LLAMA_SAMPLING, LLAMA_ARGS pass through.
 #   EXL3_MODEL     serve an EXL3 quant with ExLlamaV3 behind TabbyAPI (scripts/serve_tabby.sh;
 #                  EXL3_TEMPLATE and TABBY_* pass through) in the python:3.12 image on a GPU flavor
+#   CUCKOO_MODEL   serve a Cuckoo Engine (.sph) model with libsph_shared (scripts/serve_cuckoo.sh;
+#                  CUCKOO_* pass through) in the python:3.12 image on a GPU flavor (default: h200)
 #   SGLANG_MODEL   serve a Hub model with SGLang using the serving kit in its repo
 #                  (scripts/serve_sglang.sh; SGLANG_KIT, SGLANG_SERVE, SGLANG_ARGS pass through)
 #   BASALT_MODEL / STRATA_MODEL  serve a .basalt / .strata pack with that engine (scripts/serve_basalt.sh,
@@ -99,6 +101,10 @@ case "$MODE" in
          IMAGE="${FERMION_IMAGE:-vllm/vllm-openai:nightly-5abeebdb5b181f4c625f00d58ae0cabb58c179d0}"
          JOB_FLAVOR="${JOB_FLAVOR:-rtx-pro-6000}"
          CODE_DIR=/work
+       elif [[ -n "${CUCKOO_MODEL:-}" ]]; then
+         ENTRY=scripts/serve_cuckoo.sh
+         JOB_FLAVOR="${JOB_FLAVOR:-h200}"
+         CODE_DIR=/work
        elif [[ -n "${VLLM_MODEL:-}" ]]; then
          ENTRY=scripts/serve_vllm.sh
          IMAGE="${VLLM_IMAGE:-vllm/vllm-openai:qwen4}"
@@ -140,6 +146,7 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          LLAMA_METRICS_INTERVAL MODEL_BASE_URL DEEPSWE_REVISION RESUME_FROM GGUF_DRAFT GGUF_DRAFT_REPO FERMION_MODEL FERMION_REPO FERMION_VERSION FERMION_CTX FERMION_ARGS FERMION_KV FERMION_PARALLEL FERMION_PREBENCH_ARGS VLLM_PREBENCH_ARGS FERMION_TOOL_ARGS_REPAIR FERMION_TOOL_LOOP_CUT FERMION_SSE_KEEPALIVE_S SGLANG_MODEL \
          BASALT_MODEL BASALT_FILE BASALT_REVISION BASALT_VERSION BASALT_CTX BASALT_PARALLEL BASALT_KV BASALT_SPEC BASALT_SAMPLING BASALT_ANSWER_ROOM BASALT_ARGS BASALT_PREBENCH_ARGS \
          STRATA_MODEL STRATA_FAMILY STRATA_PACK STRATA_VERSION STRATA_CTX STRATA_PARALLEL STRATA_ARGS STRATA_RUN_CONFIG STRATA_PREBENCH_ARGS \
+         CUCKOO_MODEL CUCKOO_SPH_FILE CUCKOO_REVISION CUCKOO_RUNTIME_REF CUCKOO_RUNTIME_VERSION CUCKOO_CTX CUCKOO_KV_CODEC CUCKOO_PARALLEL CUCKOO_LOOP_GUARD CUCKOO_SSE_KEEPALIVE_S CUCKOO_SAMPLING CUCKOO_ARGS CUCKOO_PREBENCH_ARGS CUCKOO_METRICS_INTERVAL CUCKOO_ALIAS \
          SGLANG_KIT SGLANG_SERVE SGLANG_ARGS SGLANG_METRICS_INTERVAL EXL3_MODEL EXL3_TEMPLATE \
          EXL3_WHEEL EXL3_WHEEL_SHA256 EXL3_REVISION EXL3_SUBDIR TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
          TABBY_SAMPLING TABBY_PREBENCH_ARGS SANDBOX \
@@ -190,8 +197,8 @@ echo "Running harbor-hf-jobs @ $GIT_REF"
 PKG="$CODE_DIR"; [[ "${SANDBOX:-hf-jobs}" != hf-jobs ]] && PKG="$CODE_DIR[providers]"
 # --break-system-packages: the llama.cpp images are Ubuntu 24.04 (PEP 668)
 cd "$CODE_DIR" && (pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv)
-if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" || -n "${FERMION_MODEL:-}" ]]; then
-  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang / fermion.
+if [[ -n "${VLLM_MODEL:-}" || -n "${SGLANG_MODEL:-}" || -n "${FERMION_MODEL:-}" || -n "${CUCKOO_MODEL:-}" ]]; then
+  # Keep Harbor's dependencies out of the image's Python, which runs vLLM / SGLang / fermion / cuckoo.
   export HARBOR_VENV=/opt/harbor-venv
   uv venv -q "$HARBOR_VENV" && VIRTUAL_ENV="$HARBOR_VENV" uv pip install -q "$PKG"
 else

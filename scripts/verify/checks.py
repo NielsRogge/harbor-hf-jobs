@@ -163,6 +163,8 @@ def _age_min(ctx: Ctx, j: dict) -> float | None:
 def _engine(env: dict) -> str:
     if env.get("FERMION_MODEL") or "fermion" in str(env.get("ENTRY", "")):
         return "fermion"
+    if env.get("CUCKOO_MODEL") or "cuckoo" in str(env.get("ENTRY", "")):
+        return "cuckoo"
     if env.get("VLLM_MODEL"):
         return "vllm"
     if env.get("EXL3_MODEL"):

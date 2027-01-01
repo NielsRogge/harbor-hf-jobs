@@ -70,6 +70,8 @@ def serving(engine, flavor, env):
         return f"fermion serve on {gpu_name}, {conc} at a time{per_job}"
     if engine in ("basalt", "strata"):
         return f"{engine} serve on {gpu_name}, {conc} slots{per_job}"
+    if engine == "cuckoo":
+        return f"cuckoo-engine on {gpu_name}, {conc} slots{per_job}"
     prov = env.get("PROVIDER", "")
     return {"primeintellect": "PrimeIntellect via HF router", "modal": "Modal via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
@@ -97,6 +99,8 @@ def describe(key: str, entry: dict | None = None, labels: bool | None = None) ->
         engine, quant = "basalt", b.get("quant")
     elif env.get("STRATA_MODEL"):   # Strata's .strata pack (scripts/serve_strata.sh)
         engine, quant = "strata", b.get("quant")
+    elif env.get("CUCKOO_MODEL"):   # Cuckoo Engine (.sph) on `serve_cuckoo` (scripts/serve_cuckoo.sh)
+        engine, quant = "cuckoo", b.get("quant")
     else:
         engine, quant = "llama.cpp", b.get("quant") or env.get("GGUF_QUANT")
     label = b.get("label") or f"{b.get('name')} {quant}"

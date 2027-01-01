@@ -48,7 +48,7 @@ def preserve_kwargs_in(template: str) -> list[str]:
     return [k for k in PRESERVE_KWARGS if re.search(rf"\b{k}\b", template)]
 
 # The field the agent sends earlier reasoning back in: the one the server streams it in (Pi echoes it).
-FIELD = {"llama.cpp": "reasoning_content", "basalt": "reasoning_content", "tabbyapi": "reasoning_content", "vllm": "reasoning"}
+FIELD = {"llama.cpp": "reasoning_content", "basalt": "reasoning_content", "cuckoo": "reasoning_content", "tabbyapi": "reasoning_content", "vllm": "reasoning"}
 
 TOOLS = [{"type": "function", "function": {
     "name": "bash", "description": "Run a shell command",
@@ -152,7 +152,7 @@ def render_server(server: str, base_url: str, model: str, effort: str | None = N
     root = base_url.rstrip("/").removesuffix("/v1")
     msgs = messages(field or FIELD.get(server, "reasoning_content"))
     extra = {"reasoning_effort": effort} if effort and effort != "default" else {}
-    if server in ("llama.cpp", "basalt"):  # basalt: llama.cpp's /apply-template
+    if server in ("llama.cpp", "basalt", "cuckoo"):  # basalt, cuckoo: llama.cpp's /apply-template
         body = {"messages": msgs, "tools": TOOLS, **extra}
         if template_kwargs:
             body["chat_template_kwargs"] = template_kwargs
@@ -181,7 +181,7 @@ def preflight(server: str | None, base_url: str | None, model: str, field: str |
     if not base_url:
         print(f"Reasoning history: not checked (API provider {server or ''}: its template is not ours to render)")
         return None
-    if server not in ("llama.cpp", "basalt", "vllm", "tabbyapi"):
+    if server not in ("llama.cpp", "basalt", "cuckoo", "vllm", "tabbyapi"):
         print(f"Reasoning history: not checked ({server or 'unknown server'} has no prompt-rendering endpoint here)")
         return None
     effort = os.environ.get("REASONING_EFFORT")

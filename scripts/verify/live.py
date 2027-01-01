@@ -121,7 +121,8 @@ def probe(job: dict, path: str, timeout: int = 15) -> tuple[bool | None, str]:
 
 
 def busy_from_metrics(body: str) -> int | None:
-    for pat in (r"^llamacpp:requests_processing\s+([\d.]+)", r"^vllm:num_requests_running\{[^}]*\}\s+([\d.]+)",
+    for pat in (r"^llamacpp:requests_processing\s+([\d.]+)", r"^cuckoo:requests_processing\s+([\d.]+)",
+                r"^vllm:num_requests_running\{[^}]*\}\s+([\d.]+)",
                 r"^vllm:num_requests_running\s+([\d.]+)"):
         vals = [float(x) for x in re.findall(pat, body, re.M)]
         if vals:
