@@ -195,6 +195,12 @@ def revision_tag() -> str:
     return f"__{os.environ['EXL3_REVISION'][:8]}" if os.environ.get("EXL3_REVISION") else ""
 
 
+def attempt_tag(attempt: int) -> str:
+    """Attempts 2+ of the same model and settings get their own results folder (attempt 1 keeps the plain name), so a repeat
+    does not resume from, and overwrite, an earlier attempt's answers."""
+    return f"__a{attempt}" if attempt > 1 else ""
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", required=True)
@@ -209,12 +215,13 @@ def main() -> None:
     p.add_argument("--judge", default="openai/gpt-oss-120b:cerebras")
     p.add_argument("--save-seconds", type=int, default=600)
     p.add_argument("--limit", type=int, help="only the first N questions of the fixed order")
+    p.add_argument("--attempt", type=int, default=1, help="attempt number: 2+ write to <run>__a<n>")
     args = p.parse_args()
 
     from huggingface_hub import HfApi, snapshot_download
 
     args.model_id = f"{args.model}:{args.provider}" if args.base_url == ROUTER else args.model
-    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag()
+    run = f"{args.model.split('/')[-1]}__{args.provider}__{args.effort or 'default'}" + revision_tag() + attempt_tag(args.attempt)
     api, folder = HfApi(), Path("results") / run
     folder.mkdir(parents=True, exist_ok=True)
     api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
@@ -228,7 +235,8 @@ def main() -> None:
     todo = [q for q in qs if q["id"] not in recs]
     print(f"Tasks: {len(qs)} in {DATASET}\n{len(qs) - len(todo)} done, {len(todo)} to go", flush=True)
     meta = {"benchmark": "hle-diamond", "model": args.model, "provider": args.provider, "effort": args.effort,
-            "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens, "no_images": args.no_images}
+            "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens, "no_images": args.no_images,
+            "attempt": args.attempt}
     cl, judge_cl, last = client(args.base_url), client(ROUTER), time.time()
 
     def one(q: dict) -> dict:
