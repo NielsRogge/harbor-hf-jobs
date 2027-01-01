@@ -40,8 +40,8 @@ def is_farm(job: dict) -> bool:
 # model server): e.g. PerceptionBench CPU jobs (cpu-basic, label perceptionbench=1, BENCHMARK=perceptionbench, AGENT=none,
 # N_CONCURRENT=32; 2026-12-30). Verify never judges them as evals (2.5 harness / N_CONCURRENT, AutomationBench, idle, logs)
 # and never touches them; their GPUs, if any, still count against the caps (count_gpus reads every job).
-FOREIGN_BENCH_LABELS = ("perceptionbench", "omniscience")
-FOREIGN_BENCHMARKS = ("perceptionbench", "omniscience")
+FOREIGN_BENCH_LABELS = ("perceptionbench", "omniscience", "hle")
+FOREIGN_BENCHMARKS = ("perceptionbench", "omniscience", "hle")
 
 
 def is_foreign_bench(job: dict) -> bool:
