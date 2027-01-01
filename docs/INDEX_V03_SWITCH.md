@@ -63,7 +63,8 @@ always `env -u TRACES_REPO`.
 5. Upload in one commit to `OpenEvals/local-llm-leaderboard`: `index.json`, `ties.json`, `index.html`,
    `methodology.html` (parent `$REV`; retry from step 1 if HEAD moved). Never upload outcomes.json or any
    AutomationBench per-task file.
-6. Check the live page with `page_check.js` (default URL) and the `verify` skill; log the publish in PLAN.md.
+6. Check the live page with `page_check.js` (default URL) and the `verify` skill; describe the publish in the Space's commit
+   message, and update the AutomationBench revision and row count under "Current state" in PLAN.md.
 
 To roll back: upload the previous index.json and ties.json (v0.2). The patched pages need no change: they show v0.2
 text again with a v0.2 index.json.

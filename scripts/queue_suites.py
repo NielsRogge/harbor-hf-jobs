@@ -1911,6 +1911,13 @@ SUITES["apiq4-tb41-pi-fix2"] = dict(SUITES["rep2apitop-tb41-pi"], fix=True, fix_
                                     rows=[r for r in SUITES["rep2apitop-tb41-pi"]["rows"] if r[0] == COV3_API])
 COV3_API_SUITES = ("rep2apiq4-deepswe-pi", "rep3apiq4-deepswe-pi", "rep2apiq4-tb21-pi", "rep3apiq4-tb21-pi", "apiq4-tb41-pi-fix",
                    "apiq4-tb41-pi-fix2")
+# Inkling 2 Mini (API, provider default effort) TB 4.1 attempt 3 (paid; user 2027-01-01 ~12:15 UTC: "run Inkling attempt 3
+# only"; projected ~$29-51 from attempts 1-2, spend cap $60). Job rep3-tb41-pi-api-inkling, read as attempt 3 by
+# scripts/build_tb_json.py (runs.BOARDS["tb41"]["repeats"]) after tb41-pv-api-inkling and tb41-pv2-api-inkling. Same spec as
+# those two (tb41-pv row: primeintellect, no REASONING_EFFORT, 16 requests; 50-task subset, Pi, JOB_TIMEOUT 24h). CPU job
+# launched by hand (cpu-basic orchestrator), never in any controller's submission, as COV3_API_SUITES.
+SUITES["rep3apiink-tb41-pi"] = dict(SUITES["tb41-pv"], priority=False, job_prefix="rep3-tb41-pi",
+                                    rows=[r for r in SUITES["tb41-pv"]["rows"] if r[0] == "api-inkling"])
 # Pruned to the index's useful rows (user, 2026-12-28 ~13:10: "I'm also wondering, we probably don't need to include every single
 # quant, we can throw away low performing ones/not close to Pareto frontier from it"; ~13:15: "You can drop GigaChat4 and
 # Neutrino-2. I hope also Nambeige is included"). Rule (live index.json @ 12:09): a ranked local row stays in the coverage push
