@@ -29,6 +29,10 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   TB 2.1 >= 20% (2026-12-25 20:10). Every row shown by default gets **3 attempts** at its top effort (user 2026-12-30
   ~22:15, "Yes, queue it all"; until then 2 attempts), like DeepSWE, TB 2.1 and AutomationBench; rows deferred by the
   low-score rule (section 8) stay excluded.
+- **AA-Omniscience** is on the page as two cards, not in the index (user 2027-01-01 ~20:35, "yes, publish the two Omniscience
+  cards"): answers, net score, accuracy and hallucination rate, and Pareto frontiers against VRAM (local quants only). 300
+  questions x 3 attempts at the top effort, without tools; API runs are for reference. Data: `omniscience.json`, built by
+  `scripts/build_omniscience_json.py`.
 - **TB 4.1 output cap: 131,072 tokens per model call** for every TB 4.1 run launched from 2027-01-01 (user 2027-01-01
   ~15:50, "ok, raise the output cap to 128k"; earlier attempts used Pi's default 32,768, and finished runs are not rerun
   for it). Only the cap changes: Pi, 1x time limits, the 50 tasks and concurrency stay. `PI_MAX_TOKENS=131072` in the
