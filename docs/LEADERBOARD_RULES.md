@@ -84,7 +84,8 @@ people know they aren't significantly better and sometimes a lot worse"). Code: 
 6. **Exceptions**, never candidates (flagged instead): API rows; user-requested rows (Meta's Muse NVFP4, Unsloth Dynamic v3.5
    Qwen4, Hy4.1-flash Uncensored, Loyal Puli 1.5, Nanbeige BF16, Gemma 4, Hy4.1 GSQ; `keep_rule.EXCEPTIONS`); the
    DeepSeek-V4.1-Flash max rows of launch condition (b); NemoChonk EXL3 2.12bpw and GSQ-RCO IQ2_XXS (max), tied at almost the
-   same size (user 2027-01-01, "keep both NemoChonk rows").
+   same size (user 2027-01-01, "keep both NemoChonk rows"); Muse Ora 2.5bpw v2 and Muse Uncensored GSQ-RCO
+   IQ2_XXS_S (user 2026-12-31, "Keep both keep-rule rows").
 7. **Dropping a row is the user's decision.** The module and the checks only report candidates (or a batch the user has
    approved). An approved drop goes into `queue_suites.TIED_1228_ROWS` + `TIED_REASON`, its pending specs onto the stop
    list, then `OFF_KEYS` at the next swap. First batch (2026-12-30, `KEEP_1230_ROWS`): NemoChonk MXFP4 max, Muse UD-Q5_K_M,

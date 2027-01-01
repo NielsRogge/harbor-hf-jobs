@@ -76,7 +76,7 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
 - Decided 2026-12-31 ~22:30 (user: "Keep both keep-rule rows"): **muse15ora-2p5v2 and muse15ac-gsqiq2xxss stay**; neither is
-  dropped. Later checks should not raise them again as keep-rule candidates.
+  dropped. Both are in `keep_rule.EXCEPTIONS`.
 - Decided 2026-12-31 ~22:30 (user: "stop the Gemma QAT DeepSWE run"): gemma426qat-q4kxl's DeepSWE attempt 1 is stopped (genuine
   model weakness: stale-edit loops; the user waived the small-model exemption for this run). Its TB 2.1, AutomationBench and TB 4.1
   continue; its DeepSWE attempts 2-3 stay deferred.
