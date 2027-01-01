@@ -2531,16 +2531,26 @@ SUITES["hle-index2"] = dict(SUITES["hle-pilot"], rows=[(k, _hle_index2(k, s), 1)
                                                         for k, s, _ in models.rows(*HLE_INDEX2_EXTRA)])
 # HLE-Diamond attempts 2 and 3 on the ranked local rows (user, 2027-01-01 ~22:05: "Ideally we have HLE Diamond + TB 4.1 for all
 # ranked rows (3 attempts), next to the existing benchmarks"): hle-rep2 / hle-rep3, each row with its attempt-1 spec's settings
-# (hle-pilot, hle-index or hle-index2: same model file, engine, vision, effort, slots, flavor, terms) plus HLE_ATTEMPT=<n>, which
+# (hle-pilot, hle-index, hle-index2 or hle-index-fix: same model file, engine, vision, effort, slots, flavor, terms) plus HLE_ATTEMPT=<n>, which
 # gives the attempt its own results folder (<run>__a<n>, evals/hle/run.py --attempt); without it a repeat would resume from
 # attempt 1's answers. Diagnostic like attempt 1: off every board, not in the index. Submitted after hle-index2, so every row's
 # attempt 1 launches first. The hle-pilot rows count as attempt 1: they run at a commit with PR #494 (8347f92), the same 300
 # questions, max tokens and image handling as hle-index.
-# Held (HLE_REP_HELD): the three Muse-Glimmer llama.cpp rows, whose attempt 1 exits at start (job logs 2027-01-01 21:07-22:06:
-# this llama.cpp build has no "muse-glimmer-1.5" projector type); their repeats wait for a fix of attempt 1.
-HLE_REP_HELD = ("muse15ora-2p5v2", "muse15gsq-iq3s", "muse15ac-gsqiq2xxss")
-HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2") for k, s, _ in SUITES[suite]["rows"]
-                if k not in HLE_REP_HELD]
+# The three Muse-Glimmer 1.5 llama.cpp rows (HLE_MUSE_ROWS): their hle-index attempt 1 exited at start, 3 times each (job logs
+# 2027-01-01 21:07-22:06: "load_hparams: unknown projector type: muse-glimmer-1.5"). The pinned image's llama.cpp (b13119) predates
+# the Glimmer 1.5 projector, added in b13489 (llama.cpp PR #35153, the one ggml-org's GGUF card names). Their HLE specs only
+# (HLE_MUSE_BUILD) run OpenEvals/llama-cpp-b13681-build (b13681, which hy41acu-adq5q4 runs; its mtmd has "muse-glimmer-1.5" and
+# its Muse Glimmer chat parser); their DeepSWE / TB / AutomationBench specs keep the image. Same GGUF-embedded template
+# (scripts/check_template.py --row: keep, as expected, for all three); the job's reasoning-effort preflight and image check run
+# against the real server first. Attempt 1 is hle-index-fix (new queue labels, so the 3 ERRORs of hle-index__<row> don't count;
+# those hle-index specs stay as they are and don't relaunch). Every other HLE GGUF projector (deepseek41v, qwen3vl_merger,
+# inkling2v, gemma4v, pixtral, hy_v4_flash) is in its row's build.
+HLE_MUSE_ROWS = ("muse15ora-2p5v2", "muse15gsq-iq3s", "muse15ac-gsqiq2xxss")
+HLE_MUSE_BUILD = "LLAMA_BUILD_REPO=OpenEvals/llama-cpp-b13681-build LLAMA_BUILD_FILE=llama-server-b13681-1d113fe-sm80-90-120.tgz"
+SUITES["hle-index-fix"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} {HLE_MUSE_BUILD}", 1) for k, s, _ in SUITES["hle-index"]["rows"]
+                                                          if k in HLE_MUSE_ROWS])
+HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2", "hle-index-fix") for k, s, _ in SUITES[suite]["rows"]
+                if suite == "hle-index-fix" or k not in HLE_MUSE_ROWS]
 for _a in (2, 3):
     SUITES[f"hle-rep{_a}"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} HLE_ATTEMPT={_a}", 1) for k, s in HLE_REP_ROWS])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
