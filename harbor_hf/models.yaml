@@ -854,6 +854,116 @@
   rows:
     gemma426qat-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: QAT UD-Q4_K_XL, precision: 4-bit}}
 
+# NVIDIA Nemotron Labs Dory2.0 4B (user, 2026-12-31 ~14:40: "Also add https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+# to the queue so it can appear on the index"; ~14:50: "yes, build the fork and add Dory at 4 loops"; a new request, an
+# exception to "no new rows" for this row only, tier "nfg"). nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF at 6bdd1322
+# (2026-12-31), pinned; its only weights file is NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16.gguf, 8,243,634,848 bytes (BF16: the
+# only release, like nanb43-bf16v; not an 8-bit quant, so NO_NEW_8BIT does not apply). A looped hybrid Gated DeltaProduct +
+# attention model: 14 input, 24 recurrent and 14 output layers; the shared recurrent block runs k = 1..4 times
+# (GGUF dory2.num_loops, default 4; dory2.recurrent_kv_cache_mode, default per_loop).
+# Engine: stock llama.cpp has no dory2 arch (upstream PR ggml-org/llama.cpp#32766 is open). The card's fork, shan18/llama.cpp
+# branch nemotron-academia at the card's pinned c7a20095 (merge base with upstream b12877; +1,178 lines: the dory2 model,
+# loop metadata, a rectangular Gated DeltaNet CUDA kernel; reviewed: model/arch/ggml-op code only), built by a CPU job
+# (cpu-xl, nvidia/cuda:12.8.1-devel-ubuntu24.04, CUDA archs 80;90;120, the earlier builds' recipe; job 6b366af7, 16 min) into
+# the private OpenEvals/llama-cpp-dory2-build (tgz sha256 c0611120...). The fork passes preserve_reasoning by default, which sets the template's
+# truncate_history_thinking=false.
+# Loops: 4, per_loop KV (user; the card recommends 4 loops for agentic tasks such as Terminal-Bench and SWE-bench). The
+# loop count is this row's effort label: the board name ends "(llama.cpp, 4 loops)"; the template has no reasoning_effort
+# (only a medium_effort switch, off by default), so no REASONING_EFFORT and no rules.TOP_EFFORT entry.
+# Server flags: the card's (--jinja is serve_llama's) with 4 loops: --reasoning on, f16 KV, flash attention, no context shift,
+# --override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop. Sampling: the card's (temp 1.0, top-p
+# 0.95, top-k 0, min-p 0, repeat penalty 1; the GGUF's general.sampling says the same). Template: the GGUF's own (qwen3_coder
+# XML tool calls, <think> reasoning); check_template --row: keep (the official template with truncate_history_thinking=false).
+# 4 slots x 262,144 (the usual llama.cpp row), one RTX PRO 6000. Licence: OpenMDW-1.1 (commercial use allowed); credit NVIDIA.
+# Min. memory (scripts/gguf_memory.py --kv dory2-4b-loop4, 262k): 7.43 GB core: min_vram_gb 25.1, min_unified_gb 25.9 (0.81 GB
+# token embedding); KV 60 KiB/token at 4 loops per_loop (15 attention layers x 8 KV heads x 128, 16.1 GB at 262k) + 0.05 GB
+# of Gated DeltaProduct state. 4 slots: 64.6 GB of KV + 8.2 GB of weights fit one RTX PRO 6000. Small model (weights <= 16 GB):
+# the low-score rule's small-model exemption applies (its first attempts run to the end).
+- rows:
+    dory2-4b-bf16-loop4:
+      env:
+        GGUF_REPO: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+        GGUF_REVISION: 6bdd132240c02cf2ba0c922079eb65a6532bf627
+        GGUF_QUANT: BF16
+        LLAMA_BUILD_REPO: OpenEvals/llama-cpp-dory2-build
+        LLAMA_BUILD_FILE: llama-server-dory2-c7a2009-sm80-90-120.tgz
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1"
+        LLAMA_ARGS: "--reasoning on --cache-type-k f16 --cache-type-v f16 --flash-attn on --no-context-shift --override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop"
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board:
+        name: NVIDIA Nemotron Labs Dory2.0 4B
+        label: NVIDIA Nemotron Labs Dory2.0 4B BF16 (llama.cpp, 4 loops)
+        org: nvidia
+        family: Dory2.0-4B
+        base_model: Dory2.0-4B
+        quant: BF16
+        precision: 16-bit
+        deepswe_pi: true
+
+# NVIDIA's Nemotron-Labs-Cascade-3-30B-A3B in NetProjects' LayerFit-Q4_K_XL GGUF (user, 2026-12-31 ~15:15, a new request:
+# "netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF"; an exception to "no new rows" for this row only, tier "nfg"). Built by
+# NetProjects (LayerFit is a NetProjects trademark) from nvidia/Nemotron-Labs-Cascade-3-30B-A3B at 69f8b672; repo pinned at
+# 6f642970 (2026-12-31 13:01; the card's 31 Dec LayerFit-Q4_K_XL re-upload), the card's recommended file
+# Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-Q4_K_XL.gguf, 22,833,954,944 bytes. Architecture nemotron_h_moe: hybrid Mamba-2 +
+# MoE + attention, 52 layers (23 Mamba-2, 23 MoE with 128 experts / 6 active, 6 attention), 30B total, ~3B active. Engine: stock
+# llama.cpp, image b13119 (nemotron_h_moe is in b13119; the card's b11960+ note is for the Q2_0 files only). The card's settings:
+# --jinja (serve_llama.sh always passes it), temperature 1.0 and top_p 0.95 ("the values NVIDIA uses"; top-k and min-p off so
+# llama.cpp's defaults of 40 / 0.05 don't add a filter NVIDIA doesn't use), thinking on (the template's default,
+# enable_thinking true), tool calls in qwen3_coder XML (llama.cpp's own parser, picked from the template under --jinja), and
+# "send the earlier reasoning back with each turn": the GGUF's template keeps every earlier turn's reasoning unless
+# truncate_history_thinking is set (default false; our serving passes false): REASONING_HISTORY keep (check_template --row).
+# No reasoning-effort setting in the template (thinking on/off only): no REASONING_EFFORT. No other Nemotron hybrid row exists
+# in this file. One RTX PRO 6000, 4 slots x 262,144. Licence: OpenMDW-1.1 (NVIDIA; the GGUFs are redistributed under it).
+# Min. memory (scripts/gguf_memory.py --kv nemotron-cascade-3, 262k): 22.58 GB core: min_vram_gb 25.7, min_unified_gb 26.0
+# (0.24 GB token embedding); served at 4 x 262k: ~22.6 + 6.6 KV + buffers ~ 31 GB of 96. New base model: its KV_SPLIT entry
+# goes on the page at the first publish.
+- rows:
+    cascade3-lfq4kxl:
+      env:
+        GGUF_REPO: netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+        GGUF_REVISION: 6f6429707a9cc862c6effeba57cb9811f52543d7
+        GGUF_QUANT: LayerFit-Q4_K_XL
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0"
+        LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: rtx-pro-6000
+      board: {name: Nemotron Labs Cascade 3 30B-A3B, org: netprojects, family: Nemotron-Labs-Cascade-3-30B-A3B,
+              base_model: Nemotron-Labs-Cascade-3-30B-A3B, quant: LayerFit-Q4_K_XL, precision: 4-bit, deepswe_pi: true}
+
+# Z.ai's GLM-5.3-Flash (MIT, public since 2026-10) in Unsloth's UD-Q2_K_XL GGUF (user, 2026-12-31 ~15:15, a new request:
+# "unsloth/GLM-5.3-Flash-GGUF"; an exception to "no new rows" for this row only, tier "nfg"). unsloth/GLM-5.3-Flash-GGUF pinned
+# at a38483c8 (2026-10-05), folder UD-Q2_K_XL, 4 shards, 108,720,071,552 bytes (shard 1 is metadata only; Shard_Rewrite/'s
+# copy of it is byte-identical). Mirrors the DeepSeek UD-Q2_K_XL row (dsf-q2kxl-max). Architecture glm5-next: 320B total, 18B
+# active, 46 layers (3 dense, MoE 288 experts / 8 active + 1 shared), hybrid attention (11 MLA layers with a lightning indexer,
+# 34 Kimi-Delta linear layers, + 1 MTP layer not used for drafting) and mHC hyper-connections. Engine: stock llama.cpp, image
+# b13119: LLM_ARCH_GLM5_NEXT and its kda / hyper_connection / indexer.kpool keys are in b13119's src/llama-arch.cpp (the card's
+# "our llama.cpp PR" is merged there). Template: the GGUF's own (clear_thinking defaults to false, so every earlier turn's
+# reasoning is kept, as GLM-5.4's; REASONING_HISTORY keep, check_template --row); effort from reasoning_effort: low / high,
+# anything else = max (the default, and the top level: rules.TOP_EFFORT); REASONING_EFFORT max (the template writes
+# "Reasoning Effort: Max"). Sampling: the Z.ai / Unsloth values, temperature 1.0 and top_p 0.95 (also the GGUF's
+# general.sampling), top-k and min-p off. No vision projector (text only), no MTP drafter, as every other row.
+# GPU: one H200. Min. memory (scripts/gguf_memory.py --kv glm-5.3-flash, 262k): 108.27 GB core, min_vram_gb 114.0,
+# min_unified_gb 114.4 (0.44 GB token embedding). Served at N_CONCURRENT 4 x 262,144: 108.3 GB weights + 16.7 GB KV / KDA state
+# + ~3-5 GB compute buffers ~ 130 GB of the H200's 150.7 GB (143,771 MiB): ~20 GB margin, so h200 (not h200x2 as the larger
+# DeepSeek UD-Q2_K_XL; the probe's buffer lines confirm). New base model: its KV_SPLIT entry goes on the page at the first publish.
+- rows:
+    glm53f-q2kxl:
+      env:
+        GGUF_REPO: unsloth/GLM-5.3-Flash-GGUF
+        GGUF_REVISION: a38483c8cd5df544f53d70fb281afe97369d5ab6
+        GGUF_QUANT: UD-Q2_K_XL
+        LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0"
+        REASONING_EFFORT: max
+        REASONING_HISTORY: keep
+        N_CONCURRENT: 4
+        JOB_FLAVOR: h200
+      board: {name: GLM-5.3-Flash, org: unsloth, family: GLM-5.3-Flash, base_model: GLM-5.3-Flash, quant: UD-Q2_K_XL,
+              precision: 2-bit, deepswe_pi: true}
+      parts: 4
+
 # Mistral 5 Flash Preview (mistralai/NemoChonk-Flash-422B-A24B-Preview) as a local GGUF (user, 2026-12-30 ~17:50: "We can queue
 # the NemoChonk-Flash and Gemma 4 26B-A4B GGUFs"; Space discussion #70; an exception to "no new rows" for this row only, tier
 # "nfg"). ggml-org's MXFP4 GGUF, the one #70 asked for and the most downloaded: routed experts MXFP4 (as the official
@@ -990,12 +1100,19 @@
     JOB_FLAVOR: rtx-pro-6000
   board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, deepswe_pi: true}
   rows:
-    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw}, board: {quant: 2.6bpw, precision: 2-bit}}
-    # Space request #96 (user, 2026-12-28: "Yeah you can"): the repo's 3.5bpw build (15.49 GB on the GPU + the same 11.52 GB
-    # n-gram shard in system RAM), same template (sha1 475a3f0b) and engine as 2.6bpw, so it shares that row's runs as its probe.
-    # At Qwen4's top level, xhigh. Sampling: serve_llama defaults (rules.SAMPLING_CHECKED). Apache 2.0.
-    # Min. memory (scripts/gguf_memory.py, 262k): min_vram_gb 22.7, min_unified_gb 35.3 (12.54 GB input tensors), experts_gb 12.56.
-    qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
+    # Pinned 2026-12-31 to the revision of its first runs (9ec7eff2, 2026-12-09): Ora replaced the 2.6bpw file under the same
+    # name on 2026-12-31 10:40 (cb1a4903, "Update 3.5bpw and 2.6bpw GGUFs to v2"; first shard sha256 76d60580 -> 21368f09, same
+    # size, n-gram shard unchanged). Job logs (MODEL_REVISION): TB 2.1 and DeepSWE parts 1-4 ran on 9ec7eff2.
+    qwen4ora-2p6: {env: {GGUF_QUANT: Ora-2.6bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b}, board: {quant: 2.6bpw, precision: 2-bit}}
+    # Space request #96 (user, 2026-12-28: "Yeah you can"; off 12-28 to 12-31; back on 2026-12-31 ~17:45: "Skip the forks and
+    # uncensored, add Ora 3.5bpw only"): the repo's 3.5bpw build. Ora replaced it with v2 on 2026-12-31 10:40 (cb1a4903, same
+    # file name; v1 was 9ec7eff2): pinned at the head fda3c7a7 (v2, 15.47 GB first file + the same 11.52 GB n-gram shard, kept in
+    # system RAM). Same template (sha1 475a3f0b, v1 and v2) and engine (the image's llama.cpp) as the ranked 2.6bpw rows; v2 gets
+    # its own probe (queue_suites o35-probe). At Qwen4's top level, xhigh. Sampling: serve_llama defaults = the card's
+    # (rules.SAMPLING_CHECKED). Apache 2.0.
+    # Min. memory (scripts/gguf_memory.py, 262k, v2): 15.18 GB core: min_vram_gb 23.5, min_unified_gb 35.3 (11.81 GB input
+    # tensors), experts_gb 13.12. 4 slots x 262k: ~43.8 GB, one RTX PRO 6000.
+    qwen4ora-3p5: {env: {GGUF_QUANT: Ora-3.5bpw, GGUF_REVISION: fda3c7a71e2b4539cee8cc3146a722965e707c29, REASONING_EFFORT: xhigh}, board: {quant: 3.5bpw, precision: 3-bit}}
 
 # User 2026-12-26: Ora's Muse 1.5 GGUFs, stock k/i-quants: image llama.cpp, as the Muse 1.5 rows (no DFlash drafter).
 - env:
@@ -1439,7 +1556,9 @@
 # qwen4ora-2p6-xhigh: qwen4ora-2p6 at xhigh
 - rows:
     qwen4ora-2p6-xhigh:
-      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, REASONING_EFFORT: xhigh}
+      # Pinned 2026-12-31 to the pre-v2 revision 9ec7eff2, as qwen4ora-2p6 (Ora's v2 2.6bpw file landed at cb1a4903, 12-31 10:40;
+      # this row had no runs yet), so its attempts serve the same weights as qwen4ora-2p6's.
+      env: {GGUF_REPO: oracomputing/Qwen4-35B-A3B-Ora-GGUF, N_CONCURRENT: '4', JOB_FLAVOR: rtx-pro-6000, GGUF_QUANT: Ora-2.6bpw, GGUF_REVISION: 9ec7eff2ded6ad0ed4b62ed43c0de63f1065e07b, REASONING_EFFORT: xhigh}
       board: {name: Qwen4 Ora, org: oracomputing, family: Qwen4-35B-A3B, base_model: Qwen4-35B-A3B, quant: 2.6bpw, precision: 2-bit, deepswe_pi: true}
 # qwen4-exl3-16gb-xhigh: qwen4-exl3-16gb at xhigh
 - rows:

@@ -88,6 +88,21 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   RTX PRO 6000, in `rules.SPR_ROWS` / `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-spr`) is approved while unranked;
   their first attempts (`spr-*`) are in tier `nfg` after the ngq suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
   The 4B, MiniCPM5, Bonsai and Ling rows are small models (<= 16 GB): their first attempts run to the end.
+  Exception (user request, 2026-12-31 ~15:15: "Ok some more requests"): NetProjects' LayerFit-Q4_K_XL GGUF of Nemotron Labs
+  Cascade 3 30B-A3B (`cascade3-lfq4kxl`, image b13119, one RTX PRO 6000, thinking on, no effort setting) and Unsloth's
+  UD-Q2_K_XL of GLM-5.3-Flash (`glm53f-q2kxl`, image b13119, one H200, effort max, text only), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-c3g`) is approved while unranked; their first attempts (`c3g-*`) are in tier `nfg` after
+  the spr suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
+  Exception (user request, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"): NVIDIA Nemotron Labs Dory2.0
+  4B BF16 at 4 loops (`dory2-4b-bf16-loop4`, the card's llama.cpp fork shan18/llama.cpp c7a20095, per_loop KV, one RTX PRO
+  6000), in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-dory`) is approved while unranked; its first attempts
+  (`dory-*`) are in tier `nfg` after the c3g suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`. A small model (8.2 GB):
+  the low-score rule's small-model exemption applies. BF16 is its only release (not 8-bit: no NO_NEW_8BIT exception needed).
+  Exception (user request, 2026-12-31 ~17:45: "Skip the forks and uncensored, add Ora 3.5bpw only"): Ora's Qwen4 3.5bpw GGUF
+  (`qwen4ora-3p5`, the v2 file pinned at fda3c7a7, served as the ranked Ora 2.6bpw rows, xhigh, one RTX PRO 6000), back on
+  from the 2026-12-28 request rows (`queue_suites.RQ_1228_BACK`; the other five stay off), in `rules.NFG_ROWS`:
+  AutomationBench attempt 1 (`ab-pi-o35`) is approved while unranked; its first attempts (`o35-*`) are in tier `nfg` after
+  the dory suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -105,7 +120,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
 - **AutomationBench** runs with `AGENT=pi` only, 6 slots (API and 2-GPU rows: the DeepSeek-V4.1-Flash and NemoChonk-Flash ones; a one-GPU row keeps its server's slots,
   models.yaml or 4, as in `ab-pi-top30`); scores stay private until the user says so (never print them).
 - **N_CONCURRENT=4** for every Harbor eval (2026-12-26 19:42), except rows whose models.yaml entry sets fewer slots for
-  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3).
+  memory (e.g. an f16 KV cache: Nanbeige Q4_K_M runs 3). Diagnostic exception: the om-index suite (AA-Omniscience on the
+  index's local quants) runs 12 slots on llama.cpp and 16 on vLLM (user approval 2026-12-31 ~17:20 UTC, this suite only;
+  `rules.OM_INDEX_SLOTS`).
 - **New engines get a probe first**: 8 TB 2.1 tasks plus tok/s at 1 and 4 requests. It passes at >= ~20 tok/s per
   request with 4 in flight, preflight keep, no empty or unparsed replies, and a sane score.
 - **GPU-hour sanity**: more than ~300 GPU-h queued for one row needs the user's OK.
@@ -130,6 +147,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   - Hy4.1 INT4: vLLM with DFly speculation off;
   - AngelSlim Hy4.1 GGUF (when allowed): llama.cpp PR #32517 build;
   - Muse Glimmer on vLLM for AutomationBench: `AB_PI_STRING_ARGS` in `evals/api/ab_pi.py`;
+  - NVIDIA Nemotron Labs Dory2.0 4B: llama.cpp from the card's fork (shan18/llama.cpp nemotron-academia, pinned c7a2009584dc;
+    `dory2-c7a2009` build), with `--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop` for the
+    loop4 row;
   - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
   - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;
   - the job's engine keys match `harbor_hf/models.yaml` (drift = WARN). A card-mandated build missing = stock build = FAIL.

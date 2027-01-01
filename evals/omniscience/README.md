@@ -7,7 +7,7 @@ it doesn't know. Not part of the leaderboard index.
 - **Launch:** `launch.sh` starts one `cpu-basic` job per model through HF Inference Providers. For a local server, pass
   `--base-url`.
 - **Local quants:** `BENCHMARK=omniscience N_ATTEMPTS=3` with a row's usual `scripts/launch_job.sh` settings, or a queue suite
-  (`om-qwen4`).
+  (`om-qwen4`, `om-index`: the quants on the index).
 - **Effort:** each model runs at its highest reasoning effort.
 - **Score:** index = 100 x (correct - incorrect) / questions, from -100 to 100; also accuracy, and hallucination rate =
   incorrect / (all answers that are not correct).

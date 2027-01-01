@@ -349,6 +349,12 @@ class Eligibility(unittest.TestCase):
     def test_concurrency_and_harness(self):
         self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "4"})[0], L.PASS)
         self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "8"})[0], L.FAIL)
+        om = {"BENCHMARK": "omniscience", "N_CONCURRENT": "12", "GGUF_REPO": "x/y"}
+        self.assertEqual(L.concurrency_verdict(om, None, "om-index__q38fn-q4")[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict(dict(om, N_CONCURRENT="16"), None, "om-index__q38fn-q4")[0], L.FAIL)
+        self.assertEqual(L.concurrency_verdict({"BENCHMARK": "omniscience", "N_CONCURRENT": "16"}, None, "om-index__puli15")[0], L.PASS)
+        self.assertEqual(L.concurrency_verdict(om, None, "om-qwen4__q4")[0], L.FAIL)  # om-index only
+        self.assertEqual(L.concurrency_verdict(dict(om, BENCHMARK="tb21"), None, "om-index__q38fn-q4")[0], L.FAIL)
         self.assertEqual(L.concurrency_verdict({"N_CONCURRENT": "3"}, {"N_CONCURRENT": 3})[0], L.PASS)  # f16 KV row
         self.assertEqual(L.concurrency_verdict({"BENCHMARK": "automationbench", "N_CONCURRENT": "6"})[0], L.PASS)
         # one-GPU AutomationBench rows keep their server slots (ab-pi-top30 / ab-pi-frontier), 2-GPU rows run 6

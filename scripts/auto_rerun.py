@@ -104,7 +104,8 @@ class Skip:
         HOLD_ROWS."""
         from scripts import queue_suites as qs
         from scripts.build_ab_json import HOLD_ROWS
-        return cls(qs.OFF_KEYS, {*qs.PRUNED_1228_ROWS, *qs.TIED_1228_ROWS, *qs.SKIP_1228_ROWS, *qs.RQ_1228, *HOLD_ROWS}, (*qs.OFF_QUEUE, "breadchonk"))
+        return cls(qs.OFF_KEYS, {*qs.PRUNED_1228_ROWS, *qs.TIED_1228_ROWS, *qs.SKIP_1228_ROWS,
+                                *(r for r in qs.RQ_1228 if r not in qs.RQ_1228_BACK), *HOLD_ROWS}, (*qs.OFF_QUEUE, "breadchonk"))
 
     def pack(self) -> str:
         return base64.b64encode(zlib.compress(json.dumps(self.to_json()).encode(), 9)).decode()

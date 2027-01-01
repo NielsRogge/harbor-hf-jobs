@@ -71,7 +71,10 @@ V03_TOP30_FILL = ("hy41acu-adq5q4", "swift-fp8-xhigh", "qwen4ud35-q4kxl", "tcap-
 COV3_NEW_ROWS = ("nemoflash-mxfp4", "gemma426-q4kxl", "muse15ora-2p5v2", "hy41gsq-iq2xxs", "hy41gsq-iq2s", "muse15ora-1p9or",
                  "nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl",  # these three: user 2026-12-31 ~13:15
                  # Space requests with >= 20 likes (user 2026-12-31 ~15:30; scripts/queue_suites.py SPR_ROWS)
-                 "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+                 "ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
+                 "cascade3-lfq4kxl", "glm53f-q2kxl",  # these two: user 2026-12-31 ~15:15
+                 "dory2-4b-bf16-loop4",  # user 2026-12-31 ~14:50
+                 "qwen4ora-3p5")  # user 2026-12-31 ~17:45: "add Ora 3.5bpw only"
 COV3_TB41_ROWS = ("dsf-q2kxl-max", "dsfgsq-iq1m-max", "dsf-iq1s-max", "hy41acu-adq5q4", "nanb43-bf16v",  # nemo-q4-gt-max: user drop 12-31
                   "puli15", "qwen4ud35-iq3s", "qwen4ud35-iq2xs", "muse15ac-gsqiq2xxss", "nemogsq-iq2xxs-max", *COV3_NEW_ROWS)
 # TB 4.1 specs of these rows may be queued before their TB 2.1 score exists (2.3: INFO while none exists; the 20% rule applies
@@ -126,8 +129,16 @@ TOP30_EXCEPTIONS = {
     "rep2cov3-deepswe-pi-fix": ("hy41acu-adq5q4", "puli15"),  # DeepSWE attempt-2 fixes (108 and 109 of 113 graded)
     # DeepSWE fixes of kept rows' short attempts (2026-12-31 00:38 check; scripts/queue_suites.py DS_FIX_1231).
     "ora2-deepswe-pi-fix": ("muse15ora-2p5v2",), "rep3kept-deepswe-pi-fix": ("flint-q4",), "rep2kept-deepswe-pi-fix": ("nanb43-bf16v",),
+    # nemoflash-mxfp4's DeepSWE attempt-1 fix (109 of 113 graded; scripts/queue_suites.py DS_FIX_1231B).
+    "nfg-deepswe-pi-fix": ("nemoflash-mxfp4",),
+    # DeepSWE fixes of kept rows' short repeat attempts (2026-12-31 21:38 check; scripts/queue_suites.py DS_FIX_1231C).
+    "rep2prov-deepswe-pi-fix": ("inkling-q4-xhigh",), "rep3prov-deepswe-pi-fix": ("inkling-q4-xhigh",),
+    "rep3ud35-deepswe-pi-fix": ("qwen4ud35-iq3s",),
     # TB 2.1 fixes of kept rows' short later attempts (2026-12-31 03:38 check; scripts/queue_suites.py TB21_FIX_1231).
     "rep2kept-tb21-pi-fix": ("flint-q4", "qwen4ud35-iq3s"), "rep3kept-tb21-pi-fix": ("lfm3-qadq40",),
+    # Fixes of four short attempts (2027-01-01 06:38 check; scripts/queue_suites.py DS_FIX_0101 / TB21_FIX_0101).
+    "spr-deepswe-pi-fix": ("ornith15-q4km",), "rep3nfg-deepswe-pi-fix": ("nemoflash-mxfp4",),
+    "rep3nanb-deepswe-pi-fix": ("nanb43-bf16v",), "rep3gsq-tb21-pi-fix": ("muse15ac-gsqiq2xxss",),
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",
@@ -165,6 +176,8 @@ TOP30_EXCEPTIONS = {
     # have on TB 4.1 too?"; scripts/queue_suites.py APITOP_TB41 / APITOP_TB41_REPS). CPU only.
     "apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-qwen4-xhigh2"),
     **{f"rep{a}apitop-tb41-pi": ("api-dsf-max", "api-nemoflash-preview", "api-glm54", "api-qwen4-xhigh2") for a in (2, 3)},
+    # Inkling 2 Mini API's TB 4.1 attempt 3 (user 2027-01-01 ~12:15: "run Inkling attempt 3 only"; cap $60). CPU only.
+    "rep3apiink-tb41-pi": ("api-inkling",),
 }
 # New request rows with AutomationBench queued in ab-pi-rest before they are ranked (scripts/queue_suites.py AB_REST_REQUESTS).
 AB_REST_REQUESTS = {
@@ -206,6 +219,22 @@ NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq")
 SPR_ROWS = ("ornith15-q4km", "bonsai25-q20", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
 NFG_ROWS.update({k: "new row: user request 2026-12-31 ~15:30 (Space requests, >= 20 likes)" for k in SPR_ROWS})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr")
+# Two more new rows in tier "nfg" (user, 2026-12-31 ~15:15: "netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF",
+# "unsloth/GLM-5.3-Flash-GGUF"; scripts/queue_suites.py C3G_ROWS): NetProjects' LayerFit-Q4_K_XL of Nemotron Labs Cascade 3
+# 30B-A3B and Unsloth's UD-Q2_K_XL of GLM-5.3-Flash. Their AutomationBench attempt 1 (ab-pi-c3g) is user-approved while they
+# are unranked (2.2), as ab-pi-ngq's.
+NFG_ROWS.update({k: "new row: user request 2026-12-31 ~15:15" for k in ("cascade3-lfq4kxl", "glm53f-q2kxl")})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g")
+# One more new row in tier "nfg" after the c3g suites (user, 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops";
+# scripts/queue_suites.py DORY_ROWS): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops on the card's llama.cpp fork. Its
+# AutomationBench attempt 1 (ab-pi-dory) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
+NFG_ROWS.update({"dory2-4b-bf16-loop4": "new row: user request 2026-12-31 ~14:50"})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory")
+# One more in tier "nfg" after the dory suites (user, 2026-12-31 ~17:45: "Skip the forks and uncensored, add Ora 3.5bpw only";
+# scripts/queue_suites.py O35_ROWS): Ora's Qwen4 3.5bpw v2 GGUF, a 2026-12-28 request row switched back on. Its AutomationBench
+# attempt 1 (ab-pi-o35) is user-approved while it is unranked (2.2), as ab-pi-nfg's.
+NFG_ROWS.update({"qwen4ora-3p5": "new row: user request 2026-12-31 ~17:45"})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -217,6 +246,13 @@ AB_SLOTS = 6              # AutomationBench: 6 domains x 1 task (scripts/queue_s
 # primeintellect 6 (user 2026-12-30 ~09:55, DeepSeek API TB 4.1 via primeintellect: queue_suites.APITOP_TB41_PROVIDER, the
 # AutomationBench API specs' 6 requests per job)
 API_PROVIDER_SLOTS = {"primeintellect": "6"}
+# AA-Omniscience on the index's local quants (queue suite om-index, scripts/queue_suites.py _om): text-only short answers, so
+# more slots with less context each (llama.cpp 12 x LLAMA_CTX 81,920; vLLM 16). User approval 2026-12-31 ~17:20 UTC ("yes,
+# queue the om-index jobs", answering a question that named 12-16 concurrent requests per job). These suites only (2.5).
+# om-index2 (user 2027-01-01 ~11:30, the ranked local rows om-index leaves out) has the same terms; its TabbyAPI (EXL3) rows get
+# llama.cpp's 12 x 81,920 (TABBY_CTX), as TabbyAPI also allocates its KV cache up front.
+OM_INDEX_SUITES = ("om-index", "om-index2")
+OM_INDEX_SLOTS = {"llama.cpp": "12", "vllm": "16", "tabbyapi": "12"}
 GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
 PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
 
@@ -228,7 +264,8 @@ OFF_ROWS = {
     # User 2026-12-28 ~12:05: "We should also stop adding more models, like https://huggingface.co/chleba/breadchonk-nano-95b
     # (absolutely no need to evaluate that one)": the 2026-12-28 request rows are off (scripts/queue_suites.py RQ_1228_OFF).
     r"^breadchonk-": "breadchonk-nano-95b: dropped by the user (2026-12-28 ~12:05, no need to evaluate it)",
-    r"^(sabi15-q4km|qwen4ora-3p5|muse15hadrian-iq3s|qwen4sl-nvfp4|qwen4gqx-nvfp4fp8)$":
+    # qwen4ora-3p5 is back on (user 2026-12-31 ~17:45: "add Ora 3.5bpw only"; queue_suites.RQ_1228_BACK).
+    r"^(sabi15-q4km|muse15hadrian-iq3s|qwen4sl-nvfp4|qwen4gqx-nvfp4fp8)$":
         "2026-12-28 request rows: off, no new models (user 2026-12-28 ~12:05)",
 }
 OFF_KEYS_EXTRA = {
@@ -255,7 +292,7 @@ NEUTRINO_EVAL_UNTIL = "2027-01-22"
 # the rest (requests: rq-*, incl. the CPU-only api-dsf-max repeats).
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq|spr)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr))$"),
+               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -289,6 +326,10 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # rows added 2026-12-31 ~13:15 (ngq-*: nemoexl3-2p12, nemoexl3-3p12, gemma426qat-q4kxl; user "yes, add both sizes and the Gemma
 # QAT"); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b". After those, the first attempts of the five Space-request rows
 # (spr-*, user 2026-12-31 ~15:30, SPR_ROWS); their attempts 2-3 and TB 4.1 are in "cov3a" / "cov3b" too.
+# After the spr suites, the first attempts of the rows added 2026-12-31 ~15:15 (c3g-*: cascade3-lfq4kxl, glm53f-q2kxl; user
+# "Ok some more requests"); their attempts 2-3 and TB 4.1 likewise in "cov3a" / "cov3b". After those (submit order), the first
+# attempts of dory2-4b-bf16-loop4 (dory-*; user 2026-12-31 ~14:50: "yes, build the fork and add Dory at 4 loops"), the same way.
+# After those, the first attempts of qwen4ora-3p5 (o35-*; user 2026-12-31 ~17:45: "add Ora 3.5bpw only"), the same way.
 # "new1229" (user, 2026-12-29 ~18:15: "Note: these should go after everything queued now"): the Hy4.1-flash GSQ-RCO and Gemma 4
 # 31B rows' DeepSWE + TB 2.1 first attempts and AutomationBench attempt 1, after the requests and after all TB 4.1. Their probe
 # suite (n1229-probe, priority) is in no tier, like the earlier probes.
@@ -314,6 +355,7 @@ TOP_EFFORT = {
     "Muse-Glimmer-1.5-30B": "xhigh", "Qwen3.8-Flash-Next": "xhigh", "Qwen3.8-27B": "xhigh", "Hy4.1-flash": "high",
     "GLM-5.4": "max", "Mistral-5-Flash-Preview": "max",
     "Spark-X2.6-4B": "high",  # efforts off / low / high, high the default (sparkx26-q4km, 2026-12-31)
+    "GLM-5.3-Flash": "max",  # low / high / max, max the default (glm53f-q2kxl, 2026-12-31)
 }
 # Effort twin -> base row: harbor_hf/reasoning_effort.py twin_base (a twin key is its base row's key + -max / -xhigh).
 
@@ -338,6 +380,17 @@ ENGINE_RULES = (
     (r"^muse15ora-1p9or", "EXL3_SUBDIR", "exllamav3", "Ora 1.9bpw-OR: ExLlamaV3 reads only the exllamav3/ checkpoint"),
     (r"^nemoexl3-", "EXL3_WHEEL", "/v1.7.6/",
      "NemoChonk-Nano EXL3: ExLlamaV3 gained NemoChonk after the v1.7.4 tag (first release 1.7.5); the row pins 1.7.6"),
+    # NVIDIA Nemotron Labs Dory2.0 4B (user 2026-12-31 ~14:50: "build the fork and add Dory at 4 loops"): the dory2 arch exists
+    # only in the card's fork (shan18/llama.cpp nemotron-academia, pinned c7a2009584dc; upstream PR #32766 open)
+    (r"^dory2-", "LLAMA_BUILD_REPO", "OpenEvals/llama-cpp-dory2-build",
+     "Dory2.0 needs the card's llama.cpp fork (no dory2 arch in the image's b13119)"),
+    (r"^dory2-", "LLAMA_BUILD_FILE", "dory2-c7a2009-",
+     "Dory2.0: the fork at the card's pinned commit c7a2009584dce855eb7dece379010e89f1ceb521"),
+    (r"^dory2-.*-loop4$", "LLAMA_ARGS", "--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop",
+     "Dory2.0 loop4 rows: 4 loops with per_loop KV (user; the card's agentic setting)"),
+    (r"^dory2-", "LLAMA_ARGS", "--reasoning on", "Dory2.0: the card's --reasoning on"),
+    (r"^dory2-", "LLAMA_SAMPLING", "--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1",
+     "Dory2.0: the card's sampling (temp 1.0, top-p 0.95, top-k 0, min-p 0, repeat penalty 1)"),
     (r"^nemoexl3-", "TABBY_REF", "263a74089a418e02405573278d215287511dbe5d",
      "NemoChonk-Nano EXL3: TabbyAPI 263a7408 (pins exllamav3 1.7.6, Mistral tool format and [THINK] tags auto-detected)"),
     # Space requests 2026-12-31 (models.yaml): Ling-3.0-tiny's context limit is 131,072 tokens; MiniCPM5's template thinks
@@ -352,9 +405,13 @@ ENGINE_FORBID = (
     # user 2026-12-31: no MTP drafter, so the QAT row compares with every other row (the repo ships mtp-*.gguf)
     (r"^gemma426qat-", "GGUF_DRAFT", r".", "Gemma 4 26B-A4B QAT runs without the repo's MTP drafter, as every other row"),
     (r"^gemma426qat-", "LLAMA_ARGS", r"spec-type|draft", "Gemma 4 26B-A4B QAT runs without speculative decoding"),
+    (r"^dory2-", "LLAMA_ARGS", r"last_loop|spec-type|draft", "Dory2.0 rows: per_loop KV, no speculative decoding"),
     # user 2026-12-31: only Bonsai's stock-llama.cpp Q2_0 is approved; PTQ1_0 / PQ2_0 need the PrismML fork (not approved)
     (r"^bonsai25-", "GGUF_QUANT", r"PTQ1_0|PQ2_0", "Ternary Bonsai: only Q2_0 (stock llama.cpp) is approved, not the fork's packings"),
     (r"^bonsai25-", "LLAMA_BUILD_REPO", r".", "Ternary Bonsai Q2_0 runs on the image's stock llama.cpp b13119 (>= b11556)"),
+    # 2026-12-31 ~15:15: GLM-5.3-Flash's GGUF has an MTP layer and the repo a vision projector; served as text only, no drafting
+    (r"^glm53f-", "LLAMA_ARGS", r"spec-type|draft|mmproj", "GLM-5.3-Flash runs without speculative decoding or vision"),
+    (r"^glm53f-", "GGUF_MMPROJ", r".", "GLM-5.3-Flash runs text only (no vision projector), as every other row"),
 )
 FERMION = {"version": "0.3.37", "FERMION_TOOL_ARGS_REPAIR": "0", "FERMION_TOOL_LOOP_CUT": "0"}
 # Env keys that pin the engine; a running job should match models.yaml on these (drift = WARN).
@@ -452,7 +509,8 @@ SAMPLING_CHECKED = {
     "sabi15-q4km": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 (+ min_p 0, presence 0, repeat 1.0); Sabi-Noema card "
                     "@ 87a26989: temperature 1.0, top_p 0.95, top_k 20 (the Q4_K_M GGUF embeds the same)"),
     "qwen4ora-3p5": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
-                     "Ora Qwen4 card @ 9ec7eff2: --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 --presence-penalty 0.0"),
+                     "Ora Qwen4 card @ fda3c7a7 (v2; @ 9ec7eff2 the same): --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 "
+                     "--presence-penalty 0.0"),
     "qwen4sl-nvfp4": ("generation_config", "temp 1.0, top_p 0.95, top_k 20 (vLLM default from generation_config.json @ "
                       "220667f9); card: none of its own (base Qwen4 thinking mode: the same)"),
     # Unsloth Dynamic v3.5 Qwen4 quants (models.yaml qwen4ud35-*; card @ b068eecc: thinking mode temperature=1.0, top_p=0.95,

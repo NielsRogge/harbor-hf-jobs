@@ -612,7 +612,7 @@ def check_harness(ctx: Ctx) -> Check:
     for env, name in [({"JOB_FLAVOR": j.get("flavor"), **j["env"]}, ctx.label(j)) for j in ctx.evals] + \
                      [({"JOB_FLAVOR": s.get("flavor"), **s["env"]}, s["labels"]["queue"] + " (spec)") for s in ctx.pending_or_live()]:
         model_env = (ctx.models.get(ctx.row_of(name.split(" ")[0])[1]) or {}).get("env")
-        for st, why in (L.ab_harness_verdict(env), L.concurrency_verdict(env, model_env)):
+        for st, why in (L.ab_harness_verdict(env), L.concurrency_verdict(env, model_env, name.split(" ")[0])):
             if st != L.PASS:
                 bad += 1
                 c.add(st, f"{name}: {why}")
@@ -665,7 +665,8 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
-              "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, then spr: 5 Space requests, 2026-12-31), "
+              "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, then spr: 5 Space requests, then c3g: "
+              "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "fill1230, prov1230, cov3a, new1229 (rows requested 2026-12-29), cov3gsq, cov3b (TB 4.1 3-attempt coverage, last)")

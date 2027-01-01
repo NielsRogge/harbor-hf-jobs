@@ -161,7 +161,7 @@ class Ora19RowTest(unittest.TestCase):
 
     def test_boards(self):
         self.assertIn("ora19-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["ora19-tb21-pi"], set())  # on the board once a check publishes it
+        self.assertEqual(runs.SUITE_ROWS["ora19-tb21-pi"], {ROW})  # published at the 2026-12-31 18:38 check (attempt 1 complete)
         self.assertIn("ora19-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", ROW, f"ora19-tb21-pi-{ROW}")[:2],
                          [f"ora19-tb21-pi-{ROW}", f"ora19-tb21-pi-{ROW}-fix"])

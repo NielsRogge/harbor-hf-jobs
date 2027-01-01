@@ -52,9 +52,19 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
                    (7.52 GB at 262k)
   spark-x2.6-4b    Spark-X2.6-4B (GGUF header, spark2_5): 9 of 36 layers global, 4 KV heads x 256: 36 KiB/token (9.66 GB at 262k),
                    + 27 sliding layers x (512 window + 512 ubatch) x 4 KV heads x 256 (0.11 GB)
+  dory2-4b-loop4   NVIDIA Nemotron Labs Dory2.0 4B at 4 loops with per_loop KV (GGUF metadata): 14 input + 24 recurrent x 4 +
+                   14 output = 110 layers, 15 of them attention (1 + 3 x 4 + 2), 8 KV heads x 128: 60 KiB/token (16.1 GB at
+                   262k; last_loop would be 6 layers' worth at 4 loops too: 24 KiB/token), + the Gated DeltaProduct state of
+                   the 56 GDP layers (96 heads x 64 x 32 f32 + conv over 11,264 channels, ~0.05 GB)
   ling-3.0-tiny    Ling-3.0-tiny (GGUF header, bailingmoe3): 6 of 24 layers MLA, K-only latent (512 + 64 rope, f16): 6.75 KiB/token
                    (0.91 GB at its maximum 131,072 tokens: use --ctx 131072), + the state of the 18 Kimi Delta Attention layers
                    (16 heads x 128 x 128 f32 + conv, ~0.02 GB)
+  nemotron-cascade-3  Nemotron-Labs-Cascade-3-30B-A3B (nemotron_h_moe GGUF header): 6 of 52 layers attention, 2 KV heads x 128:
+                   6 KiB/token (1.61 GB at 262k; the netprojects card: "1.6 GB for 256K"), + the Mamba-2 state of the 23 SSM
+                   layers (4,096 x 128 f32 + conv 3 x 6,144, ~0.05 GB)
+  glm-5.3-flash    GLM-5.3-Flash (glm5-next GGUF header): 12 of 46 layers MLA (11 + the MTP layer, counted to be safe), K-only
+                   latent 512 f16 (no RoPE dims) + 128 f16 indexer keys: 15 KiB/token (4.03 GB at 262k), + the KDA state of
+                   the 34 linear layers (64 heads x 128 x 128 f32 + conv, ~0.15 GB)
 The qwen4, flash-next and inkling presets match llama-fit-params b13638 (Space discussion 83). For a new base model, check the
 preset the same way: its context figure at `-c 262144 -np 1`, on a sparse file with the GGUF's header, needs no weights.
 Use --kv-gb to give the KV cache directly for other models.
@@ -85,7 +95,10 @@ KV_PRESETS = {
     "qwen3.6-35b-a3b": (10 * 2 * 256 * 2 * 2, 0.07e9),
     "minicpm5-15b-a2.5b": (28 * 2 * 128 * 2 * 2, 0),
     "spark-x2.6-4b": (9 * 4 * 256 * 2 * 2, 27 * 1024 * 4 * 256 * 2 * 2),
+    "dory2-4b-loop4": (15 * 8 * 128 * 2 * 2, 56 * (96 * 64 * 32 * 4 + 3 * (3 * 3072 + 4 * 8 * 64) * 4)),
     "ling-3.0-tiny": (6 * 576 * 2, 18 * (16 * 128 * 128 * 4 + 3 * 3 * 2048 * 4)),
+    "nemotron-cascade-3": (6 * 2 * 128 * 2 * 2, 23 * (4096 * 128 * 4 + 3 * (4096 + 2 * 8 * 128) * 4)),
+    "glm-5.3-flash": (12 * (512 * 2 + 128 * 2), 34 * (64 * 128 * 128 * 4 + 3 * 3 * 64 * 128 * 4)),
 }
 INPUT_TENSORS = ("token_embd", "per_layer_token_embd")
 _FMT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "B", 10: "Q", 11: "q", 12: "d"}

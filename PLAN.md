@@ -6,10 +6,10 @@ monitored on [eval-jobs-monitor](https://huggingface.co/spaces/OpenEvals/eval-jo
 
 - **Rules** (what is shown, hidden, ranked, queued; index definitions; licences; caps): [docs/LEADERBOARD_RULES.md](docs/LEADERBOARD_RULES.md).
   Change them only with the user's approval, in the same PR as the code.
-- **History**: all notes up to 2026-12-31 ~17:00 UTC are in [docs/plan_archive/](docs/plan_archive/), verbatim:
+- **History**: all notes up to 2027-01-01 ~03:38 UTC are in [docs/plan_archive/](docs/plan_archive/), verbatim:
   [part 1](docs/plan_archive/PLAN_2026-12_part1.md) (up to 2026-12-28 ~13:00 UTC),
   [part 2](docs/plan_archive/PLAN_2026-12_part2.md) (to 2026-12-30 ~05:30 UTC) and
-  [part 3](docs/plan_archive/PLAN_2026-12_part3.md) (to 2026-12-31 ~17:00 UTC, with the old, longer "Current state").
+  [part 3](docs/plan_archive/PLAN_2026-12_part3.md) (to 2027-01-01 ~03:38 UTC, with the old, longer "Current state").
   Code comments that cite "PLAN.md <date>" point there.
 
 ## How to write here
@@ -26,22 +26,19 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - Something left to do goes under "To do" or "Open decisions"; remove it once done.
 - When the notes pass ~200 lines, move the older ones verbatim to `docs/plan_archive/`.
 
-## Current state (as of 2026-12-31 ~17:00 UTC)
+## Current state (as of 2027-01-01 ~13:20 UTC)
 
-- **Controller**: **6b3670758ed4b5948fa0f224** (since 2026-12-31 15:10; `scripts/gpu_queue.py`, labels `gpu-queue-controller=1`,
-  `queue-suites=consolidated`; 60 s cycle; main's code at d64d2e5). Five sources: the PerceptionBench dry source 6b3615db (first),
-  6b2be735 (peg/ac2), the main dry 6b367047, 6b2c399f (ora-puli), 6b2d55f0 (puli15 TB 2.1). Check with
-  `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`, built by `$S/ng1231/mkswap_ngq.py`; S = the
-  orchestrator's scratchpad). Build the next swap on copies of it with every check kept
-  ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)). It pins main's code at d64d2e5; its guard allows only docs, tests and board
-  builders past that commit.
-- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev 8f25284b): four stop entries. "row muse15-nvfp4" and
-  "row muse15ac-iq2xxsrm" stay until the peg/ac2 source retires (it still has launchable specs for them). "row nemo-q4-gt-max" and
-  "row muse15ora-2p5" are the user's drops of 2026-12-31 and have no pending specs left. Priority overrides:
-  `scripts/queue_control.py priority ...`. Signed additions stay off (no signing key): adding work means a rebuild and a swap.
-- **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 27 ranked rows, built at
-  AutomationBench revision **2a393049**. Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6.
+- **Controller**: **6b37a6aa96fdc27e8a66271e** (since 2027-01-01 13:14; `scripts/gpu_queue.py`, labels `gpu-queue-controller=1`,
+  `queue-suites=consolidated`; 60 s cycle; main's code at 9d70c92, the PR #474 merge). Four sources: 6b2be735 (peg/ac2), the main
+  dry 6b37a668, 6b2c399f (ora-puli), 6b2d55f0 (puli15 TB 2.1). Check with `hf jobs ps --namespace huggingface --limit 0`.
+- **Newest swap script**: the last one recorded here is `$S/swap_kfx_1231_run.sh` (S = the orchestrator's scratchpad). Two swaps
+  since (2027-01-01 08:25 and 13:14) did not record theirs: use the one behind 6b37a6aa and **put its name here**. Build the next
+  swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
+- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev cf543c9b): one stop entry,
+  `rep2cov3-tb41-pi__nanb43-bf16v`. Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
+  signing key): adding work means a rebuild and a swap.
+- **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 31 ranked rows, built at
+  AutomationBench revision **3bf9d618** (Space 7ccfd0d8). Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6.
 - **Publishing the Space**: from the live files at the current head, with `parent_commit`; `scripts/space_memory_check.py` and
   `page_check.js` before and after.
   - A new index.json: pin the AutomationBench revision with `--ab-revision`, restore GigaChat's hand-set `unscored_tasks`, and
@@ -55,11 +52,11 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 
 ## To do
 
-- **Next swap** may drop the pb dry source 6b3615db (its three jobs have ended); the checks then expect 4 sources.
-- **muse15ora-1p9or** (Ora 1.9bpw-OR): publish once its TB 2.1 has >= 85/88 scored (job 6b3639d4, still running); DeepSWE and
-  AutomationBench are complete.
-- **MLX rows** (`mlx-muse15-4bit`, `mlx-qwen4-4bit`): experimental, off every board, waiting for the user's speed probe
-  ([docs/MLX.md](docs/MLX.md)).
+- **Stop list**: the entry `rep2cov3-tb41-pi__nanb43-bf16v` is in `OFF_KEYS` and out of the live queue, so it can be removed.
+- **Stale result file**: `results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json` lacks vulture-persistent-analysis-cache (0.0 in the run
+  archive), which lifts that row's index by about 0.05.
+- **MLX** (`mlx-qwen4-oq4h`, off every board): the full TB 2.1 run stopped with 47 of 89 tasks left; `--resume` continues it at the
+  next Mac booking ([docs/MLX_RESULTS.md](docs/MLX_RESULTS.md)).
 
 ## Who does what
 
@@ -78,12 +75,21 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
   300/300.
 - **Keep-rule flags**: rows the keep rule would drop but kept as exceptions (dsf-q2kxl-max, muse15meta-nvfp4, the three
   qwen4ud35 rows, hy41acu-adq5q4, puli15; note 2026-12-30 ~15:10). Any further drop is the user's call.
+- Decided 2026-12-31 ~22:30 (user: "Keep both keep-rule rows"): **muse15ora-2p5v2 and muse15ac-gsqiq2xxss stay**; neither is
+  dropped. Later checks should not raise them again as keep-rule candidates.
+- Decided 2026-12-31 ~22:30 (user: "stop the Gemma QAT DeepSWE run"): gemma426qat-q4kxl's DeepSWE attempt 1 is stopped (genuine
+  model weakness: stale-edit loops; the user waived the small-model exemption for this run). Its TB 2.1, AutomationBench and TB 4.1
+  continue; its DeepSWE attempts 2-3 stay deferred.
 - **Qwen4 (API, xhigh) TB 4.1 attempt-1 fix**: 4 trials lost to sandbox OOM (45 scored, 1 still running: best case 46/50 < 48); the
   approved ~$0.30 fix covered 3 tasks; a 4-5 task fix (~$0.50-0.70) needs the orchestrator's OK.
 - **AUTO_RERUN** (automatic reruns of crashed tasks, merged off in PR #235): turning it on is the user's call.
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
 - Decided 2026-12-30 ~22:15: **TB 4.1 has 3 attempts for every row shown by default** (user: "Yes, queue it all"; rule in
   docs/LEADERBOARD_RULES.md section 1, PR #389). Rows deferred by the low-score rule stay excluded.
+- **Keep rule, raised 2027-01-01 ~03:38**: nemoexl3-2p12 and nemogsq-iq2xxs-max are tied at almost the same size (28.28 vs 28.14 GB).
+  Both rows stay until the user decides.
+- **Omniscience in the index**: the user may include it ("potentially include it in the index", 2027-01-01 ~11:30); not decided. Its
+  runs (om-qwen4, om-index, om-index2) are diagnostic and off every board.
 
 ## Notes (newest last)
 
@@ -91,3 +97,12 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 
 User, on "why do we write every change to PLAN.md, doesnt the commit history already tell us that?": approved the rules under "How
 to write here" and moving the older notes to the archive.
+
+### 2027-01-01 ~11:30 UTC: launch order and Omniscience runs (PR #471)
+
+User: "Cascade 3, Dory 2 and Qwen4 Ora 3.5bpw. Are all higher priority than Ornith 1.5, Bonsai 2.5, MiniCPM5, SparkX 26 and Ling3T."
+and "I think we can evaluate all top ranked models on Omniscience and potentially include it in the index."
+
+### 2027-01-01 ~12:15 UTC: paid Inkling API run, TB 4.1 attempt 3 (PR #474)
+
+User: "run Inkling attempt 3 only"; spend cap $60. Launched by hand as a CPU job (6b379d05), not by the controller.

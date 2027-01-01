@@ -1,8 +1,8 @@
-# PLAN.md archive, part 3: notes from 2026-12-30 06:38 UTC to 2026-12-31 ~17:00 UTC
+# PLAN.md archive, part 3: notes from 2026-12-30 06:38 UTC to 2027-01-01 ~03:38 UTC
 
-Moved verbatim from PLAN.md on 2026-12-31, when PLAN.md stopped being a diary (user: "why do we write every change to PLAN.md,
+Moved verbatim from PLAN.md on 2027-01-01, when PLAN.md stopped being a diary (user: "why do we write every change to PLAN.md,
 doesnt the commit history already tell us that?"). Nothing below was edited; code comments that cite "PLAN.md 2026-12-30 ..." or
-"PLAN.md 2026-12-31 ..." refer to these notes. Current rules: [../LEADERBOARD_RULES.md](../LEADERBOARD_RULES.md). Current state:
+"PLAN.md 2026-12-31 / 2027-01-01 ..." refer to these notes. Current rules: [../LEADERBOARD_RULES.md](../LEADERBOARD_RULES.md). Current state:
 [../../PLAN.md](../../PLAN.md).
 
 ---
@@ -1295,13 +1295,362 @@ User: "yes, add both sizes and the Gemma QAT".
 - Checks, locally and live: page_check.js ok in all four modes; in all 16 run menus every listed hidden run of NemoChonk-Nano,
   Qwen4 and LFM3 is ticked. Memory guard ok before the upload.
 
+### 2026-12-31 17:30 UTC om-qwen4 diagnostic queued (helper; PR #436 merged; controller 6b368b1e)
+
+- **What**: `om-qwen4`, AA-Omniscience-Public v1.1 (300 knowledge questions x 3 attempts, text only) on qwen4ud35-iq2xs / -iq3s /
+  -q4kxl, to see whether its scores separate quants of one model. **User-approved 2026-12-31** ("Sure", to merging #436 and
+  queueing the three Omniscience jobs on H200). Requested by the benchmark-research session, which owns the Omniscience code and
+  its CPU `omniscience=1` API jobs (left untouched). **Diagnostic, off every board** (rules.DIAGNOSTIC_SUITES `^(pb|om)-`, in no
+  tier), like pb-qwen4.
+- **Specs**: 1x h200, 8h, not priority, 4 slots, xhigh, `BENCHMARK=omniscience N_ATTEMPTS=3`, GIT_REF d208e2f, in the main source
+  (one code archive), submitted right after ab-pi-ngq. Results go to the private `OpenEvals/aa-omniscience-results` (checked
+  private), one folder per quant (`Qwen4-35B-A3B-GGUF-<quant>__llama.cpp__xhigh`); a relaunch resumes from saved answers.
+- **PR #436 review** (another session's code): only the omniscience runner, launcher, suite, `run_benchmark.sh` branch, job archive
+  entry, verify rule/foreign lists and test; no caps, flavors, N_CONCURRENT or publishing changes; uploads only to the private
+  OpenEvals dataset (asserts the `OpenEvals/` prefix and refuses a public repo). CI green; merged as d208e2f.
+- **Swap** (`$S/swap_om_1231_run.sh`; dry run then real): controller 6b368b1e96fdc27e8a641419 at 17:05, request ~203 KiB, main
+  dry source 6b368af0; SOURCES = 6b2be735, 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired); READY, "Sources
+  retired", QUEUE_ACK 8f25284b; the old controller's 46 live keys adopted or ended; every post check passes. GPUs 50/50 H200, 15/15
+  RTX. om-qwen4__qwen4ud35-iq2xs is live (job 6b368d138ed4b5948fa12031); -iq3s and -q4kxl are pending at launch positions 12-13 (right
+  after the ngq attempt-1 specs).
+
+### 2026-12-31 17:40 UTC: Nemotron Labs Cascade 3 LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL rows (helper; PR #433)
+
+- User ~15:15: "Ok some more requests" (two GGUF repos). Rows in `models.yaml`, both on stock llama.cpp b13119, revisions pinned:
+  - `cascade3-lfq4kxl`: NetProjects' LayerFit-Q4_K_XL of NVIDIA's Nemotron Labs Cascade 3 30B-A3B (OpenMDW-1.1; LayerFit is a
+    NetProjects trademark). Card settings: temp 1.0, top_p 0.95, thinking on, no effort setting, history keep. 1x RTX PRO 6000.
+  - `glm53f-q2kxl`: Unsloth's UD-Q2_K_XL of GLM-5.3-Flash (MIT; 4 shards, 108.7 GB). Effort max (template default and top),
+    history keep, temp 1.0 / top_p 0.95, text only (no MTP drafting, no mmproj). **1x H200**: ~108 GB weights + ~17 GB KV/KDA
+    state at 4 x 262k + buffers is ~130 GB of 150.7 GB, so h200x2 is not needed; the probe loaded 4 x 262k slots without errors.
+- `check_template.py --row` exits 0 for both (keep); the official templates also render keep; GLM's effort line is "Reasoning
+  Effort: Max".
+- **Probes** (`c3g-probe`, 8 TB 2.1 tasks, 4 slots), tok/s per request:
+
+  | row | 16k, 1 / 4 in flight | 64k, 1 / 4 in flight | rewards | unparsed |
+  |---|---|---|---|---|
+  | cascade3-lfq4kxl | 102 / 69 | 206 / 73 | 7/8 (0.875) | 0 |
+  | glm53f-q2kxl | 66 / 34 | 64 / 31 | 7/8 (0.875) | 0 |
+
+- **Queue code** (PR #433, rebased after the spr rows): attempt 1 (`c3g-deepswe-pi` 4 parts, `c3g-tb21-pi`, `ab-pi-c3g`) in
+  tier nfg after the spr suites; attempts 2-3 and TB 4.1 x3 in cov3a / cov3b. That is 42 specs: 12 attempt-1 and 30 cov3. 21 of them
+  run on 1x H200 (GLM) and 21 on 1x RTX PRO 6000 (Cascade). Boards gated (`runs.SUITE_ROWS["c3g-tb21-pi"] = set()`).
+- **Swap**: not run by this helper (orchestrator: one combined swap at main HEAD, by the spr helper). The c3g swap generator with
+  pre and post checks (built on swap_spr_1231*) is `$S/c3g/mkswap_c3g2.py`; its DeepSWE inputs are `$S/c3g/row_tasks_c3g.json`
+  and `$S/c3g/row_tasks_cov3.json` (sr1231's file + the 2 rows).
+- SUITE_NOTES (eval-jobs-monitor app.py) not edited: that is a Space change.
+
+### 2026-12-31 ~19:00 UTC: combined swap spr + c3g + dory + om-index (helper; controller 6b369d74)
+
+- Space requests (user: models from the Space's open requests with >= 20 likes, not yet evaluated): five rows in main since PR #437
+  (ornith15-q4km, bonsai25-q20 at xhigh, minicpm5-q4km, sparkx26-q4km, ling3t-q6k; all llama.cpp b13119, 1x RTX PRO 6000, 4 slots).
+  Probes (8 TB 2.1 tasks, H200): 7/8, 7/8, 7/8, 6/8, 3/8 (Ling: long coherent reasoning cut at the 32k turn limit, a model trait).
+  A sixth row (Inkling pi) failed to load (nvfp4 tensor without its weight scale) and was dropped. Shared code: serve_llama.sh passes
+  one --include per pattern and excludes `*-mtp.gguf`; check_template.py matches the quant between separators.
+- om-qwen4: PR #447 folded its keys into OFF_KEYS (Omniscience through Pi); the user then said "Keep Omniscience on the direct setup,
+  without Pi. Restart the three Qwen4 runs and queue the other 19 quants", so PR #449 reverted it and om-index was added.
+- One swap at main HEAD d44440b (`$S/swap_all_1231_run.sh`): dry run passed, real swap 18:11-18:23, new controller
+  6b369d748ed4b5948fa15542 (454 specs, ~232 KiB, READY, pb source retired, QUEUE_ACK, one controller, running jobs adopted, caps
+  50 / 15). Queued: spr 105 (RTX, ~1,440 GPU-h), c3g 42 (~576 GPU-h, half H200), dory 21 (RTX, ~288 GPU-h), om-index 19 (14 h200 +
+  3 h200x2 + 2 RTX, 24h, ~105 GPU-h est.). Launch order: ngq, spr, c3g, dory attempt 1 first, then om-index (positions 51-69 of 351
+  pending), then the rest; no order violations.
+- The run script's ORA2 / NFG / FILL1230 post checks failed after the submit because om-index adds a key to rows already on the
+  index; the remaining post checks were re-run from `$S/sr1231/posts_all.sh` with om-index keys dropped (om-index has its own check)
+  and all passed. The generator now bakes that in.
+- Not done: SUITE_NOTES for spr in the eval-jobs-monitor Space (a Space change); org colours of the new rows' makers on the board are
+  left for the publish check.
+
+### 2026-12-31 18:38 UTC check (helper; Space dc081a2b + AutomationBench board 0d350611; controller 6b369d74 unchanged, no swap)
+
+- **Verify** (18:39): PASS 20, WARN 4, FAIL 0. One controller, **6b369d748ed4b5948fa15542** (the combined swap of 18:23), 454 specs
+  in 54 suites, four sources (6b2be735, dry 6b369d46, 6b2c399f, 6b2d55f0), QUEUE_ACK at 9a7167f9. GPUs: H200 50/50, RTX 15/15
+  (again 50/50 and 15/15 at ~19:45). Busy slots 141/194 (73%). No idle jobs, no orphaned sandboxes. Queue: H200 524 GPU-h
+  (10.5 h at 50), RTX 4371 GPU-h (291 h at 15). WARNs as before: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow
+  hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request), 3.7 (one server_error trial), 3.10 (nvfp4 #16 provisional).
+- **Low scores**: nothing to defer. Closest: rep2cov3-tb41-pi__puli15 at 4.2% over 24 scored (the later-attempt rule applies at 25).
+- **om-qwen4** (Omniscience, direct setup without Pi): all three running on H200 (iq2xs 710/900 answers, iq3s 620/900, q4kxl
+  360/900 at ~18:45). om-index: 19 specs pending in the new controller.
+- **PR #452** (merged after green CI): muse15ora-1p9or joins `SUITE_ROWS["ora19-tb21-pi"]`.
+- **PUBLISHED Space dc081a2b** (parent ffdf4d2b; flow `$S/c1838_1231/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision **b78c9a80**.
+  - New row: **Muse-Glimmer-1.5-30B Ora 1.9bpw-OR (EXL3) (TabbyAPI, xhigh), #11, index 65.17** (attempt 1): DeepSWE 63.1
+    (111/113 graded), TB 2.1 76.1 (88/88; its job was still running with every task scored, so the flow counted the run as ended),
+    AutomationBench 56.3 (300/300).
+  - DeepSWE row: viz key PI-ORA-MUSE15-1P9OR in `$S/viz/build_rows.py`. collect_pigpu gives 10.7 RTX-h and $29.43, with
+    tokenizer `$S/tok/Muse15`. Min VRAM = min unified = 12.0 GB: 6.94 GB weights + the base model's 3.6 GB KV at 262k + 1.5 GB,
+    as the board's other rows. Speed 71.9 tok/s.
+  - Top 10 unchanged; the rows from GLM-5.4 MXFP8 down move one place, to 28 ranked rows. Finished repeats also changed two rows:
+    Qwen4 UD3.5 IQ3_S drops 58.37 -> 57.50 (TB 2.1 attempt 3), and Inkling 2 Mini UD-Q4_K_XL xhigh rises 40.33 -> 40.70.
+  - Ties: the only changed pairs are the new row's neighbours (tied with Muse NVFP4, DeepSeek GSQ-RCO IQ1_M and GLM-5.4; ahead
+    of the Uncensored GSQ-RCO IQ2_XXS_S). No newly decidable pair among the older rows.
+  - Keep rule: two new candidates, both because of the new row (the user decides): muse15ora-2p5v2 (8.88 GB) vs muse15ora-1p9or
+    (6.94 GB), index +3.22, 95% CI -0.75..+7.15, so tied; muse15ac-gsqiq2xxss (7.95 GB) is behind the smaller muse15ora-1p9or by
+    21.9 points.
+  - Checks: memory guard ok; `verify --only setup --publish-dir`: 3.8 PASS. page_check.js passes in all four modes and
+    label_overlap.js is 40/40 ok, both locally and live.
+- **AutomationBench board** (Space 0d350611, `publish_ab.sh`): muse15ora-1p9or added, 29 runs; all checks pass, and check_ab.js
+  passes live; no bare "default" labels.
+- **Needs a swap (reported, not done)**: nemoflash-mxfp4's DeepSWE attempt 1 is 109/113 graded (`nfg-deepswe-pi-nemoflash-mxfp4-1..4`
+  ended). Its unscored tasks are kombu-single-active-consumer-priority, langchain-request-coalescing,
+  pebble-durability-wait-apis and skrub-duration-encoding, and no fix suite exists, so it is not published. Its TB 2.1 attempt 1
+  is 89/89, and AutomationBench is still running.
+
+### 2026-12-31 ~20:20 UTC: hourly verify; Puli 1.5 TB 4.1 attempt 2 deferred (low score)
+
+- verify 20:08: PASS 19, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep2cov3-tb41-pi__puli15 at 4.0% over 25 scored (attempt 2, < 5% after 25+).
+  WARNs as known: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request),
+  3.7 (one server_error trial on rep3-tb21-pi__muse15ac-gsqiq2xxss), 3.10 (nvfp4 #17 provisional). 1.1 H200 50/50, RTX 15/15;
+  1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--key rep2cov3-tb41-pi__puli15`, QUEUE_ACK at rev a2a893e9 (by the
+  new controller **6b36abd28ed4b5948fa170be**, four sources: 6b2be735, dry 6b36aba5, 6b2c399f, 6b2d55f0), then cancelled
+  6b3608c0 (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5 TB 4.1
+  attempt 3 (rep3cov3-tb41-pi__puli15) keeps running; the rule applies to it on its own score.
+- After (~20:20): H200 50/50, RTX 15/15; queue H200 461 GPU-h (9.2 h at 50), RTX 4633 GPU-h (308.9 h at 15).
+
+### 2026-12-31 ~21:00 UTC: Ora Qwen4 3.5bpw row and the nemoflash-mxfp4 DeepSWE fix (helper; controllers 6b36abd2, then 6b36b9c1)
+
+- **User decisions (~17:45, "Skip the forks and uncensored, add Ora 3.5bpw only"; Swift-1.5 "Skip it")**: skipped, not queued:
+  the Bonsai PTQ1_0 and femto-mini fork builds; the uncensored AtomicChat NemoChonk; turboderp Qwen4 EXL3, NumaroQ, APEX, RedHat
+  NVFP4, Unsloth Muse IQ4_XS / UD-Q3_K_XL, Gemma 26B UD-Q6_K_XL; Swift-1.5. Added: Ora 3.5bpw only.
+- **qwen4ora-3p5** (PR #448): out of RQ_1228_OFF (`RQ_1228_BACK`; the other five 12-28 rows and the GQX probe stay off, 26 keys).
+  Ora replaced the 3.5bpw file with v2 on 12-31 10:40 (cb1a4903); the row pins the repo head **fda3c7a7** (v2). Same template as
+  the ranked 2.6bpw row (keep), llama.cpp image, serve_llama sampling (= card: temp 1.0, top-p 0.95, top-k 20), xhigh, history keep,
+  Apache 2.0, 1x RTX PRO 6000, 4 slots (v2: 15.18 GB core, ~43.8 GB at 4 x 262k). `check_template.py --row qwen4ora-3p5` exits 0.
+- **Probe** (job 6b369ac4, `o35-probe`, 8 TB 2.1 tasks, RTX PRO 6000): **7/8 (0.875)**, 0 exceptions; tok/s per request
+  16k: 159.8 at 1 / 97.0 at 4 in flight (345 aggregate); 64k: 149.0 / 86.7.
+- **Queue**: attempt 1 (`o35-deepswe-pi` 4 parts, `o35-tb21-pi`, `ab-pi-o35`) in tier nfg right after om-index (after today's new
+  rows; launch positions 63-68 at the swap); attempts 2-3 and TB 4.1 x3 in cov3a / cov3b. 21 specs, all RTX, ~288 RTX GPU-h
+  (nfg 72.6, cov3a 145.2, cov3b 70.2). Boards gated (`runs.SUITE_ROWS["o35-tb21-pi"] = set()`).
+- **o35 swap** (`$S/swap_o35_1231_run.sh` on swap_all_1231*, pin 3a20c19): dry run passed; real swap 19:12-19:55, controller
+  **6b36abd28ed4b5948fa170be**: READY, "Sources retired", QUEUE_ACK, one controller, ~231 KiB, the old controller's 49 live keys
+  adopted or ended, all 33 post checks pass (om-qwen4 and om-index kept), GPUs 50/15.
+- **nemoflash-mxfp4 DeepSWE fix** (orchestrator ~20:00; PR #454): attempt 1 graded 109/113 with all 4 parts ended; unscored
+  kombu-single-active-consumer-priority (sandbox OOMKilled), langchain-request-coalescing (verifier timeout),
+  pebble-durability-wait-apis and skrub-duration-encoding (sandbox ConnectTimeout). `nfg-deepswe-pi-fix` (`DS_FIX_1231B`) reruns
+  them in the fix tier, priority, with attempt 1's serving (li8head build, max, 4 slots, h200x2) and cpu-xl sandboxes; one job,
+  `nfg-deepswe-pi-nemoflash-mxfp4-fix`, read as part of attempt 1. FIX_TASKS `$S/nffix2/ds_fix_nfg.json`.
+- **nfx swap** (`$S/swap_nfx_1231_run.sh`, pin 48bcb1b): dry run passed (nfx check reads the trace results: 109/113, the 4
+  tasks); real swap 20:12-20:23, controller **6b36b9c196fdc27e8a64c9f8**. The PBQ4 post check stopped the run script on one key:
+  rep2cov3-tb41-pi__puli15 was live in the snapshot and is "pending" now because the 20:08 check put it on the stop list and
+  cancelled it mid-swap (its stop-list key is acked by the new controller, QUEUE_ACK a2a893e9). The remaining post checks were
+  re-run from `$S/nffix2/post_rest.sh` with that key exempted; the NGQ post then failed only because a finished ngq spec stays in
+  the request as completed, so it now accepts completed (also in `swap_nfx_1231_run.sh` and the generator). Every post check
+  then passed (`$S/nffix2/post_rest2.log`), including o35 and om-qwen4 / om-index. The fix spec is pending at launch position 0;
+  it waits for 2 free H200s (GPUs 49/50 H200, 15/15 RTX at 21:11).
+- **Found, not fixed**: the ranked rows qwen4ora-2p6 and qwen4ora-2p6-xhigh have no GGUF_REVISION. Ora also replaced the 2.6bpw
+  file with v2 at cb1a4903 (sha256 76d60580 -> 21368f09), so any further attempt of those rows would load v2 and mix versions.
+  Pin them to 9ec7eff2 (v1), as muse15ora-2p5 was pinned.
+- Not done: SUITE_NOTES for o35 / nfg-deepswe-pi-fix in the eval-jobs-monitor Space (a Space change).
+
+### 2026-12-31 ~21:55 UTC: Ora Qwen4 2.6bpw rows pinned to the pre-v2 GGUF (helper; PR #457; controller 6b36b9c1 unchanged, no swap)
+
+- Fixes the "found, not fixed" item of the ~21:00 note. `oracomputing/Qwen4-35B-A3B-Ora-GGUF` history: cffb7741 and 9ec7eff2
+  (12-09, v1), cb1a4903 (12-31 10:40, "Update 3.5bpw and 2.6bpw GGUFs to v2"; 2.6bpw first shard sha256 76d60580 -> 21368f09,
+  same size; n-gram shard 419b9385 unchanged), fda3c7a7 (12-31 12:51, plots only). 9ec7eff2 is this repo's last pre-v2 commit.
+- Every finished qwen4ora-2p6 job logged `MODEL_REVISION` 9ec7eff2: rq-tb21-pi (6b2ee555) and rq-deepswe-pi parts 1-4
+  (6b2f15f7, 6b2f2b54, 6b2f2e37, 6b2f2f1b), 12-25/26. qwen4ora-2p6-xhigh has never run. Neither row is ranked: qwen4ora-2p6 is
+  hidden (pruned 12-28) on the live index.
+- PR #457 pins both rows to 9ec7eff2 in models.yaml (+ `tests/test_pin_qwen4ora_2p6.py`: rows and suite specs carry the pin).
+- Controller 6b36b9c1 holds no spec of either row and none is running, so nothing could launch on v2: no stop entries, no swap.
+  Future rebuilds take the pin from models.yaml.
+
+### 2026-12-31 21:38 UTC check (helper; Space dc6e01c4; controller 6b36b9c1 unchanged, no swap)
+
+- **Verify** (21:40): PASS 20, WARN 4, FAIL 0. One controller, 6b36b9c196fdc27e8a64c9f8, 462 specs in 54 suites, four sources,
+  QUEUE_ACK at a2a893e9. GPUs: H200 49/50 at 21:40 while `nfg-deepswe-pi-fix__nemoflash-mxfp4` (h200x2) was scheduling, then
+  50/50 and RTX 15/15 at ~21:50. Busy slots 142/178 (80%). No idle jobs, no orphaned sandboxes. Queue: H200 456 GPU-h (9.1 h at
+  50), RTX 4544 GPU-h (303 h at 15); once the H200 specs run out, RTX-kind work spills onto free H200s, so no filler is needed
+  before ~08:00. WARNs as before: 1.1 (the 49/50 above), 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow
+  hy41acu-adq5q4 TB 4.1 serving, 6-7 tok/s per request), 3.10 (nvfp4 #17 provisional).
+- **Low scores**: nothing to defer. Closest: rep3cov3-tb41-pi__puli15 at 5.3% over 19 scored (the later-attempt rule applies
+  at 25), rep3cov3-tb41-pi__nanb43-bf16v 6.7% over 15. The Gemma 4 26B-A4B DeepSWE zeros are real model results, not a broken
+  eval (orchestrator, from the Gemma investigation). The QAT row (14.0 GB) falls under the small-model exemption, so both Gemma
+  rows run on as normal.
+- **om-qwen4 done** (Omniscience, direct setup without Pi; 3 attempts x 300 questions each, all graded; diagnostic, off every
+  board). The mean Omniscience index / accuracy is IQ2_XS 1.2 / 16.2, IQ3_S 3.6 / 19.3 and Q4_K_XL 3.3 / 19.7. For reference,
+  the Qwen4 API at xhigh is 2.0 / 17.9. om-index is running (19 quants).
+- **PUBLISHED Space dc6e01c4** (parent 0d350611; flow `$S/c2138_1231/p`; index, ties, tb21, tb41, speed; results.json
+  unchanged). Index v0.3 at AutomationBench revision b78c9a80 (no AutomationBench run has ended since 14:31). Two TB 2.1
+  attempt-3 repeats ended: Qwen4 UD3.5 IQ2_XS (xhigh) went from 56.77 to 57.10 (TB 2.1 60.2 to 61.2) and stays #19. Inkling 2
+  Mini UD-Q4_K_XL (xhigh) went from 40.70 to 40.20 (TB 2.1 54.5 to 53.0) and stays #23. The top 10, the ranks and every tie
+  verdict are unchanged, with 28 ranked rows. The keep rule gives the same two candidates as at 18:38. Checks: memory guard
+  ok; `verify --only setup`: 3.8 PASS; page_check.js and label_overlap.js (40/40) ok, locally and live. The AutomationBench
+  board is unchanged (0d350611).
+- **Coverage gaps that need fix suites (reported, not queued)**: these repeats ended below 110/113 DeepSWE, so they do not
+  count. inkling-q4-xhigh attempt 2 (`rep2prov-deepswe-pi`) is at 109 and attempt 3 (`rep3prov-deepswe-pi`) at 108.
+  qwen4ud35-iq3s attempt 3 (`rep3-deepswe-pi`) is at 109. No fix suite exists for any of them.
+- **New rows**: none has met the publishing coverage yet. nemoexl3-2p12 has DeepSWE parts 1-3 done, while part 4, TB 2.1 and
+  AutomationBench are running. nemoexl3-3p12, gemma426qat-q4kxl and glm53f-q2kxl have DeepSWE, TB 2.1 and AutomationBench
+  running. The spr rows, cascade3, dory and qwen4ora-3p5 are pending. The nemoflash-mxfp4 DeepSWE fix has been running since
+  21:39 and its AutomationBench since 08:04.
+
+### 2026-12-31 ~23:55 UTC: DeepSWE repeat fixes, Gemma QAT DeepSWE off, kfx swap, monitor notes (helper; PRs #460, #461; controller 6b36e2d7)
+
+- **Fix suites (PR #460, `DS_FIX_1231C`)**: the 21:38 check reported three repeats below 110/113. Every unscored task was an infra
+  loss (trace results), none was an agent timeout:
+  - inkling-q4-xhigh attempt 2 (109/113): gql-incremental-graphql-delivery (verifier timeout), kombu-single-active-consumer-priority,
+    kombu-virtual-queue-dead-lettering, pebble-durability-wait-apis (sandbox OOMKilled)
+  - inkling-q4-xhigh attempt 3 (108/113): actionlint-action-pinning-lint and httpx-deterministic-cookie-store (sandbox API 503),
+    csstree-shorthand-expansion-compression (sandbox ConnectTimeout), kombu-virtual-queue-dead-lettering and
+    python-statemachine-state-data-scoping (OOMKilled)
+  - qwen4ud35-iq3s attempt 3 (109/113): kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering,
+    pebble-durability-wait-apis (OOMKilled)
+
+  Each fix uses the attempt's serving (the kfx check compares it with the env of the attempt's part-1 job): Inkling on 1x H200,
+  unpinned like its runs (repo still at 8078d149); Qwen4 UD-IQ3_S on 1x RTX PRO 6000, pinned b068eecc; xhigh; 4 slots. The
+  sandbox-death tasks run on cpu-xl sandboxes. Jobs `rep<a>-deepswe-pi-<row>-fix` are read as part of attempt `<a>`. FIX_TASKS:
+  `$S/kfx/ds_fix_<suite>.json`.
+- **Found**: results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json is a stale live snapshot (updated 23:27:08 on 12-30). It lacks
+  vulture-persistent-analysis-cache, which the run archive grades 0.0 (verifier finished 23:27:31). So the boards count 109 where
+  the archive has 110. The fix's 3 tasks bring it to 112 either way, so the results file was left as it is.
+- **Stop list folded (PR #460 / #461)**: `rep2cov3-tb41-pi__puli15` (20:08 later-attempt low score) and
+  `ngq-deepswe-pi__gemma426qat-q4kxl-1..4` (user decision above; part 1 was cancelled, part 3 was left to upload) are now in
+  `OFF_KEYS`. The row entries muse15-nvfp4, muse15ac-iq2xxsrm, nemo-q4-gt-max and muse15ora-2p5 were already off through
+  TIED_1228_ROWS / DROP_1231_ROWS. Their only specs left in the request are three peg fixed-source specs, all completed. All nine
+  entries were removed after the ACK; the stop list is empty (rev 516598e7, ACKed by 6b36e2d7 at 23:52).
+- **kfx swap** (`$S/swap_kfx_1231_run.sh`, pin c7687c5; the guard names e2017d0 (#457), e6f1369 / 9446416 (#460), 9d6aded
+  (#461)). Every nfx entry and check is kept, including the om-index exclusions. The cov3 / ngq pre and post checks accept the
+  folded keys off. The nfx pre check runs as `$S/kfx/nfx_chk_kfx.py`: a list view without the kfx suites, and its fix spec may be
+  live. The dry run passed (`$S/kfx/dry2.log`). The real swap ran 23:05-23:50, controller **6b36e2d78ed4b5948fa243b0**, request
+  ~230 KiB, READY, "Sources retired", exactly one controller, 49 old live keys adopted or ended. Every post check passed
+  (`$S/kfx/swap.log`), including nfx (the nemoflash fix 6b36cb98 had completed), om-index, o35 and the new kfx post. GPUs 50/50
+  H200, 15/15 RTX.
+- **eval-jobs-monitor SUITE_NOTES** (Space commit cad42e8d, parent 5a625e0b): notes for the suites that had none: spr, c3g, dory,
+  ngq, o35, nfg, new1229, rep<n>cov3 / cov3gsq, cov3-tb41-pi, rep<n>prov, rep<n>top, fill1230, puli15, ora-puli, om-qwen4 and
+  om-index ("direct, no agent"), and pb-qwen4. Fix suites (`-fix`) already get the generic fix note.
+
+
+### 2027-01-01 ~00:20 UTC: hourly verify (helper; controller 6b36e2d7)
+
+- verify 00:08: PASS 19, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep3cov3-tb41-pi__puli15 at 3.7% over 27 scored (attempt 3, < 5% after
+  25+). WARNs as known: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow hy41acu-adq5q4 TB 4.1 serving, 6.6-6.8 tok/s per
+  request), 3.7 (SERVER_HEALTH parse_errors=2 on ab-pi-ngq nemoexl3-2p12 / 3p12), 3.10 (nvfp4 #17 provisional). 1.1 H200 50/50,
+  RTX 15/15; 1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--key rep3cov3-tb41-pi__puli15`, QUEUE_ACK at rev f749a746 (6b36e2d7),
+  then cancelled 6b36131d (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5
+  TB 4.1 now has no attempt running (attempt 2 deferred 20:08).
+- After (~00:20): H200 50/50, RTX 15/15 (the freed H200 refilled); queue H200 304 GPU-h (6.1 h at 50), RTX 4459 GPU-h (297.3 h at 15).
+
+### 2027-01-01 ~00:38 UTC: scheduled check (helper; controller 6b36e2d7; PR #464; Space 915be40e)
+
+- **Verify** (00:39): PASS 20, WARN 4, FAIL 0. One controller, 6b36e2d78ed4b5948fa243b0, four sources, QUEUE_ACK at f749a746,
+  441 specs. GPUs H200 50/50, RTX 15/15; busy slots 159/194 (82%); no idle jobs, no orphaned sandboxes. Queue: H200 304 GPU-h
+  (6.1 h at 50), RTX 4450 GPU-h (297 h at 15); RTX work spills onto free H200s once the H200-only work is done. WARNs as known:
+  2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (hy41acu-adq5q4 TB 4.1 serving 6.6-6.8 tok/s per request), 3.7
+  (SERVER_HEALTH parse_errors on ab-pi-ngq nemoexl3-2p12 / 3p12), 3.10 (nvfp4 #17 provisional). No swap this check; the stop
+  list still holds `rep3cov3-tb41-pi__puli15` (fold into OFF_KEYS at the next rebuild).
+- **Low scores**: nothing to defer. Closest: rep3cov3-tb41-pi nanb43-bf16v 5.6% over 18 scored, hy41acu-adq5q4 6.3% over 16
+  (the later-attempt rule applies at 25).
+- **PUBLISHED Space 915be40e** (parent dc6e01c4; flow `$S/c0038_0101/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision b78c9a80 (no AutomationBench run ended since 21:38).
+  - New board row: **Mistral 5 Flash Preview MXFP4 (llama.cpp, max)** (nemoflash-mxfp4, attempt 1). DeepSWE 75.2 (85/113,
+    113/113 graded with `nfg-deepswe-pi-nemoflash-mxfp4-fix`), TB 2.1 89.8 (88/88 scored). It joins `SUITE_ROWS["nfg-tb21-pi"]`
+    (PR #464). Its AutomationBench attempt 1 (`ab-pi-nfg`) is still running, so the index lists it as unranked "incomplete", as
+    docs/LEADERBOARD_RULES.md section 2 says. DeepSWE row: viz key PI-NEMOFLASH-MXFP4 in `$S/viz/build_rows.py`. collect_pigpu
+    gives 66.9 H200-h and $334.54 over the four parts and the fix. The three parts cancelled on 12-30 on the stock build are not
+    counted. The tokenizer is `$S/tok/NemoChonk/hf` (the Flash repo's tekken.json is byte-identical to Nano's). Min. VRAM is
+    237.3 GB and min. unified 238.9 GB (models.yaml: core 231.76 + KV 4.09 + 1.5; embedding 1.57). org ggml-org, base_model
+    Mistral-5-Flash-Preview (KV_SPLIT entry already in index.html). Speed 26.9 tok/s; timeouts TB 2.1 3/88, DeepSWE 0/113.
+  - Qwen4 UD3.5 IQ3_S (xhigh): DeepSWE attempt 3 now counts (112/113 with `rep3-deepswe-pi-qwen4ud35-iq3s-fix`). Index 57.50 ->
+    57.20, still #18, 0.10 ahead of IQ2_XS (tied). The stale results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json (vulture task missing,
+    0.0 in the archive) still lifts it by about 0.05 index points. That does not change the order.
+  - Top 10, ranks and tie verdicts unchanged, 28 ranked rows. The keep rule gives the same two candidates (decided by the user).
+    No pair became decidable or tied. Checks: memory guard ok; `verify --only setup`: 3.8 PASS; page_check.js and label_overlap.js
+    (40/40) ok, locally and live. The AutomationBench board is unchanged (0d350611).
+- **New rows**: nemoexl3-2p12 and nemoexl3-3p12 have DeepSWE attempt 1 ended (all four parts). Their TB 2.1 runs are at 81 / 68
+  scored and AutomationBench is running. gemma426qat-q4kxl: TB 2.1 36 scored and AutomationBench running. DeepSWE attempt 1
+  was stopped by the user, so the row can't be ranked, and it gets no index entry. It can join the TB boards once its TB 2.1 is
+  complete. glm53f-q2kxl has DeepSWE attempt 1, TB 2.1 and AutomationBench running, and its repeats have started. The spr rows
+  have started: bonsai25-q20 and ornith15-q4km DeepSWE are running. cascade3, dory and qwen4ora-3p5 are pending.
+- **om-index** (Omniscience, direct setup without Pi, diagnostic): 11 of 19 completed, 6 running (dsf-iq1s-max, dsfgsq-iq1m-max,
+  hy41acu-adq5q4, inkling-q4-xhigh, muse15ac-gsqiq2xxss, puli15), 2 pending (muse15meta-nvfp4, nvfp4-xhigh).
+- **DeepSWE repeat fixes**: rep3ud35 is done (above). The rep2prov and rep3prov fixes for inkling-q4-xhigh are still running.
+
+### 2027-01-01 ~03:38 UTC: scheduled check (helper; controller 6b36e2d7; PR #466; Space 3e1e5391 + AutomationBench board 2fe7ec10)
+
+- **Verify** (03:40): PASS 20, WARN 4, FAIL 0. One controller, 6b36e2d78ed4b5948fa243b0, four sources, QUEUE_ACK at f749a746,
+  441 specs. GPUs H200 50/50, RTX 15/15. Busy slots 177/214 (83%). No idle jobs and no orphaned sandboxes. Queue: H200 94 GPU-h
+  (1.9 h at 50; only 5 H200 specs still wait), RTX 4406 GPU-h (294 h at 15). Once the H200 specs are launched, RTX work should spill
+  onto free H200s; the next check confirms it. The WARNs are the known ones: 2.3 (nemo-q4-gt-max TB 4.1 left to finish),
+  2.6 (hy41acu-adq5q4 TB 4.1 at 6.7 tok/s per request), 3.7 (SERVER_HEALTH parse_errors=8 on ab-pi-ngq nemoexl3-3p12) and
+  3.10 (nvfp4 #17 provisional). No swap this check. The stop list still holds `rep3cov3-tb41-pi__puli15`; fold it into OFF_KEYS
+  at the next rebuild.
+- **Watch item resolved**: `ngq-tb21-pi__nemoexl3-3p12` (6b36bf04) was not idle. It completed at 03:30 with 88/88 scored. No
+  cancellation was needed.
+- **Low scores**: nothing to defer. Later attempts are still under 25 scored (rep2cov3-tb41-pi nanb43-bf16v 5.0% over 20,
+  hy41acu-adq5q4 5.6% over 18). The first attempts below 5% are early or small models (minicpm5 / bonsai25 DeepSWE parts).
+- **PUBLISHED Space 3e1e5391** (parent 915be40e; flow `$S/c0338_0101/p`; results, index, tb21, tb41, ties, speed). Index v0.3 at
+  AutomationBench revision 841b04b6 (after ab-pi-ngq-nemoexl3-2p12).
+  - New rows: **NemoChonk-Nano-95B-A7B EXL3 2.12bpw / 3.12bpw (TabbyAPI, max)** (nemoexl3-2p12 / -3p12, turboderp, attempt 1).
+    - DeepSWE: 62.8 (71/113, 110 graded) / 66.4 (75/113, 111 graded).
+    - TB 2.1: 85.2 / 89.8 (88/88 scored).
+    - Both rows join `SUITE_ROWS["ngq-tb21-pi"]` (PR #466).
+    - 2.12bpw: ranked **#5 at 69.80**; its AutomationBench attempt 1 is complete.
+    - 3.12bpw: unranked ("incomplete") until `ab-pi-ngq` for that row ends.
+    - viz keys PI-NEMOEXL3-2P12 / -3P12 in `$S/viz/build_rows.py`; collect_pigpu: 19.0 / 20.1 RTX-h, $52.21 / $55.38.
+    - Min. VRAM 30.3 / 42.1 GB (served 26.12 / 37.91 + KV 2.7 + 1.5), min unified the same. file_gb 28.28 / 40.49 (the branch's
+      safetensors, including the vision tower and MTP, which are not loaded). The base model's KV_SPLIT and licence entries
+      already exist. Speed 72.5 / 76.4 tok/s.
+  - Inkling 2 Mini UD-Q4_K_XL (xhigh): DeepSWE attempts 2-3 count now that the rep2prov / rep3prov fixes have ended. Index 40.20
+    -> 40.77, still #24.
+  - Top 10: the 2.12bpw row enters at #5. The rows from old #5 to #9 move down one place. DeepSeek GSQ-RCO IQ1_M (max) leaves the
+    top 10 (#10 -> #11). There are 29 ranked rows.
+  - Ties:
+    - New adjacent pair, tied: nemoexl3-2p12 vs nemogsq-iq2xxs-max, +0.9 (-2.3..+4.2). No pair became decidable.
+    - Keep rule, new candidate: **nemoexl3-2p12** (quant vs nemogsq-iq2xxs-max, 28.28 vs 28.14 GB). On served weights (26.12 GB)
+      the candidate would be the GSQ row instead. This is the user's call; both rows stay.
+  - Checks passed:
+    - memory guard;
+    - `verify --only setup` (3.8 PASS);
+    - label_overlap.js 40/40, locally and live;
+    - page_check.js ok, locally and live. 4 frontier marks of the 2.12bpw row sit on top of the GSQ IQ2_XXS / Hy4.1 INT4 marks,
+      so the hover shows the neighbour.
+- **AutomationBench board 2fe7ec10** (`publish_ab.sh`, 98 of 98 rows done, check_ab.js all passed): nemoexl3-2p12 added.
+- **Mistral 5 Flash Preview MXFP4 (llama.cpp)**: `ab-pi-nfg` is at 150/300, so the row stays unranked.
+- **New rows**:
+  - gemma426qat-q4kxl: TB 2.1 is running (67 scored) and AutomationBench is running. It joins the TB boards once its TB 2.1 ends.
+  - glm53f-q2kxl: attempt 1 and its repeats are all running.
+  - spr:
+    - ornith15-q4km: DeepSWE parts 1, 3 and 4 have ended and part 2 is running.
+    - bonsai25-q20: DeepSWE 4 parts running.
+    - minicpm5-q4km: DeepSWE 4 parts running.
+    - sparkx26-q4km: DeepSWE part 1 running.
+  - cascade3, dory and qwen4ora-3p5 are pending.
+- **om-index** (Omniscience, direct setup without Pi, diagnostic): 15 of 19 completed. Running: hy41acu-adq5q4 and
+  inkling-q4-xhigh. Pending on RTX: muse15meta-nvfp4 and nvfp4-xhigh.
+- **3-attempt coverage** (DeepSWE, TB 2.1 and AutomationBench, 3 attempts each): 18 of 29 ranked rows. TB 4.1 attempts are still
+  being filled in through the cov3 suites.
+- **Paid API**: no API job ran in this window; spend is unchanged.
+
 ---
 
-# "Current state" as it stood in PLAN.md on 2026-12-31 ~17:00 UTC (controller and swap-script lineage)
+# "Current state" as it stood in PLAN.md on 2027-01-01 ~03:38 UTC (controller and swap-script lineage)
 
-## Current state (as of 2026-12-31 ~15:55 UTC)
+## Current state (as of 2026-12-31 ~23:55 UTC)
 
-- **Controller**: **6b3670758ed4b5948fa0f224** (since ~15:10 12-31; main's code at d64d2e5, the PR #431 merge: adds
+- **kfx swap done (~23:19 12-31)**: three DeepSWE repeat fixes for kept rows (PR #460, fix tier, all three live at 23:50):
+  `rep2prov-deepswe-pi-fix` and `rep3prov-deepswe-pi-fix` (inkling-q4-xhigh attempts 2 / 3, 4 / 5 tasks) and
+  `rep3ud35-deepswe-pi-fix` (qwen4ud35-iq3s attempt 3, 3 tasks). Gemma 4 26B-A4B QAT's DeepSWE attempt 1 is off (PR #461, user
+  decision). The stop list is empty. See the ~23:55 note.
+- **Controller**: **6b36e2d78ed4b5948fa243b0** (since ~23:19 12-31; main's code at c7687c5, the PR #461 merge; built from
+  `$S/swap_kfx_1231_run.sh` (runs `$S/swap_kfx_1231.sh`), generator `$S/kfx/mkswap_kfx.py` on `$S/swap_nfx_1231*`; request
+  ~230 KiB; four sources 6b2be735, dry 6b36e2a9, 6b2c399f, 6b2d55f0; QUEUE_ACK 516598e7) after 6b36b9c196fdc27e8a64c9f8 (below).
+- **qwen4ora-3p5 + nemoflash DeepSWE fix swaps done (~19:55 and ~20:23 12-31)**: Ora's Qwen4-35B-A3B 3.5bpw GGUF row
+  (`qwen4ora-3p5`, PR #448, back from the 12-28 request rows) is queued, 21 specs; `nfg-deepswe-pi-fix` (PR #454, nemoflash-mxfp4
+  DeepSWE attempt-1 fix, 4 tasks, fix tier) is queued. See the ~21:00 note.
+- **Controller**: **6b36b9c196fdc27e8a64c9f8** (since ~20:23 12-31; main's code at 48bcb1b, the PR #454 merge; built from
+  `$S/swap_nfx_1231_run.sh`, generator `$S/nffix2/mkswap_nfx.py`, on `$S/swap_o35_1231*` from `$S/o35/mkswap_o35.py`; request
+  ~231 KiB; four sources 6b2be735, dry 6b36b993, 6b2c399f, 6b2d55f0) after **6b36abd28ed4b5948fa170be** (~19:55-20:23; main at
+  3a20c19, the PR #448 merge) after 6b369d748ed4b5948fa15542 (below).
+- **Combined swap done (~18:23 12-31)**: spr (5 Space-request rows, 105 specs), c3g (cascade3-lfq4kxl / glm53f-q2kxl, 42), dory
+  (dory2-4b-bf16-loop4, 21) and om-index (AA-Omniscience on 19 index quants, 19 specs, diagnostic) are in the controller; om-qwen4
+  kept (its 3 keys live again after PR #449 reverted #447). See the ~19:00 note.
+- **Controller**: **6b369d748ed4b5948fa15542** (since ~18:23 12-31; main's code at d44440b, the PR #449 merge: the combined
+  swap adds `spr-deepswe-pi`, `spr-tb21-pi`, `ab-pi-spr`, `c3g-*`, `dory-*` in the nfg tier plus their cov3 attempts 2-3 and TB 4.1
+  attempts 1-3 (cov3 295 specs), and `om-index` right after ab-pi-dory; 454 specs, request ~232 KiB; same four sources with the main
+  dry source now 6b369d46) to 6b368b1e96fdc27e8a641419 (~17:05-18:23 12-31; main's code at d208e2f, the PR #436 merge: adds the
+  diagnostic suite `om-qwen4` (AA-Omniscience on the 3 Qwen4 UD3.5 quants, 1x h200 each, not priority, right after ab-pi-ngq; off
+  every board); **four sources**: 6b2be735, the main dry 6b368af0, 6b2c399f, 6b2d55f0 (the pb dry source 6b3615db retired, its 3
+  jobs completed); see the 17:30 note) to **6b3670758ed4b5948fa0f224** (15:10-17:05 12-31; main's code at d64d2e5, the PR #431 merge: adds
   nemoexl3-2p12 / nemoexl3-3p12 / gemma426qat-q4kxl (`ngq-deepswe-pi`, `ngq-tb21-pi`, `ab-pi-ngq` in the nfg tier plus their cov3
   attempts 2-3 and TB 4.1 attempts 1-3; the QAT's DeepSWE attempts 2-3 deferred), past #428 (two odd-fill jobs) and the
   PerceptionBench / MLX / relay commits; same five sources, the pb dry source 6b3615db first; see the 15:55 note) to
@@ -1321,7 +1670,13 @@ User: "yes, add both sizes and the Gemma QAT".
   6b35a362 (00:36): coverage3 (#389 / #391), ud35fix (#392), prov1230, fill1230, Ora v2, NemoChonk-Flash / Gemma 4 26B-A4B)
   (`scripts/gpu_queue.py`, label `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with
   `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
+- **Newest swap script**: `$S/swap_all_1231_run.sh` (runs `$S/swap_all_1231.sh`; built by `$S/sr1231/mkswap_all.py` on the chain
+  `$S/sr1231/mkswap_spr.py` -> `$S/c3g/mkswap_c3g2.py` -> `$S/dory/swap/mkswap_dory.py` (staged in `$S/sr1231/combo`), every entry
+  and check kept; pins d44440b, naming every commit since d208e2f; cov3 row tasks `$S/dory/swap/row_tasks_cov3.json` (17 rows);
+  post checks other than om-index's drop `om-index__` keys). Before it: `$S/swap_om_1231_run.sh` (runs `$S/swap_om_1231.sh`; built from `$S/om1231/mkswap_om.py` as copies
+  of `swap_ngq_1231*` with every entry and check kept; pins main's code at d208e2f (guard names a1960d8, allows only docs, tests and
+  board builders past it); recover takes FOUR sources (pb dry source dropped); + om pre/post checks). Before it:
+  `$S/swap_ngq_1231_run.sh` (runs `$S/swap_ngq_1231.sh`; built from `$S/ng1231/mkswap_ngq.py` as
   copies of `swap_oddfill_1231*` with every entry and check kept. It pins main's code at d64d2e5; its guard names the commits
   since 19caa1c with queue-relevant code (#428, PerceptionBench, MLX, relay, #431) and allows only docs, tests and board builders
   past d64d2e5. Post checks now let finished specs drop out of the request (gap3fix, prov1230, ud35fix, ora19, pb) and accept

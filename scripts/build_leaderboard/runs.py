@@ -36,6 +36,14 @@ BOARDS = {
                             # Five Space-request rows (ornith15-q4km, bonsai25-q20, minicpm5-q4km, sparkx26-q4km,
                             # ling3t-q6k; user 2026-12-31 ~15:30): gated by SUITE_ROWS.
                             "spr-tb21-pi",
+                            # Nemotron Labs Cascade 3 LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL (cascade3-lfq4kxl, glm53f-q2kxl;
+                            # user 2026-12-31 ~15:15): gated by SUITE_ROWS.
+                            "c3g-tb21-pi",
+                            # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops (dory2-4b-bf16-loop4; user 2026-12-31 ~14:50): gated
+                            # by SUITE_ROWS.
+                            "dory-tb21-pi",
+                            # Ora Qwen4 3.5bpw v2 (qwen4ora-3p5; user 2026-12-31 ~17:45): gated by SUITE_ROWS.
+                            "o35-tb21-pi",
                             # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
                             # gated by SUITE_ROWS until its runs are complete and published.
                             "nfp-tb21-pi"],
@@ -132,19 +140,41 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # rep3-tb21-pi-muse15ora-2p5 (TB21_ATTEMPT_RUNS).
               "ora2-tb21-pi": {"muse15ora-2p5v2"},
               # Ora 1.9bpw-OR EXL3 (muse15ora-1p9or, queued 2026-12-31 after its probe): joins when a check publishes it
-              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "ora19-tb21-pi": set(),
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). Published at the 2026-12-31 18:38 check: DeepSWE attempt 1
+              # 111/113 graded (ora19-deepswe-pi-muse15ora-1p9or-1..4), TB 2.1 attempt 1 88/88 scored (ora19-tb21-pi-muse15ora-1p9or).
+              "ora19-tb21-pi": {"muse15ora-1p9or"},
               # NemoChonk-Flash MXFP4 (nemoflash-mxfp4) and Gemma 4 26B-A4B UD-Q4_K_XL (gemma426-q4kxl), queued 2026-12-30 ~18:30
               # (user ~17:50): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # gemma426-q4kxl published at the 2026-12-31 12:38 check: DeepSWE attempt 1 112/113 graded
               # (nfg-deepswe-pi-gemma426-q4kxl-1..4), TB 2.1 attempt 1 89/89 scored (nfg-tb21-pi-gemma426-q4kxl).
-              "nfg-tb21-pi": {"gemma426-q4kxl"},
+              # nemoflash-mxfp4 published at the 2027-01-01 00:38 check: DeepSWE attempt 1 113/113 graded
+              # (nfg-deepswe-pi-nemoflash-mxfp4-1..4 + nfg-deepswe-pi-nemoflash-mxfp4-fix), TB 2.1 attempt 1 complete
+              # (nfg-tb21-pi-nemoflash-mxfp4); its AutomationBench attempt 1 is still running, so the index lists it unranked.
+              "nfg-tb21-pi": {"gemma426-q4kxl", "nemoflash-mxfp4"},
               # NemoChonk-Nano EXL3 2.12 / 3.12 bpw and Gemma 4 26B-A4B QAT UD-Q4_K_XL, queued 2026-12-31 after their probes (user
               # ~13:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "ngq-tb21-pi": set(),
+              # nemoexl3-2p12 and nemoexl3-3p12 published at the 2027-01-01 03:38 check: DeepSWE attempt 1 110/113 and 111/113
+              # graded (ngq-deepswe-pi-nemoexl3-<row>-1..4), TB 2.1 attempt 1 complete (ngq-tb21-pi-nemoexl3-<row>, ended 01:30 and
+              # 03:30). gemma426qat-q4kxl (DeepSWE attempt 1 stopped by the user: no index entry) joins the TB boards once its TB 2.1 ends.
+              # gemma426qat-q4kxl published on the TB 2.1 board at the 2027-01-01 06:38 check (ngq-tb21-pi-gemma426qat-q4kxl ended;
+              # no DeepSWE attempt, so no index entry).
+              "ngq-tb21-pi": {"nemoexl3-2p12", "nemoexl3-3p12", "gemma426qat-q4kxl"},
               # The five Space-request rows, queued 2026-12-31 after their probes (user ~15:30): join when a check publishes them
+              # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored). ornith15-q4km's DeepSWE attempt 1 is published at the 2027-01-01
+              # 12:38 check (spr-deepswe-pi-ornith15-q4km-1..4 + -fix, 112/113 graded); it needs this entry for its DeepSWE row's runs.
+              # Its TB 2.1 row joins that board once spr-tb21-pi-ornith15-q4km ends (the check's board filter keeps unfinished rows off).
+              "spr-tb21-pi": {"ornith15-q4km"},
+              # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
+              # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
+              # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
+              # DeepSWE attempt 1 is 109/113 graded (4 tasks unscored), so it stays off the DeepSWE board and unranked until a fix.
+              "c3g-tb21-pi": {"glm53f-q2kxl"},
+              # NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, queued 2026-12-31 after its probe (user ~14:50): joins when a check
+              # publishes it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
+              "dory-tb21-pi": set(),
+              # Ora Qwen4 3.5bpw v2, queued 2026-12-31 after its probe (user ~17:45): joins when a check publishes it
               # (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
-              "spr-tb21-pi": set(),
+              "o35-tb21-pi": set(),
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
@@ -252,7 +282,7 @@ def first_attempt_runs(board, key, first):
     if board == "tb21" and 1 in TB21_ATTEMPT_RUNS.get(key, {}):
         return list(TB21_ATTEMPT_RUNS[key][1])
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-", "c3g-", "dory-", "o35-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -284,7 +314,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr", "c3g", "dory", "o35")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

@@ -7,6 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ROWS = ("sabi15-q4km", "qwen4ora-3p5", "muse15hadrian-iq3s", "qwen4sl-nvfp4", "qwen4gqx-nvfp4fp8", "breadchonk-mxfp4")
+# qwen4ora-3p5 is back on (user 2026-12-31 ~17:45: "add Ora 3.5bpw only"), in its own o35 suites (tests/test_o35_1231.py)
+OFF_ROWS = tuple(r for r in ROWS if r != "qwen4ora-3p5")
 
 
 class Requests1228Test(unittest.TestCase):
@@ -45,16 +47,23 @@ class Requests1228Test(unittest.TestCase):
     def test_rows_are_request_first_attempts_and_gqx_waits_for_its_probe(self):
         import scripts.queue_suites as q
         from scripts.verify import rules as R
+        self.assertEqual(q.RQ_1228, ROWS)
+        self.assertEqual(q.RQ_1228_BACK, ("qwen4ora-3p5",))
         for suite in ("rq-tb21-pi", "rq-deepswe-pi"):
             keys = [r[0] for r in q.SUITES[suite]["rows"]]
-            self.assertTrue(set(ROWS) <= set(keys), suite)
+            self.assertTrue(set(OFF_ROWS) <= set(keys), suite)
+            self.assertNotIn("qwen4ora-3p5", keys, suite)
             self.assertTrue(re.search(dict(R.QUEUE_ORDER)["requests"], suite))
         self.assertNotIn("qwen4rh-nvfp4", [r[0] for r in q.SUITES["rq-tb21-pi"]["rows"]])
-        # user 2026-12-28 ~12:05: no new models; every RQ_1228 spec and the GQX probe are off the queue
-        off = {"rq-probe__qwen4gqx-nvfp4fp8", *(f"rq-tb21-pi__{k}" for k in ROWS),
-               *(f"rq-deepswe-pi__{k}-{i}" for k in ROWS for i in range(1, 5))}
+        # user 2026-12-28 ~12:05: no new models; every RQ_1228 spec and the GQX probe are off the queue, except qwen4ora-3p5's
+        # (user 2026-12-31 ~17:45: "add Ora 3.5bpw only"): 5 rows x 5 specs + the GQX probe
+        off = {"rq-probe__qwen4gqx-nvfp4fp8", *(f"rq-tb21-pi__{k}" for k in OFF_ROWS),
+               *(f"rq-deepswe-pi__{k}-{i}" for k in OFF_ROWS for i in range(1, 5))}
+        self.assertEqual(set(q.RQ_1228_OFF), off)
+        self.assertEqual(len(q.RQ_1228_OFF), 26)
         self.assertLessEqual(off, set(q.OFF_KEYS))
-        for k in ROWS:  # not queued on AutomationBench or TB 4.1
+        self.assertFalse([k for k in q.OFF_KEYS if "qwen4ora-3p5" in k])
+        for k in OFF_ROWS:  # not queued on AutomationBench or TB 4.1
             for s in ("ab-pi-rest", "ab-pi-eff", "ab-pi-rep2", "ab-pi-rep3", "gap3-tb41-pi"):
                 self.assertNotIn(k, [r[0] for r in q.SUITES[s]["rows"]], s)
 
