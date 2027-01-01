@@ -1655,3 +1655,14 @@ User: "yes, add both sizes and the Gemma QAT".
   ngq, o35, nfg, new1229, rep<n>cov3 / cov3gsq, cov3-tb41-pi, rep<n>prov, rep<n>top, fill1230, puli15, ora-puli, om-qwen4 and
   om-index ("direct, no agent"), and pb-qwen4. Fix suites (`-fix`) already get the generic fix note.
 
+
+### 2027-01-01 ~00:20 UTC: hourly verify (helper; controller 6b36e2d7)
+
+- verify 00:08: PASS 19, WARN 4, FAIL 1, SKIP 2. FAIL 2.1: rep3cov3-tb41-pi__puli15 at 3.7% over 27 scored (attempt 3, < 5% after
+  25+). WARNs as known: 2.3 (nemo-q4-gt-max TB 4.1 left to finish), 2.6 (slow hy41acu-adq5q4 TB 4.1 serving, 6.6-6.8 tok/s per
+  request), 3.7 (SERVER_HEALTH parse_errors=2 on ab-pi-ngq nemoexl3-2p12 / 3p12), 3.10 (nvfp4 #17 provisional). 1.1 H200 50/50,
+  RTX 15/15; 1.5 / 1.6 / 1.7 PASS.
+- Deferred under the later-attempt low-score rule: stop list `--key rep3cov3-tb41-pi__puli15`, QUEUE_ACK at rev f749a746 (6b36e2d7),
+  then cancelled 6b36131d (mid-run, not uploading) and its 4 sandboxes. Fold the key into OFF_KEYS at the next rebuild. Puli 1.5
+  TB 4.1 now has no attempt running (attempt 2 deferred 20:08).
+- After (~00:20): H200 50/50, RTX 15/15 (the freed H200 refilled); queue H200 304 GPU-h (6.1 h at 50), RTX 4459 GPU-h (297.3 h at 15).
