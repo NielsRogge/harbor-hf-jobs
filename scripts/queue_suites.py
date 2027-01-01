@@ -1849,6 +1849,46 @@ TB21_FIX_1231 = {"rep2kept-tb21-pi-fix": ("rep2-tb21-pi", 2, ("flint-q4", "qwen4
 for _s, (_base, _a, _rows) in TB21_FIX_1231.items():
     SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=f"rep{_a}-tb21-pi", priority=True,
                       rows=[r for r in SUITES[_base]["rows"] if r[0] in _rows])
+# 2027-01-01 ~07:45 (06:38 check): fixes of four attempts that ended short with every part done, every unscored task an infra loss
+# (trace results; agent timeouts already score 0). Fix tier, priority, the serving of the attempt they complete; jobs
+# <attempt's job prefix>-<row>-fix, which runs.deepswe_runs / runs.tb21_runs read as part of that attempt only.
+# FIX_TASKS <scratchpad>/ofx/fix_<suite>.json ({row: tasks}):
+#   spr-deepswe-pi-fix: ornith15-q4km attempt 1 (spr-deepswe-pi, 108/113): geo-shapeindex-serialization, kombu-single-active-consumer-
+#     priority, pebble-durability-wait-apis, ytt-jsonpath-query-api (sandbox OOMKilled), koota-composite-trait-aspects (verifier timeout);
+#   rep3nfg-deepswe-pi-fix: nemoflash-mxfp4 attempt 3 (rep3cov3-deepswe-pi, 109/113): kombu-single-active-consumer-priority (OOMKilled),
+#     gql-incremental-graphql-delivery and koota-composite-trait-aspects (verifier timeout), boa-hierarchical-evaluation-cancellation
+#     (no trial result);
+#   rep3nanb-deepswe-pi-fix: nanb43-bf16v attempt 3 (rep3-deepswe-pi, 109/113): expr-try-catch-errors, go-genai-streamed-function-args,
+#     pebble-durability-wait-apis, yaegi-go-embed-directives (OOMKilled);
+#   rep3gsq-tb21-pi-fix: muse15ac-gsqiq2xxss attempt 3 (rep3-tb21-pi, 84/88): db-wal-recovery (server connection refused),
+#     feal-differential-cryptanalysis (verifier timeout), gpt2-codegolf and regex-chess (sandbox OOMKilled).
+# The DeepSWE fixes run every task on cpu-xl sandboxes (DS_FIX_1231C_CPUXL plus this check's tasks), the TB 2.1 fix its two OOM
+# tasks.
+DS_FIX_0101 = {"spr-deepswe-pi-fix": ("spr-deepswe-pi", "ornith15-q4km"),
+               "rep3nfg-deepswe-pi-fix": ("rep3cov3-deepswe-pi", "nemoflash-mxfp4"),
+               "rep3nanb-deepswe-pi-fix": ("rep3-deepswe-pi", "nanb43-bf16v")}
+DS_FIX_0101_TASKS = {
+    "spr-deepswe-pi-fix": ("geo-shapeindex-serialization", "kombu-single-active-consumer-priority", "koota-composite-trait-aspects",
+                           "pebble-durability-wait-apis", "ytt-jsonpath-query-api"),
+    "rep3nfg-deepswe-pi-fix": ("boa-hierarchical-evaluation-cancellation", "gql-incremental-graphql-delivery",
+                               "kombu-single-active-consumer-priority", "koota-composite-trait-aspects"),
+    "rep3nanb-deepswe-pi-fix": ("expr-try-catch-errors", "go-genai-streamed-function-args", "pebble-durability-wait-apis",
+                                "yaegi-go-embed-directives")}
+DS_FIX_0101_CPUXL = tuple(dict.fromkeys(DS_FIX_1231C_CPUXL + tuple(t for v in DS_FIX_0101_TASKS.values() for t in v)))
+for _s, (_base, _row) in DS_FIX_0101.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101_CPUXL))
+TB21_FIX_0101 = {"rep3gsq-tb21-pi-fix": ("rep3-tb21-pi", 3, ("muse15ac-gsqiq2xxss",))}
+TB21_FIX_0101_TASKS = ("db-wal-recovery", "feal-differential-cryptanalysis", "gpt2-codegolf", "regex-chess")
+TB21_FIX_0101_CPUXL = ("gpt2-codegolf", "regex-chess")
+for _s, (_base, _a, _rows) in TB21_FIX_0101.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    SUITES[_s] = dict(SUITES[_base], fix=True, fix_prefix=f"rep{_a}-tb21-pi", priority=True,
+                      rows=[r for r in SUITES[_base]["rows"] if r[0] in _rows],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in TB21_FIX_0101_CPUXL))
 # Qwen4 (API, xhigh) attempts 2-3 and its TB 4.1 attempt-3 fix: launched by hand (gpu_queue.launch), never submitted.
 COV3_API = "api-qwen4-xhigh2"
 for _a in (2, 3):
@@ -2227,7 +2267,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # attempt 1 shows a genuine model weakness (stale-edit loops); the user waived the small-model exemption for this run.
             # Part 1 was cancelled, part 3 had finished its trials and was left to upload; folded here at the ~23:00 rebuild (kfx).
             # Its TB 2.1, AutomationBench and TB 4.1 specs continue; its DeepSWE attempts 2-3 stay deferred (DEFER_KEYS).
-            *(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)))
+            *(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)),
+            # stop-list key (verify 2027-01-01 00:08, rule 2.1, later-attempt low score): Puli 1.5's TB 4.1 attempt 3 scored 3.7% over
+            # 27 of 50 tasks; taken off and its job cancelled by that check, folded here at the 2027-01-01 ~08:00 rebuild (ofx).
+            "rep3cov3-tb41-pi__puli15")
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours

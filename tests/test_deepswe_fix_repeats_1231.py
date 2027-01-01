@@ -55,7 +55,7 @@ class DeepSWEFixRepeatsTest(unittest.TestCase):
 
     def test_stop_key_folded(self):
         self.assertIn("rep2cov3-tb41-pi__puli15", q.OFF_KEYS)
-        self.assertNotIn("rep3cov3-tb41-pi__puli15", q.OFF_KEYS)
+        self.assertIn("rep3cov3-tb41-pi__puli15", q.OFF_KEYS)  # folded 2027-01-01 (ofx)
 
     def test_gemma_qat_deepswe_off(self):
         for i in (1, 2, 3, 4):
