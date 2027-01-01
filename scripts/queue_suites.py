@@ -2270,7 +2270,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *(f"ngq-deepswe-pi__gemma426qat-q4kxl-{i}" for i in (1, 2, 3, 4)),
             # stop-list key (verify 2027-01-01 00:08, rule 2.1, later-attempt low score): Puli 1.5's TB 4.1 attempt 3 scored 3.7% over
             # 27 of 50 tasks; taken off and its job cancelled by that check, folded here at the 2027-01-01 ~08:00 rebuild (ofx).
-            "rep3cov3-tb41-pi__puli15")
+            "rep3cov3-tb41-pi__puli15",
+            # stop-list key (verify 2027-01-01 09:15, rule 2.1, later-attempt low score): Nanbeige 4.3 3B BF16's TB 4.1 attempt 2
+            # scored 3.6% over 28 of 50 tasks; taken off by that check, folded here at the 2027-01-01 ~12:00 rebuild (omp).
+            "rep2cov3-tb41-pi__nanb43-bf16v")
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
@@ -2291,8 +2294,11 @@ SUITES["om-qwen4"] = dict(env="BENCHMARK=omniscience N_ATTEMPTS=3 JOB_TIMEOUT=8h
 # index) on OmniScience before publishing"): the 19 local rows of the live index besides om-qwen4's, by rank. nvfp4 is ranked at
 # high; here it runs at xhigh (nvfp4-xhigh), its top effort. Text only with short answers, so more slots with less context each
 # (llama.cpp: 12 x 81,920, no more memory than 4 x 262,144). H200, whose queue is short, except NVFP4 rows (Blackwell only).
+# TabbyAPI (EXL3) allocates its KV cache up front as TABBY_CTX x slots, like llama.cpp, so EXL3 rows get the llama.cpp terms
+# (12 x 81,920 instead of the 4 x 262,144 their models.yaml entries run with); the om-index rows have no EXL3 row (om-index2 has 3).
 def _om(key: str, settings: str) -> str:
-    slots = "N_CONCURRENT=12 LLAMA_CTX=81920" if "GGUF_REPO=" in settings else "N_CONCURRENT=16"
+    slots = ("N_CONCURRENT=12 LLAMA_CTX=81920" if "GGUF_REPO=" in settings
+             else "N_CONCURRENT=12 TABBY_CTX=81920" if "EXL3_MODEL=" in settings else "N_CONCURRENT=16")
     settings = re.sub(r"\bN_CONCURRENT=\d+", slots, settings)
     return settings if "nvfp4" in key else settings.replace("JOB_FLAVOR=rtx-pro-6000", "JOB_FLAVOR=h200")
 
@@ -2303,6 +2309,14 @@ SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].repl
                               "muse15gsq-iq3s", "muse15meta-nvfp4", "dsfgsq-iq1m-max", "hy41acu-adq5q4", "q38fn-q4",
                               "nvfp4-xhigh", "sabi15-q8", "muse15ac-gsqiq2xxss", "inkling-q4-xhigh", "nanb43-bf16v", "flint-q4",
                               "puli15", "gemma426-q4kxl", "lfm3-qadq40")])
+# The ranked local rows om-qwen4 / om-index leave out (user, 2027-01-01 ~11:30: "I think we can evaluate all top ranked models on
+# Omniscience and potentially include it in the index. Is that queued yet?"; whether Omniscience joins the index is NOT decided,
+# so these runs stay diagnostic, off every board and out of the index): nemoflash-mxfp4 (#2, h200x2 as in models.yaml),
+# nemoexl3-3p12 (#6), nemoexl3-2p12 (#7) and muse15ora-1p9or (#14) (TabbyAPI EXL3 on one H200: 12 x TABBY_CTX 81,920, see _om).
+# om-index's terms (_om, direct setup without Pi, 3 attempts, JOB_TIMEOUT 24h, private OpenEvals/aa-omniscience-results);
+# submitted right after om-index.
+SUITES["om-index2"] = dict(SUITES["om-index"], rows=[(k, _om(k, s), 1) for k, s, _ in models.rows(
+    "nemoflash-mxfp4", "nemoexl3-3p12", "nemoexl3-2p12", "muse15ora-1p9or")])
 # Specs deferred by queue key (spec "defer": they launch only onto GPUs that no other spec waits for, like deferred_low.json rows),
 # with the reason. 2026-12-31 ~04:40: Gemma 4 26B-A4B UD-Q4_K_XL's DeepSWE attempts 2-3 (cov3a). Its attempt 1 sat at 0 of 69
 # scored and both Gemma 4 31B quants score ~0 on DeepSWE; user 12-30 ~22:30: "I'm pretty sure Gemma 4 is just bad at DeepSWE so I
@@ -2312,6 +2326,27 @@ SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].repl
 # DeepSWE so I wouldn't waste another run on it"): DeepSWE attempt 1 only; its attempts 2-3 (cov3a) are deferred.
 DEFER_KEYS = {f"rep{_a}cov3-deepswe-pi__{_k}-{_i}": "Gemma 4 bad at DeepSWE: user 2026-12-30 ~22:30"
               for _k in ("gemma426-q4kxl", "gemma426qat-q4kxl") for _a in (2, 3) for _i in (1, 2, 3, 4)}
+# Priority (user, 2027-01-01 ~11:30: "Cascade 3, Dory 2 and Qwen4 Ora 3.5bpw. Are all higher priority than Ornith 1.5, Bonsai 2.5,
+# MiniCPM5, SparkX 26 and Ling3T."): in every suite that holds both, the PRIO_0101_ROWS move up to just before the first SPR_ROWS
+# row (the cov3a / cov3b repeats and TB 4.1); every other row keeps its place. Their attempt-1 suites (c3g / dory / o35, tier
+# "nfg") already come before every pending spr spec; across suites of one tier the operator sets the rest live (queue_control.py
+# priority).
+PRIO_0101_ROWS = ("cascade3-lfq4kxl", "dory2-4b-bf16-loop4", "qwen4ora-3p5")
+
+
+def _prio_first(rows: list, first: tuple, before: tuple) -> list:
+    keys = [r[0] for r in rows]
+    if not (set(keys) & set(first) and set(keys) & set(before)):
+        return rows
+    up = [r for r in rows if r[0] in first]
+    rest = [r for r in rows if r[0] not in first]
+    i = next(n for n, r in enumerate(rest) if r[0] in before)
+    return rest[:i] + up + rest[i:]
+
+
+for _s, _c in list(SUITES.items()):
+    if "rows" in _c:
+        SUITES[_s] = dict(_c, rows=_prio_first(_c["rows"], PRIO_0101_ROWS, SPR_ROWS))
 for _s, _c in list(SUITES.items()):
     _r = _c.get("rows", ROWS)
     if any(k.startswith(LAST_ROWS) for k, _, _ in _r):

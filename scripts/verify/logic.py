@@ -519,8 +519,8 @@ def concurrency_verdict(env: dict, model_env: dict | None = None, queue: str = "
         return PASS, f"N_CONCURRENT={got}: one-GPU AutomationBench row keeps its server slots"
     if card is not None and str(got) == str(card) and env.get("BENCHMARK") != "automationbench":
         return PASS, f"N_CONCURRENT={got} as set for this row in models.yaml"
-    if queue.split("__")[0] == R.OM_INDEX_SUITE and str(env.get("BENCHMARK") or "") == "omniscience" \
-            and str(got) == R.OM_INDEX_SLOTS["llama.cpp" if env.get("GGUF_REPO") else "vllm"]:
+    if queue.split("__")[0] in R.OM_INDEX_SUITES and str(env.get("BENCHMARK") or "") == "omniscience" \
+            and str(got) == R.OM_INDEX_SLOTS["llama.cpp" if env.get("GGUF_REPO") else "tabbyapi" if env.get("EXL3_MODEL") else "vllm"]:
         return PASS, f"N_CONCURRENT={got}: om-index diagnostic slots (user approval 2026-12-31)"
     prov = env.get("PROVIDER")
     if str(env.get("JOB_FLAVOR") or "").startswith("cpu") and prov in R.API_PROVIDER_SLOTS \
