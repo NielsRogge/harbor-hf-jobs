@@ -51,7 +51,9 @@ class AbApiTest(unittest.TestCase):
         n = 0
         for name, cfg in q.SUITES.items():
             # TB 4.1 attempts 1-3 also run on primeintellect (user, 2026-12-30 ~09:55 UTC; tests/test_api_tb41_top.py)
-            if name in ("ab-pi-api", "ab-pi-rep2", "ab-pi-rep3", "apitop-tb41-pi", "rep2apitop-tb41-pi", "rep3apitop-tb41-pi"):
+            # and so do their output-cap reruns (capfix-tb41-api-a<n>, user 2027-01-01; tests/test_tb41_capfix.py)
+            if name in ("ab-pi-api", "ab-pi-rep2", "ab-pi-rep3", "apitop-tb41-pi", "rep2apitop-tb41-pi", "rep3apitop-tb41-pi",
+                        *q.CAPFIX_TB41_API):
                 continue
             for k, s, _ in cfg.get("rows", []):
                 if k == "api-dsf-max":
