@@ -10,6 +10,8 @@ from scripts.verify import logic as L
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRST = ("hle-pilot", "hle-index", "hle-index2")
+MUSE = ("muse15ora-2p5v2", "muse15gsq-iq3s", "muse15ac-gsqiq2xxss")
+B13681 = {"LLAMA_BUILD_REPO": "OpenEvals/llama-cpp-b13681-build", "LLAMA_BUILD_FILE": "llama-server-b13681-1d113fe-sm80-90-120.tgz"}
 
 
 def env(s):
@@ -27,18 +29,40 @@ class HleRepTest(unittest.TestCase):
     def test_rows_copy_attempt_one(self):
         first = {k: env(s) for suite in FIRST for k, s, _ in q.SUITES[suite]["rows"]}
         self.assertEqual(len(first), 26)
-        self.assertTrue(set(q.HLE_REP_HELD) <= set(first))
+        first.update({k: env(s) for k, s, _ in q.SUITES["hle-index-fix"]["rows"]})
         for a in (2, 3):
             c = q.SUITES[f"hle-rep{a}"]
             self.assertEqual(c["env"], q.SUITES["hle-index"]["env"])
             self.assertTrue(c["diagnostic"] and not c["priority"] and not c.get("defer"))
             self.assertTrue(L.is_diagnostic(f"hle-rep{a}"))
             rows = {k: env(s) for k, s, _ in c["rows"]}
-            self.assertEqual(set(rows), set(first) - set(q.HLE_REP_HELD))
+            self.assertEqual(set(rows), set(first))
             self.assertTrue(all(n == 1 for _, _, n in c["rows"]))
             for k, e in rows.items():
                 self.assertEqual(e.pop("HLE_ATTEMPT"), str(a), k)
                 self.assertEqual(e, first[k], k)
+
+    def test_muse_rows_take_a_newer_build_for_hle_only(self):
+        self.assertEqual(q.HLE_MUSE_ROWS, MUSE)
+        fix = {k: env(s) for k, s, _ in q.SUITES["hle-index-fix"]["rows"]}
+        idx = {k: env(s) for k, s, _ in q.SUITES["hle-index"]["rows"]}
+        self.assertEqual(sorted(fix), sorted(MUSE))
+        self.assertEqual(q.SUITES["hle-index-fix"]["env"], q.SUITES["hle-index"]["env"])
+        self.assertTrue(q.SUITES["hle-index-fix"]["diagnostic"] and not q.SUITES["hle-index-fix"]["priority"])
+        for k, e in fix.items():
+            self.assertFalse(set(B13681) & set(idx[k]), k)  # attempt 1 ran the image's llama.cpp
+            self.assertEqual(e, dict(idx[k], **B13681), k)
+            self.assertNotIn("HLE_NO_IMAGES", e, k)  # images stay on
+            self.assertIn("GGUF_MMPROJ", e, k)
+        for k, s, _ in q.SUITES["hle-rep2"]["rows"]:
+            self.assertEqual(k in MUSE, "LLAMA_BUILD_FILE=llama-server-b13681" in s and "hy41acu" not in k, k)
+        # their other benchmarks keep the image
+        for suite, c in q.SUITES.items():
+            if suite.startswith("hle-"):
+                continue
+            for k, s, _ in c.get("rows", []):
+                if k in MUSE:
+                    self.assertNotIn("llama-cpp-b13681-build", s, (suite, k))
 
     def test_flavors(self):
         for k, s, _ in q.SUITES["hle-rep2"]["rows"]:
