@@ -90,6 +90,11 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **AutomationBench pass rates**: stay out of git and logs until the user says otherwise.
 - Decided 2026-12-30 ~22:15: **TB 4.1 has 3 attempts for every row shown by default** (user: "Yes, queue it all"; rule in
   docs/LEADERBOARD_RULES.md section 1, PR #389). Rows deferred by the low-score rule stay excluded.
+- Decided 2027-01-01 ~14:05 (user: "Just set a score of 0 for those small models, no point in running them on the entire DeepSWE
+  if you think they'll end up with 0"; ~14:10: "Do the same for Bonsai 2.5 if it's at 0%"): **minicpm5-q4km, sparkx26-q4km and
+  ling3t-q6k's DeepSWE is stopped and scored 0 for the tasks left** (docs/LEADERBOARD_RULES.md section 8). Their DeepSWE keys
+  are on the stop list for good (ACK fdf75d78) and in OFF_KEYS; the running attempt-1 parts were cancelled ~14:20. Bonsai 2.5
+  (bonsai25-q20) had 26 of 112 passed, so it continues.
 - Decided 2027-01-01 (user: "keep both NemoChonk rows"): **nemoexl3-2p12 and nemogsq-iq2xxs-max stay**, though tied at almost the
   same size. Both are in `keep_rule.EXCEPTIONS`.
 - **Omniscience in the index**: the user may include it ("potentially include it in the index", 2027-01-01 ~11:30); not decided. Its
