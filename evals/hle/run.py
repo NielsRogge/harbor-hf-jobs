@@ -151,8 +151,8 @@ def retry(fn, tries: int, label: str) -> dict:
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"[:300]
             print(f"retry {i + 1}/{tries} {label}: {err}", flush=True)
-            if getattr(e, "status_code", None) in (400, 401, 402, 403, 404, 413, 422) and i >= 1:
-                break
+            if isinstance(e, TimeoutError) or (getattr(e, "status_code", None) in (400, 401, 402, 403, 404, 413, 422) and i >= 1):
+                break  # an answer that took --max-seconds would take as long again
             time.sleep(min(90, 3 * 2 ** i))
     return {"error": err}
 
@@ -170,7 +170,8 @@ def summarize(qs: list[dict], recs: dict[str, dict]) -> dict:
     rows = [{"partition": q["partition"], "image": bool(q["image"]), **recs[q["id"]]} for q in qs if "correct" in recs.get(q["id"], {})]
     usage = [r.get("usage") or {} for r in rows]
     return {"questions": len(qs), "graded": len(rows), "missing": len(qs) - len(rows),
-            "truncated": sum(r["finish_reason"] == "length" for r in rows), "empty": sum(not r["response"] for r in rows),
+            "truncated": sum(r.get("finish_reason") == "length" for r in rows), "empty": sum(r.get("response") == "" for r in rows),
+            "not_sent": sum(bool(r.get("not_sent")) for r in rows),
             "input_tokens": sum(u.get("prompt_tokens") or 0 for u in usage),
             "output_tokens": sum(u.get("completion_tokens") or 0 for u in usage),
             "overall": rate(rows), "image": rate([r for r in rows if r["image"]]), "text": rate([r for r in rows if not r["image"]]),
@@ -203,6 +204,7 @@ def main() -> None:
     p.add_argument("--concurrency", type=int, default=32)
     p.add_argument("--max-tokens", type=int, default=131072)
     p.add_argument("--max-seconds", type=int, default=7200, help="per answer")
+    p.add_argument("--no-images", action="store_true", help="a model that cannot read images: its image questions are not sent and count as wrong")
     p.add_argument("--tries", type=int, default=8)
     p.add_argument("--judge", default="openai/gpt-oss-120b:cerebras")
     p.add_argument("--save-seconds", type=int, default=600)
@@ -226,10 +228,12 @@ def main() -> None:
     todo = [q for q in qs if q["id"] not in recs]
     print(f"Tasks: {len(qs)} in {DATASET}\n{len(qs) - len(todo)} done, {len(todo)} to go", flush=True)
     meta = {"benchmark": "hle-diamond", "model": args.model, "provider": args.provider, "effort": args.effort,
-            "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens}
+            "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens, "no_images": args.no_images}
     cl, judge_cl, last = client(args.base_url), client(ROUTER), time.time()
 
     def one(q: dict) -> dict:
+        if args.no_images and q["image"]:
+            return {"id": q["id"], "correct": False, "not_sent": "no image input"}
         msgs = messages(q)
         r = retry(lambda: ask(cl, args, msgs), args.tries, q["id"])
         if r.get("error", "").startswith("ValueError: empty answer"):  # it never answers this one: wrong
