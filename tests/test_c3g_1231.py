@@ -120,7 +120,7 @@ class C3gSuitesTest(unittest.TestCase):
 class C3gBoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("c3g-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["c3g-tb21-pi"], {"glm53f-q2kxl"})  # TB 2.1 published 2027-01-01 12:38
+        self.assertEqual(runs.SUITE_ROWS["c3g-tb21-pi"], {"glm53f-q2kxl", "cascade3-lfq4kxl"})  # DeepSWE rows 2027-01-01 21:38
         self.assertIn("c3g-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", GLM, f"c3g-tb21-pi-{GLM}")[:2],
                          [f"c3g-tb21-pi-{GLM}", f"c3g-tb21-pi-{GLM}-fix"])
