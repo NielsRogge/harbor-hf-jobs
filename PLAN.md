@@ -95,6 +95,10 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
   ling3t-q6k's DeepSWE is stopped and scored 0 for the tasks left** (docs/LEADERBOARD_RULES.md section 8). Their DeepSWE keys
   are on the stop list for good (ACK fdf75d78) and in OFF_KEYS; the running attempt-1 parts were cancelled ~14:20. Bonsai 2.5
   (bonsai25-q20) had 26 of 112 passed, so it continues.
+- Decided 2027-01-01 ~16:40 (user: "yes, set Dory 2's DeepSWE to 0 too"): **dory2-4b-bf16-loop4's DeepSWE is stopped and scored 0
+  for the tasks left**, as the three rows above (0 of 47 graded passed). Its 12 DeepSWE keys (dory / rep2cov3 / rep3cov3, parts
+  1-4) are on the stop list for good (ACK 5dd9e378) and in OFF_KEYS; its 8 running attempt-1 and attempt-2 parts were cancelled
+  ~17:25. Its TB 2.1, AutomationBench and TB 4.1 continue.
 - Decided 2027-01-01 (user: "keep both NemoChonk rows"): **nemoexl3-2p12 and nemogsq-iq2xxs-max stay**, though tied at almost the
   same size. Both are in `keep_rule.EXCEPTIONS`.
 - **Omniscience in the index**: the user may include it ("potentially include it in the index", 2027-01-01 ~11:30); not decided. Its

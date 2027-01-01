@@ -191,7 +191,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   DeepSWE score is over all 113 tasks (0.9, 0.9 and 0.0), it counts as complete (the 110-task minimum is waived:
   `rank_exception`), its run-to-run interval has zero width (a score set by decision), and the DeepSWE board shows a row
   note (`scripts/space_ds_zero_note.py`). Their TB 2.1, AutomationBench and TB 4.1 runs continue; they are ranked once those
-  are complete. Ternary Bonsai 2.5 27B Q2_0 was not stopped (26 of 112 passed).
+  are complete. Ternary Bonsai 2.5 27B Q2_0 was not stopped (26 of 112 passed). Added since (user 2027-01-01 ~16:40: "yes,
+  set Dory 2's DeepSWE to 0 too"): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, stopped at 0 of 47 graded tasks passed
+  (DeepSWE 0.0), the same way.
 - **Three attempts for every shown row** (user 2026-12-30 ~22:15, "Yes, queue it all", PR #389): every row shown by
   default gets 3 attempts on DeepSWE, TB 2.1, AutomationBench and TB 4.1, at its top effort. Rows deferred by the
   low-score rule above stay excluded.

@@ -104,7 +104,10 @@ class DorySuitesTest(unittest.TestCase):
 class DoryBoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("dory-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        self.assertEqual(runs.SUITE_ROWS["dory-tb21-pi"], set())  # on the board once a check publishes it
+        # DeepSWE set to 0 by the user (2027-01-01 ~16:40), so its DeepSWE row is complete by that rule: listed now (the TB 2.1
+        # board filter keeps the TB 2.1 row off until dory-tb21-pi ends)
+        self.assertEqual(runs.SUITE_ROWS["dory-tb21-pi"], {ROW})
+        self.assertIn(ROW, runs.DEEPSWE_UNGRADED_AS_FAILED)
         self.assertIn("dory-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         self.assertEqual(runs.first_attempt_runs("tb21", ROW, f"dory-tb21-pi-{ROW}")[:2],
                          [f"dory-tb21-pi-{ROW}", f"dory-tb21-pi-{ROW}-fix"])
