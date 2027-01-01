@@ -73,6 +73,27 @@ class ApiTb41TopTest(unittest.TestCase):
                          "tb41-pv-api-qwen4-xhigh2-fix")
         self.assertEqual(runs.BOARDS["tb41"]["repeats"]("api-dsf-max", 2), "rep2-tb41-pi-api-dsf-max")
 
+    def test_inkling_api_attempt3(self):
+        # user 2027-01-01 ~12:15: "run Inkling attempt 3 only" (cap $60): same spec as attempts 1-2, read as attempt 3
+        s = "rep3apiink-tb41-pi"
+        cfg = q.SUITES[s]
+        self.assertEqual(cfg["rows"], [r for r in q.SUITES["tb41-pv"]["rows"] if r[0] == "api-inkling"])
+        self.assertEqual(cfg["rows"], [r for r in q.SUITES["tb41-pv2"]["rows"] if r[0] == "api-inkling"])
+        e = env_of(s, "api-inkling")
+        self.assertEqual((e["PROVIDER"], e["N_CONCURRENT"]), ("primeintellect", "16"))
+        self.assertNotIn("REASONING_EFFORT", e)
+        self.assertNotIn("JOB_FLAVOR", e)
+        env = q.parse_settings(cfg["env"])
+        self.assertEqual((env["JOB_TIMEOUT"], env["AGENT"], env["TRACES_REPO"]),
+                         ("24h", "pi", "OpenEvals/terminal-bench-harbor-traces"))
+        self.assertEqual(cfg["subset"], "terminal-bench-4.1-50.txt")
+        self.assertFalse(cfg.get("fix") or cfg.get("priority"))
+        names = [n for _, _, _, n, _ in plan_parts(s, cfg, tasks=["t"])]
+        self.assertEqual(names, ["rep3-tb41-pi-api-inkling"])
+        self.assertEqual(runs.BOARDS["tb41"]["repeats"]("api-inkling", 3), names[0])
+        self.assertEqual((logic.attempt_of(s), logic.bench_of_name(s)), (3, "tb41"))
+        self.assertTrue(logic.top30_exception(s, "api-inkling", []))
+
     def test_verify_exceptions(self):
         self.assertIn("api-glm54", rules.TOP30_EXCEPTIONS["rep2apitop-tb41-pi"])
         self.assertNotIn("api-inkling-xhigh", rules.TOP30_EXCEPTIONS["rep3apitop-tb41-pi"])
