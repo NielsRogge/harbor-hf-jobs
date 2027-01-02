@@ -59,8 +59,8 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **Stop list**: the entry `rep2cov3-tb41-pi__nanb43-bf16v` is in `OFF_KEYS` and out of the live queue, so it can be removed.
 - **Stale result file**: `results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json` lacks vulture-persistent-analysis-cache (0.0 in the run
   archive), which lifts that row's index by about 0.05.
-- **MLX** (`mlx-qwen4-oq4h`, off every board): the full TB 2.1 run stopped with 47 of 89 tasks left; `--resume` continues it at the
-  next Mac booking ([docs/MLX_RESULTS.md](docs/MLX_RESULTS.md)).
+- **MLX** (`mlx-qwen4-oq4h`, off every board): the full TB 2.1 run is complete (89/89 scored). Whether MLX rows go on the
+  boards is the user's decision ([docs/MLX_RESULTS.md](docs/MLX_RESULTS.md)).
 
 ## Who does what
 
