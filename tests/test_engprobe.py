@@ -30,7 +30,8 @@ class EngineProbeSuiteTest(unittest.TestCase):
             engine = "BASALT" if key.startswith("basalt") else "STRATA"
             self.assertIn("--concurrency 1,4", env[f"{engine}_PREBENCH_ARGS"])
         # a probe only: no other suite runs these rows
-        others = [s for s, c in SUITES.items() if s != "engprobe-tb21"
+        self.assertEqual(SUITES["engprobe-tb21r2"], SUITES["engprobe-tb21"])  # the rerun after the relay-host fix
+        others = [s for s, c in SUITES.items() if s not in ("engprobe-tb21", "engprobe-tb21r2")
                   and any(r[0] in ("basalt-muse15-stq3p50", "strata-qwen4-balanced") for r in c.get("rows", []))]
         self.assertEqual(others, [])
 
@@ -40,6 +41,7 @@ class EngineProbeSuiteTest(unittest.TestCase):
         for key in ("basalt-muse15-stq3p50", "strata-qwen4-balanced"):
             self.assertEqual(models.board(key), {})
         self.assertNotIn("engprobe-tb21", runs.SUITE_ROWS)
+        self.assertNotIn("engprobe-tb21r2", runs.SUITE_ROWS)
         self.assertFalse(any("engprobe" in s for b in runs.BOARDS.values() for s in b.get("suites", ())))
 
     def test_pinned_engines_and_files(self):
