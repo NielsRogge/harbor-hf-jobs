@@ -2,6 +2,7 @@
 
     python -m harbor_hf.mlx_run probe  --row mlx-qwen4-4bit [--bench-only]
     python -m harbor_hf.mlx_run run    --row mlx-qwen4-4bit --suite tb21 [--tasks a,b] [--resume] [--keep-server]
+    python -m harbor_hf.mlx_run run    --row mlx-qwen4-oq4h --suite ab [--limit N] [--resume]   # AutomationBench
     python -m harbor_hf.mlx_run status [--row KEY]
     python -m harbor_hf.mlx_run stop   [--row KEY]
 
@@ -19,6 +20,10 @@ after MLX_IDLE_MINUTES anyway).
 Code: the run uses this checkout as it is; GIT_REF (optional) must equal HEAD, and tracked files must be clean.
 Resume: runs are recorded in MLX_STATE_DIR (default ~/.cache/harbor-mlx); --resume reruns only the tasks without a
 reward in the earlier runs of the same row and suite (harbor_hf.run RESUME_FROM) with the same TASKS.
+
+AutomationBench (--suite ab) uses no sandboxes: evals/api/local.py runs Pi here, with only the benchmark's own simulated
+tools, through one relay.py on this machine's loopback. Its run continues in the same results folder; finished tasks are
+kept in MLX_STATE_DIR (they hold benchmark data: never commit or publish them).
 """
 from __future__ import annotations
 
@@ -28,6 +33,7 @@ import os
 import random
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -40,6 +46,7 @@ from harbor_hf import mlx
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SERVE_SCRIPT = REPO_ROOT / "scripts" / "mlx" / "serve_mlx.sh"
 REMOTE_SCRIPT = "mlx-evals/serve_mlx.sh"  # relative to the remote home
+PI_VERSION = "1.10.0"  # AutomationBench only, as evals/api/local.py (the sandboxes' Pi: harbor_hf/run.py)
 
 
 def state_dir() -> Path:
@@ -292,9 +299,11 @@ def group_alive(pgid: int) -> bool:
 
 def stop_group(proc: subprocess.Popen, grace: float = 120, term_grace: float = 15) -> None:
     """End harbor_hf.run and everything it started. A signal to harbor_hf.run alone leaves Harbor (its grandchild,
-    through uvx) running, which goes on launching sandboxes. SIGINT first, so Harbor stops its sandboxes itself."""
+    through uvx) running, which goes on launching sandboxes. SIGINT first, so Harbor stops its sandboxes itself
+    (grace 0: no SIGINT)."""
     pgid = proc.pid  # start_new_session: the leader of its own group
-    for sig, wait in ((signal.SIGINT, grace), (signal.SIGTERM, term_grace), (signal.SIGKILL, 5)):
+    steps = ((signal.SIGINT, grace), (signal.SIGTERM, term_grace), (signal.SIGKILL, 5))
+    for sig, wait in steps if grace else steps[1:]:
         try:
             os.killpg(pgid, sig)
         except ProcessLookupError:
@@ -349,6 +358,96 @@ def run_harbor(key: str, suite: str, local_port: int, name: str, tasks: str | No
         cancel_leftover_sandboxes(name)
 
 
+# ------------------------------------------------------------------------------------------ AutomationBench
+
+def ensure_pi(version: str) -> Path:
+    """The folder of a private copy of Pi (the GPU jobs' version), installed in MLX_STATE_DIR on first use. local.py
+    would otherwise install it system-wide, which is fine in a job's container but not on a shared machine."""
+    prefix = state_dir() / f"pi-{version}"
+    bin_dir = prefix / "node_modules" / ".bin"
+    if not (bin_dir / "pi").exists():
+        log(f"installing Pi {version} in {prefix}")
+        prefix.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["npm", "install", "--prefix", str(prefix), "--no-fund", "--no-audit", "--ignore-scripts",
+                        f"@earendil-works/pi-coding-agent@{version}"], check=True, stdout=subprocess.DEVNULL)
+    return bin_dir
+
+
+class Relay:
+    """relay.py on this machine's loopback, in front of the SSH forward: one for the whole AutomationBench run. Pi needs
+    it here as in the sandboxes: it passes the effort and the earlier reasoning on in the fields MLX servers read, and it
+    keeps the HF token, which Pi sends as its API key, from reaching the Mac."""
+
+    def __init__(self, upstream: str, model: str, stats: Path):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.upstream, self.model, self.stats, self.proc = upstream, model, stats, None
+
+    def __enter__(self):
+        token = self.stats.with_suffix(".token")
+        token.write_text("none")  # relay.py deletes it
+        env = {k: v for k, v in os.environ.items() if k != "HF_TOKEN"}
+        self.proc = subprocess.Popen([sys.executable, str(REPO_ROOT / "harbor_hf" / "relay.py"), str(self.port),
+                                      self.upstream, self.model, "", str(token)], start_new_session=True,
+                                     env={**env, "HF_RELAY_MLX": "1", "HF_RELAY_STATS": str(self.stats)})
+        for _ in range(100):
+            if self.proc.poll() is not None:
+                break
+            try:
+                socket.create_connection(("127.0.0.1", self.port), 1).close()
+                return self
+            except OSError:
+                time.sleep(0.1)
+        self.__exit__()
+        raise SystemExit("the model relay did not start")
+
+    def __exit__(self, *exc):
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+
+
+def run_automationbench(key: str, local_port: int, name: str, limit: int | None) -> int:
+    env = dict(os.environ)
+    env.update(mlx.run_env(key, "ab", local_port, env))
+    repo = env["TRACES_REPO"]
+    log(f"results: {repo} ({mlx.check_traces_repo(repo, _api())})")
+    # A folder per run: run.py reads back <domain>.json exports it finds there, which must not be another run's.
+    work = state_dir() / "automationbench" / (name + (f"__limit{limit}" if limit else ""))
+    work.mkdir(parents=True, exist_ok=True)
+    for k in ("TASKS", "LIMIT"):
+        env.pop(k, None)
+    env.update({"JOB_NAME": name, "GIT_REF": check_code(), "PYTHONPATH": str(REPO_ROOT), "AB_WORKDIR": str(work),
+                "AB_PI_CHECKPOINT": str(work / "tasks"),
+                "PATH": f"{ensure_pi(env.get('PI_VERSION') or PI_VERSION)}{os.pathsep}{env['PATH']}"})
+    if limit:
+        env["LIMIT"] = str(limit)
+    stopping = threading.Event()
+
+    def on_signal(sig, _frame):
+        log(f"signal {sig}: stopping AutomationBench (finished tasks are kept for --resume)")
+        stopping.set()
+
+    old = {s: signal.signal(s, on_signal) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        with Relay(env["MODEL_RELAY_UPSTREAM"], env["MODEL_ID"], work / "relay-stats.json") as relay:
+            env["MODEL_BASE_URL"] = f"http://127.0.0.1:{relay.port}/v1"
+            done = len(list((work / "tasks").glob("*.json")))
+            log(f"AutomationBench on {key}: {repo}/{work.name}" + (f" ({done} finished tasks kept)" if done else ""))
+            proc = subprocess.Popen([sys.executable, str(REPO_ROOT / "evals" / "api" / "local.py")], cwd=REPO_ROOT,
+                                    env=env, start_new_session=True)
+            try:
+                while proc.poll() is None and not stopping.is_set():
+                    time.sleep(0.5)
+            finally:
+                stop_group(proc, grace=0)  # SIGTERM at once: nothing to wait for, and no half-done task gets graded
+            return 130 if stopping.is_set() else proc.returncode
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+
+
 def _api():
     from huggingface_hub import HfApi
 
@@ -385,7 +484,36 @@ def write_pid() -> Path:
 
 # ------------------------------------------------------------------------------------------ commands
 
+def cmd_ab(a) -> int:
+    """AutomationBench: one results folder per row, continued by --resume."""
+    if a.tasks:
+        raise SystemExit("AutomationBench runs its fixed subset: --limit N (tasks per domain) for a short test, not --tasks")
+    suite = f"ab-limit{a.limit}" if a.limit else "ab"
+    started = bool(load_record(a.row, suite)["jobs"])
+    if a.resume and not started:
+        raise SystemExit(f"nothing to resume: no earlier run of {a.row} {suite} in {record(a.row, suite)}")
+    if started and not a.resume:
+        raise SystemExit(f"{a.row} {suite} was started before: --resume continues it (or returns at once if it is done)")
+    check_code()
+    check_token()
+    check_template(a.row)
+    name = f"ab-pi-mac-{a.row}"
+    pid = write_pid()
+    try:
+        with Session(a.row, a.keep_server) as s:
+            save_record(a.row, suite, {"jobs": [name], "tasks": None})
+            status = run_automationbench(a.row, s.local, name, a.limit)
+    finally:
+        pid.unlink(missing_ok=True)
+    log(f"done: exit {status}" + ("" if status == 0 else "; continue with --resume"))
+    return status
+
+
 def cmd_run(a) -> int:
+    if a.suite == "ab":
+        return cmd_ab(a)
+    if a.limit:
+        raise SystemExit("--limit is for AutomationBench (ab); use --tasks")
     check_code()
     check_token()
     check_template(a.row)
@@ -493,6 +621,7 @@ def main(argv=None) -> int:
     r.add_argument("--row", required=True)
     r.add_argument("--suite", default="tb21", choices=sorted(mlx.SUITES))
     r.add_argument("--tasks", help="comma list (default: the profile's, all tasks)")
+    r.add_argument("--limit", type=int, help="ab only: this many tasks per domain (a short test, in its own folder)")
     r.add_argument("--resume", action="store_true")
     r.add_argument("--keep-server", action="store_true")
     p = sub.add_parser("probe")

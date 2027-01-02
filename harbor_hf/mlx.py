@@ -54,6 +54,9 @@ SUITES = {
              "TRACES_REPO": "OpenEvals/terminal-bench-harbor-traces"},
     "deepswe": {"BENCHMARK": "deep-swe", "TIMEOUT_MULTIPLIER": "2.5", "N_ATTEMPTS": "1",
                 "TRACES_REPO": "OpenEvals/deep-swe-harbor-traces"},
+    # AutomationBench (the index's 300 tasks) has no sandboxes and no Harbor: evals/api/local.py runs Pi on the runner
+    # machine, as the GPU jobs do on theirs (queue_suites ab-pi-*: same subset, step cap and output cap).
+    "ab": {"BENCHMARK": "automationbench", "TRACES_REPO": "OpenEvals/automationbench-local-results"},
 }
 
 
@@ -186,6 +189,8 @@ def run_env(key: str, suite: str, local_port: int, env: dict | None = None) -> d
     for k in ("TRACES_REPO", "TIMEOUT_MULTIPLIER", "N_ATTEMPTS", "PI_CONTEXT_WINDOW"):
         if env.get(k):
             out[k] = env[k]
+    if suite == "ab":  # what was served, for the run's summary.json
+        out.update({"MLX_MODEL": cfg.model, "MLX_REVISION": cfg.revision, "MLX_SERVER": cfg.server})
     return out
 
 

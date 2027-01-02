@@ -59,8 +59,6 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - **Stop list**: the entry `rep2cov3-tb41-pi__nanb43-bf16v` is in `OFF_KEYS` and out of the live queue, so it can be removed.
 - **Stale result file**: `results/rep3-deepswe-pi-qwen4ud35-iq3s-1.json` lacks vulture-persistent-analysis-cache (0.0 in the run
   archive), which lifts that row's index by about 0.05.
-- **MLX** (`mlx-qwen4-oq4h`, off every board): the full TB 2.1 run is complete (89/89 scored). Whether MLX rows go on the
-  boards is the user's decision ([docs/MLX_RESULTS.md](docs/MLX_RESULTS.md)).
 
 ## Who does what
 
@@ -74,6 +72,9 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 
 ## Open decisions waiting for the user
 
+- **MLX on the boards** (`mlx-qwen4-oq4h`, off every board): TB 2.1 is complete; the index also needs its DeepSWE (113 tasks)
+  and AutomationBench, each in a Mac booking ([docs/MLX.md](docs/MLX.md)). The keep rule would probably hide the row (35.2 GB,
+  against 24.5 GB for the smallest kept Qwen4) unless the user makes an exception.
 - Decided 2026-12-31 ~08:15 / ~08:20: **index v0.3 launched** (user: "Launch v0.3 now, hide Gemma IQ3_XXS, cancel the job";
   "Hide the old Ora row and drop NemoChonk Q4"). Sabi-Noema Q8_0 stays at 2 AutomationBench attempts until its attempt 3 is
   300/300.

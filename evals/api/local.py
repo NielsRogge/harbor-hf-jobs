@@ -58,7 +58,8 @@ def load_api_run() -> types.ModuleType:
 def served_model() -> dict:
     """What the job serves, for summary.json."""
     keys = ("GGUF_REPO", "GGUF_QUANT", "VLLM_MODEL", "VLLM_REVISION", "EXL3_MODEL", "LLAMA_CHAT_TEMPLATE", "EXL3_TEMPLATE",
-            "VLLM_TOOL_PARSER", "LLAMA_CTX", "VLLM_MAX_LEN", "TABBY_CTX", "N_CONCURRENT", "REASONING_HISTORY")
+            "VLLM_TOOL_PARSER", "LLAMA_CTX", "VLLM_MAX_LEN", "TABBY_CTX", "N_CONCURRENT", "REASONING_HISTORY",
+            "MLX_MODEL", "MLX_REVISION", "MLX_SERVER")
     return {k.lower(): os.environ[k] for k in keys if os.environ.get(k)}
 
 

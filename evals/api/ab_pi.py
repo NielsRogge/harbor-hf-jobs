@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -318,6 +319,35 @@ def run_task(row: dict, opts) -> dict:
     return out
 
 
+class Checkpoint:
+    """AB_PI_CHECKPOINT=<folder>: each finished task is saved there and not run again by a restarted run with the same
+    settings. For a run that stops and resumes (harbor_hf/mlx_run.py: a Mac's booking ends): without it a domain's 50
+    tasks start over, as only complete domains are kept. Off when unset."""
+
+    def __init__(self, folder: str | None, settings: dict):
+        self.dir, self.settings = Path(folder) if folder else None, settings
+        if self.dir:
+            self.dir.mkdir(parents=True, exist_ok=True)
+
+    def path(self, name: str) -> Path:
+        return self.dir / f"{name.replace('/', '_')}.json"
+
+    def load(self, name: str) -> dict | None:
+        if not self.dir or not self.path(name).exists():
+            return None
+        saved = json.loads(self.path(name).read_text())
+        return saved["task"] if saved["settings"] == self.settings else None
+
+    def save(self, task: dict) -> None:
+        # Only a task the model ended, or that reached the step cap. Any other ending may be the stop itself (Pi killed in
+        # mid-task) or a server that went away: it counts in this run as before, but a restart runs it again.
+        if not self.dir or not (task["step_cap"] or (task["stop_reasons"] or [None])[-1] in ("stop", "length")):
+            return
+        tmp = self.path(task["name"]).with_suffix(".tmp")
+        tmp.write_text(json.dumps({"settings": self.settings, "task": task}))
+        tmp.replace(self.path(task["name"]))
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", required=True)
@@ -372,10 +402,21 @@ def main(argv=None) -> None:
           f"{a.base_url}, context {models['providers'][PROVIDER]['models'][0]['contextWindow']}, "
           f"tool output cap {opts.bridge.cap}" + (", string arguments restored" if opts.string_args else ""), flush=True)
     t0, lock, done = time.time(), threading.Lock(), []
+    checkpoint = Checkpoint(e.get("AB_PI_CHECKPOINT"), {
+        "model": a.model, "effort": a.reasoning_effort, "max_steps": a.max_steps, "tool_output_cap": opts.bridge.cap,
+        "string_args": opts.string_args, "pi_settings": settings, "pi_model": models["providers"][PROVIDER]["models"][0],
+        "benchmark_version": _read_benchmark_version()})
+    if checkpoint.dir:
+        # verifiers' Environment handles SIGTERM with an exit that waits for the running tasks: their Pi, killed by the same
+        # stop, would get a nudge and go on, and the disturbed task would be saved. End at once instead.
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
     def one(row):
         try:
-            r = run_task(row, opts)
+            r = checkpoint.load(name(row))
+            if r is None:
+                r = run_task(row, opts)
+                checkpoint.save(r)
         except Exception as ex:  # noqa: BLE001 - the task is left out: the domain then counts as incomplete
             print(f"{name(row)}: harness error {type(ex).__name__}: {ex}", flush=True)
             return None

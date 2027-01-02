@@ -33,6 +33,34 @@ def assistant(content, stop, usage=None, **kw):
 CALL = {"type": "toolCall", "id": "c1", "name": "api_fetch", "arguments": {"method": "GET", "url": "https://x/y"}}
 
 
+class CheckpointTest(unittest.TestCase):
+    def test_finished_tasks_only_and_same_settings(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            c = ab_pi.Checkpoint(d + "/tasks", {"model": "m", "effort": "xhigh"})
+            for name, last, cap in (("hr.done", "stop", False), ("hr.long", "length", False), ("hr.cap", "tool_calls", True),
+                                    ("hr.killed", "tool_calls", False), ("hr.aborted", "aborted", False),
+                                    ("hr.server", "error", False)):
+                c.save({"name": name, "stop_reasons": [last], "step_cap": cap})
+            c.save({"name": "hr.nothing", "stop_reasons": [], "step_cap": False})
+            kept = {p.stem for p in Path(d, "tasks").iterdir()}
+            self.assertEqual(kept, {"hr.done", "hr.long", "hr.cap"})
+            self.assertEqual(c.load("hr.done")["stop_reasons"], ["stop"])
+            self.assertIsNone(c.load("hr.killed"))
+            self.assertIsNone(ab_pi.Checkpoint(d + "/tasks", {"model": "m", "effort": "high"}).load("hr.done"))
+
+    def test_off_by_default(self):
+        c = ab_pi.Checkpoint(None, {})
+        c.save({"name": "x", "stop_reasons": ["stop"], "step_cap": False})
+        self.assertIsNone(c.load("x"))
+
+    def test_stop_is_immediate_when_resumable(self):
+        # verifiers' own SIGTERM handler waits for running tasks; the reset must come after the env that installs it.
+        src = (ROOT / "evals" / "api" / "ab_pi.py").read_text()
+        self.assertGreater(src.index("signal.signal(signal.SIGTERM, signal.SIG_DFL)"), src.index("env = AutomationBenchEnv("))
+
+
 class TranscriptTest(unittest.TestCase):
     def test_turns_tokens_and_messages(self):
         tr = ab_pi.Transcript()
