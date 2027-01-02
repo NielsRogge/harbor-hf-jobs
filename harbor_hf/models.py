@@ -47,7 +47,8 @@ EXPECTED_REASONING = {
     "GLM-5.3-Flash": "keep",  # clear_thinking defaults to false, as GLM-5.4
 }
 
-BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo"}
+BOARD_FIELDS = {"name", "label", "org", "family", "base_model", "quant", "precision", "deepswe_name", "deepswe_pi", "repo",
+                "licence"}
 
 
 class _Loader(yaml.SafeLoader):

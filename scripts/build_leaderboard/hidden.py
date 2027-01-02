@@ -70,8 +70,18 @@ BOARD[ALL]["nemo-q8"] = _NEMO_Q8
 # direction (there the larger quant is hidden): a set decision with a label of its own (REASON_LABELS).
 _GEMMA4_IQ3 = ("Lower-scoring smaller quant (TB 2.1 28.7 vs 40.9, DeepSWE 0.0) with signs of quantization damage")
 BOARD[ALL]["gemma4-iq3xxs"] = _GEMMA4_IQ3
+# Frontier API rows (user 2027-01-02 ~14:35 UTC: benchmark Claude Opus 5.6 and GPT-6.3-Astra "so they can be added to the index
+# (and not shown by default)"): proprietary models on their providers' own APIs, a reference point for the local models. Filter
+# level on every board: off the default view, back with the page's toggle, never an index rank (so they never push a local
+# model down the ranking). As every API row they also stay unticked in the charts (scripts/space_api_off.py).
+# docs/LEADERBOARD_RULES.md section 1.
+FRONTIER_API_ROWS = ("api-opus56", "api-gpt63astra")
+_FRONTIER_API = ("Frontier proprietary model on its provider's own API (user 2027-01-02): a reference point, not a local "
+                 "model; hidden by default and not ranked in the index")
+for _k in FRONTIER_API_ROWS:
+    BOARD[ALL][_k] = _FRONTIER_API
 # hidden_reason -> hidden_label for reasons that are a decision of their own (label() would not know their words)
-REASON_LABELS = {_GEMMA4_IQ3: "far below the Q4_K_XL"}
+REASON_LABELS = {_GEMMA4_IQ3: "far below the Q4_K_XL", _FRONTIER_API: "frontier API reference"}
 
 # Evidence (user 2026-12-30 ~14:58: "we could still show them (not by default) with the toggle so that people know they aren't
 # significantly better and sometimes a lot worse"): for a row index v0.3 leaves out as a tied or dropped quant, the closest

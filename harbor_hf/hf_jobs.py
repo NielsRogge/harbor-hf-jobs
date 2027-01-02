@@ -152,6 +152,7 @@ from huggingface_hub import Sandbox
 
 from harbor_hf import hf_network as network
 from harbor_hf.model_auth import relay_token
+from harbor_hf.frontier import provider_of_host as frontier_host
 from harbor_hf import registry
 from harbor_hf.agent_install import install_script
 from harbor_hf.dockerfile import (
@@ -797,7 +798,8 @@ class HFJobsEnvironment(BaseEnvironment):
     async def _start_model_relay(self) -> None:
         if not self._relay:
             return
-        if os.environ.get("HF_JOBS_RELAY_SIDE", "sandbox") == "orchestrator":
+        if os.environ.get("HF_JOBS_RELAY_SIDE", "sandbox") == "orchestrator" or frontier_host(self._relay[0]):
+            # A frontier API's key (harbor_hf/frontier.py) never goes into a sandbox: its relay is always on the orchestrator.
             return await self._start_orchestrator_relay()
         host, model, bill = (self._relay + ["", ""])[:3]
         sbx = self._require()

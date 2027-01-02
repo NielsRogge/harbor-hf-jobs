@@ -75,7 +75,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from harbor_hf import benchmark
+from harbor_hf import benchmark, frontier
 from harbor_hf.task_ids import TaskIds
 
 ROUTER = "https://router.huggingface.co/v1"
@@ -405,6 +405,14 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
     # In-sandbox agents reach the model through the relay: the HF router, or a self-hosted server
     # whose port the job exposes on the jobs domain (MODEL_RELAY_UPSTREAM, set by serve_*.sh).
     relay_host = "router.huggingface.co"
+    frontier_api = ""
+    if frontier.is_frontier(a.provider) and not a.model_base_url:
+        # A frontier API row (harbor_hf/frontier.py): the provider's own host, fixed in code, with its own key; the relay
+        # runs on the orchestrator (main() sets it) so that the key never enters a sandbox.
+        if a.agent != "pi":
+            raise SystemExit(f"PROVIDER={a.provider} (a frontier API) runs with AGENT=pi only")
+        relay_host, bill = frontier.PROVIDERS[a.provider]["host"], None
+        frontier_api = frontier.PROVIDERS[a.provider]["api"]
     if a.agent in ("codex", "claude-code", "mini-swe-agent", "pi") and a.model_base_url:
         relay_host = _env("MODEL_RELAY_UPSTREAM")
         if not relay_host:
@@ -493,6 +501,10 @@ def agent_config(profile: benchmark.Profile, a: argparse.Namespace, model: str) 
                   "empty_nudges": int(_env("PI_EMPTY_NUDGES", d.get("empty_nudges", 3))),
                   "unparsed_retries": int(_env("PI_UNPARSED_RETRIES", d.get("unparsed_retries", 5))),
                   "bash_timeout_s": int(float(_env("PI_BASH_TIMEOUT_S", d.get("bash_timeout_s", 1800))))}
+        if frontier_api:
+            kwargs["api"] = frontier_api
+            if not _env("PI_MAX_TOKENS"):
+                kwargs["max_tokens"] = frontier.MAX_OUTPUT[a.provider]
         os.environ["HF_JOBS_AGENT_PREINSTALL"] = f"pi@{version}"
         os.environ["HF_JOBS_MODEL_RELAY"] = f"{relay_host}|{model}|{bill or ''}"
         os.environ["OPENAI_API_KEY"] = "hf-jobs-relay"
@@ -624,6 +636,8 @@ def main(argv: list[str] | None = None) -> int:
         model = model_id  # served name; PROVIDER is only a label here
     elif not model_id or not provider:
         raise SystemExit("Set MODEL_ID and PROVIDER (no profile default)")
+    elif frontier.is_frontier(provider):
+        model = model_id  # the provider's own model id: no ":provider" router suffix
     else:
         model = f"{model_id}:{provider}"
     tasks_arg = a.tasks or profile.default("tasks", "all")
@@ -651,6 +665,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Model: {model} at {a.model_base_url} (not the HF router)")
     if a.agent in ("oracle", "nop"):
         print(f"Agent: {a.agent} (no model calls)")
+    if frontier.is_frontier(provider) and not a.model_base_url:
+        if a.sandbox != "hf-jobs":
+            raise SystemExit(f"PROVIDER={provider} needs SANDBOX=hf-jobs (its relay runs on the orchestrator)")
+        # The relay runs on the orchestrator, one per trial, so the provider's key never enters a sandbox; every relay
+        # of the job shares the spend ledger and its cap (MAX_USD, required).
+        os.environ["HF_JOBS_RELAY_SIDE"] = "orchestrator"
+        spend_file = (jobs_dir / "frontier-spend.json").resolve()
+        try:
+            os.environ.update(frontier.relay_env(provider, _env("REASONING_EFFORT", ""),
+                                                 _env("MAX_USD") or _env("HF_RELAY_MAX_USD"), spend_file))
+            frontier.api_key(provider)
+        except (ValueError, RuntimeError) as e:
+            raise SystemExit(str(e)) from None
+        print(f"Frontier API: {provider} ({frontier.PROVIDERS[provider]['api']}) model {model}, effort "
+              f"{os.environ['HF_RELAY_EFFORT']}, spend cap ${float(os.environ['HF_RELAY_MAX_USD']):.2f} ({spend_file})")
+        if not a.dry_run:
+            frontier.preflight(provider, model)  # key and model, no tokens (GET /v1/models/<id>)
+            frontier.watch_spend(spend_file)
+    elif a.agent in ("oracle", "nop"):
+        pass
     elif not a.dry_run:
         router_preflight(model, a.model_base_url)
         # Agents that send earlier reasoning back (Pi always, in the field the server streams it in; terminus-2 as
@@ -723,6 +757,8 @@ def main(argv: list[str] | None = None) -> int:
     if traces_repo:
         live = subprocess.Popen(py("harbor_hf.live", "--job-dir", str(jobs_dir / name), "--repo", traces_repo, "--watch"))
     status = run_harbor(cfg_path)
+    if os.environ.get("HF_RELAY_SPEND_FILE"):
+        print(frontier.spend_line(os.environ["HF_RELAY_SPEND_FILE"]), flush=True)
     if traces_repo:
         live.send_signal(signal.SIGTERM)
         try:

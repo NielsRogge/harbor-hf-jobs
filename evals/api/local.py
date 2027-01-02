@@ -152,7 +152,14 @@ def main() -> int:
     # No serve script (an API row of models.yaml, cpu-basic orchestrator as for Pi): the HF router with the row's pinned
     # provider, billed to HF_BILL_TO like the Pi run (base_url None).
     base_url = os.environ.get("MODEL_BASE_URL") or None
-    if not base_url:
+    from harbor_hf import frontier
+
+    frontier_row = frontier.is_frontier(provider) and not base_url
+    if frontier_row and agent != "pi":
+        raise SystemExit(f"PROVIDER={provider} (a frontier API, harbor_hf/frontier.py) runs with AGENT=pi only")
+    if frontier_row:
+        pass  # the provider's own model id, through a local relay (below)
+    elif not base_url:
         if not provider:
             raise SystemExit("No MODEL_BASE_URL (no served model) and no PROVIDER for the router")
         model = f"{model}:{provider}"
@@ -168,18 +175,37 @@ def main() -> int:
 
     # Same checks as a Pi run (harbor_hf/run.py): the server answers, and its template keeps earlier reasoning as the row
     # expects. auto-bench (verifiers' chat client) sends earlier reasoning back as reasoning_content on every server.
-    from harbor_hf import reasoning_history
-    from harbor_hf.run import router_preflight
+    relay = spend_file = None
+    if frontier_row:
+        # A frontier API: no router checks (they call the HF router); a free key-and-model check, then relay.py on this
+        # machine with the key and the run's spend cap (MAX_USD). Pi speaks the provider's API to it (AB_PI_API).
+        spend_file = Path(os.environ.get("AB_WORKDIR", "/tmp/automationbench")) / "frontier-spend.json"
+        spend_file.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            frontier.relay_env(provider, effort or "", os.environ.get("MAX_USD") or os.environ.get("HF_RELAY_MAX_USD"),
+                               spend_file)
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+        frontier.preflight(provider, model)
+        relay, base_url = frontier.start_relay(provider, model, effort, os.environ.get("MAX_USD")
+                                               or os.environ.get("HF_RELAY_MAX_USD"), spend_file)
+        os.environ["AB_PI_API"] = frontier.PROVIDERS[provider]["api"]
+        os.environ.setdefault("PI_MAX_TOKENS", str(frontier.MAX_OUTPUT[provider]))  # before use_pi's AB_MAX_TOKENS default
+        frontier.watch_spend(spend_file)
+        print(f"Frontier API {provider}: relay {base_url}, {frontier.spend_line(spend_file)}", flush=True)
+    else:
+        from harbor_hf import reasoning_history
+        from harbor_hf.run import router_preflight
 
-    router_preflight(model, base_url)
-    # Pi sends earlier reasoning back in the field the server streams it in (field None), as in the Pi evals.
-    reasoning_history.preflight(provider if base_url else None, base_url, model,
-                                field=None if agent == "pi" else "reasoning_content")
-    # The effort the model receives (harbor_hf/reasoning_effort.py): REASONING_EFFORT's line in the served prompt.
-    from harbor_hf import reasoning_effort
-    from harbor_hf.run import ROUTER
+        router_preflight(model, base_url)
+        # Pi sends earlier reasoning back in the field the server streams it in (field None), as in the Pi evals.
+        reasoning_history.preflight(provider if base_url else None, base_url, model,
+                                    field=None if agent == "pi" else "reasoning_content")
+        # The effort the model receives (harbor_hf/reasoning_effort.py): REASONING_EFFORT's line in the served prompt.
+        from harbor_hf import reasoning_effort
+        from harbor_hf.run import ROUTER
 
-    reasoning_effort.preflight(provider, base_url, model, router=ROUTER)
+        reasoning_effort.preflight(provider, base_url, model, router=ROUTER)
 
     api = load_api_run()
     if base_url:
@@ -193,7 +219,8 @@ def main() -> int:
         model_id=model, effort=effort, max_tokens=int(os.environ.get("AB_MAX_TOKENS") or 65536), limit=limit,
         # run.py runs the 6 domains at once with concurrency // 6 tasks each (at least 1): about one per server slot.
         concurrency=max(6, slots), repo=repo, run=run + (f"__limit{limit}" if limit else ""), no_upload=False)
-    meta = {"benchmark": "automationbench", "model": model, "provider": f"local/{provider}" if base_url else provider, "serving": served_model(),
+    meta = {"benchmark": "automationbench", "model": model,
+            "provider": provider if frontier_row else f"local/{provider}" if base_url else provider, "serving": served_model(),
             "effort": effort, "revision": api.AUTOBENCH_REV, "max_tokens": args.max_tokens, "job_id": os.environ.get("HF_JOB_ID"),
             "api_run": API_RUN_COMMIT, "harness": "auto-bench"}
     if agent == "pi":
@@ -209,6 +236,13 @@ def main() -> int:
         missing = api.run_automationbench(args, meta)
     finally:
         stop.set()
+        if relay is not None:
+            print(frontier.spend_line(spend_file), flush=True)
+            relay.terminate()
+            try:
+                relay.wait(10)
+            except subprocess.TimeoutExpired:
+                relay.kill()
     tasks = []
     out = Path("api-results") / args.run / "attempt-1"
     for f in sorted(out.glob("*-full.json.gz")):

@@ -15,6 +15,13 @@ UNPARSED_NUDGE = ("Your last reply could not be read: it was not in the expected
                   "malformed tool call. Nothing in it was run. Continue working with the tools; when the task is "
                   "done, reply with a short summary of what you changed.")
 LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
+# Frontier APIs spoken natively by Pi 1.10 (harbor_hf/frontier.py): Anthropic Messages and OpenAI Responses.
+FRONTIER_APIS = ("anthropic-messages", "openai-responses")
+# The key Pi sends to the relay for a frontier API: a placeholder. The relay holds the real key and replaces the auth
+# header; a key that starts with sk-ant-oat would make Pi switch to OAuth, so it must not look like one.
+FRONTIER_DUMMY_KEY = "hf-jobs-relay"
+# In the relay's refusal once the run's spend cap is reached (harbor_hf/relay.py SPEND_MARK): an infrastructure stop.
+SPEND_CAP = re.compile(r"HF_RELAY_SPEND_CAP")
 # A model-server error (5xx or connection) ending a session: not the model's answer.
 SERVER_ERROR = re.compile(r"\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable|ECONNREFUSED|"
                           r"ECONNRESET|socket hang up|fetch failed|Connection error|"
@@ -86,6 +93,49 @@ def config(model_id: str, base_url: str, effort: str = "", context_window: int =
                                "keepRecentTokens": int(keep_recent_tokens)},
                 "retry": retry_settings(), "enableInstallTelemetry": False}
     return models, settings, thinking
+
+
+def frontier_config(api: str, model_id: str, base_url: str, effort: str, context_window: int, max_tokens: int,
+                    reserve_tokens: int = 16384, keep_recent_tokens: int = 20000, images: bool = False,
+                    cost: dict | None = None) -> tuple[dict, dict, str]:
+    """(models.json, settings.json, --thinking level) for a frontier API at pi@1.10.0, reached through the relay.
+
+    anthropic-messages (Claude Opus 5.6): thinking is adaptive and cannot be turned off (the API returns 400 on
+    {type: "disabled"} and on budget_tokens). compat.forceAdaptiveThinking makes Pi send thinking {type: "adaptive"} with
+    output_config.effort = the mapped level, and never budget_tokens; thinkingLevelMap "off": null hides the off level,
+    so Pi never sends {type: "disabled"} (it does when it runs with no thinking level and "off" is not hidden). Prompt
+    caching is Pi's: cache_control {type: "ephemeral"} on the system prompt, the last tool and the last user message
+    (PI_CACHE_RETENTION=long for the 1-hour TTL). Pi's own effort-per-message and thread features are off (the relay is
+    not api.anthropic.com, where Pi would turn threads on; Pi's per-message effort sends a top-level "low").
+
+    openai-responses (GPT-6.3-Astra): reasoning {effort: mapped level, summary: "auto"}, store false and
+    include ["reasoning.encrypted_content"], so each turn's reasoning items go back encrypted; prompt caching is
+    automatic on OpenAI's side (Pi sends prompt_cache_key = the session id).
+
+    `effort` is the provider's own top value ("max"): Pi's "max" level mapped to it, and --thinking max."""
+    if api not in FRONTIER_APIS:
+        raise ValueError(f"unknown frontier api {api!r}")
+    effort = (effort or "").lower()
+    if effort in ("", "default", "off", "none"):
+        raise ValueError(f"{api}: a frontier row needs an explicit effort (REASONING_EFFORT), not {effort!r}")
+    model: dict = {"id": model_id, "reasoning": True, "contextWindow": int(context_window), "maxTokens": int(max_tokens),
+                   "input": ["text", "image"] if images else ["text"],
+                   "thinkingLevelMap": {"max": effort, "off": None}}
+    if cost:
+        model["cost"] = cost
+    if api == "anthropic-messages":
+        compat = {"forceAdaptiveThinking": True, "supportsMessageThreads": False, "supportsMidConvoEffort": False}
+        # Anthropic's SDK adds /v1/messages to the base URL itself (Pi's own default is https://api.anthropic.com), while
+        # OpenAI's takes a base URL that ends in /v1 (https://api.openai.com/v1) and adds /responses.
+        base_url = base_url.rstrip("/").removesuffix("/v1")
+    else:  # Pi's configuration_update effort would fix the request's top-level effort at "medium"
+        compat = {"supportsMidConvoEffort": False}
+    provider = {"baseUrl": base_url, "api": api, "apiKey": FRONTIER_DUMMY_KEY, "compat": compat, "models": [model]}
+    models = {"providers": {PROVIDER: provider}}
+    settings = {"compaction": {"enabled": True, "reserveTokens": int(reserve_tokens),
+                               "keepRecentTokens": int(keep_recent_tokens)},
+                "retry": retry_settings(), "enableInstallTelemetry": False}
+    return models, settings, "max"
 
 
 def text_of(content) -> str:

@@ -26,8 +26,8 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
-from harbor_hf.pi_config import (BASH_TIMEOUT_S, EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED_NUDGE,
-                                 bash_timeout_extension, config, text_of)
+from harbor_hf.pi_config import (BASH_TIMEOUT_S, EMPTY_NUDGE, FRONTIER_APIS, PROVIDER, SERVER_ERROR, SPEND_CAP,
+                                 UNPARSED_NUDGE, bash_timeout_extension, config, frontier_config, text_of)
 from harbor_hf.pi_config import UNPARSED as _UNPARSED
 
 AGENT_DIR = "/tmp/.pi-agent"  # PI_CODING_AGENT_DIR
@@ -48,8 +48,9 @@ class PreinstalledPi(Pi):
                  context_window: int = 262144, max_tokens: int = 32768,
                  reserve_tokens: int = 16384, keep_recent_tokens: int = 20000,
                  mcp_exposure: str = "direct", images: bool = False, empty_nudges: int = 3,
-                 unparsed_retries: int = 5, bash_timeout_s: int = BASH_TIMEOUT_S, **kwargs):
+                 unparsed_retries: int = 5, bash_timeout_s: int = BASH_TIMEOUT_S, api: str = "", **kwargs):
         super().__init__(*args, **kwargs)
+        self._api = api or ""  # "" (Chat Completions) or a frontier API (pi_config.FRONTIER_APIS)
         self._model_id = model_id
         self._base_url = base_url
         self._effort = effort or ""
@@ -74,6 +75,9 @@ class PreinstalledPi(Pi):
             raise RuntimeError("pi is not preinstalled (HF_JOBS_AGENT_PREINSTALL=pi@<version>)")
 
     def _config(self) -> tuple[dict, dict, str | None]:
+        if self._api in FRONTIER_APIS:
+            return frontier_config(self._api, self._model_id, self._base_url, self._effort, self._context_window,
+                                   self._max_tokens, self._reserve, self._keep_recent, self._images)
         return config(self._model_id, self._base_url, self._effort, self._context_window, self._max_tokens,
                       self._reserve, self._keep_recent, self._images)
 
@@ -141,6 +145,8 @@ class PreinstalledPi(Pi):
         # from the relay) is not the model's answer: fail the trial so it counts as errored and
         # gets rerun, instead of being scored 0.
         err = await self._ended_server_error(environment)
+        if err and SPEND_CAP.search(err):  # the relay refused: the run's spend cap is reached (an infrastructure stop)
+            raise RuntimeError(f"SpendCapReached: the relay refused the call at the run's spend cap: {err}")
         if err:
             raise RuntimeError(f"ModelServerError: pi session ended on a model-server error: {err}")
 
@@ -161,6 +167,8 @@ class PreinstalledPi(Pi):
         if not last or last.get("stopReason") != "error":
             return None
         msg = str(last.get("errorMessage") or "")
+        if SPEND_CAP.search(msg):  # before SERVER_ERROR: the refusal's dollar amounts can look like 5xx codes
+            return msg[:500]
         # A provider 429 that outlasted Pi's retries ("429: {...admission_queue_full...}", 2026-12-26: 46 of
         # DeepSeek-V4.1-Flash API's TB 4.1 attempt-3 trials) is the provider's, not the model's answer either.
         if SERVER_ERROR.search(msg) or msg.lstrip().startswith("429"):
