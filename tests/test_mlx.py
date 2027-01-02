@@ -376,6 +376,76 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class AutomationBench(unittest.TestCase):
+    ROW = "mlx-qwen4-oq4h"
+
+    def test_run_env(self):
+        env = mlx.run_env(self.ROW, "ab", 18080, {})
+        self.assertEqual((env["BENCHMARK"], env["AGENT"], env["REASONING_EFFORT"]), ("automationbench", "pi", "xhigh"))
+        self.assertEqual(env["TRACES_REPO"], "OpenEvals/automationbench-local-results")
+        self.assertEqual(env["MLX_REVISION"], mlx.rows()[self.ROW]["env"]["MLX_REVISION"])
+
+    def test_same_terms_as_the_gpu_runs(self):
+        from scripts.queue_suites import SUITES, parse_settings
+
+        gpu = parse_settings(SUITES["ab-pi-ud35"]["env"])
+        ours = mlx.run_env(self.ROW, "ab", 1, {})
+        for k in ("BENCHMARK", "TRACES_REPO", "AGENT"):
+            self.assertEqual(ours[k], gpu[k], k)
+        for k in ("AB_MAX_TOKENS", "PI_MAX_TOKENS", "TASKS", "LIMIT"):  # local.py's defaults on both
+            self.assertNotIn(k, ours)
+            self.assertNotIn(k, gpu)
+
+    def test_refusals(self):
+        import tempfile
+
+        from harbor_hf import mlx_run
+
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"MLX_STATE_DIR": d}):
+            run = ["run", "--row", self.ROW]
+            for extra, msg in ((["--suite", "ab", "--tasks", "hr.x"], "not --tasks"),
+                               (["--suite", "ab", "--resume"], "nothing to resume"),
+                               (["--suite", "tb21", "--limit", "2"], "--limit is for")):
+                with self.assertRaisesRegex(SystemExit, msg):
+                    mlx_run.main(run + extra)
+            mlx_run.save_record(self.ROW, "ab", {"jobs": ["x"], "tasks": None})
+            with self.assertRaisesRegex(SystemExit, "started before"):
+                mlx_run.main(run + ["--suite", "ab"])
+            with self.assertRaisesRegex(SystemExit, "nothing to resume"):  # a short test has its own record
+                mlx_run.main(run + ["--suite", "ab", "--limit", "2", "--resume"])
+
+    def test_relay_keeps_the_token_here(self):
+        import tempfile
+
+        from harbor_hf import mlx_run
+
+        Upstream.seen.clear()
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        with tempfile.TemporaryDirectory() as d:
+            with mlx_run.Relay(f"http://127.0.0.1:{httpd.server_port}", "org/m", Path(d) / "stats.json") as relay:
+                body = {"model": "x", "reasoning_effort": "xhigh", "messages": [{"role": "user", "content": "hi"}]}
+                req = urllib.request.Request(f"http://127.0.0.1:{relay.port}/v1/chat/completions", json.dumps(body).encode(),
+                                             {"Content-Type": "application/json", "Authorization": "Bearer hf_secret"})
+                urllib.request.urlopen(req, timeout=10).read()
+            self.assertIsNotNone(relay.proc.returncode)
+        self.assertEqual(Upstream.seen[0]["auth"], "Bearer none")
+        self.assertEqual(Upstream.seen[0]["body"]["chat_template_kwargs"], {"reasoning_effort": "xhigh"})
+
+    def test_stop_without_sigint(self):
+        from harbor_hf import mlx_run
+
+        code = ("import signal,time; signal.signal(signal.SIGINT, lambda *a: print('sigint', flush=True)); "
+                "print('up', flush=True); time.sleep(60)")
+        proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(proc.stdout.close)
+        proc.stdout.readline()
+        mlx_run.stop_group(proc, grace=0)
+        self.assertEqual((proc.returncode, proc.stdout.read()), (-15, ""))
+
+
 class StopRun(unittest.TestCase):
     def test_stop_ends_grandchildren(self):
         """Like uvx -> harbor: the child dies at once, its own child ignores SIGINT."""

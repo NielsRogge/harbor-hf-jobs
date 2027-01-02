@@ -2,7 +2,7 @@
 
 Run our Pi evals against a model served with [mlx-lm](https://github.com/ml-explore/mlx-lm), or with
 [oMLX](https://github.com/jundot/omlx) for the checkpoints only it loads, on one of HF's shared Apple
-M3 Ultra Macs, driven from your own machine on the same tailnet (a VPS). Added 2026-12-31, **not yet run**. The MLX rows
+M3 Ultra Macs, driven from your own machine on the same tailnet (a VPS). Added 2026-12-31; results: [MLX_RESULTS.md](MLX_RESULTS.md). The MLX rows
 in `harbor_hf/models.yaml` (`engine: mlx`) are off every board, index and queue suite: putting them on a board is a
 later decision.
 
@@ -128,12 +128,31 @@ instead of banning the end-of-sequence token (mlx_lm.server cannot), so a reply 
 scripts/mlx/run_mlx_eval.sh mlx-qwen4-4bit tb21                 # all TB 2.1 tasks, 1 attempt, Pi, 4 in flight
 scripts/mlx/run_mlx_eval.sh mlx-qwen4-4bit tb21 --tasks a,b,c   # a subset
 scripts/mlx/run_mlx_eval.sh mlx-qwen4-4bit tb21 --resume        # after a stop: only tasks without a reward
-scripts/mlx/run_mlx_eval.sh mlx-qwen4-4bit deepswe              # DeepSWE (all 113 tasks; the index uses 40)
+scripts/mlx/run_mlx_eval.sh mlx-qwen4-4bit deepswe              # DeepSWE (all 113 tasks, as in the index)
 ```
 
 Run it inside `tmux` so it survives your SSH session to the VPS. Settings follow the rows' Pi suites: TB 2.1 at the
 pinned revision, `TIMEOUT_MULTIPLIER=2.5`, `N_CONCURRENT=4`, the row's effort. The run uses this checkout's commit
 (`GIT_REF`, if set, must equal `HEAD`; tracked files must be clean).
+
+## AutomationBench
+
+```bash
+scripts/mlx/run_mlx_eval.sh mlx-qwen4-oq4h ab --limit 1   # a short test: 1 task per domain (6), in its own folder
+scripts/mlx/run_mlx_eval.sh mlx-qwen4-oq4h ab             # the index's 300 tasks, 1 attempt
+scripts/mlx/run_mlx_eval.sh mlx-qwen4-oq4h ab --resume    # after a stop: the tasks that did not finish
+```
+
+- **Same terms as the GPU runs** (`evals/api/local.py`, `AGENT=pi`): the same 300 tasks, Pi version, 50-step cap and 65,536
+  output tokens per call. Six tasks are in flight, one per domain, on the row's 4 server slots, as on a 4-slot GPU row.
+- **No sandboxes.** Pi runs on the VPS and has only the benchmark's own simulated tools: no shell and no file access. It
+  talks to one `relay.py` on the VPS's loopback, which keeps the HF token from reaching the Mac. Pi is installed
+  privately in `~/.cache/harbor-mlx/`; the VPS needs `npm`, `git` and `uv`.
+- **Results**: `OpenEvals/automationbench-local-results` (private), folder `ab-pi-mac-<row>`. A domain is uploaded once its 50
+  tasks are done. The domains run side by side, so a stopped run may have uploaded nothing.
+- **Resume**: finished tasks are kept in `~/.cache/harbor-mlx/automationbench/` and not run again, so resume on the same
+  machine. That folder holds benchmark data: never commit or publish it. An interrupted task starts over.
+- No index or board script reads `ab-pi-mac-*`: putting an MLX row on a board is the user's decision.
 
 ## Stop and clean up
 

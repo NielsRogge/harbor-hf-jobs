@@ -69,12 +69,11 @@ from the crash, not from the model.
 | Run | Estimate | Basis |
 |---|---|---|
 | TB 2.1, 89 tasks | about 13 h | measured: 13.5 h over three bookings, including tasks that were cut off and started over |
-| DeepSWE, 113 tasks | about 75 h | the same weights in December: 75.1 h, on oMLX 0.8.6rc2 with another agent (Terminus 2) |
-| DeepSWE, the index's 40 tasks | about 27 h | the same, scaled by task count |
+| DeepSWE, 113 tasks (the index uses all) | about 75 h | the same weights in December: 75.1 h, on oMLX 0.8.6rc2 with another agent (Terminus 2) |
 
 The full TB 2.1 run is complete: all 89 tasks are scored, with no server crashes. Eighteen tasks hit the benchmark's time
-limit for the agent, so the Mac's speed may affect the score. The probe's pace (3.9 h for 89 tasks) was far too optimistic:
-its tasks are shorter than average.
+limit for the agent, about as many as for Qwen4 UD3.5 Q4_K_XL on a GPU (17 of 87), so the Mac's speed probably costs little
+here. The probe's pace (3.9 h for 89 tasks) was far too optimistic: its tasks are shorter than average.
 
 Pi's DeepSWE pace on the Mac has not been measured.
 
