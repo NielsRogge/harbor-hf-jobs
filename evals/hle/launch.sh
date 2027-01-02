@@ -4,6 +4,7 @@
 #   bash evals/hle/launch.sh              # LIMIT=300, the pilot's subset
 #   ONLY=Inkling ATTEMPT=2 MAX_USD=4 bash evals/hle/launch.sh   # one model, attempt 2 (<run>__a2), hard spend cap $4
 # MAX_USD (run.py --max-usd): a hard cap for the results folder, model and judge together, counting earlier jobs' spend on it.
+# Its job label reads the cap with '_' for '.' (max-usd=3_8): label values allow only letters, digits, '_' and '-'.
 # Paid API runs are set by hand: this script never submits to the GPU queue, and a job of the same name already running is
 # skipped, so it never duplicates one.
 set -euo pipefail
@@ -36,7 +37,7 @@ for row in $MODELS; do
     ${ATTEMPT:+--attempt "$ATTEMPT"} ${MAX_USD:+--max-usd "$MAX_USD"})
   printf '%s ' "$name"
   hf jobs run --detach --quiet --namespace "$NS" --flavor cpu-basic --timeout "${TIMEOUT:-12h}" --name "$name" \
-    --label hle=1 --label "git-ref=$REF" ${MAX_USD:+--label "max-usd=$MAX_USD"} --secrets HF_TOKEN \
+    --label hle=1 --label "git-ref=$REF" ${MAX_USD:+--label "max-usd=${MAX_USD//./_}"} --secrets HF_TOKEN \
     --env "HF_BILL_TO=${HF_BILL_TO:-huggingface}" --env PYTHONUNBUFFERED=1 --env "SCRIPT_B64=$SCRIPT_B64" \
     --env BENCHMARK=hle --env "MODEL_ID=$model" --env "PROVIDER=$provider" --env "REASONING_EFFORT=$effort" \
     --env AGENT=none --env "N_CONCURRENT=${CONCURRENCY:-32}" \
