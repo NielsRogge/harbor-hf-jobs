@@ -26,22 +26,25 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
 - Something left to do goes under "To do" or "Open decisions"; remove it once done.
 - When the notes pass ~200 lines, move the older ones verbatim to `docs/plan_archive/`.
 
-## Current state (as of 2027-01-01 ~13:20 UTC)
+## Current state (as of 2027-01-02 ~15:00 UTC)
 
-- **Controller**: **6b37a6aa96fdc27e8a66271e** (since 2027-01-01 13:14; `scripts/gpu_queue.py`, labels `gpu-queue-controller=1`,
-  `queue-suites=consolidated`; 60 s cycle; main's code at 9d70c92, the PR #474 merge). Four sources: 6b2be735 (peg/ac2), the main
-  dry 6b37a668, 6b2c399f (ora-puli), 6b2d55f0 (puli15 TB 2.1). Check with `hf jobs ps --namespace huggingface --limit 0`.
-- **Newest swap script**: the last one recorded here is `$S/swap_kfx_1231_run.sh` (S = the orchestrator's scratchpad). Two swaps
-  since (2027-01-01 08:25 and 13:14) did not record theirs: use the one behind 6b37a6aa and **put its name here**. Build the next
-  swap on copies of it with every check kept ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)).
-- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`, rev 48c5da64): three stop entries,
-  `rep2cov3-tb41-pi__nanb43-bf16v`, `rep3cov3-tb41-pi__dsf-q2kxl-max` (on hold, see To do) and `rep3apiink-tb41-pi__api-inkling`
-  (cancelled by the user, not to be relaunched). Priority overrides: `scripts/queue_control.py priority ...`. Signed additions stay off (no
-  signing key): adding work means a rebuild and a swap.
-- **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 31 ranked rows, built at
-  AutomationBench revision **3bf9d618** (Space 7ccfd0d8). Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md), steps 2-6.
+- **Controller**: **6b38f1228ed4b5948fa5cfd5** (since 2027-01-02 ~12:40, the g12q swap; `scripts/gpu_queue.py`, labels
+  `gpu-queue-controller=1`, `queue-suites=consolidated`; 60 s cycle). Check with `hf jobs ps --namespace huggingface --limit 0`.
+  An Omniscience swap (om-fill for 12 rows, user 2027-01-02) may replace it soon: check the live one.
+- **Newest swap script**: `$S/swap_g12q_0102_run.sh`, generator `$S/g12q/mkswap_g12q.py` (checks `g12q_chk.py`, posts
+  `g12q_post.py`; `$S/engprobe/swap/legacy_guard.py` skips two legacy checks whose inputs were deleted, only when nothing they
+  guard is pending or live). S = the orchestrator's scratchpad. Build the next swap on copies with every check kept
+  ([docs/QUEUE_HANDOFF.md](docs/QUEUE_HANDOFF.md)); run the posts before re-applying live priorities.
+- **Live controls** (OpenEvals/eval-queue-control, `scripts/stop_list.py`): ~68 stop entries, among them the DeepSWE-zero rows'
+  keys, `rep3apiink-tb41-pi__api-inkling` (user: don't relaunch), `rep3cov3-tb41-pi__dsf-q2kxl-max` (on hold, see To do) and
+  the rule-2.2 keys of gemma426-q4kxl and ling3t-q6k. Live priorities (`scripts/queue_control.py priority`): Basalt's
+  `ab-pi-bsl` and Strata's six specs (user 2027-01-02 ~14:35: Strata right after Basalt); they vanish at a swap and must be
+  re-applied. Signed additions stay off.
+- **Index**: **v0.3 is live** (since 2026-12-31): (DeepSWE + TB 2.1 + AutomationBench) / 3; 39 ranked rows, built at
+  AutomationBench revision **d82363e8** (Space 8b53d2aa). Rebuild as in [docs/INDEX_V03_SWITCH.md](docs/INDEX_V03_SWITCH.md),
+  steps 2-6. HLE-Diamond and Omniscience are diagnostic, off every board.
 - **Publishing the Space**: from the live files at the current head, with `parent_commit`; `scripts/space_memory_check.py` and
-  `page_check.js` before and after.
+  `page_check.js` before and after. Keep the AA-Omniscience cards and omniscience.json (research session).
   - A new index.json: pin the AutomationBench revision with `--ab-revision`, restore GigaChat's hand-set `unscored_tasks`, and
     rebuild speed.json from it in the same commit.
   - When the new index promotes an effort twin, re-hide results.json and speed.json with the new index's keys
@@ -101,8 +104,11 @@ This file holds only what git, the PRs and the Space's own history don't tell a 
   ~17:25. Its TB 2.1, AutomationBench and TB 4.1 continue.
 - Decided 2027-01-01 (user: "keep both NemoChonk rows"): **nemoexl3-2p12 and nemogsq-iq2xxs-max stay**, though tied at almost the
   same size. Both are in `keep_rule.EXCEPTIONS`.
-- **Omniscience in the index**: the user may include it ("potentially include it in the index", 2027-01-01 ~11:30); not decided. Its
-  runs (om-qwen4, om-index, om-index2) are diagnostic and off every board.
+- **Omniscience and HLE-Diamond in the index**: the user may include them ("potentially include it in the index", 2027-01-01
+  ~11:30); not decided. Their runs are diagnostic and off every board.
+- **Keep rule, qwen4ora-3p5**: tied with nvfp4 and the qwen4ud35 rows on all three benchmarks; re-check once qwen4ud35-iq3s also
+  has 3/3/3. Dropping is the user's call.
+- **Opus 5.6 / GPT-6.3-Astra budget** (see note 2027-01-02 ~14:35).
 
 ## Notes (newest last)
 
@@ -172,3 +178,40 @@ User: "I would only do capped-run reruns on Terminal-Bench 4.1 (skip GLM-5.4), n
 DeepSeek-V4.1-Flash UD-IQ1_S high (6) and GSQ-RCO IQ1_M high (14). Not GLM-5.4, no other row, no DeepSWE / TB 2.1. Suites
 capfix-tb41-a<n> / capfix-tb41-api-a<n> (`scripts/queue_suites.py` CAPFIX_TB41_TASKS); a graded rerun replaces its capped trial
 in the same attempt, an ungraded one leaves the original 0. Rule: docs/LEADERBOARD_RULES.md section 1.
+
+### 2027-01-02 ~00:00-05:00 UTC: HLE-Diamond for ranked rows, engine probe, Ora 2.6bpw v2 (user)
+
+User: HLE-Diamond for the ranked rows with vision on ("multimodal models should get rewarded"), text-only and NVFP4 rows on RTX;
+"go ahead with the Basalt and Strata quick test" (engprobe-tb21, diagnostic); "yes, add Ora's v2 2.6bpw as a new row"
+(qwen4ora-2p6v2, PR #499); "Ideally we have HLE Diamond + TB 4.1 for all ranked rows (3 attempts)". HLE is direct (no Pi).
+
+### 2027-01-02 ~07:30 UTC: five open questions delegated to the orchestrator (user: "Do what you think is best")
+
+Decided: Basalt full row with its thinking cap off (`--answer-room 0`) and Strata full row (PR #512); hy41acu-adq5q4 (AtomicChat
+AD-Q5_K-Q4_K) HLE text-only, image questions counted wrong (PR #513); ling3t-q6k AutomationBench scored 0 and stopped (PR #514,
+`runs.AB_ZERO_0102`); HLE for the three cheap API rows only (not GLM-5.4, not DSF API max); Qwen4 Ora 3.5bpw vs UD3.5 IQ3_S tie:
+keep both until both have 3/3/3, then re-run the keep rule with the user.
+
+### 2027-01-02 ~09:45-10:00 UTC: Gemma 4 12B QAT, DeepSWE set to 0 (user)
+
+User: "Lets use Googles one" (google/gemma-4-12B-it-qat-q4_0-gguf, row gemma412qat-q40, PR #518), then "You can already cancel it's
+DeepSWE run, set it to 0" (PR #519, `runs.DEEPSWE_ZERO_0102`; no DeepSWE spec was ever submitted). TB 2.1 and AutomationBench run;
+TB 4.1 only if TB 2.1 >= 20%.
+
+### 2027-01-02 ~12:20-14:35 UTC: paid HLE API runs, Omniscience for 12 rows, Strata priority (user)
+
+- Paid HLE-Diamond API runs approved, cap raised to **$50 total** (~14:35): Qwen4 API xhigh attempts 2-3 (modal), Mistral 5 Flash
+  Preview attempts 1-3, Inkling API attempts 1-3 on provider nextbit (primeintellect and deepinfra cut answers at 65,536 tokens).
+  $28.33 spent by ~14:00. Launched by hand as CPU jobs (`evals/hle/launch.sh`, `MAX_USD`), not by the controller.
+- "Yes" (~12:45): AA-Omniscience, 3 attempts each, for the 8 ranked rows without a score and 4 hidden keep-rule rows (nemo-q4-gt-max,
+  muse15ora-3p1, muse15gsq-iq3xxs, DSF UD-IQ2_XXS at max for this suite only). Diagnostic; an exception to "no new work for dropped
+  rows" for this suite only.
+- "Yes" (~14:35): Strata's specs get live priority right after Basalt.
+
+### 2027-01-02 ~14:35 UTC: Opus 5.6 and GPT-6.3-Astra API rows requested (user)
+
+User: "people asked me to benchmark Opus 5.6 (Anthropic) and GPT-6.3-Astra (OpenAI) ... spin up CPU jobs for them so they can be
+added to the index (and not shown by default)". Blocked on: the keys are saved environment variables, which load only in a new or
+resumed session (suggested names `EVAL_ANTHROPIC_API_KEY` / `EVAL_OPENAI_API_KEY`), and harness support for direct Anthropic /
+OpenAI Responses calls (in progress). Estimate for attempt 1 on the three index benchmarks: Opus 5.6 $610-1,780, GPT-6.3-Astra
+$1,220-3,560; a ≤ $5 smoke test per model comes first. Full runs need the user's budget.
