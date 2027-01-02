@@ -303,6 +303,8 @@ OFF_KEYS_EXTRA = {
     r"^(dory|rep2cov3|rep3cov3)-deepswe-pi__dory2-4b-bf16-loop4-": "DeepSWE stopped and set to 0 by the user (2027-01-01 ~16:40)",
     # coordinator 2027-01-02 (user delegated): Ling-3.0-tiny's AutomationBench set to 0 and stopped (runs.AB_ZERO_0102)
     r"^ab-pi-rep[23]cov3__ling3t-q6k$": "AutomationBench stopped and set to 0 (2027-01-02)",
+    # user 2027-01-02 ~10:00 ("You can already cancel it's DeepSWE run, set it to 0"): Gemma 4 12B QAT, before it ran
+    r"^(g12q|rep2cov3|rep3cov3)-deepswe-pi__gemma412qat-q40-": "DeepSWE set to 0 by the user before it ran (2027-01-02 ~10:00)",
     r"^ab-top30__": "AutomationBench runs with Pi only (ab-pi-top30); auto-bench is off (user 2026-12-26 11:01)",
     # AtomicChat's unedited Hy4.1 GGUF and AngelSlim's on b13681: comparison probes (hy41ac-probe) only (2026-12-27 ~21:15)
     r"^(?!hy41ac-probe__).+__hy41(ac|agb)-": "Hy4.1 b13681 comparison rows: probe only, full runs need the user (2026-12-27)",

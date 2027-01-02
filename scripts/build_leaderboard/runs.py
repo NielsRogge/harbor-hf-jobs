@@ -248,12 +248,20 @@ DEEPSWE_ZERO_0101 = {
     "ling3t-q6k": (95, 0),
     "dory2-4b-bf16-loop4": (47, 0),   # attempt 1 when its parts were cancelled (2027-01-01 ~17:25)
 }
+# gemma412qat-q40 (user, 2027-01-02 ~10:00: "You can already cancel it's DeepSWE run, set it to 0"): Gemma 4 12B QAT Q4_0, a
+# small model (6.98 GB file) like the Gemma 4 rows above; its DeepSWE is set to 0 before any task ran (g12q-deepswe-pi never
+# submitted: queue_suites.OFF_KEYS), so all 113 tasks count as failed.
+DEEPSWE_ZERO_0102: dict[str, str] = {
+    "gemma412qat-q40": "DeepSWE set to 0 by the user (2027-01-02) before it ran: a small model; all 113 tasks are counted "
+                       "as failed.",
+}
 DEEPSWE_UNGRADED_AS_FAILED: dict[str, str] = {
     "neutrino2": "DeepSWE scored 0: the run was stopped early at 52 of 113 tasks graded with 0 passed; the remaining "
                  "61 tasks are counted as failed.",
     **{k: f"DeepSWE stopped early and set to 0 by the user (2027-01-01): a small model at about 0%, stopped at {g} of 113 "
           f"tasks graded with {p} passed; the remaining {113 - g} tasks are counted as failed."
        for k, (g, p) in DEEPSWE_ZERO_0101.items()},
+    **DEEPSWE_ZERO_0102,
 }
 
 # AutomationBench set to 0 and stopped (coordinator 2027-01-02, on the user's "Do what you think is best"; the AB counterpart
