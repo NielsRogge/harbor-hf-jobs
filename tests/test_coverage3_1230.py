@@ -178,8 +178,9 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(cfg["max_attempts"], 3)
         self.assertIn("cov3-tb41-pi", cfg["suites"])
         self.assertIn("fill1230-tb41-pi", cfg["suites"])
-        self.assertEqual(runs.SUITE_ROWS["cov3-tb41-pi"], set())  # gated until each row's attempt 1 is complete
-        self.assertEqual(runs.SUITE_ROWS["fill1230-tb41-pi"], set())
+        # gated until each row's attempt 1 is complete (>= 48/50 scored, ended); rows added by the 2027-01-02 09:38 check
+        self.assertEqual(runs.SUITE_ROWS["cov3-tb41-pi"], {"nemoflash-mxfp4"})
+        self.assertEqual(runs.SUITE_ROWS["fill1230-tb41-pi"], {"dsf-q2kxl-max", "dsfgsq-iq1m-max"})
         self.assertEqual(cfg["repeats"]("dsf-q2kxl-max", 2), "rep2-tb41-pi-dsf-q2kxl-max")
         # a fresh clone (no queue/ dir) names fill1230's attempt 1 by its job_prefix, as the jobs are named
         e = [x for x in runs.suite_entries("fill1230-tb41-pi") if x["key"] == "dsf-q2kxl-max"]
