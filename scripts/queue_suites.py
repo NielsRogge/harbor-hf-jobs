@@ -2500,6 +2500,8 @@ SUITES["hle-pilot"] = dict(env="BENCHMARK=hle LIMIT=300 JOB_TIMEOUT=24h TRACES_R
 # and puli15 (LoyalAI left the vision parts out), whose vision can't be turned on.
 _HLE_MUSE_MMPROJ = ("GGUF_MMPROJ_REPO=ggml-org/Muse-Glimmer-1.5-30B-GGUF "
                     "GGUF_MMPROJ_REVISION=4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-BF16.gguf")
+_HLE_HY_MMPROJ = ("GGUF_MMPROJ_REPO=ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF "
+                  "GGUF_MMPROJ_REVISION=3391f58804da748d8eb037a9c9be68d99726088e GGUF_MMPROJ=mmproj-Hy4.1-flash-BF16.gguf")
 HLE_INDEX_EXTRA = {
     "dsf-q2kxl-max": "GGUF_MMPROJ=mmproj-F16.gguf",
     "nemoflash-mxfp4": "GGUF_MMPROJ=mmproj-NemoChonk-Flash-422B-A24B-Preview-Q8_0.gguf",
@@ -2510,8 +2512,9 @@ HLE_INDEX_EXTRA = {
     "muse15ora-2p5v2": _HLE_MUSE_MMPROJ,
     "muse15gsq-iq3s": "GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-BF16.gguf REASONING_EFFORT=xhigh",
     "dsfgsq-iq1m-max": "GGUF_MMPROJ=mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf",
-    "hy41acu-adq5q4": ("GGUF_MMPROJ_REPO=ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF "
-                       "GGUF_MMPROJ_REVISION=3391f58804da748d8eb037a9c9be68d99726088e GGUF_MMPROJ=mmproj-Hy4.1-flash-BF16.gguf"),
+    # text only (coordinator 2027-01-02, user delegated): see HLE_HY_TEXT below. Its first attempt's projector settings are
+    # _HLE_HY_MMPROJ (hle-probe keeps them).
+    "hy41acu-adq5q4": "HLE_NO_IMAGES=1 HLE_RUN_TAG=txt",
     "q38fn-q4": "GGUF_MMPROJ=mmproj-F16.gguf REASONING_EFFORT=xhigh",
     "sabi15-q8": "GGUF_MMPROJ=mmproj-sabi-noema-1.5-F16.gguf",
     "muse15ac-gsqiq2xxss": "GGUF_MMPROJ=mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf REASONING_EFFORT=xhigh",
@@ -2582,7 +2585,14 @@ SUITES["hle-index-fix"] = dict(SUITES["hle-pilot"], rows=[(k, f"{s} {HLE_MUSE_BU
 # pool (4 x 262144 = 1048576 tokens) and 4 requests of <= 131072 new tokens plus a short prompt fit in it; the same GGUF answered
 # 900 text-only Omniscience questions at 12 slots without this error. Suspect: the ISTA-DASLab projector with concurrent image
 # requests on the unified cache under b13681. hle-probe (below) tests that; no repeat is built until it is solved.
-HLE_REP_HELD = ("hy41acu-adq5q4",)
+# 2027-01-02 (coordinator, on the user's "Do what you think is best"): hy41acu-adq5q4 (AtomicChat's Hy4.1-flash Uncensored
+# AD-Q5_K-Q4_K_M GGUF) runs HLE text only, as hle-probe's -txt4 did: no projector, 4 slots, image questions not sent and graded
+# wrong (evals/hle/run.py --no-images; summary.json no_images / not_sent / image_questions), so its score is out of all 300. In
+# a new folder (HLE_RUN_TAG=txt: <run>__txt, attempts 2-3 <run>__a<n>__txt): the old attempt-1 folder keeps the 7 answers of the
+# projector run, which are neither resumed from nor deleted. Same queue key hle-index__hy41acu-adq5q4 (1 of 3 tries used), and
+# the attempts 2-3 are built again, on the same text-only terms.
+HLE_HY_TEXT = "HLE_NO_IMAGES=1 HLE_RUN_TAG=txt"
+HLE_REP_HELD = ()
 HLE_REP_ROWS = [(k, s) for suite in ("hle-pilot", "hle-index", "hle-index2", "hle-index-fix") for k, s, _ in SUITES[suite]["rows"]
                 if (suite == "hle-index-fix" or k not in HLE_MUSE_ROWS) and k not in HLE_REP_HELD]
 for _a in (2, 3):
@@ -2599,7 +2609,8 @@ def _hle_probe(settings: str, drop: tuple[str, ...], add: str) -> str:
     return " ".join([t for t in settings.split() if t.split("=", 1)[0] not in drop] + add.split())
 
 
-_HY = dict((k, s) for k, s, _ in SUITES["hle-index"]["rows"])["hy41acu-adq5q4"]
+# the probes ran on the row's attempt-1 settings, with the projector (_HLE_HY_MMPROJ), not its text-only ones
+_HY = dict((k, s) for k, s, _ in SUITES["hle-index"]["rows"])["hy41acu-adq5q4"].replace(f" {HLE_HY_TEXT}", f" {_HLE_HY_MMPROJ}")
 _MM = ("GGUF_MMPROJ", "GGUF_MMPROJ_REPO", "GGUF_MMPROJ_REVISION")
 SUITES["hle-probe"] = dict(SUITES["hle-pilot"], priority=True, diagnostic=True, env=_hle_probe(SUITES["hle-pilot"]["env"], ("LIMIT",), ""), rows=[
     ("hy41acu-adq5q4-mm1", _hle_probe(_HY, ("N_CONCURRENT",), "N_CONCURRENT=1 LLAMA_PARALLEL=1 LIMIT=20 HLE_RUN_TAG=probe-mm1"), 1),

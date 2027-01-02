@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROWS = ("dsf-q2kxl-max", "nemoflash-mxfp4", "dsf-iq1s-max", "nemoexl3-3p12", "nemoexl3-2p12", "hy41f-int4", "muse15ora-2p5v2",
         "muse15gsq-iq3s", "dsfgsq-iq1m-max", "hy41acu-adq5q4", "q38fn-q4", "sabi15-q8", "muse15ac-gsqiq2xxss",
         "inkling-q4-xhigh", "nanb43-bf16v", "flint-q4", "gemma426-q4kxl", "lfm3-qadq40")
-TEXT_ONLY = ("nanb43-bf16v", "flint-q4", "lfm3-qadq40")
+TEXT_ONLY = ("nanb43-bf16v", "flint-q4", "lfm3-qadq40", "hy41acu-adq5q4")  # hy41acu: text-only since 2027-01-02
 
 
 def env(s):
@@ -51,7 +51,7 @@ class HleIndexTest(unittest.TestCase):
                 if name not in ("JOB_FLAVOR", "VLLM_ARGS"):
                     self.assertEqual(e[name], v, (k, name))
         self.assertEqual(rows["muse15ora-2p5v2"]["GGUF_MMPROJ_REPO"], "ggml-org/Muse-Glimmer-1.5-30B-GGUF")
-        self.assertEqual(rows["hy41acu-adq5q4"]["GGUF_MMPROJ_REPO"], "ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF")
+        self.assertEqual(rows["hy41acu-adq5q4"]["HLE_RUN_TAG"], "txt")  # its own folder, apart from the projector run's answers
         self.assertEqual(rows["hy41f-int4"]["REASONING_EFFORT"], "high")
 
     def test_serve_scripts_pass_the_new_settings(self):
