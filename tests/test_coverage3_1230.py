@@ -5,7 +5,7 @@ import json
 import unittest
 
 from harbor_hf.run_index import RunIndex
-from scripts import queue_suites as q
+from scripts import queue_build as qb, queue_suites as q
 from scripts.build_leaderboard import runs
 from scripts.verify import logic as L, rules as R
 
@@ -234,6 +234,20 @@ class Coverage3Test(unittest.TestCase):
         self.assertEqual(f["rows"], [r for r in q.SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
         self.assertEqual(L.queue_category("ud35b-tb41-res-fix"), "tb41")
         self.assertIn("tb41-res-qwen4ud35-iq3s-fix", runs.first_attempt_runs("tb41", "qwen4ud35-iq3s", "ud35-tb41-pi-qwen4ud35-iq3s"))
+
+    def test_hy41acu_tb41_res_fix4(self):
+        # 2027-01-02: hy41acu-adq5q4's TB 4.1 attempt 1 at 46/50; its 4 unscored tasks rerun as tb41-res-hy41acu-adq5q4-fix-4
+        f = q.SUITES["hy41acu-tb41-res-fix"]
+        self.assertTrue(f["fix"] and not f.get("priority"))
+        self.assertEqual((f["fix_prefix"], f["fix_part"], f["max_part"]), ("tb41-res", 4, 12))
+        self.assertEqual(f["rows"], [r for r in q.SUITES["gap3-tb41-pi"]["rows"] if r[0] == "hy41acu-adq5q4"])
+        self.assertIn("PI_MAX_TOKENS=131072", f["env"])
+        self.assertEqual(L.queue_category("hy41acu-tb41-res-fix"), "tb41")
+        tasks = ["interleaved-vigenere", "ontology-kg-querying", "sglang-qwen-burst", "uefi-bootkit"]
+        (part,) = qb.plan_parts("hy41acu-tb41-res-fix", f, fix={"hy41acu-adq5q4": tasks})
+        self.assertEqual(part[2:], ("hy41acu-adq5q4-4", "tb41-res-hy41acu-adq5q4-fix-4", tasks))
+        order = runs.first_attempt_runs("tb41", "hy41acu-adq5q4", "gap3-tb41-pi-hy41acu-adq5q4")
+        self.assertGreater(order.index("tb41-res-hy41acu-adq5q4-fix-4"), order.index("tb41-res-hy41acu-adq5q4-fix-3"))
 
 
 if __name__ == "__main__":
