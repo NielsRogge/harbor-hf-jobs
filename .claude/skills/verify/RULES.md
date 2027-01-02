@@ -186,7 +186,7 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   validation errors, step-cap outliers (AutomationBench at 50 steps), loops of identical tool calls (from traces:
   `python -m scripts.verify.loopscan`). A loop where prompt tokens grow turn over turn is the model's own behaviour.
 - **Suspiciously high scores**: read some passing traces before publishing.
-- **Before any publish** (README "Memory figures before every publish"):
+- **Before any publish** (docs/LEADERBOARD_BUILD.md "Memory figures before every publish"):
   - `scripts/space_memory_check.py` exits 0;
   - GigaChat's hand-set `unscored_tasks` restored from the live file;
   - costs and tokens merged, never overwritten;
