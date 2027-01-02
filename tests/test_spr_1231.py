@@ -166,8 +166,10 @@ class SprPageTest(unittest.TestCase):
 class SprBoardsTest(unittest.TestCase):
     def test_gated(self):
         self.assertIn("spr-tb21-pi", runs.BOARDS["tb21"]["suites"])
-        # ornith15-q4km: DeepSWE published 2027-01-01 12:38; the other three: DeepSWE set to 0 by the user (2027-01-01 ~14:05)
-        self.assertEqual(runs.SUITE_ROWS["spr-tb21-pi"], {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k"})
+        # ornith15-q4km: DeepSWE published 2027-01-01 12:38; the other three: DeepSWE set to 0 by the user (2027-01-01 ~14:05);
+        # bonsai25-q20: DeepSWE attempt 1 and TB 2.1 complete (2027-01-02 00:38 check)
+        self.assertEqual(runs.SUITE_ROWS["spr-tb21-pi"], {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
+                                                          "bonsai25-q20"})
         self.assertIn("spr-deepswe-pi-{k}[n]", runs.DEEPSWE_ATTEMPT1)
         k = "ling3t-q6k"
         self.assertEqual(runs.first_attempt_runs("tb21", k, f"spr-tb21-pi-{k}")[:2], [f"spr-tb21-pi-{k}", f"spr-tb21-pi-{k}-fix"])

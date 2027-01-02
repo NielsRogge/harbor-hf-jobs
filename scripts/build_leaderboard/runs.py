@@ -172,7 +172,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # minicpm5-q4km, sparkx26-q4km, ling3t-q6k (2027-01-01 ~14:05): DeepSWE stopped and set to 0 by the user
               # (DEEPSWE_UNGRADED_AS_FAILED below), so their DeepSWE rows are complete by that rule and join now; their TB 2.1
               # rows join that board once their spr-tb21-pi runs end (the check's board filter), the index once AB is in.
-              "spr-tb21-pi": {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k"},
+              # bonsai25-q20 (2027-01-02 00:38 check): DeepSWE attempt 1 (spr-deepswe-pi-bonsai25-q20-1..4, ended 2027-01-01 by
+              # 12:48) is 112/113 graded and its TB 2.1 run (spr-tb21-pi-bonsai25-q20) ended 23:35: both boards now, the index once
+              # AutomationBench is in.
+              "spr-tb21-pi": {"ornith15-q4km", "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k", "bonsai25-q20"},
               # Nemotron Labs Cascade 3 30B-A3B LayerFit-Q4_K_XL and GLM-5.3-Flash UD-Q2_K_XL, queued 2026-12-31 after their probes
               # (user ~15:15): join when a check publishes them (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored).
               # glm53f-q2kxl published on the TB 2.1 board at the 2027-01-01 12:38 check (c3g-tb21-pi-glm53f-q2kxl ended 09:00). Its
