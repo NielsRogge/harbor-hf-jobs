@@ -24,6 +24,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -52,6 +53,75 @@ correct: Answer 'yes' if extracted_final_answer matches the [correct_answer] giv
 
 
 confidence: The extracted confidence score between 0|\%| and 100|\%| from [response]. Put 100 if there is no confidence score available."""
+
+
+class BudgetExceeded(RuntimeError):
+    """The next call could take the run past --max-usd: it is not sent."""
+
+
+class Budget:
+    """A hard spend cap (--max-usd) for paid API runs: model and judge calls together. Before a call is sent it reserves its
+    worst case (the prompt, estimated high, plus max_tokens of output, at the provider's list prices); a call that would take
+    spent + reserved past the cap is not sent (BudgetExceeded). After the call it is charged its reported usage; a call that
+    failed without usage is charged its whole reservation (the provider may have billed it), except one the server refused
+    with an HTTP error status (nothing generated): that one is charged its prompt. So the spend recorded never understates what
+    was billed, and the total can't pass the cap. Cached prompt tokens are charged at the full input price. Prices are USD per
+    million tokens, from the router's /v1/models (the same list the page shows)."""
+
+    def __init__(self, max_usd: float | None, prices: dict[str, tuple[float, float]], spent: float = 0.0):
+        self.max_usd, self.prices, self.spent, self.reserved = max_usd, prices, spent, 0.0
+        self.lock = threading.Lock()
+
+    def cost(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
+        pin, pout = self.prices[model]
+        return (prompt_tokens * pin + completion_tokens * pout) / 1e6
+
+    def call(self, model: str, prompt_estimate: int, max_tokens: int, fn):
+        """fn() -> (result, usage dict or None), charged as above."""
+        if self.max_usd is None:
+            return fn()[0]
+        worst = self.cost(model, prompt_estimate, max_tokens)
+        with self.lock:
+            if self.spent + self.reserved + worst > self.max_usd:
+                raise BudgetExceeded(f"spent ${self.spent:.2f} + reserved ${self.reserved:.2f} + this call's worst case "
+                                     f"${worst:.3f} > --max-usd {self.max_usd}")
+            self.reserved += worst
+        charge = worst
+        try:
+            result, usage = fn()
+            if usage and usage.get("completion_tokens") is not None:
+                charge = self.cost(model, usage.get("prompt_tokens") or prompt_estimate, usage["completion_tokens"])
+            return result
+        except Exception as e:
+            if getattr(e, "status_code", None) is not None and not isinstance(e, TimeoutError):
+                charge = self.cost(model, prompt_estimate, 0)
+            raise
+        finally:
+            with self.lock:
+                self.reserved -= worst
+                self.spent += charge
+
+
+def prompt_estimate(msgs: list[dict]) -> int:
+    """A high estimate of a prompt's tokens for the reservation: 1 token per 2 characters of text, 3,000 per image."""
+    n = 0
+    for m in msgs:
+        for c in (m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]):
+            n += len(c.get("text") or "") // 2 + 1 if c["type"] == "text" else 3000
+    return n + 64
+
+
+def router_prices(models: list[str]) -> dict[str, tuple[float, float]]:
+    """{"org/model:provider": (input, output) USD per million tokens} from the router's model list; every one must be listed."""
+    import urllib.request
+
+    data = json.load(urllib.request.urlopen(f"{ROUTER}/models", timeout=60))["data"]
+    listed = {f"{m['id']}:{p['provider']}": (float(p["pricing"]["input"]), float(p["pricing"]["output"]))
+              for m in data for p in m.get("providers", []) if (p.get("pricing") or {}).get("output") is not None}
+    missing = [m for m in models if m not in listed]
+    if missing:
+        raise SystemExit(f"no router price for {', '.join(missing)}: can't enforce --max-usd")
+    return {m: listed[m] for m in models}
 
 
 def client(base_url: str):
@@ -103,7 +173,14 @@ def messages(q: dict) -> list[dict]:
 
 
 def ask(cl, args, msgs, last_try: bool = False) -> dict:
-    """One streamed completion (long reasoning outlives a gateway's limit on silent connections)."""
+    """One streamed completion (long reasoning outlives a gateway's limit on silent connections), within --max-usd."""
+    def go():
+        r = _ask(cl, args, msgs, last_try)
+        return r, r.get("usage")
+    return args.budget.call(args.model_id, prompt_estimate(msgs), args.max_tokens, go)
+
+
+def _ask(cl, args, msgs, last_try: bool = False) -> dict:
     body = {"reasoning_effort": args.effort} if args.effort else {}
     t0, text, n_reason, finish, usage = time.time(), [], 0, None, None
     stream = cl.chat.completions.create(model=args.model_id, messages=msgs, max_tokens=args.max_tokens, stream=True,
@@ -135,8 +212,11 @@ def judge(cl, args, q: dict, response: str) -> dict:
     prompt = JUDGE_PROMPT
     for key, value in (("{question}", q["question"]), ("{correct_answer}", q["answer"]), ("{response}", response)):
         prompt = prompt.replace(key, value)
-    r = cl.chat.completions.create(model=args.judge, messages=[{"role": "user", "content": prompt}], max_tokens=16384,
-                                   extra_body={"reasoning_effort": "medium"}, timeout=300)
+    def go():
+        r = cl.chat.completions.create(model=args.judge, messages=[{"role": "user", "content": prompt}], max_tokens=16384,
+                                       extra_body={"reasoning_effort": "medium"}, timeout=300)
+        return r, (r.usage.model_dump() if r.usage else None)
+    r = args.budget.call(args.judge, len(prompt) // 2 + 64, 16384, go)
     out = r.choices[0].message.content or ""
     m = re.findall(r"^\W*correct\W+(yes|no)\b", out, re.M | re.I)
     if not m:
@@ -148,6 +228,8 @@ def retry(fn, tries: int, label: str) -> dict:
     for i in range(tries):
         try:
             return fn()
+        except BudgetExceeded as e:  # not sent: no retry (the run stops short; a relaunch with a higher cap fills it in)
+            return {"error": f"BudgetExceeded: {e}"[:300]}
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"[:300]
             print(f"retry {i + 1}/{tries} {label}: {err}", flush=True)
@@ -223,6 +305,8 @@ def main() -> None:
     p.add_argument("--save-seconds", type=int, default=600)
     p.add_argument("--limit", type=int, help="only the first N questions of the fixed order")
     p.add_argument("--attempt", type=int, default=1, help="attempt number: 2+ write to <run>__a<n>")
+    p.add_argument("--max-usd", type=float, help="hard spend cap in USD for this results folder, model and judge together "
+                   "(router runs only; counts the spend of earlier jobs on the folder, from its summary.json)")
     p.add_argument("--tag", help="diagnostic probe label: writes to <run>__<tag>, apart from the model's real attempts")
     args = p.parse_args()
 
@@ -237,6 +321,14 @@ def main() -> None:
         raise SystemExit(f"{REPO} is public: refusing to upload to it")
     snapshot_download(REPO, repo_type="dataset", allow_patterns=[f"{run}/*"], local_dir="results")
 
+    prev = folder / "summary.json"
+    spent0 = (json.loads(prev.read_text()).get("spend_usd") or 0.0) if prev.exists() else 0.0
+    if args.max_usd is not None and args.base_url != ROUTER:
+        raise SystemExit("--max-usd needs router prices: use it for router runs only")
+    prices = router_prices([args.model_id, args.judge]) if args.max_usd is not None else {}
+    args.budget = Budget(args.max_usd, prices, spent0)
+    if args.max_usd is not None:
+        print(f"Spend cap ${args.max_usd:.2f}, ${spent0:.2f} spent by earlier jobs on {run}; prices {prices}", flush=True)
     qs = load()[: args.limit]
     path = folder / "answers.jsonl"
     recs = {r["id"]: r for r in map(json.loads, path.read_text().splitlines()) if "correct" in r} if path.exists() else {}
@@ -264,6 +356,8 @@ def main() -> None:
     def save(message: str) -> dict:
         path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs.values()))
         s = {**meta, **summarize(qs, recs)}
+        if args.max_usd is not None:
+            s |= {"max_usd": args.max_usd, "spend_usd": round(args.budget.spent, 4), "prices_usd_per_mtok": args.budget.prices}
         (folder / "summary.json").write_text(json.dumps(s, indent=1))
         push(api, folder, run, message)
         return s
