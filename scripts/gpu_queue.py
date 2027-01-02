@@ -451,10 +451,24 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
                  if not s.get("defer") and gpus(s.get("flavor"))[0] == "h200"}
     odd_live = sum(bool(j.status.stage in ACTIVE and (j.labels or {}).get(ODD_FILL_LABEL))
                    for js in by_queue.values() for j in js)
+
+    def odd_slot() -> bool:
+        """A single free H200 that no waiting H200 spec fits, and an odd-fill job may take it (at most ODD_FILL_MAX)."""
+        return (ODD_FILL and odd_live < ODD_FILL_MAX and "h200" not in reserved and bool(h200_wait)
+                and 1 <= CAPS["h200"] - SPILL_KEEP - used["h200"] < min(h200_wait.values()))
+
+    # Odd fill by an H200 filler (coordinator 2027-01-02, verify 02:08: H200 at 49/50 while only h200x2 specs waited and the
+    # odd-fill slots held RTX spill): a 1-GPU deferred "fill" spec (hle-rep2 / hle-rep3, flavor h200) may take the odd H200
+    # as an odd fill, labelled and counted in ODD_FILL_MAX like one, and ahead of the RTX odd fill, which waits while any such
+    # filler is pending.
+    odd_fillers = {s["labels"]["queue"] for s in pending if s.get("defer") and s.get("fill") and gpus(s.get("flavor")) == ("h200", 1)}
     for s in pending:
         kind, n = gpus(s.get("flavor"))
         if s.get("defer") and kind in waiting:
-            continue
+            if not (s["labels"]["queue"] in odd_fillers and kind not in reserved and odd_slot()):
+                continue
+            s = dict(s, labels=dict(s["labels"], **{ODD_FILL_LABEL: "1"}))
+            odd_live += 1
         if kind in reserved and not s.get("priority"):
             continue
         # Spill (user, 2026-12-25 ~10:00: H200s sat idle while RTX jobs waited): when the RTX PRO 6000s are full and no
@@ -469,9 +483,8 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
         # H200 spec needs more H200s than are free (h200x2 specs at 49/50) the first waiting non-deferred 1-GPU RTX spec runs on a
         # free H200 instead. At most ODD_FILL_MAX odd-fill jobs are active at a time, so h200x2 specs lose at most that
         # many H200s to them (no starvation); a deferred (low-score) spec never takes it.
-        elif (ODD_FILL and kind == "rtx-pro-6000" and n == 1 and not s.get("defer") and used[kind] + n > CAPS[kind]
-              and odd_live < ODD_FILL_MAX and "h200" not in reserved and h200_wait
-              and 1 <= CAPS["h200"] - SPILL_KEEP - used["h200"] < min(h200_wait.values())):
+        elif (kind == "rtx-pro-6000" and n == 1 and not s.get("defer") and used[kind] + n > CAPS[kind]
+              and not odd_fillers and odd_slot()):
             s = dict(s, flavor="h200", labels=dict(s["labels"], **{ODD_FILL_LABEL: "1"}))
             kind = "h200"
             odd_live += 1
@@ -518,6 +531,7 @@ def cycle(api, specs, dry=False, planner=None, rt=None) -> bool:
         if kind:
             used[kind] += n
         h200_wait.pop(s["labels"]["queue"], None)
+        odd_fillers.discard(s["labels"]["queue"])
     # An explicitly named channel stays available to resume paused rows and accept new work.
     return (bool(rt and os.getenv("QUEUE_CHANNEL")) or bool(pending) or any(v == "live" for v in states.values())
             or bool(planner and planner.unread))

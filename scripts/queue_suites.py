@@ -1495,6 +1495,14 @@ SUITES["ud35-tb41-res-fix"] = dict(SUITES["ud35-tb41-pi"], fix=True, fix_prefix=
 # ud35-tb41-res-fix.
 SUITES["ud35b-tb41-res-fix"] = dict(SUITES["ud35-tb41-res-fix"],
                                     rows=[r for r in SUITES["ud35-tb41-pi"]["rows"] if r[0] == "qwen4ud35-iq3s"])
+# 2027-01-02 (coordinator): Hy4.1-flash Uncensored's TB 4.1 attempt 1 (gap3-tb41-pi-hy41acu-adq5q4 + tb41-res-hy41acu-adq5q4-fix-1..3)
+# ended at 46 of 50 scored; the 4 unscored tasks are infrastructure errors in the res fixes (interleaved-vigenere, sglang-qwen-burst:
+# sandbox OOMKilled; uefi-bootkit: sandbox evicted over 50G ephemeral storage; ontology-kg-querying: the Pi preinstall's npm ETARGET).
+# They rerun with the row's first-attempt serving (gap3-tb41-res-fix's row), PI_MAX_TOKENS from the current tb41-pi env (131072,
+# fitted to the slot by queue_build.fit_pi_max_tokens): FIX_TASKS <scratchpad>/hyfix/hy41acu_tb41_res_fix4.json, job
+# tb41-res-hy41acu-adq5q4-fix-4 (fix_part 4: read after fix-1..3, runs.first_attempt_runs). TB 4.1 stage (rules.QUEUE_ORDER), not
+# priority, submitted right after ud35b-tb41-res-fix.
+SUITES["hy41acu-tb41-res-fix"] = dict(SUITES["gap3-tb41-res-fix"], fix_part=4)
 REPEAT_TB41_FILL = ["dsfgsq-iq1m"]
 for _a in (2, 3):
     SUITES[f"rep{_a}b-tb41-pi"] = dict(SUITES["rep2-tb41-pi"], job_prefix=f"rep{_a}-tb41-pi",
