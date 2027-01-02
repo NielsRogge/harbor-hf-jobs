@@ -143,8 +143,10 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               "ud35-tb21-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s", "qwen4ud35-q4kxl"},
               "ud35-tb41-pi": {"qwen4ud35-iq2xs", "qwen4ud35-iq3s"},
               # TB 4.1 attempt 1 of the DeepSeek max rows (fill1230) and of the 3-attempt coverage rows (cov3, 2026-12-30 ~22:15):
-              # a check adds each row once its attempt 1 has >= 48/50 scored and ended.
-              "fill1230-tb41-pi": set(), "cov3-tb41-pi": set(),
+              # a check adds each row once its attempt 1 has >= 48/50 scored and ended. Added at the 2027-01-02 09:38 check:
+              # dsf-q2kxl-max (gap3-tb41-pi, 50/50; attempt 2 also complete), dsfgsq-iq1m-max (gap3-tb41-pi, 50/50) and
+              # nemoflash-mxfp4 (cov3-tb41-pi, 48/50). Each replaces its model's lower-effort row on the board (effort policy).
+              "fill1230-tb41-pi": {"dsf-q2kxl-max", "dsfgsq-iq1m-max"}, "cov3-tb41-pi": {"nemoflash-mxfp4"},
               # New rows of 2026-12-29 (queued ~18:30, user request): rows join as each is published. Gemma 4 31B (user
               # 2026-12-30 ~12:30: "Gemma 4 can be on the plots"): TB 2.1 ended 12-29 (board: UD-Q4_K_XL 40.9, 88/88; UD-IQ3_XXS 28.7, 87/88);
               # gemma4-iq3xxs is hidden at the filter level (hidden.py); published at the 2026-12-30 12:38 check.
