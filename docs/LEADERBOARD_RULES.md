@@ -198,6 +198,11 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   are complete. Ternary Bonsai 2.5 27B Q2_0 was not stopped (26 of 112 passed). Added since (user 2027-01-01 ~16:40: "yes,
   set Dory 2's DeepSWE to 0 too"): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, stopped at 0 of 47 graded tasks passed
   (DeepSWE 0.0), the same way.
+- **The same for AutomationBench** (coordinator 2027-01-02, on the user's "Do what you think is best"): Ling-3.0-tiny Q6_K's
+  AutomationBench is set to 0 and stopped. Its attempt 1 (all 300 tasks) is complete; attempts 2-3 are in
+  `queue_suites.OFF_KEYS` (stop-listed before they started). The index takes its AB score as 0.0 (`runs.AB_ZERO_0102`,
+  index.json `ab_zero` gives the reason), with a run-to-run interval of zero width, and its AB attempts stay out of the
+  pooled run-to-run sd; the AutomationBench board shows the measured attempt as it is. Its TB 2.1 and TB 4.1 runs continue.
 - **Three attempts for every shown row** (user 2026-12-30 ~22:15, "Yes, queue it all", PR #389): every row shown by
   default gets 3 attempts on DeepSWE, TB 2.1, AutomationBench and TB 4.1, at its top effort. Rows deferred by the
   low-score rule above stay excluded.

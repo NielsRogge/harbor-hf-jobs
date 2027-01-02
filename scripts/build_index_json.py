@@ -66,8 +66,8 @@ from scripts.build_leaderboard import hidden  # noqa: E402
 from scripts.build_leaderboard.io import SPACE, Results, updated, write_json  # noqa: E402
 from harbor_hf import models, reasoning_effort  # noqa: E402
 from scripts.build_leaderboard.models import describe, effort_labels, pi_name  # noqa: E402
-from scripts.build_leaderboard.runs import (BOARDS, COUNTS, DEEPSWE_UNGRADED_AS_FAILED, deepswe_runs, queue_rows,  # noqa: E402
-                                            tb21_runs)
+from scripts.build_leaderboard.runs import (AB_ZERO_0102, BOARDS, COUNTS, DEEPSWE_UNGRADED_AS_FAILED, deepswe_runs,  # noqa: E402
+                                            queue_rows, tb21_runs)
 
 DEEPSWE_REPO = "OpenEvals/deep-swe-harbor-traces"
 TB_REPO = "OpenEvals/terminal-bench-harbor-traces"
@@ -441,6 +441,17 @@ def attempt_values(r: dict, p: str) -> list[float]:
     return [x for x in r.get(f"{p}_attempt_scores") or [] if x is not None]
 
 
+def zero_set(r: dict, p: str) -> bool:
+    """A benchmark score set by a decision, not measured over full attempts: DeepSWE of runs.DEEPSWE_UNGRADED_AS_FAILED rows,
+    AutomationBench of runs.AB_ZERO_0102 rows."""
+    return (p == "deepswe" and r["key"] in DEEPSWE_UNGRADED_AS_FAILED) or (p == "ab" and r["key"] in AB_ZERO_0102)
+
+
+def ab_zero(r: dict) -> None:
+    """runs.AB_ZERO_0102: the row's AutomationBench score in the index is 0.0 (measured attempts stay in ab_attempt_scores)."""
+    r.update(ab=0.0, ab_zero=AB_ZERO_0102[r["key"]])
+
+
 def pooled_sd(groups: list[list[float]]) -> dict | None:
     """Pooled within-group standard deviation over groups of 2 or more values: sqrt(sum of squared deviations from each
     group's mean / sum of (n - 1)). None without any such group."""
@@ -507,7 +518,7 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
             if pooled[p] is None:
                 r[f"{p}_ci_low"], r[f"{p}_ci_high"] = r[f"{p}_task_ci_low"], r[f"{p}_task_ci_high"]
                 continue
-            if p == "deepswe" and r["key"] in DEEPSWE_UNGRADED_AS_FAILED:   # a score set by a user decision: no run-to-run spread
+            if zero_set(r, p):   # a score set by a decision: no run-to-run spread
                 r[f"{p}_ci_low"] = r[f"{p}_ci_high"] = r[p]
                 continue
             h, mine = run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])
@@ -520,7 +531,7 @@ def run_intervals(rows: list[dict], unranked: list[dict], ab_groups: dict[str, l
         if r["index"] is None:
             continue
         r.update(index_fields_v03(r, "_task_ci"))
-        hs = [0.0 if p == "deepswe" and r["key"] in DEEPSWE_UNGRADED_AS_FAILED else
+        hs = [0.0 if zero_set(r, p) else
               run_half_width(attempt_values(r, p), r[f"{p}_attempts"], pooled[p])[0] if pooled[p] else
               (r[f"{p}_task_ci_high"] - r[f"{p}_task_ci_low"]) / 2 for p in V03_BENCHES]
         h = math.sqrt(sum(x * x for x in hs)) / 3
@@ -553,6 +564,8 @@ def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str
 
     def score(r: dict, ab_key: str, attempts: list[dict]) -> None:
         r.update(ab_fields(attempts, api=r["key"].startswith("api-")))
+        if r["key"] in AB_ZERO_0102:
+            ab_zero(r)
         if ab_key != r["key"]:
             r.update(ab_key=ab_key, ab_effort=r.get("effort_top"))
         r["index_attempts"] = min(r["deepswe_attempts"], r["tb21_attempts"], r["ab_attempts"])
@@ -581,7 +594,8 @@ def v03(data: dict, ab_local: Path, outcomes: dict | None = None, ab_source: str
                                  "unranked_reason": "AutomationBench: no complete attempt yet (300 of 300 tasks)"})
             continue
         score(r, ab_key, attempts)
-        ab_groups[ab_key] = attempt_values(r, "ab")
+        if r["key"] not in AB_ZERO_0102:   # a score set by a decision stays out of the pooled run-to-run sd
+            ab_groups[ab_key] = attempt_values(r, "ab")
         rows.append(r)
         if outcomes is not None and r["model"] in outcomes:
             done = [a["tasks"] for a in attempts if a["tasks"] is not None]

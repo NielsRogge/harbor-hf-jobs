@@ -246,6 +246,16 @@ DEEPSWE_UNGRADED_AS_FAILED: dict[str, str] = {
        for k, (g, p) in DEEPSWE_ZERO_0101.items()},
 }
 
+# AutomationBench set to 0 and stopped (coordinator 2027-01-02, on the user's "Do what you think is best"; the AB counterpart
+# of DEEPSWE_ZERO_0101): ling3t-q6k, a small model (Ling-3.0-tiny Q6_K) whose attempt 1 finished all 300 tasks.
+# Its attempts 2-3 (ab-pi-rep2cov3 / ab-pi-rep3cov3) were stop-listed before they started, then put in queue_suites.OFF_KEYS.
+# build_index_json sets its index AB score to 0.0 with a run-to-run interval of zero width (the score is set by this decision,
+# not measured over full attempts) and keeps its AB attempts out of the pooled run-to-run sd; the AB board shows the measured
+# attempt as it is. Reason per row, shown with the score (index.json ab_zero).
+AB_ZERO_0102: dict[str, str] = {
+    "ling3t-q6k": "AutomationBench set to 0 and stopped (2027-01-02): a small model; attempt 1 complete, attempts 2-3 not run.",
+}
+
 COUNTS = ("A trial without a reward counts 0 if the model ran out of time, context or output; after an infrastructure "
           "failure (sandbox, model server, verifier) the task is ungraded and left out of the mean.")
 # Runs launched outside the queue files (the first Qwen4 TB 2.1 pilot run): suite -> [(key, job name, entry)].

@@ -45,6 +45,8 @@ class DeepSweZero0101(unittest.TestCase):
                     self.assertTrue(any(re.match(r, key) for r in rules.OFF_KEYS_EXTRA))
             for key in (f"spr-tb21-pi__{k}", f"ab-pi-spr__{k}", f"rep2cov3-tb21-pi__{k}", f"ab-pi-rep3cov3__{k}",
                         f"cov3-tb41-pi__{k}", f"rep3cov3-tb41-pi__{k}"):
+                if key == "ab-pi-rep3cov3__ling3t-q6k":  # its AutomationBench set to 0 too (2027-01-02, test_ab_zero_0102)
+                    continue
                 self.assertNotIn(key, off)
         for s in ("dory", "rep2cov3", "rep3cov3"):
             for i in (1, 2, 3, 4):
