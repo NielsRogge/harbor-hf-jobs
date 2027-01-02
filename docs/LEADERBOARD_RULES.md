@@ -60,6 +60,14 @@ PLAN.md. The constants live in code: `scripts/verify/rules.py` (with `.claude/sk
   is hidden like any other, section 3).
   They are off by default in every chart and the table, and come back through the run menus (user 2027-01-01, "toggle off API
   runs by default in the filters"; `scripts/space_api_off.py`).
+- Frontier API rows (user 2027-01-02 ~14:35 UTC: benchmark Claude Opus 5.6 and GPT-6.3-Astra "so they can be added to the
+  index (and not shown by default)"): proprietary models on their providers' own APIs (`api-opus56`, `api-gpt63astra`;
+  `harbor_hf/frontier.py`), on DeepSWE, TB 2.1 and AutomationBench with Pi. Hidden by default on every board at the filter
+  level (`scripts/build_leaderboard/hidden.py` `FRONTIER_API_ROWS`, label "frontier API reference"): in the files'
+  `hidden_rows`, off the default view, back with the page's "Show hidden quants" toggle, and never given an index rank, so
+  they never push a local model down. As API runs they also stay unticked in the charts. Their suites are off and never
+  submitted by a controller; each job is launched by hand (`scripts/frontier_api.py`) with the user's approval and a hard
+  spend cap (`MAX_USD`, enforced by the relay).
 
 ## 2. Inclusion: charts and index
 

@@ -71,6 +71,8 @@ def serving(engine, flavor, env):
     if engine in ("basalt", "strata"):
         return f"{engine} serve on {gpu_name}, {conc} slots{per_job}"
     prov = env.get("PROVIDER", "")
+    if prov in ("anthropic", "openai"):  # frontier API rows (harbor_hf/frontier.py): the provider's own API, not the router
+        return {"anthropic": "Anthropic API (direct)", "openai": "OpenAI API (direct)"}[prov]
     return {"primeintellect": "PrimeIntellect via HF router", "modal": "Modal via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
 
@@ -115,6 +117,8 @@ def describe(key: str, entry: dict | None = None, labels: bool | None = None) ->
          "serving": serving(engine, flavor, env), "repo": b.get("repo") or models.repo(env) or models.repo(catalog)}
     assert all(r[k] for k in ("org", "family", "base_model", "precision", "repo")), \
         f"{key}: add its `board` fields to harbor_hf/models.yaml ({r})"
+    if b.get("licence"):  # e.g. "proprietary (API)" on the frontier API rows
+        r["licence"] = b["licence"]
     # The DeepSWE board's row (results.json "model") of the same quant, where its name isn't this one: its Pi row where that
     # board has the quant with Pi (deepswe_pi), or another name (Muse is "Muse Glimmer 1.5" there, without "-30B").
     r["deepswe_model"] = b.get("deepswe_name") or (pi_name(r["model"]) if b.get("deepswe_pi") else r["model"])

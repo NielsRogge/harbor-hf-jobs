@@ -1652,6 +1652,26 @@ NFP_ROWS = models.rows("api-nemoflash-preview")
 SUITES["nfp-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=NFP_ROWS, priority=False)
 SUITES["nfp-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=NFP_ROWS, priority=False)
 SUITES["ab-pi-nfp"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_api_settings(k, s), 1) for k, s, _ in NFP_ROWS])
+# Frontier API rows (user, 2027-01-02 ~14:35 UTC: benchmark Claude Opus 5.6 and GPT-6.3-Astra as CPU jobs, added to the index
+# and hidden by default; models.yaml api-opus56 / api-gpt63astra, harbor_hf/frontier.py). DeepSWE (all 113, 4 parts, ROW_TASKS)
+# and TB 2.1 with Pi as nfp-*, AutomationBench attempt 1 as ab-pi-nfp, and a 2-task TB 2.1 smoke test to run first. OFF: the
+# rows are in OFF_QUEUE, so every spec is "off" and no controller ever launches one; gpu_queue / consolidate_queue carry only
+# HF_TOKEN, while these jobs need the provider's key (a per-job secret) and a spend cap (MAX_USD): they are launched by hand
+# only, with scripts/frontier_api.py (dry run by default; a launch needs the user's go-ahead). Each job has its own hard cap.
+# Jobs fapi-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-fapi-<row>, fapi-smoke-tb21-pi-<row>. N_CONCURRENT 8 per job (models.yaml).
+FRONTIER_API = ("api-opus56", "api-gpt63astra")
+FRONTIER_ROWS = models.rows(*FRONTIER_API)
+# Two short TB 2.1 tasks that every API row so far solved (api-dsf, api-glm54: fix-git, openssl-selfsigned-cert).
+FRONTIER_SMOKE_TASKS = ("fix-git", "openssl-selfsigned-cert")
+SUITES["fapi-tb21-pi"] = dict(SUITES["mag-tb21-pi"], rows=FRONTIER_ROWS, priority=False)
+SUITES["fapi-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=FRONTIER_ROWS, priority=False)
+SUITES["ab-pi-fapi"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_api_settings(k, s), 1) for k, s, _ in FRONTIER_ROWS],
+                            priority=False)
+SUITES["fapi-smoke-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, diagnostic=True,
+                                    env=SUITES["mag-tb21-pi"]["env"].replace("JOB_TIMEOUT=30h", "JOB_TIMEOUT=4h")
+                                    + " TASKS=" + ",".join(FRONTIER_SMOKE_TASKS),
+                                    rows=FRONTIER_ROWS)
+FRONTIER_API_SUITES = ("fapi-smoke-tb21-pi", "fapi-tb21-pi", "fapi-deepswe-pi", "ab-pi-fapi")
 # Attempts 2 and 3 of the same row (user, 2026-12-29 ~19:20: "Yes, run attempts 2 and 3", before the Dec 31 index launch; est.
 # $40-140 more). Same specs as attempt 1 (DeepSWE all 113 in 4 parts, ROW_TASKS; TB 2.1; AutomationBench 300 at 6 requests),
 # cpu-basic, launched by hand, NOT in any controller's queue. Jobs keep the names the boards and the index read as attempts 2
@@ -2371,7 +2391,8 @@ LAST_ROWS = ("nanb43-q6k",)
 # rep*top, ab-pi-*, TB 4.1 and fix suites) is built off and the auto-rerun skip list covers them; their running jobs were
 # cancelled. To reverse: empty DROP_1228_ROWS, rebuild, swap.
 DROP_1228_ROWS = ("unbound-q4km", "ablit-q2", "ablit-q4")
-OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k", *DROP_1228_ROWS)
+# FRONTIER_API (2027-01-02): the frontier API rows, launched by hand only (scripts/frontier_api.py), never by a controller.
+OFF_QUEUE = ("sa27-", "puli30b", "nanb43-q6k", *DROP_1228_ROWS, *FRONTIER_API)
 # Exact queue keys ("<suite>__<spec key>") off the queue, for one suite of a row whose other suites stay queued.
 # 3rd TB 2.1 attempts of rows outside the index top 30, queued before the top-30 rule (user, 2026-12-25 ~22:00: "Yes").
 # rep3-tb21-pi__qwen4-q8 (also outside the top 30) finished all 88 tasks and uploaded its archive, but its job ended in

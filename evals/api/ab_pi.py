@@ -21,7 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from harbor_hf.pi_config import EMPTY_NUDGE, PROVIDER, SERVER_ERROR, UNPARSED, UNPARSED_NUDGE, config  # noqa: E402
+from harbor_hf.pi_config import (EMPTY_NUDGE, FRONTIER_APIS, PROVIDER, SERVER_ERROR, SPEND_CAP, UNPARSED,  # noqa: E402
+                                 UNPARSED_NUDGE, config, frontier_config)
 from harbor_hf.pi_config import text_of as _text  # noqa: E402
 
 STOP = {"toolUse": "tool_calls", "stop": "stop", "length": "length", "error": "error", "aborted": "aborted"}
@@ -218,9 +219,17 @@ class Transcript:
             return None
         return "empty" if not _text(m.get("content")).strip() else None
 
+    def spend_cap(self) -> str | None:
+        """The relay's refusal once the run's spend cap is reached (frontier APIs, harbor_hf/relay.py)."""
+        m = self.last or {}
+        msg = str(m.get("errorMessage") or "")
+        return msg[:500] if m.get("stopReason") == "error" and SPEND_CAP.search(msg) else None
+
     def server_error(self) -> str | None:
         m = self.last or {}
         msg = str(m.get("errorMessage") or "")
+        if SPEND_CAP.search(msg):  # not rerun: every later call is refused too (spend_cap)
+            return None
         # A reply the server could not parse is the model's (llama-server answers it with a 500): not rerun.
         return msg[:300] if m.get("stopReason") == "error" and (SERVER_ERROR.search(msg) or "429" in msg[:5]) and not UNPARSED.search(msg) else None
 
@@ -289,6 +298,8 @@ def run_task(row: dict, opts) -> dict:
             task = opts.bridge.tasks.pop(key)
             if not opts.keep_workdirs:
                 shutil.rmtree(work, ignore_errors=True)
+        if tr.spend_cap():  # an infrastructure stop, not the model's answer: the task is left out (incomplete domain)
+            raise RuntimeError(f"SpendCapReached: {tr.spend_cap()}")
         if not tr.server_error() or attempt == opts.attempts:
             break
         print(f"{info.get('task_name')}: model-server error, running the task again ({attempt}): {tr.server_error()}",
@@ -348,11 +359,17 @@ def main(argv=None) -> None:
     env = AutomationBenchEnv(dataset=Dataset.from_list([ds[0]]), rubric=create_rubric(), max_turns=a.max_steps,
                              toolset="api")
     e = os.environ
-    models, settings, thinking = config(
-        a.model, a.base_url, a.reasoning_effort or "", int(e.get("PI_CONTEXT_WINDOW") or 262144),
-        int(e.get("PI_MAX_TOKENS") or 32768), int(e.get("PI_RESERVE_TOKENS") or 16384),
-        int(e.get("PI_KEEP_RECENT_TOKENS") or 20000), api_key=f"${a.api_key_var}",
-        headers=dict(h.split("=", 1) for h in a.headers) or None)
+    if e.get("AB_PI_API") in FRONTIER_APIS:  # a frontier API through evals/api/local.py's relay (harbor_hf/frontier.py)
+        models, settings, thinking = frontier_config(
+            e["AB_PI_API"], a.model, a.base_url, a.reasoning_effort or "", int(e.get("PI_CONTEXT_WINDOW") or 262144),
+            int(e.get("PI_MAX_TOKENS") or 32768), int(e.get("PI_RESERVE_TOKENS") or 16384),
+            int(e.get("PI_KEEP_RECENT_TOKENS") or 20000))
+    else:
+        models, settings, thinking = config(
+            a.model, a.base_url, a.reasoning_effort or "", int(e.get("PI_CONTEXT_WINDOW") or 262144),
+            int(e.get("PI_MAX_TOKENS") or 32768), int(e.get("PI_RESERVE_TOKENS") or 16384),
+            int(e.get("PI_KEEP_RECENT_TOKENS") or 20000), api_key=f"${a.api_key_var}",
+            headers=dict(h.split("=", 1) for h in a.headers) or None)
     # Provider 429s: retry longer than Pi's default (3 x 2 s).
     settings["retry"] = {"maxRetries": 12, "baseDelayMs": 4000, "maxAgentDelayMs": 120000}
     work = Path(tempfile.mkdtemp(prefix="abpi-run-"))

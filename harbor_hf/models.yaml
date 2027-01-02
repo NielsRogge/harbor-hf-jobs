@@ -9,7 +9,8 @@
 #   board   leaderboard fields, only needed once a row is on a board: name (the label is "<name> <quant>") or a full
 #           label, org, family, base_model; quant / precision where the env doesn't tell; deepswe_name, or
 #           deepswe_pi: true, where the DeepSWE board's name for the row differs. The repo comes from env unless
-#           `repo` names another (the publisher's repo where the runs loaded a copy).
+#           `repo` names another (the publisher's repo where the runs loaded a copy); licence where the board shows it
+#           (e.g. "proprietary (API)" for the frontier API rows).
 # REASONING_HISTORY (env; keep | last-turn | strip) is what the served chat template must do with earlier turns' reasoning,
 # checked against the running server before each Pi run (harbor_hf/reasoning_history.py; REASONING_HISTORY_MODE=warn to
 # only log). harbor_hf/models.py fills it in from the base model (EXPECTED_REASONING) when a row doesn't set it.
@@ -1788,6 +1789,34 @@
         base_model: Mistral-5-Flash-Preview
         precision: MXFP4
         deepswe_pi: true
+
+# Frontier API rows (user, 2027-01-02 ~14:35 UTC: "benchmark Opus 5.6 (Anthropic) and GPT-6.3-Astra (OpenAI) ... CPU jobs ...
+# added to the index (and not shown by default)"). The providers' own APIs, not HF Inference Providers: PROVIDER anthropic /
+# openai selects api.anthropic.com / api.openai.com (fixed in harbor_hf/frontier.py, never from an env variable), with the
+# evaluation keys EVAL_ANTHROPIC_API_KEY / EVAL_OPENAI_API_KEY (scripts/launch_job.sh passes them as per-job secrets;
+# ANTHROPIC_API_KEY / OPENAI_API_KEY only as a fallback). Pi speaks each API natively (harbor_hf/pi_config.py
+# frontier_config), through harbor_hf/relay.py on the orchestrator, which holds the key and a hard spend cap (MAX_USD, set
+# per launch by scripts/frontier_api.py; prices in relay.PRICES). Hidden by default on every board and never ranked in the
+# index (scripts/build_leaderboard/hidden.py BOARD; docs/LEADERBOARD_RULES.md section 1). Their suites are off and launched by
+# hand only (scripts/queue_suites.py FRONTIER_API_SUITES). Licence: proprietary (API); no weights, so no memory figures.
+# Context: 262,144 tokens for both, as the local rows (Pi compacts before it), which also keeps every GPT-6.3-Astra request
+# under its 272k long-context price tier. Output cap 128,000 (frontier.MAX_OUTPUT, the Pi default for these rows: Opus 5.6's
+# maximum; at effort max its compaction summaries need 64k). PRICE_IN / PRICE_OUT are list prices per token (uncached input / output); cache prices are in relay.PRICES.
+# - api-opus56: Claude Opus 5.6 (claude-opus-5-6), Anthropic Messages API, adaptive thinking (always on: the API rejects
+#   disabled and budget_tokens), output_config.effort max. $4 in / $0.20 cache read / $5 cache write (5 min) / $20 out per M.
+# - api-gpt63astra: GPT-6.3-Astra (gpt-6.3-astra), OpenAI Responses API (function calling with reasoning items, store false,
+#   encrypted reasoning sent back), reasoning.effort max. $8 in / $0.40 cached / $10 cache write / $40 out per M; $16 / $60
+#   above 272k input.
+- env: {N_CONCURRENT: 8, REASONING_EFFORT: max, PI_CONTEXT_WINDOW: 262144}
+  rows:
+    api-opus56:
+      env: {MODEL_ID: claude-opus-5-6, PROVIDER: anthropic, PRICE_IN: "4e-06", PRICE_OUT: "2e-05"}
+      board: {label: Claude Opus 5.6, org: Anthropic, family: Claude Opus 5.6, base_model: Claude-Opus-5.6,
+              precision: proprietary, licence: proprietary (API), repo: "api:anthropic/claude-opus-5-6"}
+    api-gpt63astra:
+      env: {MODEL_ID: gpt-6.3-astra, PROVIDER: openai, PRICE_IN: "8e-06", PRICE_OUT: "4e-05"}
+      board: {label: GPT-6.3-Astra, org: OpenAI, family: GPT-6.3-Astra, base_model: GPT-6.3-Astra,
+              precision: proprietary, licence: proprietary (API), repo: "api:openai/gpt-6.3-astra"}
 
 # MLX rows (engine: mlx), EXPERIMENTAL and OFF-BOARD: served by mlx_lm.server on a shared Apple M3 Ultra Mac and run from a
 # machine on the same tailnet, not from HF Jobs (scripts/mlx/, harbor_hf/mlx.py, docs/MLX.md). Added 2026-12-31 with the MLX

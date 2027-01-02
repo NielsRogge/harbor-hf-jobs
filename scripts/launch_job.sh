@@ -25,6 +25,9 @@
 #   JUDGE_API_KEY  the judge's API key (passed as a job secret); else JUDGE_API_KEY_FILE:
 #   JUDGE_API_KEY_FILE  file holding the judge's API key (default
 #                  ~/.config/harbor-hf-jobs/judge_api_key); passed as a job secret if present
+#   EVAL_ANTHROPIC_API_KEY / EVAL_OPENAI_API_KEY  the evaluation key of a frontier API row (PROVIDER=anthropic |
+#                  openai), passed as a job secret under that name (fallback: ANTHROPIC_API_KEY / OPENAI_API_KEY);
+#                  such a row also needs MAX_USD, the job's hard spend cap (harbor_hf/frontier.py)
 #   GIT_REF        commit to run (default: HEAD; the working tree must be clean)
 #   SANDBOX        hf-jobs (default) | modal | e2b | daytona (Harbor's own backends); the
 #                  provider's credentials (MODAL_TOKEN_ID + MODAL_TOKEN_SECRET, E2B_API_KEY,
@@ -144,7 +147,8 @@ for v in TASKS MODEL_ID PROVIDER N_ATTEMPTS N_CONCURRENT MAX_TURNS HF_BILL_TO TR
          EXL3_WHEEL EXL3_WHEEL_SHA256 EXL3_REVISION EXL3_SUBDIR TABBY_CTX TABBY_PARALLEL TABBY_CACHE_MODE TABBY_DRAFT_MODE TABBY_REF \
          TABBY_SAMPLING TABBY_PREBENCH_ARGS SANDBOX \
          E2B_SANDBOX_TIMEOUT_SEC HF_JOBS_PRIVATE_PULL MODAL_SANDBOX_TIMEOUT_SEC \
-         MODAL_SANDBOX_IDLE_TIMEOUT_SEC HF_RELAY_TEXT_ONLY MODAL_COST_SINCE HF_JOBS_RUN_ATTEMPTS HF_JOBS_IDLE_TIMEOUT LIMIT AB_MAX_TOKENS; do
+         MODAL_SANDBOX_IDLE_TIMEOUT_SEC HF_RELAY_TEXT_ONLY MODAL_COST_SINCE HF_JOBS_RUN_ATTEMPTS HF_JOBS_IDLE_TIMEOUT LIMIT AB_MAX_TOKENS \
+         MAX_USD PI_CACHE_RETENTION; do
   if [[ -n "${!v:-}" ]]; then ENV_ARGS+=(-e "$v=${!v}"); fi
 done
 if [[ -n "$NAMESPACE" ]]; then ENV_ARGS+=(-e "HF_JOBS_NAMESPACE=$NAMESPACE"); fi
@@ -172,6 +176,27 @@ if [[ -n "${JUDGE_API_KEY:-}" ]]; then
 elif [[ -s "$JUDGE_KEY_FILE" ]]; then
   printf 'JUDGE_API_KEY=%s\n' "$(tr -d '[:space:]' < "$JUDGE_KEY_FILE")" >> "$secrets_file"
   echo "Judge key: passing $JUDGE_KEY_FILE as a job secret"
+fi
+# Frontier API rows (PROVIDER=anthropic | openai, harbor_hf/frontier.py): the evaluation key goes as a per-job secret, as
+# JUDGE_API_KEY, under its EVAL_ name. EVAL_ANTHROPIC_API_KEY / EVAL_OPENAI_API_KEY; ANTHROPIC_API_KEY / OPENAI_API_KEY only as
+# a fallback (in a shell that runs Claude Code, ANTHROPIC_API_KEY can be Claude Code's own key: set the EVAL_ name). A queue
+# build (GPU_QUEUE_CAPTURE) never carries it: these rows are launched by hand (scripts/frontier_api.py), with MAX_USD.
+case "${PROVIDER:-}" in
+  anthropic) EVAL_KEY_VAR=EVAL_ANTHROPIC_API_KEY; EVAL_FALLBACK_VAR=ANTHROPIC_API_KEY ;;
+  openai) EVAL_KEY_VAR=EVAL_OPENAI_API_KEY; EVAL_FALLBACK_VAR=OPENAI_API_KEY ;;
+  *) EVAL_KEY_VAR="" ;;
+esac
+if [[ -n "$EVAL_KEY_VAR" && -z "${MODEL_BASE_URL:-}" && -z "${GPU_QUEUE_CAPTURE:-}" ]]; then
+  eval_key="${!EVAL_KEY_VAR:-}"
+  if [[ -z "$eval_key" && -n "${!EVAL_FALLBACK_VAR:-}" ]]; then
+    eval_key="${!EVAL_FALLBACK_VAR}"
+    echo "Evaluation key: $EVAL_KEY_VAR is unset, using $EVAL_FALLBACK_VAR (fallback)"
+  fi
+  [[ -n "$eval_key" ]] || { echo "PROVIDER=$PROVIDER needs $EVAL_KEY_VAR (or $EVAL_FALLBACK_VAR) in the environment"; exit 1; }
+  [[ -n "${MAX_USD:-}" ]] || { echo "PROVIDER=$PROVIDER needs MAX_USD, the job's hard spend cap in USD"; exit 1; }
+  printf '%s=%s\n' "$EVAL_KEY_VAR" "$eval_key" >> "$secrets_file"
+  unset eval_key
+  echo "Evaluation key: passing $EVAL_KEY_VAR as a job secret (spend cap \$$MAX_USD)"
 fi
 
 
