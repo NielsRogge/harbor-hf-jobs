@@ -142,6 +142,8 @@ TOP30_EXCEPTIONS = {
     "rep3nanb-deepswe-pi-fix": ("nanb43-bf16v",), "rep3gsq-tb21-pi-fix": ("muse15ac-gsqiq2xxss",),
     # glm53f-q2kxl's DeepSWE attempt-1 fix (2027-01-01 ~14:00; scripts/queue_suites.py DS_FIX_0101B).
     "c3g-deepswe-pi-fix": ("glm53f-q2kxl",),
+    # cascade3-lfq4kxl's DeepSWE attempt-3 fix (2027-01-02; scripts/queue_suites.py DS_FIX_0102).
+    "rep3c3-deepswe-pi-fix": ("cascade3-lfq4kxl",),
     # api-dsf-max's DeepSWE rerun of the 105 tasks lost to provider 429s (2026-12-27 21:38 check).
     "effort-dsf-deepswe-pi-fix": "*",
     "effort-dsf-tb21-pi-fix": "*",

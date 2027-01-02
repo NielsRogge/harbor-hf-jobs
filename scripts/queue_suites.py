@@ -1946,6 +1946,22 @@ for _s, (_base, _row) in DS_FIX_0101B.items():
     SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
                       priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
                       env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101B_CPUXL))
+# 2027-01-02 (coordinator): Cascade 3 LayerFit-Q4_K_XL's DeepSWE attempt 3 (rep3cov3-deepswe-pi, jobs rep3-deepswe-pi-cascade3-lfq4kxl-1..4,
+# every part ended) graded 109 of 113, one short of the 110 needed. rep3c3-deepswe-pi-fix reruns its 4 unscored tasks, all lost to
+# sandbox OOMKills (expr-try-catch-errors, kombu-single-active-consumer-priority, kombu-virtual-queue-dead-lettering,
+# pebble-durability-wait-apis; FIX_TASKS <scratchpad>/c3fix/fix_rep3c3-deepswe-pi-fix.json) like DS_FIX_0101B: fix tier, priority
+# (cascade3-lfq4kxl is a priority row, PRIO_0101_ROWS), attempt 3's serving, every task on cpu-xl sandboxes (all four are already in
+# DS_FIX_0101B_CPUXL); one job, rep3-deepswe-pi-cascade3-lfq4kxl-fix, read as part of attempt 3 only (runs.deepswe_runs).
+DS_FIX_0102 = {"rep3c3-deepswe-pi-fix": ("rep3cov3-deepswe-pi", "cascade3-lfq4kxl")}
+DS_FIX_0102_TASKS = {"rep3c3-deepswe-pi-fix": ("expr-try-catch-errors", "kombu-single-active-consumer-priority",
+                                               "kombu-virtual-queue-dead-lettering", "pebble-durability-wait-apis")}
+assert all(t in DS_FIX_0101B_CPUXL for v in DS_FIX_0102_TASKS.values() for t in v)
+for _s, (_base, _row) in DS_FIX_0102.items():
+    _env = " ".join(t for t in SUITES[_base]["env"].split() if not t.startswith("HF_JOBS_TASK_FLAVORS="))
+    _cfg = {k: v for k, v in SUITES[_base].items() if k != "job_prefix"}
+    SUITES[_s] = dict(_cfg, fix=True, fix_prefix=SUITES[_base].get("job_prefix", _base), row_tasks=False, max_part=53,
+                      priority=True, rows=[r for r in SUITES[_base]["rows"] if r[0] == _row],
+                      env=_env + " HF_JOBS_TASK_FLAVORS=" + ",".join(f"{t}=cpu-xl" for t in DS_FIX_0101B_CPUXL))
 TB21_FIX_0101 = {"rep3gsq-tb21-pi-fix": ("rep3-tb21-pi", 3, ("muse15ac-gsqiq2xxss",))}
 TB21_FIX_0101_TASKS = ("db-wal-recovery", "feal-differential-cryptanalysis", "gpt2-codegolf", "regex-chess")
 TB21_FIX_0101_CPUXL = ("gpt2-codegolf", "regex-chess")
