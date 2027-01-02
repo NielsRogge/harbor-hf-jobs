@@ -201,8 +201,11 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # for its runs. Its TB 2.1 row joins that board once o35-tb21-pi-qwen4ora-3p5 ends (the check's board filter).
               "o35-tb21-pi": {"qwen4ora-3p5"},
               # Ora Qwen4 2.6bpw v2, queued 2027-01-01 (user ~20:30): joins when a check publishes it (DeepSWE >= 110/113
-              # graded, TB 2.1 >= 85/88 scored).
-              "o26-tb21-pi": set(),
+              # graded, TB 2.1 >= 85/88 scored). Its DeepSWE attempt 1 (o26-deepswe-pi-qwen4ora-2p6v2-1..4, ended 2027-01-02 by
+              # 08:45) is 111/113 graded: it joins the DeepSWE board at the 09:38 check and needs this entry for its runs. Its TB 2.1
+              # row joins that board once o26-tb21-pi-qwen4ora-2p6v2 ends (the check's board filter), the index once TB 2.1 and
+              # AutomationBench are complete.
+              "o26-tb21-pi": {"qwen4ora-2p6v2"},
               # Basalt / Strata full rows, queued 2027-01-02 (coordinator, user delegated): each joins when a check publishes
               # it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored); TB 4.1 once its attempt 1 is complete (>= 48/50).
               "bsl-tb21-pi": set(), "str-tb21-pi": set(), "bsl-tb41-pi": set(), "str-tb41-pi": set(),
