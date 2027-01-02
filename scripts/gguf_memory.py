@@ -39,6 +39,8 @@ KV presets are f16 KV per token from each model's config.json, plus fixed per-re
                    + 50 sliding layers x (1,024 window + 512 ubatch) x 16 KV heads x 256 (1.26 GB)
   gemma-4-26b-a4b  5 of 30 layers global, 2 KV heads x 512 (K and V cached apart): 20 KiB/token (5.4 GB at 262k),
                    + 25 sliding layers x (1,024 window + 512 ubatch) x 8 KV heads x 256 (0.31 GB)
+  gemma-4-12b      8 of 48 layers global, 1 KV head x 512 (K and V cached apart): 16 KiB/token (4.3 GB at 262k),
+                   + 40 sliding layers x (1,024 window + 512 ubatch) x 8 KV heads x 256 (0.50 GB)
   nemochonk-flash  NemoChonk-Flash-422B-A24B (params.json): 12 of 92 layers attention, 1 KV head x 256, + sparse-attention
                    indexer keys (128 f16): 15 KiB/token (4.03 GB at 262k), + the Gated DeltaNet state of the 40 linear layers
                    (40 heads x 128 x 64 f32 + conv, ~0.06 GB); NemoChonk-Nano's page figure (2.67 GB, 8 layers) the same way
@@ -90,6 +92,7 @@ KV_PRESETS = {
     "hy4.1-flash": (12 * (576 + 2 * 128) * 2, 0.04e9),
     "gemma-4-31b": (10 * 4 * 512 * 2 * 2, 50 * 1536 * 16 * 256 * 2 * 2),
     "gemma-4-26b-a4b": (5 * 2 * 512 * 2 * 2, 25 * 1536 * 8 * 256 * 2 * 2),
+    "gemma-4-12b": (8 * 1 * 512 * 2 * 2, 40 * 1536 * 8 * 256 * 2 * 2),
     "nemochonk-flash": (12 * (256 * 2 * 2 + 128 * 2), 40 * (40 * 128 * 64 * 4 + 3 * (40 * 128 * 2 + 40 * 64) * 4)),
     "nemochonk-nano": (8 * (256 * 2 * 2 + 128 * 2), 32 * (24 * 128 * 64 * 4 + 3 * (24 * 128 * 2 + 24 * 64) * 4)),
     "qwen3.6-35b-a3b": (10 * 2 * 256 * 2 * 2, 0.07e9),

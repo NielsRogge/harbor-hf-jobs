@@ -854,6 +854,35 @@
   rows:
     gemma426qat-q4kxl: {env: {GGUF_QUANT: UD-Q4_K_XL}, board: {quant: QAT UD-Q4_K_XL, precision: 4-bit}}
 
+# Gemma 4 12B QAT, Google's official Q4_0 GGUF (user, 2027-01-02 ~09:45: "Lets use Googles one", Google's QAT Q4_0 over
+# Unsloth's UD-Q4_K_XL; a new request, an exception to "no new rows" for this row only). google/gemma-4-12B-it-qat-q4_0-gguf
+# at 29d09777 (2026-07-17), pinned: gemma-4-12b-it-qat-q4_0.gguf, 6,975,879,296 bytes (sha256 93567e57a8fe10b2...), the
+# quantization-aware-trained checkpoint (google/gemma-4-12B-it-qat-q4_0-unquantized) in Q4_0. Dense 12B, 262,144-token
+# context (card: 256K for 12B; config.json max_position_embeddings 262144). Served as the other Gemma 4 rows: image llama.cpp
+# b13119 (gemma4 architecture), the GGUF's own template with thinking on (Gemma 4's top setting; no effort levels),
+# "tool-turns" reasoning history (the card: "No Thinking Content in History", except tool-call turns; check_template --row: as
+# google/gemma-4-12B-it's official template with preserve_thinking), the card's / generation_config.json's sampling (temp 1.0,
+# top-p 0.95, top-k 64), 4 slots x 262,144, one RTX PRO 6000. No MTP drafter, text only for the Harbor evals. The repo's
+# vision projector, for an HLE run with images later (queue_suites.G12Q_HLE_MMPROJ; not loaded here):
+# mmproj-gemma-4-12b-it-qat-q4_0.gguf, 175,115,616 bytes (sha256 cb018338a7538a98...), GGUF_MMPROJ_REPO = GGUF_REPO at
+# GGUF_MMPROJ_REVISION 29d097773436b69ff9feafd636ab4cf873786537. serve_llama.sh's "*-q4_0.gguf" download also fetches it
+# (175 MB); the model-file search skips mmproj-*. KV: 8 of 48 layers global, 1 KV head x 512 (16 KiB/token, 4.3 GB per 262k
+# request) + 40 sliding layers x 1,536 x 8 KV heads x 256: 4 x 262k = ~19 GB next to 6.1 GB of weights. Licence: Apache 2.0
+# (card @ 29d09777: license apache-2.0, Gemma 4 licence link).
+# Min. memory (scripts/gguf_memory.py --kv gemma-4-12b, 262k; new preset): 6.13 GB core: min_vram_gb 12.4, min_unified_gb 13.3
+# (0.83 GB token embedding). New base model Gemma-4-12B: the page needs a KV_SPLIT entry for it before the row is published.
+- env:
+    GGUF_REPO: google/gemma-4-12B-it-qat-q4_0-gguf
+    GGUF_REVISION: 29d097773436b69ff9feafd636ab4cf873786537
+    LLAMA_SAMPLING: "--temp 1.0 --top-p 0.95 --top-k 64 --min-p 0.0"
+    LLAMA_ARGS: '--chat-template-kwargs {"enable_thinking":true}'
+    REASONING_HISTORY: tool-turns
+    N_CONCURRENT: 4
+    JOB_FLAVOR: rtx-pro-6000
+  board: {name: Gemma 4 12B, org: google, family: Gemma-4-12B, base_model: Gemma-4-12B, deepswe_pi: true}
+  rows:
+    gemma412qat-q40: {env: {GGUF_QUANT: q4_0}, board: {quant: QAT Q4_0, precision: 4-bit}}
+
 # NVIDIA Nemotron Labs Dory2.0 4B (user, 2026-12-31 ~14:40: "Also add https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
 # to the queue so it can appear on the index"; ~14:50: "yes, build the fork and add Dory at 4 loops"; a new request, an
 # exception to "no new rows" for this row only, tier "nfg"). nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF at 6bdd1322

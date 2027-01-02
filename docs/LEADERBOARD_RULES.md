@@ -227,7 +227,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   `cov3a` / `cov3b`; then Muse-Glimmer-1.5-30B STQ 3.50bpw on the Basalt engine as a full row, `bsl-*`, 2027-01-02 (the
   coordinator's call after the engine probes, on the user's "Do what you think is best"): DeepSWE, TB 2.1 and
   AutomationBench attempt 1, its TB 4.1 only once TB 2.1 >= 20% (in `tb41`), served as the probe but with Basalt's
-  server-side thinking budget off (`--answer-room 0`), as our other rows have none)
+  server-side thinking budget off (`--answer-room 0`), as our other rows have none; then Google's official Gemma 4 12B QAT
+  Q4_0 GGUF as a new row, `g12q-*`, user 2027-01-02 ~09:45 ("Lets use Googles one"): DeepSWE, TB 2.1 and AutomationBench
+  attempt 1, its TB 4.1 only once TB 2.1 >= 20% (in `tb41`))
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows

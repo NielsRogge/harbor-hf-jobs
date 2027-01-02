@@ -1490,6 +1490,30 @@ STR_SUITES = ("str-deepswe-pi", "str-tb21-pi", "ab-pi-str")
 # to the swap's submit list).
 BSL_TB41_GATE = True
 STR_TB41_GATE = True
+# Gemma 4 12B QAT, Google's official Q4_0 GGUF (user, 2027-01-02 ~09:45: "Lets use Googles one"; a new request, an exception to
+# "no new rows" for this row only). models.yaml gemma412qat-q40: google/gemma-4-12B-it-qat-q4_0-gguf at 29d09777, served as the
+# other Gemma 4 rows (image b13119, the GGUF's own template, thinking on, tool-turns, the card's sampling, 4 slots x 262,144,
+# one RTX PRO 6000; min VRAM 12.4 GB at 262k). No probe: the gemma4 architecture already runs on the same image (gemma4-q4kxl,
+# gemma426-q4kxl, gemma426qat-q4kxl; "New engines get a probe first" is for new engines, and nfg's Gemma row skipped it too),
+# check_template --row passes (tool-turns, as google/gemma-4-12B-it's template with preserve_thinking), and the reasoning-history
+# preflight stops a job before Harbor on a mismatch. Attempt 1 of DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1
+# (bench_llama.py at 1 and 4 requests first, for the speed figure) and AutomationBench, with Pi, not priority. Then TB 4.1
+# attempt 1 (131072 per call) only once its TB 2.1 attempt 1 is >= 20%: G12Q_TB41_GATE keeps it off (OFF_KEYS) until a rebuild
+# opens it. Attempts 2-3 are a later decision. A small model (6.98 GB file): if DeepSWE reads ~0% at >= 50% scored, the
+# operator applies the user's zero rule (as Dory 2 and the Gemma 4 rows). Queue position: tier "nfg" after the bsl suites, so
+# after the live high set (PRIO_0101_ROWS) and Basalt, ahead of the low rows, AutomationBench coverage, the repeats and all TB 4.1.
+# Jobs g12q-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-g12q-<row>, g12q-tb41-pi-<row>. On the boards only once published
+# (runs.SUITE_ROWS["g12q-tb21-pi"] / ["g12q-tb41-pi"]).
+G12Q_ROWS = ("gemma412qat-q40",)
+_G12Q = [(k, s, 4) for k, s, _ in models.rows(*G12Q_ROWS)]
+SUITES["g12q-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_G12Q, priority=False)
+SUITES["g12q-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _G12Q])
+SUITES["ab-pi-g12q"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _G12Q])
+G12Q_SUITES = ("g12q-deepswe-pi", "g12q-tb21-pi", "ab-pi-g12q")
+G12Q_TB41_GATE = True  # True until its TB 2.1 attempt 1 is >= 20% (set False in the rebuild that submits g12q-tb41-pi)
+# Its vision projector (same repo and commit), for an HLE run with images later (HLE is for ranked rows; not queued now).
+G12Q_HLE_MMPROJ = ("GGUF_MMPROJ_REPO=google/gemma-4-12B-it-qat-q4_0-gguf GGUF_MMPROJ_REVISION=29d097773436b69ff9feafd636ab4cf873786537 "
+                   "GGUF_MMPROJ=mmproj-gemma-4-12b-it-qat-q4_0.gguf")
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1843,6 +1867,8 @@ SUITES["cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, rows=[(k, 
 # serving (no prebench). Jobs bsl-tb41-pi-<row>, str-tb41-pi-<row>.
 SUITES["bsl-tb41-pi"] = dict(SUITES["cov3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _BSL])
 SUITES["str-tb41-pi"] = dict(SUITES["cov3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _STR])
+# Gemma 4 12B QAT TB 4.1 attempt 1 (G12Q_TB41_GATE above), the same terms. Job g12q-tb41-pi-<row>.
+SUITES["g12q-tb41-pi"] = dict(SUITES["cov3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _G12Q])
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, job_prefix=f"rep{_a}-tb41-pi",
                                           rows=[(k, _COV3_TB41[k], 1) for k in COV3_TB41_REP])
@@ -2469,6 +2495,8 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # Basalt / Strata TB 4.1 waits for the row's TB 2.1 attempt 1 (>= 20%; BSL_TB41_GATE / STR_TB41_GATE)
             *((f"bsl-tb41-pi__{k}" for k in BSL_ROWS) if BSL_TB41_GATE else ()),
             *((f"str-tb41-pi__{k}" for k in STR_ROWS) if STR_TB41_GATE else ()),
+            # Gemma 4 12B QAT TB 4.1 waits for its TB 2.1 attempt 1 (>= 20%; G12Q_TB41_GATE)
+            *((f"g12q-tb41-pi__{k}" for k in G12Q_ROWS) if G12Q_TB41_GATE else ()),
             # stop-list keys (coordinator 2027-01-02, on the user's "Do what you think is best"): Ling-3.0-tiny Q6_K's
             # AutomationBench is set to 0 and stopped, as its DeepSWE above (runs.AB_ZERO_0102): its attempt 1 (ab-pi-spr) is
             # complete; attempts 2-3 never started. Its TB 2.1 and TB 4.1 specs continue.
