@@ -86,7 +86,9 @@ class Coverage3Test(unittest.TestCase):
                                  + [f"rep{a}cov3-deepswe-pi__{k}-{i}" for k in ("minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k",
                                                                                   "dory2-4b-bf16-loop4")  # ~16:40: Dory 2 too
                                     for i in (1, 2, 3, 4)]
-                                 for a in (2, 3)}}.get(s, []), s)
+                                 for a in (2, 3)},
+                              # Ling-3.0-tiny's AutomationBench attempts 2-3 (set to 0, 2027-01-02; tests/test_ab_zero_0102.py)
+                              **{f"ab-pi-rep{a}cov3": [f"ab-pi-rep{a}cov3__ling3t-q6k"] for a in (2, 3)}}.get(s, []), s)
             self.assertTrue(env(q.SUITES[s]["env"])["TRACES_REPO"].startswith("OpenEvals/"), s)
             self.assertFalse(q.SUITES[s].get("defer"), s)
         for k in ("lfm3-qadq40", "q38fn-q4", "qwen4ud35-q4kxl", "sabi15-q8", "flint-q4", "gemma4-q4kxl", "nvfp4-xhigh",

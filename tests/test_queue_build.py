@@ -333,6 +333,9 @@ class AutomationBenchPiOnlyTest(unittest.TestCase):
                     continue
                 if f"{name}__{k}" in AB_SPLIT_OFF:  # 2026-12-30: attempt runs per domain (tests/test_ab_domain_split.py)
                     continue
+                if f"{name}__{k}" in ("ab-pi-rep2cov3__ling3t-q6k", "ab-pi-rep3cov3__ling3t-q6k"):  # set to 0 (test_ab_zero_0102)
+                    self.assertIn(f"{name}__{k}", OFF_KEYS)
+                    continue
                 self.assertEqual(f"{name}__{k}" in OFF_KEYS, not pi_row, (name, k))
         self.assertIn("ab-pi-probe", SUITES)
         self.assertIn("ab-probe__qwen4-q8", OFF_KEYS)

@@ -2468,7 +2468,11 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *(f"{s}-deepswe-pi__dory2-4b-bf16-loop4-{i}" for s in ("dory", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)),
             # Basalt / Strata TB 4.1 waits for the row's TB 2.1 attempt 1 (>= 20%; BSL_TB41_GATE / STR_TB41_GATE)
             *((f"bsl-tb41-pi__{k}" for k in BSL_ROWS) if BSL_TB41_GATE else ()),
-            *((f"str-tb41-pi__{k}" for k in STR_ROWS) if STR_TB41_GATE else ()))
+            *((f"str-tb41-pi__{k}" for k in STR_ROWS) if STR_TB41_GATE else ()),
+            # stop-list keys (coordinator 2027-01-02, on the user's "Do what you think is best"): Ling-3.0-tiny Q6_K's
+            # AutomationBench is set to 0 and stopped, as its DeepSWE above (runs.AB_ZERO_0102): its attempt 1 (ab-pi-spr) is
+            # complete; attempts 2-3 never started. Its TB 2.1 and TB 4.1 specs continue.
+            *(f"ab-pi-rep{a}cov3__ling3t-q6k" for a in (2, 3)))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours
