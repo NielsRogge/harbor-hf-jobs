@@ -112,6 +112,12 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   as full rows, in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-bsl`, `ab-pi-str`) is approved while unranked.
   Basalt's first attempts (`bsl-*`) are in tier `nfg` after the o26 suites; Strata's (`str-*`) in tier `strata`, last.
   Their TB 4.1 (`bsl-tb41-pi`, `str-tb41-pi`) stays off (`BSL_TB41_GATE` / `STR_TB41_GATE`, OFF_KEYS) until TB 2.1 >= 20%.
+  Exception (user request, 2027-01-02 ~09:45: "Lets use Googles one"): Google's official Gemma 4 12B QAT Q4_0 GGUF
+  (`gemma412qat-q40`, pinned at 29d09777, image b13119, thinking on, tool-turns, one RTX PRO 6000), in `rules.NFG_ROWS`:
+  no probe (the gemma4 architecture already runs on b13119); AutomationBench attempt 1 (`ab-pi-g12q`) is approved while
+  unranked; its first attempts (`g12q-*`) are in tier `nfg` after the bsl suites; its TB 4.1 (`g12q-tb41-pi`, tier `tb41`)
+  stays off (`G12Q_TB41_GATE`, OFF_KEYS) until TB 2.1 >= 20%. No attempts 2-3 yet. A small model (6.98 GB): if DeepSWE reads
+  ~0% at >= 50% scored, the operator applies the user's zero rule.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench

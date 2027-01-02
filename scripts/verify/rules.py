@@ -256,6 +256,11 @@ NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", 
 NFG_ROWS.update({"basalt-muse15-stq3p50": "new row: Basalt full row, coordinator 2027-01-02 (user delegated)",
                  "strata-qwen4-balanced": "new row: Strata full row, coordinator 2027-01-02 (user delegated)"})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35", "ab-pi-o26", "ab-pi-bsl", "ab-pi-str")
+# Gemma 4 12B QAT, Google's official Q4_0 GGUF (user, 2027-01-02 ~09:45: "Lets use Googles one"; scripts/queue_suites.py
+# G12Q_ROWS): its AutomationBench attempt 1 (ab-pi-g12q) is user-approved while it is unranked (2.2). Its first attempts are in
+# tier "nfg" after the bsl suites; its TB 4.1 (g12q-tb41-pi) in "tb41", off (G12Q_TB41_GATE, OFF_KEYS) until TB 2.1 >= 20%.
+NFG_ROWS.update({"gemma412qat-q40": "new row: user request 2027-01-02 ~09:45"})
+NFG_SUITES = NFG_SUITES + ("ab-pi-g12q",)
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -326,7 +331,7 @@ _TOP10_0101 = ("(dsf-q2kxl-max|dsf-iq1s-max|nemoflash-mxfp4|nemoexl3-3p12|nemoex
 _LOW_0101 = "(gemma426-q4kxl|gemma426qat-q4kxl|ornith15-q4km|bonsai25-q20|minicpm5-q4km|sparkx26-q4km|ling3t-q6k)"  # LOW_0101_ROWS
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35|o26|bsl)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35|o26|bsl))$"),
+               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35|o26|bsl|g12q)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35|o26|bsl|g12q))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
@@ -347,6 +352,9 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
 # in "nfg" after the o26 suites, so after the live high set and ahead of the low rows; its TB 4.1 (bsl-tb41-pi, once TB 2.1
 # >= 20%) in "tb41". Strata (str-*, strata-qwen4-balanced) in "strata", the last tier: after new1229 and the Hy4.1 GSQ tiers,
 # TB 4.1 included (the "tb41" pattern leaves str- out).
+# 2027-01-02 ~09:45 (user: "Lets use Googles one"): Gemma 4 12B QAT Q4_0's first attempts (g12q-*, gemma412qat-q40) in "nfg"
+# after the bsl suites (submit order), so after the live high set and Basalt, ahead of the low rows and the repeats; its TB 4.1
+# (g12q-tb41-pi, once TB 2.1 >= 20%) in "tb41".
 # 2027-01-01 ~15:05 (user: "yes, move Hy4.1 GSQ last and reorder TB 4.1"): patterns with "__" match the whole queue label
 # (<suite>__<key>, logic.queue_category), so one suite can sit in two tiers by row (gpu_queue.py submit <suite>@<view>,
 # queue_suites.QUEUE_VIEWS). After the ranked rows' repeats (cov3a, incl. the live-high Cascade 3 / Dory 2 / Ora 3.5bpw):
@@ -456,6 +464,8 @@ ENGINE_FORBID = (
     # user 2026-12-31: no MTP drafter, so the QAT row compares with every other row (the repo ships mtp-*.gguf)
     (r"^gemma426qat-", "GGUF_DRAFT", r".", "Gemma 4 26B-A4B QAT runs without the repo's MTP drafter, as every other row"),
     (r"^gemma426qat-", "LLAMA_ARGS", r"spec-type|draft", "Gemma 4 26B-A4B QAT runs without speculative decoding"),
+    (r"^gemma412qat-", "GGUF_DRAFT", r".", "Gemma 4 12B QAT runs without an MTP drafter, as every other row"),
+    (r"^gemma412qat-", "LLAMA_ARGS", r"spec-type|draft", "Gemma 4 12B QAT runs without speculative decoding"),
     (r"^dory2-", "LLAMA_ARGS", r"last_loop|spec-type|draft", "Dory2.0 rows: per_loop KV, no speculative decoding"),
     # user 2026-12-31: only Bonsai's stock-llama.cpp Q2_0 is approved; PTQ1_0 / PQ2_0 need the PrismML fork (not approved)
     (r"^bonsai25-", "GGUF_QUANT", r"PTQ1_0|PQ2_0", "Ternary Bonsai: only Q2_0 (stock llama.cpp) is approved, not the fork's packings"),

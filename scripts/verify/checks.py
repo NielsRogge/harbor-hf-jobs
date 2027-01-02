@@ -666,7 +666,7 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
               "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, then spr: 5 Space requests, then c3g: "
-              "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31, then o26: Ora Qwen4 2.6bpw v2, 2027-01-01, then bsl: Basalt Muse Glimmer STQ, 2027-01-02), "
+              "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31, then o26: Ora Qwen4 2.6bpw v2, 2027-01-01, then bsl: Basalt Muse Glimmer STQ, then g12q: Gemma 4 12B QAT Q4_0, 2027-01-02), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "fill1230, prov1230, cov3a (ranked rows' repeats), tb41-top (TB 4.1 of the top 10 local rows), cov3a-low (repeats of "
