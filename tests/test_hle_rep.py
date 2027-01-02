@@ -30,10 +30,8 @@ class HleRepTest(unittest.TestCase):
         first = {k: env(s) for suite in FIRST for k, s, _ in q.SUITES[suite]["rows"]}
         self.assertEqual(len(first), 26)
         first.update({k: env(s) for k, s, _ in q.SUITES["hle-index-fix"]["rows"]})
-        self.assertEqual(q.HLE_REP_HELD, ("hy41acu-adq5q4",))
-        for k in q.HLE_REP_HELD:  # held until hle-probe explains its attempt-1 failure
-            first.pop(k)
-        self.assertEqual(len(first), 25)
+        self.assertEqual(q.HLE_REP_HELD, ())  # hy41acu-adq5q4 released text-only (2027-01-02)
+        self.assertEqual(len(first), 26)
         for a in (2, 3):
             c = q.SUITES[f"hle-rep{a}"]
             self.assertEqual(c["env"], q.SUITES["hle-index"]["env"])
@@ -98,7 +96,9 @@ class HleRepTest(unittest.TestCase):
         self.assertEqual(env(c["env"]), {k: v for k, v in env(q.SUITES["hle-index"]["env"]).items() if k != "LIMIT"})
         for _, s, _ in c["rows"]:  # queue_build merges suite and row settings as keywords: no key in both
             self.assertFalse(set(env(c["env"])) & set(env(s)))
-        base = {k: env(s) for k, s, _ in q.SUITES["hle-index"]["rows"]}["hy41acu-adq5q4"]
+        text = {k: env(s) for k, s, _ in q.SUITES["hle-index"]["rows"]}["hy41acu-adq5q4"]
+        # the probes ran on its attempt-1 settings, with the projector; its attempts are text-only since 2027-01-02
+        base = dict({k: v for k, v in text.items() if k not in ("HLE_NO_IMAGES", "HLE_RUN_TAG")}, **env(q._HLE_HY_MMPROJ))
         rows = {k: env(s) for k, s, _ in c["rows"]}
         self.assertEqual(sorted(rows), ["hy41acu-adq5q4-mm1", "hy41acu-adq5q4-txt4"])
         mm1, txt4 = rows["hy41acu-adq5q4-mm1"], rows["hy41acu-adq5q4-txt4"]
@@ -108,6 +108,21 @@ class HleRepTest(unittest.TestCase):
         self.assertEqual(txt4, dict({k: v for k, v in base.items() if k not in mm}, HLE_NO_IMAGES="1", LIMIT="10", HLE_RUN_TAG="probe-txt4"))
         self.assertEqual(base["N_CONCURRENT"], "4")  # production concurrency unchanged
         self.assertNotIn("HLE_MAX_TOKENS", mm1)
+
+    def test_hy41acu_text_only(self):
+        """AtomicChat's AD-Q5_K-Q4_K_M quant: HLE without the projector, image questions wrong, in a new folder (tag txt)."""
+        for suite, extra in (("hle-index", {}), ("hle-rep2", {"HLE_ATTEMPT": "2"}), ("hle-rep3", {"HLE_ATTEMPT": "3"})):
+            e = {k: env(s) for k, s, _ in q.SUITES[suite]["rows"]}["hy41acu-adq5q4"]
+            self.assertFalse(any(k.startswith("GGUF_MMPROJ") for k in e), suite)
+            self.assertEqual((e["HLE_NO_IMAGES"], e["HLE_RUN_TAG"], e["N_CONCURRENT"]), ("1", "txt", "4"), suite)
+            for k, v in extra.items():
+                self.assertEqual(e[k], v)
+        run = runner()
+        self.assertEqual(run.run_tag("txt"), "__txt")
+        src = (ROOT / "evals/hle/run.py").read_text()
+        self.assertIn('return {"id": q["id"], "correct": False, "not_sent": "no image input"}', src)  # graded wrong
+        self.assertIn('meta["image_questions"] = "not sent (text-only run); graded wrong and counted in overall"', src)
+        self.assertEqual(run.attempt_tag(2) + run.run_tag("txt"), "__a2__txt")
 
     def test_attempt_one_specs_unchanged(self):
         for suite in FIRST:

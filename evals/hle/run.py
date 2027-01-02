@@ -202,8 +202,9 @@ def attempt_tag(attempt: int) -> str:
 
 
 def run_tag(tag: str | None) -> str:
-    """A diagnostic probe of a model (e.g. other server settings on a few questions) gets its own results folder, so it neither
-    resumes from nor overwrites that model's real attempts. Grading is unchanged."""
+    """A diagnostic probe of a model (e.g. other server settings on a few questions), or a real attempt on other settings than
+    an earlier one (hy41acu-adq5q4's text-only attempts, tag "txt"), gets its own results folder, so it neither resumes from
+    nor overwrites the model's other runs. Grading is unchanged."""
     return f"__{tag}" if tag else ""
 
 
@@ -244,6 +245,8 @@ def main() -> None:
     meta = {"benchmark": "hle-diamond", "model": args.model, "provider": args.provider, "effort": args.effort,
             "revision": DATASET_REV, "judge": args.judge, "max_tokens": args.max_tokens, "no_images": args.no_images,
             "attempt": args.attempt, "tag": args.tag}
+    if args.no_images:  # spelled out for whoever reads the score: out of all the questions, not the text ones
+        meta["image_questions"] = "not sent (text-only run); graded wrong and counted in overall"
     cl, judge_cl, last = client(args.base_url), client(ROUTER), time.time()
 
     def one(q: dict) -> dict:
