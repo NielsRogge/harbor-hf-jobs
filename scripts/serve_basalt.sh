@@ -16,6 +16,11 @@
 #   BASALT_KV        --kv (default int8, the card's recommendation)
 #   BASALT_SPEC      --spec, the bundled DFlash 2 drafter's block (default 16, the card's; 0 turns drafting off)
 #   BASALT_SAMPLING  default sampling flags (default "--temperature 1.0 --top-p 0.95", as the llama.cpp Muse rows)
+#   BASALT_ANSWER_ROOM  --answer-room (default 0: off). v0.12.0's default, auto, keeps max(512, cap / 4) of every thinking
+#                    request's max_tokens for the answer and closes the thinking there (the probe logged "thinking budget
+#                    24555 tokens, output cap 32768"): a server-side thinking cap that llama.cpp and our other rows don't
+#                    have. With 0 and no --reasoning-budget-tokens (unset: no budget) thinking runs to max_tokens. Checked at
+#                    start: one short thinking request must not log a "thinking budget" line.
 #   BASALT_ARGS      extra `basalt serve` flags
 #   BASALT_PREBENCH_ARGS  run scripts/bench_openai.py --chat with these options (e.g. "--concurrency|1,4") before the
 #                    benchmark ("|" separates words), as FERMION_PREBENCH_ARGS in serve_fermion.sh
@@ -84,6 +89,7 @@ RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"
 "$ROOT/bin/basalt" serve "/models/$BASALT_FILE" --alias "$BASALT_MODEL" --host 127.0.0.1 --port "$INNER_PORT" --gpu 0 \
   --kv "${BASALT_KV:-int8}" --max-context "${BASALT_CTX:-262144}" \
   --max-running "${BASALT_PARALLEL:-${N_CONCURRENT:-4}}" --kv-pool full --spec "${BASALT_SPEC:-16}" \
+  --answer-room "${BASALT_ANSWER_ROOM:-0}" \
   ${RELAY_HOST:+--allowed-host "$RELAY_HOST"} ${BASALT_SAMPLING:---temperature 1.0 --top-p 0.95} ${BASALT_ARGS:-} >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" "$VRAM_PID" 2>/dev/null || true' EXIT
@@ -105,6 +111,32 @@ loaded || { echo "basalt serve not loaded after 45 min"; tail -80 "$LOG"; exit 1
 tail -25 "$LOG"
 python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:$INNER_PORT/health', timeout=10).read()[:1500].decode())" || true
 python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:$INNER_PORT/props', timeout=10).read()[:1500].decode())" || true
+# Thinking-budget preflight: with --answer-room 0 the server sets no thinking budget, so a thinking request logs no
+# "[server] thinking budget N tokens, output cap M (answer-room ...)" line (serve/service_core.py answer_budget in v0.12.0).
+# One short request at the row's effort; any such line (or a failed request) stops the job before the benchmark.
+budget_check() {
+  local before; before=$(grep -c "thinking budget" "$LOG" || true)
+  python3 - "$INNER_PORT" "$BASALT_MODEL" "${REASONING_EFFORT:-}" <<'PY' || return 1
+import json, sys, urllib.request
+port, model, effort = sys.argv[1:4]
+body = {"model": model, "messages": [{"role": "user", "content": "What is 17 * 23? Think it through."}], "max_tokens": 2048}
+if effort:
+    body["reasoning_effort"] = effort
+req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
+                             {"Content-Type": "application/json"})
+r = json.load(urllib.request.urlopen(req, timeout=600))
+m = r["choices"][0]["message"]
+print("Thinking-budget preflight request: finish", r["choices"][0].get("finish_reason"), "reasoning chars",
+      len(m.get("reasoning_content") or ""), "answer chars", len(m.get("content") or ""))
+PY
+  sleep 2
+  local after; after=$(grep -c "thinking budget" "$LOG" || true)
+  if [[ "$after" != "$before" ]]; then grep "thinking budget" "$LOG" | tail -1; return 1; fi
+}
+if [[ "${BASALT_ANSWER_ROOM:-0}" == 0 ]]; then
+  budget_check || { echo "Thinking budget: the server still caps thinking (answer-room ${BASALT_ANSWER_ROOM:-0}); not running the benchmark"; exit 1; }
+  echo "Thinking budget: none (answer-room 0, no reasoning-budget-tokens; no budget line for a thinking request)"
+fi
 vram_peak
 if [[ -n "${BASALT_PREBENCH_ARGS:-}" ]]; then
   echo "--- bench_openai.py --chat before the benchmark: $BASALT_PREBENCH_ARGS ---"

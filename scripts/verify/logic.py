@@ -685,7 +685,8 @@ def sampling_known(env: dict, model_env: dict | None, row: str | None = None) ->
     and a recorded serve_llama row must still leave LLAMA_SAMPLING unset."""
     merged = {**(model_env or {}), **env}
     blob = " ".join(f"{k}={v}" for k, v in merged.items()
-                    if k in ("LLAMA_SAMPLING", "LLAMA_ARGS", "VLLM_ARGS", "TABBY_ARGS", "TABBY_SAMPLING", "FERMION_ARGS", "SAMPLING"))
+                    if k in ("LLAMA_SAMPLING", "LLAMA_ARGS", "VLLM_ARGS", "TABBY_ARGS", "TABBY_SAMPLING", "FERMION_ARGS", "SAMPLING",
+                             "BASALT_SAMPLING"))
     if re.search(R.SAMPLING_RE, blob) or merged.get("FERMION_MODEL"):  # fermion: documented default 0.6/0.95
         return True
     src = (R.SAMPLING_CHECKED.get(row or "") or ("",))[0]
@@ -693,6 +694,8 @@ def sampling_known(env: dict, model_env: dict | None, row: str | None = None) ->
         return bool(merged.get("VLLM_MODEL")) and "--generation-config" not in str(merged.get("VLLM_ARGS") or "")
     if src == "serve_llama":
         return bool(merged.get("GGUF_REPO")) and not merged.get("LLAMA_SAMPLING")
+    if src == "strata":  # the engine default, recorded; serve_strata.sh has no sampling flag to override it
+        return bool(merged.get("STRATA_MODEL"))
     return False
 
 

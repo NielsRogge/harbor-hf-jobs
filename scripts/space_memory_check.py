@@ -16,6 +16,8 @@ index row (index.json `rows`) needs, by the engine of its DeepSWE row in results
   vLLM                 vllm_mem with its KV cache (scripts/vllm_memory.py: add the checkpoint to CHECKPOINTS and its base
                        model to KV).
   fermion              fermion_mem (scripts/fermion_memory.py: a measured figure per model repo in MEASURED).
+  basalt, strata       engine_mem (scripts/engine_memory.py, measured on the engine probes) AND an engine_mem path in
+                       index.html: the page has none yet (2027-01-02), so these rows fail until it draws them.
   API                  nothing (not on the memory charts).
 Any other engine has no memory path on the page yet, so it fails too.
 """
@@ -78,6 +80,12 @@ def problems(results: dict, index: dict, html: str) -> list[str]:
                            " scripts/fermion_memory.py MEASURED, then run it on results.json)")
             if "fermion_mem" not in html:
                 out.append(f"{name}: index.html has no fermion_mem path (the memory card and charts would leave it off)")
+        elif eng in ("basalt", "strata"):
+            m = r.get("engine_mem") or {}
+            if not (_num(m.get("load_gb")) and _num(m.get("weights_gb"))):
+                out.append(f"{name}: {eng} row without engine_mem (add {r.get('repo')} to scripts/engine_memory.py MEASURED)")
+            if "engine_mem" not in html:
+                out.append(f"{name}: index.html has no engine_mem path ({eng} rows: the memory card and charts would leave it off)")
         elif eng in GGUF_ENGINES:
             miss = [f for f in ("min_vram_gb", "min_unified_gb") if not _num(r.get(f))]
             if miss:

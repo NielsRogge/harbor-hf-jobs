@@ -68,6 +68,8 @@ def serving(engine, flavor, env):
         return f"TabbyAPI (ExLlamaV3) on {gpu_name}, {conc} at a time"
     if engine == "fermion":
         return f"fermion serve on {gpu_name}, {conc} at a time{per_job}"
+    if engine in ("basalt", "strata"):
+        return f"{engine} serve on {gpu_name}, {conc} slots{per_job}"
     prov = env.get("PROVIDER", "")
     return {"primeintellect": "PrimeIntellect via HF router", "modal": "Modal via HF router", "inferact-vllm": "inferact-vllm via HF Inference Providers"}.get(prov, f"{prov} via HF router")
 
@@ -91,6 +93,10 @@ def describe(key: str, entry: dict | None = None, labels: bool | None = None) ->
         engine, quant = "TabbyAPI", "EXL3"
     elif env.get("FERMION_MODEL"):   # Fermion Research's own format on `fermion serve` (scripts/serve_fermion.sh)
         engine, quant = "fermion", b.get("quant")
+    elif env.get("BASALT_MODEL"):   # Basalt's .basalt pack (scripts/serve_basalt.sh)
+        engine, quant = "basalt", b.get("quant")
+    elif env.get("STRATA_MODEL"):   # Strata's .strata pack (scripts/serve_strata.sh)
+        engine, quant = "strata", b.get("quant")
     else:
         engine, quant = "llama.cpp", b.get("quant") or env.get("GGUF_QUANT")
     label = b.get("label") or f"{b.get('name')} {quant}"
@@ -126,4 +132,7 @@ def describe(key: str, entry: dict | None = None, labels: bool | None = None) ->
     if engine == "fermion":  # the same card from a measured figure (scripts/fermion_memory.py)
         from scripts import fermion_memory
         r["fermion_mem"] = fermion_memory.memory(r["repo"])
+    if engine in ("basalt", "strata"):  # measured on the engine probes (scripts/engine_memory.py)
+        from scripts import engine_memory
+        r["engine_mem"] = engine_memory.memory(r["repo"])
     return r
