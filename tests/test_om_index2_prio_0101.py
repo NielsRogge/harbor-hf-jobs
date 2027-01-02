@@ -63,7 +63,7 @@ class OmIndex2Test(unittest.TestCase):
         self.assertEqual(L.concurrency_verdict(exl3, None, "om-index2__nemoexl3-3p12")[0], L.PASS)
         self.assertEqual(L.concurrency_verdict(dict(exl3, N_CONCURRENT="16"), None, "om-index2__nemoexl3-3p12")[0], L.FAIL)
         self.assertEqual(L.concurrency_verdict(exl3, None, "om-qwen4__nemoexl3-3p12")[0], L.FAIL)
-        self.assertEqual(R.OM_INDEX_SUITES, ("om-index", "om-index2"))
+        self.assertEqual(R.OM_INDEX_SUITES[:2], ("om-index", "om-index2"))
 
 
 class Prio0101Test(unittest.TestCase):

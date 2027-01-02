@@ -277,7 +277,8 @@ API_PROVIDER_SLOTS = {"primeintellect": "6"}
 # queue the om-index jobs", answering a question that named 12-16 concurrent requests per job). These suites only (2.5).
 # om-index2 (user 2027-01-01 ~11:30, the ranked local rows om-index leaves out) has the same terms; its TabbyAPI (EXL3) rows get
 # llama.cpp's 12 x 81,920 (TABBY_CTX), as TabbyAPI also allocates its KV cache up front.
-OM_INDEX_SUITES = ("om-index", "om-index2")
+# om-index3 / om-hidden (user 2027-01-02 ~12:45, the 8 ranked rows without a score and 4 hidden rows) have the same terms.
+OM_INDEX_SUITES = ("om-index", "om-index2", "om-index3", "om-hidden")
 OM_INDEX_SLOTS = {"llama.cpp": "12", "vllm": "16", "tabbyapi": "12"}
 GPU_HOURS_ASK = 300       # more than ~300 GPU-h of queued work for one row needs the user (H200-h)
 PROBE_TOK_S = 20.0        # a new engine must serve >= ~20 tok/s per request at 4 in flight
@@ -456,9 +457,13 @@ ENGINE_RULES = (
      "NemoChonk-Nano EXL3: TabbyAPI 263a7408 (pins exllamav3 1.7.6, Mistral tool format and [THINK] tags auto-detected)"),
     # Space requests 2026-12-31 (models.yaml): Ling-3.0-tiny's context limit is 131,072 tokens; MiniCPM5's template thinks
     # only with enable_thinking=true (the card's evaluations are in think mode)
-    (r"^ling3t-", "LLAMA_CTX", "131072", "Ling-3.0-tiny: 131,072-token context limit (max_position_embeddings)"),
     (r"^ling3t-", "PI_CONTEXT_WINDOW", "131072", "Ling-3.0-tiny: Pi's window matches the server's 131,072 tokens"),
     (r"^minicpm5-", "LLAMA_ARGS", '"enable_thinking":true', "MiniCPM5: think mode (the template writes <think> only when asked)"),
+)
+# (row regex, env key, largest value, why): the key must be set (the engine default is larger) and at most this value.
+# Ling-3.0-tiny: 131,072 per slot in models.yaml; om-index3 serves it 12 x 81,920 (queue_suites._om_fill).
+ENGINE_CTX_MAX = (
+    (r"^ling3t-", "LLAMA_CTX", 131072, "Ling-3.0-tiny: 131,072-token context limit (max_position_embeddings)"),
 )
 # (row regex, env key, regex that must NOT match, why)
 ENGINE_FORBID = (
