@@ -624,6 +624,10 @@ def engine_findings(row: str, env: dict, model_env: dict | None) -> list[tuple[s
     for pat, key, need, why in R.ENGINE_RULES:
         if re.search(pat, row) and need not in str(env.get(key, "")):
             out.append((FAIL, f"{key}={env.get(key)!r} lacks {need!r}: {why} (stock build?)"))
+    for pat, key, most, why in R.ENGINE_CTX_MAX:
+        v = str(env.get(key) or "")
+        if re.search(pat, row) and not (v.isdigit() and int(v) <= most):
+            out.append((FAIL, f"{key}={env.get(key)!r} is not set to at most {most}: {why}"))
     for pat, key, bad, why in R.ENGINE_FORBID:
         if re.search(pat, row) and re.search(bad, str(env.get(key, "")), re.I):
             out.append((FAIL, f"{key} matches {bad!r}: {why}"))

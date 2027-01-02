@@ -2548,6 +2548,38 @@ SUITES["om-index"] = dict(SUITES["om-qwen4"], env=SUITES["om-qwen4"]["env"].repl
 # submitted right after om-index.
 SUITES["om-index2"] = dict(SUITES["om-index"], rows=[(k, _om(k, s), 1) for k, s, _ in models.rows(
     "nemoflash-mxfp4", "nemoexl3-3p12", "nemoexl3-2p12", "muse15ora-1p9or")])
+# The rest, 3 attempts each (user, 2027-01-02 ~12:45, "Yes" to "Should I queue AA-Omniscience with 3 attempts for all 12 rows,
+# or only the 8 ranked ones?"). Diagnostic only: off every board, out of the index, the keep rule unchanged. om-index's terms
+# (_om, direct setup without Pi, JOB_TIMEOUT 24h, private OpenEvals/aa-omniscience-results), each row's models.yaml engine,
+# build, template and sampling. Rows with an effort setting at their top level (rules.TOP_EFFORT), set explicitly so results
+# folders don't end in __default (OM_FILL_EFFORT); the others have none (Cascade 3, Ornith 1.5, MiniCPM5, Dory 2, Ling-3.0).
+# - om-index3: the ranked rows without an Omniscience score. Submitted after the new user rows (ab-pi-g12q).
+# - om-hidden: hidden rows the keep rule dropped, after om-index3. New work for them is an exception the user approved for this
+#   suite only. DeepSeek UD-IQ2_XXS runs at max (dsf-iq2xxs-max, its models.yaml effort twin), to compare with dsf-iq1s-max
+#   (om-index); it is not a new board row.
+# Slots: 12 x 81,920 on every row (983,040 tokens of KV, no more than the 4 x 262,144 = 1,048,576 the rows run with), all on
+# H200 (none is NVFP4; rtx-pro-6000 rows move to h200, dsf-iq2xxs-max keeps h200x2). KV + state at 12 x 81,920
+# (scripts/gguf_memory.py presets): glm53f-q2kxl 15.1 GB MLA + 1.8 GB KDA state (12 x 0.15 GB) + 108.3 GB weights ~ 125 GB +
+# buffers of the H200's 150.7 GB (at 4 x 262k: 16.7 GB); dory2 (fork c7a2009, 4 loops per_loop) 60.4 GB + 0.6 GB state + 8.2 GB
+# weights ~ 69 GB (at 4 x 262k: 64.6 GB on an RTX PRO 6000); cascade3 (hybrid Mamba-2) 6.0 GB + 0.6 GB state + 22.8 GB ~ 30 GB;
+# ling3t 6.8 GB + 0.2 GB + 6.8 GB ~ 14 GB (81,920 is within its 131,072-token limit; its models.yaml LLAMA_CTX 131072 is
+# replaced). No row needs fewer slots.
+OM_FILL_EFFORT = {"sparkx26-q4km": "high", "muse15ora-3p1": "xhigh", "muse15gsq-iq3xxs": "xhigh"}
+
+
+def _om_fill(key: str, settings: str) -> str:
+    settings = _om(key, re.sub(r" ?\bLLAMA_CTX=\d+", "", settings))
+    return f"{settings} REASONING_EFFORT={OM_FILL_EFFORT[key]}" if key in OM_FILL_EFFORT else settings
+
+
+# Row order: glm53f, PRIO_0101_ROWS, then SPR_ROWS (the user's 2027-01-01 ~11:30 priority, as _prio_first keeps it).
+OM_INDEX3_ROWS = ("glm53f-q2kxl", "cascade3-lfq4kxl", "dory2-4b-bf16-loop4", "qwen4ora-3p5", "ornith15-q4km",
+                  "minicpm5-q4km", "sparkx26-q4km", "ling3t-q6k")
+OM_HIDDEN_ROWS = ("nemo-q4-gt-max", "muse15ora-3p1", "muse15gsq-iq3xxs", "dsf-iq2xxs-max")
+SUITES["om-index3"] = dict(SUITES["om-index"], rows=[(k, _om_fill(k, s), 1) for r in OM_INDEX3_ROWS
+                                                     for k, s, _ in models.rows(r)])
+SUITES["om-hidden"] = dict(SUITES["om-index"], rows=[(k, _om_fill(k, s), 1) for r in OM_HIDDEN_ROWS
+                                                     for k, s, _ in models.rows(r)])
 # HLE-Diamond pilot (user, 2027-01-01: "Yes please. Also I don't want you to use a text-only version, multimodal models should
 # get rewarded"): does it separate quants of one model, and quants from the API? The first 300 questions of evals/hle/run.py's
 # fixed order, 27% with an image, 1 attempt at top effort, 4 slots, H200 (about 7 GPU-hours per Qwen4 quant, 12-16 for
