@@ -77,6 +77,12 @@ class LaunchTest(unittest.TestCase):
     def test_launch_passes_attempt_and_cap(self):
         src = (ROOT / "evals/hle/launch.sh").read_text()
         self.assertIn('${ATTEMPT:+--attempt "$ATTEMPT"} ${MAX_USD:+--max-usd "$MAX_USD"}', src)
+        # a job label value allows only [A-Za-z0-9_-]: the cap's '.' becomes '_' there (HF Jobs refused max-usd=3.8)
+        self.assertIn('${MAX_USD:+--label "max-usd=${MAX_USD//./_}"}', src)
+        self.assertNotIn('"max-usd=$MAX_USD"', src)
+        import re, subprocess
+        out = subprocess.run(['bash', '-c', 'MAX_USD=3.8; echo "max-usd=${MAX_USD//./_}"'], capture_output=True, text=True).stdout.strip()
+        self.assertRegex(out.split('=', 1)[1], r'^[a-zA-Z0-9_-]*$')
         self.assertIn('name="hle-${model#*/}${ATTEMPT:+-a$ATTEMPT}"', src)
         self.assertIn("Qwen/Qwen4-35B-A3B|modal|xhigh", src)   # not primeintellect (65,536-token cut)
         self.assertIn("mistralai/NemoChonk-Flash-422B-A24B-Preview|mistral|max", src)
