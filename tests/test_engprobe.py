@@ -90,6 +90,23 @@ class LaunchTest(unittest.TestCase):
         self.assertIn("--no-api-key", src)
 
 
+class RelayHostTest(unittest.TestCase):
+    """Both servers refuse an unknown Host (DNS-rebinding check); the sandboxes come in through <job>--8080.hf.jobs."""
+
+    def test_basalt_allows_the_relay_host(self):
+        src = (ROOT / "scripts/serve_basalt.sh").read_text()
+        self.assertIn('RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"', src)
+        self.assertIn('${RELAY_HOST:+--allowed-host "$RELAY_HOST"}', src)
+
+    def test_strata_allows_the_relay_host(self):
+        src = (ROOT / "scripts/serve_strata.sh").read_text()
+        self.assertIn('export STRATA_ALLOWED_HOSTS="$RELAY_HOST"', src)
+        out = subprocess.run(["bash", "-c", 'PORT=8080; HF_JOB_ID=j1; RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"; '
+                              + next(l for l in src.splitlines() if l.startswith("elif [[ -n \"$RELAY_HOST\" ]]")).replace("elif", "if")
+                              + '; fi; echo "$RUNCFG"'], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), {"answer_room": False, "allowed_hosts": ["j1--8080.hf.jobs"]})
+
+
 class BasaltPreflightTest(unittest.TestCase):
     """Basalt renders through llama.cpp's /apply-template, so both preflights check it as llama.cpp."""
 
