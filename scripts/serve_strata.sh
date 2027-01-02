@@ -40,6 +40,11 @@ sh /tmp/strata-install.sh
 STRATA="$HOME/.local/bin/strata"
 "$STRATA" --version || true
 
+# The task sandboxes reach the server through the job's exposed URL (MODEL_RELAY_UPSTREAM, <job>--8080.hf.jobs). Strata's
+# DNS-rebinding check refuses a Host it does not know unless it is in allowed_hosts / $STRATA_ALLOWED_HOSTS (the first probe,
+# 2027-01-02, had every agent request refused and 8/8 at 0), so that one name is allowed, in both.
+RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"
+[[ -n "$RELAY_HOST" ]] && export STRATA_ALLOWED_HOSTS="$RELAY_HOST"
 LAUNCH=(launch --no-tui --yes --family "$STRATA_FAMILY" --model "$STRATA_PACK" --context "${STRATA_CTX:-262144}"
         --parallel "${STRATA_PARALLEL:-${N_CONCURRENT:-4}}" --access local --port "$INNER_PORT" --no-api-key
         --data-dir "$DATA" --save-preset probe)
@@ -79,7 +84,9 @@ strata_logs() {
 }
 wait_loaded || { echo "strata server not loaded after 45 min"; strata_logs; exit 1; }
 
-if [[ -z "${STRATA_RUN_CONFIG+x}" ]]; then RUNCFG='{"answer_room": false}'; else RUNCFG="$STRATA_RUN_CONFIG"; fi
+if [[ -n "${STRATA_RUN_CONFIG+x}" ]]; then RUNCFG="$STRATA_RUN_CONFIG"
+elif [[ -n "$RELAY_HOST" ]]; then RUNCFG="{\"answer_room\": false, \"allowed_hosts\": [\"$RELAY_HOST\"]}"
+else RUNCFG='{"answer_room": false}'; fi
 if [[ -n "$RUNCFG" ]]; then
   cfg=$(find "$HOME" "$DATA" -name 'strata-*.json' -type f -newer /tmp/strata-install.sh 2>/dev/null \
         | xargs -r grep -l '"args"' 2>/dev/null | head -1 || true)

@@ -30,7 +30,8 @@ class EngineProbeSuiteTest(unittest.TestCase):
             engine = "BASALT" if key.startswith("basalt") else "STRATA"
             self.assertIn("--concurrency 1,4", env[f"{engine}_PREBENCH_ARGS"])
         # a probe only: no other suite runs these rows
-        others = [s for s, c in SUITES.items() if s != "engprobe-tb21"
+        self.assertEqual(SUITES["engprobe-tb21r2"], SUITES["engprobe-tb21"])  # the rerun after the relay-host fix
+        others = [s for s, c in SUITES.items() if s not in ("engprobe-tb21", "engprobe-tb21r2")
                   and any(r[0] in ("basalt-muse15-stq3p50", "strata-qwen4-balanced") for r in c.get("rows", []))]
         self.assertEqual(others, [])
 
@@ -40,6 +41,7 @@ class EngineProbeSuiteTest(unittest.TestCase):
         for key in ("basalt-muse15-stq3p50", "strata-qwen4-balanced"):
             self.assertEqual(models.board(key), {})
         self.assertNotIn("engprobe-tb21", runs.SUITE_ROWS)
+        self.assertNotIn("engprobe-tb21r2", runs.SUITE_ROWS)
         self.assertFalse(any("engprobe" in s for b in runs.BOARDS.values() for s in b.get("suites", ())))
 
     def test_pinned_engines_and_files(self):
@@ -88,6 +90,23 @@ class LaunchTest(unittest.TestCase):
         src = (ROOT / "scripts/serve_strata.sh").read_text()
         self.assertIn("releases/download/$VERSION", src)   # pinned release folder, not "latest"
         self.assertIn("--no-api-key", src)
+
+
+class RelayHostTest(unittest.TestCase):
+    """Both servers refuse an unknown Host (DNS-rebinding check); the sandboxes come in through <job>--8080.hf.jobs."""
+
+    def test_basalt_allows_the_relay_host(self):
+        src = (ROOT / "scripts/serve_basalt.sh").read_text()
+        self.assertIn('RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"', src)
+        self.assertIn('${RELAY_HOST:+--allowed-host "$RELAY_HOST"}', src)
+
+    def test_strata_allows_the_relay_host(self):
+        src = (ROOT / "scripts/serve_strata.sh").read_text()
+        self.assertIn('export STRATA_ALLOWED_HOSTS="$RELAY_HOST"', src)
+        out = subprocess.run(["bash", "-c", 'PORT=8080; HF_JOB_ID=j1; RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"; '
+                              + next(l for l in src.splitlines() if l.startswith("elif [[ -n \"$RELAY_HOST\" ]]")).replace("elif", "if")
+                              + '; fi; echo "$RUNCFG"'], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), {"answer_room": False, "allowed_hosts": ["j1--8080.hf.jobs"]})
 
 
 class BasaltPreflightTest(unittest.TestCase):

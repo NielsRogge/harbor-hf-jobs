@@ -76,11 +76,15 @@ PY
 }
 
 LOG=/tmp/basalt-server.log
+# The task sandboxes reach the server through the job's exposed URL (MODEL_RELAY_UPSTREAM, <job>--8080.hf.jobs). Basalt's
+# DNS-rebinding check refuses a Host it does not know ("refused Host ... (--api-key KEY, or --allowed-host)": the first probe,
+# 2027-01-02, had every agent request refused and 8/8 at 0), so that one name is allowed.
+RELAY_HOST="${HF_JOB_ID:+$HF_JOB_ID--$PORT.hf.jobs}"
 # shellcheck disable=SC2086
 "$ROOT/bin/basalt" serve "/models/$BASALT_FILE" --alias "$BASALT_MODEL" --host 127.0.0.1 --port "$INNER_PORT" --gpu 0 \
   --kv "${BASALT_KV:-int8}" --max-context "${BASALT_CTX:-262144}" \
   --max-running "${BASALT_PARALLEL:-${N_CONCURRENT:-4}}" --kv-pool full --spec "${BASALT_SPEC:-16}" \
-  ${BASALT_SAMPLING:---temperature 1.0 --top-p 0.95} ${BASALT_ARGS:-} >"$LOG" 2>&1 &
+  ${RELAY_HOST:+--allowed-host "$RELAY_HOST"} ${BASALT_SAMPLING:---temperature 1.0 --top-p 0.95} ${BASALT_ARGS:-} >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" "$VRAM_PID" 2>/dev/null || true' EXIT
 

@@ -684,6 +684,9 @@ SUITES["engprobe-tb21"] = dict(SUITES["sabi-probe"], rows=[
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
      + f" {'BASALT' if k.startswith('basalt') else 'STRATA'}_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512", p)
     for k, s, p in models.rows(*ENGPROBE_ROWS)])
+# engprobe-tb21r2: the same 2 specs again after the relay-host fix (PR #509). engprobe-tb21's TB 2.1 part scored 0/8 for both:
+# every agent request came through <job>--8080.hf.jobs and the servers' DNS-rebinding check refused it. Priority, diagnostic.
+SUITES["engprobe-tb21r2"] = dict(SUITES["engprobe-tb21"])
 # Off the queue (user, 2026-12-28 ~12:05: stop adding models; OFF_KEYS below): every RQ_1228 spec and the GQX probe.
 RQ_1228_OFF = (*(k for r in RQ_1228 if r not in RQ_1228_BACK  # qwen4ora-3p5: user 12-31: add Ora 3.5bpw
                  for k in (f"rq-tb21-pi__{r}", *(f"rq-deepswe-pi__{r}-{i}" for i in range(1, 5)))),
