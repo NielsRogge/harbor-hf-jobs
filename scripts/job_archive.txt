@@ -50,6 +50,7 @@ evals/hle/run.py
 # BENCHMARK=omniscience
 evals/omniscience/run.py
 scripts/serve_basalt.sh
+scripts/serve_cuckoo.sh
 scripts/serve_fermion.sh
 scripts/serve_llama.sh
 scripts/serve_sglang.sh
