@@ -1069,21 +1069,35 @@
       board: {name: Neutrino-2, quant: 1.45 bpw, precision: 1-bit, org: FermionResearch, family: Inkling 2 Mini,
               base_model: Inkling 2 Mini, repo: FermionResearch/Neutrino-2, deepswe_pi: true}
 
-# Engine probes (user 2027-01-01 ~20:15: "go ahead with the Basalt and Strata quick test"): diagnostic only, no board, no
-# index. Each runs 8 TB 2.1 tasks with Pi plus tok/s at 1 and 4 requests (queue_suites engprobe-tb21); full rows are a later
-# decision for the user. Both engines are Blackwell / CUDA 13 only (RTX PRO 6000, driver 620): one GPU each.
+# Engine probes (user 2027-01-01 ~20:15: "go ahead with the Basalt and Strata quick test"): 8 TB 2.1 tasks with Pi plus tok/s
+# at 1 and 4 requests each (queue_suites engprobe-tb21 / engprobe-tb21r2, diagnostic). Both engines are Blackwell / CUDA 13
+# only (RTX PRO 6000, driver 620): one GPU each.
+# Full rows since 2027-01-02 (coordinator, on the user's "Do what you think is best"): DeepSWE, TB 2.1 and AutomationBench
+# attempt 1, then TB 4.1 only if TB 2.1 >= 20% (queue_suites BSL_* / STR_*); Basalt's after the live high set, ahead of the
+# low rows (tier nfg), Strata's last (tier strata). Served exactly as in the probes (serve_basalt.sh / serve_strata.sh, the
+# relay host allowed), except that Basalt's server-side thinking budget is off (--answer-room 0, BASALT_ANSWER_ROOM): v0.12.0
+# defaults to answer-room auto, which capped thinking at cap - max(512, cap / 4) (the probe logged "thinking budget 24555
+# tokens, output cap 32768"); llama.cpp and our other rows have no such cap. Strata's answer_room stays off, as in the probe.
+# Board: memory and KV in scripts/engine_memory.py (measured in the probes), licences in scripts/verify/rules.py LICENCE_NOTES.
 # Basalt (jesdga95/basalt v0.12.0 release archive, MIT): the card's 3.50bpw-Attn4.00 standard pack (16.45 GB; the
 # -STQDrafter pack needs a source build of main), pinned 22c14a8d. Dense STQ-Trellis PAIR1 (3.59 bpw weighted) of
 # meta-models/Muse-Glimmer-1.5-30B (Apache 2.0, Meta's Muse Glimmer Usage Policy; no clause against evaluation). Card
 # settings: --kv int8, --spec 16 (bundled DFlash 2 drafter); 4 slots x 262,144 with the pool held (--kv-pool full);
 # sampling as the llama.cpp Muse rows (temp 1.0, top_p 0.95). Effort xhigh, Muse's template default, set so the effort
 # preflight checks it. The engine applies its own tool-call grammar (docs/models/museglimmer.md); reference muse15gsq-iq3s.
+# Licences: engine MIT; weights Apache 2.0, and Muse Glimmer also carries Meta's Muse Glimmer Usage Policy (USAGE_POLICY.md
+# in the pack repo: prohibited uses, no clause against evaluation or publishing results).
 # Strata (Niko1221/Strata v0.2.49 Terminal + engine, MIT): strata launch --family qwen4-35b-a3b --model Balanced, which is
 # the repo's Qwen4-35B-A3B-Balanced-v3.strata (24.87 GB, QAT, sha256 ee776ee9; the card's table still lists the v2 file) +
 # its PLE table; files SHA-256 pinned by the Terminal. Qwen4-35B-A3B is Apache 2.0. Template: Qwen's tokenizer-compat
 # template (copied into the repo's tokenizer/, sha256 33d8fe1c), preserve_thinking on by default. Engine defaults (int8 KV,
-# MTP drafting when one chat runs); answer_room off (serve_strata.sh). Effort xhigh; reference qwen4ud35-q4kxl.
-- rows:
+# MTP drafting when one chat runs); answer_room off (serve_strata.sh). Effort xhigh; reference qwen4ud35-q4kxl. Sampling: the
+# engine's default, temp 1.0 / top_p 0.95 / top_k 20 (/props in the probe), which is Qwen4's card setting for thinking mode
+# (rules.SAMPLING_CHECKED). Balanced: expert weights 4.85 bits on average (card), so the 4-bit bucket. Licences: engine MIT,
+# weights Apache 2.0.
+# parts 4: DeepSWE in 4 jobs (the probes set 1 part themselves).
+- parts: 4
+  rows:
     basalt-muse15-stq3p50:
       env:
         BASALT_MODEL: florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt
@@ -1091,10 +1105,15 @@
         BASALT_REVISION: 22c14a8dfce4b619308b1623782a3b3e0906342d
         BASALT_VERSION: v0.12.0
         BASALT_TEMPLATE: hf:meta-models/Muse-Glimmer-1.5-30B-NVFP4
+        BASALT_SAMPLING: --temperature 1.0 --top-p 0.95
+        BASALT_ANSWER_ROOM: 0
         REASONING_HISTORY: keep
         REASONING_EFFORT: xhigh
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
+      board: {name: Muse-Glimmer-1.5-30B, quant: STQ 3.50bpw, precision: 3-bit, org: florian862-art,
+              family: Muse-Glimmer-1.5-30B, base_model: Muse-Glimmer-1.5-30B, repo: florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt,
+              deepswe_pi: true}
     strata-qwen4-balanced:
       env:
         STRATA_MODEL: strata-engine/Qwen4-35B-A3B-Strata
@@ -1106,6 +1125,8 @@
         REASONING_EFFORT: xhigh
         N_CONCURRENT: 4
         JOB_FLAVOR: rtx-pro-6000
+      board: {name: Qwen4-35B-A3B Strata, quant: Balanced, precision: 4-bit, org: strata-engine, family: Qwen4-35B-A3B,
+              base_model: Qwen4-35B-A3B, repo: strata-engine/Qwen4-35B-A3B-Strata, deepswe_pi: true}
 
 # Space request #63 (user, 2026-12-25 ~21:00: "Queue #63"): ISTA-DASLab's GSQ-RCO GGUFs of NemoChonk-Nano-95B-A7B, served like
 # the nemo-*-gt rows: the llama.cpp b13464 NemoChonk build, the GGUF's own chat template (it keeps earlier turns' reasoning;

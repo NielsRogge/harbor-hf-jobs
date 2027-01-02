@@ -59,7 +59,7 @@ class ViewsTest(unittest.TestCase):
 class OrderTest(unittest.TestCase):
     def test_tiers(self):
         cats = [c for c, _ in R.QUEUE_ORDER]
-        self.assertEqual(cats[-8:], ["prov1230", "cov3a", "tb41-top", "cov3a-low", "cov3b", "new1229", "cov3gsq", "tb41-gsq"])
+        self.assertEqual(cats[-9:], ["prov1230", "cov3a", "tb41-top", "cov3a-low", "cov3b", "new1229", "cov3gsq", "tb41-gsq", "strata"])
         for k in ("muse15ora-2p5v2-1", "muse15ora-1p9or-3", "nemoexl3-2p12-1", "cascade3-lfq4kxl-2"):
             self.assertEqual(L.queue_category(f"rep3cov3-deepswe-pi__{k}"), "cov3a", k)
         for r in q.LOW_0101_ROWS:

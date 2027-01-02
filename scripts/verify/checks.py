@@ -666,11 +666,11 @@ def check_gpu_hours(ctx: Ctx) -> Check:
 def check_order(ctx: Ctx) -> Check:
     c = Check("2 Worth running", "2.8", "Queue order: fix suites (not TB 4.1), ud35 (Unsloth v3.5 Qwen4 first attempts), ora2 (Ora 2.5bpw v2), "
               "nfg (NemoChonk-Flash + Gemma 4 26B-A4B, 2026-12-30; then ngq: NemoChonk-Nano EXL3 + Gemma 4 QAT, then spr: 5 Space requests, then c3g: "
-              "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31, then o26: Ora Qwen4 2.6bpw v2, 2027-01-01), "
+              "Nemotron Labs Cascade 3 + GLM-5.3-Flash, then dory: Dory2.0 4B, then o35: Ora Qwen4 3.5bpw, 2026-12-31, then o26: Ora Qwen4 2.6bpw v2, 2027-01-01, then bsl: Basalt Muse Glimmer STQ, 2027-01-02), "
               "AutomationBench coverage (ab-pi-rest, ab-pi-api), ab-pi-eff, ab-pi-rep2, ab-pi-rep3, "
               "effort-nemo, effort-dsf, effort-qwen4, effort-inkling, DeepSWE/TB 2.1 repeats, all TB 4.1, requests, "
               "fill1230, prov1230, cov3a (ranked rows' repeats), tb41-top (TB 4.1 of the top 10 local rows), cov3a-low (repeats of "
-              "lower rows), cov3b (other TB 4.1), new1229, cov3gsq, tb41-gsq (Hy4.1-flash GSQ-RCO rows, last; user 2027-01-01)")
+              "lower rows), cov3b (other TB 4.1), new1229, cov3gsq, tb41-gsq (Hy4.1-flash GSQ-RCO rows; user 2027-01-01), strata (Strata Qwen4, last; 2027-01-02)")
     pending = [s for s in ctx.specs if ctx.states.get(s["labels"]["queue"]) == "pending"]
     # tied quants (TIED_1228, 2026-12-28 ~14:40) are off: none of their specs may sit in the launch order
     tied = getattr(ctx, "tied", set())

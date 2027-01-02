@@ -684,6 +684,11 @@ SUITES["engprobe-tb21"] = dict(SUITES["sabi-probe"], rows=[
     (k, s + " TASKS=" + ",".join(SABI_PROBE_TASKS)
      + f" {'BASALT' if k.startswith('basalt') else 'STRATA'}_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512", p)
     for k, s, p in models.rows(*ENGPROBE_ROWS)])
+# The probes' specs stay as they ran (2027-01-02): the full rows' later settings (BASALT_SAMPLING, the same as the serve
+# script's default, and BASALT_ANSWER_ROOM) are left out of them.
+_PROBE_ONLY = ("BASALT_SAMPLING=", "BASALT_ANSWER_ROOM=")
+SUITES["engprobe-tb21"]["rows"] = [(k, " ".join(t for t in s.split() if not t.startswith(_PROBE_ONLY)), 1)
+                                   for k, s, _ in SUITES["engprobe-tb21"]["rows"]]
 # engprobe-tb21r2: the same 2 specs again after the relay-host fix (PR #509). engprobe-tb21's TB 2.1 part scored 0/8 for both:
 # every agent request came through <job>--8080.hf.jobs and the servers' DNS-rebinding check refused it. Priority, diagnostic.
 SUITES["engprobe-tb21r2"] = dict(SUITES["engprobe-tb21"])
@@ -1458,6 +1463,33 @@ SUITES["o26-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_O26, priority=Fa
 SUITES["o26-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _O26])
 SUITES["ab-pi-o26"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _O26])
 O26_SUITES = ("o26-deepswe-pi", "o26-tb21-pi", "ab-pi-o26")
+# Basalt and Strata as full rows (coordinator 2027-01-02, on the user's "Do what you think is best" after the engine probes:
+# engprobe-tb21r2 8/8 for Basalt). models.yaml basalt-muse15-stq3p50 (Muse-Glimmer-1.5-30B STQ 3.50bpw on Basalt v0.12.0) and
+# strata-qwen4-balanced (Qwen4-35B-A3B Balanced on Strata v0.2.49), served as in the probes (one RTX PRO 6000, 4 slots x
+# 262,144, xhigh, history keep, the relay host allowed) except Basalt's thinking budget, now off (--answer-room 0; Strata's
+# answer_room was already off). Attempt 1 of DeepSWE (all 113 in 4 parts, ROW_TASKS), TB 2.1 (the engine's bench_openai.py
+# --chat prebench at 1 and 4 requests first, as the probe) and AutomationBench, with Pi, not priority. Then TB 4.1 attempt 1
+# (131072 per call), only once the row's TB 2.1 attempt 1 is >= 20%: BSL_TB41_GATE / STR_TB41_GATE keep it off (OFF_KEYS)
+# until a rebuild opens the gate, and the swap that first builds these suites does not submit it. Attempts 2-3 are a later
+# decision. Queue position: Basalt's in tier "nfg" after the o26 suites (behind the live high set, ahead of the low rows);
+# Strata's in tier "strata", last (after new1229, cov3gsq and the Hy4.1 GSQ TB 4.1; the deferred HLE repeats still go after
+# every spec). Jobs bsl-{deepswe,tb21}-pi-<row>[-<n>], ab-pi-bsl-<row>, bsl-tb41-pi-<row>; str-* the same. On the boards only
+# once published (runs.SUITE_ROWS); memory / KV in scripts/engine_memory.py.
+BSL_ROWS = ("basalt-muse15-stq3p50",)
+STR_ROWS = ("strata-qwen4-balanced",)
+_ENG_PREBENCH = "_PREBENCH_ARGS=--concurrency|1,4|--contexts|16000,64000|--n-predict|512"
+_BSL = [(k, s, 4) for k, s, _ in models.rows(*BSL_ROWS)]
+_STR = [(k, s, 4) for k, s, _ in models.rows(*STR_ROWS)]
+for _p, _rows, _eng in (("bsl", _BSL, "BASALT"), ("str", _STR, "STRATA")):
+    SUITES[f"{_p}-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_rows, priority=False)
+    SUITES[f"{_p}-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, f"{s} {_eng}{_ENG_PREBENCH}", 1) for k, s, _ in _rows])
+    SUITES[f"ab-pi-{_p}"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _rows])
+BSL_SUITES = ("bsl-deepswe-pi", "bsl-tb21-pi", "ab-pi-bsl")
+STR_SUITES = ("str-deepswe-pi", "str-tb21-pi", "ab-pi-str")
+# TB 4.1 gates: True until the row's TB 2.1 attempt 1 is >= 20% (set False in the rebuild that adds bsl-tb41-pi / str-tb41-pi
+# to the swap's submit list).
+BSL_TB41_GATE = True
+STR_TB41_GATE = True
 # 2026-12-29 15:38 check: H200 filler in the TB 4.1 stage (last in rules.QUEUE_ORDER; TB 4.1 is not in the index) while the
 # H200 queue is short (2.8 h of pending work at 15:39) and one H200 sat idle (the 12:38 check's proposed filler, approved):
 # - NemoChonk UD-Q4_K_XL at max (nemo-q4-gt-max, ranked at max; TB 2.1 87.5%) has no TB 4.1 run at max yet: a first attempt in
@@ -1807,6 +1839,10 @@ _COV3_TB41 = {k: s for suite in ("fill1230-tb41-pi", "gap3-tb41-pi", "ud35-tb41-
 _COV3_TB41.update({k: s for k, s, _ in SUITES["effort-nemo-tb21-pi"]["rows"] if k == "nemogsq-iq2xxs-max"})
 _COV3_TB41.update({k: s for k, (s, _) in _COV3_BASE.items() if k in COV3_TB41_A1})
 SUITES["cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, rows=[(k, _COV3_TB41[k], 1) for k in COV3_TB41_A1])
+# Basalt / Strata TB 4.1 attempt 1 (BSL_TB41_GATE / STR_TB41_GATE above): cov3-tb41-pi's terms with the row's TB 2.1
+# serving (no prebench). Jobs bsl-tb41-pi-<row>, str-tb41-pi-<row>.
+SUITES["bsl-tb41-pi"] = dict(SUITES["cov3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _BSL])
+SUITES["str-tb41-pi"] = dict(SUITES["cov3-tb41-pi"], rows=[(k, s, 1) for k, s, _ in _STR])
 for _a in (2, 3):
     SUITES[f"rep{_a}cov3-tb41-pi"] = dict(SUITES["rep3-tb41-pi"], priority=False, job_prefix=f"rep{_a}-tb41-pi",
                                           rows=[(k, _COV3_TB41[k], 1) for k in COV3_TB41_REP])
@@ -2429,7 +2465,10 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             # stop-list keys (user 2027-01-01 ~16:40: "yes, set Dory 2's DeepSWE to 0 too"): Dory2.0 4B at 4 loops, the same as
             # the three above (attempt 1 at 0 passed); its running attempt-1 and attempt-2 parts were cancelled (results kept).
             # Its TB 2.1, AutomationBench and TB 4.1 specs continue.
-            *(f"{s}-deepswe-pi__dory2-4b-bf16-loop4-{i}" for s in ("dory", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)))
+            *(f"{s}-deepswe-pi__dory2-4b-bf16-loop4-{i}" for s in ("dory", "rep2cov3", "rep3cov3") for i in (1, 2, 3, 4)),
+            # Basalt / Strata TB 4.1 waits for the row's TB 2.1 attempt 1 (>= 20%; BSL_TB41_GATE / STR_TB41_GATE)
+            *((f"bsl-tb41-pi__{k}" for k in BSL_ROWS) if BSL_TB41_GATE else ()),
+            *((f"str-tb41-pi__{k}" for k in STR_ROWS) if STR_TB41_GATE else ()))
 # PerceptionBench on the Qwen4 quants (user, 2026-12-30: "yes, queue the 1,000 subset on the Qwen4 quants"): do its scores
 # separate quants of one model? The first 1,000 questions of evals/perceptionbench/run.py's fixed order, 1 attempt, xhigh like
 # the API run, images through the repo's F16 projector. Rows as in models.yaml, but on H200 (short queue; about 4 GPU-hours

@@ -250,6 +250,12 @@ NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", 
 # while it is unranked (2.2), as ab-pi-nfg's.
 NFG_ROWS.update({"qwen4ora-2p6v2": "new row: user request 2027-01-01 ~20:30"})
 NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35", "ab-pi-o26")
+# Basalt and Strata as full rows (coordinator 2027-01-02, on the user's "Do what you think is best" after the engine probes;
+# scripts/queue_suites.py BSL_ROWS / STR_ROWS): their AutomationBench attempt 1 (ab-pi-bsl, ab-pi-str) is approved while they
+# are unranked (2.2). Basalt's first attempts are in tier "nfg" after the o26 suites, Strata's in tier "strata", last.
+NFG_ROWS.update({"basalt-muse15-stq3p50": "new row: Basalt full row, coordinator 2027-01-02 (user delegated)",
+                 "strata-qwen4-balanced": "new row: Strata full row, coordinator 2027-01-02 (user delegated)"})
+NFG_SUITES = ("ab-pi-nfg", "ab-pi-ngq", "ab-pi-spr", "ab-pi-c3g", "ab-pi-dory", "ab-pi-o35", "ab-pi-o26", "ab-pi-bsl", "ab-pi-str")
 # Hy4.1-flash Uncensored's AutomationBench attempts 2 and 3 (user, 2026-12-30 ~07:45: "Yes to all"; scripts/queue_suites.py
 # AB_REP_1230_ROWS): user-approved while the row is outside the live top 30 (v0.2 #32; v0.3 preview #16) (2.2).
 AB_REP_1230_ROWS = {"hy41acu-adq5q4": "AutomationBench attempts 2-3: user approval 2026-12-30 ~07:45 (v0.3 top 30)"}
@@ -298,6 +304,10 @@ LICENCE_NOTES = {
     r"^puli30b": "Loyal-Puli-30B 1.0: never publish (licence)",
     r"^giga4-": "GigaChat4: noncommercial licence, evaluation only",
     r"^neutrino2": "Neutrino-2: Fermion Community 1.1, evaluation for 30 days from 2026-12-23 (until 2027-01-22)",
+    # Engine rows (2027-01-02): the engine's licence and the weights' licence apart.
+    r"^basalt-muse15-": "Basalt engine MIT; Muse-Glimmer-1.5-30B weights Apache 2.0 with Meta's Muse Glimmer Usage Policy "
+                        "(prohibited uses; no clause against evaluation or publishing results)",
+    r"^strata-qwen4-": "Strata engine MIT; Qwen4-35B-A3B weights Apache 2.0",
 }
 NEUTRINO_EVAL_UNTIL = "2027-01-22"
 
@@ -314,12 +324,12 @@ _TOP10_0101 = ("(dsf-q2kxl-max|dsf-iq1s-max|nemoflash-mxfp4|nemoexl3-3p12|nemoex
 _LOW_0101 = "(gemma426-q4kxl|gemma426qat-q4kxl|ornith15-q4km|bonsai25-q20|minicpm5-q4km|sparkx26-q4km|ling3t-q6k)"  # LOW_0101_ROWS
 QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(deepswe|tb21)-pi|ab-pi-ud35)$"),
                ("ora2", r"^(ora(2|19)-(deepswe|tb21)-pi|ab-pi-ora(2|19))$"),
-               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35|o26)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35|o26))$"),
+               ("nfg", r"^((nfg|ngq|spr|c3g|dory|o35|o26|bsl)-(deepswe|tb21)-pi|ab-pi-(nfg|ngq|spr|c3g|dory|o35|o26|bsl))$"),
                ("ab-coverage", r"^ab-pi-(top30|frontier|rest|api)$"),
                ("ab-effort", r"^ab-pi-eff$"), ("ab-rep2", r"^ab-pi-rep2(-split)?$"), ("ab-rep3", r"^ab-pi-rep3(-split)?$"),
                ("effort-nemo", r"^effort-nemo-"), ("effort-dsf", r"^effort-dsf-"),
                ("effort-qwen4", r"^effort-qwen4-"), ("effort-inkling", r"^effort-inkling-"),
-               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"^(?!fill1230-|cov3-|rep[23]cov3-).*tb41"),
+               ("index-repeats", r"^rep[23](top)?-(deepswe|tb21)-pi$"), ("tb41", r"^(?!fill1230-|cov3-|rep[23]cov3-|str-).*tb41"),
                ("requests", r"^rq-"),
                ("fill1230", r"^(rep[23]fill-(deepswe|tb21)-pi|fill1230-tb41-pi)$"),
                ("prov1230", r"^(prov1230-deepswe-pi-a1|rep[23]prov-(deepswe|tb21)-pi)$"),
@@ -329,7 +339,12 @@ QUEUE_ORDER = (("fix", r"^(?!.*tb41).*(-fix(\d*)$|-fix-)"), ("ud35", r"^(ud35-(d
                ("cov3b", r"^(cov3-tb41-pi(-fix2?)?|cov3-tb41-pv2-fix|rep[23]cov3-tb41-pi)__(?!hy41gsq-)"),
                ("new1229", r"^(new1229-(deepswe|tb21)-pi|ab-pi-new1229)$"),
                ("cov3gsq", r"^(rep[23]cov3gsq-(deepswe|tb21)-pi|ab-pi-rep[23]cov3gsq)$"),
-               ("tb41-gsq", r"^(cov3-tb41-pi|rep[23]cov3-tb41-pi)__hy41gsq-"))
+               ("tb41-gsq", r"^(cov3-tb41-pi|rep[23]cov3-tb41-pi)__hy41gsq-"),
+               ("strata", r"^(str-(deepswe|tb21|tb41)-pi|ab-pi-str)$"))
+# 2027-01-02 (coordinator, on the user's "Do what you think is best"): Basalt's first attempts (bsl-*, basalt-muse15-stq3p50)
+# in "nfg" after the o26 suites, so after the live high set and ahead of the low rows; its TB 4.1 (bsl-tb41-pi, once TB 2.1
+# >= 20%) in "tb41". Strata (str-*, strata-qwen4-balanced) in "strata", the last tier: after new1229 and the Hy4.1 GSQ tiers,
+# TB 4.1 included (the "tb41" pattern leaves str- out).
 # 2027-01-01 ~15:05 (user: "yes, move Hy4.1 GSQ last and reorder TB 4.1"): patterns with "__" match the whole queue label
 # (<suite>__<key>, logic.queue_category), so one suite can sit in two tiers by row (gpu_queue.py submit <suite>@<view>,
 # queue_suites.QUEUE_VIEWS). After the ranked rows' repeats (cov3a, incl. the live-high Cascade 3 / Dory 2 / Ora 3.5bpw):
@@ -545,6 +560,10 @@ SAMPLING_CHECKED = {
     "qwen4ora-3p5": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
                      "Ora Qwen4 card @ fda3c7a7 (v2; @ 9ec7eff2 the same): --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 "
                      "--presence-penalty 0.0"),
+    # Strata sets no sampling of its own (no flag in serve_strata.sh): the engine's default, read from /props in the probe
+    # (engprobe-tb21, 2027-01-01), is Qwen4's card setting for thinking mode.
+    "strata-qwen4-balanced": ("strata", "temperature 1.0, top_p 0.95, top_k 20 (Strata v0.2.49 /props); Qwen4-35B-A3B card, "
+                              "thinking mode: temperature=1.0, top_p=0.95, top_k=20, min_p=0"),
     "qwen4ora-2p6v2": ("serve_llama", "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0; "
                        "Ora Qwen4 card @ fda3c7a7 (one card for both files): --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 "
                        "--presence-penalty 0.0"),

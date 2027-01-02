@@ -107,6 +107,11 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
   (`qwen4ora-2p6v2`, pinned at fda3c7a7 and served exactly as `qwen4ora-3p5`; `qwen4ora-2p6` keeps v1), in `rules.NFG_ROWS`:
   probe `o26-probe`; AutomationBench attempt 1 (`ab-pi-o26`) is approved while unranked; its first attempts (`o26-*`) are in
   tier `nfg` after the o35 suites, attempts 2-3 and TB 4.1 in `cov3a` / `cov3b`.
+  Exception (coordinator 2027-01-02, on the user's "Do what you think is best", after the engine probes): Basalt
+  (`basalt-muse15-stq3p50`, Muse-Glimmer-1.5-30B STQ 3.50bpw) and Strata (`strata-qwen4-balanced`, Qwen4-35B-A3B Balanced)
+  as full rows, in `rules.NFG_ROWS`: AutomationBench attempt 1 (`ab-pi-bsl`, `ab-pi-str`) is approved while unranked.
+  Basalt's first attempts (`bsl-*`) are in tier `nfg` after the o26 suites; Strata's (`str-*`) in tier `strata`, last.
+  Their TB 4.1 (`bsl-tb41-pi`, `str-tb41-pi`) stays off (`BSL_TB41_GATE` / `STR_TB41_GATE`, OFF_KEYS) until TB 2.1 >= 20%.
 - **TB 4.1 only for rows with TB 2.1 >= 20%** (2026-12-25 20:10).
 - **Off rows** never run: `OFF_KEYS`/`OFF_QUEUE` in `scripts/queue_suites.py`, plus GLM-5.4 Uncensored IQ1_M,
   netprojects LayerFit-Q5_K_M, Neutrino-2 DeepSWE (stopped 2026-12-27), the dropped rep3-tb21 rows, auto-bench
@@ -155,7 +160,9 @@ The leaderboard's rules as a whole (shown, hidden, ranked, queued) are summarise
     `dory2-c7a2009` build), with `--override-kv dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:per_loop` for the
     loop4 row;
   - Fermion: fermion-research 0.3.37, `FERMION_TOOL_ARGS_REPAIR=0`, `FERMION_TOOL_LOOP_CUT=0`;
-  - Basalt / Strata probes (engprobe-tb21, diagnostic): Basalt v0.12.0 release archive with the pinned 3.50bpw pack;
+  - Basalt / Strata (probes engprobe-tb21, diagnostic; full rows `bsl-*` / `str-*`): Basalt v0.12.0 release archive with the
+    pinned 3.50bpw pack, full rows with `--answer-room 0` (BASALT_ANSWER_ROOM=0: no server-side thinking budget; the log
+    must show "Thinking budget: none" from serve_basalt.sh's preflight, and no "[server] thinking budget" line);
     Strata v0.2.49 from its pinned release folder, `answer_room` off. Strata has no render endpoint: its keep comes from
     `check_template.py --row strata-qwen4-balanced`; Basalt renders through `/apply-template` (PROVIDER=basalt);
   - GGUF_REVISION, where models.yaml pins one, is passed to the job, and the log's MODEL_REVISION matches it;

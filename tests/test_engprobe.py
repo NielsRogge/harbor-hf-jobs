@@ -29,17 +29,18 @@ class EngineProbeSuiteTest(unittest.TestCase):
                              ("rtx-pro-6000", "4", "xhigh", "keep"))
             engine = "BASALT" if key.startswith("basalt") else "STRATA"
             self.assertIn("--concurrency 1,4", env[f"{engine}_PREBENCH_ARGS"])
-        # a probe only: no other suite runs these rows
+            # the probes' specs as they ran: the full rows' later settings stay out of them
+            self.assertNotIn("BASALT_ANSWER_ROOM", env)
+            self.assertNotIn("BASALT_SAMPLING", env)
         self.assertEqual(SUITES["engprobe-tb21r2"], SUITES["engprobe-tb21"])  # the rerun after the relay-host fix
+        # besides the probes, only the full rows' suites (2027-01-02) run these rows
         others = [s for s, c in SUITES.items() if s not in ("engprobe-tb21", "engprobe-tb21r2")
                   and any(r[0] in ("basalt-muse15-stq3p50", "strata-qwen4-balanced") for r in c.get("rows", []))]
-        self.assertEqual(others, [])
+        self.assertEqual(sorted(others), sorted(["bsl-deepswe-pi", "bsl-tb21-pi", "ab-pi-bsl", "bsl-tb41-pi",
+                                                 "str-deepswe-pi", "str-tb21-pi", "ab-pi-str", "str-tb41-pi"]))
 
     def test_no_board_reads_the_probe(self):
-        from harbor_hf import models
         from scripts.build_leaderboard import runs
-        for key in ("basalt-muse15-stq3p50", "strata-qwen4-balanced"):
-            self.assertEqual(models.board(key), {})
         self.assertNotIn("engprobe-tb21", runs.SUITE_ROWS)
         self.assertNotIn("engprobe-tb21r2", runs.SUITE_ROWS)
         self.assertFalse(any("engprobe" in s for b in runs.BOARDS.values() for s in b.get("suites", ())))
@@ -52,6 +53,85 @@ class EngineProbeSuiteTest(unittest.TestCase):
         self.assertEqual((s["STRATA_FAMILY"], s["STRATA_PACK"], s["STRATA_VERSION"]), ("qwen4-35b-a3b", "Balanced", "v0.2.49"))
         self.assertEqual(models.repo(b), "florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt")
         self.assertEqual(models.repo(s), "strata-engine/Qwen4-35B-A3B-Strata")
+
+
+class FullRowTest(unittest.TestCase):
+    """Basalt and Strata as full rows (2027-01-02): DeepSWE, TB 2.1, AutomationBench attempt 1, then TB 4.1 once TB 2.1
+    is >= 20%; Basalt's thinking budget off."""
+    ROWS = {"bsl": "basalt-muse15-stq3p50", "str": "strata-qwen4-balanced"}
+
+    def test_suites(self):
+        from scripts.queue_suites import SUITES, parse_settings
+        for p, key in self.ROWS.items():
+            ds, tb, ab, t41 = (SUITES[f"{p}-deepswe-pi"], SUITES[f"{p}-tb21-pi"], SUITES[f"ab-pi-{p}"], SUITES[f"{p}-tb41-pi"])
+            self.assertEqual([r[0] for c in (ds, tb, ab, t41) for r in c["rows"]], [key] * 4)
+            self.assertEqual(ds["rows"][0][2], 4)
+            self.assertFalse(any(c.get("priority") or c.get("diagnostic") for c in (ds, tb, ab, t41)))
+            self.assertIn("BENCHMARK=deep-swe AGENT=pi", ds["env"])
+            self.assertIn("BENCHMARK=terminal-bench-2-1 AGENT=pi", tb["env"])
+            self.assertIn("BENCHMARK=automationbench", ab["env"])
+            self.assertIn("TB_REVISION=v4.1.0", t41["env"])
+            self.assertIn("PI_MAX_TOKENS=131072", t41["env"])
+            eng = "BASALT" if p == "bsl" else "STRATA"
+            self.assertIn("--concurrency 1,4", parse_settings(tb["rows"][0][1])[f"{eng}_PREBENCH_ARGS"])
+            for c in (ds, tb, ab, t41):
+                env = parse_settings(c["rows"][0][1])
+                self.assertEqual((env["JOB_FLAVOR"], env["N_CONCURRENT"], env["REASONING_EFFORT"]), ("rtx-pro-6000", "4", "xhigh"))
+        b = parse_settings(SUITES["bsl-tb21-pi"]["rows"][0][1])
+        self.assertEqual((b["BASALT_ANSWER_ROOM"], b["BASALT_SAMPLING"]), ("0", "--temperature 1.0 --top-p 0.95"))
+
+    def test_tb41_gated_until_tb21(self):
+        from scripts import queue_suites as q
+        self.assertTrue(q.BSL_TB41_GATE and q.STR_TB41_GATE)
+        self.assertIn("bsl-tb41-pi__basalt-muse15-stq3p50", q.OFF_KEYS)
+        self.assertIn("str-tb41-pi__strata-qwen4-balanced", q.OFF_KEYS)
+
+    def test_queue_tiers(self):
+        from scripts.verify import logic, rules
+        tier = logic.queue_category
+        for s in ("bsl-deepswe-pi", "bsl-tb21-pi", "ab-pi-bsl"):
+            self.assertEqual(tier(f"{s}__basalt-muse15-stq3p50"), "nfg")
+        self.assertEqual(tier("bsl-tb41-pi__basalt-muse15-stq3p50"), "tb41")
+        for s in ("str-deepswe-pi", "str-tb21-pi", "ab-pi-str", "str-tb41-pi"):
+            self.assertEqual(tier(f"{s}__strata-qwen4-balanced"), "strata")
+        self.assertEqual(rules.QUEUE_ORDER[-1][0], "strata")
+
+    def test_boards_and_memory(self):
+        from scripts.build_leaderboard import models as bm, runs
+        for suite in ("bsl-tb21-pi", "str-tb21-pi", "bsl-tb41-pi", "str-tb41-pi"):
+            self.assertEqual(runs.SUITE_ROWS[suite], set())   # each joins when a check publishes it
+        for key, eng in (("basalt-muse15-stq3p50", "basalt"), ("strata-qwen4-balanced", "strata")):
+            r = bm.describe(key, labels=False)
+            self.assertEqual(r["engine"], eng)
+            self.assertTrue(r["engine_mem"]["measured"] and r["engine_mem"]["load_gb"] > r["engine_mem"]["weights_gb"])
+        self.assertTrue(bm.describe("basalt-muse15-stq3p50", labels=False)["model"].startswith("Muse-Glimmer-1.5-30B STQ 3.50bpw"))
+
+    def test_memory_guard_holds_until_the_page_draws_them(self):
+        from scripts import space_memory_check as smc
+        from scripts.build_leaderboard import models as bm
+        r = bm.describe("basalt-muse15-stq3p50", labels=False)
+        res = {"rows": [r]}
+        idx = {"rows": [{"deepswe_model": r["model"]}]}
+        self.assertTrue(any("no engine_mem path" in p for p in smc.problems(res, idx, "<html></html>")))
+        self.assertEqual(smc.problems(res, idx, "const x = r.engine_mem;"), [])
+
+    def test_licences(self):
+        from scripts.verify import rules
+        import re
+        notes = {k: v for pat, v in rules.LICENCE_NOTES.items() for k in self.ROWS.values() if re.search(pat, k)}
+        self.assertIn("Usage Policy", notes["basalt-muse15-stq3p50"])
+        self.assertIn("Apache 2.0", notes["strata-qwen4-balanced"])
+
+
+class BasaltThinkingBudgetTest(unittest.TestCase):
+    """v0.12.0's --answer-room defaults to auto, a server-side thinking cap; our rows run with none."""
+
+    def test_answer_room_off_and_checked(self):
+        src = (ROOT / "scripts/serve_basalt.sh").read_text()
+        self.assertIn('--answer-room "${BASALT_ANSWER_ROOM:-0}"', src)
+        self.assertIn('budget_check || {', src)
+        self.assertIn('grep -c "thinking budget" "$LOG"', src)
+        self.assertIn("BASALT_ANSWER_ROOM", (ROOT / "scripts/launch_job.sh").read_text())
 
 
 class LaunchTest(unittest.TestCase):

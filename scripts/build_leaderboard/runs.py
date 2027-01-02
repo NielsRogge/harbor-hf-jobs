@@ -46,6 +46,9 @@ BOARDS = {
                             "o35-tb21-pi",
                             # Ora Qwen4 2.6bpw v2 (qwen4ora-2p6v2; user 2027-01-01 ~20:30): gated by SUITE_ROWS.
                             "o26-tb21-pi",
+                            # Basalt Muse-Glimmer-1.5-30B STQ and Strata Qwen4-35B-A3B Balanced (basalt-muse15-stq3p50,
+                            # strata-qwen4-balanced; full rows 2027-01-02): gated by SUITE_ROWS.
+                            "bsl-tb21-pi", "str-tb21-pi",
                             # Mistral 5 Flash Preview through the API (api-nemoflash-preview, user 2026-12-29 ~18:45; PR #300):
                             # gated by SUITE_ROWS until its runs are complete and published.
                             "nfp-tb21-pi"],
@@ -67,7 +70,9 @@ BOARDS = {
                             # gap3-tb41-pi-<row>) and, from the 3-attempt coverage of 2026-12-30 (user ~22:15; queue_suites
                             # COV3_TB41_A1), NemoChonk GSQ-RCO IQ2_XXS max and the rows added 2026-12-30 (jobs cov3-tb41-pi-<row>).
                             # Attempts 2-3 are rep<n>-tb41-pi-<row>. Gated by SUITE_ROWS until each row's attempt 1 is complete.
-                            "fill1230-tb41-pi", "cov3-tb41-pi"],
+                            "fill1230-tb41-pi", "cov3-tb41-pi",
+                            # Basalt / Strata TB 4.1 attempt 1 (queue_suites BSL_TB41_GATE / STR_TB41_GATE): gated by SUITE_ROWS.
+                            "bsl-tb41-pi", "str-tb41-pi"],
                  # tb41-1m: DeepSeek API with a 1M window and 250k max output per response (user, 2026-12-20), 2 attempts
                  runs=lambda k: [f"tb41-pv-{k}"], r2=lambda k: "tb41-1m-api-dsf-2" if k == "api-dsf-1m" else
                  f"nemo-tb41-max2-{k}" if k.endswith("-max") else f"tb41-pv2-{k}",
@@ -198,6 +203,9 @@ SUITE_ROWS = {"n3-tb21-pi": {"muse15-q5km", "muse15-q5kxl", "muse15gsq-iq3s", "m
               # Ora Qwen4 2.6bpw v2, queued 2027-01-01 (user ~20:30): joins when a check publishes it (DeepSWE >= 110/113
               # graded, TB 2.1 >= 85/88 scored).
               "o26-tb21-pi": set(),
+              # Basalt / Strata full rows, queued 2027-01-02 (coordinator, user delegated): each joins when a check publishes
+              # it (DeepSWE >= 110/113 graded, TB 2.1 >= 85/88 scored); TB 4.1 once its attempt 1 is complete (>= 48/50).
+              "bsl-tb21-pi": set(), "str-tb21-pi": set(), "bsl-tb41-pi": set(), "str-tb41-pi": set(),
               # Mistral 5 Flash Preview (api-nemoflash-preview): CPU API runs launched 12-29 ~18:50. Attempt 1 complete at the
               # 2026-12-29 21:38 check (TB 2.1 89/89 scored; DeepSWE >= 110/113 graded with nfp-deepswe-pi-...-fix;
               # AutomationBench 300/300): published then. Attempts 2-3 count as their runs and fixes complete (index rules).
@@ -322,7 +330,7 @@ def first_attempt_runs(board, key, first):
     if board == "tb21" and 1 in TB21_ATTEMPT_RUNS.get(key, {}):
         return list(TB21_ATTEMPT_RUNS[key][1])
     runs = [first] + [x for x in BOARDS[board]["runs"](key)[1:] if x != first]
-    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-", "c3g-", "dory-", "o35-", "o26-")):
+    if first.startswith("tb21-pilot2-") or first.startswith(("new2-", "nemo-", "mag-", "metanv-", "n3nemo-", "lfm3-", "glm-", "ac2-", "n3-", "apiglm-", "xh-", "nanb-", "req-", "puli15-", "hy41-", "rq-", "effort-", "ud35-", "new1229-", "nfp-", "ora2-", "nfg-", "ora19-", "ngq-", "spr-", "c3g-", "dory-", "o35-", "o26-", "bsl-", "str-")):
         firsts = [f"{first}-{i}" for i in range(1, PARTED[key] + 1)] if key in PARTED else [first]
         runs = list(firsts)
         # 2026-12-24: unscored TB 2.1 tasks of these suites rerun as <first>-fix (gpu_queue <suite>-fix), read last.
@@ -354,7 +362,7 @@ DEEPSWE_ATTEMPT1 = [
     "deepswe-pi-new-{k}[n]", "deepswe-pi-new-{k}-fix",
     "new2-deepswe-pi-{k}[n]", "new2-deepswe-pi-{k}-fix",
     *(f"{s}-deepswe-pi-{{k}}{x}" for s in ("nemo", "mag", "n3", "n3nemo", "metanv", "lfm3", "ac2", "glm", "req", "puli", "puli15", "apiglm", "xh", "nanb", "nemogt", "hy41", "rq", "n2",
-                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr", "c3g", "dory", "o35", "o26")
+                                                 "effort-nemo", "effort-dsf", "effort-qwen4", "effort-inkling", "ud35", "new1229", "nfp", "ora2", "nfg", "ora19", "ngq", "spr", "c3g", "dory", "o35", "o26", "bsl", "str")
       for x in ("[n]", "-fix[n]")),
     "deepswe-pi-mig-{k}[n]", "deepswe-pi-migfix-{k}-fix[n]",
     "peg-deepswe-pi-{k}-fix[n]",  # reruns of trials cut short by an unparsable reply: replace the earlier trial

@@ -219,7 +219,10 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   3.5bpw v2 GGUF, `o35-*`, user 2026-12-31 ~17:45 ("add Ora 3.5bpw only"; the one 2026-12-28 request row switched back on,
   the other five stay off); its attempts 2-3 and TB 4.1 are in `cov3a` / `cov3b`; then Ora's Qwen4-35B-A3B 2.6bpw v2 GGUF as
   a new row, `o26-*`, user 2027-01-01 ~20:30 ("add Ora's v2 2.6bpw as a new row"); its attempts 2-3 and TB 4.1 are in
-  `cov3a` / `cov3b`)
+  `cov3a` / `cov3b`; then Muse-Glimmer-1.5-30B STQ 3.50bpw on the Basalt engine as a full row, `bsl-*`, 2027-01-02 (the
+  coordinator's call after the engine probes, on the user's "Do what you think is best"): DeepSWE, TB 2.1 and
+  AutomationBench attempt 1, its TB 4.1 only once TB 2.1 >= 20% (in `tb41`), served as the probe but with Basalt's
+  server-side thinking budget off (`--answer-room 0`), as our other rows have none)
   > AutomationBench coverage at top effort > AutomationBench attempts 2 and 3 > effort reruns > DeepSWE + TB 2.1 repeats > all TB 4.1 >
   requests (rq-*) > the 2026-12-30 queue filler for rows shown by default (`fill1230`, user ~17:40: DeepSWE / TB 2.1
   attempts 2-3 and TB 4.1 attempt 1 of ranked rows that lacked them) > the top-effort twins of the provisional ranked rows
@@ -231,7 +234,8 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   `LOW_0101_ROWS`: Gemma 4 26B-A4B and its QAT, Ornith 1.5, Bonsai 2.5, MiniCPM5, SparkX 2.6, Ling3T) > the other TB 4.1
   attempts 1-3 for every row shown by default (`cov3b`) > the Hy4.1-flash GSQ-RCO rows, last: their first attempts
   (new1229), attempts 2-3 (`cov3gsq`) and TB 4.1 (`tb41-gsq`) (user 2027-01-01 ~15:05: "yes, move Hy4.1 GSQ last and
-  reorder TB 4.1"; the 12-29 order put the new tier after all TB 4.1). One suite can sit in two of these tiers by row:
+  reorder TB 4.1"; the 12-29 order put the new tier after all TB 4.1) > Qwen4-35B-A3B Balanced on the Strata engine as a
+  full row, last (`strata`: `str-*`, 2027-01-02, the same terms as Basalt's, TB 4.1 included, `answer_room` off). One suite can sit in two of these tiers by row:
   `gpu_queue.py submit <suite>@<view>` (`queue_suites.QUEUE_VIEWS`). The live high set (`queue_control.py priority`) still
   launches first. Deferred specs launch last.
 - **Diagnostic suites** (`rules.DIAGNOSTIC_SUITES`, `pb-*`): runs no board or index reads, outside the order above. The

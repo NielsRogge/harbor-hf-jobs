@@ -146,7 +146,7 @@ class Coverage3Test(unittest.TestCase):
 
     def test_queue_order(self):
         cats = [c for c, _ in R.QUEUE_ORDER]
-        self.assertEqual(cats[-8:], ["prov1230", "cov3a", "tb41-top", "cov3a-low", "cov3b", "new1229", "cov3gsq", "tb41-gsq"])
+        self.assertEqual(cats[-9:], ["prov1230", "cov3a", "tb41-top", "cov3a-low", "cov3b", "new1229", "cov3gsq", "tb41-gsq", "strata"])
         for s in q.COV3_SUITES_A:
             self.assertEqual(L.queue_category(s), "cov3a", s)
         for s in q.COV3_SUITES_GSQ:
