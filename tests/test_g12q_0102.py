@@ -54,8 +54,8 @@ class G12QRowTest(unittest.TestCase):
 class G12QSuitesTest(unittest.TestCase):
     def test_first_attempts(self):
         self.assertEqual(q.G12Q_ROWS, (ROW,))
-        self.assertEqual(q.G12Q_SUITES, ("g12q-deepswe-pi", "g12q-tb21-pi", "ab-pi-g12q"))
-        for s, sb in zip(q.G12Q_SUITES, q.BSL_SUITES):
+        self.assertEqual(q.G12Q_SUITES, ("g12q-tb21-pi", "ab-pi-g12q"))  # DeepSWE set to 0 (test_g12q_deepswe_zero)
+        for s, sb in zip(("g12q-deepswe-pi",) + q.G12Q_SUITES, q.BSL_SUITES):
             c, cb = q.SUITES[s], q.SUITES[sb]
             self.assertEqual([k for k, _, _ in c["rows"]], [ROW], s)
             self.assertEqual({k: v for k, v in c.items() if k != "rows"}, {k: v for k, v in cb.items() if k != "rows"}, s)
@@ -89,7 +89,7 @@ class G12QSuitesTest(unittest.TestCase):
         self.assertIn(f"g12q-tb41-pi__{ROW}", q.OFF_KEYS)
         self.assertEqual(L.queue_category(f"g12q-tb41-pi__{ROW}"), "tb41")
         # the first-attempt specs are not off
-        self.assertFalse([k for k in q.OFF_KEYS if ROW in k and "tb41" not in k])
+        self.assertFalse([k for k in q.OFF_KEYS if ROW in k and "tb41" not in k and "deepswe" not in k])
 
     def test_queue_position(self):
         # tier "nfg" comes before AutomationBench coverage, the repeats, the low rows' repeats and all TB 4.1

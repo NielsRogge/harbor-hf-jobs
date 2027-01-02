@@ -197,7 +197,9 @@ v0.3 and LFM3 Q8_0 left it. A fine-tune whose only row is 8-bit keeps it (Qwen4 
   note (`scripts/space_ds_zero_note.py`). Their TB 2.1, AutomationBench and TB 4.1 runs continue; they are ranked once those
   are complete. Ternary Bonsai 2.5 27B Q2_0 was not stopped (26 of 112 passed). Added since (user 2027-01-01 ~16:40: "yes,
   set Dory 2's DeepSWE to 0 too"): NVIDIA Nemotron Labs Dory2.0 4B BF16 at 4 loops, stopped at 0 of 47 graded tasks passed
-  (DeepSWE 0.0), the same way.
+  (DeepSWE 0.0), the same way. And (user 2027-01-02 ~10:00: "You can already cancel it's DeepSWE run, set it to 0"): Gemma 4
+  12B QAT Q4_0, set to 0 before its DeepSWE ran (`runs.DEEPSWE_ZERO_0102`; `g12q-deepswe-pi` is never submitted, its parts in
+  `queue_suites.OFF_KEYS`): all 113 tasks count as failed (DeepSWE 0.0), the same way otherwise.
 - **The same for AutomationBench** (coordinator 2027-01-02, on the user's "Do what you think is best"): Ling-3.0-tiny Q6_K's
   AutomationBench is set to 0 and stopped. Its attempt 1 (all 300 tasks) is complete; attempts 2-3 are in
   `queue_suites.OFF_KEYS` (stop-listed before they started). The index takes its AB score as 0.0 (`runs.AB_ZERO_0102`,

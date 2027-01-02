@@ -1509,7 +1509,9 @@ _G12Q = [(k, s, 4) for k, s, _ in models.rows(*G12Q_ROWS)]
 SUITES["g12q-deepswe-pi"] = dict(SUITES["mag-deepswe-pi"], rows=_G12Q, priority=False)
 SUITES["g12q-tb21-pi"] = dict(SUITES["mag-tb21-pi"], priority=False, rows=[(k, s + NFG_PREBENCH, 1) for k, s, _ in _G12Q])
 SUITES["ab-pi-g12q"] = dict(SUITES["ab-pi-rest"], rows=[(k, _ab_settings(k, s), 1) for k, s, _ in _G12Q])
-G12Q_SUITES = ("g12q-deepswe-pi", "g12q-tb21-pi", "ab-pi-g12q")
+# User 2027-01-02 ~10:00 ("You can already cancel it's DeepSWE run, set it to 0"): Gemma 4 12B QAT's DeepSWE is set to 0
+# without a run (runs.DEEPSWE_ZERO_0102); g12q-deepswe-pi stays defined but is never submitted (its 4 parts in OFF_KEYS).
+G12Q_SUITES = ("g12q-tb21-pi", "ab-pi-g12q")
 G12Q_TB41_GATE = True  # True until its TB 2.1 attempt 1 is >= 20% (set False in the rebuild that submits g12q-tb41-pi)
 # Its vision projector (same repo and commit), for an HLE run with images later (HLE is for ranked rows; not queued now).
 G12Q_HLE_MMPROJ = ("GGUF_MMPROJ_REPO=google/gemma-4-12B-it-qat-q4_0-gguf GGUF_MMPROJ_REVISION=29d097773436b69ff9feafd636ab4cf873786537 "
@@ -2497,6 +2499,8 @@ OFF_KEYS = ("rep3-tb21-pi__gsq-q3kxl", "rep3-tb21-pi__muse15mag-iq2xxs", "rep3-t
             *((f"str-tb41-pi__{k}" for k in STR_ROWS) if STR_TB41_GATE else ()),
             # Gemma 4 12B QAT TB 4.1 waits for its TB 2.1 attempt 1 (>= 20%; G12Q_TB41_GATE)
             *((f"g12q-tb41-pi__{k}" for k in G12Q_ROWS) if G12Q_TB41_GATE else ()),
+            # Gemma 4 12B QAT's DeepSWE set to 0 by the user before it ran (2027-01-02 ~10:00; runs.DEEPSWE_ZERO_0102)
+            *(f"g12q-deepswe-pi__{k}-{n}" for k in G12Q_ROWS for n in (1, 2, 3, 4)),
             # stop-list keys (coordinator 2027-01-02, on the user's "Do what you think is best"): Ling-3.0-tiny Q6_K's
             # AutomationBench is set to 0 and stopped, as its DeepSWE above (runs.AB_ZERO_0102): its attempt 1 (ab-pi-spr) is
             # complete; attempts 2-3 never started. Its TB 2.1 and TB 4.1 specs continue.
